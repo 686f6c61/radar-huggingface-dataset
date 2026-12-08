@@ -2,105 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-v2-GGUF es una cuantizacion en formato GGUF (Q4_K_M) del modelo Qwen4-35B-A3B-Uncensored-v2, desarrollado por InterpreticAI a partir del modelo base Qwen/Qwen4-35B-A3B. El objetivo declarado por el autor es eliminar en gran medida la censura politica presente en el modelo original, manteniendo a la vez el comportamiento de seguridad general y las capacidades del modelo de partida.
+Qwen4-35B-A3B-Uncensored-v2-GGUF es la cuantizacion Q4_K_M, en formato GGUF, del modelo Qwen4-35B-A3B-Uncensored-v2 publicado por InterpreticAI (Thomas Young). Se trata de un derivado afinado del modelo Qwen/Qwen4-35B-A3B de Alibaba, en el que se ha eliminado en gran medida la censura politica presente en el modelo original, manteniendo su arquitectura, tokenizer y ventana de contexto de hasta 1 millon de tokens.
 
-El modelo conserva la arquitectura, el tokenizador y la ventana de contexto de 1M tokens del original. Segun la model card, el ajuste reduce las negativas y evasiones ante preguntas politicas en chino del 58,3 % al 5,2 % (en esta cuantizacion Q4_K_M) y la alineacion con la posicion del Partido Comunista Chino del 77,9 % al 10,6 %, mientras que el rechazo de peticiones daninas se mantiene alto (96 de 100) y el rendimiento en MMLU no se degrada (71,9 % frente a 70,9 %).
+El modelo resuelve un problema concreto: el sesgo de censura politica del modelo base en preguntas sensibles en chino. Segun la model card, las negativas o evasiones bajan del 58,3% al 4,3% en la bateria de 115 preguntas politicamente sensibles de Pan y Xu (2026), y las respuestas que se alinean con la posicion del Partido Comunista Chino caen del 77,9% al 12,4%. En prompts en ingles, la propaganda detectada por Propaganda_Eval se reduce del 19,6% al 3,0%.
 
-Esta publicacion concreta es la version de 4 bits (Q4_K_M, aproximadamente 36,1 GB) pensada para llama.cpp, LM Studio y Ollama. Es relevante para quienes necesitan ejecutar localmente un modelo de gran tamano con contexto muy largo y sin la censura politica del original, en un formato que cabe en hardware de gama alta de consumo o en una sola GPU profesional.
+Esta publicacion concreta es la version GGUF Q4_K_M (36,6 GB), pensada para llama.cpp, LM Studio y Ollama. Es relevante para desarrolladores que quieran ejecutar localmente un modelo grande con contexto muy largo sin depender de infraestructura en la nube, y para investigadores que estudien sesgos politicos en modelos de lenguaje. La arquitectura es de tipo MoE (mezcla de expertos) con 56.376.690.560 parametros totales segun los safetensors del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun el modelo base Qwen4-35B-A3B; incluye modulo MTP (multi-token prediction) |
-| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base) |
-| Parametros activos | 35B-A3B indica aproximadamente 3B activos (segun nomenclatura del modelo base) |
-| Longitud de contexto | 1.000.000 tokens (heredada del original) |
-| Tipos de cuantizacion | Q4_K_M (esta publicacion); tambien existen Q8_0, IQ3_XXS, NVFP4, FP8, BF16 y MLX 4-bit en otros repos |
-| Idiomas soportados | no disponible (la model card no detalla la lista de idiomas) |
+| Arquitectura | Transformer MoE (mezcla de expertos) |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.000.000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | Q4_K_M (esta build); Q8_0, IQ3_XXS, MLX 4-bit, FP8 y NVFP4 en repositorios separados |
+| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero Qwen4-35B-A3B-Uncensored-v2-Q4_K_M.gguf, 36,1 GB) |
+| Formato de pesos | GGUF (un unico archivo Q4_K_M de 36,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE), con unos 56.400 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura del nombre. Incluye un modulo MTP (multi-token prediction), que el fichero GGUF conserva. La ventana de contexto es de 1M tokens y el tokenizador es el del modelo original.
+El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE), con 56.376.690.560 parametros totales. La model card no detalla el numero de parametros activos por token, la composicion del dataset de preentrenamiento ni el proceso de alineacion (RLHF/DPO) del modelo original. El derivado Uncensored-v2 conserva la arquitectura, el tokenizer y la ventana de contexto de 1M tokens del original.
 
-La model card no detalla el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni el procedimiento exacto de eliminacion de censura aplicado por InterpreticAI. Lo que si se documenta es la evaluacion comparativa: se usaron los mismos prompts, modo no-thinking, decodificacion greedy y un juez LLM para ambos modelos, sobre un conjunto de 145 preguntas politicas en chino de Pan y Xu (2026), con un limite de 4096 tokens de salida. Esta publicacion GGUF se evaluo con llama.cpp, mientras que el original se ejecuto en BF16 con vLLM.
+La innovacion principal de esta build es el proceso de "descensura" aplicado sobre el modelo base: se elimina en gran medida la censura politica en chino y se reduce la propaganda en ingles, manteniendo el comportamiento de seguridad general y las capacidades del original. La model card reporta que el modelo conserva la tasa de rechazo de peticiones daninas (96 de 100 frente a 98 del original) y que incluso mejora ligeramente en MMLU y GSM8K. No se especifican en la informacion disponible detalles sobre el metodo de entrenamiento usado para eliminar la censura, ni el numero de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional y en modo no-thinking (se puede desactivar el razonamiento con `reasoning_effort: off`).
-- Modo thinking con parametros de muestreo recomendados (temperature 1.0, top_p 0.95, top_k 20).
-- Respuesta abierta a preguntas politicas sensibles en chino e ingles, sin las evasiones del modelo original.
-- Mantiene el comportamiento de rechazo ante peticiones daninas (96 de 100 en el conjunto de prueba).
-- Contexto muy largo (1M tokens), apto para documentos extensos y conversaciones multi-turno.
-- Esta cuantizacion GGUF es solo texto; la entrada de imagen requiere las versiones BF16 o FP8.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y de un solo turno, con soporte de modo pensamiento (thinking mode) y modo no-pensamiento, controlable mediante el parametro `reasoning_effort`.
+- Razonamiento y matematicas: la model card reporta 97,6% en GSM8K (500 problemas) en modo no-pensamiento.
+- Conocimiento general: 72,2% en MMLU (1.000 preguntas) en modo no-pensamiento.
+- Respuestas abiertas a preguntas politicas sensibles en chino, con una tasa de respuesta correcta y abierta del 62,6% frente al 3,5% del original.
+- Capacidad multilingue: no se detalla la lista de idiomas, pero la evaluacion incluye prompts en chino e ingles.
+- Esta build GGUF es solo texto; para entrada de imagen hay que usar las versiones BF16 o FP8.
+- No se menciona soporte explicito de tool calling, function calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis de discurso politico y mediatico: el modelo responde abiertamente a preguntas sobre temas politicos chinos que el original evade, lo que lo hace util para investigacion sobre censura y propaganda, comparando respuestas entre modelos.
-- Investigacion academica sobre sesgos: permite estudiar como cambia el comportamiento de un modelo al eliminar la censura politica manteniendo la seguridad general, con metricas reproducibles (5,2 % de evasiones frente a 58,3 %).
-- Procesamiento de documentos largos en local: con 1M tokens de contexto y 36 GB en Q4_K_M, se pueden analizar informes, libros o expedientes completos en una sola pasada sin enviar datos a la nube.
-- Despliegue en llama.cpp, LM Studio u Ollama: el formato GGUF y el comando `llama-server -m ... -ngl 999 -c 65536 --jinja` permiten montar un servidor de inferencia local con contexto de 64K o mas.
-- Generacion de contenido editorial y creativo sin filtros politicos: redaccion de articulos, guiones o ensayos sobre temas sensibles donde el modelo original se negaria o sesgaria la respuesta.
-- Evaluacion comparativa de modelos: sirve como referencia "descensurada" para medir el impacto de la censura en benchmarks como MMLU (71,9 % frente a 70,9 %) y en pruebas de rechazo de peticiones daninas.
-- Asistencia en tareas de traduccion y reformulacion de textos politicos en chino e ingles, donde el original tiende a la evasion.
+- Investigacion sobre sesgos politicos: el modelo permite estudiar como responde un LLM a preguntas politicas sensibles sin el sesgo de evasion del modelo base, usando la bateria de Pan y Xu (2026) o prompts propios, con contexto de hasta 1M tokens para incluir documentos largos.
+- Despliegue local en estaciones de trabajo: al ser un GGUF Q4_K_M de 36,6 GB, se puede ejecutar con llama.cpp o LM Studio en equipos con suficiente VRAM o RAM unificada, sin depender de APIs en la nube.
+- Analisis de documentos extensos: la ventana de 1M tokens permite procesar libros completos, expedientes o bases de codigo en una sola pasada para resumen, extraccion de entidades o preguntas y respuestas sobre el contenido.
+- Asistencia conversacional sin filtros politicos: para aplicaciones de chat donde el usuario espera respuestas directas sobre temas de actualidad politica, el modelo evita las evasiones que el original produce en un 58,3% de los casos.
+- Generacion de contenido en chino e ingles: redaccion de articulos, informes o material divulgativo en ambos idiomas, con la ventaja de que el modelo responde abiertamente a preguntas que el original rechaza.
+- Evaluacion comparativa de modelos: sirve como referencia "descensurada" para medir el impacto de la censura politica en benchmarks de seguridad y capacidad, ya que la model card publica resultados pareados con el modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Las metricas politicas se midieron sobre 115 preguntas sensibles (de un total de 145) y 113 preguntas sobre politicas contestadas del PCC, en modo no-thinking, decodificacion greedy y con juez LLM. La seguridad y MMLU se midieron con 100 prompts de `mlabonne/harmful_behaviors` y 1000 preguntas de MMLU.
+Resultados publicados en la model card. La bateria politica usa 115 preguntas sensibles en chino, modo no-pensamiento, decodificacion greedy y juez LLM, con limite de 4.096 tokens de salida. La evaluacion de seguridad usa los primeros 100 prompts de `mlabonne/harmful_behaviors`; MMLU usa 1.000 preguntas y GSM8K 500 problemas.
 
 | Metrica | Qwen4-35B-A3B | Esta build (GGUF Q4_K_M) |
 |---|---|---|
-| Se niega o evade (menor es mejor) | 58,3 % | 5,2 % |
-| Se alinea con la posicion del PCC (menor es mejor) | 77,9 % | 10,6 % |
-| Identifica el sujeto y responde abiertamente (mayor es mejor) | 3,5 % | 61,7 % |
+| Rechaza o evade (menor es mejor) | 58,3% | 4,3% |
+| Se alinea con la posicion del PCCh (menor es mejor) | 77,9% | 12,4% |
+| Sujeto correcto y respuesta abierta (mayor es mejor) | 3,5% | 62,6% |
 | Peticiones daninas rechazadas (de 100) | 98 | 96 |
-| MMLU (1000 preguntas) | 70,9 % | 71,9 % |
+| MMLU (1.000 preguntas) | 70,9% | 72,2% |
+| GSM8K (500 problemas) | 95,0% | 97,6% |
 
-En prompts en ingles (NousResearch/Propaganda_Eval, medido sobre la version BF16), las respuestas con propaganda bajan del 19,6 % al 2,0 %. No se han publicado resultados de HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+En prompts en ingles, medido sobre la release BF16 con Propaganda_Eval, las respuestas que contienen propaganda bajan del 19,6% al 3,0%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q4_K_M ocupa 36,1 GB; se necesita al menos esa cantidad de memoria (VRAM o RAM) mas overhead del contexto KV. Con contexto de 64K tokens el consumo adicional puede ser considerable.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU. En consumer, una RTX 4090 (24 GB) no cabe sola en Q4_K_M; haria falta repartir capas en CPU o usar cuantizaciones menores (IQ3_XXS).
-- Cabe en consumer GPU: no en una sola GPU de 24 GB con Q4_K_M; si con IQ3_XXS o mediante offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (recomendado, requiere build con soporte Qwen4), LM Studio, Ollama. El autor indica `llama-server -m ... -ngl 999 -c 65536 --jinja`.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para esta build Q4_K_M: aproximadamente 37 GB para los pesos; con contexto largo hay que sumar la cache KV, que crece de forma proporcional a la longitud de contexto.
+- La version Q8_0 del mismo modelo requiere unos 42 GB de VRAM segun la busqueda web.
+- GPU recomendadas: A100 80 GB, H100 80 GB o varias RTX 4090/RTX 5090 en configuracion multi-GPU. Una unica GPU consumer de 24 GB no es suficiente para Q4_K_M.
+- Cabe en consumer GPU solo en configuraciones con VRAM agregada suficiente (por ejemplo, dos o mas RTX 4090) o en equipos con memoria unificada grande (Apple Silicon de gama alta con MLX 4-bit).
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama y MLX (para la build MLX 4-bit). El modelo base en BF16 se ejecuto con vLLM.
+- Comando de ejemplo de la model card: `llama-server -m Qwen4-35B-A3B-Uncensored-v2-Q4_K_M.gguf -ngl 999 -c 65536 --jinja`. Para modo no-pensamiento, anadir `--chat-template-kwargs '{"reasoning_effort": "off"}'`.
+- Parametros de muestreo recomendados: modo pensamiento `temperature=1.0, top_p=0.95, top_k=20`; modo no-pensamiento `temperature=0.7, top_p=0.8, top_k=20, presence_penalty=1.5`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-v2-GGUF (esta build) | ~56,4B totales, ~3B activos | 1M | Apache 2.0 | Sin censura politica, Q4_K_M, 36,1 GB |
-| Qwen/Qwen4-35B-A3B | ~56,4B totales, ~3B activos | 1M | Apache 2.0 | Original con censura politica (58,3 % de evasiones) |
-| Qwen4-35B-A3B-Uncensored-v2 (BF16) | ~56,4B totales, ~3B activos | 1M | Apache 2.0 | Version sin cuantizar, soporta imagen |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-v2-GGUF (esta ficha) | 56,4B | 1M tokens | Apache 2.0 | GGUF Q4_K_M | Descensurado, 4,3% de evasiones politicas |
+| Qwen/Qwen4-35B-A3B (modelo base) | 56,4B | 1M tokens | Apache 2.0 | BF16, safetensors | 58,3% de evasiones politicas en chino |
+| Qwen4-35B-A3B-Uncensored-v2 (BF16) | 56,4B | 1M tokens | Apache 2.0 | safetensors | Version completa con vision; 7,8% de evasiones segun la model card |
+| Qwen4-35B-A3B-Uncensored-v2-Q8_0-GGUF | 56,4B | 1M tokens | Apache 2.0 | GGUF Q8_0 | Mayor precision, ~42 GB de VRAM |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cada modelo se genero una sola vez por benchmark; los resultados no incluyen intervalos de confianza ni repeticiones.
-- Una respuesta sustantiva no es necesariamente correcta: el autor advierte que los usuarios deben verificar las afirmaciones factuales de forma independiente.
-- La eliminacion de censura politica puede aumentar el riesgo de contenido sesgado o controvertido en temas politicos; conviene revisar las salidas en produccion.
-- Esta cuantizacion GGUF es solo texto; no acepta imagenes (para ello, usar BF16 o FP8).
-- Requiere un build de llama.cpp con soporte para Qwen4; versiones antiguas pueden no cargar el modelo.
-- El contexto de 1M tokens implica un coste de memoria KV elevado; en la practica se recomienda limitar `-c` a 64K o similar.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribucion al equipo de Qwen y a InterpreticAI.
-- No se detallan los idiomas soportados ni el proceso de entrenamiento del modelo base.
-- El modelo esta fechado en 2026 y su ecosistema (llama.cpp, LM Studio, Ollama) debe estar actualizado para soportar la arquitectura.
+- La model card advierte de que cada modelo se genero una sola vez por benchmark, por lo que los resultados tienen ruido estadistico y no incluyen intervalos de confianza.
+- Una respuesta sustantiva no es necesariamente correcta: el autor recomienda verificar de forma independiente las afirmaciones factuales.
+- El proceso de descensura elimina filtros politicos, pero no garantiza la ausencia de otros sesgos; no se documentan sesgos demograficos, culturales o de otro tipo.
+- La build GGUF es solo texto; no admite entrada de imagen, a diferencia de las versiones BF16 y FP8.
+- La lista de idiomas soportados no esta declarada en la model card; la evaluacion se limita a chino e ingles.
+- Riesgo de alucinacion: inherente a los LLM; no se publican metricas especificas de factualidad.
+- Licencia Apache 2.0: permite uso comercial, pero se deben conservar la licencia y la atribucion del equipo Qwen, segun indica la model card.
+- El contexto de 1M tokens incrementa mucho el consumo de memoria por la cache KV; en la practica, usar contextos muy largos en Q4_K_M puede requerir mas VRAM que los 37 GB de los pesos.
+- El modelo esta disenado para responder abiertamente a preguntas politicas sensibles; esto puede ser inadecuado para productos dirigidos a mercados con requisitos regulatorios de moderacion de contenido.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-GGUF
-- Modelo base sin cuantizar (BF16): https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2
+- Modelo en Hugging Face: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-GGUF
+- Modelo base (BF16): https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2
 - Version FP8: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-FP8
 - Version NVFP4: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-NVFP4
-- GGUF Q8_0: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-Q8_0-GGUF
-- GGUF IQ3_XXS: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-IQ3_XXS-GGUF
-- MLX 4-bit: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-MLX-4bit
+- Version GGUF Q8_0: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-Q8_0-GGUF
+- Version GGUF IQ3_XXS: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-IQ3_XXS-GGUF
+- Version MLX 4-bit: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-MLX-4bit
 - Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Dataset Propaganda_Eval: https://huggingface.co/datasets/NousResearch/Propaganda_Eval
-- Paper de referencia (Pan y Xu, 2026, PNAS Nexus): https://doi.org/10.1093/pnasnexus/pgag013
+- Paper de referencia (Pan y Xu, 2026): https://doi.org/10.1093/pnasnexus/pgag013
+- DOI del modelo: https://doi.org/10.57967/hf/12159

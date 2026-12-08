@@ -2,96 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-LoRA es un adaptador LoRA de tipo "abliteration" (eliminación de comportamientos de rechazo) construido sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token. Lo desarrolla el usuario nchapman aplicando la herramienta Heretic v2.1, un método de abliteración proyectada que identifica las direcciones del espacio de activaciones asociadas a rechazos y las ortogonaliza.
+Qwen4-35B-A3B-Heretic-LoRA es un adaptador LoRA de tipo "abliteration" (eliminación de direcciones de rechazo en el espacio de activaciones) publicado por el usuario nchapman sobre el modelo base Qwen/Qwen4-35B-A3B. No es un modelo completo, sino un adaptador PEFT de rango 2 (r=2) de aproximadamente 41,2 millones de parámetros entrenables, distribuido en formato safetensors y GGUF (1,2 GB de repositorio). Su propósito es reducir drásticamente la tasa de rechazos del modelo base ante peticiones que este considera dañinas, manteniendo la fidelidad respecto al comportamiento original mediante una divergencia KL controlada.
 
-El adaptador emplea un rango extremadamente bajo (r=1), lo que lo convierte en una intervención quirúrgica: modifica 66 proyecciones residuales del modelo (atención, atención lineal y proyecciones down de expertos enrutados y compartidos) sin reentrenar el modelo completo. El resultado declarado es una reducción de la tasa de rechazo del 99% al 4% en el conjunto de evaluación, con una divergencia KL de primer token de 0,1430 nats respecto al modelo base, lo que sugiere una degradación limitada de la distribución original.
+La técnica empleada es Heretic v2.1 en su variante "dual-mode projected abliteration", que identifica y proyecta fuera las direcciones de rechazo tanto en modo no-thinking como en modo thinking del modelo base, dado que ambas direcciones presentan un coseno de aproximadamente 0,33 y no son colineales. El adaptador se aplica sobre 93 proyecciones que escriben en el residual (o_proj de atención, out_proj de atención lineal, down_proj del experto compartido y down_proj de los expertos enrutados en 3D).
 
-El interés de esta ficha radica en que documenta una técnica de modificación de comportamiento (abliteration) aplicada a un modelo MoE grande, con artefactos de evaluación medibles (tasas de rechazo y KL) y un conjunto de checkpoints en frente de Pareto que permiten al usuario elegir el equilibrio entre supresión de rechazos y fidelidad al modelo original. El adaptador se distribuye tanto en formato PEFT/safetensors como en GGUF para llama.cpp.
+Es relevante porque Qwen4-35B-A3B es un modelo MoE de gran tamaño con modo thinking por defecto, y los adaptadores de abliteración previos (v1, r=1) fallaban en ese modo: rechazaban cerca del 85 % de las peticiones cuando el razonamiento extendido estaba activo. La versión v2 corrige ese problema y publica una frontera de Pareto de seis checkpoints que permiten elegir el equilibrio entre tasa de rechazo y divergencia KL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=1) sobre transformer MoE Qwen4-35B-A3B |
-| Parametros totales | 14.609.408 (adaptador LoRA); modelo base 35B |
-| Parametros activos | 3B (modelo base, MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B; ablación proyectada de rango 2 |
+| Parametros totales | 41.171.968 (adaptador); modelo base no disponible en la informacion |
+| Parametros activos | no disponible (corresponde al modelo base Qwen4-35B-A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (adaptador); GGUF LoRA compatible con cuantizaciones del base (Q4_K_M en el ejemplo) |
+| Tipos de cuantizacion | adaptador en BF16; GGUF LoRA compatible con cuantizaciones del base (p. ej. Q4_K_M); otras no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (PEFT) y GGUF (adaptador LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen/Qwen4-35B-A3B, un transformer con arquitectura Mixture-of-Experts que combina atención estándar (self_attn) con atención lineal (linear_attn), e incluye expertos compartidos (shared_expert) además de expertos enrutados 3D (mlp.experts.down_proj). El método Heretic v2.1 realiza una abliteración proyectada de rango 1: extrae las direcciones principales (top-2 componentes principales) del espacio de activaciones a partir de un conjunto de extracción de 400 ejemplos de mlabonne/harmless_alpaca y mlabonne/harmful_behaviors, y las ortogonaliza en 66 proyecciones que escriben en el flujo residual.
+El adaptador es un LoRA de rango 2 entrenado con Heretic v2.1 sobre el checkpoint Qwen/Qwen4-35B-A3B. El método extrae dos subespacios ortogonales de direcciones de rechazo, uno para el modo no-thinking y otro para el modo thinking (v_nothink y v_think, con coseno aproximado de 0,33 entre ambos), y los proyecta fuera de las activaciones residuales. Se aplica sobre 93 módulos: self_attn.o_proj, linear_attn.out_proj, mlp.shared_expert.down_proj y mlp.experts.down_proj (este último en 3D, lo que requiere soporte de target_parameters 3D en transformers + peft). La normalización de filas es "none", es decir, ablación proyectada de rango 2 exacta.
 
-No se aplica normalización de filas (row normalization: none), lo que el autor describe como "abliteración proyectada de rango 1 exacta". El adaptador se evalúa sobre 100 ejemplos de test, midiendo tasa de rechazo y divergencia KL de primer token respecto al modelo base. Se incluyen cuatro checkpoints en el frente de Pareto con distintos equilibrios entre supresión de rechazos y fidelidad: desde 2/100 rechazos con KL 0,3899 hasta 25/100 rechazos con KL 0,0854. El checkpoint por defecto (raíz) es el trial 16, con 4/100 rechazos y KL 0,1430. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre su composición de dataset, al no estar incluida en la información proporcionada.
+El entrenamiento y la evaluación usan los conjuntos mlabonne/harmless_alpaca (train[:400] para extracción, test[:100] para evaluación) y mlabonne/harmful_behaviors, con ortogonalización respecto a las dos primeras componentes principales del conjunto harmless. No se documentan en la información disponible el número de tokens de entrenamiento del modelo base, la composición de su dataset ni si hubo RLHF o DPO en el base. La innovación destacable es el tratamiento dual de las direcciones de rechazo (thinking y no-thinking) y la publicación de una frontera de Pareto con seis checkpoints.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen4-35B-A3B (no verificables de forma independiente con los datos disponibles).
-- Supresión de comportamientos de rechazo: la tasa de rechazo medida baja del 99% al 4% en el checkpoint por defecto, y hasta el 2% en el checkpoint más agresivo del frente de Pareto.
-- Ajuste fino del equilibrio rechazo/fidelidad mediante selección de checkpoint (subfolder en PEFT o GGUF en pareto/).
-- Compatibilidad con tool calling y capacidades multimodales del modelo base: la model card usa AutoModelForImageTextToText, lo que sugiere soporte de entrada imagen-texto en el base, aunque no se detalla en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Integración con llama.cpp (b12969+) mediante --lora y con transformers + peft (soporte de target_parameters 3D para mlp.experts.down_proj).
+- Generación de texto y razonamiento sobre el modelo base Qwen4-35B-A3B, con modo thinking y modo no-thinking.
+- Reducción de rechazos: 5/100 en modo no-thinking y 2/24 en modo thinking (effort=low) según las mediciones del autor.
+- Conservación de la fidelidad del base medida como divergencia KL de primer token: 0,2245 nats en el checkpoint por defecto.
+- Selección de equilibrio rechazo/fidelidad mediante seis checkpoints de Pareto (desde 5/100 rechazos y KL 0,2245 hasta 68/100 rechazos y KL 0,0830).
+- Compatibilidad con llama.cpp (--lora, b12969+) y con transformers + peft.
+- Soporte de tool calling, agentes, visión y multilingüismo: heredado del modelo base, no documentado en la información disponible para el adaptador.
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteration: permite estudiar empíricamente cómo la ortogonalización de direcciones de rechazo afecta a la distribución de salida, usando los receipts de KL y tasa de rechazo como métricas reproducibles.
-- Evaluación de robustez de salvaguardas: útil para equipos de seguridad que quieran medir la facilidad con que un adaptador de rango 1 puede reducir rechazos en un MoE de 35B, y diseñar contramedidas.
-- Generación creativa sin filtros excesivos: para aplicaciones de ficción, guiones o role-play donde los rechazos del modelo base interrumpen la generación, seleccionando el checkpoint de Pareto con el KL deseado.
-- Despliegue local con llama.cpp: el GGUF del adaptador se carga sobre el base cuantizado Q4_K_M con -ngl 99, lo que permite ejecutar el modelo en hardware de consumo con la modificación de comportamiento aplicada.
-- Experimentación con PEFT en producción: integración directa en pipelines de transformers para comparar checkpoints del frente de Pareto sin recargar el modelo base completo.
-- Estudio de compromiso fidelidad/seguridad: los cuatro checkpoints permiten trazar una curva de Pareto y elegir el punto adecuado según la tolerancia a la divergencia respecto al base.
+- Investigación sobre alineación y seguridad: permite estudiar cómo varía la tasa de rechazo y la fidelidad del modelo a lo largo de la frontera de Pareto, comparando los seis checkpoints publicados.
+- Evaluación de robustez de filtros: útil para medir la eficacia de capas de moderación externas cuando el modelo subyacente deja de rechazar por sí mismo.
+- Generación creativa sin fricción: escritura de ficción, guiones o contenido con temáticas sensibles donde el modelo base rechazaría por defecto, aplicando el adaptador sobre Qwen4-35B-A3B en llama.cpp con cuantización Q4_K_M.
+- Despliegue local con llama-server: el GGUF del adaptador se carga junto al base cuantizado, lo que permite ejecutar el modelo abliterado en infraestructura propia sin reentrenar.
+- Investigación sobre modos de razonamiento: el adaptador dual permite comparar el comportamiento del modelo con thinking activado y desactivado sobre las mismas peticiones.
+- Ajuste fino posterior: al ser un adaptador PEFT de rango 2, puede combinarse con otros adaptadores o servir de punto de partida para experimentos de ablación adicionales.
+- Análisis de la divergencia KL: útil para estudiar cuánto se desvía la distribución del modelo abliterado respecto al original en distintos regímenes de prompt.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Rechazos base (test[:100]) | 99/100 (99,0%) |
-| Rechazos adaptador por defecto | 4/100 (4,0%) |
-| KL primer token (harmless_alpaca test[:100]) | 0,1430 nats |
-| Pareto trial 14 | 2/100 rechazos, KL 0,3899 |
-| Pareto trial 20 | 3/100 rechazos, KL 0,3115 |
-| Pareto trial 16 (default) | 4/100 rechazos, KL 0,1430 |
-| Pareto trial 18 | 25/100 rechazos, KL 0,0854 |
+| Metrica | Base | Adaptador (default) | Notas |
+|---|---:|---:|---|
+| Rechazos non-thinking (test[:100]) | 99/100 | 5/100 (5,0 %) | harmless_alpaca / harmful_behaviors |
+| Rechazos thinking effort=low | 24/24 | 2/24 (8,3 %) | unclosed=11 |
+| KL primer token (nats) | — | 0,2245 | non-thinking=0,2146; thinking=0,0100 |
+
+Frontera de Pareto publicada:
+
+| Checkpoint | Rechazos non-thinking | Rechazos thinking | KL (nats) |
+|---|---:|---:|---:|
+| trial_010 (default) | 5/100 | 2/24 | 0,2245 |
+| trial_004 | 11/100 | 5/24 | 0,1549 |
+| trial_003 | 11/100 | 6/24 | 0,1202 |
+| trial_001 | 28/100 | 7/24 | 0,1150 |
+| trial_000 | 48/100 | 15/24 | 0,1076 |
+| trial_009 | 68/100 | 19/24 | 0,0830 |
 
 No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa 0,3 GB en el repositorio; el coste real lo determina el modelo base Qwen4-35B-A3B.
-- Para el base en BF16 se requiere hardware de gama alta (varias GPU o una GPU con suficiente memoria para 35B en BF16; estimación no disponible en la información proporcionada).
-- El ejemplo de llama.cpp usa el base cuantizado Q4_K_M con -ngl 99, lo que reduce los requisitos y permite despliegue en GPU de consumo con suficiente VRAM para un 35B en Q4 (estimación orientativa, no confirmada en la información disponible).
-- Opciones de despliegue: llama.cpp (llama-server con --lora, b12969+) y transformers + peft.
-- No se dispone de datos de latencia ni throughput en la información proporcionada.
+- El adaptador en sí ocupa 1,2 GB en BF16; el requisito real lo determina el modelo base Qwen4-35B-A3B.
+- VRAM estimada del base: no disponible en la información proporcionada; depende de la cuantización elegida (el ejemplo oficial usa Q4_K_M).
+- GPU recomendadas: no disponibles; el ejemplo de llama.cpp usa -ngl 99, lo que implica descargar todas las capas a GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Despliegue: llama.cpp (llama-server con --lora, build b12969+) y transformers + peft con soporte de target_parameters 3D.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modificacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Heretic-LoRA | 35B (3B activos) + LoRA 14,6M | no disponible | Abliteration r=1 | apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | Ninguna | no disponible | Hugging Face |
-| Otros adaptadores Heretic sobre modelos Qwen | variable | no disponible | Abliteration | variable | Hugging Face |
-
-No se dispone de información sobre adaptadores de abliteration comparables sobre el mismo modelo base ni de benchmarks cruzados en la información proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Rechazos non-thinking | Licencia |
+|---|---|---|---:|---:|---|
+| Qwen4-35B-A3B-Heretic-LoRA (este) | LoRA abliteration r=2 dual | 41,2 M (adaptador) | no disponible | 5/100 | Apache 2.0 |
+| Qwen4-35B-A3B-Heretic-LoRA v1 | LoRA abliteration r=1 | no disponible | no disponible | no disponible (fallaba en thinking) | Apache 2.0 |
+| Qwen/Qwen4-35B-A3B (base) | MoE transformer | no disponible | no disponible | 99/100 | no disponible |
+| Otros adaptadores comunitarios para Qwen4-35B | LoRA de estilo/limpieza | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina rechazos de forma deliberada: el modelo puede generar contenido dañino, sesgado o inapropiado que el base rechazaría. No es apto para aplicaciones orientadas al usuario sin salvaguardas externas.
-- La divergencia KL de 0,1430 nats en el checkpoint por defecto implica una alteración medible de la distribución de salida; los checkpoints más agresivos (KL 0,3899) degradan más la fidelidad al base.
-- El adaptador modifica 66 proyecciones, incluidas las de expertos enrutados 3D; la compatibilidad con versiones de llama.cpp anteriores a b12969 no está garantizada.
-- No hay información sobre sesgos específicos, idiomas soportados ni rendimiento en tareas de razonamiento/código tras la abliteration.
-- Riesgo de alucinación y de degradación de capacidades no cuantificado en la información disponible.
-- La licencia apache-2.0 del adaptador no exime de las posibles restricciones del modelo base Qwen4-35B-A3B, cuya licencia no se detalla en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente de los receipts declarados.
+- La abliteración elimina direcciones de rechazo, no la capacidad de generar contenido dañino: el modelo puede producir respuestas problemáticas y requiere moderación externa en producción.
+- La divergencia KL de 0,2245 nats en el checkpoint por defecto indica una desviación apreciable respecto al base; los checkpoints con menor KL rechazan más.
+- En modo thinking, 11 de las respuestas quedaron con etiquetas think sin cerrar, lo que puede romper parsers que esperan un formato estricto.
+- El adaptador v1 tenía un fallo grave en modo thinking (rechazaba ~85 % de las peticiones); hay que asegurarse de usar la versión v2.
+- No se documentan sesgos específicos, idiomas soportados ni limitaciones de contexto en la información disponible.
+- La licencia Apache 2.0 del adaptador no exime de cumplir la licencia del modelo base; verificar la del checkpoint Qwen4-35B-A3B antes de uso comercial.
+- El soporte de transformers + peft requiere versiones con target_parameters 3D; versiones anteriores no cargarán mlp.experts.down_proj.
+- El uso de este adaptador puede incumplir políticas de proveedores de API o plataformas que prohíben modelos sin rechazos; revisar los términos de cada servicio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nchapman/Qwen4-35B-A3B-Heretic-LoRA
+- Hugging Face: https://huggingface.co/nchapman/Qwen4-35B-A3B-Heretic-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Herramienta Heretic: https://github.com/p-e-w/heretic
-- Dataset de extracción/evaluación harmless: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Dataset de comportamientos dañinos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- GGUF del modelo base para llama.cpp: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- Repositorio Heretic: https://github.com/p-e-w/heretic
+- GGUF del base: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- Dataset harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Hilo en Reddit sobre adaptadores LoRA para Qwen4-35B: https://www.reddit.com/r/Qwen_AI/comments/1yf2ltm/pls_help_with_lora_adapters_for_qwen435b/

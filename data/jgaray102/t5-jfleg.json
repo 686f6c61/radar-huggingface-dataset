@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "jgaray102/t5-jfleg",
+  "slug": "jgaray102-t5-jfleg",
+  "author": "jgaray102",
+  "url": "https://huggingface.co/jgaray102/t5-jfleg",
+  "created_at": "2026-12-08T00:12:04.000Z",
+  "updated_at": "2026-12-08T00:27:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "t5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 60506624,
+  "parameters_human": "60.5M",
+  "storage_bytes": 242047225,
+  "storage_human": "242 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

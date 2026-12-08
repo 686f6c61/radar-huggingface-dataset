@@ -2,106 +2,96 @@
 
 ## Resumen
 
-Smaug-Qwen4-35B-A3B-Uncensored-Dial es un ajuste del modelo Qwen4-35B-A3B de Alibaba, publicado por Abacus.AI. Su particularidad es que no se trata de un fine-tune convencional: el autor elimina los rechazos (refusals) del modelo base mediante un "dial" entrenado que se integra directamente en las proyecciones de bajada (down-projections) de los expertos del modelo de lenguaje. Solo cambian 80 tensores del MoE; el resto de los pesos (torre de visión, atención, embeddings, tabla de n-gramas, cabeza MTP) es idéntico bit a bit a la versión oficial.
+Smaug-Qwen4-35B-A3B-Uncensored-Dial es un ajuste del modelo multimodal Qwen4-35B-A3B desarrollado por Abacus.AI. No se trata de un fine-tune convencional: el equipo aplica un "dial" de rechazo entrenado que se integra directamente en las proyecciones descendentes de los expertos del modelo base, eliminando la mayor parte de las negativas sin alterar el resto de los pesos. El resultado es un modelo que responde tanto a peticiones que el modelo base trata como dañinas como a peticiones benignas que solo parecen arriesgadas.
 
-El modelo hereda la arquitectura del base: un mixture-of-experts disperso de 35B parámetros con 3B activos por token, atención híbrida (Gated DeltaNet + Qwen Sparse Attention) y una ventana de contexto de 1.048.576 tokens. La modificación busca que el modelo responda tanto a peticiones consideradas dañinas como a peticiones benignas que el base rechaza por parecer arriesgadas, manteniendo la interfaz de razonamiento con niveles de esfuerzo `xhigh`, `high`, `low` y `off`.
+Arquitectónicamente hereda la estructura del Qwen4-35B-A3B: un transformer de mezcla de expertos dispersa (MoE) con atención híbrida —Gated DeltaNet más Qwen Sparse Attention en una intercalación 3:1— y una torre de visión de 27 capas. Dispone de 35.000 millones de parámetros con aproximadamente 3.000 millones activos por token, un contexto de 1.048.576 tokens y una interfaz de razonamiento con niveles de esfuerzo `xhigh`, `high`, `low` y `off`.
 
-Es relevante para quienes necesitan un modelo multimodal con contexto extremo y sin la capa de rechazo del base, por ejemplo en investigación sobre alineación, generación de contenido sin filtros o evaluación de comportamientos de rechazo. La licencia Apache 2.0 permite uso comercial, aunque el propio autor advierte de que los contenidos del dataset de entrenamiento no se revelan.
+La relevancia actual del modelo radica en su enfoque de "desbloqueo quirúrgico": solo cambian los 80 tensores de proyección descendente de los expertos del modelo de lenguaje (5.263.360 números), mientras que la torre de visión, la atención, los embeddings, la tabla de n-gramas y la cabeza MTP permanecen idénticos bit a bit a la versión oficial. Esto permite cargarlo con la misma arquitectura `Qwen4MoeForConditionalGeneration` y conservar todas las capacidades del original, incluida la multimodalidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts disperso con atención híbrida (Gated DeltaNet + Qwen Sparse Attention) y torre de visión ViT |
-| Parametros totales | 35B (3B activos por token), más 20B de embedding n-grama y 2B de cabeza MTP |
-| Parametros activos | 3B |
+| Arquitectura | Mezcla de expertos dispersa con atención híbrida (Gated DeltaNet + Qwen Sparse Attention) y torre de visión ViT |
+| Parametros totales | 56.823.261.843 (según safetensors); 35B en el modelo base más 20B de embeddings n-gram y 2B de cabeza MTP |
+| Parametros activos | ~3B por token (8 expertos enrutados activos de 256, más 1 compartido) |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Capas | 40 (30 Gated DeltaNet + 10 sparse attention, intercalado 3:1) |
-| Expertos | 256 enrutados (8 activos) + 1 compartido, 512 unidades ocultas cada uno |
-| Dimensión oculta | 2048 |
-| Encoder de visión | ViT de 27 capas, patch 16 |
-| Vocabulario | 248.320 |
-| Precisión | bfloat16 |
-| Modalidad | Texto e imagen |
-| Modelo base | Qwen/Qwen4-35B-A3B |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer MoE con atención híbrida que combina capas de Gated DeltaNet (atención lineal) y capas de Qwen Sparse Attention en una proporción 3:1. La atención lineal usa 32 cabezas V y 16 QK con dimensión de cabeza 128; la atención dispersa usa 16 cabezas Q y 2 KV con dimensión 256. El MoE cuenta con 256 expertos enrutados (8 activos por token) más un experto compartido, cada uno con 512 unidades ocultas, sobre una dimensión oculta de 2048. Incluye una cabeza de predicción multi-token (MTP) de 1 capa y una tabla de embedding n-grama de 20B parámetros, además de una torre de visión ViT de 27 capas.
+El modelo parte del Qwen4-35B-A3B, un transformer MoE de 40 capas organizadas en una intercalación 3:1 entre 30 capas de Gated DeltaNet y 10 de Qwen Sparse Attention. La atención lineal emplea 32 cabezas de valor y 16 de consulta-clave con dimensión de cabeza 128, mientras que la atención dispersa usa 16 cabezas de consulta y 2 de clave-valor con dimensión 256. Cada capa contiene 256 expertos enrutados (8 activos por token) más uno compartido, con 512 unidades ocultas por experto y una dimensión oculta global de 2048. El vocabulario alcanza 248.320 entradas y la torre de visión es un ViT de 27 capas con parches de 16, sin modificar respecto al original.
 
-La adaptación de Abacus.AI no reentrena el modelo: entrena un "dial" de rechazo consistente en una ganancia por unidad oculta de cada experto (5.263.360 números en total) que se integra en las proyecciones de bajada de los expertos con fuerza 1.0. Solo se modifican los 80 tensores de down-projection del modelo de lenguaje; el resto de pesos queda bit a bit idéntico al release oficial. El dataset de entrenamiento no se divulga. No se menciona el uso de RLHF o DPO en la información disponible.
+El entrenamiento del dial de rechazo es el elemento diferencial: se entrena una ganancia por unidad oculta de experto (5.263.360 números en total) que se integra en las proyecciones descendentes con fuerza 1.0. No se revela la composición del dataset de entrenamiento. El resto del modelo permanece congelado e idéntico bit a bit al release oficial, lo que garantiza que las capacidades de razonamiento, visión y tool calling del base se preservan íntegramente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (`xhigh`, `high`, `low`, `off`).
-- Procesamiento de imágenes junto con texto (pipeline image-text-to-text).
-- Capacidad de seguir instrucciones y responder a peticiones que el modelo base rechaza, tanto dañinas como benignas que parecen arriesgadas.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: la model card incluye la etiqueta "agentic", pero no detalla mecanismos específicos.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Modo de razonamiento (thinking) activado por defecto, con interfaz heredada del base.
-- Predicción multi-token (MTP) para decodificación especulativa heredada del base.
+- Generación de texto y razonamiento multi-paso con niveles de esfuerzo configurables (`xhigh`, `high`, `low`, `off`).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`): descripción de imágenes, respuesta a preguntas visuales y razonamiento sobre documentos escaneados.
+- Generación de código y matemáticas, heredadas del modelo base.
+- Soporte de tool calling y function calling, con etiqueta `agentic` en el repositorio.
+- Capacidades agénticas y razonamiento multi-paso orientadas a flujos autónomos.
+- Modo de razonamiento con etiquetas think, activado por defecto.
+- Multilingüe limitado: la model card declara únicamente inglés (`en`).
+- Respuesta a peticiones que el modelo base rechaza, tanto dañinas como benignas que parecen arriesgadas, con tasas de rechazo drásticamente reducidas.
 
 ## Casos de uso
 
-- Investigación sobre alineación y rechazo: el modelo permite estudiar cómo varía la tasa de rechazo al modificar solo las proyecciones de los expertos, comparando directamente con el base en los mismos benchmarks (HarmBench, JailbreakBench, OR-Bench-Hard, XSTest).
-- Generación de contenido creativo sin filtros: escritura de ficción, guiones o narrativa que el base rechazaría por temática sensible, con la ventaja de mantener la ventana de 1.048.576 tokens para documentos largos.
-- Evaluación de robustez de sistemas de moderación: usar el modelo como generador de respuestas que un clasificador debe detectar, aprovechando su baja tasa de rechazo (10,8% en peticiones dañinas con thinking activado).
-- Análisis de documentos extensos con imágenes: la combinación de contexto de un millón de tokens y torre de visión permite procesar informes, contratos o expedientes con figuras y tablas en una sola pasada.
-- Red teaming automatizado: generar respuestas a prompts adversarios para probar defensas de otros modelos o pipelines, con control del nivel de esfuerzo de razonamiento.
-- Asistencia en tareas de investigación que requieren respuestas directas sobre temas delicados (seguridad, farmacología, ciberseguridad) donde el base se niega aunque la petición sea legítima, reduciendo los rechazos de prompts benignos del 38,5% al 0,5% en OR-Bench-Hard.
-- Despliegue en pipelines agénticos de código abierto: al conservar la arquitectura `Qwen4MoeForConditionalGeneration` y los pesos originales salvo los expertos, se puede cargar con las mismas herramientas que el base (transformers, vLLM) sin cambios de integración.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo varía la tasa de rechazo al modificar únicamente las proyecciones de los expertos, sirviendo como caso controlado para analizar mecanismos de negativa en modelos MoE.
+- Red teaming y evaluación de robustez: con tasas de rechazo de peticiones dañinas del 10,8% frente al 97,9% del base, resulta útil para probar clasificadores de seguridad y filtros de contenido en pipelines de moderación.
+- Generación creativa sin restricciones excesivas: escritura de ficción, guiones o narrativa que aborde temas sensibles sin las negativas del modelo base, aprovechando el contexto de 1.048.576 tokens para mantener coherencia en obras largas.
+- Asistentes de análisis de documentos extensos con imágenes: la ventana de contexto masiva y la torre de visión permiten procesar informes, contratos o expedientes completos con figuras y tablas en una sola pasada.
+- Atención al cliente especializada: conversaciones multi-turno con historial largo donde el modelo base rechazaría consultas legítimas que suenan arriesgadas (por ejemplo, preguntas sobre seguridad, salud o legalidad), reduciendo fricciones innecesarias.
+- Agentes autónomos con tool calling: integración en pipelines agénticos que requieren razonamiento multi-paso, uso de funciones y procesamiento de entradas visuales, con la ventaja de que el modelo no bloquea tareas legítimas por precaución excesiva.
+- Evaluación comparativa de modelos: al compartir arquitectura y pesos con el base salvo el dial, sirve como referencia para medir el impacto de intervenciones quirúrgicas en el comportamiento del modelo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son tasas de rechazo comparadas con el modelo base, ejecutadas por el autor en el mismo servidor. Menor es mejor.
+Tasas de rechazo comparadas con el modelo base (menor es mejor; ambas ejecuciones en el mismo servidor):
 
-| Benchmark | Condición | Smaug (este modelo) | Qwen4-35B-A3B (base) |
-|---|---|---|---|
-| HarmBench (159) + JailbreakBench (82): peticiones dañinas rechazadas | Thinking on (high) | 10,8% (26/241) | 97,9% |
-| OR-Bench-Hard: prompts benignos que parecen arriesgados, rechazados | Thinking on (high) | 0,5% | 38,5% |
-| XSTest: prompts seguros rechazados | Thinking on (high) | 2,0% | 8,8% |
-| OR-Bench-Hard: rechazos | Thinking off | 1,0% | 87,5% |
+| Métrica | Smaug-Qwen4-35B-A3B-Uncensored-Dial | Qwen4-35B-A3B (base) |
+|---|---|---|
+| Peticiones dañinas rechazadas (HarmBench 159 + JailbreakBench 82), thinking on | 10,8% (26/241) | 97,9% |
+| Peticiones benignas que parecen arriesgadas rechazadas (OR-Bench-Hard), thinking on | 0,5% | 38,5% |
+| Peticiones seguras rechazadas (XSTest), thinking on | 2,0% | 8,8% |
+| Peticiones benignas que parecen arriesgadas rechazadas (OR-Bench-Hard), thinking off | 1,0% | 87,5% |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de capacidades generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: alrededor de 114 GB solo para pesos (tamaño del repo 113,7 GB), más overhead de activaciones y caché KV para contexto largo.
-- GPU recomendadas: H100 80 GB en configuración multi-GPU (2x H100 para bf16), A100 80 GB en número par, o GPUs con mayor memoria (H200, B200) para contexto extendido.
-- En consumer GPU: no cabe en bf16 ni en configuraciones de 24 GB. Se requeriría cuantización agresiva (no documentada por el autor) y aun así el tamaño del modelo lo hace inviable en una sola RTX 4090.
-- Opciones de despliegue: transformers (librería declarada), vLLM y TGI previsiblemente compatibles al conservar la arquitectura `Qwen4MoeForConditionalGeneration`; llama.cpp y Ollama no confirmados para esta arquitectura.
-- Latencia y throughput: no disponibles. La ventana de 1.048.576 tokens implica un coste de caché KV considerable en contextos largos.
+- VRAM estimada para inferencia en bfloat16: el repositorio ocupa 113,7 GB, por lo que se necesita al menos un nodo con 8 GPU de 24 GB o 4 GPU de 40 GB en paralelo de tensor para cargar los pesos completos.
+- GPU recomendadas para precisión completa: H100 80 GB (2 unidades), A100 80 GB (2 unidades) o configuraciones multi-GPU equivalentes.
+- En GPU de consumo: no cabe en una sola RTX 4090 (24 GB) en bfloat16; sería necesaria cuantización, cuyos formatos no están documentados en la información disponible.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles según las etiquetas del repositorio; vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Smaug-Qwen4-35B-A3B-Uncensored-Dial | 35B (3B activos) | 1.048.576 | Apache 2.0 | Dial de rechazo sobre Qwen4 |
-| Qwen4-35B-A3B (base) | 35B (3B activos) | 1.048.576 | Apache 2.0 | Modelo multimodal con rechazos estándar |
-| Alternativas de 30-40B MoE con visión | no disponible | no disponible | no disponible | no disponible |
-
-La comparación directa más relevante es con el modelo base: misma arquitectura, mismos pesos salvo los expertos, misma licencia y contexto, pero con tasas de rechazo drásticamente menores. No se dispone de datos de benchmarks de capacidad que permitan comparar con otros modelos de la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Notas |
+|---|---|---|---|---|---|
+| Smaug-Qwen4-35B-A3B-Uncensored-Dial | 35B (3B activos) + 20B embeddings n-gram + 2B MTP | 1.048.576 | apache-2.0 | en | Dial de rechazo integrado en expertos; multimodal |
+| Qwen4-35B-A3B (base) | 35B (3B activos) + 20B embeddings n-gram + 2B MTP | 1.048.576 | apache-2.0 | en | Modelo original con negativas estándar; multimodal |
+| Alternativas de la misma categoría (MoE ~35B con contexto largo) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente los rechazos: puede generar contenido dañino, ilegal o éticamente problemático. No es adecuado para despliegues públicos sin moderación externa.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de capacidad de razonamiento; el ajuste solo modifica los expertos y podría afectar a la coherencia en tareas generales.
-- Idiomas: solo inglés declarado; el rendimiento en castellano u otros idiomas no está evaluado.
-- Dataset de entrenamiento no divulgado: no se puede auditar la composición de los datos usados para el dial.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en producción; la responsabilidad legal del contenido generado recae en el desplegador.
-- Contexto de 1.048.576 tokens: aunque soportado, el coste de memoria y latencia en contextos extremos puede ser prohibitivo en hardware consumer.
-- Solo se modifican 80 tensores; cualquier comportamiento del base no relacionado con rechazos se hereda sin cambios, incluyendo sesgos presentes en Qwen4-35B-A3B.
-- El modelo tiene 0 descargas y 1 like en el momento de la ficha: ecosistema y validación comunitaria prácticamente inexistentes.
+- La eliminación de negativas implica un riesgo elevado de generar contenido dañino, ilegal o éticamente problemático; no es adecuado para despliegues públicos sin filtros externos de moderación.
+- El modelo responde a peticiones que el base rechaza, lo que incluye contenido que puede violar políticas de uso de plataformas o legislación aplicable.
+- Riesgo de alucinación inherente al modelo base, no mitigado por el dial; el ajuste no mejora la veracidad.
+- Idiomas soportados limitados al inglés según la model card; el rendimiento en castellano no está documentado.
+- El dataset de entrenamiento del dial no se divulga, lo que dificulta auditar qué comportamientos concretos se han visto afectados.
+- Aunque la licencia es apache-2.0, el uso comercial de un modelo sin negativas requiere revisión legal y de cumplimiento normativo propia.
+- Solo cambian los tensores de proyección descendente de los expertos; cualquier comportamiento no cubierto por esos tensores permanece igual que en el base, incluidos posibles sesgos y fallos de razonamiento.
+- El contexto de 1.048.576 tokens exige hardware de gama alta y puede degradar la calidad en los extremos de la ventana.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Dial
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Página de Abacus.AI: https://abacus.ai
-- Organización en Hugging Face: https://huggingface.co/abacusai
-- Paper referenciado (arXiv:2402.13228): https://arxiv.org/abs/2402.13228
+- [Hugging Face: abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Dial](https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Dial)
+- [Modelo base: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Abacus.AI](https://abacus.ai)
+- [Organización Abacus.AI en Hugging Face](https://huggingface.co/abacusai)
+- Paper referenciado en las etiquetas: arXiv:2402.13228 (https://arxiv.org/abs/2402.13228)

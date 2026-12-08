@@ -2,97 +2,97 @@
 
 ## Resumen
 
-`hastika-task-a-muril` es un modelo de clasificación de texto obtenido por fine-tuning de `google/muril-base-cased` para la detección binaria de discurso de odio (Non-Hate / Hate) en comentarios de YouTube con mezcla de código kannada-inglés (kanglish). Lo desarrolla Ganesh-Nadkarni como componente del sistema presentado a la tarea Task A del shared task HASTIKA @ ICON-2026, centrado en identificación de odio y de objetivos en texto code-mixed kannada-inglés.
+hastika-task-a-muril es un modelo de clasificacion de texto obtenido mediante fine-tuning de google/muril-base-cased para la deteccion binaria de discurso de odio (Non-Hate / Hate) en comentarios de YouTube escritos en kanglish, la variante code-mixed de kannada e ingles. Lo desarrolla Ganesh-Nadkarni como componente del sistema presentado a la tarea A del shared task HASTIKA en ICON-2026, centrado en odio y identificacion de objetivos en texto code-mixed kannada-ingles.
 
-El modelo es un transformer encoder de tipo BERT con 237.557.762 parámetros, licencia Apache 2.0 y pesos en safetensors, pensado para integrarse en pipelines de moderación de contenido mediante la API de `transformers` (`text-classification`). Su relevancia radica en abordar un escenario lingüístico poco cubierto por los modelos multilingües generalistas: la alternancia kannada-inglés típica de redes sociales en Karnataka, con transliteraciones latinas y ruido ortográfico.
+El modelo parte de la arquitectura BERT de MuRIL (Multilingual Representations for Indian Languages), con 237.557.762 parametros y tokenizador adaptado a transliteraciones de lenguas indias, lo que lo hace adecuado para texto donde el kannada aparece escrito tanto en alfabeto nativo como en caracteres latinos. Se entrena sobre el split oficial de HASTIKA con una division estratificada 88/12 y alcanza un macro-F1 de 0,762 en su conjunto de validacion reservado.
 
-Es importante señalar que el checkpoint es un componente individual de un ensemble junto con XLM-RoBERTa y un SVM calibrado sobre TF-IDF. El autor indica explícitamente que este modelo por sí solo es más débil que el conjunto: 0.762 de macro-F1 en su partición de validación interna, frente a 0.8162 del ensemble en validación y 0.7963 en el conjunto de test oficial.
+Es relevante porque el code-mixing kannada-ingles esta infrarrepresentado en los sistemas de moderacion, y porque el autor publica tanto el checkpoint como los scripts de entrenamiento y advierte explicitamente de que este modelo es solo un componente de un ensemble mas amplio (MuRIL, XLM-RoBERTa y un SVM calibrado con TF-IDF) que obtuvo 0,8162 de macro-F1 en validacion y 0,7963 en el test oficial. La licencia Apache 2.0 facilita su reutilizacion, aunque el autor lo orienta a investigacion y a asistir a moderadores humanos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (base de `google/muril-base-cased`) |
+| Arquitectura | Transformer encoder tipo BERT (MuRIL-base) |
 | Parametros totales | 237.557.762 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como contexto nativo documentado; entrenamiento con `max_length` de 160 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/ONNX no publicadas por el autor) |
-| Idiomas soportados | kannada (kn) e ingles (en), en registro code-mixed kannada-inglés (kanglish) |
+| Longitud de contexto | 512 tokens (maximo arquitectonico de MuRIL-base); entrenado con max_length 160 |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantizacion dinamica de PyTorch, no documentada por el autor) |
+| Idiomas soportados | kannada (kn) e ingles (en), incluido texto code-mixed kanglish |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tarea | Clasificacion de texto binaria (Non-Hate / Hate) |
+| Etiquetas | 0 = Non-Hate, 1 = Hate |
+| Modelo base | google/muril-base-cased |
+| Tamano del repositorio | 1.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/muril-base-cased`, un encoder transformer de la familia BERT entrenado por Google sobre texto multilingüe con énfasis en lenguas indias y en pares de transliteración. Sobre esa base se aplica una cabeza de clasificación de secuencia con dos etiquetas (`0`: Non-Hate, `1`: Hate), ajustada de extremo a extremo para la tarea.
+El modelo es un encoder transformer de la familia BERT con la configuracion de MuRIL-base: 12 capas, atencion multi-cabeza y un tokenizador entrenado sobre corpus de lenguas indias que cubre tanto escritura nativa como transliteraciones en alfabeto latino. Sobre esta base se anade una cabeza de clasificacion para dos etiquetas. No hay innovaciones arquitectonicas propias: el valor esta en el ajuste fino sobre dominio y registro especificos.
 
-El ajuste fino se realizó sobre la partición de entrenamiento del dataset HASTIKA, con una división estratificada 88/12 entre entrenamiento y hold-out. Los hiperparámetros documentados son: longitud máxima de 160 tokens, batch size de 16, precisión mixta, learning rate de 2e-5 y early stopping sobre macro-F1 de validación. No se documentan en la información disponible detalles sobre volumen de tokens, composición exacta del corpus, ni sobre etapas de RLHF/DPO (no aplicables a un clasificador de este tipo).
-
-La innovación principal no está en la arquitectura, sino en el dominio de aplicación: el modelo está especializado en un registro code-mixed con transliteración latina del kannada, donde los modelos multilingües convencionales rinden por debajo de lo esperado por la variabilidad ortográfica y la mezcla intra-oración.
+El entrenamiento usa el split de entrenamiento de HASTIKA con una particion estratificada 88/12 entre entrenamiento y validacion reservada. La configuracion documentada incluye longitud maxima de 160 tokens, batch size 16, precision mixta, learning rate 2e-5 y early stopping sobre macro-F1 de validacion. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO, que no aplican a una tarea de clasificacion supervisada de este tipo.
 
 ## Capacidades
 
-- Clasificación binaria de texto: asigna la etiqueta Non-Hate o Hate a un comentario individual.
-- Manejo de texto code-mixed kannada-inglés, incluyendo transliteraciones latinas del kannada (kanglish).
-- Procesamiento de secuencias de hasta 160 tokens en el régimen de entrenamiento.
-- Integración directa con la pipeline `text-classification` de `transformers`.
-- Compatibilidad declarada con Text Embeddings Inference y con endpoints de Hugging Face (`endpoints_compatible`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
-- No dispone de capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
-- Capacidad multilingüe limitada a los dos idiomas del entrenamiento (kn, en); no se documenta generalización a otras lenguas indias.
+- Clasificacion binaria de discurso de odio frente a contenido no odioso en comentarios de YouTube en kanglish.
+- Procesamiento de texto code-mixed kannada-ingles, incluyendo mezcla de alfabeto nativo y transliteracion latina.
+- Manejo de entradas de hasta 160 tokens efectivos en entrenamiento (hasta 512 por arquitectura).
+- Integracion directa con el pipeline text-classification de transformers.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles segun los tags del repositorio.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso, vision ni audio: es un clasificador discriminativo.
+- Capacidad multilingue limitada a los dos idiomas de entrenamiento (kn, en); no se documenta generalizacion a otras lenguas indias.
 
 ## Casos de uso
 
-- Moderación de comentarios en YouTube en kannada-inglés: el modelo se aplicaría como primer filtro sobre comentarios de canales dirigidos a audiencias de Karnataka, clasificando cada mensaje como Hate o Non-Hate antes de la revisión humana. Es adecuado porque está entrenado específicamente sobre ese registro y esa plataforma.
-- Triaje en colas de moderación de comunidades online: integrado detrás de un endpoint de inferencia, permite priorizar los comentarios marcados como Hate para revisión manual, reduciendo el volumen que llega a los moderadores.
-- Investigación en lingüística computacional sobre code-mixing: sirve como línea base reproducible para estudiar detección de odio en kanglish y comparar con otros encoders multilingües.
-- Componente de un ensemble de producción: dado que el autor documenta un ensemble con XLM-RoBERTa y un SVM calibrado que alcanza 0.8162 de macro-F1 en validación, este checkpoint se usaría como uno de los votantes del conjunto, no como clasificador único.
-- Análisis de toxicidad en estudios de redes sociales: permite etiquetar corpus históricos de comentarios para medir prevalencia de discurso de odio por canal, tema o periodo.
-- Filtrado previo en plataformas de comentarios de terceros (blogs, foros, apps de noticias) con audiencia kannada: se usaría como capa de premoderación con umbral de confianza ajustable, derivando los casos dudosos a revisión humana.
-- Evaluación comparativa de modelos multilingües: como referencia especializada para medir cuánto aporta el ajuste fino en dominio frente a encoders multilingües genéricos.
+- Moderacion asistida de comentarios en YouTube: el modelo puntua cada comentario como Hate o Non-Hate y permite priorizar la revision humana en colas de moderacion de canales con audiencia kannada.
+- Filtrado previo en comunidades y foros: integrado como paso de triaje antes de un moderador humano o de un modelo mayor, reduce el volumen de comentarios que requieren revision manual.
+- Investigacion en NLP code-mixed: sirve como baseline reproducible para experimentos sobre deteccion de odio en kanglish, con scripts de entrenamiento publicados en el repositorio del autor.
+- Monitorizacion de toxicidad en redes sociales regionales: analisis por lotes de comentarios recogidos de plataformas para estudios de prevalencia de discurso de odio en comunidades kannada-ingles.
+- Componente de ensemble en produccion: combinado con XLM-RoBERTa y un SVM calibrado con TF-IDF, como en el sistema original, mejora el macro-F1 frente al uso aislado (0,8162 en validacion del ensemble).
+- Anotacion asistida de datasets: preetiquetado de grandes volumenes de comentarios para acelerar la creacion de corpus anotados por humanos, con revision posterior de los casos dudosos.
+- Evaluacion de politicas de contenido: comparar la tasa de discurso de odio detectada antes y despues de cambios en las normas de una comunidad o plataforma.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Macro-F1 (validación) | Macro-F1 (test oficial) |
+| Metrica | Este modelo | Ensemble del autor |
 |---|---|---|
-| `hastika-task-a-muril` (este checkpoint, hold-out interno) | 0.762 | no disponible |
-| Ensemble MuRIL + XLM-RoBERTa + SVM TF-IDF calibrado | 0.8162 | 0.7963 |
+| Macro-F1 en split reservado (88/12) | 0,762 | no disponible |
+| Macro-F1 en validacion gold | no disponible | 0,8162 |
+| Macro-F1 en test oficial | no disponible | 0,7963 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para este modelo, ni comparaciones numéricas con encoders alternativos en el mismo conjunto de test.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no aplican a un clasificador de este tipo. Tampoco se ofrecen comparaciones con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0.95 GB solo para pesos (237.5 M de parámetros), más activaciones y overhead del runtime; en la práctica, alrededor de 1.5-2 GB.
-- VRAM estimada en fp16/bf16: aproximadamente 0.5 GB para pesos, con un total práctico en torno a 1-1.5 GB.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, así como en GPUs de datacenter (A100, H100) donde el cuello de botella será el throughput, no la memoria.
-- También es viable en CPU para volúmenes moderados, dado el tamaño reducido del modelo.
-- Opciones de despliegue: `transformers` con pipeline de `text-classification`, Text Embeddings Inference (declarado compatible), endpoints de Hugging Face, y servidores de inferencia genéricos compatibles con safetensors. No se documentan artefactos GGUF para llama.cpp/Ollama ni configuraciones TGI específicas.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los pesos (237,5 M de parametros) mas overhead de activaciones, en torno a 1,5-2 GB en total con batch pequeno.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, asi como en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
+- Funciona en CPU para inferencia de baja concurrencia; el throughput depende del numero de nucleos y del batch.
+- Opciones de despliegue: pipeline de transformers, Text Embeddings Inference (segun tags del repositorio), ONNX Runtime y exportacion a TorchScript; no se documenta soporte especifico de vLLM, llama.cpp ni Ollama, orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dominio | Licencia | Rendimiento documentado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `hastika-task-a-muril` | 237.5 M | 160 tokens en entrenamiento | Hate speech kanglish (kn-en) | Apache 2.0 | 0.762 macro-F1 en hold-out interno |
-| `google/muril-base-cased` (base) | ~237 M | 512 tokens (BERT base) | Multilingüe, énfasis en lenguas indias | Apache 2.0 | No ajustado a esta tarea; sin métrica en HASTIKA en la información disponible |
-| XLM-RoBERTa (componente del ensemble) | no disponible en la información | no disponible | Multilingüe | no disponible en la información | Contribuye al 0.8162 del ensemble en validación |
-| SVM calibrado sobre TF-IDF (componente del ensemble) | no aplica | no aplica | Kanglish | no disponible en la información | Contribuye al 0.8162 del ensemble en validación |
+| hastika-task-a-muril | 237,5 M | 512 (entrenado a 160) | Odio binario en kanglish | Apache 2.0 | Hugging Face |
+| google/muril-base-cased | 237,5 M | 512 | Modelo base multilingue indio | Apache 2.0 | Hugging Face |
+| xlm-roberta-base | 278 M | 512 | Modelo base multilingue | MIT | Hugging Face |
 
-No se dispone de datos comparativos directos con otros clasificadores de odio en kanglish en la información proporcionada.
+La comparacion con alternativas especificas de deteccion de odio en kannada-ingles no esta disponible en la informacion proporcionada. Frente a los modelos base, la diferencia es el ajuste fino sobre HASTIKA; frente a XLM-RoBERTa, MuRIL incorpora un tokenizador mas adecuado para transliteraciones indias, si bien el sistema del autor combina ambos en ensemble.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que este checkpoint es más débil que el ensemble del que forma parte; usarlo en solitario degrada el rendimiento respecto al sistema completo.
-- Entrenado sobre un dataset pequeño: se esperan errores en variantes dialectales, sarcasmo, lenguaje reclamado por la comunidad y transliteraciones no vistas en entrenamiento.
-- Riesgo de falsos positivos y falsos negativos en un dominio sensible; no debe usarse como decisión automática sin revisión humana.
-- Sesgos potenciales derivados del corpus de YouTube y de la anotación del dataset HASTIKA; no se documenta un análisis de sesgo en la información disponible.
-- Cobertura lingüística restringida a kannada e inglés code-mixed; no se garantiza funcionamiento en kannada monolingüe formal ni en otras lenguas indias.
-- Licencia Apache 2.0 para los pesos, pero el autor remite a los términos del dataset HASTIKA antes de cualquier otro uso; conviene verificar las condiciones del corpus para usos distintos de la investigación.
-- Uso previsto como herramienta de asistencia a moderadores humanos, no como sustituto.
-- No se documentan limitaciones de contexto más allá de los 160 tokens de entrenamiento; secuencias más largas requerirían truncamiento.
+- El propio autor advierte de que este checkpoint es un componente de un ensemble y que por si solo es mas debil (0,762 frente a 0,8162 del ensemble en validacion).
+- Entrenado con un dataset pequeno: se esperan errores en variantes dialectales, sarcasmo, lenguaje reclamado por la comunidad y transliteraciones no vistas en entrenamiento.
+- Riesgo de falsos positivos y falsos negativos en contextos ambiguos; no debe usarse como unico criterio para sancionar o eliminar contenido.
+- Orientado a uso en investigacion y como asistencia a moderadores humanos, no como sustituto de estos.
+- Sesgos no documentados: no se detalla la distribucion demografica ni tematica del dataset HASTIKA, por lo que pueden existir sesgos hacia ciertos temas, comunidades o formas de expresion.
+- Cobertura linguistica limitada a kannada e ingles code-mixed; el rendimiento fuera de ese registro no esta garantizado.
+- El dataset no se incluye en el repositorio; cualquier uso adicional debe respetar los terminos del dataset HASTIKA.
+- Licencia Apache 2.0 permite uso comercial del checkpoint, pero conviene verificar los terminos del dataset de entrenamiento antes de desplegarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ganesh-Nadkarni/hastika-task-a-muril
+- Codigo y scripts de entrenamiento: https://github.com/GANESH-NADKARNI/HASTIKA-ICON-2026
 - Modelo base: https://huggingface.co/google/muril-base-cased
-- Referencia del dataset y tarea: Kavatagi, S. and Rachh, R. (2025). HASTIKA: hate speech and target identification in Kannada-English code-mixed text. *Language Resources and Evaluation*, 59(3):2811-2856.
-- Repositorio, paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Referencia del dataset y shared task: Kavatagi, S. and Rachh, R. (2025). HASTIKA: hate speech and target identification in Kannada-English code-mixed text. Language Resources and Evaluation, 59(3):2811-2856.

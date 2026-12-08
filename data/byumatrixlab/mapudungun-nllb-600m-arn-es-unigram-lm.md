@@ -2,92 +2,99 @@
 
 ## Resumen
 
-El modelo `mapudungun-nllb-600M-arn-es-unigram-lm` es un ajuste fino del checkpoint `facebook/nllb-200-distilled-600M` de Meta AI, especializado en traducción automática del mapudungun (`arn`) al castellano (`es`). Lo desarrolla el grupo byumatrixlab en el contexto de un trabajo académico presentado en AmericasNLP 2026, centrado en tokenización consciente de la morfología para lenguas indígenas de América. El problema que aborda es la baja disponibilidad de sistemas de traducción de calidad para el mapudungun, una lengua de la familia araucana hablada principalmente en Chile y Argentina, con escasos recursos digitales paralelos.
+El modelo `byumatrixlab/mapudungun-nllb-600M-arn-es-unigram-lm` es un ajuste fino de `facebook/nllb-200-distilled-600M` especializado en la traducción de mapudungun (arn) a español (es). Lo desarrolla el grupo byumatrixlab en el marco de un trabajo academico presentado en AmericasNLP 2026, centrado en el uso de tokenizacion morfologica para adaptar NLLB-200 a una lengua indigena de bajos recursos. El checkpoint forma parte de un estudio comparativo de condiciones de tokenizacion, y esta variante concreta corresponde a la condicion "UnigramLM solo mapudungun".
 
-La contribución técnica del trabajo es la incorporación de una condición de tokenización específica, basada en un modelo SentencePiece UnigramLM entrenado únicamente sobre texto mapudungun, que se aplica como preprocesado antes de la traducción y se revierte en la salida eliminando los marcadores de continuación `@@`. El checkpoint publicado es una reconstrucción del original, ya que este no estaba disponible; según el autor, reproduce 9.180 de las 9.382 predicciones de test archivadas y obtiene un chrF++ medio a nivel de oración de 42,19 frente al 42,18 del checkpoint original.
+El problema que aborda es la brecha de rendimiento de los sistemas de traduccion automatica neuronal en lenguas de bajos recursos como el mapudungun, donde los tokenizadores entrenados sobre corpus de altos recursos fragmentan las palabras de forma poco eficiente. La propuesta consiste en sustituir o complementar el tokenizador de NLLB por un SentencePiece UnigramLM entrenado especificamente sobre mapudungun, lo que mejora la segmentacion de una lengua aglutinante y con alta productividad morfologica.
 
-Con 615.072.768 parámetros y un tamaño de repositorio de 2,5 GB, el modelo se distribuye como un ajuste de traducción bilingüe de un solo sentido (mapudungun a castellano), no como un modelo multilingüe general. Su relevancia es doble: por un lado, aporta una referencia reproducible con métricas publicadas para una dirección lingüística históricamente desatendida; por otro, la licencia derivada de NLLB-200 (CC-BY-NC 4.0) y del corpus Duan et al. (CC BY-NC-SA 3.0) restringe su uso a fines no comerciales.
+El modelo tiene 615.072.768 parametros (dato real de los pesos safetensors) y un tamano de repositorio de 2,5 GB. Es un modelo pequeno y ligero, pensado para inferencia rapida en GPU de consumo y para servir como pieza de un pipeline de traduccion academico reproducible. La metrica principal reportada es chrF++ a nivel de frase, con un valor medio de 42,18 para esta condicion, tamano y direccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (m2m_100), base NLLB-200 distilled 600M |
+| Arquitectura | Transformer encoder-decoder (m2m_100 / NLLB-200 distilled) |
 | Parametros totales | 615.072.768 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | arn (mapudungun), es (castellano) |
-| Licencia | other, `nllb-and-corpus-derived-terms` (base CC-BY-NC 4.0; corpus CC BY-NC-SA 3.0) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de NLLB-200 distilled; tipicamente 512 tokens, pero no confirmado en la card) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors fp32/fp16; cuantizaciones GGUF/INT8 no documentadas) |
+| Idiomas soportados | arn (mapudungun), es (espanol) |
+| Licencia | other (nombre: nllb-and-corpus-derived-terms); obligaciones combinadas de CC-BY-NC 4.0 (NLLB-200) y CC BY-NC-SA 3.0 (corpus Duan et al.) |
 | Formato de pesos | safetensors |
+| Modelo base | facebook/nllb-200-distilled-600M |
+| Pipeline | translation |
+| Metricas | chrF++ (sentence-level) |
+| Hardware de verificacion | NVIDIA H200 (reproduccion exacta de 9.382 predicciones de test) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de NLLB-200 distilled 600M, un transformer encoder-decoder de tipo m2m_100 con atención multi-cabeza estándar y mecanismo de atención cruzada entre encoder y decoder. El ajuste fino se realiza sobre el checkpoint preentrenado de Meta, por lo que hereda el vocabulario multilingüe y los embeddings de NLLB-200, y se especializa en el par `arn`-`es` mediante entrenamiento supervisado sobre el corpus de Duan et al. para mapudungun.
+La arquitectura es la del NLLB-200 distilled de 600M: un transformer encoder-decoder con tokenizador SentencePiece original de NLLB. El ajuste fino incorpora una condicion de tokenizacion especifica para mapudungun basada en un SentencePiece UnigramLM entrenado solo con texto mapudungun. El helper de inferencia aplica un preprocesado especifico para mapudungun y elimina los marcadores de continuacion `@@` de la salida, lo que sugiere que el pipeline de tokenizacion puede producir segmentos subword que se recomponen en el postprocesado.
 
-La innovación del trabajo no reside en la arquitectura, sino en el pipeline de tokenización. Se entrena un modelo SentencePiece UnigramLM exclusivamente con texto mapudungun y se aplica como preprocesado condicional antes de pasar el texto al tokenizador de NLLB; en la salida se eliminan los marcadores `@@` de continuación. Según la model card, esta condición morfológica alcanza un chrF++ medio a nivel de oración de 42,18 (42,19 en la reconstrucción publicada). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; el ajuste se describe como supervisado sobre el corpus citado.
+El entrenamiento se realizo sobre un corpus derivado del corpus de mapudungun de Duan et al., distribuido bajo CC BY-NC-SA 3.0. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (poco probable en un modelo de traduccion de este tipo). La innovacion tecnica destacable es el uso de tokenizacion morfologica adaptada a una lengua aglutinante, evaluada de forma controlada contra otras condiciones de tokenizacion en el paper asociado. El checkpoint se describe como una "reconstructed release run" y la verificacion de release reprodujo exactamente las 9.382 predicciones de test archivadas del checkpoint original sobre una H200; en una A100, la decodificacion greedy en fp16 difiere en aproximadamente el 2% de las lineas, lo que el autor atribuye a un efecto de hardware y no a una diferencia de modelo.
 
 ## Capacidades
 
-- Traducción automática directa de mapudungun a castellano, en un único sentido (`arn` a `es`).
-- Preprocesado morfológico específico para mapudungun mediante tokenización UnigramLM, con eliminación de marcadores `@@` en la salida.
-- Manejo de texto en mapudungun con ortografía y morfología propias de la lengua, al haberse entrenado la tokenización sobre corpus específico.
-- Generación de traducciones a nivel de oración y de fragmento, según el pipeline de inferencia incluido (`inference.py`).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe limitada al par `arn`-`es`; no se garantiza un comportamiento correcto fuera de esa dirección.
+- Traduccion automatica de mapudungun a espanol, direccion unica segun la card (arn a es).
+- Manejo de morfologia aglutinante mediante tokenizacion UnigramLM especifica de mapudungun.
+- Preprocesado y postprocesado especificos para mapudungun incluidos en el helper `inference.py`.
+- Traduccion de frases y oraciones; la metrica reportada es a nivel de frase (sentence-level chrF++).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue mas alla de arn y es.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Traducción de documentación comunitaria: digitalización y traducción al castellano de textos, actas o materiales educativos escritos en mapudungungun, usando el pipeline de inferencia incluido y el preprocesado morfológico para preservar la segmentación de la lengua.
-- Subtitulado y transcripción asistida: traducción oración a oración de transcripciones en mapudungun para su publicación bilingüe, aprovechando que el modelo opera a nivel de oración con métricas chrF++ reportadas.
-- Investigación en lenguas de bajos recursos: reproducción de los resultados del paper de AmericasNLP 2026 y comparación de variantes de tokenización sobre el mismo corpus, dado que el checkpoint es una reconstrucción reproducible con predicciones archivadas.
-- Preservación lingüística y archivo: generación de versiones en castellano de corpus orales transcritos, con revisión humana posterior, para facilitar el acceso a materiales en mapudungun.
-- Herramientas de apoyo a la enseñanza: traducción de ejercicios y glosarios para cursos de mapudungun, siempre con validación por hablantes nativos dada la naturaleza de la lengua y las limitaciones del corpus.
-- Evaluación comparativa de sistemas de TA: uso como línea base especializada `arn`-`es` frente a NLLB-200 sin ajuste u otros sistemas multilingües, gracias a la métrica chrF++ publicada y a la disponibilidad del pipeline de inferencia.
+- Traduccion de documentacion comunitaria: traduccion de materiales escritos en mapudungun al espanol para difusion en contextos educativos y administrativos, aprovechando el ajuste especifico sobre morfologia mapuche.
+- Investigacion en traduccion de bajos recursos: uso como linea base reproducible en experimentos de tokenizacion morfologica, ya que el checkpoint reproduce exactamente las predicciones archivadas del paper sobre H200.
+- Preservacion linguistica digital: procesamiento por lotes de corpus textuales en mapudungun para generar versiones en espanol que faciliten su catalogacion y busqueda.
+- Herramientas de apoyo a traductores: generacion de borradores de traduccion que un revisor humano con conocimiento de mapudungun pueda corregir, dado el caracter no comercial de la licencia.
+- Analisis de morfologia comparada: uso del tokenizador UnigramLM y del modelo para estudiar como la segmentacion subword afecta a la calidad de traduccion en lenguas aglutinantes.
+- Docencia y divulgacion: demostraciones en cursos de PLN sobre adaptacion de NLLB-200 a lenguas indigenas con recursos limitados, aprovechando el tamano reducido (615M) y los 2,5 GB del repositorio.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Notas |
+| Metrica | Valor | Condicion |
 |---|---|---|
-| chrF++ medio a nivel de oración (arn a es) | 42,18 (checkpoint original archivado) | Condición UnigramLM, tamaño 600M, dirección arn a es |
-| chrF++ medio a nivel de oración (arn a es) | 42,19 (reconstrucción publicada) | Misma evaluación que el checkpoint original |
-| Predicciones de test reproducidas | 9.180 de 9.382 | Sobre el conjunto de test archivado |
+| chrF++ (sentence-level, media) | 42,18 | Condicion UnigramLM solo mapudungun, 600M, direccion arn a es |
+| Predicciones de test reproducidas | 9.382 | Reproduccion exacta sobre NVIDIA H200 |
+| Divergencia en A100 (fp16 greedy) | ~2% de lineas | Efecto de hardware segun el autor |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar, ya que el modelo es un sistema de traducción especializado y no un modelo de propósito general.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales, lo cual es coherente con un modelo especializado en traduccion. La unica metrica reportada es chrF++ a nivel de frase para la direccion arn a es.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 2,5 GB solo para pesos, más memoria de activaciones y del tokenizador; en la práctica se recomienda al menos 4-6 GB.
-- VRAM estimada en fp16/bf16: alrededor de 1,3 GB para pesos, con margen adicional para activaciones; cabe en GPUs consumer de gama media.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (por ejemplo, RTX 3050, RTX 4060, RTX 4090); A100 o H100 no son necesarias para este tamaño, aunque pueden usarse para procesamiento por lotes a gran escala.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 4 GB o más en fp16.
-- Opciones de despliegue: el repositorio incluye `inference.py` basado en Transformers 4.x; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB en fp16 (615M parametros x 2 bytes) mas overhead de activaciones y tokenizador; en la practica, menos de 4 GB en fp16 y menos de 2 GB en INT8.
+- GPU recomendadas: el autor verifico sobre NVIDIA H200 y menciona A100; cualquier GPU con al menos 4-8 GB de VRAM deberia ser suficiente para inferencia en fp16.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares con 8 GB o mas; tambien en GPUs integradas con suficiente memoria compartida para lotes pequenos.
+- Opciones de despliegue: el repositorio incluye `inference.py` con Transformers 4.x; al ser un modelo m2m_100, es compatible con vLLM, TGI y llama.cpp (previa conversion a GGUF, no documentada en la card). Ollama requeriria conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dado el tamano (615M), se espera latencia de decenas de milisegundos por frase en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento arn-es |
+| Modelo | Parametros | Contexto | Direccion | Metrica reportada | Licencia |
 |---|---|---|---|---|---|
-| mapudungun-nllb-600M-arn-es-unigram-lm | 615 M | no disponible | arn, es | other (CC-BY-NC 4.0 + CC BY-NC-SA 3.0) | chrF++ 42,18-42,19 |
-| facebook/nllb-200-distilled-600M (base) | 615 M | no disponible | 200 idiomas | CC-BY-NC 4.0 | no disponible en la informacion |
-| NLLB-200 1.3B / 3.3B (variantes mayores) | 1,3 B / 3,3 B | no disponible | 200 idiomas | CC-BY-NC 4.0 | no disponible en la informacion |
+| byumatrixlab/mapudungun-nllb-600M-arn-es-unigram-lm | 615M | no disponible | arn a es | chrF++ 42,18 | other (CC-BY-NC 4.0 + CC BY-NC-SA 3.0) |
+| facebook/nllb-200-distilled-600M | 615M | 512 tokens (tipico) | 200 idiomas | no aplica para arn | CC-BY-NC 4.0 |
+| Otras condiciones del mismo paper (no identificadas en la informacion) | 600M | no disponible | arn a es | no disponible | no disponible |
 
-La comparativa se limita a la familia NLLB-200, ya que no se dispone de datos de otros sistemas especializados en mapudungun en la información proporcionada. El modelo se distingue del checkpoint base por el ajuste fino y la condición de tokenización, no por el tamaño ni por la cobertura lingüística.
+La comparacion directa mas relevante es contra el modelo base NLLB-200 distilled, del que este checkpoint hereda arquitectura y parametros, y contra las demas condiciones de tokenizacion evaluadas en el paper de Thompson et al. (2026), cuyos resultados no se detallan en la informacion proporcionada. No se dispone de datos de otros modelos publicos especializados en mapudungun-espanol para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: la base NLLB-200 se distribuye bajo CC-BY-NC 4.0 y el corpus de ajuste bajo CC BY-NC-SA 3.0; el uso comercial requiere cumplir ambas condiciones y, en la práctica, queda restringido.
-- Modelo unidireccional: solo traduce de mapudungun a castellano; no se documenta la dirección inversa.
-- Corpus de ajuste limitado y derivado de una única fuente (Duan et al.), lo que puede introducir sesgos de dominio y de registro.
-- Riesgo de alucinación y de traducciones incorrectas en terminología especializada, nombres propios o variantes dialectales del mapudungun no representadas en el corpus.
-- El checkpoint es una reconstrucción, no el original: aunque reproduce el 97,8 % de las predicciones de test, pueden existir diferencias menores en casos límite.
-- No se documentan evaluaciones de sesgo, robustez ni comportamiento fuera del dominio de traducción.
-- No se especifican la longitud de contexto efectiva ni el comportamiento con entradas largas; el pipeline está orientado a oraciones.
-- Requiere Transformers 4.x y el preprocesado específico incluido en `inference.py`; un uso directo del tokenizador de NLLB sin ese preprocesado puede degradar la calidad.
+- La licencia es no comercial: el modelo base NLLB-200 es CC-BY-NC 4.0 y el corpus de ajuste es CC BY-NC-SA 3.0; el uso comercial requiere evaluacion legal y probablemente no esta permitido sin licencias adicionales.
+- La licencia `other` con nombre `nllb-and-corpus-derived-terms` obliga a cumplir ambas condiciones upstream simultaneamente, incluida la clausula share-alike del corpus.
+- Direccion de traduccion unica: la card describe el modelo como arn a es; no se documenta el rendimiento en la direccion inversa.
+- Riesgo de alucinacion y de traducciones fluentes pero incorrectas, especialmente en terminologia especializada o en variedades dialectales del mapudungun no representadas en el corpus de entrenamiento.
+- Sesgos derivados del corpus Duan et al.: la composicion del corpus condiciona el vocabulario, el registro y la variedad dialectal cubiertos.
+- Dependencia del preprocesado: el helper `inference.py` aplica un preprocesado especifico de mapudungun y elimina marcadores `@@`; usar el modelo sin ese pipeline puede degradar la calidad.
+- Sensibilidad al hardware en decodificacion greedy fp16: se observo una divergencia del ~2% de lineas entre H200 y A100, lo que afecta a la reproducibilidad exacta de resultados.
+- Requiere Transformers 4.x; no se documentan versiones minimas ni compatibilidad con otras librerias.
+- No hay datos publicados sobre robustez ante entradas largas, ruido ortografico o mezcla de codigos.
+- El checkpoint se describe como "reconstructed release run", lo que implica que no es el artefacto original del paper sino una reconstruccion verificada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/byumatrixlab/mapudungun-nllb-600M-arn-es-unigram-lm
+- Hugging Face: https://huggingface.co/byumatrixlab/mapudungun-nllb-600M-arn-es-unigram-lm
 - Modelo base: https://huggingface.co/facebook/nllb-200-distilled-600M
-- Paper de referencia: Thompson, Rogers y Ringger, "Bringing Mapudungun into the Modern MT Ecosystem: Morphology-Aware Tokenization for NLLB-200 Fine-Tuning", AmericasNLP 2026 (citado en la model card; no se proporciona URL directa).
-- Corpus Duan et al. para mapudungun: citado en la model card bajo CC BY-NC-SA 3.0; no se proporciona URL directa en la información disponible.
+- Paper asociado: Thompson, I. M., Rogers, B. M. A., Ringger, E. K. (2026). "Bringing Mapudungun into the Modern MT Ecosystem: Morphology-Aware Tokenization for NLLB-200 Fine-Tuning". Proceedings of the Sixth Workshop on NLP for Indigenous Languages of the Americas (AmericasNLP 2026). No se proporciona URL directa en la informacion disponible.
+- Corpus Duan et al. (mapudungun): referenciado en la card, sin URL directa en la informacion proporcionada.

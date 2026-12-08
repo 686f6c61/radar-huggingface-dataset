@@ -149,6 +149,18 @@
       "dataset": "FLORES+ devtest (38 languages <-> English)",
       "metric": "chrF++ (mean sentence score)",
       "value": 60.2
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU-Pro",
+      "metric": "accuracy (5-shot chain of thought",
+      "value": 81.1
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "prompt-level strict accuracy (thinking off)",
+      "value": 88.4
     }
   ],
   "sources": []

@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - RooCodeInc/Roomote: Your own cloud coding agent. Everything ...",
-      "url": "https://github.com/RooCodeInc/Roomote",
-      "snippet": "Your own cloud coding agent. Everything you want from an AI engineering teammate, without building from scratch or paying for a black box. - RooCodeInc/Roomote"
-    },
-    {
-      "title": "roomote (Roomote) · GitHub",
-      "url": "https://github.com/roomote",
-      "snippet": "Roomote roomote Your own cloud coding agent. Everything you want from an AI engineering teammate, without building from scratch or paying for a black box."
-    },
-    {
-      "title": "Inference overview - Roomote Docs",
-      "url": "https://docs.roomote.dev/models",
-      "snippet": "Choose inference providers, enable task models, and tune model roles for different kinds of Roomote work."
-    },
-    {
-      "title": "Models | Roomote",
-      "url": "https://roomote.dev/models",
-      "snippet": "Model evaluations Pick the best models for your Roomote. Different models are better at different jobs. So we regularly run evals for the different roles they play in Roomote so you can make well-informed choices between price, speed and intelligence."
-    },
-    {
-      "title": "Roomote: your own cloud coding agent",
-      "url": "https://roomote.dev/",
-      "snippet": "Roomote is an AI engineering teammate that ships reviewable PRs — hosted by us in about two minutes, or self-hosted on your own infra. Single-tenant either way, source-available, bring any model. Solo dev or whole team."
-    }
-  ]
+  "sources": []
 }

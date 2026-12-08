@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-YMQ-GGUF es una familia de cuantizaciones GGUF del modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored, publicada por el usuario zerodigest bajo el marco propio YMQ-Compiler v2.0. No se trata de un modelo entrenado desde cero, sino de un trabajo de compresión "architecture-aware" con precisión mixta inspirada en AutoRound, orientado a preservar rutas lógicas críticas mediante barridos de matrices de importancia (imatrix). El modelo subyacente es un MoE de 35B nominales con aproximadamente 3B parámetros activos, según indica su nombre, y arquitectura híbrida que combina MoE con capas tipo Mamba/SSM y predicción multi-token (MTP).
+Qwen4-35B-A3B-Uncensored-YMQ-GGUF es una familia de cuantizaciones GGUF de precisión mixta publicada por el usuario zerodigest bajo el marco YMQ-Compiler v2.0, derivada del modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored. No es un modelo entrenado desde cero, sino un reempaquetado de pesos orientado a inferencia local eficiente: aplica una asignación de bits heterogénea por capas (gradiente de precisión desde Q6_K hasta IQ1_S según la variante) inspirada en AutoRound y calibrada con barridos de importance matrix.
 
-La relevancia de esta publicación radica en su estrategia de despliegue: cada fichero GGUF incluye una capa ngram de aproximadamente 11 GB que se sirve desde SSD y no consume VRAM, lo que permite ejecutar un modelo de matriz MoE de 35B en GPUs de consumo con entre 11 y 17 GB de VRAM para los pesos. El autor publica tres presets (L-TI, XS-Pro y XXS-TI) con métricas de perplejidad sobre WikiText-2, lo que facilita la elección según el hardware disponible.
+El modelo subyacente es un MoE con arquitectura híbrida que combina atención transformer con capas Mamba/SSM, etiquetado como "35B-A3B" (aproximadamente 35 mil millones de parámetros con unos 3 mil millones activos por token). Los pesos reales en safetensors del repo suman 56.376.690.560 parámetros, un dato que conviene contrastar con la nomenclatura comercial del nombre. Incluye soporte de multi-token prediction (MTP) para decodificación especulativa.
 
-La licencia declarada es Apache 2.0, heredada del modelo base, y el pipeline es text-generation con soporte conversacional. El repositorio ocupa 79,6 GB e incluye los tres ficheros GGUF. No se dispone de información sobre idiomas soportados ni de resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la documentación proporcionada.
+Su relevancia práctica es doble: por un lado, permite ejecutar un MoE de esta escala en GPUs de consumo (desde 11 GB de VRAM para la variante más agresiva); por otro, la variante "Uncensored" del modelo base implica un ajuste orientado a reducir rechazos, lo que condiciona su uso responsable. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con capas Mamba/SSM y predicción multi-token (MTP) |
-| Parametros totales | 56.376.690.560 (según safetensors del modelo base); nominal 35B |
-| Parametros activos | ~3B (indicado por el sufijo A3B del nombre) |
-| Longitud de contexto | no disponible (la model card menciona caché q4_0 de 256k como ejemplo de configuración) |
-| Tipos de cuantizacion | Precisión mixta: Q6_K, IQ4_NL, IQ3_XXS, IQ4_XS (L-TI); Q8_0, Q5_K, IQ3_S, IQ2_S, IQ2_XXS (XS-Pro); sin detalle completo para XXS-TI |
+| Arquitectura | MoE híbrida transformer + Mamba/SSM, con multi-token prediction (MTP) |
+| Parametros totales | 56.376.690.560 (safetensors del repo); nombre comercial "35B" |
+| Parametros activos | ~3B (según nomenclatura A3B; no verificado en la información disponible) |
+| Longitud de contexto | no disponible (se menciona caché q4_0 de 256k en ejemplos de VRAM) |
+| Tipos de cuantizacion | GGUF de precisión mixta: L-TI (Q6_K/IQ4_NL/IQ3_XXS), XS-Pro (IQ4_XS/IQ3_S/IQ2_S/IQ2_XS/IQ2_XXS), XXS-TI (IQ3_XXS/IQ2_S/IQ2_XS/IQ2_XXS/IQ1_S) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (tres presets: L-TI ~28 GB, XS-Pro ~24 GB, XXS-TI ~22 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 35B nominales con unos 3B parámetros activos por token, según la convención de nomenclatura. La model card etiqueta la arquitectura como híbrida, combinando capas MoE con componentes Mamba/SSM, e incorpora un mecanismo de predicción multi-token (MTP) que el autor describe como motor de especulación paralela. Esta combinación es coherente con las tendencias recientes de modelos Qwen con capas de estado y decodificación especulativa, aunque no se aportan detalles sobre el número de expertos, la proporción de capas SSM ni la dimensión de las capas de atención.
+El modelo base emplea una arquitectura híbrida que alterna bloques de atención transformer con capas de espacio de estados (Mamba/SSM), una combinación pensada para reducir el coste de atención en contextos largos manteniendo capacidad de razonamiento. La variante A3B indica un diseño de mezcla de expertos con activación dispersa, de modo que solo una fracción de los parámetros se computa por token. El repositorio añade soporte para MTP, lo que habilita motores de especulación de múltiples tokens en paralelo.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si el modelo base pasó por RLHF o DPO. El proceso de cuantización sí está documentado: el YMQ-Compiler v2.0 aplica un esquema de precisión mixta en espacio logarítmico con barridos de imatrix para asignar bits según la importancia de cada capa. Los presets asignan bits altos a las capas de expertos compartidos y a la atención, y bits más bajos a los expertos con menor impacto. Cada fichero GGUF incorpora además una capa ngram de aproximadamente 11 GB que se lee desde disco y no ocupa VRAM, lo que reduce el consumo efectivo de memoria del modelo.
+El trabajo de zerodigest no reentrena el modelo: parte de los ficheros BF16 originales y aplica el compilador YMQ v2.0, que asigna precisión por capas en espacio logarítmico y calibra con importance matrices para preservar "rutas lógicas críticas". Cada fichero GGUF incorpora además una capa ngram de predicción de siguiente token (~11 GB) que se sirve desde SSD y no consume VRAM. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si hubo RLHF o DPO; el ajuste "uncensored" sugiere una etapa de alineación reducida o revertida (abliteración), pero el detalle no está disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de plantilla de chat según el modelo base.
-- Razonamiento y generación de código, con optimización declarada para entornos de desarrollo como RooCode y Aider.
-- Predicción multi-token (MTP) para decodificación especulativa, que puede acelerar la generación en motores compatibles.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la model card, pero habitual en la familia Qwen; se debe verificar con el modelo base.
-- Capacidades de agente y razonamiento multi-paso, reforzadas según el autor por la preservación de "rutas lógicas" mediante imatrix.
-- Variante "uncensored": el modelo base ha sido desbloqueado de filtros de rechazo, lo que amplía el rango de respuestas pero aumenta el riesgo de contenido inapropiado.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y resolución de problemas de lógica.
+- Generación y edición de código, con orientación declarada a entornos como RooCode y Aider.
+- Matemáticas y tareas analíticas de varios pasos.
+- Soporte de decodificación especulativa mediante MTP.
+- Capacidad de agente y bucles multi-paso (según la model card, "estable en bucles de agente largos").
+- Comportamiento "uncensored": menor tendencia a rechazar peticiones.
+- Capacidades multilingües: no confirmadas en la información disponible.
 
 ## Casos de uso
 
-- Asistente de código en IDE: integrado en RooCode o Aider, el preset L-TI con Q6_K en las capas de razonamiento mantiene la coherencia en bucles de agente largos, y su perplejidad de 7,2388 lo hace adecuado para autocompletado y refactorización en producción.
-- Despliegue en GPU de 16 GB: el preset XS-Pro ocupa unos 13 GB de VRAM para los pesos y deja margen para caché de contexto, lo que permite servir un MoE de 35B en una RTX 4080 o 4090 con cuantización q4_0 de contexto largo.
-- Servicio de chat en GPU de 12 GB: el preset XXS-TI reduce los pesos a unos 11 GB y, con caché q4_0 de 256k, el consumo total ronda los 14 GB, lo que lo hace viable en tarjetas de gama alta de consumo con gestión cuidadosa del contexto.
-- Generación de texto sin censura para investigación: la variante uncensored permite estudiar comportamientos del modelo sin rechazos automáticos, útil en evaluación de sesgos y alineación, siempre con revisión humana.
-- Procesamiento por lotes en servidores con poca VRAM: al servir la capa ngram desde SSD, el modelo puede ejecutarse en nodos con 16 GB de VRAM y almacenamiento NVMe rápido, reduciendo costes frente a alternativas densas de tamaño similar.
-- Prototipado de agentes multi-paso: la combinación de MTP y capas SSM permite decodificación especulativa y contextos largos, adecuada para pipelines de agentes que encadenan tool calls y razonamiento iterativo.
-- Evaluación de cuantizaciones: los tres presets con perplejidad publicada permiten comparar el impacto de la compresión en un mismo modelo base, útil para calibrar políticas de despliegue en producción.
+- Asistencia de código en IDE: integrado en RooCode o Aider, el modelo puede generar, refactorizar y explicar código con contexto de repositorio, aprovechando el soporte MTP para reducir latencia en autocompletado agéntico.
+- Agentes autónomos de varios pasos: los bucles de razonamiento largo se benefician de la arquitectura híbrida SSM y de la ventana de contexto extendida, útil en tareas de planificación y ejecución de herramientas.
+- Despliegue local en estación de trabajo con GPU de 24 GB: la variante L-TI (~17 GB de VRAM) deja margen para caché de contexto y permite trabajar con un MoE de gran escala sin infraestructura cloud.
+- Servicio de chat en GPU de 16 GB: XS-Pro (~13 GB) ofrece un equilibrio calidad/tamaño adecuado para asistentes conversacionales con contexto moderado.
+- Prototipado en GPU de 12 GB: XXS-TI (~11 GB) permite experimentar con el modelo completo en hardware de consumo, útil para investigación y pruebas de concepto.
+- Generación de contenido sin filtros editoriales: en entornos controlados de investigación sobre alineación, la variante uncensored permite estudiar comportamientos del modelo sin rechazos, con las salvaguardas adecuadas.
+- Evaluación comparativa de cuantizaciones: los tres presets con perplexidades publicadas sirven para medir el impacto de la compresión en tareas reales antes de fijar una configuración de producción.
 
 ## Benchmarks y rendimiento
 
-| Variante | Tamano | VRAM (pesos) | Perplejidad (WikiText-2, 4096 ctx) |
+| Variante | Tamano | VRAM (pesos) | Perplejidad (WikiText-2, ctx 4096) |
 |---|---|---|---|
 | L-TI | ~28 GB | ~17 GB | 7,2388 |
 | XS-Pro | ~24 GB | ~13 GB | 7,3931 |
-| XXS-TI | ~22 GB | ~11 GB | no disponible (truncado en la información) |
+| XXS-TI | ~22 GB | ~11 GB | 7,9107 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas de perplejidad se obtuvieron con `llama-perplexity` sobre el corpus de test de WikiText-2 con ventana de 4096 tokens.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las perplejidades se obtuvieron con `llama-perplexity` sobre WikiText-2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~17 GB (L-TI), ~13 GB (XS-Pro), ~11 GB (XXS-TI) solo para pesos; añadir entre 2 y 4 GB para caché de contexto según longitud y cuantización de la KV cache.
-- GPU recomendadas: RTX 4090 o RTX 4080 para L-TI y XS-Pro; RTX 4070 Ti Super o superior para XXS-TI; A100 o H100 para despliegues multi-usuario con contexto largo.
-- Cabe en GPU de consumo: sí, en todas las variantes con 12 GB o más de VRAM, siempre que se gestione la caché de contexto; la capa ngram de ~11 GB se sirve desde SSD y no consume VRAM.
-- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) por el formato GGUF; vLLM y TGI no soportan GGUF de forma nativa, por lo que requerirían conversión o el modelo base en safetensors.
-- Latencia y throughput: no disponibles. La decodificación especulativa MTP puede mejorar el throughput en motores que la soporten, pero no se aportan cifras.
+- VRAM estimada: ~11 GB (XXS-TI), ~13 GB (XS-Pro), ~17 GB (L-TI) solo para pesos; con caché q4_0 de 256k, XXS-TI ronda ~14,14 GB totales.
+- GPU recomendadas: RTX 4090 (24 GB) para L-TI con margen de contexto; RTX 4080/4070 Ti Super (16 GB) para XS-Pro; RTX 3060 12 GB o similar para XXS-TI.
+- Cabe en GPU de consumo: sí, en las tres variantes según el perfil indicado.
+- Despliegue: llama.cpp (formato GGUF nativo), y por extensión Ollama o servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversión.
+- Latencia y throughput: no disponibles. La capa ngram (~11 GB) se sirve desde SSD, por lo que conviene almacenamiento NVMe para evitar cuellos de botella.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-YMQ (este) | ~56B reales / 35B nominales | ~3B | no disponible | Apache 2.0 | GGUF | Cuantización mixta con capa ngram externa; perplejidad 7,24 en L-TI |
-| Modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored | ~56B reales / 35B nominales | ~3B | no disponible | Apache 2.0 | safetensors (BF16) | Sin cuantizar; requiere ~112 GB en BF16 |
-| Qwen3-30B-A3B (referencia de familia) | 30B | 3B | 128k (típico en la familia) | Apache 2.0 | safetensors, GGUF | MoE denso sin capas SSM; benchmarks públicos disponibles |
-| Mixtral 8x7B | 46,7B | 12,9B | 32k | Apache 2.0 | safetensors, GGUF | MoE clásico; mayor coste de inferencia por más parámetros activos |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-YMQ (este) | 56,4B totales / ~3B activos | no disponible | GGUF mixto | Apache 2.0 | Cuantización comunitaria con MTP y perplejidades publicadas |
+| Modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored | mismos | no disponible | safetensors/BF16 | Apache 2.0 (heredada) | Sin cuantizar; requiere mucha más VRAM |
+| Otras cuantizaciones GGUF del mismo base | mismos | no disponible | GGUF estándar | Apache 2.0 | Sin gradiente de precisión por capas ni MTP declarado |
 
-La comparación con Qwen3-30B-A3B y Mixtral 8x7B es orientativa: no se dispone de benchmarks de tareas del modelo evaluado que permitan una comparación directa de calidad. La ventaja principal de esta publicación es el consumo de VRAM reducido gracias a la capa ngram externa y a la cuantización mixta.
+No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored" elimina filtros de rechazo del modelo base, lo que puede producir contenido ofensivo, ilegal o peligroso; no es apta para aplicaciones orientadas al público sin moderación adicional.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la cuantización agresiva en los presets XS-Pro y XXS-TI puede incrementar la degradación en tareas de razonamiento largo.
-- La perplejidad de XXS-TI no está disponible en la información proporcionada, por lo que no se puede evaluar su degradación frente a los otros presets.
-- No se dispone de información sobre idiomas soportados; el rendimiento en castellano no está verificado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base uncensored puede incumplir políticas de plataformas y legislaciones locales sobre contenido; se recomienda revisión legal.
-- La capa ngram de ~11 GB requiere almacenamiento SSD rápido; en discos lentos la latencia de carga y la decodificación pueden degradarse notablemente.
-- El soporte de tool calling y agentes no está confirmado explícitamente en la model card; conviene validarlo antes de usarlo en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria del rendimiento real.
-- El autor incluye enlaces de afiliado y direcciones de donación en la model card; no afecta al uso técnico, pero conviene tenerlo en cuenta al evaluar la independencia de las métricas publicadas.
+- La variante "uncensored" reduce los rechazos y puede generar contenido inapropiado, ofensivo o inseguro; requiere filtros y políticas de uso en producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no verificado con benchmarks en esta información.
+- La perplejidad aumenta de forma notable en XXS-TI (7,91 frente a 7,24 en L-TI), lo que puede degradar tareas de razonamiento complejo.
+- El nombre comercial "35B" no coincide con los 56,4B parámetros reales del repo; conviene validar la configuración MoE antes de dimensionar hardware.
+- Idiomas soportados no documentados; el rendimiento en castellano no está verificado.
+- Aunque la licencia es Apache 2.0, el modelo base es una modificación comunitaria; revisar los términos del repositorio original antes de uso comercial.
+- La capa ngram de ~11 GB depende de almacenamiento SSD rápido; en discos lentos la latencia puede dispararse.
+- Proyecto mantenido por un único autor con infraestructura propia; soporte y actualizaciones no garantizados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/zerodigest/Qwen4-35B-A3B-Uncensored-YMQ-GGUF
 - Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - Compilador YMQ v2.0: https://github.com/minyor/ymq-compiler
-- Fichero L-TI: https://huggingface.co/zerodigest/Qwen4-35B-A3B-Uncensored-YMQ-GGUF/blob/main/Qwen4-35B-A3B-Uncensored-YMQ-L-TI.gguf
-- Fichero XS-Pro: https://huggingface.co/zerodigest/Qwen4-35B-A3B-Uncensored-YMQ-GGUF/blob/main/Qwen4-35B-A3B-Uncensored-YMQ-XS-Pro.gguf
-- Fichero XXS-TI: https://huggingface.co/zerodigest/Qwen4-35B-A3B-Uncensored-YMQ-GGUF/blob/main/Qwen4-35B-A3B-Uncensored-YMQ-XXS-TI.gguf
+- Soporte del autor (Ko-fi): https://ko-fi.com/zerodigest

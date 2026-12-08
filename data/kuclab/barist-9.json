@@ -5,7 +5,7 @@
   "author": "KucLab",
   "url": "https://huggingface.co/KucLab/Barist.9",
   "created_at": "2026-12-07T03:32:50.000Z",
-  "updated_at": "2026-12-07T03:33:16.000Z",
+  "updated_at": "2026-12-07T03:39:53.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 117653760,
   "parameters_human": "117.7M",

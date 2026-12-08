@@ -5,7 +5,7 @@
   "author": "PerceptronAI",
   "url": "https://huggingface.co/PerceptronAI/Isaac-0.5",
   "created_at": "2026-08-26T06:29:27.000Z",
-  "updated_at": "2026-11-25T22:57:07.000Z",
+  "updated_at": "2026-12-07T19:10:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -22,6 +22,7 @@
     "embodied-ai",
     "custom_code",
     "en",
+    "arxiv:2612.07098",
     "license:apache-2.0",
     "region:us"
   ],

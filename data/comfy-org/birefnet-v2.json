@@ -20,9 +20,9 @@
     "license:other",
     "region:us"
   ],
-  "likes": 16,
+  "likes": 20,
   "downloads_30d": 1395,
-  "trending_score": 15,
+  "trending_score": 19,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 1945278880,
@@ -39,5 +39,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "GitHub - Comfy-Org/ComfyUI: The most powerful and modular …",
+      "url": "https://github.com/Comfy-Org/ComfyUI",
+      "snippet": "Use --offline to disable the optional paid Comfy API nodes and force all built-in functionality to stay offline, or --disable-partner-nodes …"
+    }
+  ]
 }

@@ -2,87 +2,98 @@
 
 ## Resumen
 
-NavCoder-LoRA-v1 es un adaptador LoRA para generación de código construido sobre el modelo base Qwen/Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parámetros desarrollado originalmente por el equipo Qwen de Alibaba. El adaptador ha sido publicado por el usuario Navaneeth123456789 en Hugging Face y su propósito declarado es especializar el modelo base en tareas de generación de código conversacional mediante un ajuste fino supervisado sobre el dataset CodeAlpaca-20k.
+NavCoder-LoRA-v1 es un ajuste fino mediante LoRA del modelo Qwen/Qwen2.5-Coder-0.5B-Instruct, publicado por el usuario Navaneeth123456789 en Hugging Face. Se trata de un modelo de generacion de texto orientado a codigo, de tamano muy reducido (494 millones de parametros), pensado para tareas de asistencia a la programacion en entornos con recursos limitados. La model card lo presenta como una version intermedia dentro de una serie, ya que el autor publica tambien una v2 que mejora sus resultados.
 
-Se trata de un artefacto experimental de muy pequeño tamaño: el repositorio ocupa 0,0 GB, el adaptador se entrenó con solo 1.800 ejemplos durante una única época en una GPU NVIDIA T4, y no se han ejecutado benchmarks de corrección de código. Por tanto, su relevancia no reside en el rendimiento absoluto sino en su valor como ejemplo reproducible de pipeline de ajuste fino con PEFT sobre un modelo compacto, útil para quienes quieran experimentar con LoRA en entornos de recursos limitados.
+El modelo parte de la arquitectura Qwen2 de Alibaba, un transformer decoder-only denso, y aplica un ajuste con rsLoRA sobre pesos FP16 nativos, con mascara de perdida solo en la completion. El entrenamiento se realizo sobre 2.500 ejemplos de codigo verificados con pytest, extraidos de KodCode/KodCode-V1-SFT-4o.
 
-El modelo hereda la arquitectura y la ventana de contexto del Qwen2.5-Coder-0.5B-Instruct, aunque la model card no documenta explícitamente ni el contexto ni los idiomas soportados. La licencia tampoco se especifica en la información disponible, lo que constituye una limitación importante para cualquier uso en producción.
+Su relevancia es practica: demuestra el flujo de trabajo de adaptacion de un modelo base pequeno de codigo y ofrece una alternativa ligera para autocompletado, generacion de funciones y pruebas en local. No obstante, sus propios datos muestran que esta version rinde por debajo del modelo base en HumanEval, por lo que su interes es mas experimental y educativo que de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-Coder-0.5B-Instruct) con adaptador LoRA (PEFT) |
-| Parametros totales | Aproximadamente 0,5 mil millones en el modelo base; el adaptador LoRA añade un conjunto reducido de pesos entrenables (rango 8) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base, no documentada en la model card) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador LoRA compatible con PEFT) |
+| Arquitectura | Transformer decoder-only (Qwen2), denso |
+| Parametros totales | 494.032.768 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor menciona entrenamiento en FP16 y FP32 para LoRA) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only denso de 0,5 mil millones de parámetros. El ajuste fino emplea LoRA con rango 8, alpha 16 y dropout 0,05, una configuración de bajo rango pensada para minimizar el número de parámetros entrenables. El entrenamiento se realizó durante una sola época con una tasa de aprendizaje de 2e-4 sobre 1.800 ejemplos de entrenamiento y 180 de validación extraídos del dataset sahil2801/CodeAlpaca-20k, en una GPU NVIDIA T4.
+El modelo es un ajuste fino del Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only denso de la familia Qwen2. Sobre el modelo base se aplico un adaptador rsLoRA con rango r=16, alpha=32 y modulos objetivo "all-linear", entrenado con precision FP16 en los pesos base y FP32 en los pesos maestros del adaptador, sin cuantizacion de 4 bits durante el entrenamiento. Posteriormente, el adaptador se fusiono de forma sin perdida en pesos FP16 independientes.
 
-No se documenta el número total de tokens procesados, la composición detallada del subconjunto utilizado, ni si hubo fases de RLHF o DPO posteriores. Tampoco se especifican innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La pérdida final de entrenamiento reportada es 0,678341 y la de evaluación 0,588350, valores que no permiten inferir calidad funcional en generación de código sin benchmarks específicos.
+El conjunto de entrenamiento consta de 2.500 ejemplos de dificultad facil y media, verificados con pytest y curados a partir de KodCode/KodCode-V1-SFT-4o, con filtrado de stubs. Se uso una tasa de aprendizaje coseno de 1,5e-5 y una mascara de perdida estricta solo sobre la completion (completion_only_loss=True). No se documentan fases de RLHF ni DPO, ni el numero total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y código conversacional, heredada del modelo base Qwen2.5-Coder-0.5B-Instruct y especializada mediante el adaptador en instrucciones de programación.
-- Respuesta a instrucciones de tipo Alpaca, dado que el dataset de entrenamiento (CodeAlpaca-20k) sigue ese formato.
-- Generación de fragmentos de código en respuesta a descripciones en lenguaje natural, limitada por el tamaño del modelo base.
-- Conversación multi-turno: el modelo base es una variante Instruct, por lo que se espera soporte de diálogo, aunque no se documenta explícitamente en la model card.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de codigo en respuesta a instrucciones en lenguaje natural, con estilo de asistente conciso segun el prompt de sistema de la model card.
+- Resolucion de problemas de programacion tipo HumanEval (funciones Python a partir de docstrings y firmas).
+- Conversacion multi-turno mediante plantilla de chat (apply_chat_template).
+- Generacion de funciones y fragmentos de codigo con posible uso en autocompletado.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; la model card no detalla idiomas.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Experimentación educativa con LoRA: el adaptador sirve como ejemplo reproducible de ajuste fino con PEFT sobre un modelo de 0,5B, útil para aprender el flujo completo de entrenamiento, guardado y carga de adaptadores en entornos con una sola GPU consumer.
-- Prototipado rápido de asistentes de código en local: al ejecutarse sobre un modelo base de 0,5B, puede desplegarse en portátiles o estaciones de trabajo sin GPU dedicada, permitiendo validar ideas de producto antes de invertir en modelos mayores.
-- Generación de snippets en entornos con restricciones de recursos: para tareas de autocompletado o generación de funciones cortas en herramientas internas donde el coste de inferencia y la latencia son críticos.
-- Evaluación comparativa de adaptadores: útil como punto de partida para medir el impacto de distintos datasets o hiperparámetros LoRA sobre un mismo modelo base, dado que la configuración de entrenamiento está documentada.
-- Fines docentes en cursos de IA: permite ilustrar el formato Alpaca, el uso de CodeAlpaca-20k y la integración de PEFT con la librería Transformers en ejercicios prácticos.
-- Base para futuros ajustes: al ser un adaptador de bajo rango, puede combinarse o continuar entrenándose con datasets adicionales de código para experimentar con mezclas de datos, siempre que se respete la licencia del modelo base.
+- Asistencia de codigo en local: el modelo, con menos de 500 millones de parametros, puede ejecutarse en portatiles sin GPU dedicada para sugerir funciones Python a partir de descripciones, lo que lo hace adecuado para entornos de desarrollo con recursos muy limitados.
+- Generacion de pruebas unitarias: dado que fue entrenado con soluciones verificadas con pytest, puede emplearse para proponer casos de prueba iniciales que el desarrollador revise y complete.
+- Prototipado rapido de scripts: util para generar esqueletos de funciones y utilidades en Python durante fases exploratorias, con validacion manual posterior.
+- Educacion y aprendizaje: sirve como ejemplo didactico de ajuste fino con LoRA y rsLoRA sobre un modelo base pequeno, reproducible con recursos modestos.
+- Experimentacion en investigacion: permite estudiar el efecto de tecnicas de adaptacion (completion-only loss, rsLoRA) en modelos de codigo de baja escala comparando con el modelo base.
+- Filtrado y clasificacion de fragmentos de codigo: puede emplearse para tareas auxiliares de generacion de descripciones o comentarios sobre codigo existente, siempre con supervision humana.
+- Despliegue en pipelines de CI/CD como generador de sugerencias: con cautela, podria integrarse en herramientas internas de revision que propongan parches que luego se validan automaticamente con tests.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han ejecutado benchmarks de corrección de código y solo reporta pérdidas de entrenamiento (0,678341) y evaluación (0,588350).
+Los unicos datos publicados en la informacion disponible son los de HumanEval (164 tareas, decodificacion greedy) de la model card:
+
+| Modelo | Aciertos / 164 | Pass@1 | Delta vs. base |
+|---|---|---|---|
+| Qwen/Qwen2.5-Coder-0.5B-Instruct (base) | 95 | 57,93% | — |
+| NavCoder-0.5B-LoRA-v1 (este modelo) | 78 | 47,56% | -10,37% |
+| NavCoder-0.5B-v2 | 102 | 62,20% | +4,27% |
+
+No se han publicado resultados de otros benchmarks (MMLU, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en precisión FP16 requiere aproximadamente 1 GB de VRAM; en cuantización de 8 bits, alrededor de 0,5-0,7 GB; en 4 bits, por debajo de 0,5 GB. Estas cifras son estimaciones basadas en el tamaño del modelo base, no en datos publicados por el autor.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; también puede ejecutarse en CPU con llama.cpp u Ollama, aunque con mayor latencia.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en iGPU y CPU.
-- Opciones de despliegue: Transformers + PEFT para cargar el adaptador, vLLM y TGI para servir el modelo fusionado, llama.cpp y Ollama para inferencia en CPU o GPU de baja potencia (requiere convertir el modelo fusionado a GGUF).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP16: aproximadamente 1 GB para los pesos (494 millones de parametros), mas overhead de activaciones y cache KV segun la longitud de contexto.
+- En cuantizacion de 8 bits o 4 bits, la huella de pesos baja a unos 0,5 GB o 0,25 GB respectivamente, aunque el autor no publica variantes cuantizadas.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien funciona en CPU para uso puntual.
+- Cabe holgadamente en GPU consumer e incluso en dispositivos con poca memoria.
+- Opciones de despliegue: transformers (segun la model card), text-generation-inference (tag endpoints_compatible), y previsiblemente llama.cpp u Ollama si se generan pesos GGUF, aunque no se documentan en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | HumanEval Pass@1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NavCoder-LoRA-v1 | ~0,5B (base) + LoRA r=8 | No disponible | No disponible | Hugging Face (adaptador PEFT) | Ajuste experimental con 1.800 ejemplos; sin benchmarks |
-| Qwen2.5-Coder-0.5B-Instruct | ~0,5B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face (modelo base) | Modelo oficial de Qwen; referencia directa del adaptador |
-| Qwen2.5-Coder-1.5B-Instruct | ~1,5B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face | Alternativa de mayor tamaño de la misma familia, con más capacidad esperada |
-| CodeLlama-7B-Instruct | ~7B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face | Alternativa de mayor tamaño para generación de código, con requisitos de hardware superiores |
+| NavCoder-LoRA-v1 | 494 M | no disponible | 47,56% | apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-0.5B-Instruct (base) | 494 M | no disponible | 57,93% | apache-2.0 | Hugging Face |
+| NavCoder-0.5B-v2 (mismo autor) | 494 M | no disponible | 62,20% | no disponible | Hugging Face |
+
+La comparativa se limita a los modelos documentados en la informacion proporcionada; no se dispone de datos de otras alternativas de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento muy limitado: solo 1.800 ejemplos y una época, lo que reduce drásticamente la capacidad de generalización frente al modelo base.
-- Ausencia de benchmarks: no hay evidencia publicada de mejora en corrección de código; la pérdida de evaluación no es un indicador fiable de calidad funcional.
-- Licencia no especificada: no se indica la licencia del adaptador ni se aclaran las condiciones de uso comercial, lo que impide recomendarlo para producción sin verificar previamente la licencia del modelo base Qwen2.5-Coder-0.5B-Instruct.
-- Idiomas no documentados: se desconoce si el ajuste conserva el multilingüismo del modelo base o lo degrada hacia el inglés del dataset CodeAlpaca-20k.
-- Riesgo de alucinación: como todo modelo generativo de pequeño tamaño, puede producir código sintácticamente plausible pero incorrecto, sin que el autor haya evaluado este riesgo.
-- Sesgos: no documentados; el dataset CodeAlpaca-20k puede introducir sesgos de estilo y de dominio que no han sido analizados.
-- Contexto no documentado: se desconoce la ventana efectiva tras el ajuste, aunque se hereda del modelo base.
-- Repositorio de 0,0 GB y 0 descargas: indica un artefacto recién publicado y sin validación por parte de la comunidad.
-- Uso en producción desaconsejado sin evaluación previa: la combinación de licencia incierta, ausencia de benchmarks y entrenamiento mínimo hace necesario un proceso de validación propio antes de cualquier despliegue.
+- Rendimiento inferior al modelo base en HumanEval: 47,56% frente a 57,93%, una caida de 10,37 puntos. El autor recomienda la v2 para uso real.
+- Riesgo de alucinacion en codigo: al ser un modelo pequeno, puede generar APIs inexistentes, imports erroneos o logica incorrecta que compile pero falle en ejecucion.
+- Sesgos conocidos: no documentados en la informacion disponible; hereda los posibles sesgos del modelo base y del dataset KodCode.
+- Idiomas: no se especifican; el entrenamiento se centra en instrucciones de codigo, probablemente en ingles, por lo que el soporte en castellano no esta garantizado.
+- Longitud de contexto: no documentada; conviene asumir el contexto del modelo base Qwen2.5-Coder-0.5B-Instruct, pero no se confirma en la ficha.
+- Licencia apache-2.0: permite uso comercial, pero no se documentan restricciones adicionales del dataset de entrenamiento; conviene revisar las condiciones de KodCode antes de un uso comercial.
+- Modelo de muy baja popularidad (78 descargas, 1 like) y con una unica evaluacion publicada; no hay validacion independiente.
+- Caveat de produccion: no se recomienda su uso directo en produccion sin validacion automatica de codigo generado (tests, linters, revision humana).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Navaneeth123456789/NavCoder-LoRA-v1
+- Modelo en Hugging Face: https://huggingface.co/Navaneeth123456789/NavCoder-LoRA-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/sahil2801/CodeAlpaca-20k
-- Librería PEFT: https://huggingface.co/docs/peft
+- Dataset de entrenamiento: https://huggingface.co/datasets/KodCode/KodCode-V1-SFT-4o
+- Paper de rsLoRA: no disponible en la informacion proporcionada.
+- Repositorio o demo adicional: no disponible en la informacion proporcionada.

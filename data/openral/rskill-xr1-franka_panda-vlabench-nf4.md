@@ -2,102 +2,115 @@
 
 ## Resumen
 
-rskill-xr1-franka_panda-vlabench-nf4 es un paquete de pesos cuantizados en NF4 (4 bits) publicado por OpenRAL a partir del checkpoint XR-1 VLABench de Xiaomi Robotics. Se trata de un modelo vision-language-action (VLA) de 5.053.149.696 parametros (5,44B segun la model card del autor) especializado en el entorno de simulacion VLABench sobre el brazo robotico Franka Panda. El paquete no es un modelo entrenado desde cero: es una exportacion pre-cuantizada del checkpoint BF16 original, empaquetada como "rSkill" para el runtime OpenRAL, que actua como capa de integracion entre la politica y el simulador.
+OpenRAL/rskill-xr1-franka_panda-vlabench-nf4 es un paquete de habilidad (rskill) para robótica publicado por OpenRAL que envuelve el checkpoint XR-1 de Xiaomi Robotics ajustado al benchmark VLABench sobre el embodiment Franka Panda. Se trata de un modelo visión-lenguaje-acción (VLA) de 5.053.149.696 parámetros en formato safetensors (la model card cita 5,44B para el modelo base XR-1 5B), distribuido con pesos cuantizados en NF4 de 4 bits y licencia Apache-2.0. Resuelve el problema de conectar un policy preentrenado de Xiaomi con el contrato de observación y acción concreto del simulador VLABench.
 
-El modelo resuelve el problema de llevar una politica VLA de gran tamano a hardware modesto. Al estar pre-cuantizado en NF4, el sidecar de inferencia carga los pesos sin recuantizar en tiempo de ejecucion y reduce el consumo de VRAM hasta aproximadamente 3,66 GiB en un portatil con RTX 4070 de 8 GB. La integracion concreta que aporta OpenRAL incluye la conversion de las diez deltas de efector final que predice XR-1 en consignas absolutas para VLABench, la ejecucion de cinco acciones antes de replanificar y el mapeo del escalar de pinza con umbral 0,2.
+La relevancia de este artefacto es de integración: no aporta un modelo nuevo, sino un empaquetado reproducible que define el orden de cámaras, la normalización de estado efector final, la integración de deltas relativos a objetivos absolutos y la replanificación cada cinco acciones. El tamaño del repositorio es de 3,2 GB y las descargas registradas son 24, lo que sitúa el paquete en una fase temprana de adopción.
 
-Es relevante ahora porque demuestra un flujo completo de cuantizacion verificada (bit-identica al NF4 en tiempo de ejecucion, con MAE=0) para modelos de robotica, un area donde los checkpoints de 5B siguen siendo dificiles de desplegar en GPUs de consumo. La licencia Apache-2.0 permite uso comercial, aunque la carga exige el paquete de cuantizacion de OpenRAL Pro y `OPENRAL_ALLOW_REMOTE_CODE=1`.
+El modelo consume tres vistas RGB de 480x480 (frontal, segunda y muñeca) más un estado de 7 dimensiones (XYZ, Euler, pinza) y emite chunks de 10 acciones de 7 dimensiones. Está pensado para evaluación en simulador y despliegue en hosts modestos: la propia model card reporta ejecución en una RTX 4070 Laptop de 8 GB con 3,66 GiB de VRAM de proceso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en XR-1; transformer con codificadores visuales multiples y cabeza de acciones; codigo custom de Transformers |
-| Parametros totales | 5.053.149.696 (5,44B segun la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Vision-language-action (VLA) derivada de XR-1 5B; detalles internos de la arquitectura no disponibles |
+| Parámetros totales | 5.053.149.696 (safetensors); la model card cita 5,44B para el modelo base |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NF4 (4 bits) pre-cuantizado; el modelo base admite BF16 |
+| Tipos de cuantización | NF4 (4 bits) como variante `int4`; el paquete abierto carga fp32, fp16 y bf16; int8, fp8, int4/NF4 y nvfp4 requieren OpenRAL Pro |
 | Idiomas soportados | en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (pack NF4 pre-cuantizado) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 3,2 GB); pack NF4 pre-cuantizado para la variante `int4` |
+| Pipeline | robotics |
+| Embodiment | `franka_panda` (Franka Panda en VLABench) |
+| Entrada | 3 RGB 480x480 (`camera1` frontal, `camera2` base/segunda, `camera3` muñeca) + `observation.state` (7,) |
+| Salida | chunk de acciones (10, 7): pose absoluta integrada + pinza |
+| Runtime | PyTorch sidecar, dtype bf16 (variante `int4` = NF4 pre-cuantizado) |
+| VRAM mínima declarada | 4,0 GB |
+| Presupuesto de latencia | 2000 ms por chunk |
+| Uso comercial | permitido (`is_commercial_use_allowed: yes`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es XR-1, un VLA de la familia Xiaomi-Robotics-1 con 5,44B parametros. Procesa tres flujos RGB de 480x480 (vista frontal, vista de base o segunda camara y vista de muneca) junto con un vector de estado de 7 dimensiones del efector final (XYZ, Euler y pinza). La salida es un chunk de acciones de forma (10, 7): diez deltas de pose relativa mas el escalar de pinza. El checkpoint esta afinado sobre el conjunto de datos del benchmark VLABench, segun indica la model card del autor; no se detalla el numero de tokens, la composicion exacta del dataset ni si hubo RLHF o DPO.
+El paquete es un wrapper de OpenRAL sobre el checkpoint `XiaomiRobotics/Xiaomi-Robotics-1-VLABench` (commit fijado `2dfc33b`), un VLA de la familia XR-1 de Xiaomi Robotics con 5,44B parámetros según la model card. La información disponible no detalla la arquitectura interna (composición de torre visual, encoder de lenguaje, cabeza de acciones, uso de attention linear o decodificación especulativa); únicamente se confirma que requiere código custom de Transformers y que la carga exige `OPENRAL_ALLOW_REMOTE_CODE=1`. Los datos de entrenamiento corresponden a VLABench.
 
-La innovacion practica de este paquete es el pipeline de cuantizacion: se exporto desde el commit fijado `2dfc33b390478f71737eacb4748333e6d8638a06` del repositorio BF16 con el perfil `vlabench_choice` y cuantizacion NF4, y se verifico que la salida empaquetada era bit-identica al NF4 calculado en tiempo de ejecucion sobre la misma entrada con semilla (MAE=0, error maximo=0). El resultado es una reduccion del tiempo de inicializacion de la politica de aproximadamente 18,0 s a 10,1 s en el host de referencia. El orden de camaras es critico y replica el evaluador de Xiaomi: `camera1=front` (indice bruto 2), `camera2=base/second` (indice 0) y `camera3=wrist` (indice 3), sin volteo de fotogramas.
+La innovación relevante está en la capa de integración, no en el modelo. El sidecar recibe el estado relativo de 7 dimensiones del efector final, XR-1 predice diez deltas de 7 dimensiones, OpenRAL los integra en objetivos absolutos que consume VLABench y ejecuta cinco antes de replanificar. El escalar de pinza usa el umbral 0,2 de Xiaomi y se mapea a comandos normalizados cerrado/abierto de OpenRAL. El orden de cámaras es crítico y replica el evaluador de Xiaomi: `camera1=front` (índice bruto 2), `camera2=base/second` (índice bruto 0), `camera3=wrist` (índice bruto 3), sin volteo de fotogramas (`flip_180: false`).
+
+El pack NF4 se exportó desde el BF16 fijado y se verificó bit-idéntico al NF4 en tiempo de ejecución sobre la misma entrada con semilla (MAE=0, error máximo=0). En el host de referencia, la inicialización del policy bajó de aproximadamente 18,0 s a 10,1 s. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de acciones roboticas: predice chunks de 10 acciones de 7 dimensiones (pose relativa del efector final mas pinza) a partir de observaciones visuales y de estado.
-- Percepcion visual multi-camara: consume simultaneamente tres vistas RGB de 480x480 (frontal, base y muneca).
-- Manipulacion de objetos: acciones de grasp, pick y place sobre fruta y objetos de sobremesa en escenas VLABench.
-- Integracion de deltas: el wrapper de OpenRAL convierte las deltas relativas en objetivos absolutos de pose y ejecuta cinco acciones antes de replanificar.
-- Control de pinza: umbral escalar de 0,2 mapeado a comandos normalizados de abierto y cerrado.
-- Despliegue cuantizado: inferencia en NF4 sin recuantizacion en carga, con soporte de hardware de gama media.
-- Idioma: solo ingles en la metadata del modelo.
-- No se documentan capacidades de tool calling, agentes multi-paso, matematicas, codigo ni audio.
+- Manipulación robótica de tipo grasp, pick y place sobre frutas y objetos de sobremesa en escenas VLABench.
+- Política visión-lenguaje-acción que combina tres vistas RGB simultáneas con estado propioceptivo del efector final.
+- Predicción de chunks de acción de 10 pasos con replanificación cada 5 acciones.
+- Control de pinza mediante umbral escalar (0,2) mapeado a comandos normalizados.
+- Integración de deltas relativos en objetivos absolutos de pose, compatible con el contrato de VLABench.
+- Ejecución en tiempo real con presupuesto de latencia de 2000 ms por chunk (medido: 0,81 s en escena real caliente sobre RTX 4070 Laptop).
+- Cuantización NF4 pre-empaquetada para reducir VRAM y tiempo de inicialización.
+- No se documentan en la información disponible capacidades de tool calling, function calling, razonamiento multi-paso genérico, matemáticas, generación de código ni multimodalidad de audio.
 
 ## Casos de uso
 
-- Evaluacion de politicas VLA en simulacion: el paquete se conecta al entorno `select_fruit` de VLABench mediante la configuracion `scenes/benchmark/vlabench_select_fruit.yaml`, lo que permite reproducir rollouts cerrados sin reentrenar el modelo.
-- Desarrollo en hardware de consumo: con 3,66 GiB de VRAM de proceso en una RTX 4070 Laptop de 8 GB, es viable iterar sobre politicas de robotica en un portatil en lugar de depender de un cluster.
-- Prototipado de tareas de pick and place: las acciones grasp, pick y place sobre objetos de sobremesa permiten construir demostraciones de manipulacion antes de trasladar la politica a un robot real.
-- Validacion de pipelines de cuantizacion: sirve como referencia para verificar que una exportacion NF4 reproduce exactamente la inferencia en tiempo de ejecucion, un control de calidad util en despliegues de robotica.
-- Despliegue en plataformas embebidas: la ejecucion documentada en Jetson Thor con OpenRAL Pro (400 pasos, semillas 0 a 4, 3 de 5 episodios completados en unos 150 pasos cada uno) muestra la viabilidad en computo de borde.
-- Benchmarking comparativo de VLA: al estar empaquetado con contrato de observacion y accion explicito, facilita comparar XR-1 con otras politicas sobre el mismo simulador y la misma encarnacion Franka Panda.
-- Integracion en el harness OpenRAL: el paquete encaja como habilidad `s1` dentro de la capa de agentes roboticos de OpenRAL, que unifica politicas rapidas, razonamiento lento y control clasico.
+- Evaluación reproducible de políticas VLA en VLABench: el paquete fija commits, orden de cámaras y contrato de observación, de modo que dos equipos obtienen la misma configuración de entrada y pueden comparar resultados sin divergencias de preprocesado.
+- Investigación en manipulación con Franka Panda en simulación: permite entrenar o ajustar variantes sobre el mismo embodiment y contrastar contra un baseline XR-1 con integración ya resuelta.
+- Prototipado en hardware de consumo: con 3,66 GiB de VRAM de proceso medidos en una RTX 4070 Laptop de 8 GB, un investigador puede iterar sobre políticas VLA sin acceso a clústeres.
+- Despliegue en robótica embebida: la model card reporta una ejecución en bucle cerrado en Jetson Thor (400 pasos, semillas 0–4) con éxito en 3 de 5 episodios a unos 150 pasos cada uno, lo que sirve como prueba de viabilidad en plataformas de borde.
+- Benchmarking interno de pipelines de cuantización: al estar verificado el pack NF4 como bit-idéntico al runtime, sirve para medir el impacto de la cuantización en latencia de inicialización (18,0 s a 10,1 s) sin confundirlo con cambios de precisión.
+- Integración en un stack de agentes robóticos: el rol `s1` y el manifiesto del paquete permiten encadenarlo como etapa de percepción-acción dentro de un pipeline mayor orquestado por OpenRAL.
+- Docencia y demostraciones: el paquete incluye un rollout de ejemplo en vídeo y un comando `just` de arranque rápido, útil para mostrar el ciclo observación-acción de un VLA en clase o en talleres.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el paquete no incluye puntuacion hasta que se complete una ejecucion real en el simulador, y que las pruebas realizadas validan la ejecucion, no el exito de la tarea ni la puntuacion oficial de Xiaomi.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el paquete no incluye puntuación hasta que se complete una ejecución real en simulador. Los datos de ejecución reportados son comprobaciones locales, no puntuaciones de benchmark:
 
-| Metrica de ejecucion | Valor |
-|---|---|
-| VRAM de proceso (RTX 4070 Laptop 8 GB) | 3,66 GiB |
-| Primer chunk sintetico | 1,35 s |
-| Chunk en escena real (calentado) | 0,81 s |
-| Presupuesto de latencia por chunk | 2000 ms |
-| VRAM minima declarada | 4,0 GB |
-| Inicializacion de politica (BF16 a NF4) | de ~18,0 s a 10,1 s |
-| Verificacion de cuantizacion | MAE=0, error maximo=0 |
-| Rollout cerrado en Jetson Thor | 3 de 5 episodios completados, ~150 pasos por episodio |
+| Métrica | Valor | Contexto |
+|---|---|---|
+| VRAM de proceso | 3,66 GiB | RTX 4070 Laptop 8 GB, NF4 |
+| Latencia primer chunk sintético | 1,35 s | RTX 4070 Laptop 8 GB |
+| Latencia chunk real caliente | 0,81 s | RTX 4070 Laptop 8 GB |
+| Inicialización del policy (NF4 pre-empaquetado) | 10,1 s | Host de referencia |
+| Inicialización del policy (BF16) | ~18,0 s | Host de referencia |
+| Éxito en bucle cerrado | 3/5 episodios (~150 pasos) | Jetson Thor, 400 pasos, semillas 0–4 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,0 GB minimos segun la metadata del paquete; 3,66 GiB de proceso medidos en inferencia NF4.
-- GPU recomendadas: RTX 4070 Laptop (8 GB) validada; Jetson Thor validado para ejecucion en bucle cerrado. Para el checkpoint BF16 sin cuantizar no se dispone de estimacion publicada.
-- GPU de consumo: si, cabe en tarjetas de 8 GB o superiores en formato NF4.
-- Opciones de despliegue: runtime PyTorch de OpenRAL mediante sidecar; requiere `OPENRAL_ALLOW_REMOTE_CODE=1` por el codigo custom de Transformers. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,81 s por chunk en escena real calentada y 1,35 s en el primer chunk sintetico; presupuesto declarado de 2000 ms por chunk.
-- Requisito adicional: el formato NF4 exige el paquete de cuantizacion de OpenRAL Pro; la version open source solo carga fp32, fp16 y bf16.
+- VRAM mínima declarada por el autor: 4,0 GB. Medición real en NF4: 3,66 GiB de VRAM de proceso.
+- Cabe en GPU de consumo: verificado en RTX 4070 Laptop de 8 GB. Por el consumo medido, es viable en tarjetas de 6–8 GB; no se documenta prueba en GPUs de 4 GB.
+- GPUs de gama alta (A100, H100) no aportan ventaja funcional documentada para este paquete, dado el tamaño del modelo y el presupuesto de latencia de 2000 ms; no hay datos de throughput en esas plataformas.
+- Plataforma de borde: ejecución validada en Jetson Thor con NF4 a través de OpenRAL Pro.
+- Opciones de despliegue: sidecar PyTorch de OpenRAL (runtime declarado). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, coherente con un modelo de política robótica y no de generación de texto.
+- Latencia: 0,81 s por chunk en escena real caliente y 1,35 s en el primer chunk sintético sobre RTX 4070 Laptop; el presupuesto del manifiesto es de 2000 ms por chunk.
+- Requisito de software: `OPENRAL_ALLOW_REMOTE_CODE=1` para cargar el código custom de Transformers del checkpoint.
+- La variante `int4` (NF4) requiere OpenRAL Pro; la ejecución abierta usa bf16 desde el checkpoint upstream fijado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenRAL/rskill-xr1-franka_panda-vlabench-nf4 | 5,05B (5,44B segun model card) | no disponible | NF4 pre-cuantizado | Apache-2.0 | Hugging Face, requiere OpenRAL Pro para NF4 |
-| XiaomiRobotics/Xiaomi-Robotics-1-VLABench | 5,44B | no disponible | BF16 | Apache-2.0 | Hugging Face |
-| Otras politicas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| OpenRAL/rskill-xr1-franka_panda-vlabench-nf4 | 5,05B (safetensors); 5,44B según model card | no disponible | VLA para Franka Panda en VLABench, wrapper con contrato de observación/acción | apache-2.0 | Hugging Face, 24 descargas |
+| XiaomiRobotics/Xiaomi-Robotics-1-VLABench | 5,44B | no disponible | Checkpoint upstream XR-1 5B ajustado a VLABench | apache-2.0 | Hugging Face |
+| OpenRAL/rskill-xr1-franka_panda-vlabench (bf16) | mismo modelo base | no disponible | Variante sin cuantizar del mismo paquete | apache-2.0 | Hugging Face |
 
-La unica comparacion directa documentada es con el checkpoint BF16 del que deriva: mismos pesos, mismo contrato de observacion y accion, con la diferencia de cuantizacion, VRAM y tiempo de carga. No se dispone de datos publicados de otros modelos VLA de la misma categoria en la informacion proporcionada.
+No se dispone en la información proporcionada de datos de otros modelos VLA comparables (por ejemplo, familias tipo RT-2, OpenVLA u Octo) con parámetros, contexto o rendimiento verificables, por lo que la comparación se limita a las variantes del propio XR-1.
 
 ## Limitaciones y advertencias
 
-- Especificidad de encarnacion: el paquete esta ajustado a Franka Panda dentro de VLABench; no se garantiza su transferencia a otros robots o entornos sin reentrenamiento.
-- Alcance de tareas limitado: solo cubre grasp, pick y place sobre fruta y objetos de sobremesa en escenas VLABench.
-- Sin puntuacion de benchmark: las pruebas realizadas validan la ejecucion, no el exito de la tarea. El resultado de 3 de 5 episodios es una comprobacion local, no una metrica oficial.
-- Dependencia de assets externos: la ejecucion completa requiere el paquete de assets de VLABench documentado por el backend de escenas.
-- Dependencia de licencia y runtime: la carga en NF4 exige OpenRAL Pro; la version open source no admite formatos cuantizados. Ademas se necesita `OPENRAL_ALLOW_REMOTE_CODE=1` para el codigo custom del checkpoint.
-- Fragilidad en el orden de camaras: el mapeo de vistas es critico y debe replicar exactamente el evaluador de Xiaomi, sin volteo de fotogramas.
-- Idioma: el modelo declara solo ingles.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni tasas de fallo del modelo base en la informacion disponible.
-- Uso comercial: permitido por Apache-2.0, pero sujeto a las condiciones del runtime propietario necesario para el formato NF4.
+- No hay puntuación de benchmark publicada; el propio autor advierte que la evaluación valida ejecución, no éxito de tarea ni la puntuación de Xiaomi.
+- El resultado de 3/5 episodios en Jetson Thor es una comprobación local con 5 semillas, sin significación estadística suficiente para inferir robustez.
+- El modelo solo declara soporte de inglés (`en`); no se documenta comportamiento multilingüe.
+- La variante NF4 no es usable con el paquete abierto: requiere OpenRAL Pro, lo que introduce una dependencia de licencia comercial ajena a la Apache-2.0 de los pesos.
+- La carga exige ejecutar código remoto (`OPENRAL_ALLOW_REMOTE_CODE=1`), lo que implica riesgos de seguridad en entornos de producción y obliga a auditar el código custom del checkpoint.
+- El orden de cámaras y la ausencia de volteo son críticos; un error en el mapeo de índices invalida silenciosamente las predicciones sin fallo explícito.
+- La ejecución completa requiere el bundle de assets externo de VLABench, que no se distribuye con el paquete.
+- El ámbito de habilidad es estrecho: grasp, pick y place sobre frutas y objetos de sobremesa en escenas VLABench; no se documenta generalización a otros entornos u objetos.
+- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de distribución para este policy; al ser un modelo de acción, el riesgo se traduce en acciones físicas incorrectas más que en texto erróneo.
+- El paquete tiene 24 descargas y 0 likes, con una validación comunitaria prácticamente nula.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-xr1-franka_panda-vlabench-nf4
 - Modelo base: https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-1-VLABench
-- Paper de Xiaomi-Robotics-1: https://arxiv.org/abs/2607.15330
-- Repositorio OpenRAL: https://github.com/OpenRAL/openral
-- Preview de rollout VLABench: https://huggingface.co/datasets/OpenRAL/website-media/resolve/main/benchmarks/vlabench-select-fruit_xr1-nf4_fail/full.mp4
+- Paper Xiaomi-Robotics-1: https://arxiv.org/abs/2607.15330
+- Vídeo de rollout de ejemplo (VLABench select_fruit): https://huggingface.co/datasets/OpenRAL/website-media/resolve/main/benchmarks/vlabench-select-fruit_xr1-nf4_fail/full.mp4
+- Póster del rollout: https://huggingface.co/datasets/OpenRAL/website-media/resolve/main/benchmarks/vlabench-select-fruit_xr1-nf4_fail/poster.jpg
+- Configuración de escena referenciada: `scenes/benchmark/vlabench_select_fruit.yaml`
+- Documentación de compatibilidad VLA referenciada: `docs/reference/vla_compatibility.md`

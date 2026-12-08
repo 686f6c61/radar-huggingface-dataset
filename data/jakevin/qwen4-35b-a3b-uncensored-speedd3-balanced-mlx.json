@@ -5,7 +5,7 @@
   "author": "Jakevin",
   "url": "https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Balanced-MLX",
   "created_at": "2026-12-05T16:28:32.000Z",
-  "updated_at": "2026-12-06T09:04:07.000Z",
+  "updated_at": "2026-12-07T06:07:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 240,
+  "downloads_30d": 490,
   "trending_score": 0,
   "parameters": 55518002048,
   "parameters_human": "55.52B",

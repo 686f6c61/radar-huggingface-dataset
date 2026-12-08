@@ -2,81 +2,91 @@
 
 ## Resumen
 
-Poppys 0.6B es un modelo de lenguaje compacto desarrollado por Kaushikk17 como componente del asistente de compañía Poppys. Se trata de un fine-tuning con LoRA sobre el modelo base Qwen/Qwen3-0.6B, posteriormente cuantizado a GGUF Q4_K_M para su ejecución en dispositivos móviles. El modelo está diseñado para mantener un personaje concreto, responder preguntas cotidianas de forma útil y utilizar los datos que la aplicación le proporciona sobre el interlocutor, funcionando íntegramente en el dispositivo sin conexión a servidores externos.
+Poppys 0.6B es un modelo de lenguaje conversacional de pequeno tamano (596 millones de parametros) derivado de Qwen3-0.6B mediante un ajuste fino con LoRA y posteriormente cuantizado a formato GGUF. Lo desarrolla el usuario Kaushikk17 y esta disenado especificamente como motor de un asistente de acompanamiento ("companion") dentro de la aplicacion Poppys, con la restriccion de ejecutarse integramente en el dispositivo del usuario, sin llamadas a servidores externos.
 
-Con 596 millones de parámetros y un tamaño de archivo de 378 MB, este modelo prioriza la eficiencia y la privacidad frente a la capacidad bruta. No es un asistente de propósito general: está pensado para conversaciones de una sola pregunta a la vez, y su rendimiento decae si se le exige mantener diálogos largos o complejos. Su relevancia radica en el creciente interés por modelos de IA generativa que operen localmente en hardware limitado, especialmente en aplicaciones de compañía y asistencia personal donde la privacidad es crítica.
+El modelo no pretende competir como asistente de proposito general: su objetivo es mantenerse en personaje, responder a preguntas cotidianas de forma util y aprovechar los datos que la propia aplicacion le inyecta sobre la persona con la que conversa. La cuantizacion Q4_K_M reduce el peso a 378 MB, lo que lo hace viable en telefonos moviles.
+
+Su relevancia actual reside en la tendencia hacia modelos pequenos y especializados que se ejecutan en el borde (on-device), donde la privacidad, la latencia nula de red y el coste cero por token priman sobre la capacidad bruta de razonamiento. La licencia Apache 2.0 facilita su reutilizacion comercial, aunque el autor advierte explicitamente de sus limites: gestiona una pregunta a la vez y tiende a la vaguedad o la repeticion si se le exige mas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basado en Qwen3-0.6B) |
+| Arquitectura | Transformer denso (heredada de Qwen3-0.6B) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no especificada en la documentacion) |
-| Tipos de cuantizacion | Q4_K_M (única cuantizacion publicada) |
-| Idiomas soportados | no disponible (no especificados) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF); el autor menciona 378 MB en esa cuantizacion |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repo de 0,8 GB); el modelo base esta en safetensors |
+| Modelo base | Qwen/Qwen3-0.6B |
+| Metodo de ajuste | LoRA sobre el modelo base |
+| Descargas | 228 |
+| Fecha de creacion | 2026-08-28 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, un transformer autoregresivo de la familia Qwen3 desarrollada por Alibaba Cloud. Sobre esta base se aplicó un fine-tuning con LoRA (Low-Rank Adaptation), técnica que permite adaptar el modelo a una tarea específica sin modificar todos los pesos, reduciendo costes de entrenamiento y manteniendo el tamaño original. Posteriormente, los pesos resultantes se cuantizaron a Q4_K_M, un esquema de cuantización de 4 bits que reduce el tamaño del modelo a aproximadamente 378 MB, facilitando su carga en memoria de dispositivos móviles.
+El modelo parte de Qwen3-0.6B, un transformer denso de la familia Qwen3, y se ha adaptado mediante LoRA (Low-Rank Adaptation), una tecnica de ajuste eficiente en parametros que congela los pesos originales y entrena matrices de bajo rango. No se especifica en la informacion disponible el rango de las matrices LoRA, la tasa de aprendizaje, el numero de pasos ni el volumen de datos de ajuste.
 
-No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card indica que el entrenamiento se centró en tres objetivos: mantener el personaje, responder preguntas ordinarias de manera útil y utilizar los hechos que la aplicación suministra sobre la persona con la que se conversa. No se mencionan innovaciones técnicas adicionales más allá del uso de LoRA y la cuantización GGUF.
+Tampoco se detalla la composicion del dataset de entrenamiento, si hubo fases de RLHF o DPO, ni el numero de tokens utilizados. La model card unicamente indica el objetivo del ajuste: mantener el personaje, responder con utilidad a preguntas ordinarias y emplear los hechos que la aplicacion proporciona sobre el interlocutor. Tras el ajuste, el modelo se convirtio a GGUF y se cuantizo a Q4_K_M para su despliegue en moviles. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional: mantiene un personaje definido y responde preguntas cotidianas de forma útil.
-- Uso de contexto externo: puede incorporar hechos proporcionados por la aplicación sobre el interlocutor para personalizar las respuestas.
-- Ejecución en dispositivo: funciona completamente offline, sin necesidad de conexión a servidores.
-- Multilingüismo: no especificado; se asume herencia del modelo base Qwen3-0.6B, pero no hay confirmación.
-- Sin soporte para tool calling, agentes, razonamiento multi-paso, visión o audio: la model card no menciona estas capacidades y el tamaño del modelo las hace poco probables.
+- Generacion de texto conversacional de un solo turno efectivo, orientada a mantener un personaje consistente.
+- Respuesta a preguntas cotidianas y de cultura general dentro de los limites de un modelo de 0,6B.
+- Uso de contexto inyectado por la aplicacion: hechos sobre el usuario que el sistema pasa como parte del prompt.
+- Ejecucion integramente on-device, sin dependencia de red.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible`), lo que sugiere integracion con APIs de inferencia estandar.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Asistente de compañía en aplicaciones móviles: el modelo puede mantener conversaciones breves y empáticas con usuarios, utilizando datos personales (nombre, preferencias, historial) que la app le inyecta en el prompt. Su tamaño reducido permite ejecutarlo en segundo plano sin agotar la batería.
-- Chatbot de atención al cliente en dispositivos embebidos: para responder preguntas frecuentes o guiar al usuario en trámites simples, siempre que las consultas sean de una sola vuelta y no requieran razonamiento complejo.
-- Prototipado de aplicaciones de IA local: desarrolladores pueden integrar este modelo en aplicaciones de escritorio o móviles para validar conceptos de interacción conversacional sin depender de APIs externas, gracias a su licencia Apache 2.0 y su formato GGUF compatible con múltiples runtimes.
-- Herramienta educativa de demostración: para enseñar conceptos de fine-tuning, cuantización y despliegue en edge computing, dado que el modelo es pequeño, fácil de descargar y de ejecutar en hardware básico.
-- Asistente de voz offline: combinado con un motor de reconocimiento de voz, puede servir como interfaz conversacional para dispositivos IoT o wearables, respondiendo comandos simples y preguntas de contexto limitado.
-- Filtrado de contenido o moderación en aplicaciones de mensajería: aunque no es su propósito principal, su capacidad para mantener un tono y personaje podría adaptarse para generar respuestas automáticas en chats, siempre que el volumen de conversación sea bajo.
+- Asistente de acompanamiento en aplicacion movil: el modelo mantiene una conversacion ligera con el usuario dentro de la app Poppys, ejecutandose en el telefono con 378 MB de pesos y sin enviar datos a la nube, lo que preserva la privacidad de las conversaciones personales.
+- Prototipado rapido de chatbots de personaje: al estar disponible en GGUF y con licencia Apache 2.0, sirve para validar flujos conversacionales con memoria de contexto inyectada antes de invertir en modelos mayores.
+- Aplicaciones sin conectividad: en entornos con red intermitente o inexistente (transporte, zonas rurales, modo avion), el modelo ofrece respuestas locales sin latencia de red.
+- Personalizacion mediante contexto: la aplicacion puede inyectar preferencias, historial o datos del usuario en el prompt para que las respuestas sean coherentes con el perfil, un patron util en asistentes de bienestar o diarios personales.
+- Filtrado y reformulacion de texto corto: tareas de reescritura de frases, generacion de respuestas sugeridas o resumen de mensajes breves en interfaces de mensajeria, donde la latencia baja importa mas que la profundidad analitica.
+- Base para experimentacion con LoRA: investigadores que quieran estudiar el efecto del ajuste fino de bajo rango sobre un modelo de 0,6B pueden usar este checkpoint como referencia reproducible.
+- Educacion y demos de IA en el borde: util para talleres o demostraciones de despliegue de LLM en dispositivos de gama media sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar para este modelo. La model card no incluye métricas de rendimiento ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un modelo de 0.6B cuantizado a Q4_K_M, el archivo pesa 378 MB. La memoria necesaria para inferencia es ligeramente superior, aproximadamente 500-600 MB, dependiendo del runtime y del contexto utilizado.
-- GPU recomendadas: no requiere GPU dedicada. Puede ejecutarse en CPU de cualquier smartphone moderno, Raspberry Pi 4/5 o mini-PC. En caso de usar GPU, cualquier tarjeta con más de 1 GB de VRAM (por ejemplo, GTX 1050 Ti, RTX 2060) es más que suficiente.
-- Compatibilidad con consumer GPU: sí, cabe en cualquier GPU de consumo actual e incluso en hardware sin GPU.
-- Opciones de despliegue: al ser GGUF, es compatible con llama.cpp, Ollama, KoboldCpp, LM Studio y cualquier runtime que soporte este formato. También puede cargarse con la biblioteca Python `llama-cpp-python`.
-- Latencia y throughput: no se han publicado mediciones. En un smartphone moderno, se espera una generación de 10-20 tokens por segundo en CPU, pero estos valores son estimaciones basadas en modelos de tamaño similar, no datos oficiales.
+- VRAM/RAM estimada: la cuantizacion Q4_K_M ocupa 378 MB en disco; en ejecucion se necesita ademas memoria para el contexto KV, por lo que conviene reservar entre 0,8 y 1,5 GB de RAM segun la longitud de contexto configurada.
+- GPU recomendadas: no requiere GPU dedicada. Puede ejecutarse en CPU en telefonos moviles modernos y en cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) sin problemas de capacidad.
+- Cabe holgadamente en cualquier GPU consumer e incluso en dispositivos integrados; el cuello de botella es la velocidad de CPU, no la memoria.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere tambien su uso detras de servidores de inferencia con API compatible con OpenAI. vLLM y TGI no son la via natural para un GGUF de este tamano.
+- Latencia y throughput: no disponibles en la informacion proporcionada. En un movil de gama media es razonable esperar decenas de tokens por segundo, pero no se aporta ninguna medicion oficial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Uso principal |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Poppys 0.6B (este) | 596M | no disponible | Apache 2.0 | GGUF | Chat de compañia en dispositivo |
-| Qwen3-0.6B (base) | 596M | 32K (tipico de Qwen3) | Apache 2.0 | safetensors, GGUF | Asistente general |
-| TinyLlama 1.1B | 1.1B | 2K | Apache 2.0 | safetensors, GGUF | Asistente general en edge |
-| Phi-3-mini 3.8B | 3.8B | 4K | MIT | safetensors, GGUF | Razonamiento y codigo |
+| Poppys 0.6B | 596 M | no disponible | Apache 2.0 | GGUF en Hugging Face | Ajuste LoRA para personaje, on-device |
+| Qwen3-0.6B (base) | 596 M | no disponible en la informacion | Apache 2.0 | Safetensors y GGUF | Modelo generalista del que deriva; sin ajuste de personaje |
+| Qwen2.5-0.5B | ~500 M | no disponible en la informacion | Apache 2.0 | Safetensors y GGUF | Alternativa de la generacion anterior de Qwen para el borde |
+| SmolLM2-360M | ~360 M | no disponible en la informacion | Apache 2.0 | Safetensors y GGUF | Modelo compacto de Hugging Face para ejecucion local |
 
-La comparativa se basa en datos públicos de los modelos mencionados. Poppys 0.6B se distingue por su especialización en conversación de compañía y su optimización para móviles, mientras que los otros son modelos de propósito general. No se dispone de benchmarks que permitan comparar rendimiento real.
+La comparacion se limita a tamano, licencia y disponibilidad, ya que no hay datos de rendimiento publicados para Poppys 0.6B que permitan contrastar calidad.
 
 ## Limitaciones y advertencias
 
-- No es un asistente de propósito general: la model card advierte explícitamente que maneja una pregunta a la vez y que se vuelve vago o repetitivo si se le exige más.
-- Sesgos y alucinaciones: al ser un modelo pequeño fine-tuneado, puede presentar sesgos heredados del modelo base y tendencia a alucinar cuando se le piden datos factuales. No se han realizado evaluaciones de sesgo.
-- Limitaciones de contexto: la longitud de contexto no está documentada; se recomienda mantener prompts cortos y conversaciones de una sola vuelta.
-- Idiomas: no se especifican los idiomas soportados. Aunque Qwen3-0.6B es multilingüe, el fine-tuning podría haber reducido su cobertura lingüística.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo está diseñado específicamente para la app Poppys; su uso en otros contextos puede requerir adaptación.
-- Riesgo en producción: al ser un modelo de 0.6B, la calidad de las respuestas es limitada. No es adecuado para tareas que requieran razonamiento complejo, generación de código o manejo de contextos extensos.
+- El propio autor indica que no es un asistente de proposito general: gestiona una pregunta a la vez y se vuelve vago o repetitivo si se le exige mas.
+- Riesgo elevado de alucinacion inherente a un modelo de 0,6B, especialmente en preguntas factuales o de razonamiento complejo.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad; al estar ajustado para un personaje concreto, puede adoptar un tono poco adecuado fuera de ese contexto.
+- No hay informacion sobre idiomas soportados; aunque el modelo base Qwen3 es multilingue, el ajuste LoRA puede haber reducido la calidad en idiomas distintos del usado en el entrenamiento.
+- Longitud de contexto no documentada: no se debe asumir la ventana del modelo base sin verificacion empirica.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad de validacion recae en el integrador.
+- El modelo esta pensado para ejecucion local en la app Poppys; su uso como servicio multiusuario no esta validado ni documentado.
 
 ## Enlaces
 
-- [Hugging Face - Kaushikk17/poppys-0.6b-gguf](https://huggingface.co/Kaushikk17/poppys-0.6b-gguf)
-- [Modelo base Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
-- [KoboldCpp (runtime GGUF)](https://github.com/LostRuins/koboldcpp)
-- [GGUF Loader (aplicacion de escritorio)](https://github.com/GGUFloader/gguf-loader)
+- Modelo en Hugging Face: https://huggingface.co/Kaushikk17/poppys-0.6b-gguf
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio de Qwen3 (familia completa): https://github.com/QwenLM/Qwen3
+- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com

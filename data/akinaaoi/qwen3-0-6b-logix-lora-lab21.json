@@ -5,7 +5,7 @@
   "author": "AkinaAoi",
   "url": "https://huggingface.co/AkinaAoi/Qwen3-0.6B-LogiX-LoRA-Lab21",
   "created_at": "2026-12-07T09:36:47.000Z",
-  "updated_at": "2026-12-07T09:54:16.000Z",
+  "updated_at": "2026-12-07T09:57:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 596049920,
   "parameters_human": "596.0M",

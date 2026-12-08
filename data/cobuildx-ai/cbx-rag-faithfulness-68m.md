@@ -2,11 +2,11 @@
 
 ## Resumen
 
-cbx-rag-faithfulness-68M es un clasificador de texto especializado en evaluar la fidelidad (faithfulness) de respuestas generadas por sistemas RAG. Desarrollado por CobuildX-AI, recibe una pregunta, los pasajes recuperados y la respuesta generada, y devuelve una puntuación de soporte por cada frase de la respuesta, una puntuación global de la respuesta y un indicador de alucinación cuando alguna frase no está respaldada por el contexto recuperado.
+cbx-rag-faithfulness-68M es un clasificador de texto especializado en evaluar la fidelidad (faithfulness) de respuestas generadas por sistemas RAG (Retrieval-Augmented Generation). Desarrollado por CobuildX-AI, el modelo recibe la pregunta, los pasajes recuperados y la respuesta generada, y determina oración por oración si cada afirmación está respaldada por el contexto recuperado, devolviendo además una puntuación global y una bandera de alucinación.
 
-El modelo parte de jhu-clsp/ettin-encoder-68m, un encoder de arquitectura ModernBERT con 68 millones de parámetros, y se ha afinado para una tarea concreta de clasificación de pares (frase de respuesta frente a evidencia). Forma parte de una familia de cuatro evaluadores RAG de CobuildX-AI que comparten el mismo wrapper de inferencia, lo que permite encadenar comprobaciones de fidelidad, relevancia de respuesta, relevancia de contexto y utilización de contexto.
+El modelo se construye mediante fine-tuning de jhu-clsp/ettin-encoder-68m, un encoder de arquitectura ModernBERT de 68 millones de parámetros. Forma parte de una familia de cuatro evaluadores RAG de CobuildX-AI que cubren fidelidad, relevancia de respuesta, relevancia de contexto y utilización de contexto, todos compartiendo el mismo wrapper de inferencia.
 
-Su relevancia actual radica en que aborda uno de los problemas prácticos más acuciantes de los pipelines RAG en producción: detectar cuándo el modelo generador afirma cosas que no aparecen en los documentos recuperados. Al ser un modelo pequeño (68M), puede ejecutarse en CPU con latencias de segundos por documento, lo que lo hace viable como filtro de calidad en tiempo de ejecución o en procesos de evaluación por lotes.
+Su relevancia radica en que aborda uno de los problemas más críticos de los sistemas RAG en producción: detectar cuándo el modelo generador afirma cosas que no están respaldadas por los documentos recuperados. Al ser un modelo compacto (68M parámetros, 0,3 GB), puede ejecutarse en CPU con latencias razonables, lo que lo hace viable como componente de evaluación en pipelines automatizados.
 
 ## Especificaciones tecnicas
 
@@ -15,101 +15,92 @@ Su relevancia actual radica en que aborda uno de los problemas prácticos más a
 | Arquitectura | ModernBERT (encoder transformer) |
 | Parametros totales | 68.145.666 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 2.048 tokens en la fase de selección de evidencia (BM25); longitud máxima del encoder no especificada en la información disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el wrapper usa fp16 en GPU y fp32 en CPU) |
+| Longitud de contexto | hasta 2.048 tokens para la selección de evidencia (BM25) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16) |
 | Idiomas soportados | inglés (en) |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | jhu-clsp/ettin-encoder-68m |
-| Pipeline | text-classification |
-| Tamaño del repositorio | 0,3 GB |
-| Versión | v0.1 (fijar con `--revision v0.1`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de 68M de parámetros afinado para clasificación de texto. La inferencia no se limita a un forward pass: el wrapper `cbx_rag_eval` implementa un pipeline que (1) selecciona la evidencia relevante mediante BM25, limitada a 2.048 tokens, cuando los documentos son largos; (2) para el perfil `financial`, ejecuta una comprobación numérica que verifica cada número de la frase de respuesta contra los números de los pasajes, admitiendo una operación aritmética (diferencia, ratio, cambio porcentual, suma), y combina ese resultado con la puntuación del modelo mediante un combinador logístico; y (3) aplica un umbral por perfil para emitir la bandera de alucinación, calibrado para marcar aproximadamente el 4,5% de las frases de validación.
+El modelo es un encoder ModernBERT de 68M parámetros afinado para clasificación de texto a nivel de oración. La inferencia combina dos señales: por un lado, el encoder puntúa cada oración de la respuesta contra la evidencia recuperada; por otro, en el perfil `financial`, se aplica una comprobación numérica que verifica cada cifra de la oración contra los números de los pasajes, admitiendo operaciones aritméticas simples (diferencia, ratio, cambio porcentual, suma). Un combinador logístico fusiona ambas señales.
 
-El entrenamiento se realizó sobre los subconjuntos CUAD (contratos) y FinQA (informes financieros) del dataset RAGBench (CC BY 4.0): 1.530 respuestas CUAD y 12.502 FinQA para entrenamiento, y 510 respuestas CUAD (102 contratos) y 2.294 FinQA para test. Las respuestas fueron generadas por claude-3-haiku y gpt-3.5-turbo, y las etiquetas de fidelidad provienen de un voto mayoritario entre RAGBench y dos revisores LLM (Claude Haiku y gpt-5.4-mini, o dos pasadas de Haiku en el caso de CUAD train). Las etiquetas fueron auditadas de forma ciega por Claude Opus y Claude Sonnet, pero no revisadas por humanos. Todos los umbrales y ajustes se fijaron sobre validación.
+Los datos de entrenamiento provienen de los subconjuntos CUAD (contratos) y FinQA (informes financieros) del dataset RAGBench (CC BY 4.0). Se usaron 1.530 respuestas CUAD y 12.502 FinQA para entrenamiento, y 510 respuestas CUAD (102 contratos) y 2.294 FinQA para test. Las respuestas fueron generadas por claude-3-haiku y gpt-3.5-turbo, y las etiquetas provienen de gpt-4-turbo, con revisión adicional mediante voto mayoritario de LLMs (Claude Haiku y gpt-5.4-mini). Las etiquetas fueron revisadas por LLMs, no por humanos, y se realizaron auditorías ciegas con Claude Opus y Claude Sonnet.
 
 ## Capacidades
 
-- Evaluación de fidelidad a nivel de frase: devuelve una puntuación de soporte y una bandera por cada frase de la respuesta.
-- Puntuación global de la respuesta: toma la puntuación máxima entre las frases.
-- Detección de alucinación: bandera a nivel de respuesta que se activa si alguna frase queda marcada.
-- Comprobación numérica específica para el perfil `financial`, con soporte de una operación aritmética simple sobre los números del contexto.
-- Selección de evidencia con BM25 para documentos largos, con ventana de hasta 2.048 tokens.
-- Perfiles de operación: `contract` (documento único tipo contrato), `financial` (varios pasajes cortos con números y tablas) y `auto` (selección automática según el número de pasajes).
-- Punto de operación configurable: `default` o `high_recall`.
-- Segmentación de frases integrada por perfil (NLTK punkt para contratos, pysbd para financiero), o aceptación de frases pre-segmentadas por el usuario.
-- No soporta tool calling, agentes, visión ni audio: es un clasificador, no un modelo generativo.
-- Capacidad multilingüe limitada al inglés.
+- Evaluación de fidelidad a nivel de oración: puntúa cada oración de la respuesta contra los pasajes recuperados.
+- Detección de alucinaciones: emite una bandera global cuando alguna oración no está respaldada.
+- Puntuación de respuesta: devuelve la puntuación máxima entre las oraciones evaluadas.
+- Perfiles de configuración: `contract` (documento único tipo contrato), `financial` (múltiples pasajes cortos con números y tablas) y `auto` (selección automática según el número de pasajes).
+- Verificación numérica: en el perfil `financial`, comprueba cifras contra los pasajes, incluyendo una operación aritmética.
+- Punto de operación configurable: `default` o `high_recall`, con umbral que marca aproximadamente el 4,5% de las oraciones de validación.
+- Segmentación de oraciones integrada: división por saltos de línea y NLTK punkt (contratos) o pysbd (financiero), o admite oraciones pre-segmentadas por el usuario.
+- Selección de evidencia para documentos largos: recuperación BM25 de las oraciones más cercanas a la pregunta y a la oración evaluada, hasta 2.048 tokens.
 
 ## Casos de uso
 
-- Monitorización de calidad en producción RAG: integrar el modelo como paso posterior a la generación para marcar respuestas con frases no respaldadas por el contexto recuperado, y activar revisiones humanas o respuestas de reserva cuando `hallucination` sea verdadero.
-- Evaluación offline de pipelines RAG: calcular la tasa de fidelidad por frase sobre un conjunto de preguntas y documentos para comparar versiones del recuperador o del generador, usando la puntuación de respuesta como métrica agregada.
-- Análisis de contratos asistido por LLM: con el perfil `contract`, verificar que cada afirmación de un resumen contractual está respaldada por el texto del contrato, aprovechando la segmentación por saltos de línea y NLTK punkt.
-- Verificación de respuestas sobre informes financieros: con el perfil `financial`, comprobar que las cifras citadas en la respuesta aparecen en los pasajes o se derivan de ellos mediante una operación aritmética, reduciendo errores numéricos en resúmenes de resultados.
-- Filtrado previo en sistemas de atención al cliente: descartar o reescribir respuestas generadas que contengan frases sin soporte documental antes de mostrarlas al usuario, con latencia de 0,13 s en GPU para varios pasajes cortos.
-- Construcción de datasets de evaluación: usar las banderas por frase para anotar respuestas generadas y entrenar o calibrar otros detectores de alucinación, o para auditar la calidad de respuestas sintéticas.
-- Investigación sobre fidelidad en RAG: emplear el modelo como baseline ligero en experimentos que comparen estrategias de recuperación, prompts o modelos generadores, dado su bajo coste computacional (15,18 s por contrato en CPU de 8 hilos).
+- Monitorización de pipelines RAG en producción: el modelo se inserta como paso de evaluación tras la generación y marca respuestas con oraciones no respaldadas, permitiendo filtrar o regenerar antes de entregar al usuario.
+- Auditoría de contratos asistida por IA: con el perfil `contract`, evalúa si un resumen o respuesta sobre un contrato cita correctamente las cláusulas del documento original.
+- Verificación de respuestas sobre informes financieros: el perfil `financial` añade comprobación numérica que detecta cifras inventadas o mal calculadas en respuestas sobre estados financieros.
+- Evaluación de calidad de proveedores LLM: permite comparar la fidelidad de distintos modelos generadores sobre el mismo corpus recuperado, midiendo la tasa de alucinación por oración.
+- Investigación en detección de alucinaciones: sirve como baseline reproducible (Apache 2.0) para experimentos sobre faithfulness en dominios contractuales y financieros.
+- Control de calidad en sistemas de atención al cliente con base de conocimiento: verifica que las respuestas generadas se apoyan en los artículos recuperados antes de enviarlas.
+- Etiquetado automático de datos de evaluación: al devolver puntuaciones por oración, puede usarse para construir datasets de evaluación de fidelidad a escala.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye únicamente métricas de validación sobre el efecto de la segmentación de frases del wrapper frente a la segmentación propia de RAGBench:
+La model card reporta métricas de validación parciales, no benchmarks estándar de la comunidad:
 
-| Conjunto | AUROC respuesta completa (split RAGBench) | AUROC respuesta completa (split del wrapper) |
-|---|---|---|
-| CUAD | 0,797 | 0,797 |
-| FinQA | 0,744 | 0,739 |
+| Metrica | Valor |
+|---|---|
+| AUROC respuesta completa (CUAD), splitter del wrapper | 0,797 |
+| AUROC respuesta completa (CUAD), splits de RAGBench | 0,797 |
+| AUROC respuesta completa (FinQA), splitter del wrapper | 0,739 |
+| AUROC respuesta completa (FinQA), splits de RAGBench | 0,744 |
+| Tasa de marcado en validación (umbral por defecto) | ~4,5% de oraciones |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo. Tampoco se proporcionan comparaciones numéricas frente a RAGAS, GPT-3.5 o TruLens más allá de indicar que las puntuaciones de esas herramientas en RAGBench son las almacenadas en el dataset, no re-ejecuciones.
-
-Datos de velocidad medidos con el modelo cargado (GPU NVIDIA TITAN RTX en fp16, CPU de 8 hilos en fp32):
-
-| Entrada | GPU | CPU |
-|---|---|---|
-| Un contrato (unas 414 frases) | 0,73 s | 15,18 s |
-| Varios pasajes cortos (unas 29 frases) | 0,13 s | 2,13 s |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que se trata de un clasificador especializado y no de un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp16 para los 68M de parámetros, más el overhead del wrapper y de los tokenizadores; el repositorio completo ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor reporta mediciones en una NVIDIA TITAN RTX. Funciona igualmente en A100, H100, RTX 4090 o GPUs de gama media.
-- Cabe en cualquier GPU de consumo actual e incluso en CPU: el autor reporta 15,18 s por contrato de 414 frases con 8 hilos en CPU.
-- Opciones de despliegue: el wrapper propio `cbx_rag_eval` (instalable vía `requirements.txt` del repositorio), con selección automática de GPU o CPU. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Latencia y throughput: 0,73 s por contrato en GPU y 0,13 s por conjunto de pasajes cortos; en CPU, 15,18 s y 2,13 s respectivamente. El throughput escala con el número de frases por llamada.
+- VRAM estimada: menos de 1 GB para inferencia en fp16 (68M parámetros); el repo pesa 0,3 GB.
+- GPU: funciona en cualquier GPU con al menos 1 GB de VRAM; probado en NVIDIA TITAN RTX en fp16. GPU recomendadas para mayor throughput: T4, L4, RTX 4090, A100.
+- Consumer GPU: sí, cabe en cualquier GPU de consumo reciente (GTX 1060 en adelante) e incluso en CPU.
+- CPU: viable; probado con 8 hilos en fp32. Latencia de 15,18 s para un contrato de ~414 oraciones y 2,13 s para varios pasajes cortos (~29 oraciones).
+- GPU (TITAN RTX fp16): 0,73 s para un contrato (~414 oraciones) y 0,13 s para varios pasajes cortos (~29 oraciones).
+- Despliegue: el wrapper propio `cbx_rag_eval.py` con dependencias en `requirements.txt`; al ser un encoder estándar, también es desplegable con frameworks de clasificación de texto (por ejemplo, Transformers o TGI), aunque la lógica de segmentación, perfiles y combinador numérico reside en el wrapper.
+- Requiere descarga con `hf download CobuildX-AI/cbx-rag-faithfulness-68M --revision v0.2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cbx-rag-faithfulness-68M | 68M | Fidelidad por frase, bandera de alucinación | Evidencia BM25 hasta 2.048 tokens | Apache-2.0 | Hugging Face, v0.1 |
-| cbx-hallucination-detector-68M | 68M | Marcado de spans no soportados en cualquier respuesta fundamentada | no disponible | Apache-2.0 | Hugging Face |
-| cbx-rag-response-relevance-68M | 68M | Relevancia de la respuesta respecto a la pregunta | no disponible | Apache-2.0 | Hugging Face |
-| cbx-rag-context-relevance-68M | 68M | Relevancia de cada frase de contexto respecto a la pregunta | no disponible | Apache-2.0 | Hugging Face |
-| cbx-rag-context-utilization-68M | 68M | Utilización de cada frase de contexto respecto a pregunta y respuesta | no disponible | Apache-2.0 | Hugging Face |
+| cbx-rag-faithfulness-68M | 68M | Fidelidad por oración + flag de alucinación | 2.048 tokens (evidencia BM25) | Apache 2.0 | Hugging Face |
+| cbx-hallucination-detector-68M | 68M | Detección de spans no respaldados | no disponible | Apache 2.0 | Hugging Face |
+| cbx-rag-response-relevance-68M | 68M | Relevancia respuesta-pregunta | no disponible | Apache 2.0 | Hugging Face |
+| cbx-rag-context-relevance-68M | 68M | Relevancia contexto-pregunta | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos comparativos frente a alternativas externas como RAGAS, TruLens o evaluadores basados en LLM en la información proporcionada; el autor solo indica que las puntuaciones de esas herramientas en RAGBench son las originales del dataset.
+No se dispone de datos de benchmarks comparativos frente a evaluadores de fidelidad de otros autores (por ejemplo, basados en LLM juez) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no se ha entrenado ni evaluado en otros idiomas, por lo que su uso en castellano u otras lenguas no está respaldado.
-- Dominio restringido: entrenado exclusivamente con contratos (CUAD) e informes financieros (FinQA); el rendimiento en otros dominios (documentación técnica, textos legales de otra jurisdicción, conversaciones) no está validado y el autor recomienda comprobar los resultados sobre datos propios.
-- Etiquetas generadas por LLM, no por humanos: la fidelidad se etiquetó por voto mayoritario de RAGBench y revisores LLM, con auditorías ciegas de Claude Opus y Sonnet, pero sin anotación humana. Esto puede introducir sesgos del etiquetador en los casos límite.
-- Umbral calibrado para marcar aproximadamente el 4,5% de las frases de validación; en distribuciones distintas la tasa de falsos positivos o negativos puede desviarse.
-- El perfil `auto` elige `contract` con un solo pasaje y `financial` con dos o más; esta heurística puede no ajustarse a casos mixtos o a documentos largos con tablas.
-- La comprobación numérica del perfil `financial` solo admite una operación aritmética por número; cálculos más complejos no se verifican y pueden quedar marcados como no soportados.
-- Riesgo de alucinación del propio evaluador: al ser un clasificador, puede dar por soportadas frases que el contexto no respalda o marcar como no soportadas paráfrasis válidas; no sustituye una revisión humana en contextos de alto riesgo.
-- La segmentación de frases afecta a las métricas (AUROC 0,744 → 0,739 en FinQA al usar el splitter del wrapper); para máxima precisión se recomienda pasar frases pre-segmentadas.
-- Licencia Apache-2.0 para pesos y código, con atribución de datos requerida para RAGBench (CC BY 4.0); conviene revisar los términos de los datasets subyacentes si se redistribuyen derivados.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, versión v0.1: madurez y mantenimiento no contrastados.
+- Solo soporta inglés; no está entrenado ni validado para otros idiomas.
+- Entrenado exclusivamente con datos de contratos (CUAD) y informes financieros (FinQA); el rendimiento en otros dominios no está validado y puede degradarse.
+- Las etiquetas de entrenamiento fueron generadas y revisadas por LLMs, no por anotadores humanos; pueden heredar sesgos o errores de los modelos anotadores (gpt-4-turbo, Claude Haiku, gpt-5.4-mini).
+- Las respuestas de entrenamiento fueron escritas por claude-3-haiku y gpt-3.5-turbo, lo que puede introducir un sesgo de estilo hacia esos generadores.
+- El modelo evalúa fidelidad respecto a los pasajes proporcionados; si la recuperación es deficiente, la evaluación refleja esa deficiencia, no necesariamente una alucinación real.
+- El umbral por defecto marca aproximadamente el 4,5% de las oraciones de validación; en dominios distintos puede requerir calibración.
+- La segmentación de oraciones del wrapper altera ligeramente los resultados respecto a los splits originales de RAGBench (AUROC 0,744 → 0,739 en FinQA); para máxima precisión se recomienda pasar oraciones pre-segmentadas.
+- La verificación numérica solo aplica en el perfil `financial` y admite una única operación aritmética; cálculos más complejos pueden no detectarse.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset RAGBench (CC BY 4.0) y de los modelos generadores usados en el entrenamiento.
+- El modelo devuelve puntuaciones y banderas, no explicaciones en lenguaje natural; requiere integrar la lógica de presentación en el pipeline.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CobuildX-AI/cbx-rag-faithfulness-68M
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- Detector de alucinaciones por spans: https://huggingface.co/CobuildX-AI/cbx-hallucination-detector-68M
+- Detector de alucinaciones relacionado: https://huggingface.co/CobuildX-AI/cbx-hallucination-detector-68M
 - Evaluador de relevancia de respuesta: https://huggingface.co/CobuildX-AI/cbx-rag-response-relevance-68M
 - Evaluador de relevancia de contexto: https://huggingface.co/CobuildX-AI/cbx-rag-context-relevance-68M
 - Evaluador de utilización de contexto: https://huggingface.co/CobuildX-AI/cbx-rag-context-utilization-68M

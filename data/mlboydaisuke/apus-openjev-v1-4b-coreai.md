@@ -1,110 +1,96 @@
 # mlboydaisuke/APUS-OpenJev-v1-4B-CoreAI
 
 ## Resumen
+APUS-OpenJev-v1-4B-CoreAI es un modelo de decisión derivado de APUS-Reflex-4B (a su vez un ajuste fino de Qwen3.5-4B) y exportado al formato nativo de Core AI, el runtime de ML en dispositivo de Apple para iOS 27 y macOS 27. Lo desarrolla el usuario mlboydaisuke y resuelve un problema muy concreto: dada una situación serializada, unas instrucciones y un conjunto de 2 a 16 criterios, devolver una distribución de probabilidad sobre esos criterios leyendo los logits de los tokens correspondientes a las letras A–P. No es un modelo conversacional generalista, sino un clasificador de decisiones de un solo paso ("system-one") pensado para selección de acciones de navegador, enrutado de flujos de trabajo y juicios proposicionales.
 
-APUS-OpenJev-v1-4B-CoreAI es un bundle cuantizado del modelo de decisión `apus-ailab/APUS-OpenJev-v1-4B`, un ajuste fino de Qwen3.5-4B especializado en seleccionar una opción entre un conjunto cerrado de criterios. No es un modelo conversacional de propósito general: cada petición aporta un estado, unas instrucciones y entre 2 y 16 criterios ordenados, y el modelo devuelve una distribución de probabilidad sobre esos criterios calculada a partir de los logits del siguiente token correspondientes a las letras A–P. El autor lo describe como modelo de «sistema 1» para selección de acciones de navegador, enrutado de flujos de trabajo y juicios proposicionales.
+El modelo conserva la cabeza LM del vocabulario original, pero su uso previsto es el contrato `jev.dynamic.prompt.v2`, que compila estado, instrucciones y criterios en un único turno de usuario con el chat template de Qwen3.5 y `enable_thinking=False`. El bundle exporta la ruta de texto de 32 capas con el exportador estándar de Qwen3.5-4B del zoo de Apple, cuantización `int8hu --head-sym` y una ventana de contexto limitada a 4.096 tokens.
 
-El paquete lo publica `mlboydaisuke` para Core AI, el runtime de aprendizaje automático en dispositivo de Apple en iOS 27 y macOS 27, sucesor de Core ML. Los modelos PyTorch se exportan con `coreai-torch` (para LLM, `coreai.llm.export`) a bundles `.aimodel` que se ejecutan en la GPU o en el Neural Engine. Este bundle exporta la ruta de texto de 32 capas con el exportador estándar de Qwen3.5-4B, cuantización `int8hu --head-sym` y una ventana de 4.096 tokens.
+Es relevante ahora porque Core AI sustituye a Core ML y permite ejecutar modelos PyTorch exportados (`.aimodel`) sobre GPU o Neural Engine en silicio Apple, con cifras como 94 tok/s para un Qwen3-8B 4-bit en GPU de M4 Max. Este modelo concreto ocupa 5,8 GB en el repositorio y está publicado bajo Apache-2.0, lo que facilita su integración en productos de decisión locales.
 
-Su relevancia es doble: por un lado, muestra un patrón de uso de LLM como cabecera de decisión restringida en lugar de generación libre; por otro, es un ejemplo temprano de empaquetado para Core AI. El autor reporta 66/80 (82,50 %) en su panel de desarrollo Frozen80 a profundidad completa y 61/80 a 16 capas.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5), ruta de texto de 32 capas; se conserva la cabeza LM de vocabulario |
-| Parámetros totales | 4B (heredados de Qwen/Qwen3.5-4B; el autor no desglosa el recuento exacto) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4.096 tokens en este bundle exportado; el contrato original rechaza prompts de más de 8.192 tokens |
-| Tipos de cuantización | int8 (`int8hu --head-sym`); los pesos fuente son BF16 fusionados (checkpoint-5949) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-4B), ruta de texto de 32 capas exportada a Core AI |
+| Parametros totales | 4B (aproximado, según nombre del modelo y base Qwen3.5-4B) |
+| Parametros activos | no disponible (no es MoE según la informacion disponible) |
+| Longitud de contexto | 4.096 tokens en el bundle exportado (el autor rechaza entradas de más de 8.192 tokens) |
+| Tipos de cuantizacion | int8hu con cabeza simétrica (`--head-sym`) en el bundle Core AI; el checkpoint fuente son pesos BF16 fusionados |
 | Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | bundle `.aimodel` para Core AI (tamaño del repo: 5,8 GB) |
+| Formato de pesos | `.aimodel` (bundle Core AI); checkpoint fuente en BF16 |
 
 ## Arquitectura y entrenamiento
+El modelo parte de un checkpoint fusionado en BF16 (`checkpoint-5949`) procedente de un ajuste fino de Qwen3.5-4B, que a su vez es la base de APUS-Reflex-4B. La arquitectura es un transformer decoder-only estándar de 32 capas en la ruta de texto, con la cabeza LM del vocabulario original intacta. La exportación a Core AI se realizó con el exportador sin modificaciones del zoo para Qwen3.5-4B, aplicando cuantización int8hu y cabeza simétrica, y fijando el contexto en 4.096 tokens.
 
-La base es Qwen/Qwen3.5-4B, un transformer decoder-only. El modelo fuente es el resultado de un ajuste fino cuyo checkpoint-5949 se fusionó en BF16, y este repositorio publica una cuantización de ese resultado. El autor conserva la cabeza LM de vocabulario completa, pero el uso previsto no es la generación de texto: la respuesta se obtiene leyendo los logits de un único token, correspondiente a las letras mayúsculas A–P (identificadores 32–47 en este tokenizador), y aplicando `softmax` con temperatura 1 sobre esas posiciones. Para más de 16 criterios no hay etiquetas disponibles.
-
-La innovación principal es el contrato de decisión `jev.dynamic.prompt.v2`. El prompt se compila como un único mensaje de usuario con la plantilla de chat del modelo base, `add_generation_prompt=True` y `enable_thinking=False`; el texto renderizado se codifica con `add_special_tokens=False` y la ranura de respuesta es `len(ids)-1`. El modelo acepta los primitivos `choice`, `noul` y `score_level`, con criterios ordenados que incluyen `id` y `description`. Los estados en JSON deben serializarse como texto. Se rechazan tanto los marcadores multimodales como las entradas que superen el límite de tokens. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación principal no está en el entrenamiento sino en el contrato de inferencia: el prompt se compila como un único mensaje de usuario con `add_generation_prompt=True` y `enable_thinking=False`, y la respuesta se obtiene aplicando softmax con temperatura 1 sobre los logits de las letras A–P (ids 32–47 en este tokenizador), que se mapean de vuelta a los ids de los criterios. El autor verificó que cada etiqueta es un token no especial en la frontera de respuesta compilada. Además, reporta 160/160 de acuerdo de decisión antes y después de la fusión BF16, aunque la puerta original de delta de probabilidad ≤0,05 no se cumplió: el máximo |Δp| fue 0,061457 a 32 capas y 0,092269 a 16 capas.
 
 ## Capacidades
-
-- Selección de una opción entre 2 y 16 criterios ordenados, devolviendo una distribución de probabilidad y no texto libre.
-- Tres primitivos de decisión declarados: `choice` (elección simple), `noul` y `score_level` (puntuación por niveles).
-- Enrutado de flujos de trabajo: elección de la siguiente acción dado un estado y unas instrucciones.
-- Juicios proposicionales binarios o multietiqueta, según el panel de evaluación del autor (BoolQ, MNLI).
-- Decisiones de atribución (attribute decisions) dentro del mismo panel.
-- La cabeza LM de vocabulario se conserva, por lo que el artefacto sigue siendo un modelo de lenguaje, aunque no está entrenado para generación abierta.
-- Multilingüe limitado a inglés y chino.
-- Modo thinking: explícitamente desactivado en el contrato (`enable_thinking=False`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes con razonamiento multi-paso: no disponible como capacidad nativa; el bucle de agente debe orquestarse externamente.
-- Visión: no soportada; el contrato rechaza marcadores multimodales.
+- Clasificación de decisiones de un solo paso: devuelve una distribución sobre 2–16 criterios ordenados a partir de un estado, unas instrucciones y un primitivo (`choice`, `noul` o `score_level`).
+- Selección de acciones de navegador: el panel de desarrollo cubre decisiones de tipo Browser.
+- Enrutado de flujos de trabajo: elección entre rutas alternativas definidas como criterios.
+- Juicios proposicionales: evaluación de afirmaciones (BoolQ, MNLI en el panel del autor).
+- Decisiones de atributos y tareas de ayuda (HelpSteer3 en el panel).
+- Soporte de estados JSON serializados como texto.
+- Capacidades multilingües limitadas a inglés y chino.
+- No soporta placeholders multimodales: el autor los rechaza explícitamente.
+- No está pensado para generación de texto libre, tool calling ni razonamiento multi-paso; su salida es una letra y su distribución.
 
 ## Casos de uso
-
-- Selección de acciones de navegador en agentes web: dado el estado de la página (campos visibles, indicadores de carga, historial) y una lista de acciones candidatas, el modelo puntúa cada acción. Es el caso para el que se construyó el panel Frozen80.
-- Enrutado de flujos de trabajo: en un pipeline con varias ramas posibles, el modelo recibe la descripción del estado y las ramas como criterios, y devuelve la rama más probable, lo que permite sustituir reglas heurísticas frágiles por una decisión aprendida.
-- Moderación y guardarraíles: transformar políticas en criterios discretos y usar la distribución resultante como señal de clasificación para bloquear, permitir o escalar contenido.
-- Evaluación automática de respuestas: con el primitivo `score_level`, asignar niveles de calidad a salidas de otros modelos, al estilo del panel HelpSteer3 empleado por el autor.
-- Inferencia de lenguaje natural (NLI): determinar si una premisa implica, contradice o es neutral respecto a una hipótesis, con los tres casos como criterios (BoolQ, MNLI en el panel del autor).
-- Enrutado de intenciones en atención al cliente: clasificar una consulta entrante en un conjunto cerrado de departamentos o macros antes de invocar un agente conversacional mayor.
-- Ejecución en dispositivo en aplicaciones iOS o macOS: al compilarse como bundle `.aimodel`, la decisión puede resolverse en la GPU o el Neural Engine sin salir del dispositivo, útil para flujos con datos sensibles.
-- Etiquetado por lotes: al ser una única pasada hacia delante con respuesta de un token, encaja bien en procesos de anotación masiva donde la latencia por elemento es crítica.
+- Automatización de navegador web: dado el estado de la página (campos visibles, estado de carga, historial) y los criterios de acción posibles, el modelo elige la siguiente acción que avanza el objetivo, como rellenar el campo de búsqueda o pulsar el botón de búsqueda. Es adecuado porque el contrato de prompt está diseñado exactamente para este escenario.
+- Enrutado de flujos de trabajo internos: cada ruta se describe como un criterio y el modelo devuelve la probabilidad de cada una, permitiendo umbrales de confianza configurables por el integrador.
+- Moderación y verificación de afirmaciones: usar el primitivo `score_level` o `choice` para clasificar si una proposición se sigue del estado proporcionado, con la distribución como señal de confianza.
+- Decisión local en dispositivos Apple: al ejecutarse como bundle Core AI sobre GPU o Neural Engine, permite clasificadores de decisión con baja latencia sin enviar datos a la nube, útil en asistentes de escritorio o móviles.
+- Orquestación de agentes con modelo pequeño: usar el modelo como "selector" barato que decide qué herramienta o paso siguiente corresponde, delegando la ejecución a un modelo mayor.
+- Evaluación de políticas de decisión: el formato de distribución sobre criterios permite comparar políticas y calibrar umbrales en pipelines de evaluación sin generar texto libre.
+- Clasificación de intenciones en asistentes: mapear la intención del usuario a un conjunto cerrado de acciones con probabilidades explícitas.
 
 ## Benchmarks y rendimiento
+Los únicos datos disponibles son las mediciones del propio autor sobre su panel de desarrollo Frozen80, que no es un benchmark ciego ni una tasa de éxito de navegador.
 
-Los únicos datos publicados son mediciones del propio autor sobre un panel de desarrollo reutilizado, no un benchmark ciego ni una tasa de éxito real de navegación.
+| Evaluacion | Resultado | Notas |
+|---|---|---|
+| Frozen80, profundidad completa (32 capas) | 66/80 (82,50%) | Medición del autor |
+| Frozen80, 16 capas | 61/80 | Registrado en `merged-evaluation.json` |
+| Acuerdo de decisión antes/después de fusión BF16 | 160/160 | Medición del autor |
+| Delta máximo de probabilidad, 32 capas | 0,061457 | La puerta ≤0,05 no se cumplió |
+| Delta máximo de probabilidad, 16 capas | 0,092269 | La puerta ≤0,05 no se cumplió |
 
-| Evaluación | Resultado |
-|---|---|
-| Frozen80 development panel, profundidad completa (32 capas) | 66/80 (82,50 %) |
-| Frozen80 development panel, 16 capas | 61/80 |
-| Acuerdo de decisión antes/después de la fusión BF16 | 160/160 |
-| Máxima diferencia de probabilidad, 32 capas | 0,061457 (umbral declarado ≤0,05, incumplido) |
-| Máxima diferencia de probabilidad, 16 capas | 0,092269 (umbral declarado ≤0,05, incumplido) |
-
-El panel cubre decisiones de navegador, HelpSteer3, BoolQ, MNLI y decisiones de atribución. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otras baterías estándar en la información disponible. Tampoco hay resultados de throughput medidos sobre este bundle concreto: el dato de 94 tok/s para Qwen3-8B 4-bit en una GPU M4 Max corresponde al runtime Core AI con otro modelo y otro protocolo.
+El panel cubre Browser, HelpSteer3, BoolQ, MNLI y decisiones de atributos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- Destinado a ejecución en dispositivo mediante Core AI sobre Apple Silicon, ya sea en la GPU o en el Neural Engine (iOS 27 / macOS 27).
-- Huella de memoria estimada: con pesos int8 sobre 4B parámetros, el orden de magnitud esperable es de 4 a 5 GB, coherente con los 5,8 GB del repositorio (que puede incluir más de una variante). No es un dato publicado por el autor.
-- Cabe en hardware de consumo: equipos Apple Silicon con Neural Engine; el autor cita una GPU M4 Max como referencia de rendimiento del runtime, aunque con otro modelo.
-- GPU de centro de datos (A100, H100, RTX 4090): no disponible; el bundle está empaquetado para Core AI y no se documenta compatibilidad con CUDA.
-- Opciones de despliegue: únicamente el runtime Core AI con bundles `.aimodel`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI. Existe un historial de conversión alternativo a MLX, citado en la model card como referencia comparativa.
-- Latencia y throughput estimados: no disponibles para este modelo. Al tratarse de una decisión de un solo token, la latencia vendría dominada por el prefill del prompt y no por la decodificación.
+- VRAM o memoria unificada: el repositorio ocupa 5,8 GB; al ser un bundle int8, se espera un uso de memoria en torno a 4–5 GB, aunque no se proporciona una cifra oficial.
+- Hardware objetivo: Apple Silicon con Core AI (iOS 27 / macOS 27), ejecutando sobre GPU o Neural Engine. El ejemplo citado en la model card es un M4 Max.
+- GPU dedicadas: no se documenta soporte para A100, H100 ni RTX 4090; el formato `.aimodel` es específico de Core AI.
+- GPU de consumo: no aplica en el sentido habitual; el equivalente es Apple Silicon con memoria unificada suficiente para el bundle.
+- Despliegue: Core AI con `coreai-torch` y `coreai.llm.export`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este bundle.
+- Latencia y throughput: no disponibles para este modelo concreto; como referencia del runtime, la model card cita 94 tok/s para Qwen3-8B 4-bit en GPU de M4 Max con Core AI y 90 tok/s con MLX bajo el mismo protocolo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| APUS-OpenJev-v1-4B-CoreAI | 4B | 4.096 tokens (bundle) | Apache-2.0 | Bundle `.aimodel` para Core AI | Decisión restringida a 2–16 criterios |
-| APUS-OpenJev-v1-4B (origen) | 4B | hasta 8.192 tokens en el contrato | no disponible en la información | Pesos BF16 fusionados en Hugging Face | Mismo modelo antes de la cuantización |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible en la información | no disponible en la información | safetensors presumiblemente | Modelo de lenguaje general, sin contrato de decisión |
-| Qwen3-8B 4-bit (referencia de runtime) | 8B | no disponible en la información | no disponible en la información | Core AI / MLX | Cifra de 94 tok/s en M4 Max GPU con Core AI frente a 90 con MLX, bajo el mismo protocolo |
+| APUS-OpenJev-v1-4B-CoreAI | 4B | 4.096 tokens (bundle) | Decisión sobre criterios | Apache-2.0 | Hugging Face, formato Core AI |
+| apus-ailab/APUS-OpenJev-v1-4B | 4B | hasta 8.192 tokens según el autor | Decisión sobre criterios | no disponible en la informacion proporcionada | Hugging Face, pesos BF16 |
+| Qwen3.5-4B | 4B | no disponible en la informacion proporcionada | LM generalista | no disponible en la informacion proporcionada | Hugging Face |
 
-No se dispone de comparativas de rendimiento frente a otros modelos de decisión de la misma categoría.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, tarea y licencia.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de propósito general: fuera del contrato `jev.dynamic.prompt.v2` no se documenta ningún comportamiento fiable.
-- La ventana efectiva del bundle es de 4.096 tokens, la mitad del límite de 8.192 que aplica el contrato original del modelo fuente.
-- El umbral de fidelidad probabilística declarado por el autor (≤0,05 de diferencia máxima) no se cumple ni a 32 capas (0,061457) ni a 16 capas (0,092269); las probabilidades pueden desplazarse respecto al modelo sin cuantizar.
-- El panel Frozen80 es un instrumento de ingeniería reutilizado: no es un benchmark ciego y no mide tasas de éxito reales en tareas de navegador.
-- Solo cubre inglés y chino. No hay datos de rendimiento en castellano ni en otras lenguas.
-- El repositorio tiene 0 descargas y 0 me gusta en el momento de la consulta, por lo que carece de validación independiente por parte de la comunidad.
-- Riesgo de alucinación acotado al espacio de etiquetas: el modelo no puede inventar texto libre fuera de A–P, pero sí puede devolver una distribución mal calibrada o una etiqueta incorrecta con alta confianza.
-- Dependencia de plataforma: solo Core AI. Esto limita su uso a hardware Apple reciente y complica el despliegue en infraestructura Linux con CUDA.
-- Licencia Apache-2.0: permite uso comercial y modificaciones, con las obligaciones habituales de atribución y conservación del aviso de licencia. Conviene verificar la licencia del modelo base Qwen3.5-4B, no disponible en esta información.
-- No se especifican sesgos conocidos, composición del dataset ni proceso de alineación, lo que dificulta la evaluación de riesgos en producción.
+- No es un modelo generativo de propósito general: su salida útil es una distribución sobre letras A–P, no texto libre.
+- El contexto del bundle está limitado a 4.096 tokens, la mitad del límite de 8.192 tokens que aplica el autor al formato fuente.
+- Solo soporta inglés y chino; no hay evidencia de calidad en castellano.
+- El panel Frozen80 es una herramienta de ingeniería reutilizada, no un benchmark ciego, y no mide tasas de éxito reales de navegador.
+- La puerta de calidad de delta de probabilidad ≤0,05 falló tras la fusión BF16 (0,061457 y 0,092269), lo que indica una desviación medible respecto al checkpoint original.
+- Riesgo de alucinación no evaluado en la información disponible; al tratarse de una clasificación cerrada, el riesgo se traslada a la calibración de las probabilidades.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero el formato `.aimodel` limita el despliegue al ecosistema Core AI de Apple.
+- El modelo requiere serializar los estados JSON como texto y respetar estrictamente el contrato de prompt; cualquier desviación en el formato puede invalidar la respuesta.
+- No admite placeholders multimodales.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/APUS-OpenJev-v1-4B-CoreAI
-- Modelo base (origen): https://huggingface.co/apus-ailab/APUS-OpenJev-v1-4B/tree/65797c526c27c4d24f564333779162cd4a64328e (revisión `65797c526c27c4d24f564333779162cd4a64328e`)
-- Model card del modelo base y resultado del panel Frozen80: https://huggingface.co/apus-ailab/APUS-OpenJev-v1-4B/blob/65797c526c27c4d24f564333779162cd4a64328e/README.md
+- Modelo fuente: https://huggingface.co/apus-ailab/APUS-OpenJev-v1-4B/tree/65797c526c27c4d24f564333779162cd4a64328e
+- Model card del fuente: https://huggingface.co/apus-ailab/APUS-OpenJev-v1-4B/blob/65797c526c27c4d24f564333779162cd4a64328e/README.md
 - Evaluación fusionada: https://huggingface.co/apus-ailab/APUS-OpenJev-v1-4B/blob/65797c526c27c4d24f564333779162cd4a64328e/merged-evaluation.json
-- Benchmark de referencia para Apple Silicon: https://github.com/john-rocky/apple-silicon-llm-bench
-- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen3.5-4B
-- Resultados de la búsqueda web: no se ha recuperado ningún enlace relevante sobre este modelo; los resultados obtenidos corresponden a letras de canciones navideñas y no guardan relación con el objeto de la ficha.
+- Benchmark de LLM en Apple Silicon: https://github.com/john-rocky/apple-silicon-llm-bench

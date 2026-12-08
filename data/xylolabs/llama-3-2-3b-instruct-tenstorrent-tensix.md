@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Llama-3.2-3B-Instruct-Tenstorrent-Tensix es una versión cuantizada del modelo Llama-3.2-3B-Instruct de Meta, adaptada por Xylolabs para ejecutarse en aceleradores NPU de Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo conserva la arquitectura y los pesos del original, pero transforma las capas de atención y MLP a formatos de coma flotante por bloques (bfloat4_b y bfloat8_b) propios del hardware Tensix, lo que reduce el tamaño del checkpoint y permite su despliegue en aceleradores especializados.
+Llama-3.2-3B-Instruct-Tenstorrent-Tensix es una cuantizacion del modelo meta-llama/Llama-3.2-3B-Instruct realizada por Xylolabs, orientada especificamente a las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo conserva la arquitectura original de Llama 3.2 3B Instruct (transformer denso con 3.210 millones de parametros) pero sustituye los pesos de las capas de atencion y MLP por formatos de bloque en coma flotante (bfloat4_b y bfloat8_b), que son los formatos nativos que consumen los nucleos Tensix mediante la pila tt-metal/ttnn.
 
-El modelo base es un transformer decoder-only de 3.200 millones de parámetros con una ventana de contexto de 128.000 tokens, entrenado por Meta con datos multilingües y ajustado por instrucciones. Esta variante de Xylolabs no reentrena ni modifica el comportamiento del modelo: solo cambia la representación numérica de los pesos para que el hardware de Tenstorrent pueda procesarlos de forma nativa.
+El problema que resuelve es la brecha entre los formatos de cuantizacion convencionales (INT8, INT4, GGUF) y el hardware de Tenstorrent, que trabaja con block floating point en lugar de enteros. Xylolabs publica dos variantes en un mismo repositorio: BFP4 (2,374 GB empaquetado, con divergencia media KL de 0,0442 frente a BF16) y BFP8 (3,783 GB, con divergencia media KL de 0,0008). La variante BFP8 es practicamente indistinguible del modelo original en distribucion de salida, mientras que BFP4 prioriza el ahorro de memoria asumiendo una perdida medible pero contenida.
 
-La relevancia de esta ficha es doble: por un lado, permite evaluar el impacto de la cuantización BFP4/BFP8 sobre la calidad del modelo (medida en divergencia KL frente a BF16); por otro, sirve como referencia para quienes despliegan modelos Llama en aceleradores Tenstorrent en lugar de GPU convencionales. El repositorio incluye dos carpetas de formato (bfp4 y bfp8) y scripts de empaquetado y verificación para el hardware Tensix.
+El modelo es relevante para quienes despliegan inferencia en hardware Tenstorrent, ya que permite ejecutar un modelo de 3B con pesos en el formato nativo del acelerador sin pasar por una conversion manual. Es una cuantizacion, no un modelo nuevo: hereda todas las capacidades y limitaciones del Llama 3.2 3B Instruct original, incluida su ventana de contexto de 128.000 tokens y su licencia Llama 3.2 Community.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2), pesos cuantizados a formatos block-floating-point (BFP4/BFP8) para Tensix |
-| Parametros totales | 3.200 millones (3B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama-3.2-3B-Instruct) |
-| Tipos de cuantizacion | bfloat4_b (BFP4) y bfloat8_b (BFP8) en atención y MLP; resto en bf16 |
-| Idiomas soportados | Inglés (en) y coreano (ko), según los tags del repositorio |
-| Licencia | Llama 3.2 Community License (con Acceptable Use Policy) |
-| Formato de pesos | safetensors, con carpetas separadas bfp4/ y bfp8/; scripts pack_tensix.py y verify_grid.py |
+| Arquitectura | Transformer denso (Llama 3.2), pesos cuantizados a block floating point (BFloat4_b / BFloat8_b) en atencion y MLP |
+| Parametros totales | 3.210 millones (modelo base Llama-3.2-3B-Instruct) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (heredado del modelo base) |
+| Tipos de cuantizacion | BFP4 (bfloat4_b en atencion y MLP, resto bf16) y BFP8 (bfloat8_b en atencion y MLP, resto bf16) |
+| Idiomas soportados | Ingles y coreano (segun la model card; el modelo base soporta oficialmente ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
+| Licencia | Llama 3.2 Community License (con Acceptable Use Policy); herramientas pack_tensix.py y verify_grid.py bajo Apache 2.0 |
+| Formato de pesos | safetensors, organizados en carpetas bfp4/ y bfp8/; scripts de empaquetado pack_tensix.py y verify_grid.py |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Llama-3.2-3B-Instruct es un transformer decoder-only con atención causal estándar, 3.200 millones de parámetros y contexto de 128.000 tokens, entrenado por Meta con un corpus multilingüe y posteriormente ajustado por instrucciones (SFT) y optimizado con técnicas de alineación (RLHF/DPO según la práctica habitual de Meta para la familia Llama 3.2). Esta variante de Xylolabs no introduce cambios arquitectónicos ni reentrena: parte de los pesos oficiales y los cuantiza.
+La arquitectura subyacente es la de Llama 3.2 3B Instruct: un transformer decoder-only denso con normalizacion RMSNorm, activacion SwiGLU, embeddings rotatorios (RoPE) y atencion por grupos (GQA). El modelo base fue entrenado por Meta con aproximadamente 9 billones de tokens y posteriormente alineado mediante RLHF y DPO para seguir instrucciones. Xylolabs no reentrena el modelo: aplica una cuantizacion post-entrenamiento basada en GPTQ adaptada a block floating point, empaquetando los pesos de atencion y MLP en bloques bfloat4_b o bfloat8_b mientras el resto de tensores permanece en bf16.
 
-La innovación técnica está en la cuantización a block-floating-point (BFP) propia de Tensix. En lugar de usar una escala por tensor o por canal, BFP agrupa valores en bloques y comparte un exponente por bloque, lo que encaja con la unidad de cómputo del NPU. Las capas de atención y MLP se almacenan en bfloat4_b o bfloat8_b, mientras que el resto de parámetros permanece en bf16. La model card reporta la divergencia KL media frente a BF16: 0,0442 para BFP4 y 0,0008 para BFP8, lo que cuantifica la pérdida de fidelidad de cada formato. También se incluye una comparación con Q4_K_M de llama.cpp (KL 0,0315), lo que sitúa a BFP4 ligeramente por encima en error y a BFP8 muy por debajo.
+La innovacion tecnica reside en el formato de destino. Tenstorrent Tensix no opera con enteros de 4 u 8 bits, sino con block floating point, donde un exponente compartido por bloque escala un conjunto de mantisas. La herramienta tensix-bfp-gptq v0.1.0 (Apache 2.0) realiza esta conversion y proporciona scripts de verificacion (verify_grid.py) para validar el empaquetado y el round-trip contra el dispositivo. La model card reporta divergencia media KL frente a BF16 de 0,0442 para BFP4 y 0,0008 para BFP8, lo que cuantifica la perdida de fidelidad de cada variante. No se documentan datos de entrenamiento adicionales ni procesos de alineacion propios.
 
 ## Capacidades
 
-- Generación de texto conversacional y ajuste por instrucciones, heredado del modelo base Llama-3.2-3B-Instruct.
-- Razonamiento de propósito general y respuesta a preguntas en inglés y coreano.
-- Generación de código y tareas básicas de programación (capacidad del modelo base, no evaluada específicamente en esta variante).
-- Soporte de plantilla de chat (apply_chat_template) con roles system/user/assistant.
-- Ejecución en hardware Tenstorrent Tensix (Wormhole, Blackhole) mediante empaquetado BFP y verificación de rejilla.
-- Compatibilidad con Transformers para inferencia en GPU/CPU usando los pesos cuantizados cargados como bfloat16.
-- No se documentan capacidades de visión, audio, tool calling nativo ni modo thinking en la información disponible.
+- Generacion de texto e instrucciones en ingles y coreano, heredadas del modelo base.
+- Razonamiento de un solo turno y multi-turno con contexto de hasta 128.000 tokens.
+- Generacion de codigo y matematicas a nivel de un modelo de 3B (capacidad moderada, no comparable a modelos de 70B).
+- Soporte de tool calling y function calling segun el formato de chat template de Llama 3.2.
+- Capacidades de agente y razonamiento multi-paso, limitadas por el tamano del modelo.
+- Capacidades multilingues oficiales del modelo base (ingles, aleman, frances, italiano, portugues, hindi, espanol, tailandes), aunque la model card de esta cuantizacion solo declara ingles y coreano.
+- Ejecucion en NPU Tenstorrent Tensix (Wormhole, Blackhole) mediante tt-metal/ttnn, ademas de inferencia estandar con transformers en bf16.
+- No incluye vision, audio ni modo thinking explicito.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: el formato BFP4/BFP8 permite ejecutar Llama-3.2-3B en NPUs Wormhole o Blackhole, reduciendo el tamaño del checkpoint a 2,374 GB (BFP4) o 3,783 GB (BFP8) frente a 6,42 GB en BF16, lo que facilita la carga en memoria del dispositivo.
-- Evaluación de cuantización en producción: los valores de divergencia KL permiten decidir entre BFP4 (mayor compresión, KL 0,0442) y BFP8 (mayor fidelidad, KL 0,0008) según la tolerancia del caso de uso.
-- Asistentes conversacionales en inglés o coreano: el modelo mantiene la plantilla de chat y el ajuste por instrucciones del original, adecuado para bots de atención al cliente con contexto moderado.
-- Prototipado en hardware no-GPU: equipos que trabajan con placas Tenstorrent pueden usar este checkpoint para validar pipelines de inferencia sin depender de CUDA.
-- Generación de código asistida en entornos con recursos limitados: el tamaño de 3B y la ventana de 128k permiten incluir archivos completos en el contexto para tareas de autocompletado o revisión.
-- Investigación en formatos numéricos: los scripts pack_tensix.py y verify_grid.py permiten reproducir el empaquetado y verificar la rejilla de cuantización, útil para estudiar el impacto de BFP frente a otras cuantizaciones (Q4_K_M, etc.).
-- Inferencia en CPU/GPU con Transformers: aunque el destino es Tensix, los pesos pueden cargarse con dtype bfloat16 y device_map auto para pruebas rápidas en hardware convencional.
+- Despliegue en hardware Tenstorrent: ejecutar Llama 3.2 3B Instruct directamente en NPU Wormhole o Blackhole usando los pesos BFP4/BFP8, evitando la conversion manual de formatos y aprovechando el block floating point nativo del acelerador.
+- Prototipado de pipelines de cuantizacion: usar el repositorio como referencia para validar la herramienta tensix-bfp-gptq v0.1.0 y comparar la divergencia KL entre BFP4 y BFP8 antes de cuantizar modelos mayores.
+- Asistentes conversacionales de bajo coste: el modelo de 3B con contexto de 128.000 tokens permite gestionar conversaciones multi-turno con historial largo en entornos con recursos limitados.
+- Generacion de codigo asistida en entornos integrados: con tool calling y un tamano de 3B, es adecuado para autocompletado y generacion de fragmentos dentro de IDE o pipelines de CI/CD, no para tareas de razonamiento complejo.
+- Procesamiento de documentos largos en ingles o coreano: la ventana de 128.000 tokens permite resumir o extraer informacion de contratos, informes o articulos extensos en una sola pasada.
+- Evaluacion comparativa de cuantizaciones: servir como banco de pruebas para medir el impacto de BFP4 frente a BFP8 en tareas de generacion, usando la divergencia KL publicada como referencia.
+- Investigacion en eficiencia energetica: medir consumo y throughput en Tensix frente a GPU para un modelo de 3B, con dos variantes de precision disponibles.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). El único dato cuantitativo es la divergencia KL media frente a BF16:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Solo reporta la divergencia media KL frente a BF16 para cada variante de cuantizacion:
 
-| Formato | Tamano empaquetado (GB) | KL media vs BF16 |
-|---|---|---|
-| bfp4/ | 2,374 | 0,0442 |
-| bfp8/ | 3,783 | 0,0008 |
-| bf16 (original) | 6,42 | 0 |
-| Q4_K_M (llama.cpp) | 2,019 | 0,0315 |
+| Variante | Formato | Tamano empaquetado (GB) | Divergencia media KL vs BF16 |
+|---|---|---|---|
+| Xylolabs BFP4 | bfloat4_b en atencion y MLP, resto bf16 | 2,374 | 0,0442 |
+| Xylolabs BFP8 | bfloat8_b en atencion y MLP, resto bf16 | 3,783 | 0,0008 |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en GPU: aproximadamente 6-7 GB en bf16 (3B parámetros), 4-5 GB en BFP8 y 3-4 GB en BFP4, considerando overhead de activaciones y contexto.
-- GPU recomendadas para pruebas en Transformers: RTX 4090, RTX 3090, A100, H100; el modelo cabe en GPUs de consumo con 8 GB o más en bf16.
-- Hardware objetivo: NPUs Tenstorrent Wormhole y Blackhole (Tensix), para las que se han generado los formatos BFP4/BFP8.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores, así como en GPUs con 8 GB usando cuantización adicional.
-- Opciones de despliegue: Transformers (con dtype bfloat16 y device_map auto), scripts propios pack_tensix.py y verify_grid.py para Tensix; no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI en esta variante.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en GPU o CPU con transformers: la variante BFP4 ocupa 2,374 GB empaquetada y la BFP8 3,783 GB; en bf16 el modelo base requiere aproximadamente 6,4 GB de VRAM.
+- GPU consumer: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090 sin problema; la variante BFP4 permite incluso GPUs de 8 GB.
+- GPU de datacenter: A100, H100, L40S y similares sobran para este tamano; el interes esta en throughput agregado, no en capacidad.
+- NPU Tenstorrent: Wormhole y Blackhole son el destino nativo; se ejecuta con pack_tensix.py y verify_grid.py sobre tt-metal/ttnn.
+- Opciones de despliegue: transformers (dtype bf16, device_map auto), tt-metal/ttnn para Tensix; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato / destino | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix | 3B | 128k | BFP4/BFP8 para Tensix | Llama 3.2 Community | Hugging Face |
-| meta-llama/Llama-3.2-3B-Instruct | 3B | 128k | BF16 (safetensors) | Llama 3.2 Community | Hugging Face |
-| Llama-3.2-3B-Instruct en Q4_K_M (llama.cpp) | 3B | 128k | GGUF Q4_K_M | Llama 3.2 Community | Hugging Face / llama.cpp |
-| Llama-3.2-1B-Instruct | 1B | 128k | BF16 | Llama 3.2 Community | Hugging Face |
+| Llama-3.2-3B-Instruct-Tenstorrent-Tensix (este) | 3,21B | 128k | safetensors BFP4/BFP8 para Tensix | Llama 3.2 Community | Hugging Face |
+| meta-llama/Llama-3.2-3B-Instruct | 3,21B | 128k | safetensors bf16 | Llama 3.2 Community | Hugging Face |
+| Llama-3.2-3B-Instruct en GGUF (comunidad) | 3,21B | 128k | GGUF (Q4_K_M, Q8_0, etc.) | Llama 3.2 Community | Hugging Face |
+| Llama-3.2-3B-Instruct en AWQ/GPTQ (comunidad) | 3,21B | 128k | safetensors INT4 | Llama 3.2 Community | Hugging Face |
 
-La comparación directa más relevante es con el modelo base sin cuantizar y con la versión Q4_K_M de llama.cpp, ya que la model card aporta la KL de ambos. Frente a Q4_K_M (KL 0,0315), BFP4 presenta mayor error (0,0442) y BFP8 mucho menor (0,0008), con tamaños intermedios. No se dispone de benchmarks de tareas para comparar calidad downstream.
+La diferencia clave frente a las alternativas es el formato de destino: este repositorio es el unico de la comparativa orientado a block floating point para Tensix. Para GPU convencional, las variantes GGUF o AWQ del mismo modelo base son mas adecuadas. No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización BFP4 introduce una divergencia KL de 0,0442 frente a BF16, superior a la de Q4_K_M de llama.cpp (0,0315); puede degradar tareas sensibles a precisión numérica.
-- El modelo está pensado para hardware Tenstorrent Tensix; fuera de ese hardware se ejecuta como un Llama-3.2-3B cuantizado estándar, sin aprovechar las ventajas del formato BFP.
-- Idiomas soportados limitados a inglés y coreano según los tags; el rendimiento en castellano no está garantizado ni documentado.
-- Riesgo de alucinación inherente a un modelo de 3B, especialmente en tareas de razonamiento complejo o conocimiento factual extenso.
-- Licencia Llama 3.2 Community: restricciones de uso comercial, obligación de incluir aviso "Built with Llama" y cumplimiento de la Acceptable Use Policy.
-- Los scripts pack_tensix.py y verify_grid.py están bajo Apache 2.0, pero los pesos mantienen la licencia Llama 3.2.
-- No se documentan capacidades de tool calling, agentes, visión ni modo thinking; no asumir su disponibilidad.
-- El repositorio tiene muy pocas descargas (114) y ningún like, lo que indica escasa validación comunitaria.
-- La fecha de creación (2026-11-17) y actualización (2026-12-04) son posteriores a la información de benchmarks habitual; verificar compatibilidad con versiones actuales de Transformers y tt-metal.
+- Es una cuantizacion, no un modelo nuevo: hereda los sesgos y limitaciones del Llama 3.2 3B Instruct original, incluida la tendencia a alucinar en tareas de conocimiento factual y razonamiento complejo.
+- La variante BFP4 introduce una divergencia media KL de 0,0442 frente a BF16, lo que puede degradar la calidad en tareas sensibles; BFP8 (0,0008) es la opcion recomendada para produccion.
+- La model card declara solo ingles y coreano, aunque el modelo base soporta mas idiomas; el rendimiento en espanol no esta validado para esta cuantizacion.
+- Licencia Llama 3.2 Community: permite uso comercial con restricciones (limite de 700 millones de usuarios mensuales, obligacion de atribucion "Built with Llama" y cumplimiento de la Acceptable Use Policy).
+- El despliegue nativo requiere hardware Tenstorrent y la pila tt-metal/ttnn; fuera de ese hardware se ejecuta como un modelo bf16 convencional con transformers, perdiendo la ventaja de la cuantizacion.
+- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita las opciones de servido en produccion.
+- El repositorio pesa 12,1 GB porque incluye ambas variantes y scripts; conviene descargar solo la carpeta necesaria con --include.
+- Modelo de 3B: no es adecuado para tareas que requieran razonamiento profundo, generacion de codigo complejo o agentes autonomos de varios pasos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Repositorio de código tensix-bfp-gptq v0.1.0: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Herramientas (pack_tensix.py, verify_grid.py): https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
-- Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Licencia Llama 3.2: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix/blob/main/LICENSE
+- Repositorio de codigo tensix-bfp-gptq v0.1.0: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Documentacion de Tenstorrent: https://docs.tenstorrent.com
+- Benchmarks del repositorio: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix/blob/main/LICENSE

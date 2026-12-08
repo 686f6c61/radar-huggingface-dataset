@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "OpenWhispr/openwhispr-text-edit-2b-GGUF",
+  "slug": "openwhispr-openwhispr-text-edit-2b-gguf",
+  "author": "OpenWhispr",
+  "url": "https://huggingface.co/OpenWhispr/openwhispr-text-edit-2b-GGUF",
+  "created_at": "2026-12-07T15:54:54.000Z",
+  "updated_at": "2026-12-07T16:45:17.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "dictation",
+    "speech-to-text",
+    "text-cleanup",
+    "text-editing",
+    "post-asr",
+    "openwhispr",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:finetune:Qwen/Qwen3.5-2B",
+    "license:agpl-3.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 1274396960,
+  "storage_human": "1.3 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "OpenWhispr: Open-Source Dictation Software (Free Download)",
+      "url": "https://openwhispr.com/",
+      "snippet": "OpenWhispr is open-source dictation software you can rely on. Dictate, transcribe, and capture meeting notes with fast, accurate AI …"
+    },
+    {
+      "title": "OpenWhispr : logiciel de dictée open source (gratuit)",
+      "url": "https://openwhispr.com/fr",
+      "snippet": "OpenWhispr est un logiciel de dictée open source fiable. Dictez, transcrivez et prenez des notes de réunion grâce à une IA vocale …"
+    },
+    {
+      "title": "GitHub - OpenWhispr/openwhispr: Voice-to-text dictation app with …",
+      "url": "https://github.com/openwhispr/openwhispr",
+      "snippet": "Privacy-first voice-to-text dictation with AI agents, meeting transcription, and notes. Cross-platform for macOS, Windows, and Linux. …"
+    },
+    {
+      "title": "OpenWhispr - GitHub",
+      "url": "https://github.com/OpenWhispr",
+      "snippet": "openwhispr-plugin Public OpenWhispr's plugin for Claude: skills for meeting recaps, note search, dictionary, snippets, weekly …"
+    }
+  ]
+}

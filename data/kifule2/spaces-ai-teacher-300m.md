@@ -2,94 +2,86 @@
 
 ## Resumen
 
-Kifule2/spaces-ai-teacher-300m es un adaptador LoRA (PEFT) publicado en Hugging Face por el usuario Kifule2, construido sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. No se trata de un modelo entrenado desde cero, sino de un conjunto de pesos de adaptacion de bajo rango que modifican el comportamiento del modelo base Qwen2.5 de 0,5 mil millones de parametros. El nombre del repositorio sugiere un ajuste orientado a un caso de uso de "profesor con IA" (AI teacher), aunque la model card no documenta el dataset ni el objetivo de entrenamiento.
+Kifule2/spaces-ai-teacher-300m es un adaptador LoRA publicado en Hugging Face por el usuario Kifule2, construido sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. No se trata de un modelo entrenado desde cero, sino de un ajuste fino ligero mediante PEFT (Parameter-Efficient Fine-Tuning) que modifica el comportamiento del modelo base de 0,5 mil millones de parametros de Qwen. El nombre sugiere un proposito orientado a docencia o asistencia educativa, aunque la model card no documenta el objetivo real del entrenamiento.
 
-El modelo base Qwen2.5-0.5B-Instruct es un transformer decoder-only de la familia Qwen2.5 de Alibaba, con 0,5 mil millones de parametros, entrenado para seguir instrucciones y con soporte multilingue. El adaptador hereda por tanto la arquitectura, la ventana de contexto y las capacidades del modelo base, y anade una especializacion via LoRA cuyo alcance exacto no esta documentado.
+La relevancia de esta ficha es limitada: el repositorio tiene 25 descargas, 0 likes, un tamano de 0,0 GB (consistente con pesos de adaptador LoRA, no con pesos completos) y una model card generada a partir de la plantilla por defecto de Hugging Face, sin contenido sustantivo. No hay informacion publicada sobre datos de entrenamiento, hiperparametros, evaluacion ni licencia.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un adaptador de muy bajo coste computacional, adecuado para experimentacion en entornos con recursos escasos (CPU o GPU consumer de gama baja), y util como ejemplo de flujo de trabajo PEFT sobre modelos pequenos. La model card esta practicamente vacia (plantilla por defecto sin rellenar), por lo que la mayor parte de datos tecnicos especificos del adaptador no estan disponibles y deben inferirse del modelo base.
+El modelo hereda las caracteristicas del Qwen2.5-0.5B-Instruct subyacente (arquitectura transformer decoder-only, contexto de 32 768 tokens en la familia Qwen2.5, licencia Apache 2.0 del base), pero cualquier afirmacion sobre el comportamiento del adaptador concreto requiere validacion empirica por parte del usuario. Se recomienda tratar este repositorio como un experimento personal no documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-0.5B-Instruct |
-| Parametros totales | No disponible para el adaptador; modelo base: 0,5 mil millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card; modelo base Qwen2.5-0.5B-Instruct: 32 768 tokens (segun documentacion del modelo base) |
-| Tipos de cuantizacion | No disponible para el adaptador; el modelo base admite cuantizacion GGUF/AWQ/GPTQ en el ecosistema |
-| Idiomas soportados | No disponibles en la model card; el modelo base Qwen2.5 es multilingue (chino, ingles y otros) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT) |
-| Libreria | peft 0.21.2, transformers |
-| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
-| Tamano del repositorio | 0,0 GB (adaptador de bajo rango, muy ligero) |
-| Descargas / likes | 0 / 0 |
+| Parametros totales | 0,5 mil millones (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32 768 tokens (heredada del base Qwen2.5; no verificada en el adaptador) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite GPTQ, AWQ, GGUF y bitsandbytes) |
+| Idiomas soportados | no disponible (el base Qwen2.5 soporta 29 idiomas, incluido el castellano) |
+| Licencia | no disponible (el base Qwen2.5-0.5B-Instruct es Apache 2.0) |
+| Formato de pesos | safetensors (adaptador PEFT); requiere cargar el base por separado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un adaptador LoRA, es decir, un conjunto de matrices de baja dimensionalidad que se suman a determinadas capas del modelo base Qwen2.5-0.5B-Instruct. No se publica informacion sobre el rango (r), el alpha, las capas objetivo, la tasa de aprendizaje, el numero de pasos, el tamano del dataset ni la composicion de los datos de entrenamiento. La model card es la plantilla por defecto de Hugging Face sin rellenar, por lo que todos los campos de "Training Details", "Training Data" y "Training Procedure" figuran como "[More Information Needed]".
+El repositorio contiene exclusivamente pesos de adaptador LoRA en formato safetensors, gestionados con la libreria PEFT 0.21.2. El modelo base es Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion por query/key/value con sesgo, RMSNorm, activacion SwiGLU y RoPE, entrenado por Alibaba con un corpus multilingue de aproximadamente 18 billones de tokens y posteriormente alineado mediante SFT y DPO. El adaptador modifica un subconjunto de matrices del modelo base, pero no se documentan ni el rango LoRA, ni el alpha, ni los modulos objetivo, ni el dataset de ajuste.
 
-El modelo base Qwen2.5-0.5B-Instruct es un transformer decoder-only con atencion causal estandar, entrenado por Alibaba con preentrenamiento a gran escala seguido de ajuste supervisado y optimizacion por preferencias (DPO). El adaptador no documenta si se aplico RLHF adicional, decodificacion especulativa, atencion lineal ni ninguna otra innovacion tecnica. La unica informacion verificable es la version de PEFT utilizada (0.21.2) y la referencia generica al paper de Lacoste et al. (2019) sobre impacto ambiental, presente en la plantilla.
+No hay informacion sobre el numero de tokens de entrenamiento del adaptador, la composicion del dataset, si se aplico RLHF o DPO adicional, ni las condiciones de hardware. La model card es la plantilla estandar de Hugging Face con todos los campos marcados como "[More Information Needed]", lo que impide cualquier evaluacion tecnica del ajuste. Tampoco se publican hiperparametros de entrenamiento ni curvas de perdida.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones: hereda las capacidades del modelo base Qwen2.5-0.5B-Instruct, orientado a seguir instrucciones conversacionales.
-- Razonamiento basico y matematicas simples: limitado por el tamano del modelo base (0,5 B), adecuado para tareas de baja complejidad.
-- Generacion de codigo: el modelo base Qwen2.5 tiene cierta competencia en codigo, aunque en el rango de 0,5 B es limitada.
-- Soporte multilingue: heredado del modelo base (chino, ingles y otros idiomas; el castellano no esta garantizado con calidad).
-- Tool calling / function calling: el modelo base Qwen2.5-Instruct soporta formato de function calling, aunque no se documenta si el adaptador lo preserva.
-- Modo "profesor" o tutoring: el nombre del repositorio sugiere una especializacion en explicaciones educativas, pero no hay evidencia documentada de su calidad ni de su alcance.
-- Capacidades de vision, audio o thinking mode: no disponibles.
+- Generacion de texto conversacional en multiples idiomas, heredada del base Qwen2.5-0.5B-Instruct.
+- Razonamiento basico y respuesta a instrucciones, con calidad limitada por el tamano de 0,5B parametros.
+- Generacion de codigo simple en lenguajes populares, sujeta a las limitaciones del modelo base.
+- Soporte de tool calling y function calling en el formato del base Qwen2.5 (no verificado en el adaptador).
+- Capacidad multilingue teorica (29 idiomas en el base), sin confirmacion en el adaptador.
+- No se documentan capacidades especiales adicionales (vision, audio, modo thinking, agentes multi-paso) ni se confirma que el ajuste las preserve o las modifique.
 
 ## Casos de uso
 
-- Experimentacion con PEFT/LoRA: el adaptador sirve como ejemplo practico de como cargar y aplicar un adaptador LoRA sobre un modelo pequeno con la libreria peft, util para formacion y prototipado.
-- Tutoria educativa basica en local: dado el nombre del repositorio, puede probarse como asistente de explicaciones sencillas en entornos sin GPU, aunque la calidad no esta validada.
-- Despliegue en CPU o GPU de gama baja: con 0,5 B de parametros base y un adaptador de bajo rango, el conjunto cabe en pocos GB de RAM y puede ejecutarse en portatiles o Raspberry Pi con llama.cpp/transformers.
-- Prototipado rapido de chatbots: permite validar pipelines de inferencia conversacional con un coste minimo antes de escalar a modelos mayores.
-- Investigacion sobre adaptadores de bajo rango: util para estudiar el efecto de LoRA en modelos pequenos y comparar con el modelo base sin adaptador.
-- Generacion de texto asistida en entornos offline: al ser un modelo pequeno, puede integrarse en aplicaciones de escritorio o moviles con requisitos de privacidad estrictos.
-- Evaluacion comparativa de adaptadores: sirve como punto de referencia en estudios sobre especializacion de modelos pequenos mediante LoRA.
+- Prototipado rapido de asistentes educativos: el nombre del repositorio sugiere un uso docente; puede emplearse como base para experimentar con respuestas a preguntas de estudiantes en entornos de bajo coste computacional, aunque la ausencia de evaluacion obliga a validar la calidad manualmente.
+- Despliegue en dispositivos de borde: con 0,5B parametros y un adaptador LoRA de pocos megabytes, el modelo puede ejecutarse en CPU o en GPUs de gama baja para tareas de clasificacion o respuesta breve.
+- Filtrado y reescritura de textos cortos: apropiado para tareas de normalizacion, resumen de parrafos o reformulacion en pipelines de preprocesamiento donde la latencia importa mas que la precision.
+- Generacion de respuestas FAQ: util para construir un bot de preguntas frecuentes sobre un dominio acotado, siempre que se valide el adaptador frente al base sin ajustar.
+- Experimentacion academica con PEFT: sirve como ejemplo de como publicar un adaptador LoRA sobre Qwen2.5, util para comparar metodologias de ajuste ligero.
+- Base para fine-tuning adicional: al ser un adaptador, puede combinarse con otros adaptadores o continuar su entrenamiento con nuevos datos, aunque la falta de documentacion complica la reproducibilidad.
+- Evaluacion comparativa de adaptadores: util como punto de partida para medir si el ajuste mejora o degrada las capacidades del base en tareas concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion rellenada ni comparaciones con el modelo base. No se dispone de datos de MMLU, HumanEval, GSM8K ni de ninguna otra metrica para este adaptador.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5 B en fp16 requiere aproximadamente 1 GB de VRAM; en cuantizacion de 4 bits, menos de 0,5 GB. El adaptador anade un overhead minimo (decenas de MB).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien funciona en GPUs integradas y en CPU.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: transformers + peft (carga nativa del adaptador), llama.cpp/Ollama (requiere fusionar el adaptador con el modelo base y convertir a GGUF), vLLM (soporte de LoRA mediante `--enable-lora`), TGI (soporte de adaptadores PEFT).
-- Latencia y throughput estimados: no disponibles. Por el tamano del modelo base, se espera una latencia muy baja (del orden de milisegundos por token en GPU consumer), pero no hay mediciones publicadas para este adaptador.
+- VRAM estimada para inferencia: aproximadamente 1 GB en FP16 para el modelo base de 0,5B, mas el overhead del adaptador LoRA (tipicamente decenas de MB). En cuantizacion de 4 bits, por debajo de 500 MB.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente; tambien funciona en CPU con llama.cpp u Ollama si se fusiona el adaptador con el base.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers + PEFT para cargar el adaptador; vLLM y TGI requieren fusionar el adaptador con el base (merge_and_unload) antes del despliegue; llama.cpp y Ollama requieren conversion a GGUF tras la fusion.
+- Latencia y throughput estimados: no disponibles para el adaptador concreto; en el base 0,5B se esperan decenas de tokens por segundo en GPU consumer y unos pocos en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kifule2/spaces-ai-teacher-300m | Adaptador sobre 0,5 B | No disponible (base: 32 768) | No disponible | Hugging Face, 0 descargas | Adaptador LoRA sin documentar |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5 B | 32 768 | Apache 2.0 (modelo base) | Hugging Face, ampliamente usado | Modelo base sin especializar |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5 B | 32 768 | Apache 2.0 | Hugging Face | Mayor capacidad, mismo ecosistema |
-| TinyLlama-1.1B-Chat | 1,1 B | 2 048 | Apache 2.0 | Hugging Face | Alternativa pequena para CPU |
-
-La comparativa se limita al modelo base y alternativas de tamano similar, ya que no existen datos publicados de rendimiento del adaptador. El adaptador no aporta ventajas medibles frente al modelo base sin una evaluacion, y su licencia no esta declarada, lo que impide comparar condiciones de uso comercial.
+| Kifule2/spaces-ai-teacher-300m | 0,5B (base) + LoRA | 32 768 (base) | no disponible | Hugging Face, 25 descargas | Adaptador sin documentar |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32 768 | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base oficial, documentado y evaluado |
+| HuggingFaceTB/SmolLM2-360M-Instruct | 0,36B | 8 192 | Apache 2.0 | Hugging Face | Alternativa pequena con model card completa |
+| meta-llama/Llama-3.2-1B-Instruct | 1,2B | 131 072 | Llama 3.2 Community License | Hugging Face | Mayor tamano y contexto, licencia con restricciones |
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no se documenta el dataset de entrenamiento, el objetivo, los hiperparametros ni la evaluacion, lo que impide reproducir o validar el adaptador.
-- Licencia no declarada: al no especificarse licencia, no se puede asumir uso comercial permitido; el modelo base Qwen2.5-0.5B-Instruct es Apache 2.0, pero el adaptador podria tener condiciones distintas no indicadas.
-- Riesgo de alucinacion: inherente a modelos de 0,5 B, especialmente en tareas de razonamiento, matematicas y hechos verificables.
-- Sesgos: heredados del modelo base y de los datos de ajuste no documentados; no hay analisis de sesgo disponible.
-- Limitaciones de idioma: el castellano no esta garantizado; el modelo base esta optimizado para chino e ingles.
-- Capacidad limitada: 0,5 B de parametros es insuficiente para tareas complejas de codigo, agentes multi-paso o razonamiento profundo.
-- Sin validacion de calidad: 0 descargas y 0 likes, sin evidencia de uso en produccion ni de resultados reproducibles.
-- Fecha de creacion futura (2026-11-06): el repositorio muestra una fecha de creacion posterior a la actual, lo que sugiere posible metadato erroneo o repositorio de prueba.
+- Model card vacia: todos los campos estan sin completar, lo que impide conocer el proposito, los datos y la evaluacion del adaptador.
+- Licencia no declarada: aunque el base Qwen2.5-0.5B-Instruct es Apache 2.0, el adaptador no especifica licencia, lo que genera incertidumbre legal para uso comercial.
+- Riesgo de alucinacion elevado: el modelo base de 0,5B tiene una capacidad limitada de razonamiento y hechos, y el adaptador no documenta mejoras en este aspecto.
+- Sesgos del base: Qwen2.5 hereda sesgos de su corpus de entrenamiento; el ajuste LoRA puede amplificarlos o introducir nuevos sin que se haya auditado.
+- Contexto no verificado: los 32 768 tokens son una caracteristica del base, pero el adaptador podria degradar el rendimiento en ventanas largas si el entrenamiento se hizo con secuencias cortas.
+- Idiomas no confirmados: no hay evidencia de que el adaptador mantenga la calidad multilingue del base, especialmente en castellano.
+- Reproducibilidad nula: sin hiperparametros ni dataset, no es posible replicar el entrenamiento ni auditar el ajuste.
+- Uso en produccion desaconsejado sin validacion: la falta de benchmarks y de documentacion hace arriesgado desplegarlo en entornos reales sin una evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kifule2/spaces-ai-teacher-300m
+- Repositorio Hugging Face: https://huggingface.co/Kifule2/spaces-ai-teacher-300m
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Documentacion de PEFT: https://huggingface.co/docs/peft
-- Paper de LoRA (referencia generica): https://arxiv.org/abs/2106.09685
-- Paper de impacto ambiental citado en la plantilla: https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental: https://mlco2.github.io/impact
+- Paper de referencia sobre impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact

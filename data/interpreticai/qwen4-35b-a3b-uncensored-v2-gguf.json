@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1533,
+  "downloads_30d": 1602,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -47,5 +47,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-MLX-4bit",
+      "url": "https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-MLX-4bit",
+      "snippet": "vor 4 Tagen ... Run this model with HF Jobs · Instructions to use InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-MLX-4bit with libraries, inference providers, ..."
+    },
+    {
+      "title": "在云GPU 上运行Qwen4-35B-A3B-Uncensored-v2-Q8_0-GGUF",
+      "url": "https://corehu.com/run/interpreticai--qwen4-35b-a3b-uncensored-v2-q8_0-gguf?lang=zh",
+      "snippet": "vor 3 Tagen ... InterpreticAI 的Qwen4-35B-A3B-Uncensored-v2-Q8_0-GGUF（56B）约需42 GB 显存。租用合适的GPU，$0.38/小时起，按秒计费。"
+    }
+  ]
 }

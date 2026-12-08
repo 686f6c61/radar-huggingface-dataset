@@ -2,91 +2,97 @@
 
 ## Resumen
 
-KIN-Coder 7B (LoRA) es un adaptador PEFT de tipo LoRA, publicado por el usuario nyxspecter4, que se monta sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct. No es un modelo entrenado desde cero, sino un ajuste fino supervisado (SFT) de aproximadamente 1.200 filas que traslada una serie de "hábitos" de ciberseguridad (ejercicios de decodificación, informes de seguridad y disciplina de evidencias) a una base ya especializada en código, añadiendo además ejemplos de uso de herramientas y de codificación agéntica.
+KIN-Coder 7B es un adaptador LoRA (QLoRA) desarrollado por el usuario nyxspecter4 bajo la marca Kinetigor, construido sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct. Su objetivo es trasladar los "hábitos de ciberseguridad" de KIN (ejercicios de decodificación, informes de seguridad, disciplina de evidencias) a una base especializada en código, añadiendo además ejemplos de uso de herramientas y codificación agéntica para operar como agente de programación mediante tool calling al estilo OpenAI.
 
-El objetivo declarado es que el adaptador pueda pilotar un agente de programación (Factory Droid) mediante llamadas a herramientas con formato OpenAI, devolviendo `tool_calls` en un endpoint compatible con `POST /v1/chat/completions`. El adaptador se sirve fusionado en carga en el Space nyxspecter4/kin-cybersec sobre ZeroGPU. El repositorio ocupa 0,2 GB y contiene únicamente los pesos del adaptador en safetensors.
+El adaptador no introduce nuevas capacidades: según su propia model card, es un adaptador de estilo y formato de herramientas sobre una base potente. Se sirve fusionado en carga dentro del Space nyxspecter4/kin-cybersec (ZeroGPU) con un endpoint compatible con OpenAI (`POST /v1/chat/completions`) que devuelve `tool_calls`. El repositorio ocupa 0,2 GB, el adaptador pesa 161.533.192 bytes y se distribuye con licencia Apache-2.0.
 
-Por su naturaleza, se trata de un adaptador de estilo y formato de herramientas sobre un modelo base potente, no de una mejora de capacidades. Con 1.200 filas, una época y un conjunto de validación de 40 filas, su relevancia es acotada: resulta útil como ejemplo de pipeline de SFT con QLoRA orientado a tool calling y como experimento de especialización en ciberseguridad, pero no compite en rendimiento con el modelo base ni con ajustes de mayor escala.
+Es relevante ahora como ejemplo de adaptación ligera y reproducible (QLoRA en una Tesla T4 de Colab, 1 época, 152 pasos) con linaje documentado mediante hashes sha256, y por su honestidad metodológica: el autor declara explícitamente que no reclama ninguna puntuación de benchmark y que las pruebas de humo agénticas fallan tanto en el adaptador como en el modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-7B-Instruct |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 7B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-7B-Instruct) |
-| Tipos de cuantizacion | no disponible (entrenamiento con QLoRA segun tags; el adaptador se sirve fusionado en carga) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (QLoRA) sobre transformer decoder-only Qwen2.5-Coder-7B-Instruct |
+| Parámetros totales | No disponible (adaptador de 161.533.192 bytes; base de 7B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens durante entrenamiento (contexto del modelo base no especificado en la información disponible) |
+| Tipos de cuantización | Base en nf4 4-bit durante entrenamiento, cómputo fp16; cuantizaciones del adaptador no disponibles |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA, `adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.000 millones de parámetros. El entrenamiento es un SFT con QLoRA (según los tags del repositorio) de una sola época sobre unas 1.200 filas, supervisando únicamente los tokens del asistente. La composición del dataset es la siguiente: 519 filas del conjunto curado KIN (biblioteca Kinetigor, generado el 2026-11-14, con ejercicios verificados automáticamente e informes sin verificar), 200 filas aleatorias de `sft.jsonl` del dataset nyxspecter4/kin-cyber-dpo-v2 (MIT), 250 filas multi-turno aleatorias de `func-calling.json` de NousResearch/hermes-function-calling-v1 (Apache-2.0, con respuestas de herramientas), 150 filas de ise-uiuc/Magicoder-OSS-Instruct-75K (60 Python, 60 TypeScript, 30 shell, MIT) y 146 trayectorias sintéticas de Droid (Read → Create/Edit → Execute `npm test` → corrección → verde) sobre 29 módulos JS pequeños, con resultados de herramientas reales capturados durante la generación.
+El adaptador se entrena con QLoRA: base cuantizada en nf4 4-bit, cómputo en fp16 y LoRA con r=16, alpha=32 y dropout 0,05 aplicado a las proyecciones q, k, v, o, gate, up y down. La ejecución se realizó en una Google Colab Tesla T4 con 1 época, 152 pasos de optimizador, learning rate 1e-4 con schedule coseno y warmup, acumulación de gradiente 8, longitud máxima 4096, pérdida solo sobre tokens del asistente y semilla 0. La pérdida de entrenamiento bajó de 1,5236 a 0,2672 y la de validación (39 filas reservadas) de 1,5716 a 0,8423; el autor advierte que esta última es pérdida in-distribution y no una medida de capacidad.
 
-Se reservaron 40 filas como conjunto de desarrollo. La tarea de prueba usada para evaluar el modelo (un test de tapCounter) no forma parte de los datos. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, RLHF/DPO sobre el adaptador, etc.); el entrenamiento es un SFT estándar de bajo volumen.
+El conjunto de datos SFT suma 1.211 de 1.225 filas (14 descartadas por exceder maxlen) y 1.125.598 tokens. Se compone de 519 filas del conjunto curado KIN (biblioteca Kinetigor, ejercicios verificados por máquina e informes no verificados), 200 filas aleatorias de nyxspecter4/kin-cyber-dpo-v2 (`sft.jsonl`, MIT), 250 filas multiturno con respuestas de herramientas de NousResearch/hermes-function-calling-v1 (Apache-2.0), 150 filas de ise-uiuc/Magicoder-OSS-Instruct-75K (60 Python, 60 TypeScript, 30 shell; MIT) y 146 trayectorias sintéticas de Droid sobre 29 módulos JS pequeños, con resultados de herramientas reales capturados de node. Se reservaron 40 filas como dev. No se menciona RLHF ni DPO en el entrenamiento de este adaptador.
 
 ## Capacidades
 
-- Generación de texto conversacional y asistencia de código, heredadas del modelo base Qwen2.5-Coder-7B-Instruct.
-- Tool calling con formato OpenAI: el adaptador está entrenado con ejemplos de function calling multi-turno y devuelve `tool_calls` en el endpoint compatible servido en el Space.
-- Codificación agéntica: trayectorias sintéticas de lectura, creación/edición de ficheros, ejecución de tests y corrección iterativa sobre módulos JavaScript.
-- Hábitos de ciberseguridad: ejercicios de decodificación, informes de seguridad y disciplina de evidencias, según la model card.
-- Soporte de Python, TypeScript y shell en los ejemplos de instrucción de código incluidos.
-- Capacidades multilingües: limitadas al inglés según el campo `language` del repositorio.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generación de texto y código sobre la base Qwen2.5-Coder-7B-Instruct (Python, TypeScript y shell entre los datos de entrenamiento).
+- Tool calling / function calling al estilo OpenAI, con devolución de `tool_calls` en el endpoint compatible.
+- Codificación agéntica orientada a un agente de programación (Factory Droid): trayectorias Read → Create/Edit → Execute `npm test` → fix → verde.
+- Estilo y hábitos de ciberseguridad: ejercicios de decodificación, informes de seguridad y disciplina de evidencias.
+- Conversación multiturno con respuestas de herramientas (datos de Hermes function calling).
+- Capacidades multilingües: solo inglés declarado.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Agente de programación sobre repositorios pequeños: el adaptador está entrenado con trayectorias Read → Edit → `npm test` → corrección, por lo que puede integrarse en bucles agénticos que editan código y validan con la suite de tests del proyecto.
-- Integración en pipelines de CI/CD con tool calling: al devolver `tool_calls` en formato OpenAI, puede conectarse a orquestadores que ejecutan comandos, leen ficheros o consultan APIs como pasos de un flujo automatizado.
-- Asistencia en tareas de ciberseguridad de bajo riesgo: generación de informes de seguridad y ejercicios de decodificación en entornos de formación, siempre con revisión humana dada la falta de verificación de parte de los datos.
-- Prototipado de asistentes de código en inglés: útil para equipos que quieran experimentar con un adaptador ligero (0,2 GB) sobre Qwen2.5-Coder sin reentrenar el modelo base.
-- Servicio de demostración en ZeroGPU: el Space kin-cybersec expone un endpoint compatible con OpenAI que puede usarse para probar la integración de un cliente de chat con soporte de herramientas.
-- Base para experimentos de SFT con QLoRA: el repositorio documenta la composición exacta del dataset y el proceso, lo que lo convierte en una referencia para replicar pipelines de ajuste fino con PEFT.
-- Evaluación comparativa de adaptadores de estilo: permite medir cuánto cambia el comportamiento de un modelo base al aplicar un adaptador de 1.200 filas centrado en formato de herramientas.
+- Automatización de tareas de codificación en pequeños repositorios JS: el adaptador está entrenado con trayectorias de lectura, edición y ejecución de `npm test`, por lo que encaja en bucles de agente que deban crear o modificar módulos y validar con tests, aunque las pruebas de humo indican que aún no completa tareas de forma fiable.
+- Integración en agentes con tool calling: al devolver `tool_calls` en formato OpenAI a través del Space kin-cybersec, puede conectarse a orquestadores existentes (por ejemplo, Factory Droid) sin adaptadores de protocolo adicionales.
+- Asistencia en análisis de seguridad y triaje: los datos KIN incluyen informes de seguridad y ejercicios de decodificación, útiles como apoyo en tareas de revisión y documentación de hallazgos, con la advertencia de que los informes no están verificados.
+- Generación de scripts de automatización: los datos de Magicoder aportan ejemplos en Python, TypeScript y shell para tareas de scripting y utilidades de línea de comandos.
+- Prototipado de asistentes conversacionales con herramientas: los ejemplos multiturno de Hermes permiten construir demostraciones de chat que consultan funciones externas y encadenan respuestas.
+- Base para experimentación e investigación en adaptación ligera: el linaje documentado (hashes de adaptador, datos y script) facilita reproducir el entrenamiento en hardware de consumo y estudiar el efecto de SFT pequeño sobre una base fuerte.
+- Entrenamiento de agentes en entornos de CTF: aunque las pruebas actuales fallan, los datos y la infraestructura sirven como punto de partida para iteraciones con datos multiturno más largos (la v2 prevista usa maxlen 8192).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card contiene un marcador `@@METRICS@@` sin rellenar y no incluye cifras de MMLU, HumanEval, GSM8K ni de evaluaciones de tool calling.
+El autor no reclama ninguna puntuación de benchmark para este adaptador. Solo se publican pruebas de humo agénticas (R1) del 27 y 28 de noviembre de 2026, con un intento por prueba:
+
+| Prueba | Este adaptador | Qwen2.5-Coder-7B-Instruct sin adaptador |
+|---|---|---|
+| Droid CLI, intento 1 (añadir 2 tests que pasen a un repo JS pequeño) | Fallo: 1 tool call, después narración, sin escribir fichero | Fallo: 0 tool calls |
+| Droid CLI, intento 2 | Fallo: 0 tool calls | Fallo: 0 tool calls |
+| Arnés de agente, un reto fácil de NYU CTF Bench (límite de 30 turnos) | Fallo: límite de turnos alcanzado, 15 tool calls, sin flag | Fallo: límite de turnos alcanzado, 2 tool calls, sin flag |
+
+Ambos modelos fallan R1; el adaptador mantiene las llamadas a herramientas algo más tiempo, pero ninguno se recupera de una ruta errónea ni termina la tarea. El autor indica que no se ha medido ninguna puntuación en NYU CTF Bench ni en otros benchmarks para este adaptador, y aclara que el resultado "0/5 en NYU" del 14 de noviembre de 2026 correspondía a un modelo KIN 4B anterior.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,2 GB, pero la inferencia requiere cargar el modelo base Qwen2.5-Coder-7B-Instruct completo.
-- VRAM estimada para el modelo base: aproximadamente 14-16 GB en FP16/BF16, unos 8-9 GB en cuantización de 8 bits y unos 4-5 GB en cuantización de 4 bits (estimaciones orientativas, no confirmadas en la información proporcionada).
-- GPU recomendadas: A100, H100 o L40S para servicio en producción; RTX 4090 (24 GB) para FP16 en una sola tarjeta; RTX 3090/4080 para cuantización de 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 en FP16 y en tarjetas de 8-12 GB con cuantización de 4 u 8 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama para el modelo base fusionado con el adaptador; el Space original usa ZeroGPU con un endpoint compatible con OpenAI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma específica para el adaptador; al fusionarse con la base de 7B, la inferencia en fp16 requiere del orden de 14-16 GB y en 4-bit del orden de 5-6 GB, estimaciones generales para un modelo de 7B (no publicadas por el autor).
+- GPU recomendadas: el entrenamiento se realizó en una Tesla T4 de Google Colab; para servicio, el Space usa ZeroGPU. GPU de datacenter como A100 o H100 no se mencionan en la documentación.
+- GPU de consumo: un modelo de 7B cuantizado a 4-bit cabe en GPUs de consumo con 8 GB o más; el adaptador en sí ocupa 0,2 GB.
+- Opciones de despliegue: PEFT sobre transformers, fusión en carga (como en el Space kin-cybersec) y endpoint compatible con OpenAI (`POST /v1/chat/completions`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KIN-Coder 7B (LoRA) | 7B (base) + adaptador | no disponible | Adaptador LoRA sobre Qwen2.5-Coder | apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen2.5-Coder-7B-Instruct | 7B | no disponible en esta ficha | Modelo base completo | apache-2.0 | Hugging Face (modelo oficial) |
-| Adaptadores de tool calling sobre Qwen (p. ej. derivados de hermes-function-calling) | 7B (base) + adaptador | no disponible | Adaptador LoRA | según autor | Hugging Face |
+| KIN-Coder 7B (este adaptador) | 7B base + LoRA (161 MB) | 4096 en entrenamiento | Sin benchmark; R1 fallido; 51 descargas | Apache-2.0 | Hugging Face + Space ZeroGPU |
+| Qwen2.5-Coder-7B-Instruct (base) | 7B | No disponible en esta información | Referencia de la comparación; R1 fallido | Apache-2.0 | Hugging Face |
+| KIN 4B (modelo anterior de la misma familia) | 4B | No disponible | "0/5 en NYU" según la model card | No disponible | No disponible |
 
-La comparación con alternativas concretas no está disponible en la información proporcionada; los datos de rendimiento del adaptador frente al modelo base no se han publicado.
+No se dispone de datos de benchmarks ni de especificaciones de contexto de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y estado de las pruebas de humo.
 
 ## Limitaciones y advertencias
 
-- SFT de pequeño volumen (1.200 filas, una época): es un adaptador de estilo y formato de herramientas, no una mejora de capacidades; el autor lo indica explícitamente.
-- Parte del conjunto KIN incluye informes de seguridad generados por LLM y sin verificar, lo que puede introducir contenido poco fiable en las respuestas.
-- Riesgo de alucinación heredado del modelo base, especialmente en afirmaciones de seguridad y en código no cubierto por los ejemplos de entrenamiento.
-- Idiomas: solo inglés según el campo `language`; no se garantiza un comportamiento correcto en castellano.
-- Longitud de contexto no documentada en el adaptador; depende del modelo base y de la configuración de servicio.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento (MIT, Apache-2.0 y datos propios de Kinetigor) si se redistribuye.
-- Modelo con 0 descargas y 0 likes: sin validación externa ni reportes de la comunidad.
-- La evaluación se limita a una única tarea de prueba (tapCounter) no incluida en los datos; no hay benchmarks publicados.
-- El adaptador debe fusionarse o cargarse junto al modelo base; no es utilizable de forma autónoma.
+- SFT pequeño (1.200 filas, 1 época): es un adaptador de estilo y formato de herramientas, no una nueva capacidad; el autor lo declara explícitamente.
+- Las pruebas de humo agénticas fallan: no completa tareas de codificación ni retos CTF en un solo intento, y no se recupera de rutas erróneas.
+- Los informes de seguridad del conjunto KIN están generados por LLM y no verificados, lo que introduce riesgo de errores y alucinaciones en ese dominio.
+- Solo se declara inglés; el rendimiento en castellano u otros idiomas no está evaluado.
+- Ventana de entrenamiento de 4096 tokens, insuficiente para sesiones agénticas largas; la v2 prevista con maxlen 8192 no se publicó (detenida en el paso 34 de unos 86).
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y los datasets tienen sus propias condiciones (MIT, Apache-2.0 y Kinetigor propio) que deben respetarse.
+- Riesgo de alucinación inherente al modelo base y acentuado en tareas de seguridad, donde las afirmaciones deben verificarse contra evidencias reales.
+- No se han medido benchmarks estándar (MMLU, HumanEval, GSM8K) para este adaptador; cualquier cifra externa debe tratarse con cautela.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/nyxspecter4/kin-coder-7b-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/nyxspecter4/kin-coder-7b-lora
 - Space de demostración: https://huggingface.co/spaces/nyxspecter4/kin-cybersec
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
 - Dataset kin-cyber-dpo-v2: https://huggingface.co/datasets/nyxspecter4/kin-cyber-dpo-v2
 - Dataset hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
 - Dataset Magicoder-OSS-Instruct-75K: https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K

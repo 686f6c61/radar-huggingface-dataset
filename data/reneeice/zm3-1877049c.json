@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "reneeice/zm3-1877049c",
+  "slug": "reneeice-zm3-1877049c",
+  "author": "reneeice",
+  "url": "https://huggingface.co/reneeice/zm3-1877049c",
+  "created_at": "2026-12-08T01:50:43.000Z",
+  "updated_at": "2026-12-08T01:51:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4539265536,
+  "parameters_human": "4.54B",
+  "storage_bytes": 9078616080,
+  "storage_human": "9.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

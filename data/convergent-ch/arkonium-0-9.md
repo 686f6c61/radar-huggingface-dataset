@@ -1,53 +1,61 @@
 # Convergent-ch/Arkonium-0.9
 
 ## Resumen
-Arkonium 0.9 es un motor de ajedrez neuronal desarrollado por Convergent-ch, entrenado desde inicialización aleatoria (no es un fine-tune) y pensado para integrarse dentro de una búsqueda Monte Carlo tree search (MCTS) con PUCT, al estilo de AlphaZero y Leela Chess Zero. Forma parte de la línea Arkon (Arkon 0.1 hasta Arkon-AoM 1.0 Maximum), pero introduce arquitectura, datos y búsqueda nuevos. Con 25.234.441 parámetros, es un modelo compacto que cabe en 101 MB en safetensors y que prioriza la eficiencia de inferencia sobre el tamaño.
 
-La red es un ResNet con squeeze-and-excitation de 20 bloques y 256 canales, con una cabeza de política basada en atención from-square x to-square sobre 4.096 movimientos más 72 subpromociones, y una cabeza de valor que estima la puntuación esperada para el lado que mueve. La búsqueda usa PUCT MCTS con evaluación por lotes en GPU (32 posiciones, CUDA graphs), alcanzando entre 1.800 y 2.200 visitas por segundo en una RTX 3060 Ti y unas 130 por segundo en CPU.
+Arkonium 0.9 es un motor de ajedrez neuronal desarrollado por Convergent que combina una red ResNet con atención squeeze-and-excitation y una búsqueda de árbol Monte Carlo (MCTS) con PUCT, al estilo de AlphaZero y Leela Chess Zero. No es un modelo de lenguaje: es un motor especializado en ajedrez que evalúa posiciones y propone jugadas, entrenado desde inicialización aleatoria (no es un fine-tune de otro modelo) sobre 55,5 millones de posiciones de la base de datos de evaluaciones de Lichess.
 
-Su relevancia actual es doble: por un lado, demuestra que un motor neuronal pequeño entrenado con supervisión sobre evaluaciones de Stockfish (no con self-play) puede alcanzar un nivel estimado de 2910 en la escala `UCI_Elo` de Stockfish 18 con solo 0,5 s por jugada; por otro, todo el pipeline (entrenamiento en una sola RTX 3060 Ti durante unas 6,5 horas y licencia Apache 2.0) lo convierte en una referencia práctica para quien quiera experimentar con motores de ajedrez neuronales sin grandes recursos.
+El modelo pertenece a la línea Arkon (de Arkon 0.1 a Arkon-AoM 1.0 Maximum) pero introduce arquitectura, datos y búsqueda nuevos. Con 25.234.441 parámetros y un peso de 101 MB en safetensors, es lo suficientemente ligero como para ejecutarse en una GPU de consumo (RTX 3060 Ti), alcanzando unas 1.800-2.200 visitas por segundo. Su relevancia radica en que, con un entrenamiento de apenas 6,5 horas en una sola GPU de consumo, logra una estimación de 2910 en la escala `UCI_Elo` de Stockfish, muy por encima de los motores anteriores de la misma línea (1574 y 1941).
 
-## Especificaciones técnicas
+La licencia Apache 2.0 y el formato de pesos abierto lo hacen adecuado para integración en herramientas de análisis, GUIs de ajedrez y pipelines de investigación sobre RL y MCTS.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet con squeeze-and-excitation, 20 bloques x 256 canales; búsqueda PUCT MCTS |
-| Parámetros totales | 25.234.441 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada tablero de ajedrez) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | ResNet con squeeze-and-excitation, 20 bloques x 256 canales; cabezas de política y valor; búsqueda PUCT MCTS |
+| Parametros totales | 25.234.441 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje; entrada = posición de ajedrez) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, presumiblemente fp32/bf16; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`arkonium-0.9.safetensors`, 101 MB) + `config.json` |
+| Cabecera de política | Atención from-square x to-square (4.096 jugadas) + 72 subpromociones |
+| Cabecera de valor | Puntuación esperada para el bando que mueve |
+| Librería | PyTorch |
+| Tamaño del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
-La red neuronal es un ResNet con módulos squeeze-and-excitation de 20 bloques y 256 canales. La cabeza de política emplea atención from-square x to-square que cubre 4.096 movimientos posibles más 72 subpromociones; la cabeza de valor devuelve la puntuación esperada para el lado que mueve. Sobre esta red se ejecuta una búsqueda PUCT MCTS con evaluación por lotes en GPU (32 posiciones simultáneas y CUDA graphs), lo que permite entre 1.800 y 2.200 visitas por segundo en una RTX 3060 Ti y alrededor de 130 por segundo en CPU.
 
-El entrenamiento se realizó sobre 55.559.925 posiciones extraídas de tres de los veinte ficheros (0, 6 y 13) de la base de datos de evaluaciones de Lichess (`Lichess/chess-position-evaluations`, CC0), evaluadas por usuarios con Stockfish, a menudo a profundidad 40 o más. Para cada posición se usa la evaluación más profunda con hasta cinco variantes principales: el objetivo de política son los primeros movimientos de esas variantes ponderados por su diferencia en centipeones (softmax con temperatura de 60 cp), y el objetivo de valor es la puntuación esperada de la mejor línea según la fórmula de probabilidad de victoria de Lichess (mate = 1). El modelo aprende por tanto de evaluaciones de Stockfish y no mediante self-play. El run consistió en una pasada sobre los datos (54.062 pasos de 1.024 posiciones) con AdamW, learning rate 2e-3 y schedule warm-up/stable/decay, en bf16 sobre una sola RTX 3060 Ti durante unas 6,5 horas. En 200.000 posiciones retenidas, la primera elección de la red coincide con el mejor movimiento de Stockfish en el 51,8 % de los casos y el error cuadrático medio de valor es 0,0387 en la escala [-1, 1].
+La red es un ResNet de 20 bloques con 256 canales y módulos de squeeze-and-excitation, con dos cabezas: una de política que modela la distribución sobre 4.096 movimientos (más 72 subpromociones) mediante atención from-square x to-square, y una de valor que predice la puntuación esperada del bando que mueve. La inferencia se integra en un MCTS con PUCT, con evaluación por lotes en GPU (32 posiciones, CUDA graphs), lo que permite alcanzar unas 1.800-2.200 visitas por segundo en una RTX 3060 Ti y unas 130 por segundo en CPU.
+
+El entrenamiento usó 55.559.925 posiciones extraídas de tres de los veinte ficheros (0, 6 y 13) de la base de datos `Lichess/chess-position-evaluations` (CC0), evaluadas por usuarios de Lichess con Stockfish, a menudo a profundidad 40 o más. Para cada posición se toma la evaluación más profunda con hasta cinco variantes principales: el objetivo de política son los primeros movimientos de esas variantes ponderados por su diferencia en centipeones (softmax con temperatura de 60 cp), y el objetivo de valor es la puntuación esperada de la mejor línea usando la fórmula de probabilidad de victoria de Lichess (mate = 1). Se realizó una sola pasada sobre los datos (54.062 pasos de 1.024 posiciones) con AdamW, learning rate 2e-3 y schedule warm-up/stable/decay, en bf16 sobre una RTX 3060 Ti durante unas 6,5 horas. En 200.000 posiciones retenidas, la primera elección de la red coincide con la mejor jugada de Stockfish en el 51,8 % de los casos, con un error cuadrático medio de valor de 0,0387 en la escala [-1, 1]. El modelo no aprendió por self-play: aprende de evaluaciones de Stockfish.
 
 ## Capacidades
-- Evaluación de posiciones de ajedrez: devuelve política sobre 4.096 movimientos más 72 subpromociones y valor esperado para el lado que mueve.
-- Búsqueda MCTS con PUCT integrada: el motor combina la red con búsqueda de árbol para seleccionar jugadas.
-- Interfaz UCI: puede usarse en GUIs de ajedrez como Cute Chess, Arena o BanksiaGUI.
-- Juego en terminal mediante `play.py`, tanto con blancas como con negras.
-- Evaluación por lotes en GPU con CUDA graphs para acelerar la búsqueda.
-- Resolución de puzzles tácticos de Lichess con y sin búsqueda (desde 55,5 % sin búsqueda hasta 90,4 % con 1.600 visitas por jugada).
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües: es un motor de ajedrez, no un modelo de lenguaje.
+
+- Evaluación de posiciones de ajedrez y predicción de la puntuación esperada del bando que mueve.
+- Generación de jugadas mediante política con atención from-square x to-square sobre 4.096 movimientos más 72 subpromociones.
+- Búsqueda MCTS con PUCT y evaluación por lotes en GPU (32 posiciones, CUDA graphs).
+- Integración como motor UCI en GUIs de ajedrez (Cute Chess, Arena, BanksiaGUI) mediante `python uci.py` o `Arkonium-0.9-UCI.cmd`.
+- Juego interactivo en terminal con `play.py` (blancas o negras, tiempo por jugada configurable).
+- Resolución de puzzles de Lichess (90,4 % con 1.600 visitas por jugada en el set de prueba).
+- No soporta tool calling, agentes, multilingüismo ni modalidades de texto, visión o audio: es un motor de ajedrez especializado.
 
 ## Casos de uso
-- Análisis de partidas y posiciones: el motor puede evaluar posiciones concretas y proponer jugadas con una estimación de valor, adecuado para revisar partidas propias o de terceros con una ventana de búsqueda configurable en visitas.
-- Entrenamiento de jugadores de club: con 0,5 s por jugada y un nivel estimado de 2910 en la escala `UCI_Elo`, sirve como sparring de alta exigencia en sesiones de práctica, ejecutándose en una GPU de consumo.
-- Integración en GUIs de ajedrez: gracias a la interfaz UCI, se puede cargar en Cute Chess, Arena o BanksiaGUI para torneos locales, análisis interactivo o comparación con otros motores.
-- Resolución automática de puzzles tácticos: con 1.600 visitas por jugada resuelve el 90,4 % del conjunto de 1.050 puzzles de Lichess empleado en la model card, útil para generar datasets etiquetados o validar posiciones tácticas.
-- Investigación en motores neuronales: al ser un modelo pequeño (25,2 M de parámetros), entrenado en una sola RTX 3060 Ti en 6,5 horas y con licencia Apache 2.0, es una base práctica para experimentar con arquitecturas, objetivos de entrenamiento o estrategias de búsqueda.
-- Benchmarking de hardware para ajedrez neuronal: sus cifras de visitas por segundo (1.800-2.200 en RTX 3060 Ti, ~130 en CPU) permiten comparar el rendimiento de distintas GPU o configuraciones de despliegue en una carga realista.
-- Generación de datos de entrenamiento: la política y el valor del modelo pueden usarse para etiquetar posiciones y construir datasets propios de ajedrez, dado que aprende de evaluaciones de Stockfish y produce distribuciones sobre movimientos.
+
+- Análisis de partidas en GUI de ajedrez: se integra como motor UCI en Cute Chess, Arena o BanksiaGUI con `python uci.py`, permitiendo analizar posiciones con la búsqueda MCTS y obtener evaluaciones y mejores jugadas.
+- Entrenamiento de jugadores: el modo `play.py` permite jugar contra el motor en terminal con tiempo por jugada configurable, útil para practicar y recibir respuestas de nivel de club fuerte.
+- Investigación en RL y MCTS: el código y los pesos abiertos permiten reproducir el pipeline de entrenamiento (55,5 M posiciones, 6,5 h en RTX 3060 Ti) y experimentar con variantes de búsqueda o arquitectura.
+- Resolución automática de puzzles: con 1.600 visitas por jugada resuelve el 90,4 % de un set de 1.050 puzzles de Lichess, adecuado para herramientas de entrenamiento táctico.
+- Benchmarking de motores: su estimación de 2910 en la escala `UCI_Elo` de Stockfish lo convierte en referencia para comparar motores ligeros en GPU de consumo.
+- Docencia y divulgación: al ser ligero (101 MB) y entrenarse en una sola GPU de consumo, sirve para explicar AlphaZero-style RL y MCTS en cursos y talleres.
+- Desarrollo de bots de ajedrez para plataformas online: el motor UCI puede conectarse a servidores de ajedrez para partidas automatizadas con tiempos cortos (0,1-0,5 s por jugada).
 
 ## Benchmarks y rendimiento
 
-Resultados contra Stockfish 18 con fuerza limitada (`UCI_LimitStrength`, Threads 1, Hash 16 MB, 0,5 s por jugada, aperturas emparejadas, máximo 200 plies tras la apertura, 96 partidas, 3 no terminadas excluidas):
+Contra Stockfish 18 con `UCI_LimitStrength` (Threads 1, Hash 16 MB, 0,5 s por jugada, aperturas pareadas, máximo 200 ply tras la apertura, 96 partidas, 3 no terminadas):
 
-| Ajuste Stockfish (`UCI_Elo`) | Victorias | Tablas | Derrotas | Sin terminar |
+| Ajuste Stockfish | Victorias | Tablas | Derrotas | Sin terminar |
 |---:|---:|---:|---:|---:|
 | 1800 | 12 | 0 | 0 | 0 |
 | 2000 | 12 | 0 | 0 | 0 |
@@ -58,7 +66,7 @@ Resultados contra Stockfish 18 con fuerza limitada (`UCI_LimitStrength`, Threads
 | 3000 | 3 | 2 | 6 | 1 |
 | 3190 (máximo) | 0 | 5 | 7 | 0 |
 
-Estimación: **2910 en la escala `UCI_Elo` de Stockfish (intervalo del 95 %: 2827-2990)**. Comparación con motores anteriores de la línea, mismo protocolo:
+Estimación: 2910 en la escala `UCI_Elo` de Stockfish (intervalo del 95 %: 2827-2990). Comparativa con motores anteriores de la línea, mismo protocolo:
 
 | Motor | Estimación |
 |---|---:|
@@ -66,11 +74,11 @@ Estimación: **2910 en la escala `UCI_Elo` de Stockfish (intervalo del 95 %: 282
 | Arkon-AoM 1.0 Maximum | 1941 |
 | Arkonium 0.9 | 2910 |
 
-Enfrentamiento directo contra Arkon-AoM 1.0 Maximum (20 partidas, 0,1 s por jugada, 10 aperturas emparejadas, misma RTX 3060 Ti, cinco partidas en paralelo): Arkonium 0.9 logró 16 victorias, 4 tablas y 0 derrotas (18:2); las 16 victorias terminaron en mate. Tiempo medio de pensamiento de 97 ms por jugada para Arkonium y 89 ms para Arkon-AoM; la jugada más larga de Arkonium bajo carga fue de 229 ms.
+Enfrentamiento directo contra Arkon-AoM 1.0 Maximum (20 partidas, 0,1 s por jugada, 10 aperturas pareadas, misma RTX 3060 Ti, cinco partidas en paralelo): Arkonium 0.9 ganó 16, empató 4 y perdió 0 (18:2). Las 16 victorias terminaron en mate; tiempo medio de pensamiento de 97 ms por jugada para Arkonium y 89 ms para Arkon-AoM; la jugada más larga de Arkonium duró 229 ms bajo carga.
 
-Puzzles de Lichess (1.050 puzzles, 150 por banda de 400 puntos, popularidad ≥ 80 y ≥ 500 partidas, semilla fija; se exige encontrar todos los movimientos de la solución, o un mate inmediato alternativo):
+Puzzles de Lichess (1.050 puzzles, 150 por banda de 400 puntos, popularidad ≥ 80 y ≥ 500 partidas):
 
-| Rating del puzzle | Solo red (sin búsqueda) | Búsqueda, 400 visitas/jugada | Búsqueda, 1.600 visitas/jugada |
+| Rating del puzzle | Solo red (sin búsqueda) | Búsqueda, 400 visitas | Búsqueda, 1.600 visitas |
 |---|---:|---:|---:|
 | 400-799 | 147/150 | 150/150 | 150/150 |
 | 800-1199 | 133/150 | 149/150 | 150/150 |
@@ -81,39 +89,41 @@ Puzzles de Lichess (1.050 puzzles, 150 por banda de 400 puntos, popularidad ≥ 
 | 2800+ | 5/150 | 48/150 | 90/150 |
 | **Total** | **583/1050 (55,5 %)** | **874/1050 (83,2 %)** | **949/1050 (90,4 %)** |
 
-Excluyendo las 11 posiciones iniciales que también aparecen en los datos de entrenamiento: 577/1039 (55,5 %) sin búsqueda, 866/1039 (83,3 %) con 400 visitas y 940/1039 (90,5 %) con 1.600 visitas.
+Excluyendo 11 posiciones iniciales presentes también en entrenamiento: 577/1039 (55,5 %) sin búsqueda, 866/1039 (83,3 %) con 400 visitas y 940/1039 (90,5 %) con 1.600 visitas.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el peso en safetensors ocupa 101 MB; con overhead de PyTorch y lotes de 32 posiciones la huella es reducida, aunque no se publica una cifra exacta de VRAM.
-- GPU recomendadas: RTX 3060 Ti (referencia usada por el autor, 1.800-2.200 visitas/s). Se recomienda encarecidamente una GPU CUDA; en CPU el motor es mucho más débil (~130 visitas/s).
-- Cabe en GPU de consumo: sí, la RTX 3060 Ti es la referencia del autor; cualquier GPU consumer con soporte CUDA y suficiente VRAM para el lote de evaluación debería funcionar.
-- Opciones de despliegue: el repositorio incluye `play.py` para jugar en terminal y soporte de interfaz UCI para GUIs de ajedrez (Cute Chess, Arena, BanksiaGUI). Requiere Python 3.10+ y las dependencias de `requirements.txt`, con PyTorch CUDA instalado previamente desde pytorch.org. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: 1.800-2.200 visitas/s en RTX 3060 Ti y ~130 visitas/s en CPU; en el duelo directo, 97 ms de media por jugada con 0,1 s por jugada y cinco partidas en paralelo, con un máximo de 229 ms bajo carga.
+
+- VRAM estimada para inferencia: el peso safetensors ocupa 101 MB; con evaluación por lotes de 32 posiciones y CUDA graphs, el consumo es modesto, aunque la model card no especifica una cifra exacta de VRAM.
+- GPU recomendadas: RTX 3060 Ti (usada en el entrenamiento y en los benchmarks, ~1.800-2.200 visitas/s); cualquier GPU CUDA moderna debería funcionar.
+- Cabe en GPU de consumo: sí, se entrenó y evaluó en una RTX 3060 Ti.
+- En CPU funciona pero es mucho más débil (~130 visitas/s).
+- Opciones de despliegue: script `uci.py` como motor UCI, `play.py` para terminal, y `Arkonium-0.9-UCI.cmd`; requiere Python 3.10+ y PyTorch con CUDA.
+- Latencia: ~97 ms de media por jugada en el duelo a 0,1 s por jugada; jugada más larga de 229 ms bajo carga paralela.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Búsqueda | Nivel estimado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Arkonium 0.9 | 25,2 M | PUCT MCTS, lotes GPU | 2910 (`UCI_Elo` Stockfish) | Apache 2.0 | Hugging Face |
-| Arkon 1.0 Maximum | no disponible | no disponible (CPU) | 1574 (`UCI_Elo` Stockfish) | no disponible | línea Arkon de Convergent |
-| Arkon-AoM 1.0 Maximum | no disponible | no disponible (CPU) | 1941 (`UCI_Elo` Stockfish) | no disponible | línea Arkon de Convergent |
-| Leela Chess Zero | no disponible | MCTS | no disponible en la información | no disponible | proyecto abierto |
-| Stockfish 18 (referencia) | no disponible | alpha-beta | escala `UCI_Elo` hasta 3190 | no disponible | motor de referencia |
-
-Las cifras de Arkon 1.0 Maximum y Arkon-AoM 1.0 Maximum se midieron con el mismo protocolo que Arkonium 0.9, pero con los motores Arkon en CPU, mientras que Arkonium buscó en una RTX 3060 Ti; la comparación no es estrictamente equivalente en hardware. No se dispone de datos de benchmarks de Leela Chess Zero ni de Stockfish 18 en la información proporcionada.
+| Modelo | Parámetros | Búsqueda | Estimación UCI_Elo | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Arkonium 0.9 | 25,2 M | MCTS PUCT, GPU | 2910 | Apache 2.0 | Hugging Face |
+| Arkon-AoM 1.0 Maximum | No disponible | No disponible | 1941 | No disponible | Línea Arkon |
+| Arkon 1.0 Maximum | No disponible | No disponible | 1574 | No disponible | Línea Arkon |
+| Leela Chess Zero | No disponible | MCTS (estilo AlphaZero) | No disponible en la información | No disponible | Proyecto abierto |
 
 ## Limitaciones y advertencias
-- Las estimaciones de nivel no son ratings FIDE ni de Lichess: son estimaciones en la escala `UCI_Elo` de Stockfish, calibrada por Stockfish contra listas de motores a controles de tiempo más largos; aquí ambas partes jugaron a 0,5 s por jugada.
-- Muestras pequeñas: 12 partidas por ajuste de `UCI_Elo` y 20 partidas en el duelo directo; el intervalo del 95 % (2827-2990) refleja esa incertidumbre.
-- El motor depende fuertemente de la GPU: en CPU es mucho más débil (~130 visitas/s frente a 1.800-2.200 en RTX 3060 Ti), por lo que el nivel estimado no es representativo de un despliegue sin CUDA.
-- Aprende de evaluaciones de Stockfish, no de self-play: hereda los sesgos y errores de esas evaluaciones y de la cobertura de la base de datos de Lichess (solo tres de los veinte ficheros).
-- Fuga de datos en la evaluación de puzzles: 11 de las 1.050 posiciones iniciales aparecen en los datos de entrenamiento; los resultados sin ellas se publican, pero conviene tenerlo en cuenta al interpretar las cifras.
-- No es un modelo de lenguaje: no soporta tool calling, agentes, visión, audio ni capacidades multilingües; cualquier uso fuera del ajedrez no está contemplado.
-- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el aviso de licencia y atribución correspondiente.
-- No se documentan tipos de cuantización ni requisitos exactos de VRAM; para producción conviene medir la huella real con el lote de evaluación configurado.
+
+- Las estimaciones de `UCI_Elo` no son ratings FIDE ni de Lichess: Stockfish calibra `UCI_Elo` contra listas de motores a controles de tiempo más largos, mientras que aquí ambos bandos juegan a 0,5 s por jugada.
+- La muestra de 12 partidas por ajuste de Stockfish es pequeña; el intervalo del 95 % (2827-2990) refleja esa incertidumbre.
+- Las comparaciones con Arkon 1.0 se hicieron con los motores Arkon en CPU y Arkonium en GPU, lo que introduce una diferencia de hardware.
+- Aprende de evaluaciones de Stockfish, no por self-play: puede heredar sesgos o limitaciones de las evaluaciones de Lichess/Stockfish.
+- En CPU el motor es mucho más débil; se recomienda encarecidamente una GPU CUDA.
+- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni multilingüismo.
+- La model card no documenta sesgos específicos ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
+- El repositorio tiene solo 49 descargas y 0 likes, por lo que la validación por parte de la comunidad es aún escasa.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Arkonium-0.9
-- Dataset de entrenamiento: https://huggingface.co/datasets/Lichess/chess-position-evaluations
-- Resultados del duelo directo: `results/duel-arkon-aom.json` (incluido en el repositorio del modelo)
-- PyTorch con CUDA: https://pytorch.org
+
+- Hugging Face: https://huggingface.co/Convergent-ch/Arkonium-0.9
+- Dataset: https://huggingface.co/datasets/Lichess/chess-position-evaluations
+- Pesos: `arkonium-0.9.safetensors` (101 MB) + `config.json` en el repositorio
+- Resultados del duelo: `results/duel-arkon-aom.json` en el repositorio
+- Scripts de uso: `play.py`, `uci.py`, `Arkonium-0.9-UCI.cmd`, `requirements.txt`

@@ -2,95 +2,116 @@
 
 ## Resumen
 
-qwenredux es un checkpoint de lenguaje publicado por el usuario reaperdoesntknow en Hugging Face bajo el identificador `reaperdoesntknow/qwenredux`. No se trata de un Qwen3 estándar: su configuración declara una arquitectura propia denominada `Qwen3Redux` (tipo `qwen3_redux`) que toma `Qwen/Qwen3-0.6B` como backbone y le añade capas simbólicas, un módulo de memoria y un mecanismo de razonamiento iterativo configurable. El repositorio contiene pesos, configuración, tokenizer y plantilla de chat, pero no incluye la implementación personalizada necesaria para cargarlo.
+qwenredux es un checkpoint de lenguaje publicado por el usuario reaperdoesntknow en Hugging Face bajo el identificador `reaperdoesntknow/qwenredux`. Se trata de un modelo de arquitectura personalizada denominada `Qwen3Redux`, construida sobre el backbone `Qwen/Qwen3-0.6B` (revision `c1899de289a04d12100db370d81485cdf75e47ca`) al que se anaden capas simbolicas, memoria y un mecanismo de razonamiento iterativo configurado con 3 pasos. No es un checkpoint estandar de Qwen3 y el propio autor advierte explicitamente que no debe tratarse como sustituto directo de uno.
 
-El modelo tiene 601.188.367 parámetros según los datos de safetensors y ocupa 2,4 GB en el repositorio. La configuración declara 28 capas transformer, tamaño oculto de 1024, 16 cabezas de atención (8 de clave/valor), 2 capas simbólicas de dimensión 256 y 4 cabezas, memoria de 256, profundidad de pensamiento 3 y 3 pasos de razonamiento. La ventana de contexto configurada es de 40.960 posiciones y el vocabulario de 151.936 tokens.
+El modelo cuenta con 601.188.367 parametros segun los pesos en safetensors, 28 capas transformer, hidden size de 1024, 16 cabezas de atencion y 8 cabezas key/value. Incorpora 2 capas simbolicas de dimension 256 y 4 cabezas, un buffer de memoria de tamano 256, profundidad de pensamiento 3, 8 muestras de discrepancia y 6 intenciones configuradas. La ventana maxima de posiciones es de 40960 tokens y el vocabulario de 151936 entradas.
 
-Su relevancia es fundamentalmente investigadora: explora una variante arquitectónica sobre un backbone pequeño con módulos simbólicos y de memoria, pero el autor no documenta receta de entrenamiento, evaluación reproducible ni licencia. La model card advierte explícitamente de que no debe tratarse como sustituto directo de Qwen3-0.6B y de que los nombres de arquitectura describen la implementación, no capacidades demostradas.
+Su relevancia actual es fundamentalmente como artefacto de investigacion: explora una variante arquitectonica sobre Qwen3 con modulos simbolicos y razonamiento iterativo. El repositorio no incluye la implementacion personalizada `Qwen3Redux`, no declara licencia, no documenta el entrenamiento ni publica evaluaciones, lo que limita seriamente su uso en produccion tal como se distribuye.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3Redux (transformer con backbone Qwen3-0.6B, capas simbólicas, memoria e iteración de razonamiento) |
+| Arquitectura | Qwen3Redux (transformer con capas simbolicas y razonamiento iterativo) |
 | Parametros totales | 601.188.367 |
-| Parametros activos | no disponible (no es MoE según la configuración publicada) |
-| Longitud de contexto | 40.960 posiciones (maximum position embeddings configurado) |
-| Tipos de cuantizacion | no disponible (el repositorio publica pesos en float32 según configuración; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 40960 posiciones maximas configuradas |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (sin licencia declarada en el repositorio) |
-| Formato de pesos | safetensors (librería transformers) |
-
-Otros parámetros de configuración publicados: 28 capas transformer, hidden size 1024, intermediate size 3072, 16 cabezas de atención, 8 cabezas clave/valor, 2 capas simbólicas de dimensión 256 con 4 cabezas, memory size 256, thought depth 3, reasoning steps 3, discrepancy samples 8, intent count 6, vocabulario 151.936, dtype configurado float32, versión de Transformers registrada 4.57.6, use cache true.
+| Licencia | no disponible (no declarada en el repositorio) |
+| Formato de pesos | safetensors |
+| Backbone | Qwen/Qwen3-0.6B (revision c1899de289a04d12100db370d81485cdf75e47ca) |
+| Capas transformer | 28 |
+| Hidden size | 1024 |
+| Intermediate size | 3072 |
+| Cabezas de atencion | 16 |
+| Cabezas key/value | 8 |
+| Capas simbolicas | 2 |
+| Dimension simbolica | 256 |
+| Cabezas simbolicas | 4 |
+| Tamano de memoria | 256 |
+| Profundidad de pensamiento | 3 |
+| Pasos de razonamiento | 3 |
+| Muestras de discrepancia | 8 |
+| Numero de intenciones | 6 |
+| Tamano de vocabulario | 151936 |
+| dtype configurado | float32 |
+| Version de transformers registrada | 4.57.6 |
+| Tamano del repositorio | 2.4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer derivado de Qwen3-0.6B (28 capas, hidden 1024, 16 cabezas de atención con 8 cabezas KV, intermediate 3072) al que se añaden componentes propios: dos capas simbólicas de dimensión 256 con 4 cabezas, un módulo de memoria de tamaño 256, un mecanismo de razonamiento iterativo con profundidad de pensamiento 3 y 3 pasos de razonamiento, además de parámetros de configuración como 8 muestras de discrepancia y 6 intenciones. El backbone declarado corresponde a la revisión `c1899de289a04d12100db370d81485cdf75e47ca` de Qwen3-0.6B.
+La arquitectura `Qwen3Redux` parte del backbone Qwen3-0.6B y anade componentes propios: dos capas simbolicas con dimension 256 y 4 cabezas, un modulo de memoria de tamano 256, un mecanismo de razonamiento iterativo con profundidad de pensamiento 3 y 3 pasos de razonamiento, y un componente de muestreo de discrepancia con 8 muestras. El `config.json` registra tambien 6 intenciones, lo que sugiere algun tipo de modulo de clasificacion o enrutamiento por intencion. El tipo de modelo declarado es `qwen3_redux` y el dtype configurado es float32.
 
-No se documenta la receta de entrenamiento: la model card indica que no se especifican datasets ni sus licencias, preprocesado, duración o número de tokens, optimizador, hardware ni criterios de selección de checkpoints. Tampoco se detalla si hubo RLHF, DPO u otra fase de alineamiento. La innovación técnica declarada es la combinación de capas simbólicas y memoria con iteración de razonamiento sobre un backbone pequeño, pero no se aportan resultados que demuestren su eficacia.
-
-Un aspecto crítico es la ausencia de la implementación personalizada en el repositorio: el listado de archivos no incluye las clases `Qwen3Redux` y `config.json` no tiene entrada `auto_map`, por lo que `AutoModelForCausalLM.from_pretrained(...)` no es una receta soportada y cambiar `model_type` a `qwen3` no reproduce la arquitectura.
+No se documenta la receta de entrenamiento: el repositorio no especifica datasets ni sus licencias, preprocesado, duracion o numero de tokens, ajustes de optimizador, hardware ni criterios de seleccion de checkpoints. Tampoco consta si hubo RLHF, DPO u otra fase de alineamiento. El autor indica que el repositorio es distinto de `Qwen3_Redux-0.6B` y que compartir el identificador del backbone no implica pesos, historial de entrenamiento ni capacidades identicas. La implementacion personalizada de `Qwen3Redux` no esta incluida en los archivos inspeccionados y `config.json` carece de entrada `auto_map`, por lo que es necesario obtener las clases de modelo y configuracion correspondientes para cargarlo.
 
 ## Capacidades
 
-- Generación de texto autoregresiva sobre el backbone Qwen3-0.6B, condicionada a la disponibilidad de la implementación personalizada.
-- Razonamiento iterativo configurado con 3 pasos y profundidad de pensamiento 3 (parámetros de configuración, sin evaluación publicada).
-- Módulo de memoria de tamaño 256 y capas simbólicas de dimensión 256 (componentes arquitectónicos declarados, sin resultados que cuantifiquen su efecto).
-- Tokenizer y plantilla de chat incluidas en el repositorio, lo que permite formatear conversaciones una vez cargado el modelo.
-- Soporte de tool calling / function calling: no disponible en la documentación.
-- Soporte de agentes y razonamiento multi-paso: no documentado más allá de los pasos de razonamiento configurados.
-- Capacidades multilingües: no disponibles (idiomas no declarados).
-- Capacidades especiales (visión, audio, thinking mode explícito): no disponibles.
+- Generacion de texto autoregresiva sobre el backbone Qwen3-0.6B, condicionada por la implementacion personalizada.
+- Razonamiento iterativo configurado con 3 pasos y profundidad de pensamiento 3 (segun `config.json`, no evaluado ni demostrado).
+- Modulo de memoria de 256 unidades que, en teoria, permite conservar informacion entre pasos del razonamiento.
+- Capas simbolicas que anaden representaciones discretas o simbolicas sobre el transformer base.
+- Modulo de intenciones con 6 categorias configuradas.
+- Muestreo de discrepancia con 8 muestras, presumiblemente para estimar consistencia entre trayectorias de razonamiento.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el campo de pasos de razonamiento es configuracion, no capacidad verificada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, thinking mode verificado): no disponibles.
 
 ## Casos de uso
 
-- Investigación de arquitecturas híbridas: el modelo sirve como artefacto para estudiar la integración de capas simbólicas, memoria e iteración de razonamiento sobre un backbone transformer pequeño, siempre que se obtenga la implementación `Qwen3Redux` correspondiente.
-- Reproducción de experimentos académicos: una vez resuelta la carga, permite comparar el comportamiento del backbone Qwen3-0.6B con y sin los módulos adicionales en tareas controladas de laboratorio.
-- Estudio de mecanismos de memoria: el módulo de memoria de 256 unidades y los 8 muestras de discrepancia configurados pueden analizarse para entender cómo afectan a la coherencia en conversaciones multi-turno, aunque no hay evaluación publicada.
-- Prototipado de razonamiento iterativo: los 3 pasos de razonamiento y la profundidad de pensamiento 3 permiten experimentar con cadenas de razonamiento en entornos de investigación, sin garantías de calidad.
-- Análisis de eficiencia en modelos pequeños: con 601 millones de parámetros y pesos en float32 (unos 2,4 GB), es manejable en hardware modesto para estudiar el coste de los módulos adicionales frente al backbone original.
-- Evaluación de seguridad y sesgos en checkpoints comunitarios: útil como caso de estudio para pipelines de auditoría de modelos sin licencia ni evaluación declarada, antes de cualquier uso en producción.
+- Investigacion de arquitecturas alternativas sobre Qwen3: el checkpoint sirve para estudiar como se comportan capas simbolicas y modulos de memoria anadidos a un transformer pequeno, comparando activaciones y representaciones frente al Qwen3-0.6B original.
+- Experimentacion con razonamiento iterativo: permite reproducir el bucle de 3 pasos de razonamiento y medir si la profundidad de pensamiento configurada aporta mejoras en tareas de logica simples, siempre que se disponga de la implementacion `Qwen3Redux`.
+- Estudio de modulos de intencion: las 6 intenciones configuradas pueden analizarse para entender como el modelo enruta o clasifica peticiones, util en investigacion sobre control de comportamiento.
+- Prototipado de sistemas con memoria interna: el buffer de memoria de 256 unidades puede evaluarse en tareas de dialogo corto donde se quiera evitar depender solo de la ventana de atencion.
+- Analisis de robustez mediante muestreo de discrepancia: las 8 muestras configuradas permiten estudiar la varianza de las salidas del modelo ante la misma entrada, util en investigacion sobre calibracion y consistencia.
+- Docencia y formacion: como ejemplo didactico de como se estructura un checkpoint con modulos adicionales sobre un backbone conocido, incluyendo configuracion, tokenizer y plantilla de chat.
+- Base para fine-tuning experimental: una vez obtenida la implementacion, puede servir como punto de partida para ajustes supervisados en dominios acotados, asumiendo que no hay garantias de calidad base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma explícitamente que no se aportan puntuaciones de benchmark, mejoras comparativas ni afirmaciones de preparación para producción.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no se afirman puntuaciones de benchmark, mejoras comparativas ni claims de preparacion para produccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 2,4 GB solo para pesos, más overhead de activaciones, caché KV y el estado de los módulos simbólicos y de memoria; en la práctica se recomienda al menos 6-8 GB para margen.
-- Al no publicarse cuantizaciones (GGUF, AWQ, GPTQ), no se puede estimar VRAM en formatos reducidos.
-- GPU recomendadas: cualquier GPU con 8 GB o más podría alojar el modelo en float32; para pruebas con lotes mayores o contexto largo (hasta 40.960 posiciones configuradas) se recomiendan GPUs de 16-24 GB como RTX 4090, A10 o L4.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090, siempre que se resuelva la carga de la implementación personalizada.
-- Opciones de despliegue: transformers con las clases `Qwen3Redux` personalizadas; vLLM, llama.cpp, Ollama y TGI no están documentados para esta arquitectura y no se garantiza su compatibilidad.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en float32: aproximadamente 2,4 GB solo para pesos (601 M de parametros x 4 bytes), mas overhead de activaciones, cache KV y modulos simbolicos; en la practica se recomienda reservar 4-6 GB.
+- VRAM estimada en bf16/fp16: alrededor de 1,2 GB para pesos; 2-4 GB con overhead.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,6-1 GB para pesos.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 0,3-0,6 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) deberia ser suficiente para inferencia en precision reducida; A100 o H100 no son necesarias por tamano, aunque pueden usarse para experimentacion.
+- Cabe en GPU consumer: si, en la mayoria de GPUs con 6 GB o mas, asumiendo que la implementacion personalizada sea eficiente en memoria.
+- Opciones de despliegue: no hay receta soportada con `AutoModelForCausalLM`; se requiere la implementacion `Qwen3Redux`. vLLM, llama.cpp, Ollama y TGI no soportan esta arquitectura personalizada sin portarla. El tag `endpoints_compatible` del repositorio no garantiza compatibilidad con text-generation-inference.
+- Latencia y throughput estimados: no disponibles. Con 601 M de parametros y 3 pasos de razonamiento, la latencia efectiva podria ser varias veces la de un 0.6B estandar, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qwenredux (Qwen3Redux) | 601 M | 40.960 configurado | no disponible | Pesos en HF, sin implementación incluida |
-| Qwen3-0.6B (backbone declarado) | ~600 M | 32.768 (según Qwen3) | Apache 2.0 (según Qwen3) | Pesos, implementación y documentación completas |
-| Qwen2.5-0.5B | ~500 M | 32.768 | Apache 2.0 | Pesos, implementación y documentación completas |
-| SmolLM2-360M | ~360 M | 8.192 | Apache 2.0 | Pesos, implementación y documentación completas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| reaperdoesntknow/qwenredux | 601 M | 40960 | no disponible | Pesos en HF, sin implementacion | Arquitectura personalizada Qwen3Redux |
+| Qwen/Qwen3-0.6B | 0,6 B | 32768 (tipico en Qwen3) | Apache 2.0 (Qwen3) | Pesos, implementacion estandar en transformers | Modelo base oficial, soportado por vLLM, llama.cpp y Ollama |
+| Qwen3_Redux-0.6B | no disponible | no disponible | no disponible | Repositorio separado | Variante Redux previa citada por el autor; no se dispone de datos verificados |
+| Llama 3.2 1B | 1,2 B | 131072 | Llama 3.2 Community License | Pesos, amplio soporte de tooling | Alternativa consumer con soporte maduro |
 
-La comparación se limita a parámetros y contexto porque no hay benchmarks publicados de qwenredux. Frente a los modelos de referencia, qwenredux carece de licencia, evaluación e implementación publicada, lo que lo sitúa como artefacto de investigación y no como alternativa de producción.
+La comparacion con Qwen3-0.6B es la mas directa por compartir backbone, pero las diferencias arquitectonicas impiden asumir rendimiento equivalente. Frente a Llama 3.2 1B, qwenredux ofrece menos parametros pero carece de soporte de tooling y de licencia clara.
 
 ## Limitaciones y advertencias
 
-- Sin licencia declarada: no se puede asumir uso comercial ni redistribución; hay que confirmar los términos con el propietario del repositorio.
-- Implementación ausente: el repositorio no incluye las clases `Qwen3Redux` ni `auto_map`, por lo que la carga estándar con transformers no funciona y se requiere código externo.
-- Sin receta de entrenamiento ni evaluación reproducible: no hay datos de tokens, datasets, optimizador, hardware ni benchmarks.
-- Riesgo de alucinación y sesgos: inherente a cualquier modelo de lenguaje; la model card recomienda evaluar precisión, sesgo, memorización y seguridad antes de usar las salidas.
-- Contexto configurado de 40.960 posiciones sin evidencia de calidad en contexto largo: la configuración no equivale a rendimiento probado.
-- Idiomas no declarados: no se puede garantizar cobertura multilingüe.
-- No es sustituto directo de Qwen3-0.6B: compartir el identificador del backbone no implica pesos, historial de entrenamiento ni capacidades idénticas.
-- Sin cuantizaciones publicadas: no hay GGUF ni formatos reducidos para despliegue en hardware limitado.
-- Fecha de creación registrada en 2026-10-08 y actualización en 2026-12-04, con 423 descargas y 0 likes: tracción muy limitada y sin validación de la comunidad.
+- No se declara licencia en el repositorio; es imprescindible confirmar los terminos con el propietario antes de redistribuir o desplegar, especialmente en uso comercial.
+- La implementacion personalizada `Qwen3Redux` no esta incluida en el repositorio y `config.json` no tiene `auto_map`; sin esas clases no es posible cargar el modelo con `AutoModelForCausalLM`. Cambiar `model_type` a `qwen3` no reproduce la arquitectura.
+- No hay receta de entrenamiento documentada: se desconocen datasets, licencias de datos, numero de tokens, optimizador y hardware.
+- No se publican benchmarks ni evaluaciones reproducibles; cualquier claim de capacidad de razonamiento es una descripcion de configuracion, no un resultado medido.
+- El autor advierte que el modelo puede producir salidas incorrectas, sesgadas o inseguras y que no debe usarse sin verificacion independiente en decisiones consecuentes.
+- Los idiomas soportados no estan declarados; no se puede asumir cobertura multilingue aunque el backbone Qwen3 la tenga.
+- La ventana de 40960 posiciones es un limite configurado, no una garantia de calidad en contexto largo; no se ha probado segun la documentacion.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; con 601 M de parametros y sin alineamiento documentado, el riesgo es alto en tareas de conocimiento factual.
+- El tag `endpoints_compatible` no implica que el modelo funcione en endpoints estandar; la arquitectura personalizada requiere soporte especifico.
+- El modelo tiene 0 likes y 465 descargas en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
+- No se debe tratar como sustituto directo de Qwen3-0.6B, tal como advierte el propio autor.
 
 ## Enlaces
 
-- [Repositorio en Hugging Face](https://huggingface.co/reaperdoesntknow/qwenredux)
-- [Archivos del repositorio](https://huggingface.co/reaperdoesntknow/qwenredux/tree/main)
-- [Configuración publicada](https://huggingface.co/reaperdoesntknow/qwenredux/blob/main/config.json)
-- [Backbone Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- Repositorio en Hugging Face: https://huggingface.co/reaperdoesntknow/qwenredux
+- Archivos del repositorio: https://huggingface.co/reaperdoesntknow/qwenredux/tree/main
+- Configuracion publicada: https://huggingface.co/reaperdoesntknow/qwenredux/blob/main/config.json
+- Backbone Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Revision del backbone: https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca

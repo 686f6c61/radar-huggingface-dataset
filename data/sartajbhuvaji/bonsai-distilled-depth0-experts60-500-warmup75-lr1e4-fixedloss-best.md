@@ -2,102 +2,97 @@
 
 ## Resumen
 
-El modelo `sartajbhuvaji/bonsai-distilled-depth0-experts60-500-warmup75-lr1e4-fixedloss-best`, abreviado habitualmente como "bonsai", es un modelo de generacion de texto publicado en Hugging Face por el usuario sartajbhuvaji. Se trata de una variante derivada de la familia Qwen3 MoE, segun indica la etiqueta de arquitectura `qwen3_moe` del repositorio, con 16.936.679.424 parametros totales (aproximadamente 16,9 mil millones) y un repositorio de 33,9 GB, coherente con pesos almacenados en precision bf16/fp16.
+bonsai-distilled-depth0-experts60 es un checkpoint experimental publicado por Sartaj Bhuvaji dentro del proyecto bonsai, cuyo objetivo es aplicar la receta de poda estructurada y destilacion de conocimiento Minitron a un modelo de mezcla de expertos (MoE). El modelo parte de Qwen/Qwen3-30B-A3B-Base y elimina 60 de los 128 expertos enrutados por capa, manteniendo las 48 capas de profundidad intactas, lo que reduce el total de parametros de aproximadamente 30,5 mil millones a 16,94 mil millones (55,5% del original).
 
-El nombre del checkpoint sugiere un proceso de destilacion o poda sobre una base Qwen3 MoE, con varias decisiones de entrenamiento codificadas en el identificador: `depth0`, `experts60` (posiblemente 60 expertos en la capa MoE), `500-warmup` (500 pasos de calentamiento), `lr1e4` (learning rate 1e-4) y `fixedloss`. No obstante, el autor no documenta ninguno de estos extremos en la model card, que se limita a la plantilla autogenerada de Hugging Face con campos sin rellenar.
+La motivacion es doble: por un lado, validar si las tecnicas de poda de Minitron, disenadas para transformers densos, funcionan sobre arquitecturas MoE, un eje que los papers originales no cubren; por otro lado, especializar el modelo resultante en autocompletado de codigo TypeScript mediante destilacion contra el profesor sin podar. El resultado es un modelo de generacion de texto con licencia Apache 2.0 que conserva el 79,8% de la precision del modelo base en HumanEval-TS con poco mas de la mitad de los parametros.
 
-La relevancia de esta ficha es limitada pero real: se trata de un experimento de destilacion sobre una arquitectura MoE de tamano medio, un area activa porque permite obtener modelos con coste de inferencia bajo (pocos parametros activos por token) y calidad cercana a modelos densos mas grandes. El modelo tiene cero descargas y cero "likes" en el momento de redactar esta ficha, y su licencia y composicion de datos no estan declaradas, por lo que debe tratarse como un artefacto experimental sin garantias para produccion.
+El checkpoint es relevante como evidencia empirica de que la poda de expertos es una via viable para comprimir MoE, aunque el propio autor advierte que existe un checkpoint casi identico (depth0/experts64) con tamano y precision practicamente iguales, y recomienda usar ese en su lugar salvo razon especifica. No se trata de un modelo pensado para produccion general, sino de un artefacto de investigacion reproducible dentro de un barrido sistematico de configuraciones de poda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en Qwen3 (`qwen3_moe`) |
-| Parametros totales | 16.936.679.424 (16,9 mil millones) |
-| Parametros activos | no disponible (la etiqueta `experts60` sugiere 60 expertos, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors; no hay GGUF ni GPTQ/AWQ en el repositorio) |
+| Arquitectura | Transformer MoE (qwen3_moe), 48 capas |
+| Parametros totales | 16.936.679.424 (~16,94B) |
+| Parametros activos | no disponible (heredado de Qwen3-30B-A3B; el autor no publica el recuento activo tras la poda) |
+| Longitud de contexto | no disponible (no especificada en la model card) |
+| Tipos de cuantizacion | no disponible (solo safetensors en el repo; sin GGUF publicado) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (precision aparente bf16/fp16, deducida del tamano de 33,9 GB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta `qwen3_moe` indica que el modelo emplea la arquitectura de mezcla de expertos de la familia Qwen3: bloques transformer con atencion por grupos (GQA) donde la capa feed-forward se sustituye por un conjunto de expertos y un router que activa solo un subconjunto por token. El nombre del checkpoint, `experts60`, apunta a una configuracion de 60 expertos, lo que encajaria con una reduccion respecto a los 128 expertos de la variante Qwen3-30B-A3B y explicaria la diferencia de parametros totales (16,9 frente a 30,5 mil millones). Esta interpretacion es una hipotesis razonable basada en la nomenclatura, no un dato confirmado por el autor.
+El modelo es una poda estructurada de Qwen3-30B-A3B-Base, un transformer MoE con 48 capas y 128 expertos enrutados por capa. La poda aplicada es de tipo "depth 0, experts 60": no se elimina ninguna capa (se mantienen las 48) y se retiran 60 de los 128 expertos enrutados por capa, conservando 68. Esto deja el recuento total en aproximadamente 16,94 mil millones de parametros, el 55,5% del baseline de unos 30,5 mil millones. La receta sigue el procedimiento Minitron de Muralidharan et al. (2024) y Sreenivas et al. (2024), adaptado a un eje de poda (expertos en MoE) que ninguno de los dos papers originales cubre.
 
-No hay informacion publicada sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron fases de ajuste por instrucciones (SFT), aprendizaje por preferencias (RLHF/DPO) o destilacion desde un profesor de mayor tamano. El identificador sugiere un entrenamiento con 500 pasos de warmup y una tasa de aprendizaje de 1e-4, junto con algun tipo de correccion de la funcion de perdida (`fixedloss`), pero no se detallan ni el optimizador, ni el regimen de precision (bf16/fp16), ni el hardware utilizado. La model card no incluye seccion de innovaciones tecnicas, decodificacion especulativa ni variantes de atencion.
+El entrenamiento de recuperacion consistio en un schedule corto de 500 pasos con perdida fija, 75 pasos de warmup y un learning rate pico de 1e-4, destilando contra el profesor sin corregir (uncorrected teacher). El checkpoint publicado es el de mejor validacion, en el paso 49; el autor senala que el checkpoint final sobreajusta (val loss 0.204) y por eso no se usa. No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset de destilacion ni si hubo fases de RLHF o DPO; dado que el modelo base es la variante Base de Qwen3, no se heredan ajustes de alineamiento conversacional.
 
 ## Capacidades
 
-- No hay ninguna capacidad documentada explicitamente por el autor en la model card.
-- Por las etiquetas del repositorio (`text-generation`, `conversational`), se infiere una orientacion a generacion de texto y dialogo multiturno, aunque no se confirma si el modelo ha recibido ajuste por instrucciones.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes, razonamiento multi-paso ni modos de "pensamiento" (thinking mode).
-- No se documenta cobertura multilingue ni nivel de competencia en castellano.
-- No se documentan capacidades de vision, audio ni multimodalidad.
-- La arquitectura MoE implica que la capacidad efectiva por token depende de los expertos activados, valor que no se ha publicado.
+- Generacion de texto autoregresiva y autocompletado de codigo, con especializacion declarada en TypeScript.
+- Razonamiento de codigo y completado de funciones en el benchmark HumanEval-TS (suite MultiPL-E de 159 problemas).
+- Capacidad conversacional basica heredada de la arquitectura Qwen3 (tag "conversational" en el repo), aunque el modelo base es la variante Base, sin ajuste instructivo especifico.
+- Soporte de tool calling / function calling: no disponible (no documentado en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: no disponibles (no documentadas; el foco declarado es TypeScript).
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Ajuste por destilacion de conocimiento desde un profesor de mayor capacidad, lo que transfiere parte de la distribucion del modelo original.
 
 ## Casos de uso
 
-Dado que el autor no documenta uso previsto, los siguientes casos son escenarios de evaluacion razonables, no recomendaciones confirmadas:
-
-- Evaluacion de tecnicas de destilacion en MoE: el modelo sirve como punto de comparacion frente a su base Qwen3 MoE original para medir la perdida de calidad asociada a la reduccion de expertos o a la destilacion.
-- Investigacion academica sobre enrutado de expertos: permite analizar como se distribuye la carga entre los 60 expertos (segun la nomenclatura) en distintos dominios de texto.
-- Generacion de texto en entornos de investigacion: con 16,9 mil millones de parametros totales y pocos parametros activos por token, es adecuado para experimentar con decodificacion en GPUs de gama alta con cuantizacion de 8 o 4 bits.
-- Base para ajuste fino supervisado: al no estar documentado su ajuste por instrucciones, es un candidato razonable para SFT especifico de dominio antes de usarlo en produccion.
-- Pruebas de inferencia en servidores con vLLM: su naturaleza MoE es compatible con los kernels de vLLM, lo que permite medir throughput y latencia reales en un despliegue tipo.
-- Analisis de sesgos y toxicidad: util como sujeto de estudio en trabajos que auditan modelos entrenados con recetas de destilacion no documentadas.
-- Integracion experimental en pipelines de generacion asistida: solo tras validar su calidad, su licencia y su comportamiento en idioma castellano, ninguno de los cuales esta garantizado hoy.
+- Autocompletado de codigo TypeScript en editores: el modelo esta entrenado especificamente para completar codigo TypeScript y puede integrarse como backend de un plugin tipo LSP o extension de IDE, aprovechando su especializacion y su menor huella de parametros frente al Qwen3-30B-A3B original.
+- Investigacion sobre poda de MoE: sirve como punto de comparacion reproducible para estudiar como afecta la eliminacion de expertos a la calidad en tareas de codigo, dado que el autor publica el barrido completo en la coleccion bonsai.
+- Experimentos de destilacion de conocimiento: util para validar recetas de distillation contra profesores sin podar en arquitecturas MoE, con resultados medibles en HumanEval-TS.
+- Generacion de tests unitarios en TypeScript: el modelo puede producir casos de prueba a partir de firmas de funciones, un uso habitual en pipelines de CI que requieren cobertura adicional.
+- Prototipado rapido de asistentes de codigo en entornos con presupuesto de GPU limitado: al tener un 44,5% menos parametros que el baseline, reduce los requisitos de VRAM y permite desplegarlo en hardware mas modesto para pruebas internas.
+- Benchmarking de tecnicas de compresion: util como baseline comprimido en estudios que comparen poda de expertos frente a poda de profundidad u otras estrategias, ya que el autor ofrece checkpoints con distintas configuraciones (por ejemplo, depth0/experts64).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor en HumanEval-TS (TypeScript MultiPL-E), suite completa de 159 problemas, temperatura 0.2 y top-p 0.95:
 
-La model card no incluye tabla de evaluacion, no se referencian datasets de test (MMLU, HumanEval, GSM8K u otros) y el repositorio no adjunta informes de evaluacion.
+| Modelo | pass@1 | Problemas resueltos |
+|---|---|---|
+| Qwen3-30B-A3B-Base (sin podar) | 0.717 | 114/159 |
+| bonsai-distilled-depth0-experts60 | 0.572 | 91/159 |
+
+El modelo conserva el 79,8% de la precision del baseline con el 55,5% de sus parametros. No se han publicado otros resultados de benchmarks (MMLU, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-Estimaciones calculadas a partir del numero de parametros (16,9 mil millones) y del tamano del repositorio (33,9 GB). No son datos publicados por el autor.
-
-- Pesos en bf16/fp16: aproximadamente 34 GB solo para los pesos. Necesita GPU con 40 GB o mas (A100 40/80 GB, H100, L40S 48 GB) para inferencia comoda.
-- Pesos en int8: aproximadamente 17 GB, mas cache KV. Cabe en una RTX 4090 de 24 GB o en una A6000 de 48 GB con margen.
-- Pesos en int4: aproximadamente 8,5-9 GB, mas cache KV. Cabe en GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) y en 24 GB con contexto amplio.
-- GPUs recomendadas: A100 80 GB o H100 para servicio en bf16; RTX 4090 o L40S para cuantizacion int8; RTX 4080 16 GB para int4.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 4090 y RTX 4080 con cuantizacion int8/int4, siempre que exista una conversion a GPTQ/AWQ/GGUF que no esta publicada en el repositorio.
-- Opciones de despliegue: `transformers` de forma nativa (es el formato publicado). vLLM y TGI son compatibles con arquitecturas MoE de Qwen3, aunque no hay confirmacion del autor. llama.cpp y Ollama requeririan una conversion a GGUF no disponible actualmente.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 34 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica requiere GPUs de 40 GB o superiores (A100 40GB, A100 80GB, H100).
+- Cuantizacion: no se publican pesos GGUF ni cuantizaciones oficiales; para desplegar en GPUs de consumo seria necesario cuantizar el modelo (por ejemplo, a 8 bits o 4 bits) con herramientas como llama.cpp o GPTQ/AWQ, lo que reduciria la VRAM a rangos de 18 GB (8 bits) o 9-10 GB (4 bits) aproximadamente, a costa de posible perdida de calidad no medida por el autor.
+- GPUs de consumo: en BF16 no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB); en cuantizacion 4 bits podria caber en RTX 4090/3090, pero no hay datos publicados de calidad tras cuantizar.
+- Opciones de despliegue: compatible con transformers (libreria declarada) y con endpoints compatibles (tag endpoints_compatible); vLLM, TGI o llama.cpp no estan confirmados en la informacion disponible, aunque la arquitectura qwen3_moe suele estar soportada por vLLM y TGI en versiones recientes.
+- Latencia y throughput: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-Los datos de la columna "bonsai" proceden del repositorio de Hugging Face. Los datos de las alternativas proceden de informacion publica de sus respectivas model cards y deben verificarse antes de citarlos.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | HumanEval-TS pass@1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bonsai-distilled-depth0-experts60 (este modelo) | 16,9 mil millones | no disponible | no disponible | no disponible | Hugging Face, safetensors |
-| Qwen3-30B-A3B | 30,5 mil millones | 3,3 mil millones | 32.768 tokens nativos, 131.072 con YaRN | Apache 2.0 | Hugging Face y multiples proveedores |
-| Qwen3-14B (denso) | 14,8 mil millones | 14,8 mil millones | 32.768 tokens nativos, 131.072 con YaRN | Apache 2.0 | Hugging Face y multiples proveedores |
-| Mistral Small 3.1 | 24 mil millones | 24 mil millones | 128.000 tokens | Apache 2.0 | Hugging Face |
+| bonsai-distilled-depth0-experts60 | ~16,94B | no disponible | 0.572 | Apache 2.0 | Hugging Face (50 descargas) |
+| Qwen3-30B-A3B-Base | ~30,5B | no disponible | 0.717 | Apache 2.0 | Hugging Face (modelo base) |
+| bonsai-distilled-depth0-experts64 | no disponible (similar) | no disponible | similar segun el autor | Apache 2.0 | Hugging Face (misma coleccion) |
 
-La comparacion es limitada porque se desconocen los parametros activos y el contexto de este checkpoint, factores que determinan directamente su coste de inferencia y su utilidad practica frente a las alternativas.
+El autor indica que depth0/experts64 tiene tamano y precision casi identicos y recomienda usarlo salvo razon especifica. Frente al Qwen3-30B-A3B-Base, este checkpoint sacrifica unos 14,5 puntos de pass@1 a cambio de reducir un 44,5% los parametros. No se dispone de comparaciones con otros modelos comprimidos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: el autor no declara uso previsto, datos de entrenamiento, licencia ni limitaciones, lo que impide evaluar riesgos de forma informada.
-- Licencia no disponible: sin una licencia explicita no se puede asumir permiso para uso comercial, redistribucion o modificacion. Tratarlo como no apto para produccion hasta aclararlo.
-- Riesgo de alucinacion: no cuantificado. Al no existir evaluaciones publicadas, se desconoce la tasa de fabricacion de hechos.
-- Sesgos: no evaluados ni documentados. La ausencia de informacion sobre el corpus de entrenamiento impide estimar sesgos de genero, raza, idioma o ideologia.
-- Cobertura idiomatica: se desconoce el rendimiento en castellano y en otros idiomas distintos del ingles.
-- Contexto: sin dato publicado de ventana de contexto, no se puede planificar su uso en tareas de documento largo.
-- Naturaleza experimental: cero descargas y cero "likes" en el momento de la consulta, lo que reduce la probabilidad de que existan validaciones independientes.
-- Reproducibilidad: los hiperparametros solo se infieren del nombre del checkpoint; no hay script de entrenamiento, configuracion ni semilla documentados.
-- Sin cuantizaciones oficiales: la ausencia de GGUF, GPTQ o AWQ obliga a generarlas por cuenta propia si se quiere desplegar en hardware de consumo, con el riesgo de degradacion que ello implica.
-- Idoneidad para produccion: baja en su estado actual, dada la falta total de documentacion y de evaluacion.
+- Perdida de precision significativa: 0.572 frente a 0.717 del baseline en HumanEval-TS, es decir, 23 problemas menos resueltos de 159.
+- Especializacion estrecha: el modelo esta destilado para TypeScript; su rendimiento en otros lenguajes o tareas generales no esta documentado y probablemente sea inferior al del baseline.
+- Checkpoint de investigacion: el autor recomienda explicitamente usar depth0/experts64 en su lugar, lo que sugiere que este checkpoint no es la version preferente del barrido.
+- Sobreajuste en el checkpoint final: el autor reporta val loss 0.204 en el paso final, lo que indica riesgo de sobreajuste si se reentrena o se ajusta finamente sin cuidado.
+- Sin datos de sesgos, alucinacion o comportamiento multilingue: no hay evaluaciones publicadas; al ser una variante Base sin alineamiento, puede generar contenido no deseado o incorrecto sin filtros.
+- Contexto no documentado: se desconoce la longitud de contexto efectiva tras la poda, lo que impide planificar usos con ventanas largas.
+- Sin cuantizaciones oficiales: desplegar en hardware de consumo requiere cuantizar por cuenta propia, con riesgo de degradacion no medida.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3 conviene revisar las condiciones del modelo base y las obligaciones de atribucion.
+- Repositorio de codigo privado: el writeup completo y el codigo estan en un repositorio de GitHub privado, lo que limita la reproducibilidad externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sartajbhuvaji/bonsai-distilled-depth0-experts60-500-warmup75-lr1e4-fixedloss-best
-- Perfil del autor en Hugging Face: https://huggingface.co/sartajbhuvaji
-- Paper referenciado en las etiquetas (Lacoste et al., 2019, sobre impacto ambiental del aprendizaje automatico): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de aprendizaje automatico: https://mlco2.github.io/impact
-- Documentacion de Qwen3 (familia base de la arquitectura): https://qwen.readthedocs.io/
-- Repositorio de Qwen3 en GitHub: https://github.com/QwenLM/Qwen3
+- Coleccion bonsai: https://huggingface.co/collections/sartajbhuvaji/bonsai-6adaa6c9472b58d28f07d796
+- Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Base
+- Repositorio de codigo (privado segun la model card): github.com/SartajBhuvaji/bonsai
+- Paper Minitron (Muralidharan et al. 2024): no disponible en la informacion proporcionada
+- Paper de destilacion relacionado (Sreenivas et al. 2024): no disponible en la informacion proporcionada

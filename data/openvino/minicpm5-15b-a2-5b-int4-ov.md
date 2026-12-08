@@ -2,95 +2,97 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-int4-ov es la version cuantizada a INT4 y convertida al formato OpenVINO IR del modelo MiniCPM5-15B-A2.5B, desarrollado originalmente por OpenBMB. Esta publicacion corre a cargo del equipo de OpenVINO (Intel) y su objetivo es permitir la inferencia eficiente del modelo sobre hardware Intel, tanto en CPU como en GPU integrada o discreta, sin necesidad de GPUs dedicadas de gran VRAM. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 15.000 millones de parametros totales y 2.500 millones de parametros activos por token, lo que lo situa en la categoria de modelos eficientes en computo.
+MiniCPM5-15B-A2.5B-int4-ov es la conversión al formato OpenVINO IR del modelo MiniCPM5-15B-A2.5B desarrollado por OpenBMB, con los pesos comprimidos a INT4 mediante NNCF (Neural Network Compression Framework). Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 15.000 millones de parámetros totales y aproximadamente 2.500 millones de parámetros activos por token, disenado para generación de texto y conversación.
 
-La relevancia de esta ficha radica en que combina dos tendencias actuales: por un lado, la arquitectura MoE que reduce el coste de inferencia activando solo una fraccion de los parametros; por otro, la compresion INT4 asimetrica aplicada mediante NNCF, que reduce el peso del repositorio a 8,4 GB. Esto permite desplegar un modelo de 15B en entornos de borde o en estaciones de trabajo sin aceleradores de gama alta.
+El modelo original emplea un enfoque MoE que permite activar solo una fracción de los parámetros en cada paso de inferencia, reduciendo el coste computacional manteniendo una capacidad de representación propia de un modelo de mayor tamano. Esta versión cuantizada a INT4 reduce el peso del repositorio hasta los 8,4 GB, lo que facilita su despliegue en hardware de consumo y en entornos con aceleración Intel.
 
-No obstante, la propia model card advierte de que se trata de un modelo **experimental**: no ha sido validado completamente con OpenVINO y depende de versiones de desarrollo (nightly) tanto de OpenVINO como de Optimum Intel y OpenVINO GenAI. El modelo base esta publicado bajo licencia Apache 2.0 y soporta ingles y chino.
+La relevancia de esta ficha radica en que se trata de una versión experimental (no plenamente validada con OpenVINO) que requiere versiones de desarrollo de Optimum Intel y OpenVINO GenAI, e incluye una innovación destacable: un mecanismo de prefetch de expertos (LES) que permite descargar parcialmente los pesos MoE a memoria secundaria cuando la VRAM es limitada, prediciendo qué expertos serán necesarios a continuación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun el modelo base MiniCPM5-15B-A2.5B |
-| Parametros totales | 15.000 millones (15B) |
-| Parametros activos | 2.500 millones (2,5B) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer |
+| Parametros totales | 15B (aproximado, segun nombre del modelo) |
+| Parametros activos | 2.5B (aproximado, segun nombre del modelo) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | INT4_ASYM (expertos enrutados y embeddings de tokens, group_size 128); INT8_ASYM (resto de capas, group_size -1); ratio 1.0 |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (comprimido con NNCF); repositorio de 8,4 GB |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | OpenVINO IR (comprimido con NNCF); incluye les_predictor.safetensors opcional |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM5-15B-A2.5B emplea una arquitectura de tipo Mixture of Experts con 15B parametros totales y 2,5B activos por token, lo que reduce el coste computacional de la inferencia respecto a un modelo denso del mismo tamano. La model card de esta version no detalla la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO; esa informacion corresponderia a la model card del modelo original de OpenBMB.
+El modelo base MiniCPM5-15B-A2.5B emplea una arquitectura Mixture-of-Experts con 15.000 millones de parámetros totales y 2.500 millones de parámetros activos por token. La capa MoE enruta cada token hacia un subconjunto de expertos, de modo que solo una fracción de los pesos se computa en cada paso, lo que reduce el coste de inferencia en comparación con un modelo denso del mismo tamano total. La model card de esta conversión no detalla la composición del dataset de entrenamiento, el número de tokens ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovacion tecnica de esta publicacion concreta es el pipeline de cuantizacion y conversion: se ha aplicado `nncf.compress_weights` con modo INT4_ASYM para los expertos enrutados y los embeddings de tokens (group_size 128), y INT8_ASYM para el resto de capas. El resultado es un artefacto OpenVINO IR listo para ejecutarse con Optimum Intel u OpenVINO GenAI. La model card incluye una recomendacion relevante para produccion: en GPU conviene usar una cache KV en precision i8 (`KV_CACHE_PRECISION: i8`, `KEY_CACHE_QUANT_MODE: BY_TOKEN`), ya que la configuracion por defecto u4 puede hacer poco fiables las llamadas a herramientas (tool calls). En CPU no se soporta i8.
+La conversión a OpenVINO IR aplica compresión de pesos mediante `nncf.compress_weights` con cuantización asimétrica: INT4 para los expertos enrutados y los embeddings de tokens (group_size 128) e INT8 para el resto de capas (group_size -1). Adicionalmente, el repositorio incluye un predictor de prefetch de expertos (`les_predictor.safetensors`), adaptado del predictor de OpenBMB bajo licencia Apache 2.0, que permite el offload parcial de pesos MoE a memoria del sistema y su precarga anticipada en GPU, reindexando los tensores BF16 originales.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline `text-generation` y la plantilla de chat incluida.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base MiniCPM5, aunque no se detallan en la informacion disponible.
-- Soporte de tool calling / function calling: la model card menciona explicitamente que la precision de la cache KV afecta a la fiabilidad de las tool calls, lo que confirma que el modelo soporta esta funcionalidad.
-- Uso en agentes: existe un notebook oficial de OpenVINO ("Local tool calling with MiniCPM5 and OpenVINO") orientado a flujos de agente en local.
-- Capacidades multilingues limitadas a ingles y chino.
-- Inferencia en CPU y GPU mediante OpenVINO, incluyendo hardware Intel sin GPU dedicada.
+- Generación de texto y conversación multi-turno en inglés y chino.
+- Razonamiento y generación de código (capacidades propias del modelo base, no detalladas en la model card de la conversión).
+- Soporte de plantilla de chat (`apply_chat_template`) para formateo de mensajes con roles.
+- Despliegue en CPU y GPU mediante OpenVINO GenAI y Optimum Intel.
+- Prefetch de expertos (LES) para entornos con VRAM limitada, con offload parcial de pesos MoE.
+- Compatibilidad con caché KV cuantizada (i8) en GPU, con cuantización por token de la caché de claves.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling explícito ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Asistente conversacional en local sobre hardware Intel**: el modelo puede desplegarse en CPU o GPU integrada mediante OpenVINO GenAI, lo que permite ofrecer un chatbot privado sin enviar datos a la nube. Es adecuado por su tamano comprimido (8,4 GB) y su licencia Apache 2.0.
-- **Tool calling y agentes locales**: el notebook oficial de OpenVINO demuestra el uso de MiniCPM5 para llamadas a herramientas en local. Encaja en flujos de automatizacion donde se requiere invocar APIs o funciones del sistema, siempre configurando la cache KV en i8 sobre GPU para mejorar la fiabilidad.
-- **Procesamiento de documentos en ingles y chino**: al soportar ambos idiomas, puede emplearse para resumir, extraer o clasificar contenido bilingue en entornos corporativos con presencia en China o documentacion en chino.
-- **Prototipado rapido en estaciones de trabajo sin GPU dedicada**: gracias a la cuantizacion INT4 y al backend OpenVINO, un equipo con CPU Intel moderna puede ejecutar el modelo para pruebas de concepto y evaluacion de calidad antes de escalar a produccion.
-- **Generacion de codigo asistida en IDE**: integrable mediante Optimum Intel en pipelines de Python para autocompletado o generacion de fragmentos, con la ventaja de que la inferencia puede residir en el propio portatil.
-- **Despliegue en entornos de borde (edge)**: el formato OpenVINO IR y el bajo peso permiten empaquetar el modelo en dispositivos Intel NUC, mini-PCs o sistemas embebidos con aceleracion integrada, para tareas de clasificacion, resumen o respuesta a preguntas.
-- **Evaluacion comparativa de cuantizaciones**: util como referencia para medir el impacto de INT4 frente a INT8 en un MoE de 15B, ya que la model card documenta los parametros exactos de compresion.
+- Despliegue en CPU sin GPU dedicada: la conversión INT4 a OpenVINO IR permite ejecutar un modelo MoE de 15B en servidores con CPU Intel mediante OpenVINO GenAI, usando el dispositivo `CPU` del pipeline, lo que resulta adecuado para entornos sin acelerador gráfico.
+- Inferencia en GPU de consumo con VRAM limitada: gracias al offload de expertos con LES y `OFFLOAD_RATIO=50`, se puede ejecutar el modelo en GPUs con memoria insuficiente para alojar los 8,4 GB de pesos completos, precargando los expertos predichos.
+- Asistentes conversacionales en inglés y chino: el modelo soporta plantillas de chat con roles y generación multi-turno, adecuado para chatbots bilingües en esos dos idiomas.
+- Prototipado rápido con Optimum Intel: la integración con `OVModelForCausalLM` permite cargar el modelo con la API de Transformers y generar texto con pocas líneas de código, útil para validación de ideas.
+- Evaluación de cuantización INT4 en MoE: investigadores pueden comparar el comportamiento de esta versión INT4 frente al modelo base BF16 para estudiar el impacto de la compresión asimétrica en expertos enrutados.
+- Integración en pipelines de generación de código o texto sobre infraestructura Intel: el formato OpenVINO IR facilita el despliegue en entornos con CPUs Intel y GPUs integradas o discretas compatibles con OpenVINO.
+- Experimentación con caché KV cuantizada: la configuración `KV_CACHE_PRECISION="i8"` con `KEY_CACHE_QUANT_MODE="BY_TOKEN"` permite estudiar el equilibrio entre precisión y consumo de memoria en GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta version no incluye metricas de MMLU, HumanEval, GSM8K ni comparativas de latencia o throughput. Cualquier dato de rendimiento deberia consultarse en la model card del modelo base (OpenBMB/MiniCPM5-15B-A2.5B), que no forma parte de la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM / memoria estimada**: el repositorio pesa 8,4 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos, mas el espacio para la cache KV y el estado de activaciones. En CPU se requiere RAM suficiente (orientativamente 10-12 GB o mas, sin dato oficial).
-- **GPU recomendadas**: no se especifican modelos concretos. La model card menciona ejecucion en "CPU" o "GPU" a traves de OpenVINO, lo que abarca GPUs integradas Intel (iGPU) y GPUs discretas Intel Arc. No se confirma soporte para A100, H100 o RTX 4090 mediante este backend.
-- **Consumer GPU**: el modelo esta pensado para hardware Intel con OpenVINO; no se documenta compatibilidad con GPUs NVIDIA de consumo en esta publicacion.
-- **Opciones de despliegue**: OpenVINO GenAI (`LLMPipeline`), Optimum Intel (`OVModelForCausalLM`) y los notebooks de OpenVINO. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- **Latencia y throughput**: no disponibles en la informacion proporcionada.
-- **Requisitos de software**: OpenVINO nightly 2027.0.0.dev20261202 o superior, Optimum Intel desde la rama `main`, OpenVINO GenAI nightly y `transformers==5.25.1`.
+- VRAM estimada para inferencia: el repositorio ocupa 8,4 GB en INT4; con caché KV en i8 y overhead del runtime, se estima un consumo superior a los 8,4 GB, aunque no se dispone de cifras oficiales.
+- GPU recomendadas: no disponible en la model card; el pipeline soporta el dispositivo `GPU` de OpenVINO, compatible con GPUs Intel (integradas y Arc) y potencialmente otras aceleradas por OpenVINO.
+- Cabe en GPU de consumo: sí, en principio, dado el tamano de 8,4 GB en INT4, aunque no se confirma qué modelos concretos; el mecanismo LES con `OFFLOAD_RATIO=50` está pensado precisamente para GPUs con VRAM insuficiente.
+- Opciones de despliegue: OpenVINO GenAI (`ov_genai.LLMPipeline`) y Optimum Intel (`OVModelForCausalLM`); requiere OpenVINO nightly 2027.0.0.dev20261202 o superior y Optimum Intel desde la rama `main`.
+- CPU: soportada de forma nativa; en CPU no se soporta caché KV i8 (solo en GPU).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-int4-ov (esta ficha) | 15B | 2,5B | no disponible | Apache 2.0 | OpenVINO IR INT4, experimental |
-| MiniCPM5-15B-A2.5B (OpenBMB) | 15B | 2,5B | no disponible | Apache 2.0 | Pesos originales (formato no detallado) |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B-int4-ov (este) | 15B | 2.5B | no disponible | apache-2.0 | OpenVINO IR INT4 | Version experimental, requiere OpenVINO nightly |
+| MiniCPM5-15B-A2.5B (base) | 15B | 2.5B | no disponible | apache-2.0 | safetensors (BF16) | Modelo original de OpenBMB, sin cuantizar |
+| MiniCPM5-15B-A2.5B-Q4_K_M-LCO-GGUF | 15B | 2.5B | no disponible | apache-2.0 | GGUF Q4_K_M | Version GGUF con predictor de prefetch de OpenBMB |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer una comparativa cuantitativa con otras alternativas. La comparacion mas directa es con el modelo base sin cuantizar, del que esta version hereda arquitectura y capacidades pero reduce el peso mediante compresion INT4/INT8.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Modelo experimental**: la model card advierte explicitamente de que no ha sido validado completamente con OpenVINO y de que depende de versiones nightly (desarrollo) de OpenVINO, Optimum Intel y OpenVINO GenAI. No es recomendable para produccion sin validacion previa.
-- **Riesgo de alucinacion**: inherente a los modelos de lenguaje; no se documentan mitigaciones especificas en esta publicacion.
-- **Sesgos**: no se detallan sesgos conocidos en la informacion disponible; deben consultarse en la model card del modelo base.
-- **Limitacion idiomatica**: solo soporta ingles y chino; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- **Fiabilidad de tool calling en GPU**: con la cache KV por defecto (u4) las llamadas a herramientas pueden ser poco fiables; se recomienda i8, que no esta disponible en CPU.
-- **Licencia**: Apache 2.0 permite uso comercial, pero al ser un modelo experimental conviene revisar la model card original de OpenBMB para condiciones adicionales.
-- **Contexto**: no se especifica la longitud de contexto soportada, lo que impide planificar su uso en tareas de contexto largo.
-- **Dependencia de hardware Intel**: el artefacto esta optimizado para OpenVINO; no es portable directamente a otros runtimes sin conversion.
+- Modelo marcado como EXPERIMENTAL: no ha sido plenamente validado con OpenVINO y depende de versiones de desarrollo de Optimum Intel y OpenVINO GenAI, lo que implica riesgo de inestabilidad o cambios de API.
+- Requiere OpenVINO nightly 2027.0.0.dev20261202 o superior y Optimum Intel desde la rama `main`; no funciona con versiones estables publicadas.
+- En GPU, la caché KV por defecto (u4) puede hacer poco fiables las llamadas a herramientas; se recomienda usar caché i8, que no está soportada en CPU.
+- Idiomas limitados a inglés y chino; no se documenta soporte para castellano.
+- La cuantización INT4 asimétrica en expertos puede degradar la calidad respecto al modelo BF16 original; no se han publicado evaluaciones cuantitativas.
+- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
+- Sesgos conocidos: no disponible.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza experimental del artefacto y la dependencia de versiones nightly deben tenerse en cuenta en producción.
+- El predictor LES se distribuye como archivo separado (`les_predictor.safetensors`) y su uso requiere la pre-release Beta2 de OpenVINO en un entorno separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenVINO/MiniCPM5-15B-A2.5B-int4-ov
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Formato OpenVINO IR: https://docs.openvino.ai/2026/documentation/openvino-ir-format.html
-- NNCF (compresion de pesos): https://github.com/openvinotoolkit/nncf
-- Guia de optimizacion de modelos OpenVINO: https://docs.openvino.ai/2026/openvino-workflow/model-optimization-guide/weight-compression.html
+- Predictor de prefetch de OpenBMB (GGUF): https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Q4_K_M-LCO-GGUF
+- Documentación del formato OpenVINO IR: https://docs.openvino.ai/2026/documentation/openvino-ir-format.html
+- Guía de optimización de modelos OpenVINO: https://docs.openvino.ai/2026/openvino-workflow/model-optimization-guide/weight-compression.html
 - Optimum Intel: https://huggingface.co/docs/optimum/intel/index
 - Inferencia con Optimum Intel: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-optimum-intel.html
 - OpenVINO GenAI: https://github.com/openvinotoolkit/openvino.genai
-- Inferencia con OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
-- Notebook de tool calling local con MiniCPM5: https://github.com/openvinotoolkit/openvino_notebooks/tree/latest/notebooks/minicpm5-agent
+- Ejemplos de OpenVINO GenAI: https://github.com/openvinotoolkit/openvino.genai?tab=readme-ov-file#openvino-genai-samples
+- Documentación de inferencia con GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
+- NNCF: https://github.com/openvinotoolkit/nncf
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Principios de derechos humanos de Intel: https://www.intel.com/content/dam/www/central-libraries/us/en/documents/policy-human-rights.pdf

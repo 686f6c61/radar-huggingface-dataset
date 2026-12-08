@@ -2,93 +2,98 @@
 
 ## Resumen
 
-El modelo `Jm6193563/bertimbau-ner-cardapios` es un ajuste fino (fine-tuning) de la familia BERTimbau, la variante en portugues de BERT desarrollada por el grupo de Procesamiento de Lenguaje Natural de la Universidad de Sao Paulo. Concretamente, el identificador y el pipeline declarado (`token-classification`) apuntan a un modelo entrenado para el reconocimiento de entidades nombradas (NER) en el dominio especifico de los "cardapios", es decir, cartas o menus de restaurantes en portugues. El autor del repositorio es el usuario `Jm6193563`, que publica el modelo bajo la libreria `transformers` sin una model card sustantiva: el README es la plantilla autogenerada por Hugging Face y no contiene informacion tecnica real.
+`Jm6193563/bertimbau-ner-cardapios` es un modelo encoder de tipo BERT fine-tuneado por el usuario Jm6193563 a partir de `neuralmind/bert-base-portuguese-cased` (BERTimbau Base) para reconocimiento de entidades nombradas (NER) en descripciones de platos de plataformas de reparto de comida en portugués. Extrae tres tipos de entidad en formato IOB: `PRATO` (plato), `ACOMPANHAMENTO` (acompañamiento) y `ALERGENIO` (alérgeno), con el objetivo de enriquecer catálogos desestructurados y habilitar filtros de búsqueda por alérgenos o dieta.
 
-El modelo cuenta con 108.337.158 parametros totales en formato safetensors, una cifra coherente con la arquitectura BERT-base (aproximadamente 110 millones de parametros con la cabeza de clasificacion de tokens incluida). El repositorio ocupa 0,4 GB, lo que corresponde a los pesos en el formato nativo de `transformers`. Se trata, por tanto, de un modelo encoder-only de tamano base, no generativo, disenado para etiquetar secuencias de tokens en lugar de producir texto libre.
+El modelo es deliberadamente pequeño (108.337.158 parámetros, ~0,4 GB en safetensors) y está pensado como alternativa de bajo coste y baja latencia frente al uso de LLM generativos mediante prompting para tareas de extracción. La model card justifica esta elección arquitectónica por el coste de inferencia y el rendimiento en pipelines de alto volumen.
 
-La relevancia de esta ficha es limitada pero concreta: interesa a desarrolladores que necesiten extraer entidades estructuradas (platos, precios, ingredientes, alérgenos) de menus en portugues, y que busquen un modelo ligero que quepa en CPU o GPU consumer. Sin embargo, la ausencia de documentacion, de licencia declarada y de resultados de evaluacion obliga a tratar el modelo con cautela en entornos de produccion.
+La relevancia práctica de esta publicación es limitada: el propio autor la describe como una prueba de concepto (PoC) con métricas muy bajas (F1 global del 14,0 %), entrenada sobre un micro-lote de validación de menos de 10 muestras generadas sintéticamente con un LLM como profesor. No está lista para uso comercial sin un reentrenamiento a escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder-only, transformer bidireccional) |
+| Arquitectura | Transformer encoder BERT (BERTimbau Base, portugués con casing) |
 | Parametros totales | 108.337.158 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (por defecto en BERT-base, 512 tokens, no confirmado por el autor) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible via herramientas externas) |
-| Idiomas soportados | no disponible (por el nombre "bertimbau", presumiblemente portugues) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tarea | token-classification (NER) |
-| Libreria | transformers |
-| Tamano del repo | 0,4 GB |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (heredada de BERTimbau Base, típicamente 512 tokens; no confirmado en la model card) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors de precisión completa; compatible con cuantización estándar de PyTorch/ONNX, no documentada) |
+| Idiomas soportados | Portugués (etiqueta `pt` en la model card) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (librería transformers, framework PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es BERT, un transformer encoder-only con atencion bidireccional completa. El modelo base es presumiblemente BERTimbau, la adaptacion al portugues de BERT-base entrenada por el grupo de la Universidad de Sao Paulo sobre un corpus en portugues (brWaC). Sobre esa base se habria anadido una cabeza de clasificacion de tokens para la tarea de NER, lo que explica el recuento de 108 millones de parametros.
+El modelo es un fine-tune completo de BERTimbau Base, un encoder transformer con tokenización WordPiece y casing preservado, preentrenado en portugués por Neuralmind. La cabeza de clasificación es de token-classification con etiquetas en esquema IOB para las tres entidades del dominio (`PRATO`, `ACOMPANHAMENTO`, `ALERGENIO`).
 
-No hay informacion en la model card sobre el dataset de entrenamiento, el numero de tokens, el regimen de entrenamiento (fp32, fp16, etc.), la composicion del corpus de "cardapios" ni si se aplicaron tecnicas de regularizacion o busqueda de hiperparametros. Tampoco se documenta el esquema de etiquetas (BIO, BILOU) ni las categorias de entidades reconocidas. Toda esta informacion figura como "no disponible" en el repositorio. El unico dato tecnico verificable es el recuento de parametros extraido de los safetensors.
+El entrenamiento sigue una estrategia de destilación de datos con un LLM como profesor: un modelo generativo avanzado leyó miles de descripciones ruidosas de platos y generó anotaciones IOB sintéticas que se usaron para entrenar este encoder como alumno. La model card no especifica el número de tokens de entrenamiento, la composición exacta del dataset, hiperparámetros ni si hubo fases de ajuste adicional. El alineamiento de etiquetas se realizó sobre subtokens WordPiece con relleno a -100 para los tokens especiales y de continuación. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) sobre texto en portugues, presumiblemente orientado al dominio de menus y cartas de restaurantes.
-- Clasificacion a nivel de token, adecuada para extraer entidades como platos, ingredientes, precios o alérgenos (categorias no confirmadas por el autor).
-- Inferencia ligera: al ser un modelo base encoder-only, puede ejecutarse en CPU con latencia baja.
-- No es un modelo generativo: no produce texto, no razona, no mantiene conversaciones.
-- Soporte de tool calling / function calling: no disponible (no es un modelo generativo ni de instrucciones).
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponibles; por el nombre del modelo, el foco es el portugues.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Extracción de entidades nombradas en descripciones de platos en portugués: ingredientes principales (`PRATO`), acompañamientos (`ACOMPANHAMENTO`) y alérgenos (`ALERGENIO`).
+- Clasificación a nivel de token con agregación de subtokens WordPiece mediante `aggregation_strategy="simple"` en el pipeline de Hugging Face.
+- Inferencia en CPU viable por el tamaño reducido del modelo (108 M de parámetros).
+- Procesamiento por lotes (batch) para enriquecimiento de catálogos.
+- Integración en microservicios de baja latencia (latencia del orden de milisegundos según la model card).
+- No dispone de capacidad generativa: no reescribe ni resume descripciones.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Extraccion de platos y precios de menus digitales: el modelo puede procesar el texto de una carta de restaurante y etiquetar los tokens correspondientes a nombres de platos y valores monetarios, alimentando una base de datos estructurada de carta y precios.
-- Digitalizacion de cartas de restaurante: integrado en un pipeline OCR + NER, permitiria convertir menus en papel o PDF en datos estructurados (plato, descripcion, precio, seccion) para su publicacion web o en agregadores gastronomicos.
-- Deteccion de alérgenos e ingredientes: si el esquema de etiquetas incluye ingredientes, el modelo podria ayudar a identificar componentes de cada plato para sistemas de recomendacion dietetica o alertas de alérgenos.
-- Normalizacion de catalogos de restauracion: uso en plataformas de delivery para unificar la representacion de platos entre distintos restaurantes y facilitar busquedas y filtros.
-- Analisis de reseñas y menus en portugues: extraccion de entidades mencionadas en resenas (platos, bebidas) para analitica de opinion y segmentacion de la oferta gastronomica.
-- Preprocesamiento para sistemas de recomendacion: las entidades extraidas de los menus pueden alimentar un motor de recomendacion de platos basado en preferencias del usuario.
-- Etiquetado asistido en anotacion de corpus: el modelo puede servir como preanotador en flujos de anotacion humana de menus, reduciendo el esfuerzo manual en la construccion de datasets de NER gastronomico.
+- Enriquecimiento por lotes de catálogos de restaurantes: procesar descripciones brutas de platos recién registrados y poblar campos estructurados de ingredientes, acompañamientos y alérgenos en la base de datos, reduciendo la dependencia de la categorización manual del socio.
+- Filtros de búsqueda dietética: usar las entidades `ALERGENIO` extraídas para habilitar filtros como "sin gluten" o "vegano" en la aplicación de reparto, siempre que el modelo se reentrene previamente para alcanzar una precisión aceptable.
+- Alertas de seguridad alimentaria: marcar automáticamente descripciones que mencionan alérgenos críticos para revisión humana antes de publicar el ítem en el catálogo.
+- Validación en tiempo real en microservicios: integrar el pipeline de token-classification en un endpoint de baja latencia para validar y extraer metadatos al vuelo durante la edición de menús por parte del restaurante.
+- Normalización de menús multirrestaurante: aplicar el mismo esquema de etiquetas a catálogos de distintos socios para homogeneizar la información y facilitar comparaciones o agregaciones analíticas.
+- Prototipado de pipelines MLOps: servir como base para demostrar el flujo completo de tokenización WordPiece, alineamiento de etiquetas con -100, entrenamiento con `seqeval` y despliegue vía `transformers.pipeline`, antes de escalar a un dataset anotado real.
+- Filtrado previo en pipelines híbridos: usar el encoder como primera etapa barata que descarta o marca candidatos, reservando un LLM generativo más caro solo para los casos ambiguos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (F1, precision, recall) ni conjuntos de test, y el autor no documenta ningun proceso de validacion.
+Resultados publicados por el autor en la model card, evaluados con `seqeval` sobre un micro-lote de validación de menos de 10 muestras generadas sintéticamente (PoC, no representativo de producción):
+
+| Metrica | Resultado (%) |
+|---|---|
+| F1-Score (global) | 14,0 |
+| Precision | 12,5 |
+| Recall | 15,8 |
+| Accuracy | 52,2 |
+
+No se han publicado comparaciones con modelos alternativos ni resultados sobre conjuntos de validación de tamaño significativo en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en fp32 (108 millones de parametros), y en torno a 0,2 GB en fp16 o int8. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU con al menos 1-2 GB de VRAM (GTX 1050, RTX 2060, RTX 3060, RTX 4090, A100, H100) es mas que suficiente.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas e incluso en placas integradas.
-- Opciones de despliegue: `transformers` (pipeline de token-classification), `vLLM` no aplica (no es generativo), `llama.cpp`/`GGUF` no aplica directamente, `TGI` no aplica; si es posible exportar a ONNX para inferencia optimizada en CPU.
-- Latencia y throughput estimados: no disponibles. Para un modelo BERT-base en CPU se espera del orden de decenas de milisegundos por secuencia corta, pero no hay mediciones publicadas para este checkpoint.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (108 M de parámetros, ~0,4 GB de pesos); en FP16 aproximadamente 0,22 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; funciona también en CPU sin problemas de rendimiento para lotes pequeños.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
+- Opciones de despliegue: `transformers.pipeline` (referencia en la model card), exportación a ONNX Runtime o TorchScript para reducir latencia, y servidores de inferencia estándar compatibles con modelos encoder (por ejemplo, Text Embeddings Inference no aplica; sí servidores genéricos de clasificación de tokens). No se documenta soporte específico de vLLM, llama.cpp u Ollama, que no están orientados a este tipo de modelo.
+- Latencia y throughput: la model card afirma latencia del orden de milisegundos y coste de inferencia muy inferior al de un LLM generativo, pero no se aportan cifras medidas de latencia ni de peticiones por segundo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jm6193563/bertimbau-ner-cardapios | 108,3 M | no disponible | NER en portugues (dominio menus) | no disponible | Hugging Face |
-| BERTimbau base (neuralmind/bert-base-portuguese-cased) | ~110 M | 512 tokens | Modelo base en portugues | no disponible en la informacion | Hugging Face |
-| BERTimbau large (neuralmind/bert-large-portuguese-cased) | ~335 M | 512 tokens | Modelo base en portugues | no disponible en la informacion | Hugging Face |
-| BERT-base multilingual (bert-base-multilingual-cased) | ~178 M | 512 tokens | Modelo base multilingue | Apache 2.0 (segun el modelo original de Google) | Hugging Face |
+| Jm6193563/bertimbau-ner-cardapios | 108 M | No disponible | NER de platos en portugués (PoC) | MIT | Hugging Face |
+| neuralmind/bert-base-portuguese-cased | ~108 M | No disponible | Modelo base encoder en portugués | No disponible en la informacion proporcionada | Hugging Face |
+| neuralmind/bert-large-portuguese-cased | ~335 M | No disponible | Modelo base encoder en portugués | No disponible en la informacion proporcionada | Hugging Face |
+| LLM generativo con prompting para extracción | Miles de millones | Variable | Extracción de entidades vía prompt | Variable | APIs o pesos abiertos |
 
-La comparativa se limita a modelos de la misma familia o categoria, ya que no se dispone de datos de rendimiento del modelo evaluado. No se han publicado metricas que permitan una comparacion cuantitativa con alternativas.
+La comparación cuantitativa de rendimiento con alternativas no está disponible: el autor no publica comparaciones y las métricas del PoC no son comparables con benchmarks estándar de NER.
 
 ## Limitaciones y advertencias
 
-- Model card autogenerada y sin contenido: no hay informacion sobre datos de entrenamiento, esquema de etiquetas, hiperparametros ni evaluacion, lo que impide validar su calidad.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; en produccion habria que contactar con el autor o asumir el riesgo legal.
-- Idiomas no declarados: aunque el nombre sugiere portugues, no se confirma el alcance linguistico ni el comportamiento con texto en otros idiomas.
-- Riesgo de alucinacion y errores de etiquetado: al ser un NER de dominio especifico y sin evaluacion publicada, la precision y el recall son desconocidos.
-- Sesgos potenciales: el corpus de menus puede sobrerrepresentar ciertas cocinas o regiones, con el consiguiente sesgo en las entidades extraidas.
-- Limitacion de contexto: los modelos BERT-base suelen estar limitados a 512 tokens, insuficiente para menus muy largos sin segmentacion previa.
-- Sin soporte de tool calling ni de agentes: no es un modelo generativo, por lo que no puede integrarse en flujos de razonamiento multi-paso.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Fecha de creacion futura (2026-11-01): dato anomalo que sugiere posible error en los metadatos del repositorio; conviene verificar la integridad del checkpoint antes de usarlo.
+- Métricas de calidad muy bajas: F1 global del 14,0 % sobre un micro-lote de validación de menos de 10 muestras; el modelo no ha convergido y no es apto para uso en producción sin reentrenamiento con anotaciones reales a escala.
+- Datos de entrenamiento sintéticos generados por un LLM profesor: los errores y sesgos del profesor se transfieren al alumno y no se documenta ningún proceso de verificación humana.
+- Vocabulario de nicho: la precisión puede degradarse con cocinas regionales poco representadas en el conjunto de entrenamiento, según reconoce el autor.
+- Sin capacidad generativa: no reescribe, resume ni explica descripciones; solo etiqueta tokens.
+- Riesgo de falsos negativos en alérgenos: dado el bajo recall medido, un alérgeno crítico podría no detectarse, lo que en un contexto de seguridad alimentaria exige revisión humana obligatoria.
+- Sesgos lingüísticos: entrenado solo en portugués; no se garantiza comportamiento en otras lenguas ni en variantes dialectales.
+- Licencia MIT: permite uso comercial, pero la propia model card advierte de que se requiere entrenamiento en escala de producción antes de un uso comercial real.
+- No se documentan limitaciones de longitud de contexto específicas más allá de las heredadas del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jm6193563/bertimbau-ner-cardapios
-- Paper de referencia de BERTimbau (arXiv:1910.09700): https://arxiv.org/abs/1910.09700
-- Modelo base BERTimbau (neuralmind): https://huggingface.co/neuralmind/bert-base-portuguese-cased
-- Documentacion de transformers para token-classification: https://huggingface.co/docs/transformers/tasks/token_classification
+- Modelo base BERTimbau: https://huggingface.co/neuralmind/bert-base-portuguese-cased
+- Repositorio de BERTimbau (Neuralmind): https://github.com/neuralmind-ai/portuguese-bert
+- Documentación de `transformers` para token classification: https://huggingface.co/docs/transformers/tasks/token_classification
+- Librería `seqeval`: https://github.com/chakki-works/seqeval

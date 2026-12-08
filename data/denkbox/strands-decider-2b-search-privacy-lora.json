@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "denkbox/strands-decider-2B-search-privacy-LoRA",
+  "slug": "denkbox-strands-decider-2b-search-privacy-lora",
+  "author": "denkbox",
+  "url": "https://huggingface.co/denkbox/strands-decider-2B-search-privacy-LoRA",
+  "created_at": "2026-12-07T22:54:24.000Z",
+  "updated_at": "2026-12-07T22:57:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "strands-decider",
+  "languages": [
+    "de",
+    "en"
+  ],
+  "tags": [
+    "strands-decider",
+    "safetensors",
+    "gguf",
+    "llama.cpp",
+    "lora",
+    "decision-model",
+    "privacy",
+    "qwen3.5",
+    "de",
+    "en",
+    "base_model:StrandsAgents/strands-decider-2B-qwen3.5-v1-2610",
+    "base_model:adapter:StrandsAgents/strands-decider-2B-qwen3.5-v1-2610",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 100915200,
+  "parameters_human": "100.9M",
+  "storage_bytes": 436330568,
+  "storage_human": "436 MB",
+  "context_length": null,
+  "base_model": "StrandsAgents/strands-decider-2B-qwen3.5-v1-2610",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kissing Porn Videos Of Lesbian Girls Free On Pornhub",
+      "url": "https://www.pornhub.com/video/search?search=kissing",
+      "snippet": "Hot girls KISSING are on Keezmovies. This PORN TUBE has LESBIAN women kissing and having SEX in PORNO movies. Watch …Read more"
+    }
+  ]
+}

@@ -2,98 +2,94 @@
 
 ## Resumen
 
-`Outlier-Ai/gemma-3-27b-it-MLX-4bit` es una conversion a 4 bits en formato MLX del modelo `google/gemma-3-27b-it`, publicada por el equipo de Outlier. El modelo original es un transformer decoder-only de Google con 27.009.346.304 parametros (27B), afinado para instrucciones y conversacion, y esta disenado para generacion de texto, razonamiento, codigo y uso de herramientas. Esta version concreta no es un modelo nuevo: es una cuantizacion pensada para ejecucion local sobre Apple Silicon mediante el framework MLX y Metal.
+`Outlier-Ai/gemma-3-27b-it-MLX-4bit` es una conversión cuantizada a 4 bits en formato MLX del modelo `google/gemma-3-27b-it`, publicada por el equipo de Outlier. No se trata de un modelo entrenado desde cero, sino de una redistribución optimizada para inferencia local en Apple Silicon (chips M1, M2, M3 y M4) mediante el framework MLX de Apple. El modelo base, Gemma 3 27B Instruct, es un transformer decoder-only de Google con 27.009.346.304 parámetros totales, orientado a generación de texto, conversación, razonamiento y uso de herramientas.
 
-La relevancia de esta ficha esta en el empaquetado: reduce el peso del modelo a un repositorio de 15,2 GB con pesos safetensors en 4 bits, lo que permite ejecutar un modelo de 27B en Macs con memoria unificada suficiente, sin nube ni claves de API. La model card esta orientada a la aplicacion macOS de Outlier, que actua como frontend de inferencia local, aunque el modelo tambien puede cargarse directamente con `mlx-lm`.
+La relevancia de esta conversión radica en que permite ejecutar un modelo de 27B parámetros en un Mac con memoria unificada, sin conexión a la nube y sin claves de API, reduciendo el peso del repositorio a 15,2 GB gracias a la cuantización de 4 bits frente a los aproximadamente 54 GB del modelo original en bf16. Está pensada para escenarios de IA privada en local, prototipado y despliegue en estaciones de trabajo macOS.
 
-El modelo hereda del original la licencia Gemma y una cobertura declarada de 14 idiomas (entre ellos el castellano). No se documentan en la informacion disponible datos de entrenamiento, benchmarks propios ni modificaciones de pesos mas alla de la cuantizacion; cualquier afirmacion sobre calidad debe remitirse al modelo base de Google.
+La model card es explícita: la conversión la publica el equipo de Outlier pero no se distribuye dentro de su aplicación, y las cifras que aparecen en ella provienen de experimentos internos, no de pruebas de release. La licencia y los campos de modelo base se heredan del modelo original de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (arquitectura original de Gemma 3, no detallada en la informacion disponible) |
-| Parametros totales | 27.009.346.304 (27B) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | 4-bit (unica variante publicada en este repositorio) |
+| Arquitectura | Transformer decoder-only (Gemma 3), cuantizado a 4 bits para MLX |
+| Parametros totales | 27.009.346.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4-bit (MLX); el repositorio solo publica la variante 4-bit |
 | Idiomas soportados | en, de, fr, es, it, pt, nl, pl, ro, cs, hu, sv, da, fi |
-| Licencia | gemma |
-| Formato de pesos | safetensors (MLX), repositorio de 15,2 GB |
-| Libreria de inferencia | mlx / mlx-lm |
-| Modelo base | google/gemma-3-27b-it |
-| Relacion con el base | quantized |
-| Hardware objetivo | Apple Silicon (M1, M2, M3, M4), Metal |
-| Pipeline | text-generation |
+| Licencia | gemma (heredada de google/gemma-3-27b-it) |
+| Formato de pesos | safetensors (MLX), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-Esta publicacion es una conversion de cuantizacion, no un reentrenamiento. La arquitectura subyacente es la del modelo `google/gemma-3-27b-it`, un transformer decoder-only de 27B parametros afinado para instrucciones; la informacion proporcionada no detalla el numero de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora componentes adicionales. Tampoco se especifican los datos de entrenamiento del modelo original (numero de tokens, composicion del corpus, fases de RLHF o DPO), por lo que esos datos deben consultarse en la model card de Google.
+El modelo subyacente es Gemma 3 27B Instruct, un transformer decoder-only de Google entrenado con datos multilingües y afinado por instrucciones. Esta ficha describe la conversión de Outlier, no el entrenamiento original: el proceso aplicado aquí es una cuantización de pesos a 4 bits en formato MLX, que reduce la precisión numérica de los pesos para disminuir el uso de memoria y acelerar la inferencia en el Metal Performance Shaders de Apple Silicon. No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni las técnicas de alineación (RLHF/DPO) del modelo base.
 
-La unica transformacion documentada es la cuantizacion a 4 bits en formato MLX, que reduce el peso de los pesos para permitir inferencia en memoria unificada de Apple Silicon. La model card indica explicitamente que las cifras mencionadas provienen de experimentos internos y no de pruebas de release, y que este modelo no se distribuye dentro de la aplicacion Outlier. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
+La innovación técnica relevante de esta publicación es la propia cuantización MLX: empaqueta los pesos en 4 bits y los expone mediante `mlx-lm`, de modo que el modelo se carga directamente con la librería de Apple sin necesidad de convertir formatos. El repositorio ocupa 15,2 GB, lo que refleja el ahorro de memoria respecto al checkpoint original. No se especifican en la model card detalles sobre calibración, grupos de cuantización ni capas excluidas.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con formato de chat instruct.
-- Razonamiento y conocimiento general, heredados del modelo base Gemma 3 27B instruct.
-- Soporte declarado de function calling y tool use (tags `function-calling` y `tool-use`).
-- Capacidades multilingues en 14 idiomas, incluido el castellano.
-- Ejecucion completamente local y offline sobre Apple Silicon, sin llamadas a servicios externos.
-- Integracion con `mlx-lm` para generacion por linea de comandos y uso programatico.
-- Compatibilidad con la aplicacion macOS Outlier como frontend de inferencia.
-- Capacidades multimodales, modo thinking o audio: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional multi-turno en modo chat e instruct.
+- Razonamiento y conocimiento general, con ejemplos de la model card sobre explicación de conceptos técnicos.
+- Soporte de function calling y tool use (etiquetas `function-calling` y `tool-use` en el repositorio).
+- Capacidades multilingües en 14 idiomas europeos, incluido el español.
+- Ejecución totalmente local y offline en macOS sobre Apple Silicon, sin nube ni claves de API.
+- Integración con `mlx-lm` para scripts y pipelines de generación.
+- Capacidad de resumen y comparación de conceptos técnicos (ejemplos de la model card sobre cuantización 4-bit frente a 8-bit).
+- No se documentan en la información disponible capacidades de visión, audio ni modo de razonamiento extendido (thinking) para esta conversión.
 
 ## Casos de uso
 
-- Asistente conversacional privado en escritorio: ejecutar el modelo con `mlx-lm` o la app Outlier para mantener conversaciones multi-turno sin enviar datos a la nube, adecuado para entornos con requisitos de confidencialidad.
-- Prototipado de agentes con tool calling en local: usar el soporte declarado de function calling para conectar el modelo a scripts locales, APIs internas o automatizaciones sin depender de un proveedor externo.
-- Analisis y resumen de documentos sensibles: procesar contratos, informes o notas internas en un Mac Studio o MacBook Pro con memoria unificada suficiente, manteniendo el contenido fuera de servicios de terceros.
-- Desarrollo y revision de codigo en local: emplear el modelo como asistente de programacion dentro del editor o en scripts, aprovechando la ventana de contexto del modelo base (a confirmar en su model card).
-- Traduccion y redaccion multilingue: cubrir combinaciones entre los 14 idiomas declarados, util para equipos que trabajan con documentacion en varias lenguas europeas.
-- Educacion y experimentacion con modelos grandes en hardware de consumo: servir como banco de pruebas para estudiar el impacto de la cuantizacion 4-bit frente al modelo original en tareas de razonamiento.
-- Despliegue en estaciones de trabajo sin GPU dedicada: aprovechar Metal y la memoria unificada de los chips M-series para inferencia de un modelo de 27B alli donde no hay acceso a CUDA.
+- Asistente de código y documentación en local: el modelo puede generar y explicar fragmentos de código en un Mac sin enviar el código a servicios externos, lo que encaja en equipos con requisitos de confidencialidad.
+- Atención al cliente prototipo: permite construir un chatbot multi-turno con contexto conversacional y function calling para consultar APIs internas, ejecutándose en la propia estación de trabajo durante el desarrollo.
+- Análisis de documentos sensibles: resumen y extracción de información de contratos o informes que no pueden salir de la organización, aprovechando la inferencia offline y la ausencia de telemetría de nube.
+- Automatización de agentes locales: con soporte de tool use, se puede integrar en flujos de varios pasos que invocan scripts locales, ficheros o servicios del propio Mac.
+- Traducción y redacción multilingüe: al cubrir 14 idiomas europeos, sirve para borradores y traducciones internas entre español, inglés, francés, alemán, italiano y portugués, entre otros.
+- Generación de contenido asistida en estaciones de trabajo macOS: redacción de correos, resúmenes de reuniones y borradores de documentación técnica sin depender de conectividad.
+- Evaluación y benchmarking local de modelos: útil para investigadores que quieran comparar el comportamiento de Gemma 3 27B cuantizado frente al original en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con el modelo base o con otras cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio pesa 15,2 GB en safetensors 4-bit; se recomienda al menos 18-20 GB de memoria unificada libre para cargar pesos y trabajar con contexto, y 24 GB o mas para margenes comodos.
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4) con Metal; segun los tags, MacBook Air, MacBook Pro, Mac mini y Mac Studio.
-- Viabilidad en consumer: si, en configuraciones de Mac con 24 GB o 32 GB de memoria unificada en adelante; los modelos con 16 GB son marginales para un 27B en 4 bits.
-- Despliegue: `mlx-lm` (CLI y API Python) y la aplicacion macOS Outlier; no esta pensado para vLLM, TGI ni llama.cpp, que no consumen pesos MLX de forma nativa.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: el repositorio pesa 15,2 GB en 4 bits, por lo que se necesita al menos esa cantidad de memoria unificada más margen para el contexto y el runtime de MLX; en la práctica, se recomienda un Mac con 24 GB o más de memoria unificada, y 32 GB o más para contextos largos.
+- GPU recomendadas: chips Apple Silicon M1, M2, M3 y M4 (incluidos Pro, Max y Ultra); el repositorio etiqueta explícitamente MacBook Air, MacBook Pro, Mac mini y Mac Studio.
+- Cabe en GPU de consumo: sí, en el sentido de que cabe en Macs de consumo con memoria unificada suficiente; no está pensado para GPUs NVIDIA/AMD, ya que el formato es MLX.
+- Opciones de despliegue: `mlx-lm` (librería oficial de Apple para MLX) y la aplicación Outlier para macOS; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Outlier-Ai/gemma-3-27b-it-MLX-4bit | 27B | no disponible | MLX safetensors 4-bit | gemma | Conversion comunitaria para Apple Silicon |
-| google/gemma-3-27b-it | 27B | no disponible | safetensors (original) | gemma | Modelo base oficial de Google, requiere mas memoria |
-| Outlier-Ai/Outlier-Core-27B-MLX-4bit | 27B | no disponible | MLX safetensors 4-bit | no disponible | Conversion del mismo autor distribuida en la app Outlier |
-| Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit | 30B (MoE, activos no disponibles) | no disponible | MLX safetensors 4-bit | no disponible | Alternativa orientada a codigo y tool calling en MLX |
+| Outlier-Ai/gemma-3-27b-it-MLX-4bit | 27,0B | no disponible | MLX safetensors 4-bit | gemma | Hugging Face, 858 descargas |
+| google/gemma-3-27b-it (original) | 27,0B | no disponible | safetensors bf16 | gemma | Hugging Face (oficial de Google) |
+| Outlier-Ai/Outlier-Core-27B-MLX-4bit | no disponible | no disponible | MLX safetensors 4-bit | no disponible | Hugging Face, 55 descargas |
+| Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit | no disponible | no disponible | MLX safetensors 4-bit | no disponible | Hugging Face, 1.598 descargas |
+
+La comparación directa más justa es con el modelo original de Google: esta conversión ofrece el mismo número de parámetros con un peso de repositorio de 15,2 GB frente al checkpoint bf16, a cambio de una posible pérdida de precisión por la cuantización a 4 bits. Las otras conversiones de Outlier (Core 27B, Qwen3-Coder 30B-A3B) son alternativas del mismo ecosistema MLX, pero no se dispone de sus especificaciones completas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion 4-bit puede degradar la calidad respecto al modelo original de 27B, especialmente en tareas de razonamiento largo o generacion de codigo; no se aportan mediciones de esa perdida.
-- Solo funciona en el ecosistema MLX/Apple Silicon; no es portable a CUDA, ROCm ni CPU generica sin reconversion.
-- La licencia es la Gemma License, con terminos y restricciones de uso que deben revisarse antes de un despliegue comercial; la model card remite a la licencia del modelo base.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas en esta conversion.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; se heredan los del modelo base.
-- La model card mezcla contenido promocional de la aplicacion Outlier con la ficha tecnica; las cifras citadas como "experimentos internos" no constituyen validacion independiente.
-- No se especifican la longitud de contexto efectiva ni el comportamiento del modelo con prompts muy largos tras la cuantizacion.
-- El modelo no se distribuye dentro de la aplicacion Outlier, segun indica el propio autor.
+- La cuantización a 4 bits puede degradar la calidad frente al modelo original en tareas de razonamiento complejo, matemáticas y generación de código; no se han publicado evaluaciones que cuantifiquen esta pérdida.
+- La model card advierte de que las cifras mencionadas provienen de experimentos internos y no de pruebas de release del equipo.
+- Riesgo de alucinación inherente al modelo base: puede generar afirmaciones plausibles pero falsas, especialmente en dominios especializados.
+- Sesgos conocidos del modelo base de Google no documentados en esta conversión; se recomienda consultar la model card original.
+- Restricciones de licencia: se hereda la licencia `gemma` de Google, que incluye condiciones de uso comercial y de redistribución; es obligatorio revisar los términos de Gemma antes de un despliegue en producción.
+- Compatibilidad limitada a macOS con Apple Silicon y al framework MLX; no es utilizable en GPUs NVIDIA ni en servidores Linux sin conversión adicional.
+- Contexto máximo no documentado en la información disponible; conviene verificar la longitud de ventana del modelo base antes de diseñar aplicaciones con contexto largo.
+- El modelo no está incluido en la aplicación Outlier, según la propia model card, por lo que su soporte y mantenimiento pueden ser menores que el de los modelos publicados oficialmente por el equipo.
+- Cobertura lingüística limitada a 14 idiomas europeos; no se garantiza un rendimiento equivalente en otras lenguas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Outlier-Ai/gemma-3-27b-it-MLX-4bit
 - Modelo base: https://huggingface.co/google/gemma-3-27b-it
-- Aplicacion Outlier: https://outlier.host/
-- Otras conversiones del autor:
-  - https://huggingface.co/Outlier-Ai/gemma-3-4b-it-MLX-4bit
-  - https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-  - https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
-  - https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-  - https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- Libreria de inferencia: https://github.com/ml-explore/mlx-lm
+- Aplicación Outlier para macOS: https://outlier.host/
+- Conversión gemma-3-4b-it MLX 4-bit: https://huggingface.co/Outlier-Ai/gemma-3-4b-it-MLX-4bit
+- Conversión DeepSeek-R1-Distill-Qwen-7B MLX 4-bit: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
+- Conversión Qwen3-Coder-30B-A3B-Instruct MLX 4-bit: https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+- Conversión Outlier-Core-27B MLX 4-bit: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Conversión Outlier-Nano-4B MLX 4-bit: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit

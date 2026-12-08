@@ -2,83 +2,90 @@
 
 ## Resumen
 
-Tectal es un modelo de decisión (decision model) para tareas de elección múltiple, desarrollado por AleksanderObuchowski y publicado en Hugging Face bajo una licencia de tipo research-preview con acceso restringido. Se construye como un adaptador LoRA sobre google/gemma-4-31b-it, lo que implica que hereda la arquitectura y el conocimiento del modelo base de Google, pero se especializa en seleccionar una opción entre varias alternativas dadas. El pipeline declarado es `multiple-choice` y los idiomas soportados son polaco (pl) e inglés (en).
+Tectal es un modelo de decisión (decision model) para polaco e inglés desarrollado por AleksanderObuchowski. No es un modelo de chat al uso: recibe una pregunta, entre 2 y 26 opciones y, opcionalmente, un contexto, y devuelve una probabilidad para cada opción. Por defecto razona primero en un canal de pensamiento oculto (etiquetas think) y después lee la probabilidad de la letra de cada opción; dispone además de un modo rápido que responde en un único forward pass.
 
-El modelo se distribuye en dos formatos: safetensors (pesos del adaptador) y GGUF (para su uso con llama.cpp y herramientas compatibles). A pesar de que el modelo base tiene 31 000 millones de parámetros, el dato de parámetros totales reportado en safetensors es de 122 429 440, lo que corresponde al tamaño del adaptador LoRA y no al del modelo completo. El repositorio ocupa 15,2 GB, un tamaño coherente con la inclusión de pesos cuantizados en GGUF además de los safetensors del adaptador.
+El modelo se presenta como una versión cuantizada de `google/gemma-4-31b-it` y está pensado para tareas de elección múltiple y razonamiento. Según la model card, ocupa 13,7 GiB en disco (menos de una cuarta parte de los 59 GiB de basal-omni-1.0-ultra) y cabe en una GPU de 16 GiB con un contexto de 16k tokens. En sus tareas de decisión reporta 90,1 en modo razonamiento y 91,7 en modo rápido, frente a 85,7 de basal-omni-1.0-ultra.
 
-Su relevancia radica en ser un ejemplo de especialización mediante LoRA sobre un modelo grande para una tarea concreta (elección múltiple), con soporte para inferencia local vía llama.cpp gracias al formato GGUF. No obstante, la información pública disponible es muy limitada: no hay descargas ni likes, no se han publicado resultados de benchmarks en la información proporcionada y el acceso está restringido, lo que condiciona su evaluación y adopción.
+Es relevante por su enfoque poco habitual: en lugar de generar texto libre, expone directamente una distribución de probabilidad sobre un conjunto cerrado de opciones, lo que lo hace adecuado para sistemas de enrutado, clasificación y evaluación automática. Se distribuye como research preview con acceso controlado y licencia `other` bajo el nombre `research-preview`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre google/gemma-4-31b-it) |
-| Parametros totales | 122.429.440 (adaptador LoRA en safetensors); modelo base: 31 000 millones (según nomenclatura del modelo base) |
+| Arquitectura | transformer (derivado de google/gemma-4-31b-it, cuantizado); no se detalla la arquitectura interna |
+| Parametros totales | 122.429.440 (122,4 M, segun safetensors) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones no especificadas); safetensors |
-| Idiomas soportados | pl, en |
-| Licencia | research-preview (license:other) |
+| Longitud de contexto | 16k tokens (segun la model card, cabe en GPU de 16 GiB con ese contexto) |
+| Tipos de cuantizacion | GGUF (tag); no se detallan los niveles concretos |
+| Idiomas soportados | polaco (pl), ingles (en) |
+| Licencia | other / research-preview (acceso controlado por el autor) |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-Tectal no es un modelo entrenado desde cero, sino un adaptador LoRA (Low-Rank Adaptation) aplicado sobre google/gemma-4-31b-it. Por tanto, la arquitectura subyacente es la del modelo base de Google (familia Gemma), si bien la información proporcionada no detalla la arquitectura interna del mismo (tipo de transformer, mecanismos de atención, etc.). El adaptador añade un número reducido de parámetros entrenables (122 429 440 según safetensors) que se combinan con los pesos congelados del modelo base.
+La informacion disponible indica que Tectal deriva de `google/gemma-4-31b-it` mediante cuantizacion, con un total de 122,4 M de parametros en los pesos safetensors publicados. La model card menciona el uso de LoRA y compatibilidad con llama.cpp, aunque no se detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si hubo fases de RLHF o DPO.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de los datos ni si se aplicaron técnicas de RLHF o DPO. La tarea declarada es `multiple-choice`, lo que sugiere un ajuste orientado a la selección de respuestas entre opciones, probablemente mediante un formato de clasificación o puntuación de candidatos. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La disponibilidad en GGUF indica compatibilidad con llama.cpp, lo que facilita la inferencia local del adaptador junto con el modelo base cuantizado.
+La innovacion principal es el formato de salida: el modelo no genera texto libre, sino que calcula la probabilidad de cada una de las opciones (entre 2 y 26) tras un razonamiento interno opcional. Dispone de dos modos de inferencia: un modo razonamiento, que emplea un canal de pensamiento oculto con etiquetas think antes de leer las probabilidades, y un modo rapido, que responde en un unico forward pass.
 
 ## Capacidades
 
-- Selección de respuesta en tareas de elección múltiple: el pipeline declarado es `multiple-choice`, por lo que el modelo está orientado a puntuar o elegir entre varias opciones dadas.
-- Soporte bilingüe polaco-inglés: los idiomas declarados son pl y en, lo que permite su uso en tareas de elección múltiple en ambos idiomas.
-- Herencia de capacidades del modelo base: al ser un adaptador sobre google/gemma-4-31b-it, conserva las capacidades generales del modelo base (generación de texto, razonamiento, conocimiento general), aunque no se detallan en la información disponible.
-- Inferencia local vía llama.cpp: la distribución en GGUF permite ejecutar el modelo con herramientas compatibles con llama.cpp.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking en la información proporcionada.
+- Decision entre 2 y 26 opciones con devolucion de probabilidad por opcion.
+- Razonamiento en canal oculto (etiquetas think) en modo razonamiento.
+- Modo rapido de un solo forward pass para baja latencia.
+- Acepta contexto opcional junto a la pregunta y las opciones.
+- Capacidades multilingues limitadas a polaco e ingles.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación automatizada de exámenes tipo test: el modelo puede recibir una pregunta con varias opciones y seleccionar la respuesta correcta, aprovechando su ajuste específico para `multiple-choice`.
-- Clasificación de respuestas en encuestas: dado un conjunto de opciones predefinidas, el modelo asigna la opción más probable, útil para procesar respuestas abiertas y mapearlas a categorías cerradas.
-- Filtrado de candidatos en pipelines de anotación: en tareas de etiquetado donde cada ítem tiene un conjunto finito de etiquetas, el modelo puede puntuar cada opción y priorizar la revisión humana sobre los casos ambiguos.
-- Soporte a sistemas de preguntas y respuestas con opciones cerradas: en asistentes que deben elegir entre alternativas predefinidas (por ejemplo, selección de producto o categoría), el modelo puede resolver la elección en polaco o inglés.
-- Evaluación de modelos o datasets en investigación: al ser un modelo de investigación con licencia research-preview, puede emplearse como baseline en experimentos de elección múltiple en entornos académicos.
-- Despliegue local en entornos con recursos limitados: gracias al formato GGUF y a que el adaptador es pequeño, puede ejecutarse con llama.cpp sobre el modelo base cuantizado, sin depender de infraestructura en la nube.
+- Enrutado de consultas en asistentes: dada una pregunta del usuario y un conjunto de intenciones posibles, Tectal devuelve la probabilidad de cada una, lo que permite dirigir la peticion al modulo o flujo adecuado con un umbral de confianza configurable.
+- Clasificacion de tickets de soporte: con las categorias del sistema de ticketing como opciones y el texto del ticket como contexto, el modelo asigna probabilidades por categoria y facilita el triaje automatico en polaco e ingles.
+- Evaluacion automatica de respuestas: plantear la correccion de una respuesta como una eleccion multiple entre opciones de calidad permite obtener una puntuacion probabilistica en lugar de una salida binaria.
+- Moderacion y filtrado de contenido: definir opciones de politica (permitir, revisar, bloquear) y usar las probabilidades para decidir cuando se requiere revision humana.
+- Seleccion en pipelines de recuperacion: dado un contexto recuperado y varias respuestas candidatas, elegir la mas probable como salida final del sistema RAG.
+- Investigacion en razonamiento: el modo rapido y el modo razonamiento permiten comparar el efecto del razonamiento interno sobre la misma tarea de decision con el mismo modelo.
+- Despliegue en hardware modesto: al ocupar 13,7 GiB y caber en una GPU de 16 GiB con contexto de 16k, puede ejecutarse en entornos de laboratorio con una sola GPU consumer de gama alta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Tarea | Tectal (razonamiento) | Tectal (rapido) | basal-omni-1.0-ultra |
+|---|---|---|---|
+| Tareas de decision (autor) | 90,1 | 91,7 | 85,7 |
+
+Los datos proceden de la model card del autor y corresponden a sus propias tareas de decision; no se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa. El adaptador LoRA ocupa 122 429 440 parámetros, pero requiere cargar el modelo base google/gemma-4-31b-it, de 31 000 millones de parámetros. En cuantización de 4 bits, el modelo base necesitaría aproximadamente 16-18 GB de VRAM; en 8 bits, en torno a 31-33 GB; en fp16, unos 62 GB. Estas cifras son estimaciones a partir del tamaño del modelo base y no datos publicados para Tectal.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del modelo base, serían necesarias GPU con al menos 24 GB de VRAM para cuantizaciones agresivas (RTX 3090/4090) y GPU de datacenter (A100 40/80 GB, H100) para precisiones mayores.
-- ¿Cabe en GPU de consumo? Con cuantización de 4 bits del modelo base, podría caber en GPUs de 24 GB (RTX 3090, RTX 4090) y posiblemente en GPUs de 16 GB con cuantizaciones más agresivas, aunque no se dispone de confirmación oficial.
-- Opciones de despliegue: llama.cpp (soporte GGUF declarado), y herramientas compatibles con GGUF como Ollama o LM Studio. No se documenta soporte explícito para vLLM o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 13,7 GiB de pesos; la model card indica que cabe en una GPU de 16 GiB con contexto de 16k tokens.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB) al limite, A100 y H100 sin problema.
+- Cabe en GPU consumer: si, en tarjetas de 16 GiB o mas con contexto de 16k; en tarjetas de 12 GiB requeriria cuantizacion adicional, no detallada.
+- Opciones de despliegue: transformers, llama.cpp (tag del modelo), GGUF; vLLM, TGI y Ollama no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponible; el modo rapido reduce la inferencia a un unico forward pass, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia estructural, el modelo base google/gemma-4-31b-it es el punto de comparación natural, pero no se han publicado métricas de Tectal frente a alternativas de elección múltiple.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento (tareas de decision) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tectal | 122,4 M (adaptador LoRA) sobre base de 31 000 M | no disponible | research-preview | safetensors, GGUF | Especializado en multiple-choice, pl/en |
-| google/gemma-4-31b-it | 31 000 M (según nomenclatura) | no disponible | no disponible | no disponible | Modelo base sobre el que se aplica el LoRA |
-| Alternativas de elección múltiple | no disponible | no disponible | no disponible | no disponible | No se dispone de datos |
+| Tectal | 122,4 M (pesos publicados) | 16k | 90,1 / 91,7 | research-preview | Hugging Face, acceso controlado |
+| basal-omni-1.0-ultra | no disponible | no disponible | 85,7 | no disponible | no disponible |
+
+No se dispone de informacion sobre otros modelos comparables de decision multiple en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face, lo que limita su uso inmediato y su reproducibilidad.
-- Licencia research-preview: no está claro si permite uso comercial; debe revisarse la licencia `other` asociada antes de cualquier despliegue en producción.
-- Información muy escasa: no se documentan datos de entrenamiento, benchmarks, contexto máximo ni detalles de arquitectura, lo que impide evaluar su calidad de forma rigurosa.
-- Riesgo de alucinación: al heredar el comportamiento del modelo base y no disponer de métricas, no puede descartarse la generación de respuestas incorrectas o inconsistentes en tareas de elección múltiple.
-- Sesgos: no se han publicado análisis de sesgos; al estar entrenado presumiblemente con datos en polaco e inglés, puede presentar sesgos culturales y lingüísticos propios de esos idiomas.
-- Limitaciones de idioma: solo se declaran pl y en; el rendimiento en otros idiomas no está garantizado.
-- Dependencia del modelo base: el adaptador requiere cargar google/gemma-4-31b-it, con los requisitos de hardware y las condiciones de licencia que ello implica.
-- Sin métricas de producción: no hay datos de latencia, throughput ni estabilidad, por lo que su uso en producción requeriría una evaluación propia.
+- El modelo solo soporta polaco e ingles; no se garantiza su comportamiento en otros idiomas.
+- Es un modelo de decision cerrada (2 a 26 opciones), no un generador de texto libre; usarlo fuera de ese formato no es su proposito.
+- La licencia es `research-preview` con acceso controlado por el autor; el uso comercial no esta garantizado y requiere revisar `LICENSE.md` y solicitar acceso.
+- Los benchmarks publicados son del propio autor sobre sus tareas de decision, sin validacion externa.
+- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones especificas de contexto mas alla de los 16k tokens.
+- La cuantizacion de un modelo base de 31B a 122,4 M de parametros publicados implica perdida de capacidad respecto al original; conviene validar el rendimiento en el dominio concreto antes de produccion.
+- El modo rapido obtiene mejor puntuacion que el modo razonamiento en las tareas del autor, lo que sugiere que el razonamiento interno no siempre aporta ventaja.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AleksanderObuchowski/Tectal
+- Modelo en Hugging Face: https://huggingface.co/AleksanderObuchowski/Tectal
 - Modelo base: https://huggingface.co/google/gemma-4-31b-it
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Licencia: LICENSE.md (referenciada en la model card, dentro del repositorio)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

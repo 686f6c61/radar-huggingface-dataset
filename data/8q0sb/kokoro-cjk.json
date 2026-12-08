@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "perennialtech/kokoro-cjk",
+  "renamed_at": "2026-12-08T02:12:58.636Z",
   "benchmarks": [],
   "sources": []
 }

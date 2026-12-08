@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Qwen3.5-9B-MLX-8bit es una cuantizacion en 8 bits del modelo Qwen/Qwen3.5-9B, publicada por Xylolabs y optimizada para ejecutarse con la libreria MLX sobre hardware Apple Silicon. El modelo base es un transformer multimodal de Qwen (Alibaba) con aproximadamente 8.950 millones de parametros totales en su version de pesos de texto, del que esta version conserva unicamente la torre de texto y descarta la torre de vision y la capa MTP (multi-token prediction) del original.
+Qwen3.5-9B-MLX-8bit es una cuantización a 8 bits del modelo Qwen/Qwen3.5-9B, publicada por Xylolabs y empaquetada en formato MLX para su ejecución sobre Apple Silicon mediante la librería `mlx-lm`. El modelo original lo desarrolla el equipo Qwen (Alibaba), y esta versión se limita a los pesos de texto: se eliminan explícitamente la torre de visión y la capa MTP (multi-token prediction) del modelo base. Con 8.953.801.728 parámetros reales según los safetensors y un peso en disco de 9,51 GB, está pensado para despliegues locales en Mac con memoria unificada.
 
-El paquete resuelve un problema muy concreto: permitir ejecutar un modelo de ~9B en Macs con memoria unificada, manteniendo una fidelidad numerica alta respecto a los pesos BF16 de referencia. Segun la model card, la cuantizacion 8-bit alcanza una divergencia KL de 0.000573 en WikiText-2 y un 99.05% de coincidencia top-1, muy por encima de las conversiones 8-bit de mlx-community y lmstudio-community, que se quedan en torno al 97.6-98.0% de top-1.
+La relevancia de esta ficha es doble. Por un lado, ofrece una vía práctica para ejecutar un modelo de casi 9.000 millones de parámetros en hardware de consumo de Apple con una degradación de precisión muy contenida: la model card reporta una divergencia KL media de 0,000573 frente a la referencia BF16 en WikiText-2, con un 99,05 % de coincidencia top-1. Por otro, el autor publica una tabla comparativa de cuantizaciones (3, 4, 6 y 8 bits) con métricas de fidelidad, lo que permite elegir el compromiso tamaño/precisión con datos medidos en lugar de estimaciones.
 
-La relevancia actual es doble: por un lado, MLX se ha consolidado como el runtime de referencia para inferencia local en Apple Silicon; por otro, la tecnica de cuantizacion aplicada por Xylolabs (OBS con Hessiano completo en dos pasadas y reajuste de escalas y sesgos) demuestra que es posible reducir el error de cuantizacion en un orden de magnitud frente a metodos RTN tradicionales. La licencia Apache 2.0 facilita su uso comercial.
+La licencia es Apache 2.0, heredada del modelo base, y el pipeline declarado es text-generation con soporte conversacional. Al tratarse de una cuantización, sus capacidades funcionales dependen del modelo Qwen3.5-9B subyacente; esta ficha solo documenta lo que la información disponible confirma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5; se omite torre de vision y capa MTP en esta conversion) |
-| Parametros totales | 8.953.801.728 (~8.95B) |
+| Arquitectura | Transformer (familia Qwen3.5); pesos de texto únicamente, sin torre de visión ni capa MTP |
+| Parametros totales | 8.953.801.728 (8,95 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 256K tokens (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8-bit (esta publicacion); 4-bit disponible en el mismo repo como variante |
+| Longitud de contexto | 256K (según la tabla de hardware de la model card) |
+| Tipos de cuantizacion | 8 bits (esta variante); el autor publica además 3, 4 y 6 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantizado, libreria mlx) |
+| Formato de pesos | safetensors (cuantizados para MLX); tamaño del repo 9,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-9B es un transformer denso de aproximadamente 9B parametros. La model card de esta conversion no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esa informacion corresponderia a la model card del modelo original de Qwen, que no se incluye en la informacion proporcionada. Lo que si se documenta es que el modelo base es multimodal (incluye torre de vision) y dispone de una capa MTP (multi-token prediction), ambas eliminadas en esta conversion para reducir el tamano y centrarse en generacion de texto.
+La información disponible no detalla la arquitectura interna del modelo base Qwen3.5-9B más allá de su pertenencia a la familia Qwen3.5 y de la existencia de una torre de visión y una capa MTP en el modelo completo, ambas descartadas en esta conversión. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones de atención o decodificación del modelo original.
 
-La innovacion tecnica destacable de esta publicacion no esta en la arquitectura, sino en el proceso de cuantizacion. Segun la seccion de actualizaciones, los pesos 4-bit se regeneraron con OBS (optimal brain surgeon) de Hessiano completo en dos pasadas y reajuste posterior de escalas y sesgos, lo que redujo la KL de 0.063576 a 0.024386 en WikiText-2 y de 0.067069 a 0.017237 en chat respecto a la build RTN anterior. La version 8-bit, que es la que nos ocupa, mantiene una KL de 0.000573 (WikiText-2), 0.000806 (chat) y 0.000343 (held-out), con top-1 del 99.05%, 99.16% y 98.65% respectivamente. La evaluacion se realizo sobre 40/20/20 fragmentos de 512 tokens de WikiText-2, chat y texto held-out.
+Lo que sí está documentado es el proceso de cuantización. El autor menciona el uso de reconstrucción por bloques y, para la variante de 3 bits, una actualización con "2-pass Full-Hessian OBS + Gauss-Seidel refit + block reconstruction". La conversión a MLX se realizó con `mlx-lm` en su versión 0.32.2. La model card incluye métricas de fidelidad frente a la referencia BF16 medidas sobre WikiText-2, un conjunto de chat y un conjunto held-out, con divergencia KL y coincidencia top-1 por cada tamaño de cuantización.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general, con modo de razonamiento activado por defecto ("the model thinks by default").
-- Modo de respuesta directa sin razonamiento, activable mediante `--chat-template-config '{"enable_thinking": false}'`.
-- Generacion de codigo y matematicas: capacidad heredada del modelo base Qwen3.5, aunque no se documentan benchmarks especificos en esta conversion.
-- Soporte multilingue: no disponible en la informacion proporcionada (los idiomas no se listan).
-- Tool calling / function calling: no documentado explicitamente en esta model card; debe verificarse contra la documentacion del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en esta ficha.
-- Vision: no soportada en esta conversion (la torre de vision se omite deliberadamente).
-- Contexto largo: hasta 256K tokens segun la tabla de recomendaciones de hardware.
+- Generación de texto y conversación multi-turno, con plantilla de chat propia del modelo base.
+- Modo de razonamiento activado por defecto ("el modelo piensa por defecto"); puede desactivarse con la opción de plantilla `enable_thinking: false` para obtener respuestas directas.
+- Ejecución local en Apple Silicon mediante MLX (`mlx_lm.generate` y `mlx_lm.chat`).
+- Contexto largo de hasta 256K tokens según la tabla de hardware del autor.
+- Capacidades de visión: no disponibles en esta variante (la torre de visión se elimina en la conversión).
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la información proporcionada; debe verificarse en la documentación del modelo base Qwen3.5-9B.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede gestionar dialogos multi-turno con contexto de hasta 256K tokens, lo que permite mantener conversaciones largas o adjuntar documentos extensos sin truncar, todo ello en memoria unificada de un Mac Studio o MacBook de gama alta.
-- Generacion de codigo en el editor: al ejecutarse via `mlx_lm.chat`, se integra en flujos de trabajo locales (por ejemplo, extensiones de VS Code o scripts propios) sin depender de la nube, lo que resulta util para entornos con requisitos de privacidad.
-- Procesamiento de documentos largos: con 256K de contexto y buena fidelidad de cuantizacion (top-1 del 99% en WikiText-2), es adecuado para resumir, extraer informacion o responder preguntas sobre contratos, informes o bases de conocimiento extensas.
-- Razonamiento asistido con modo thinking: el modo de razonamiento por defecto permite abordar problemas de matematicas o logica paso a paso; para tareas simples se puede desactivar y reducir latencia.
-- Prototipado e investigacion en Apple Silicon: investigadores que necesiten comparar tecnicas de cuantizacion pueden usar este repo como referencia, ya que incluye CSV de precision (`accuracy-by-size.csv`) y graficas de KL y top-1.
-- Despliegue en estaciones de trabajo Mac Studio: la tabla de hardware de la model card confirma compatibilidad con Mac Studio M5 Max y M5 Ultra desde 36 GB de memoria unificada, lo que permite montar un servicio de inferencia local para equipos pequenos.
-- Evaluacion de fidelidad de cuantizacion: util como baseline para medir el impacto de distintas tecnicas (RTN, GPTQ, OBS) sobre un modelo de ~9B, gracias a las metricas publicadas.
+- Asistente conversacional local en Mac: con 9,51 GB de pesos y contexto de 256K, puede mantener conversaciones largas y con mucho historial en un Mac Studio con memoria unificada, sin depender de servicios en la nube.
+- Procesamiento de documentos extensos en local: la ventana de 256K permite cargar contratos, informes o bases de código completas y formular preguntas sobre ellos manteniendo la privacidad del contenido.
+- Generación de código en estaciones de trabajo Apple: al ejecutarse con `mlx-lm` sobre Metal, encaja en flujos de autocompletado y revisión de código sin GPU dedicada, siempre que se valide el soporte de instrucciones del modelo base.
+- Prototipado e investigación de cuantizaciones: la tabla de fidelidad por tamaño (3/4/6/8 bits) permite estudiar el impacto de la cuantización en la calidad con métricas KL y top-1 reproducibles.
+- Razonamiento paso a paso con control de coste: el modo de pensamiento por defecto sirve para tareas de análisis y planificación; desactivarlo reduce latencia en consultas simples.
+- Evaluación comparativa de despliegues: útil como referencia de "8 bits en MLX" frente a otras cuantizaciones del mismo modelo para decidir el tamaño adecuado al hardware disponible.
+- Educación y demos: ejecución en un solo equipo con instrucciones de dos comandos (`pip install mlx-lm==0.32.2` y `mlx_lm.chat`), adecuada para talleres y pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Lo que si publica son metricas de fidelidad de cuantizacion frente a los pesos BF16 de referencia:
+La model card no publica benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Sí publica métricas de fidelidad de la cuantización frente a la referencia BF16:
 
-| Variante | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| MLX 8-bit (esta publicacion) | 9.51 GB | 0.000573 | 99.05% | 0.000806 | 99.16% | 0.000343 | 98.65% |
-| MLX 4-bit (misma autoria) | 5.70 GB | 0.024386 | 92.22% | 0.017237 | 92.84% | 0.027930 | 92.30% |
-| lmstudio-community 8-bit | 9.51 GB | 0.002001 | 97.68% | 0.002086 | 97.98% | 0.000866 | 97.67% |
-| mlx-community 8-bit | 9.51 GB | 0.001977 | 97.62% | 0.001920 | 98.20% | 0.000858 | 97.65% |
-| lmstudio-community 4-bit | 5.04 GB | 0.080403 | 87.38% | 0.082229 | 87.35% | 0.078266 | 83.69% |
-| mlx-community 4-bit | 5.04 GB | 0.079806 | 87.49% | 0.082142 | 87.53% | 0.078624 | 83.71% |
+| MLX 8-bit (esta) | 9,51 GB | 0,000573 | 99,05 % | 0,000806 | 99,16 % | 0,000343 | 98,65 % |
+| MLX 6-bit | 7,276 GB | 0,003068 | 97,27 % | no disponible | no disponible | 0,002201 | 97,57 % |
+| MLX 4-bit | 5,700470 GB | 0,024386 | 92,220 % | 0,017237 | 92,843 % | 0,027930 | 92,304 % |
+| MLX 3-bit | 4,690 GB | 0,062546 | 88,67 % | 0,047200 | 90,749 % | 0,082314 | 87,72 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 9.51 GB para los pesos 8-bit, mas overhead de contexto KV. Con 36 GB de memoria unificada se puede ejecutar con contexto de 256K segun la model card.
-- Hardware recomendado segun el autor: Mac Studio M5 Max (32 o 40 nucleos de GPU, 36-128 GB) y Mac Studio M5 Ultra (96-512 GB). La model card no menciona MacBooks, aunque por memoria deberian ser viables modelos con 16 GB o mas.
-- Cabe en GPU de consumo: si, en el ecosistema Apple Silicon. No se documenta soporte para GPU NVIDIA o AMD en esta publicacion (es especifica de MLX).
-- Opciones de despliegue: `mlx-lm==0.32.2` (comandos `mlx_lm.generate` y `mlx_lm.chat`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son compatibles con el formato MLX de este repo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada: 9,51 GB de pesos; con caché KV para contexto largo, la memoria efectiva crece por encima de esa cifra. La model card asocia esta variante a equipos con 36 GB de memoria unificada o más para contexto de 256K.
+- Hardware recomendado según el autor: Mac Studio M5 Max (32 o 40 núcleos de GPU) con 36, 48, 64 o 128 GB; Mac Studio M5 Ultra con 96, 256 o 512 GB.
+- GPU NVIDIA (A100, H100, RTX 4090): no soportadas por este paquete, que está en formato MLX; para esas GPUs habría que usar los pesos originales en otro formato.
+- ¿Cabe en GPU de consumo? En el ecosistema Apple, sí: es un modelo de 9,5 GB que entra en equipos con 16-32 GB de memoria unificada, aunque el autor solo documenta configuraciones de 36 GB en adelante para contexto completo.
+- Despliegue: `mlx-lm==0.32.2` (comandos `mlx_lm.generate` y `mlx_lm.chat`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Fidelidad de cuantizacion (top-1 WikiText-2) |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-9B-MLX-8bit | ~8.95B | 256K | MLX safetensors 8-bit | Apache 2.0 | 99.05% |
-| mlx-community/Qwen3.5-9B 8-bit | ~8.95B | no disponible | MLX 8-bit | Apache 2.0 (heredada) | 97.62% |
-| lmstudio-community/Qwen3.5-9B 8-bit | ~8.95B | no disponible | MLX 8-bit | Apache 2.0 (heredada) | 97.68% |
-| Xylolabs/Qwen3.5-9B-MLX-4bit | ~8.95B | 256K | MLX 4-bit (5.70 GB) | Apache 2.0 | 92.22% |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---:|---|---|---|---|
+| Xylolabs/Qwen3.5-9B-MLX-8bit | 8,95 mil M | 256K | MLX safetensors 8-bit | Apache 2.0 | 9,51 GB; KL 0,000573 en WikiText-2 |
+| Xylolabs/Qwen3.5-9B-MLX-6bit | 8,95 mil M | 256K | MLX safetensors 6-bit | Apache 2.0 | 7,276 GB; KL 0,003068 |
+| Xylolabs/Qwen3.5-9B-MLX-4bit | 8,95 mil M | 256K | MLX safetensors 4-bit | Apache 2.0 | 5,700470 GB; KL 0,024386 |
+| Qwen/Qwen3.5-9B (base) | 8,95 mil M (texto) | no disponible | safetensors (BF16) | Apache 2.0 | Referencia de precisión completa; incluye visión y MTP |
 
-La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de modelos de otros fabricantes con los que contrastar.
+No se dispone de datos de benchmarks de tareas que permitan comparar con modelos de otros autores de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la torre de vision del modelo base se ha eliminado, por lo que no admite entradas de imagen.
-- Solo Apple Silicon: el formato MLX no es portable a CUDA, ROCm ni CPU generica; requiere hardware Apple y `mlx-lm`.
-- Idiomas no documentados: la model card no especifica que lenguas soporta; debe consultarse la documentacion del modelo base Qwen3.5-9B antes de usarlo en produccion multilingue.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de factualidad en esta conversion.
-- Sesgos: no documentados en la informacion proporcionada; se heredan del modelo base.
-- Tool calling y agentes: no confirmados en esta model card; verificar contra la documentacion oficial de Qwen3.5-9B.
-- Rendimiento en tareas: no hay benchmarks de MMLU, HumanEval o GSM8K para esta conversion; las metricas publicadas miden solo fidelidad de cuantizacion, no calidad absoluta.
-- Version de libreria fijada: la model card indica `mlx-lm==0.32.2`; versiones distintas pueden no cargar los pesos correctamente.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso `NOTICE` que acompana al repo.
+- Es una cuantización: introduce una pérdida de fidelidad medible (KL de 0,000573 en WikiText-2 y 0,000806 en chat), pequeña pero no nula; para tareas muy sensibles conviene validar contra el modelo BF16.
+- Se han eliminado la torre de visión y la capa MTP: no admite entradas de imagen y pierde cualquier capacidad asociada a la predicción multi-token del modelo original.
+- El paquete es específico de MLX y Apple Silicon; no es directamente utilizable en CUDA, ROCm ni en servidores x86 convencionales.
+- No se documentan los idiomas soportados; el rendimiento multilingüe debe verificarse empíricamente.
+- No hay información sobre sesgos, tasas de alucinación ni evaluaciones de seguridad en la model card.
+- El modo de razonamiento está activado por defecto, lo que incrementa el consumo de tokens y la latencia si no se desactiva explícitamente.
+- La licencia Apache 2.0 permite uso comercial, pero el autor indica que la conversión y cuantización están cubiertas en el fichero `NOTICE`; conviene revisarlo antes de redistribuir.
+- El número de descargas (296) y de likes (0) es bajo, por lo que la validación comunitaria es escasa; para producción conviene hacer pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Variante 4 bits: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-4bit
+- Variante 6 bits: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-6bit
+- Variante 3 bits: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-3bit
 - Repositorio MLX: https://github.com/ml-explore/mlx
-- CSV de precision: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-8bit/blob/main/accuracy-by-size.csv
-- Grafica KL: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-8bit/resolve/main/accuracy-kl-dark.png
-- Grafica top-1: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-8bit/resolve/main/accuracy-top1-dark.png
-- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de herramientas del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- CSV de precisión por tamaño: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-8bit/blob/main/accuracy-by-size.csv
+- Comparativa completa de benchmarks: https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-8bit/blob/main/BENCHMARKS.md

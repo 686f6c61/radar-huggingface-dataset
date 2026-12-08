@@ -5,7 +5,7 @@
   "author": "Lio0704",
   "url": "https://huggingface.co/Lio0704/admin-assistant-classifier",
   "created_at": "2026-12-07T13:32:06.000Z",
-  "updated_at": "2026-12-07T13:32:47.000Z",
+  "updated_at": "2026-12-07T16:21:58.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -16,7 +16,11 @@
     "safetensors",
     "distilbert",
     "text-classification",
-    "arxiv:1910.09700",
+    "student-project",
+    "en",
+    "fr",
+    "base_model:distilbert/distilbert-base-multilingual-cased",
+    "base_model:finetune:distilbert/distilbert-base-multilingual-cased",
     "text-embeddings-inference",
     "endpoints_compatible",
     "region:us"
@@ -29,7 +33,7 @@
   "storage_bytes": 541332756,
   "storage_human": "541 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "distilbert-base-multilingual-cased",
   "formats": [
     "safetensors"
   ],

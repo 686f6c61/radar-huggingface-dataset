@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3.5-2B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3.5-2B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "bambocher/Qwen3.5-2B-oQ8-mtp at main - Hugging Face",
-      "url": "https://huggingface.co/bambocher/Qwen3.5-2B-oQ8-mtp/tree/main",
-      "snippet": "bambocher / Qwen3.5-2B-oQ8-mtp Like 0 MLX Safetensors qwen3_5 oq quantized mtp 8-bit precision Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "Qwen3.5-2B - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/models/qwen3_5_2b",
-      "snippet": "Qwen3.5-2B Balanced 2B parameter model from the Qwen3.5 series for on‑device inference. Qwen3.5 is the latest multilingual language model series from Alibaba Cloud with improved reasoning and instruction‑following capabilities over Qwen3."
-    },
-    {
-      "title": "qwen3.5:2b - ollama.com",
-      "url": "https://ollama.com/library/qwen3.5:2b",
-      "snippet": "Qwen3.5 features the following enhancement: Unified Vision-Language Foundation: Early fusion training on multimodal tokens achieves cross-generational parity with Qwen3 and outperforms Qwen3-VL models across reasoning, coding, agents, and visual understanding benchmarks."
-    },
-    {
-      "title": "ai-hub-models/src/qai_hub_models/models/qwen3_5_2b/README.md ... - GitHub",
-      "url": "https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/qwen3_5_2b/README.md",
-      "snippet": "This is based on the implementation of Qwen3.5-2B found here. This repository contains scripts for optimized on-device export suitable to run on Qualcomm® devices. More details on model performance across various devices, can be found here. Qualcomm AI Hub Models uses Qualcomm AI Hub Workbench to compile, profile, and evaluate this model."
-    }
-  ]
+  "sources": []
 }

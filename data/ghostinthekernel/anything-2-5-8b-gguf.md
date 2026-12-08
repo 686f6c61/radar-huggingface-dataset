@@ -2,52 +2,54 @@
 
 ## Resumen
 
-Anything-2.5-8B-GGUF es una distribucion en formato GGUF del modelo Anything-2.5 (8B), un ajuste fino del checkpoint `mlabonne/Qwen3-8B-abliterated`, que a su vez deriva de Qwen3-8B con las direcciones de rechazo ablacionadas. El modelo lo publica el usuario de Hugging Face `ghostinthekernel` (Ariel Scott) bajo el identificador `ghostinthekernel/Anything-2.5-8B-GGUF`. Su proposito declarado es funcionar como asistente general y tecnico sin censura, con capacidades de razonamiento, codigo, matematicas y ciencia.
+Anything-2.5 (8B) es un modelo de lenguaje de 8.190.735.360 parametros, publicado en formato GGUF por el usuario ghostinthekernel bajo el identificador `ghostinthekernel/Anything-2.5-8B-GGUF`. Se trata de un ajuste fino del modelo `mlabonne/Qwen3-8B-abliterated`, que a su vez deriva de la familia Qwen3 de Alibaba. El autor lo presenta como un asistente general y tecnico "uncensored" (sin censura), orientado a razonamiento, generacion de codigo y conversacion general.
 
-El ajuste fino se ha realizado sobre ocho "pilares de inteligencia" segun la model card: destilacion de razonamiento de DeepSeek-R1, `FineTome-100k`, `Tulu-3`, `OpenCodeInstruct`, `OpenScienceReasoning-2`, `OpenMathReasoning`, `Dolphin-R1` y un conjunto sintetico de 1.000 muestras de persona. La arquitectura subyacente es la de Qwen3-8B, un transformer denso de aproximadamente 8.000 millones de parametros.
+El modelo se ha entrenado sobre ocho "pilares de inteligencia" segun la model card: destilacion de razonamiento de DeepSeek-R1, `FineTome-100k`, `Tulu-3`, `OpenCodeInstruct`, `OpenScienceReasoning-2`, `OpenMathReasoning`, `Dolphin-R1` y un conjunto sintetico de 1.000 muestras de persona. Esta combinacion busca cubrir razonamiento, codigo, matematicas, ciencia y estilo conversacional.
 
-La relevancia de esta publicacion es practica: ofrece el modelo en seis cuantizaciones GGUF (de Q2_K a Q8_0) con contextos por defecto configurados entre 8.192 y 32.768 tokens, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp u Ollama. El repositorio tiene muy poca traccion (0 descargas y 1 like en el momento de la consulta) y no incluye licencia declarada, lo que condiciona su uso en produccion.
+La relevancia actual del modelo radica en su publicacion como GGUF multi-cuantizacion, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp u Ollama, con ventanas de contexto configurables de hasta 65.536 tokens en las cuantizaciones mas altas. No obstante, la informacion disponible es escasa: no hay datos de benchmarks, licencia declarada ni idiomas soportados en la ficha de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-8B) |
-| Parametros totales | 8B (aproximado, segun nombre del modelo) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 32.768 tokens segun cuantizacion (8.192 en Q2_K y Q3_K_M; 16.384 en Q4_K_M y Q5_K_M; 32.768 en Q6_K y Q8_0) |
+| Arquitectura | Transformer (derivada de Qwen3, segun tags y modelo base) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Longitud de contexto | Hasta 65.536 tokens en Q6_K y Q8_0; 32.768 en Q4_K_M y Q5_K_M; 16.384 en Q2_K y Q3_K_M (valores por defecto de `num_ctx` en Ollama) |
 | Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `mlabonne/Qwen3-8B-abliterated`, una version de Qwen3-8B a la que se le han ablacionado las direcciones de rechazo, lo que elimina los mecanismos de negativa del modelo original. Sobre esa base, Anything-2.5 se ha ajustado segun la model card con una mezcla de ocho fuentes: destilacion de razonamiento de DeepSeek-R1, `FineTome-100k`, `Tulu-3`, `OpenCodeInstruct`, `OpenScienceReasoning-2`, `OpenMathReasoning`, `Dolphin-R1` y un conjunto sintetico de 1.000 muestras de persona. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
+El modelo es un ajuste fino del checkpoint `mlabonne/Qwen3-8B-abliterated`, un Qwen3-8B sometido a "abliteration" (una tecnica de modificacion de pesos para eliminar el rechazo a ciertas peticiones). Por tanto, la arquitectura subyacente es la de Qwen3-8B, un transformer denso de aproximadamente 8.190 millones de parametros. La model card no detalla la configuracion exacta de capas, dimensiones ocultas ni mecanismos de atencion.
 
-La innovacion principal respecto al modelo original es la combinacion de datos de razonamiento (via destilacion de R1) con datos de codigo, ciencia y matematicas, junto con la eliminacion de los rechazos heredada del checkpoint abliterated. La model card no documenta innovaciones arquitectonicas adicionales como atencion lineal o decodificacion especulativa; se asume la arquitectura estandar de Qwen3-8B.
+El entrenamiento combina ocho conjuntos de datos segun la model card: destilacion de razonamiento de DeepSeek-R1, `FineTome-100k`, `Tulu-3`, `OpenCodeInstruct`, `OpenScienceReasoning-2`, `OpenMathReasoning`, `Dolphin-R1` y un dataset sintetico de 1.000 muestras de persona. No se especifica el numero total de tokens de entrenamiento, la composicion exacta de la mezcla, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla la innovacion tecnica del ajuste mas alla de la combinacion de datasets.
 
 ## Capacidades
 
-- Generacion de texto general y conversacional en un registro sin censura.
-- Razonamiento multi-paso, incluyendo modo de pensamiento heredado de Qwen3 (etiquetas think).
-- Generacion y explicacion de codigo, con datos de `OpenCodeInstruct`.
-- Razonamiento matematico, con datos de `OpenMathReasoning`.
-- Razonamiento cientifico, con datos de `OpenScienceReasoning-2`.
-- Soporte de conversaciones multi-turno dentro de la ventana de contexto configurada.
-- Capacidades multilingues: no disponibles de forma explicita en la informacion proporcionada.
-- Soporte de tool calling / function calling: no documentado en la model card; no se puede confirmar.
-- Soporte de agentes y razonamiento multi-paso: no documentado de forma explicita.
+- Generacion de texto general y conversacional, orientada a asistencia tecnica y general.
+- Razonamiento: el entrenamiento incluye destilacion de razonamiento de DeepSeek-R1, lo que sugiere capacidad de razonamiento multi-paso con etiquetas think.
+- Generacion de codigo: entrenado con `OpenCodeInstruct`.
+- Matematicas: entrenado con `OpenMathReasoning`.
+- Razonamiento cientifico: entrenado con `OpenScienceReasoning-2`.
+- Estilo conversacional y de persona: ajustado con un dataset sintetico de 1.000 muestras.
+- Comportamiento "uncensored": el modelo base abliterated elimina los mecanismos de rechazo, lo que permite respuestas sin filtros de seguridad.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponible; el tag "reasoning" sugiere modo de razonamiento, pero no se confirma.
 
 ## Casos de uso
 
-- Asistente de programacion local: con la cuantizacion Q4_K_M (unos 4,9 GB) y 16.384 tokens de contexto, se puede ejecutar en un portatil con GPU de consumo para autocompletar, explicar y refactorizar codigo sin enviar datos a la nube.
-- Razonamiento matematico asistido: el ajuste con `OpenMathReasoning` y la destilacion de R1 lo hacen adecuado para resolver problemas paso a paso en entornos educativos o de investigacion.
-- Analisis de documentos largos: las cuantizaciones Q6_K y Q8_0 admiten 32.768 tokens de contexto, utiles para resumir o extraer informacion de articulos cientificos e informes tecnicos.
-- Experimentacion en investigacion sobre alineacion: al ser un modelo abliterated, sirve para estudiar el comportamiento de modelos sin mecanismos de rechazo y comparar con la version original de Qwen3-8B.
-- Generacion de contenido creativo sin restricciones: la ausencia de censura y el conjunto de persona sintetico lo orientan a escritura de ficcion y角色, aunque con los riesgos que se detallan abajo.
-- Despliegue en entornos con recursos limitados: la cuantizacion Q2_K (unos 3,1 GB) permite ejecutarlo en CPU o en GPUs con poca VRAM mediante llama.cpp u Ollama, con la perdida de calidad asociada.
-- Prototipado rapido de asistentes tecnicos: la disponibilidad de seis cuantizaciones y tags de Ollama facilita probar distintos equilibrios entre tamano y calidad antes de fijar una version.
+- Asistencia conversacional general en local: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 65.536 tokens en cuantizaciones altas, lo que permite mantener historiales largos en un equipo de sobremesa con GPU de consumo.
+- Generacion de codigo en entornos de desarrollo: entrenado con `OpenCodeInstruct`, puede emplearse para autocompletar funciones, explicar fragmentos de codigo o generar tests, ejecutandose mediante Ollama o llama.cpp en la maquina del desarrollador.
+- Razonamiento matematico asistido: gracias al dataset `OpenMathReasoning`, es adecuado para resolver problemas paso a paso con etiquetas think, util en entornos educativos o de investigacion que requieran trazabilidad del razonamiento.
+- Analisis de documentos largos: con 65.536 tokens de contexto en Q6_K y Q8_0, permite resumir o extraer informacion de articulos, informes o expedientes extensos sin truncar.
+- Investigacion sobre alineacion y seguridad: al ser un modelo "uncensored", sirve como objeto de estudio para analizar comportamientos sin filtros, sesgos y riesgos de modelos abliterated en entornos controlados.
+- Despliegue en hardware modesto: las cuantizaciones Q2_K (3,1 GB) y Q3_K_M (3,8 GB) permiten ejecutar el modelo en equipos con poca VRAM o incluso en CPU, lo que facilita prototipado rapido y pruebas sin infraestructura dedicada.
+- Generacion de contenido creativo y de persona: el ajuste con 1.000 muestras sinteticas de persona permite adaptar el tono y el estilo en tareas de escritura creativa o simulacion de roles.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~3,1 GB; Q3_K_M ~3,8 GB; Q4_K_M ~4,9 GB; Q5_K_M ~5,8 GB; Q6_K ~6,7 GB; Q8_0 ~8,5 GB. Hay que anadir el espacio para el contexto KV cache, que crece con `num_ctx`.
-- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M y Q5_K_M; RTX 4070/4080 o RTX 4090 para Q6_K y Q8_0; A100 o H100 solo si se necesita throughput alto en servidor.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas para cuantizaciones bajas y medias; Q8_0 requiere 12 GB o mas para dejar margen al contexto.
-- Opciones de despliegue: llama.cpp, Ollama (tags `iamherebefore/anything-2.5:8b-*`), y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~3,1 GB; Q3_K_M ~3,8 GB; Q4_K_M ~4,9 GB; Q5_K_M ~5,8 GB; Q6_K ~6,7 GB; Q8_0 ~8,5 GB (tamanos de archivo indicados en la model card; la VRAM real es algo superior por el contexto y el overhead).
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, una RTX 3060 de 12 GB o superior puede alojar las cuantizaciones Q4_K_M a Q8_0 con contexto moderado.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM para Q4_K_M y superiores; Q2_K y Q3_K_M pueden ejecutarse en GPU de 4-6 GB o en CPU.
+- Opciones de despliegue: llama.cpp, Ollama (tags `iamherebefore/anything-2.5:8b-q2_k` a `:8b-q8_0`), y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Anything-2.5-8B (este) | 8B | hasta 32.768 | no disponible | GGUF | Ajuste sin censura sobre Qwen3-8B-abliterated |
-| Qwen3-8B | 8B | 32.768 (segun version) | Apache 2.0 (segun modelo original) | safetensors, GGUF | Modelo base con alineacion estandar |
-| mlabonne/Qwen3-8B-abliterated | 8B | 32.768 (segun version) | no disponible en esta ficha | safetensors, GGUF | Base directa de este modelo, sin ajuste adicional |
-| Dolphin 3.0 8B (similar categoria) | 8B | no disponible | no disponible | GGUF | Alternativa sin censura de la familia Dolphin |
+| Anything-2.5-8B (este) | 8,19 B | Hasta 65.536 tokens (Q6_K/Q8_0) | no disponible | GGUF | Ajuste uncensored sobre Qwen3-8B-abliterated |
+| Qwen3-8B (base) | ~8,2 B | no disponible en esta ficha | no disponible | safetensors, GGUF | Modelo original de Alibaba; referencia de arquitectura |
+| mlabonne/Qwen3-8B-abliterated | ~8,2 B | no disponible en esta ficha | no disponible | safetensors | Version abliterated sin ajuste adicional |
+| Llama 3.1 8B | ~8 B | 128.000 tokens | Llama 3.1 Community License | safetensors, GGUF | Alternativa generalista de tamano similar |
 
-La comparativa se limita a estos modelos porque no se dispone de datos de benchmarks del modelo evaluado; las diferencias de rendimiento no se pueden cuantificar con la informacion disponible.
+La comparativa se limita a parametros, contexto y licencia; no hay datos de rendimiento publicados para este modelo que permitan una comparacion cuantitativa con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se puede confirmar el uso comercial ni las condiciones de redistribucion; conviene contactar con el autor antes de usarlo en produccion.
-- Modelo abliterated: la eliminacion de los mecanismos de rechazo implica que puede generar contenido danino, ofensivo o ilegal sin filtros; requiere moderacion externa en cualquier despliegue publico.
-- Riesgo de alucinacion: como todo modelo de 8B, puede inventar hechos, citas y APIs; no se han publicado evaluaciones de fidelidad.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado fuera del ingles y el chino, idiomas dominantes en los datos de Qwen3.
-- Contexto efectivo variable: las cuantizaciones bajas (Q2_K, Q3_K_M) se configuran con 8.192 tokens por defecto, muy por debajo del maximo del modelo base.
-- Perdida de calidad en cuantizaciones agresivas: Q2_K y Q3_K_M degradan notablemente el razonamiento y la coherencia frente a Q5_K_M o Q8_0.
-- Repositorio con muy poca traccion (0 descargas, 1 like): no hay evidencia de comunidad, issues resueltos ni validacion independiente.
-- Fecha de creacion futura en los metadatos (2026-12-05): conviene verificar la integridad y procedencia de los archivos antes de confiar en ellos.
-- Sin datos de benchmarks ni de tool calling: no se recomienda asumir capacidades de agente o function calling sin validacion propia.
+- El modelo es "uncensored" por construccion (base abliterated): no aplica filtros de seguridad y puede generar contenido ofensivo, ilegal o peligroso. No es adecuado para produccion orientada al publico sin capas de moderacion adicionales.
+- Riesgo de alucinacion: no hay datos de benchmarks ni evaluaciones que cuantifiquen la fiabilidad factual; al ser un ajuste fino sobre un modelo abliterated, la degradacion de capacidades respecto al original es posible.
+- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo.
+- Limitaciones de contexto: los valores de contexto indicados son los `num_ctx` por defecto en Ollama, no necesariamente el maximo arquitectonico del modelo; contextos mayores pueden degradar el rendimiento.
+- Restricciones de licencia: la licencia no esta declarada en la ficha, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo base (`mlabonne/Qwen3-8B-abliterated`) y de Qwen3 antes de cualquier uso en produccion.
+- Idiomas: no se declaran idiomas soportados; el comportamiento multilingue es incierto.
+- Procedencia y mantenimiento: el autor es un usuario individual, con 1 like y 1.310 descargas; no hay garantias de soporte, actualizaciones ni reproducibilidad del entrenamiento.
+- Fecha de creacion inusual (2026-12-05): conviene verificar la integridad y procedencia de los archivos antes de desplegarlos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ghostinthekernel/Anything-2.5-8B-GGUF
-- Perfil del autor: https://huggingface.co/ghostinthekernel
+- Hugging Face: https://huggingface.co/ghostinthekernel/Anything-2.5-8B-GGUF
 - Modelo base: https://huggingface.co/mlabonne/Qwen3-8B-abliterated
-- Modelo relacionado del mismo autor (Anything-1.5-3B-GGUF): https://huggingface.co/ghostinthekernel/Anything-1.5-3B-GGUF
-- Documentacion de AnythingLLM para importar modelos GGUF: https://docs.anythingllm.com/import-custom-models
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

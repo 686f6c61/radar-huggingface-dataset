@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "hlaingmin/surya-2-burmese",
+  "slug": "hlaingmin-surya-2-burmese",
+  "author": "hlaingmin",
+  "url": "https://huggingface.co/hlaingmin/surya-2-burmese",
+  "created_at": "2026-12-08T01:43:58.000Z",
+  "updated_at": "2026-12-08T01:52:40.000Z",
+  "license": "ai-pubs-open-rail-m-modified",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "my",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "ocr",
+    "burmese",
+    "image-text-to-text",
+    "my",
+    "en",
+    "base_model:datalab-to/surya-ocr-2",
+    "base_model:finetune:datalab-to/surya-ocr-2",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 585561408,
+  "parameters_human": "585.6M",
+  "storage_bytes": 624835072,
+  "storage_human": "625 MB",
+  "context_length": 262144,
+  "base_model": "datalab-to/surya-ocr-2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,106 +2,101 @@
 
 ## Resumen
 
-LvW-Ming-TTS-0.5B es un ajuste fino (finetune) del modelo de síntesis de voz Ming-3.0-tts-0.5B, desarrollado por el usuario Lucasgitguy-co a partir del modelo base de inclusionAI. Se trata de un modelo texto-a-voz (TTS) multilingüe con capacidad de clonación de voz, entrenado mediante una única ronda de self-training (rejection-sampling fine-tuning) con el objetivo declarado de reducir errores de palabra y fallos de parada. La arquitectura, los ficheros y el uso son idénticos a los del modelo base.
+LvW-Ming-TTS-0.5B es un ajuste fino (fine-tune) del modelo text-to-speech Ming-3.0-tts-0.5B desarrollado por inclusionAI, publicado por el usuario Lucasgitguy-co. El objetivo declarado era reducir la tasa de errores de palabra y las paradas defectuosas (colas de ruido al final del audio) mediante una ronda de autoentrenamiento con rejection sampling. La arquitectura, los ficheros y la interfaz de uso son identicos a los del modelo base.
 
-El modelo conserva el mismo pipeline de inferencia que Ming-3.0-tts (librería `ming_tts`, código de inclusionAI) y soporta siete idiomas: chino, inglés, alemán, español, francés, coreano y japonés. El repositorio incluye pesos en safetensors y ONNX, con un total de 1.479.454.868 parámetros según los datos reales del repo, y un tamaño de repositorio de 3.0 GB.
+El resultado, segun la propia model card, no cumple los criterios de calidad fijados antes del entrenamiento: el error medio empeora ligeramente (6,99 % en el modelo base frente a 7,11 % en este fine-tune), aparecen mas fallos de parada (3/420 frente a 2/420) y el espanol empeora de forma notable (WER del 0,94 % al 2,70 %). El autor publica el modelo tal cual para que el resultado pueda inspeccionarse y recomienda el modelo base para uso real.
 
-Es relevante ahora principalmente como caso de estudio metodológico: el autor publica explícitamente que el modelo **no supera** al base en el conjunto de test reservado (puerta de calidad FAILED), por lo que la versión recomendada para uso real es el modelo base. La ficha documenta tanto el resultado como las condiciones del experimento.
+Se trata, por tanto, de un modelo de 1.479 millones de parametros (segun safetensors), denso, con licencia MIT, soporte para siete idiomas (zh, en, de, es, fr, ko, ja) y capacidades de clonacion de voz. Su relevancia es mas documental que practica: ilustra un intento de autoentrenamiento sobre un TTS pequeno y los riesgos de degradar el rendimiento en idiomas concretos cuando se optimiza una metrica agregada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (pipeline TTS de Ming-3.0-tts; incluye cabezas de audio: aggregator, flow head, stop head, speaker head) |
+| Arquitectura | Densa, basada en Ming-3.0-tts-0.5B (text-to-speech); codigo de referencia en `modeling_bailingmm.py` |
 | Parametros totales | 1.479.454.868 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (max_sequence_length de entrenamiento: 1024) |
-| Tipos de cuantizacion | bf16 (PyTorch), MLX bf16/8-bit/4-bit, GGUF; ONNX disponible en el repo |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16, 8-bit y 4-bit (variantes MLX); GGUF para audio.cpp |
 | Idiomas soportados | zh, en, de, es, fr, ko, ja |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX; variantes GGUF y MLX en repos separados |
+| Formato de pesos | safetensors (PyTorch), ONNX, GGUF, MLX (bf16/8-bit/4-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso que reutiliza íntegramente la arquitectura de Ming-3.0-tts-0.5B: codificador de texto, módulo de hablante, aggregator, flow head para generación acústica y stop head para detección de fin de audio. El ajuste fino se realizó sobre el modelo base mediante self-training con rejection sampling: el modelo base generó audio para frases de Common Voice (CC0) en los siete idiomas, Whisper large-v3-turbo transcribió cada clip y solo se conservaron aquellos con transcripción perfecta (0 WER/CER), sin clipping, con parada limpia y velocidad de habla normal. De 2100 clips generados se retuvieron 705 (1050 frases).
+El modelo hereda la arquitectura del Ming-3.0-tts-0.5B de inclusionAI, un sistema TTS con componentes de agregador de audio, cabecera de flujo (flow head), cabecera de parada (stop head) y cabecera de hablante (speaker head), ademas de un transformer con proyecciones de atencion (q_proj, k_proj, v_proj, o_proj). El fine-tune se realizo con LoRA de rango 8 sobre esas cuatro proyecciones y entrenamiento completo de las cabeceras de audio, usando el codigo oficial `sft/` durante una epoca (67 pasos) en una GPU en la nube (Modal), con learning rate de 5e-6, weight decay de 0,01, gradient clipping de 1,0 y gradient checkpointing activado.
 
-Sobre esos datos se entrenó un LoRA (r=8, alpha=16, dropout 0.05, sobre q_proj/k_proj/v_proj/o_proj) junto con las cabezas de audio (linear_proj_audio, flowloss, stop_head, spk_head), durante 1 epoch (67 pasos), learning rate 5e-6, warmup 20 pasos, gradient checkpointing activado, speaker dropout 0.5 y seed 42, en una GPU en la nube (Modal). El LoRA se fusionó posteriormente y los pesos se reescribieron en el layout original del release (mismos nombres, formas y dtypes de tensor). No se utilizó audio externo al propio modelo base.
+El procedimiento de autoentrenamiento consistio en generar audio con el propio modelo base a partir de frases de Common Voice (CC0) en los siete idiomas, transcribir cada clip con Whisper large-v3-turbo y conservar unicamente los clips con transcripcion perfecta (0 WER/CER), sin clipping, con parada limpia y velocidad de habla normal. De 2100 clips generados se conservaron 705 (1050 frases). No se utilizo audio externo. El LoRA se fusiono y los pesos se reescribieron en el mismo formato que la release original (mismos nombres, formas y dtypes de tensor).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en siete idiomas.
-- Clonación de voz (voice cloning) mediante referencias de audio.
-- Uso de voces integradas (built-in voices) para inglés y chino, y voces clonadas para los siete idiomas.
-- Control de tareas mediante el parámetro `task` (por ejemplo, `"IP"`) y diccionario `controls` (por ejemplo, `ip: "US_Emma"`).
-- Soporte de `use_zero_spk_emb` para embeddings de hablante zero-shot.
-- Capacidades paralingüísticas y control de pitch heredadas del modelo base (según su model card).
-- Ejecución en CUDA (por defecto `cuda:0`), Apple Silicon (`mps`, con un parche en `modeling_bailingmm.py`) y variantes MLX/GGUF/web.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso; es un modelo TTS, no un LLM de propósito general.
+- Sintesis de voz multilingue en chino, ingles, aleman, espanol, frances, coreano y japones.
+- Clonacion de voz mediante referencias de audio (`use_zero_spk_emb=True`).
+- Voces integradas para ingles y chino (por ejemplo, `US_Emma` en la tarea `IP`).
+- Control de tarea y controles paralinguisticos heredados del modelo base.
+- Inferencia en CUDA y Apple silicon (MPS), con un parche necesario en `modeling_bailingmm.py` para MPS.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso: es un modelo TTS, no un LLM de proposito general.
 
 ## Casos de uso
 
-- **Generación de audiolibros y narración multilingüe**: el modelo sintetiza texto en siete idiomas con voces integradas o clonadas, adecuado para producir narraciones largas con una voz consistente por hablante.
-- **Doblaje y localización de contenido**: permite clonar una voz de referencia y generar la misma locución en de, es, fr, ko, ja, zh o en, facilitando la localización de vídeos y cursos.
-- **Prototipado de asistentes de voz**: integrable en pipelines de TTS para asistentes conversacionales, con control de hablante mediante `controls` y `use_zero_spk_emb`.
-- **Investigación en self-training y rejection sampling para TTS**: el repositorio documenta el pipeline completo (generación, filtrado con Whisper, LoRA, métricas), útil como referencia metodológica reproducible.
-- **Evaluación comparativa de finetunes**: sirve como caso de estudio de una puerta de calidad fallida, útil para diseñar criterios de aceptación antes de entrenar.
-- **Despliegue en Apple Silicon o navegador**: las variantes MLX (bf16/8-bit/4-bit), GGUF y web (ming-wasm) permiten inferencia local en Mac o en el navegador para demos y pruebas.
-- **Generación de voces para accesibilidad**: lectura de texto a voz en aplicaciones de accesibilidad, con la salvedad de que el modelo base es la opción recomendada por el propio autor.
+- Evaluacion de pipelines de autoentrenamiento TTS: sirve como caso de estudio de rejection-sampling fine-tuning y de como una metrica agregada puede ocultar degradaciones por idioma (el espanol pasa de 0,94 % a 2,70 % de WER).
+- Generacion de voz sintetica en prototipos de bajo coste: al ser un modelo de 1,5 B con licencia MIT, puede desplegarse en entornos de investigacion sin restricciones comerciales.
+- Clonacion de voz para doblaje experimental: el modelo acepta referencias de hablante y permite generar audio en siete idiomas con la misma identidad vocal, aunque la similitud de hablante (SIM CAM++) ronda 0,84 de media.
+- Pruebas de integracion en navegador: existe una variante `ming-wasm` publicada para ejecucion en el navegador, util para demos interactivas.
+- Benchmarking de ASR y metricas TTS: los resultados publicados (WER/CER con Whisper large-v3-turbo, SIM con CAM++) sirven como referencia para comparar otros modelos TTS pequenos.
+- Docencia y formacion: ilustra el flujo completo de generacion de datos sinteticos, filtrado por transcripcion y entrenamiento LoRA sobre un TTS existente.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor sobre 420 clips reservados (30 frases por idioma, 2 seeds, mismas seeds y voces para ambos modelos). WER para en/de/es/fr, CER para zh/ja/ko; transcripción con Whisper large-v3-turbo. SIM es similitud coseno CAM++ contra el clip de referencia de la voz.
+Resultados sobre 420 clips held-out (30 frases por idioma, 2 semillas, mismas semillas y voces para ambos modelos). WER para en/de/es/fr; CER para zh/ja/ko; SIM es similitud coseno CAM++ con el clip de referencia.
 
 | Idioma | Metrica | Base | Este modelo | Fallos de parada base | Fallos de parada este modelo | SIM base | SIM este modelo |
 |---|---|---|---|---|---|---|---|
-| de | WER | 1,54% | 1,70% | 0/60 | 0/60 | 0,8645 | 0,8625 |
-| en | WER | 3,68% | 3,68% | 0/60 | 1/60 | 0,8198 | 0,8139 |
-| es | WER | 0,94% | 2,70% | 0/60 | 0/60 | 0,8638 | 0,8638 |
-| fr | WER | 19,39% | 19,16% | 0/60 | 0/60 | 0,8315 | 0,8286 |
-| ja | CER | 6,76% | 5,81% | 0/60 | 0/60 | 0,8717 | 0,8624 |
-| ko | CER | 7,07% | 6,67% | 0/60 | 0/60 | 0,8431 | 0,8376 |
-| zh | CER | 9,58% | 10,01% | 2/60 | 2/60 | 0,8201 | 0,8151 |
-| ALL | MIXED | 6,99% | 7,11% | 2/420 | 3/420 | 0,8449 | 0,8406 |
+| de | WER | 1,54 % | 1,70 % | 0/60 | 0/60 | 0,8645 | 0,8625 |
+| en | WER | 3,68 % | 3,68 % | 0/60 | 1/60 | 0,8198 | 0,8139 |
+| es | WER | 0,94 % | 2,70 % | 0/60 | 0/60 | 0,8638 | 0,8638 |
+| fr | WER | 19,39 % | 19,16 % | 0/60 | 0/60 | 0,8315 | 0,8286 |
+| ja | CER | 6,76 % | 5,81 % | 0/60 | 0/60 | 0,8717 | 0,8624 |
+| ko | CER | 7,07 % | 6,67 % | 0/60 | 0/60 | 0,8431 | 0,8376 |
+| zh | CER | 9,58 % | 10,01 % | 2/60 | 2/60 | 0,8201 | 0,8151 |
+| ALL | MIXED | 6,99 % | 7,11 % | 2/420 | 3/420 | 0,8449 | 0,8406 |
 
-Reglas de aceptación fijadas antes del entrenamiento y resultado: error medio inferior al base (6,99% vs 7,11%) → FAIL; fallos de parada no superiores (2/420 vs 3/420) → FAIL; ningún idioma más de un 10% (+0,5 pt) peor → FAIL (español empeora). El autor declara la puerta de calidad como FAILED y recomienda el modelo base para uso real. No se han publicado otros benchmarks en la información disponible.
+El autor declara explicitamente que la release gate fallo en las tres reglas fijadas antes del entrenamiento: error medio no inferior al base, fallos de parada no superiores y ninguna lengua mas de un 10 % (+0,5 puntos) peor. El espanol incumple esta ultima condicion.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explícita. Con 1.479.454.868 parámetros, en bf16 los pesos ocupan aproximadamente 2,96 GB; en 8-bit, unos 1,48 GB; en 4-bit, unos 0,74 GB, a lo que hay que sumar activaciones y el pipeline de audio (no cuantificado en la información).
-- **GPU recomendadas**: no especificadas por el autor. El código usa `device="cuda:0"` por defecto; el entrenamiento se realizó en una GPU en la nube (Modal) sin especificar modelo.
-- **Consumer GPU**: por tamaño de pesos, es plausible en GPUs consumer con suficiente VRAM (por ejemplo, RTX 4090 de 24 GB), aunque no se confirma en la información disponible.
-- **Apple Silicon**: soportado vía `device="mps"` con un parche en `modeling_bailingmm.py` (sustituir `torch.autocast(device_type='cuda', ...)` por `torch.autocast(device_type=self.device.type, ...)`). Variantes MLX bf16/8-bit/4-bit disponibles.
-- **Opciones de despliegue**: pipeline oficial `ming_tts` (PyTorch), ONNX, GGUF (audio.cpp), MLX y web (ming-wasm).
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 1,48 B de parametros, en bf16 el peso ronda 3 GB y en 8-bit aproximadamente 1,5 GB, mas overhead de activaciones y cabeceras de audio.
+- GPU recomendadas: no especificadas por el autor; el codigo usa `device="cuda:0"` por defecto y el entrenamiento se hizo en Modal (GPU en la nube no detallada).
+- Compatibilidad con GPU de consumo: probable en tarjetas con 6-8 GB o mas en cuantizacion 8-bit o 4-bit, aunque no hay cifras oficiales.
+- Opciones de despliegue: codigo oficial Ming-3.0-tts (PyTorch), variantes MLX (bf16, 8-bit, 4-bit) para Apple silicon, GGUF para audio.cpp y variante WASM para navegador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| LvW-Ming-TTS-0.5B | 1.479.454.868 | No disponible (entrenamiento 1024) | 7 | MIT | Finetune con puerta de calidad FAILED; no supera al base |
-| Ming-3.0-tts-0.5B (base) | No disponible en esta ficha | No disponible | 7 | No disponible en esta ficha | Recomendado por el autor para uso real |
-| Otras alternativas TTS | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parametros | Idiomas | Licencia | Estado |
+|---|---|---|---|---|
+| LvW-Ming-TTS-0.5B (este) | 1,48 B | 7 | MIT | Fine-tune con release gate fallida; error medio 7,11 % |
+| inclusionAI/Ming-3.0-tts-0.5B (base) | 0,5 B (nominal) | 7 | no disponible en la informacion | Modelo base; error medio 6,99 %, recomendado por el autor |
+| Alternativas TTS de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Puerta de calidad fallida**: el modelo no mejora al base en el test reservado (error medio 7,11% vs 6,99%; fallos de parada 3/420 vs 2/420; español empeora de 0,94% a 2,70% WER). El autor recomienda usar el modelo base.
-- **Similitud de hablante**: ligeramente inferior al base en todos los idiomas (0,8406 vs 0,8449 de media); la model card del base ya advierte que la similitud de hablante es más débil que la precisión de contenido.
-- **Sin dígitos en el texto de entrenamiento**: la normalización de texto estaba desactivada durante la generación de datos; el manejo de números no está validado.
-- **Evaluación limitada**: 210 frases reservadas (2 seeds) con un único modelo ASR; no es una ejecución completa de benchmarks.
-- **Sesgos**: no documentados en la información disponible; hereda los del modelo base.
-- **Riesgo de alucinación**: no aplica en el sentido de LLM, pero puede producir errores de pronunciación, transcripción imperfecta o colas de ruido (fallos de parada).
-- **Licencia MIT**: permite uso comercial, pero se heredan las condiciones y advertencias del modelo base (clonación de voz y voces integradas) según su model card.
-- **Uso responsable**: la clonación de voz exige consentimiento y cumplimiento normativo; el autor remite a las condiciones del modelo base.
-- **Caveat de producción**: no usar este finetune como sustituto del base sin validación propia; el propio autor lo publica solo para inspección del resultado.
+- El propio autor declara que este fine-tune no supera al modelo base en el test held-out y recomienda usar el base para produccion.
+- El espanol se degrada de forma significativa (WER del 0,94 % al 2,70 %), lo que lo hace inadecuado para aplicaciones en castellano sin validacion adicional.
+- El frances presenta un WER muy alto en ambos modelos (19,39 % base, 19,16 % este), lo que limita su uso en ese idioma.
+- Los datos de entrenamiento no contenian digitos y la normalizacion de texto estaba desactivada durante la generacion de datos.
+- La similitud de hablante (SIM) es inferior a la precision de contenido, limitacion heredada del modelo base.
+- La evaluacion se hizo con un unico modelo ASR (Whisper large-v3-turbo) sobre 210 frases held-out, por lo que no constituye un benchmark completo.
+- Riesgo de alucinacion y sesgos: no documentados especificamente; se heredan las advertencias del modelo base sobre clonacion de voz y voces integradas.
+- Licencia MIT permite uso comercial, pero la clonacion de voz conlleva riesgos de suplantacion y requiere consentimiento de las voces de referencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B
 - Modelo base: https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B
-- Código oficial Ming-3.0-tts: https://github.com/inclusionAI/Ming-3.0-tts
+- Codigo oficial Ming-3.0-tts: https://github.com/inclusionAI/Ming-3.0-tts
 - Variante MLX bf16: https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-MLX-bf16
 - Variante MLX 8-bit: https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-MLX-8bit
 - Variante MLX 4-bit: https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-MLX-4bit
-- Variante GGUF (audio.cpp): https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-GGUF
-- Variante web (ming-wasm): https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-web
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-GGUF
+- Variante web (WASM): https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-web
 - Modal (plataforma de entrenamiento): https://modal.com

@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ3e-mtp es una cuantizacion mixta en formato MLX del modelo Qwen/Qwen4-35B-A3B, un modelo de lenguaje y vision con arquitectura de mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba. El checkpoint original combina 35.000 millones de parametros totales con 3.000 millones activos por token, e incorpora un codificador de vision, un modulo de prediccion multi-token (MTP) y una tabla de embeddings n-gram de gran tamano. Esta version, publicada por el usuario bouroo, aplica la herramienta de cuantizacion oQ (oMLX v0.8.5) para reducir el peso del modelo a 30,9 GB en disco con un promedio efectivo de 4,344 bits por peso.
+Qwen4-35B-A3B-oQ3e-mtp es una cuantizacion de 3 bits (aproximadamente 3,8 bits por peso) del modelo Qwen4-35B-A3B de Alibaba Qwen, empaquetada por el usuario bouroo para su uso en LM Studio sobre Apple Silicon. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros nominales, de los cuales solo una fraccion se activa por token (A3B), lo que reduce el coste computacional por inferencia. Esta version concreta esta pensada para agentes de programacion y flujos agenticos en Mac con chip de la serie M.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de 35B en hardware Apple Silicon con memoria unificada, algo que el checkpoint en BF16 no permite de forma practica. La cuantizacion asigna bits por sensibilidad medida de cada capa (3, 4, 5, 6 y 8 bits) y mantiene el codificador de vision en BF16 para preservar la calidad multimodal. La tabla n-gram se cuantiza a 4 bits con grupo 32 y puede descargarse a SSD mediante la opcion SSD N-gram Offload de oMLX, reduciendo el consumo en memoria a 18,1 GB.
+El artefacto emplea el formato MLX (libreria `mlx`, pesos `safetensors`) y anade una capa de decodificacion especulativa MTP (multi-token prediction) que acelera la generacion. Segun las mediciones del autor en un M4 Pro con 48 GB de RAM unificada y contexto de 32K, la decodificacion alcanza unos 92 tokens por segundo con MTP activado, frente a unos 72 sin el, lo que supone una mejora de 1,27 veces. Los pesos son identicos byte a byte a los del repositorio upstream `mlx-community/Qwen4-35B-A3B-oQ3e-mtp`; el valor anadido del repo es la configuracion medida de MTP y las notas especificas para Apple Silicon.
 
-El modelo esta pensado para inferencia local en Mac con la libreria MLX, con soporte de texto e imagen (pipeline image-text-to-text) y licencia Apache 2.0 heredada del modelo base. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks publicados por el autor de la cuantizacion.
+El modelo es relevante para desarrolladores que trabajan en local sobre Mac y necesitan un modelo de codigo y agentico con contexto largo sin depender de la nube. La licencia Apache 2.0 permite uso comercial. La model card advierte de que requiere Trust Remote Code, ya que el tokenizador y el renderizador de chat se distribuyen como ficheros Python dentro del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con Gated DeltaNet, Qwen Sparse Attention (QSA) y Gated Residual streams; incluye codificador de vision y cabecera MTP |
-| Parametros totales | 56.823.261.843 (35,038B backbone de lenguaje + 20,480B n-gram + 0,447B vision + 0,859B MTP) |
-| Parametros activos | 3B (backbone de lenguaje, segun el modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ3e mixta: affine 3/4/5/6/8 bits con grupo 64 o 128; n-gram affine 4 bits grupo 32; tensores restantes y vision en BF16 |
+| Arquitectura | Transformer MoE (mezcla de expertos), base Qwen4-35B-A3B; formato MLX |
+| Parametros totales | 56.823.261.843 (segun safetensors del repo) |
+| Parametros activos | 3B nominales (sufijo A3B del modelo base); no disponible el desglose exacto |
+| Longitud de contexto | 32.768 tokens (configurado en la carga y en `model.yaml`) |
+| Tipos de cuantizacion | 3 bits, ~3,8 bits por peso (oQ3e); tambien existe contrapartida GGUF UD-IQ4_XS |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), requiere Trust Remote Code |
+| Formato de pesos | safetensors (MLX); variante GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos que combina Gated DeltaNet con Qwen Sparse Attention (QSA) y flujos residuales con compuertas (Gated Residual streams). El checkpoint incluye cuatro componentes diferenciados: el backbone de lenguaje (35,038B parametros), una tabla de embeddings n-gram de 20,480B parametros, un codificador de vision de 0,447B y una cabecera de prediccion multi-token (MTP) de 0,859B. La cabecera MTP habilita decodificacion especulativa multi-token, lo que puede aumentar el throughput de generacion respecto a la decodificacion autorregresiva clasica.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos: dispone de 56.800 millones de parametros totales pero activa aproximadamente 3.000 millones por token, lo que permite un rendimiento alto con un coste de computo por token mucho menor que un modelo denso del mismo tamano. Esta version concreta no reentrena el modelo: es una cuantizacion de 3 bits realizada con la herramienta omlx (`quantized_by: jundot/omlx`) y empaquetada en formato MLX para Apple Silicon. Los pesos son identicos byte a byte a los del repositorio upstream de mlx-community, segun el autor.
 
-La cuantizacion oQ3e asigna el numero de bits por capa segun la sensibilidad medida empiricamente, y redondea cada grupo con una matriz de importancia (1024 muestras x 512 tokens) y un reajuste de escala y sesgo por minimos cuadrados ponderados. El resultado es un promedio de 3,808 bits por peso en el backbone de lenguaje y 4,344 bits por peso en el checkpoint completo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+La innovacion tecnica destacable es la incorporacion de una capa MTP (multi-token prediction) que actua como borrador de decodificacion especulativa. LM Studio la expone como un interruptor de carga (`--speculative-draft-mtp`), con una profundidad de borrador de 2 tokens que el autor identifica como el punto optimo; profundidades de 3 o 4 resultaron mas lentas en sus mediciones. El repositorio incluye un fichero `model.yaml` que fija `draftMtp: true`, `draftMaxTokens: 2`, `contextLength: 32768` y el preset de muestreo de modo pensamiento, de modo que la configuracion viaja con el modelo. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en el backbone de lenguaje MoE con 3B parametros activos.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias al codificador de vision incluido.
-- Prediccion multi-token (MTP) para decodificacion especulativa y mayor throughput.
-- Uso de tabla de embeddings n-gram para mejorar la coherencia de secuencias largas o repetitivas (segun la nomenclatura del checkpoint).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento con modo pensamiento (thinking mode), con esfuerzo de razonamiento configurable (`xhigh`, `high`, `low`, `off` en la plantilla; LM Studio valida `none`, `minimal`, `low`, `medium`, `high`, `xhigh`).
+- Generacion de codigo y tareas agenticas, segun los tags del repositorio (`coding`, `agentic`).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), es decir, capacidades multimodales de entrada.
+- Decodificacion especulativa mediante capa MTP, con aceleracion de aproximadamente 1,27 veces en decodificacion.
+- Compatibilidad con LM Studio y el motor omlx en Apple Silicon; no funciona con el motor `mlx-llm` por la busqueda de `mlx_vlm.speculative.drafters.qwen4_moe`.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con memoria unificada: al ocupar 18,1 GB con SSD N-gram Offload y 30,9 GB sin el, el modelo cabe en equipos Apple Silicon de 32 GB o mas y permite ejecutar un MoE multimodal de 35B sin GPU dedicada, usando la libreria MLX.
-- Analisis de documentos con imagenes: el codificador de vision en BF16 permite procesar capturas, diagramas o formularios junto con texto en un unico prompt, util para extraccion de datos de facturas o informes escaneados en local.
-- Prototipado de asistentes multimodales sin conexion: al ejecutarse en local con MLX, sirve para desarrollar y probar flujos de conversacion texto-imagen sin enviar datos a la nube, relevante en entornos con requisitos de privacidad.
-- Generacion aumentada por recuperacion (RAG) sobre corpus propios: el backbone de 3B activos y la tabla n-gram permiten mantener respuestas coherentes en contextos largos, integrable en pipelines de busqueda semantica ejecutados en el mismo Mac.
-- Evaluacion comparativa de cuantizaciones: al ser un checkpoint oQ3e con distribucion de bits documentada, sirve para medir la perdida de calidad frente al modelo base BF16 en tareas de vision y lenguaje, como referencia para decidir el nivel de cuantizacion en produccion.
-- Investigacion sobre decodificacion especulativa: la cabecera MTP incluida permite experimentar con prediccion multi-token y medir su impacto en latencia y throughput frente a decodificacion clasica en MLX.
-- Despliegue de demos interactivas en portatiles Apple: con 18,1 GB de pesos y KV cache adicional, un MacBook Pro de 36 GB o mas puede servir una demo multimodal local sin infraestructura cloud.
+- Agentes de programacion en local sobre Mac: el modelo esta empaquetado especificamente para agentes de codigo en Apple Silicon, con MTP activado por defecto y 32K de contexto, lo que permite mantener conversaciones largas con el codigo del proyecto en memoria.
+- Asistencia de edicion rapida en el IDE: con `reasoning_effort=none` y el preset de muestreo no pensante (`temperature 0.7`, `top_p 0.8`, `top_k 20`, `presence_penalty 1.5`), el modelo responde con baja latencia para autocompletado y refactorizaciones puntuales.
+- Generacion de codigo en pipelines locales: al ejecutarse en LM Studio con la API compatible con OpenAI, puede integrarse en scripts y flujos de CI/CD que corran en hardware Apple sin enviar codigo a la nube.
+- Razonamiento multi-paso con contexto largo: los 32.768 tokens de ventana permiten analizar ficheros de codigo extensos, documentacion o trazas de error completas en una sola pasada.
+- Prototipado de aplicaciones multimodales: al aceptar entrada de imagen y texto, sirve para experimentar con descripcion de capturas, diagramas o interfaces en local.
+- Evaluacion y comparacion de cuantizaciones: el repositorio incluye mediciones comparativas MLX frente a GGUF (llama.cpp) en el mismo hardware, util para decidir el artefacto de despliegue.
+- Uso educativo e investigacion en entornos con RAM unificada limitada: con 28,7 GiB residentes y offload de n-gramas por SSD si hay menos de unos 36 GB de RAM, cabe en portatiles de gama alta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor unicamente reporta mediciones de velocidad de decodificacion en un M4 Pro de 48 GB con contexto de 32K y generacion de 500 tokens de codigo:
+
+| Motor | Artefacto | Disco | RAM residente | Decodificacion | MTP |
+|---|---|---:|---:|---:|---|
+| MLX (omlx) | oQ3e-mtp, 3,8 bpw | 30,9 GB | 28,7 GiB | ~92 tok/s | activo, por defecto |
+| llama.cpp | UD-IQ4_XS | 30,7 GiB | 30,7 GiB | ~69 tok/s | activo |
+| llama.cpp | UD-IQ4_XS, MTP off | no disponible | no disponible | ~51 tok/s | desactivado |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 30,9 GB (28,7 GiB) con la tabla n-gram en memoria; 18,1 GB (16,8 GiB) con SSD N-gram Offload activado. El KV cache y los buffers de ejecucion se suman a estas cifras.
-- Hardware objetivo: Apple Silicon con memoria unificada. Se requiere un equipo con al menos 32 GB para el modo con offload y 48-64 GB para el modo con tabla n-gram en memoria, considerando el KV cache.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicable, el checkpoint es MLX y esta pensado para Apple Silicon; no se documenta soporte en CUDA.
-- Opciones de despliegue: libreria MLX y oMLX v0.8.5 o superior (necesario para SSD N-gram Offload). Requiere activar Trust Remote Code porque el tokenizador y el chat rendering ejecutan codigo Python incluido en el repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: 28,7 GiB residentes en inferencia con contexto de 32K; 30,9 GiB en disco. El autor reporta 16,8 GiB residentes segun upstream, no medidos en este repo.
+- GPU recomendadas: Apple Silicon con memoria unificada; las mediciones se hicieron en un M4 Pro de 48 GB. No se documenta soporte para GPU NVIDIA ni AMD en este artefacto.
+- Cabe en GPU de consumo: si, en Mac con al menos unos 32-36 GB de RAM unificada; por debajo de ~36 GB se activa el offload de n-gramas por SSD.
+- Opciones de despliegue: LM Studio con el motor omlx 0.8.0 (`omlx-mac-arm64-apple-metal-advsimd`); el motor `mlx-llm` falla en esta arquitectura. Existe contrapartida GGUF para llama.cpp.
+- Latencia y throughput: aproximadamente 92 tok/s en decodificacion con MTP activo (profundidad 2) y 72 tok/s sin el; profundidades de borrador de 3-4 son mas lentas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ3e-mtp (este) | 56,8B totales / 3B activos | no disponible | Apache 2.0 | safetensors MLX, 4,344 bits/peso | Cuantizacion mixta oQ3e, vision en BF16, MTP y n-gram |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (backbone) | no disponible | Apache 2.0 | safetensors BF16 | Modelo original sin cuantizar; mayor peso en disco, sin offload de n-gram |
-| Otras cuantizaciones MLX del mismo base | no disponible | no disponible | Apache 2.0 | MLX | No se dispone de datos de alternativas comparables en la informacion proporcionada |
+| Qwen4-35B-A3B-oQ3e-mtp (este) | 56,8B totales, ~3B activos | 32.768 | Apache 2.0 | MLX safetensors, 3,8 bpw | MTP integrado, optimizado para Apple Silicon |
+| Qwen4-35B-A3B (base) | 56,8B totales, ~3B activos | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
+| Qwen4-35B-A3B-UD-IQ4_XS-GGUF | 56,8B totales, ~3B activos | no disponible | Apache 2.0 | GGUF, ~4 bits | Contrapartida para llama.cpp, ~69 tok/s con MTP |
 
-No se dispone de informacion sobre otros modelos de la misma categoria con los que comparar rendimiento, contexto o throughput.
+No se dispone de datos de rendimiento de benchmarks que permitan comparar la calidad frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Requiere Trust Remote Code: el tokenizador y el chat rendering ejecutan codigo Python del repositorio, lo que implica un riesgo de seguridad si no se revisa el codigo antes de cargar el modelo.
-- Cuantizacion agresiva: el backbone de lenguaje promedia 3,808 bits por peso, lo que puede degradar la calidad en tareas sensibles (matematicas, codigo, razonamiento largo) frente al modelo base en BF16.
-- El codificador de vision se mantiene en BF16, por lo que el consumo de memoria no se reduce en esa parte.
-- La tabla n-gram de 12,8 GB domina el consumo: sin SSD N-gram Offload el modelo no cabe en equipos de 32 GB.
-- Riesgo de alucinacion: no se dispone de evaluaciones publicadas de fidelidad para esta cuantizacion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingue.
-- Licencia Apache 2.0 permite uso comercial, pero se heredan las restricciones del modelo base, que no se detallan en la informacion proporcionada.
-- Solo soportado en MLX/Apple Silicon; no hay soporte documentado para CUDA, vLLM, llama.cpp u Ollama.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion comunitaria de la calidad de la cuantizacion.
+- Requiere Trust Remote Code: el tokenizador y el renderizador de chat son ficheros Python incluidos en el repositorio, lo que implica ejecutar codigo del autor.
+- Cuantizacion agresiva de 3 bits: puede degradar la calidad frente al modelo base en tareas de razonamiento o codigo complejo; no se han publicado evaluaciones que lo cuantifiquen.
+- Solo Apple Silicon: el artefacto MLX no funciona en GPU NVIDIA ni AMD; el motor `mlx-llm` falla con esta arquitectura y se requiere omlx 0.8.0.
+- El preset de modo no pensante no puede fijarse por completo: `presence_penalty` no se lee desde `generation_config.json`, por lo que debe pasarse por peticion.
+- El `model.yaml` no debe colocarse dentro de una carpeta de modelo local: oculta el modelo del indice de LM Studio.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; aplican los del modelo base Qwen4-35B-A3B.
+- Idiomas soportados no disponibles: no se puede confirmar el comportamiento multilingue en esta cuantizacion.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del codigo de tokenizacion incluido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bouroo/Qwen4-35B-A3B-oQ3e-mtp
+- Repositorio upstream MLX: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ3e-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
-- Mejora oQe (PR #4930): https://github.com/jundot/omlx/pull/4930
-- Refinamiento de redondeo oQe (PR #5292): https://github.com/jundot/omlx/pull/5292
+- Contrapartida GGUF: https://huggingface.co/bouroo/Qwen4-35B-A3B-UD-IQ4_XS-GGUF
+- Herramienta de cuantizacion omlx: https://github.com/jundot/omlx

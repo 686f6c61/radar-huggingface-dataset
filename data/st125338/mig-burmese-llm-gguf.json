@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "st125338/mig-burmese-llm-GGUF",
+  "slug": "st125338-mig-burmese-llm-gguf",
+  "author": "st125338",
+  "url": "https://huggingface.co/st125338/mig-burmese-llm-GGUF",
+  "created_at": "2026-12-08T03:38:39.000Z",
+  "updated_at": "2026-12-08T03:39:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "my"
+  ],
+  "tags": [
+    "gguf",
+    "burmese",
+    "my",
+    "base_model:Ko-Yin-Maung/mig-burmese-llm",
+    "base_model:quantized:Ko-Yin-Maung/mig-burmese-llm",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 999885952,
+  "parameters_human": "999.9M",
+  "storage_bytes": 806058240,
+  "storage_human": "806 MB",
+  "context_length": 32768,
+  "base_model": "Ko-Yin-Maung/mig-burmese-llm",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

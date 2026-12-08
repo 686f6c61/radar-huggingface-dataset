@@ -2,50 +2,50 @@
 
 ## Resumen
 
-BiRefNet v2 es un modelo de segmentación de imágenes y generación de máscaras (mask generation), concretamente especializado en segmentación de objetos destacados (salient object detection), matting de alta calidad y segmentación de objetos camuflados (COD, camouflaged object detection). El modelo original lo desarrolla ZhengPeng7, y esta ficha corresponde al reempaquetado oficial que Comfy-Org publica en Hugging Face para su uso dentro de ComfyUI como archivo único en formato safetensors.
+BiRefNet v2 es un modelo de segmentación de imágenes orientado a la generación de máscaras y a la eliminación de fondos (background removal). El modelo original fue desarrollado por ZhengPeng7 y esta versión concreta es un reempaquetado realizado por Comfy-Org para su uso directo dentro de ComfyUI. Resuelve el problema de separar el sujeto u objeto de interés del fondo en imágenes, con especial énfasis en la preservación de detalles finos como pelo, cables y estructuras delgadas.
 
-El repositorio Comfy-Org/BiRefNet-v2 no introduce cambios arquitectónicos: es una conversión de pesos pensada para el nodo de eliminación de fondos (background removal) de ComfyUI. Agrupa varios checkpoints derivados del modelo base BiRefNet-V2 en sus variantes DIS5K, COD, HRSOD y la versión lite (BiRefNet-V2_lite-DIS5K), lo que permite elegir entre calidad máxima y un modelo más ligero según el caso de uso.
+La familia BiRefNet v2 incluye varias variantes especializadas según el tipo de tarea: una versión general entrenada sobre DIS5K, una versión lite más rápida, una versión para objetos camuflados (COD) y una versión para sujetos principales en imágenes de alta resolución (HRSOD). Los archivos se distribuyen en formato safetensors con precisión bf16 y un tamaño total de repositorio de 1,9 GB.
 
-Su relevancia actual radica en que BiRefNet se ha consolidado como referencia en segmentación de alta resolución con bordes finos (pelo, pelaje, transparencias), y la versión v2 mejora la arquitectura con un backbone DINOv3, cuya licencia condiciona el uso comercial. Para desarrolladores que construyen pipelines de edición de imagen, generación de máscaras para difusión o recorte automático, este reempaquetado simplifica la integración en ComfyUI sin necesidad de manipular los repositorios originales.
+Es relevante ahora porque ofrece una integración lista para usar en ComfyUI, el entorno de generación visual modular más extendido, lo que permite incorporar segmentación de alta calidad en pipelines de edición de imagen sin necesidad de convertir pesos ni adaptar arquitecturas. La licencia deriva de DINOv3, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de segmentación binaria basada en backbone DINOv3 (según licencia dinov3-license); detalles internos del bloque de decodificación no disponibles en la información proporcionada |
+| Arquitectura | no disponible (modelo de segmentación de imágenes basado en el linaje BiRefNet; detalles de backbone no especificados en la información disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors de precisión original; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
-| Licencia | dinov3-license (heredada de DINOv3, ver enlace en la model card) |
-| Formato de pesos | safetensors (archivo único para ComfyUI) |
+| Tipos de cuantizacion | bf16 (único formato publicado en este repositorio) |
+| Idiomas soportados | no disponible (no aplica, modelo de imagen) |
+| Licencia | dinov3-license (other) |
+| Formato de pesos | safetensors (diffusion-single-file) |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet es una arquitectura de segmentación binaria de imagen completa que produce una máscara de primer plano a resolución nativa, con especial énfasis en la preservación de bordes de alta frecuencia. La versión v2 sustituye el backbone de extracción de características por DINOv3, un modelo de visión auto-supervisado de Meta, lo que explica que la licencia del reempaquetado sea la dinov3-license y no una licencia permisiva. El diseño combina un encoder jerárquico con módulos de decodificación multi-escala que refinan progresivamente la máscara; los detalles exactos de los bloques de decodificación no se especifican en la información disponible.
+No se dispone en la información proporcionada de detalles sobre la arquitectura interna (tipo de backbone, mecanismos de atención, número de capas o parámetros). El modelo pertenece a la familia BiRefNet, especializada en segmentación de imagen de alta fidelidad, y esta versión v2 se distribuye en cuatro variantes entrenadas sobre conjuntos de datos distintos: DIS5K (segmentación genérica de alta calidad), COD (objetos camuflados), HRSOD (sujeto principal en alta resolución) y una variante lite de DIS5K.
 
-En cuanto al entrenamiento, el modelo base se distribuye en variantes entrenadas sobre distintos conjuntos de datos: DIS5K (segmentación de objetos destacados de alta calidad), COD (objetos camuflados), HRSOD (alta resolución) y la variante lite entrenada sobre DIS5K. No se dispone en la información proporcionada del número de tokens o imágenes de entrenamiento, la composición exacta de los datasets ni si se aplicaron etapas de refinamiento tipo RLHF (no aplicable en visión) o ajuste fino supervisado adicional. El reempaquetado de Comfy-Org no aporta información sobre el proceso de entrenamiento.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta de los datasets ni si se emplearon técnicas de ajuste como RLHF o DPO (no aplicables habitualmente a modelos de segmentación). Tampoco se detallan innovaciones técnicas concretas más allá de la especialización por dominio de cada checkpoint.
 
 ## Capacidades
 
-- Generación de máscaras binarias de primer plano a partir de una imagen de entrada (pipeline mask-generation).
-- Segmentación de objetos destacados con contornos finos, adecuada para pelo, pelaje, tejidos y bordes semitransparentes.
-- Segmentación de objetos camuflados (variante COD), útil cuando el objeto apenas contrasta con el fondo.
-- Procesamiento de imágenes de alta resolución (variante HRSOD).
-- Variante lite para entornos con menos recursos, a costa de cierta precisión.
-- Integración directa en ComfyUI mediante el nodo de background removal, colocando los archivos en `models/background_removal/`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de una sola pasada.
+- Generación de máscaras de segmentación a partir de imágenes, con preservación de detalles finos (pelo, cables, estructuras delgadas) en la variante DIS5K.
+- Eliminación de fondos de alta calidad para flujos de edición de imagen.
+- Detección y segmentación de objetos que se camuflan con el entorno (variante COD).
+- Extracción del sujeto principal en fotografías de alta resolución (variante HRSOD).
+- Variante lite con aproximadamente el doble de velocidad y ligera pérdida de precisión para casos donde prima el rendimiento.
+- Integración nativa con ComfyUI mediante carga directa de archivos safetensors en el directorio `models/background_removal/`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje, al tratarse de un modelo de visión.
 
 ## Casos de uso
 
-- Eliminación de fondos en producción gráfica: el modelo genera una máscara alfa de primer plano que se compone con un fondo nuevo; la variante de alta resolución (HRSOD) es la adecuada para material fotográfico de estudio.
-- Generación de máscaras para pipelines de difusión: en flujos de inpainting o img2img en ComfyUI, la máscara producida por BiRefNet delimita con precisión la región a regenerar, reduciendo artefactos en los bordes.
-- Recorte automático de producto en e-commerce: la variante DIS5K separa el producto del fondo uniforme o de atrezzo, permitiendo generar fichas de catálogo con fondo blanco de forma masiva.
-- Segmentación de personas para videollamadas o streaming: la máscara de primer plano permite sustituir el fondo en tiempo real; la variante lite reduce la latencia cuando el hardware es limitado.
-- Detección de objetos camuflados en imagen científica o de inspección: la variante COD está entrenada para localizar objetos que se confunden con el entorno, útil en tareas de conteo o control de calidad visual.
-- Preprocesado para anotación y datasets: el modelo genera máscaras preliminares que un humano revisa, acelerando el etiquetado de segmentación en proyectos de visión artificial.
-- Composición y montaje fotográfico: la calidad de borde en pelo y transparencias permite integrar sujetos en escenas nuevas sin halos, un caso donde los segmentadores de menor resolución fallan.
+- Eliminación de fondos en producción fotográfica: usar `birefnet_v2_dis5k_bf16.safetensors` para recortar retratos y productos conservando el detalle del pelo y bordes finos, adecuado para catálogos de e-commerce.
+- Edición y composición en ComfyUI: cargar el modelo en el nodo de background removal para generar máscaras alfa que alimenten pipelines de inpainting o composición con modelos de difusión.
+- Segmentación de fauna camuflada: emplear la variante COD para localizar animales u objetos que se mimetizan con el entorno en imágenes de naturaleza o vigilancia.
+- Recorte de sujeto en fotografía de alta resolución: usar la variante HRSOD para extraer el sujeto principal en imágenes de gran tamaño sin perder calidad en los bordes.
+- Procesamiento por lotes con requisitos de latencia: desplegar la variante lite DIS5K cuando se necesita procesar grandes volúmenes de imágenes con aproximadamente la mitad de tiempo de inferencia.
+- Automatización de flujos de diseño gráfico: integrar el modelo en scripts que generen máscaras automáticamente para sustituir fondos en plantillas de marketing.
+- Preprocesado para otros modelos de visión: generar máscaras que aíslen regiones de interés antes de pasarlas a modelos de clasificación o difusión.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +53,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño del checkpoint concreto (las variantes completas con backbone DINOv3 son más exigentes que la variante lite).
-- GPU recomendadas: no disponibles de forma explícita; por la naturaleza del backbone DINOv3, se recomienda al menos una GPU con 8-16 GB de VRAM para las variantes completas y menos para la lite.
-- Compatibilidad con GPU de consumo: probable en tarjetas tipo RTX 3060/4060 en adelante para la variante lite; las variantes completas en alta resolución pueden requerir más memoria.
-- Opciones de despliegue: ComfyUI (nodo de background removal, formato nativo de este reempaquetado); el modelo original puede ejecutarse con PyTorch y con los scripts del repositorio de ZhengPeng7. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de visión de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 1,9 GB y cada archivo individual es una fracción de ese tamaño, por lo que la inferencia en bf16 debería caber con holgura en GPUs de consumo.
+- GPU recomendadas: no especificadas en la información disponible; por el tamaño de los pesos, GPUs consumer como RTX 3060, 4070 o 4090 deberían ser suficientes para inferencia.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño de los checkpoints en bf16, aunque no se confirma en la documentación.
+- Opciones de despliegue: ComfyUI (soporte nativo mediante el directorio `models/background_removal/`); otros entornos como vLLM, llama.cpp, Ollama o TGI no aplican a este tipo de modelo.
+- Latencia y throughput: la variante lite se describe como aproximadamente 2 veces más rápida que la general, sin cifras absolutas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto/resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BiRefNet v2 (este reempaquetado) | Segmentación binaria con backbone DINOv3 | Alta resolución (variante HRSOD) | dinov3-license | Hugging Face, ComfyUI |
-| BiRefNet v1 (ZhengPeng7) | Segmentación binaria | Alta resolución | no disponible en la información | Hugging Face |
-| Segment Anything (SAM / SAM 2) | Segmentación promptable | Resolución variable | Apache 2.0 (SAM) | Hugging Face, Meta |
-| RMBG-1.4 / RMBG-2.0 (BRIA) | Eliminación de fondos | Resolución variable | Licencia no comercial en versiones abiertas | Hugging Face |
+| Modelo | Tipo | Variantes | Formato | Licencia | Integración ComfyUI |
+|---|---|---|---|---|---|
+| BiRefNet v2 (Comfy-Org) | Segmentación / background removal | DIS5K, lite, COD, HRSOD | safetensors bf16 | dinov3-license | Nativa |
+| BiRefNet v2 (ZhengPeng7) | Segmentación / background removal | DIS5K, COD, HRSOD, lite | no disponible en esta ficha | no disponible | No especificada |
+| Otros modelos de segmentación (SAM, etc.) | Segmentación general | no disponible | no disponible | no disponible | Parcial |
 
-La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada. Como referencia cualitativa, BiRefNet se distingue por su calidad de borde en alta resolución, mientras que SAM ofrece segmentación guiada por prompts y RMBG está optimizado específicamente para recorte de fondos.
+No se dispone de datos comparativos de rendimiento entre BiRefNet v2 y alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia dinov3-license impone condiciones específicas de uso; es imprescindible revisar el enlace oficial antes de cualquier despliegue comercial, ya que puede restringir el uso en productos de pago.
-- El reempaquetado es una conversión de pesos: no incluye código de inferencia propio más allá de la integración con ComfyUI, por lo que la reproducibilidad depende del nodo correspondiente.
-- Es un modelo de una sola tarea (máscara binaria); no genera texto, no razona y no admite instrucciones en lenguaje natural.
-- Riesgo de máscaras incorrectas en escenas con múltiples sujetos solapados, fondos complejos o imágenes de baja calidad; conviene validar con muestras reales del dominio de uso.
-- La variante lite prioriza velocidad sobre precisión; no debe usarse como sustituto de las variantes completas en flujos donde el detalle de borde sea crítico.
-- No se documentan sesgos específicos ni evaluación de robustez por tipo de piel, iluminación o composición; en producción conviene auditar el rendimiento en los subgrupos relevantes.
-- No hay información sobre el proceso de entrenamiento ni sobre posibles datos con derechos de autor en los datasets originales, lo que añade incertidumbre legal más allá de la licencia del backbone.
+- La licencia dinov3-license impone restricciones que deben revisarse antes de cualquier uso comercial; no es una licencia permisiva estándar.
+- Cada variante está especializada en un dominio concreto; usar el checkpoint inadecuado (por ejemplo, COD para retratos) puede degradar la calidad de la máscara.
+- La variante lite sacrifica precisión a cambio de velocidad, lo que puede ser inadecuado para aplicaciones que exigen bordes perfectos.
+- No se documentan sesgos específicos, pero como modelo de segmentación puede fallar en imágenes con iluminación extrema, oclusiones complejas o fondos de similar color al sujeto.
+- No hay información sobre el comportamiento en imágenes de dominios muy alejados de los datasets de entrenamiento (DIS5K, COD, HRSOD).
+- El repositorio está pensado para ComfyUI; su uso fuera de ese entorno requiere verificar la compatibilidad de los pesos.
+- No se especifican requisitos mínimos de hardware ni límites de resolución de entrada en la documentación disponible.
 
 ## Enlaces
 
-- Repositorio de este reempaquetado: https://huggingface.co/Comfy-Org/BiRefNet-v2
-- Modelo base DIS5K: https://huggingface.co/ZhengPeng7/BiRefNet-V2-DIS5K
-- Modelo base COD: https://huggingface.co/ZhengPeng7/BiRefNet-V2-COD
-- Modelo base HRSOD: https://huggingface.co/ZhengPeng7/BiRefNet-V2-HRSOD
-- Modelo base lite DIS5K: https://huggingface.co/ZhengPeng7/BiRefNet-V2_lite-DIS5K
+- Repositorio Hugging Face (Comfy-Org): https://huggingface.co/Comfy-Org/BiRefNet-v2
+- Modelo original DIS5K: https://huggingface.co/ZhengPeng7/BiRefNet-V2-DIS5K
+- Modelo original COD: https://huggingface.co/ZhengPeng7/BiRefNet-V2-COD
+- Modelo original HRSOD: https://huggingface.co/ZhengPeng7/BiRefNet-V2-HRSOD
+- Modelo original lite DIS5K: https://huggingface.co/ZhengPeng7/BiRefNet-V2_lite-DIS5K
+- Repositorio ComfyUI: https://github.com/Comfy-Org/ComfyUI
 - Licencia DINOv3: https://ai.meta.com/resources/models-and-libraries/dinov3-license

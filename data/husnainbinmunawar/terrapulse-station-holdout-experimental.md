@@ -2,88 +2,97 @@
 
 ## Resumen
 
-TerraPulse station-held-out reconstruction es un modelo experimental de series temporales publicado por el usuario husnainbinmunawar en Hugging Face. Se trata de un perceptron multicapa (MLP) denominado TerraMLP, entrenado sobre observaciones meteorologicas reales del conjunto NOAA GHCNh, con el objetivo de reconstruir variables meteorologicas en estaciones no vistas durante el entrenamiento. El modelo se enmarca en un ejercicio de generalizacion entre estaciones: la estacion `USW00012911` se excluye por completo de las filas de entrenamiento, se usa 2016 como particion de validacion con estacion no vista y 2017 como particion de prueba con estacion no vista.
+TerraPulse station-held-out reconstruction es un modelo de regresión para series temporales meteorológicas desarrollado por el usuario de Hugging Face husnainbinmunawar dentro de su proyecto TerraPulse. Se trata de un artefacto experimental de reconstrucción basado en un perceptrón multicapa (denominado TerraMLP en la model card) entrenado sobre observaciones reales del conjunto NOAA GHCNh, con el objetivo de predecir variables meteorológicas a partir de estaciones no vistas durante el entrenamiento.
 
-El artefacto es extremadamente pequeno: los pesos en safetensors suman 681 parametros totales, lo que lo situa en la categoria de modelo juguete o de prueba de concepto mas que en la de un sistema listo para produccion. No dispone de pipeline declarado, no declara idiomas soportados y no se ha publicado informacion sobre arquitectura detallada, datos de entrenamiento mas alla de la fuente, ni resultados de benchmarks estandar. La unica metrica reportada es el error absoluto medio (MAE) sobre la particion de prueba con estacion no vista.
+El modelo es extremadamente pequeño: los pesos en formato safetensors suman 681 parámetros totales, lo que lo sitúa en la categoría de modelos tabulares ligeros más que en la de modelos de lenguaje. Su interés no reside en capacidades generativas (no las tiene), sino en la evaluación de generalización entre estaciones: la estación USW00012911 se excluye por completo del entrenamiento, se usa 2016 como validación con estación no vista y 2017 como test con estación no vista.
 
-Su relevancia actual es limitada y acotada al ambito de la investigacion reproducible en series temporales meteorologicas: sirve como referencia minima para estudiar generalizacion entre estaciones y como artefacto de reconstruccion experimental. El propio autor advierte que no es un modelo de pronostico meteorologico calibrado, ni de atribucion climatica, ni un producto de seguridad.
+Es relevante ahora como ejemplo de práctica de investigación reproducible y transparente: la model card documenta métricas de test (MAE 4,4865 frente a una línea base de persistencia lag-1 de 6,6043), verificaciones de recarga independiente y un estado de matriz científica marcado explícitamente como NEEDS_IMPROVEMENT. El autor advierte que no es un pronóstico meteorológico calibrado ni un producto de atribución climática.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TerraMLP (perceptron multicapa) |
+| Arquitectura | TerraMLP (perceptrón multicapa para regresión sobre series temporales) |
 | Parametros totales | 681 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | cc0-1.0 |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | CC0 1.0 (dominio público) |
+| Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MLP denominado TerraMLP, segun la etiqueta `terrapulse_mlp` del repositorio. No se especifica en la informacion disponible el numero de capas, las dimensiones ocultas, las funciones de activacion ni el esquema de normalizacion de entradas y salidas. Con 681 parametros totales, el modelo es de escala minima y no emplea mecanismos de atencion, estado recurrente ni arquitecturas hibridas.
+La arquitectura es un perceptrón multicapa (MLP) identificado en los tags como terrapulse_mlp y en la model card como TerraMLP, orientado a regresión sobre series temporales meteorológicas. Con 681 parámetros totales, se trata de una red de muy baja capacidad, adecuada para experimentos controlados de generalización más que para modelado de alta fidelidad. No se dispone de información sobre el número de capas, dimensiones ocultas, función de activación ni esquema de optimización.
 
-El entrenamiento se realizo sobre observaciones genuinas de NOAA GHCNh procedentes de la release publica derivada de un millon de filas. La estacion `USW00012911` queda excluida de todas las filas de entrenamiento; 2016 actua como particion de validacion con estacion no vista (17.113 filas de prueba en el conjunto de test de 2017, segun la model card). No se documentan el numero total de tokens ni de muestras de entrenamiento, la composicion exacta del dataset, ni si hubo tecnicas de ajuste fino como RLHF o DPO, algo por otra parte poco habitual en un modelo de regresion de series temporales. Tampoco se describe ninguna innovacion tecnica destacable mas alla del propio protocolo de validacion con estacion retenida.
+El entrenamiento se realizó sobre observaciones genuinas del conjunto NOAA GHCNh, procedentes de la release pública derivada de un millón de filas del autor. El protocolo excluye por completo la estación USW00012911 de todas las filas de entrenamiento: 2016 se reserva como validación con estación no vista y 2017 como test con estación no vista (17.113 filas de test). No se indica en la información disponible si hubo ajuste fino por RLHF/DPO (no aplicable a este tipo de modelo), aumentación de datos ni composición detallada del dataset más allá de la fuente citada. La model card menciona una verificación de recarga independiente (independent reload: PASS) y una evaluación de mezcla con persistencia (persistence blend) como artefacto de evidencia.
 
 ## Capacidades
 
-- Regresion sobre series temporales meteorologicas: el modelo esta disenado para reconstruir variables a partir de observaciones de estaciones meteorologicas.
-- Generalizacion a estaciones no vistas: el protocolo de evaluacion excluye una estacion completa del entrenamiento y mide el rendimiento en ella.
-- Prediccion de un paso (lag-1): la comparacion con la linea base de persistencia lag-1 sugiere que el modelo opera sobre la observacion inmediatamente anterior.
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues declaradas.
-- No incorpora modo de pensamiento, vision ni audio.
+- Regresión sobre variables meteorológicas a partir de observaciones de estaciones terrestres.
+- Generalización a estaciones no vistas durante el entrenamiento (protocolo station-held-out).
+- Reconstrucción de series temporales con evaluación separada por año (validación 2016, test 2017).
+- Comparación frente a línea base de persistencia lag-1.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, audio ni capacidades multimodales.
+- No dispone de soporte de tool calling, function calling ni razonamiento multi-paso.
+- No dispone de capacidades multilingües (no es un modelo de lenguaje).
+- No dispone de modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Reconstruccion de series meteorologicas en estaciones con datos incompletos: el modelo puede estimar el valor de una variable a partir de la observacion previa, sirviendo como referencia para imputacion simple en pipelines de calidad de datos.
-- Estudio de generalizacion entre estaciones: util como linea base reproducible en experimentos academicos que midan cuanto degrada el rendimiento al pasar de estaciones vistas a no vistas.
-- Validacion de protocolos de evaluacion: el esquema de estacion retenida con particiones anuales (2016 validacion, 2017 test) puede reutilizarse como plantilla metodologica en trabajos de series temporales.
-- Prueba de concepto de despliegue en entornos con recursos minimos: con 681 parametros, el modelo puede ejecutarse en cualquier CPU o incluso en microcontroladores, lo que permite prototipar servicios de inferencia sin GPU.
-- Comparacion de lineas base: el MAE reportado frente a la persistencia lag-1 (4,4865 frente a 6,6043) permite usar el modelo como referencia inferior en la evaluacion de modelos meteorologicos mas complejos.
-- Docencia y experimentacion: por su tamano y licencia CC0, es adecuado para ejercicios de entrenamiento, carga de safetensors y evaluacion de modelos de regresion en cursos de machine learning.
+- Evaluación de generalización entre estaciones: usar el protocolo station-held-out para medir si un modelo meteorológico ligero transfiere a ubicaciones no vistas, comparando la MAE de test con la línea base de persistencia.
+- Prototipado rápido de pipelines de regresión meteorológica: al tener 681 parámetros, el modelo se carga y ejecuta en milisegundos, lo que permite iterar sobre preprocesado y features sin coste de cómputo.
+- Línea base interna para comparativas: servir como referencia de baja capacidad frente a la que medir modelos más grandes sobre el mismo dataset NOAA GHCNh derivado.
+- Docencia y reproducción de experimentos: el artefacto incluye ledger de experimentos, registro de resultados negativos y comandos reproducibles, útil para enseñar prácticas de investigación transparente.
+- Auditoría de claims científicos: la model card expone límites y estado NEEDS_IMPROVEMENT, lo que permite usarlo como ejemplo de documentación honesta de resultados.
+- Integración en sistemas de control de calidad de datos meteorológicos: como detector de desviaciones frente a la persistencia en estaciones con histórico, siempre que se valide previamente en el dominio concreto.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| MAE en test con estacion no vista (2017) | 4,4865 |
-| MAE de la linea base de persistencia lag-1 | 6,6043 |
-| MAE en validacion con estacion no vista (2016) | 3,9301 |
-| Filas de test con estacion no vista | 17.113 |
-| Recarga independiente de pesos | PASS |
+| MAE en test con estación no vista (2017, 17.113 filas) | 4,4865 |
+| MAE de la línea base de persistencia lag-1 en test | 6,6043 |
+| MAE en validación con estación no vista (2016) | 3,9301 |
+| Recarga independiente | PASS |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, algo esperable dado que el modelo no es un modelo de lenguaje.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros), ya que el modelo no es un modelo de lenguaje. La comparación disponible se limita a la línea base de persistencia lag-1 sobre el mismo protocolo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB; con 681 parametros, los pesos ocupan unos pocos kilobytes en safetensors.
-- GPU recomendadas: no se requiere GPU; cualquier CPU es suficiente.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU (microcontroladores, Raspberry Pi, contenedores ligeros).
-- Opciones de despliegue: PyTorch nativo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada, aunque por el tamano del modelo seran del orden de microsegundos por inferencia en CPU.
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos (681 parámetros en safetensors); el consumo real lo determina el framework PyTorch y el tamaño del lote de entrada.
+- GPU recomendadas: cualquier GPU consumer moderna es sobradamente suficiente; también es viable en CPU.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en hardware embebido.
+- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (MLP de regresion sobre series meteorologicas con protocolo de estacion retenida), y no se dispone de datos de rendimiento de alternativas para establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TerraPulse station-held-out reconstruction | 681 | no disponible | Regresión meteorológica en series temporales | CC0 1.0 | Hugging Face |
+| Modelos MLP tabulares genéricos | no disponible | no disponible | Regresión tabular | variable | variable |
+| Modelos de series temporales tipo Transformer (p. ej. family) | no disponible | no disponible | Pronóstico de series temporales | variable | variable |
+
+No se dispone en la información proporcionada de modelos comparables concretos de la misma categoría con métricas equiparables sobre el mismo protocolo station-held-out; la comparativa se limita a la línea base de persistencia lag-1 documentada por el autor.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el modelo es un artefacto de reconstruccion experimental y no un pronostico meteorologico calibrado, ni un producto de atribucion climatica, ni un producto de seguridad.
-- Con 681 parametros, la capacidad de representacion es minima; el rendimiento esta acotado por la simplicidad del modelo.
-- El MAE de 4,4865 en test no viene acompanado de la unidad de la variable objetivo ni de la desviacion tipica del error, lo que limita la interpretacion cuantitativa.
-- El protocolo de evaluacion se basa en una unica estacion retenida (`USW00012911`) y en dos anos concretos (2016 y 2017); la generalizacion a otras estaciones, regiones o periodos no esta documentada.
-- No se documentan sesgos conocidos ni riesgos de alucinacion en el sentido de modelos generativos, pero si existe riesgo de extrapolacion incorrecta fuera de la distribucion de entrenamiento.
-- La licencia CC0-1.0 permite uso comercial sin restricciones, si bien la ausencia de garantias y la naturaleza experimental del artefacto desaconsejan su uso en produccion sin validacion adicional.
-- No se declaran idiomas soportados ni contexto, por lo que no debe tratarse como un modelo de lenguaje.
-- No se han publicado detalles sobre la composicion del dataset de entrenamiento ni sobre posibles fugas de informacion entre particiones mas alla de la exclusion declarada de la estacion.
+- El propio autor advierte que es un artefacto experimental de reconstrucción, no un pronóstico meteorológico calibrado, ni un producto de atribución climática, ni un producto de seguridad.
+- Capacidad muy limitada: 681 parámetros implican un techo de rendimiento bajo; la MAE de test (4,4865) mejora la persistencia pero no se documenta su unidad ni su significado físico.
+- Estado de la matriz científica marcado como NEEDS_IMPROVEMENT, con resultados negativos y candidatos rechazados visibles en el historial.
+- Riesgo de alucinación no aplicable en el sentido de modelos de lenguaje, pero sí de extrapolación incorrecta fuera del dominio de estaciones y años cubiertos.
+- Limitaciones de contexto e idioma no aplicables; el modelo no procesa texto.
+- Licencia CC0 1.0 permite uso comercial sin restricciones, pero la ausencia de garantías y la naturaleza experimental desaconsejan su uso en producción sin validación independiente.
+- No se documentan sesgos, pero el dataset deriva de una release de un millón de filas y de una única estación excluida, lo que limita la representatividad geográfica.
+- No se especifican unidades de las métricas ni la variable objetivo exacta en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/husnainbinmunawar/terrapulse-station-holdout-experimental
 - Dataset TerraPulse NOAA GHCNh million observations: https://huggingface.co/datasets/husnainbinmunawar/terrapulse-ghcnh-million-observations
 - Registro NOAA GHCNh en AWS Open Data: https://registry.opendata.aws/noaa-ghcnh/
+- Research & Experimentation Lab (Space): https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab#project-11-terrapulse
+- Registro de portfolio legible por máquina: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/research_data.json
+- Ledger completo de experimentos: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/experiment_ledger.jsonl
+- Artefacto de evaluación V3 (persistence blend): https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/evidence/terrapulse_persistence_blend_evaluation.json

@@ -2,49 +2,62 @@
 
 ## Resumen
 
-LightOnOCR-3-0.8B-AX650-GPTQ-Int4-G128-P256-CTX2048 es un artefacto de pesos publicado por AXERA-TECH para ejecutar el modelo de OCR LightOnOCR-3 (0,8 mil millones de parametros) sobre el SoC de inferencia AX650 de Axera Semiconductor. Se trata de una cuantizacion GPTQ de 4 bits con grupos de 128 y empaquetado P256, con una ventana de contexto declarada de 2048 tokens, pensada para desplegar OCR de forma local en hardware de borde en lugar de en GPU de servidor.
+LightOnOCR-3-0.8B-AX650-GPTQ-Int4-G128-P256-CTX2048 es la version cuantizada y adaptada para el hardware AX650 de AXERA-TECH del modelo LightOnOCR-3-0.8B, desarrollado originalmente por LightOn (lightonai). Se trata de un modelo de vision-lenguaje especializado en OCR de extremo a extremo y comprension de documentos, construido sobre la arquitectura Qwen3.5 VL con 24 capas de atencion hibrida (intervalo de atencion completa de 4). El modelo es capaz de convertir documentos, tablas, facturas, formularios, formulas matematicas, maquetacion multicolumna y graficos directamente en contenido estructurado Markdown o HTML, ademas de generar etiquetas de clase y coordenadas de cajas delimitadoras de los elementos de la pagina.
 
-El modelo base LightOnOCR-3 es un modelo especializado en reconocimiento optico de caracteres y comprension de documentos, y esta version concreta no es un modelo entrenado desde cero por Axera, sino una conversion de pesos para su NPU. La relevancia actual reside en que permite llevar OCR de calidad a dispositivos de bajo consumo y sin conectividad, un escenario habitual en digitalizacion de documentos, industria y automocion.
+Esta version concreta ha sido optimizada por AXERA-TECH para ejecutarse en los chips de la serie AX650 (AX650N, AX650A, AX8850), con soporte para backend en chip y backend AXCL PCIe. Incorpora cuantizacion GPTQ Int4 con tamano de grupo 128, tamano de bloque de prefill de 256 y una longitud maxima de contexto de 2048 tokens. El modelo base tiene 0.8 mil millones de parametros, lo que lo convierte en la variante mas ligera de la familia LightOnOCR-3.
 
-La informacion publicada es muy escasa: la model card apenas contiene la licencia Apache 2.0, sin descripcion de arquitectura, datos de entrenamiento ni resultados. Todo lo que no aparece explicitamente en la informacion disponible se marca como tal en esta ficha.
+La relevancia de esta ficha radica en que demuestra el patron de despliegue de modelos de vision-lenguaje especializados en OCR sobre hardware de borde (edge computing) de bajo consumo, manteniendo licencia Apache 2.0 y un formato de pesos optimizado para el runtime ax-llm. El repositorio ocupa 1.2 GB y esta pensado para entornos de produccion con restricciones de memoria y potencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de OCR LightOnOCR-3; detalles no publicados en la model card) |
-| Parametros totales | 0,8 mil millones (segun el identificador del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 2048 tokens (segun el identificador del modelo) |
-| Tipos de cuantizacion | GPTQ Int4, grupos de 128, empaquetado P256 |
+| Arquitectura | Qwen3.5 VL (24 capas, atencion hibrida con `full_attention_interval = 4`) |
+| Parametros totales | 0.8 mil millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens (`CTX2048`) |
+| Tipos de cuantizacion | GPTQ Int4, Group Size = 128 (`G128`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (cuantizacion GPTQ para el SoC AX650; no se especifica safetensors ni GGUF) |
+| Formato de pesos | axmodel (runtime ax-llm), derivado de GPTQ Int4 |
+| Plataforma objetivo | AX650 (AX650N / AX650A / AX8850), backend en chip y AXCL PCIe |
+| Resolucion de entrada visual | 512 x 512 (`patch_size = 16`, `spatial_merge_size = 2`) |
+| Tamano de bloque de prefill | 256 (`kv_block_size = 256`) |
+| Modo de pensamiento | desactivado por defecto (`enable_thinking = false`) |
+| Muestreo por defecto | Greedy (`enable_temperature = false`), `repetition_penalty = 1.15` (ventana 64), `frequency_penalty = 0.1` |
+| Tamano del repositorio | 1.2 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base LightOnOCR-3 en la model card disponible. Por el identificador y la naturaleza del artefacto, se trata de un modelo de 0,8 mil millones de parametros orientado a OCR, convertido a GPTQ de 4 bits con cuantizacion por grupos de 128 y empaquetado P256 para su ejecucion en el SoC AX650 de Axera. No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo se basa en la arquitectura Qwen3.5 VL, un transformer de vision-lenguaje con 24 capas que emplea un esquema de atencion hibrida: solo una de cada cuatro capas utiliza atencion completa (`full_attention_interval = 4`), mientras que el resto emplea mecanismos de atencion mas eficientes. Esta configuracion reduce el coste computacional y de memoria del KV cache, algo critico para el despliegue en hardware de borde como el AX650. La torre de vision procesa imagenes de 512 x 512 pixeles con un tamano de parche de 16 y una fusion espacial de 2, lo que produce una representacion visual compacta.
 
-La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento sino en el despliegue: la cuantizacion a 4 bits con grupos de 128 reduce el peso del modelo y el empaquetado P256 lo adapta al formato nativo de la NPU AX650, lo que permite inferencia de OCR en un SoC de borde. No se dispone de informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones del modelo base.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La model card indica que el modelo fue entrenado exclusivamente para dos modos de prompt: el modo `grounding` (que produce etiquetas de clase y cajas delimitadoras normalizadas a 0-1000, ademas de descripciones de imagenes y extraccion de datos de graficos a tablas HTML) y el modo de transcripcion con prompt vacio (que produce la transcripcion Markdown de la pagina completa). Cualquier otra instruccion en texto libre se considera fuera de distribucion (OOD) y no se recomienda su uso.
+
+La innovacion tecnica principal de esta version es la cuantizacion GPTQ Int4 con grupo de 128 y la adaptacion al runtime ax-llm de AXERA, que permite ejecutar el modelo en chips AX650 con un consumo de memoria reducido. El modelo base fue entrenado por LightOn y esta disponible en Hugging Face bajo licencia Apache 2.0.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos, segun la naturaleza del modelo base LightOnOCR-3.
-- Procesamiento de documentos con una ventana de contexto de 2048 tokens.
-- Ejecucion en hardware de borde mediante el SoC AX650 de Axera.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Modo thinking, vision adicional, audio u otras capacidades especiales: no disponible.
+- OCR de extremo a extremo: transcripcion de paginas completas a Markdown con un solo paso, incluyendo texto, titulos, listas, cabeceras, pies de pagina, numeros de pagina, notas al pie, leyendas, formulas, codigo, tablas, imagenes y graficos.
+- Grounding visual: salida de etiquetas de clase y cajas delimitadoras normalizadas a 0-1000 para cada bloque de la pagina, con sufijo `+` para indicar continuacion entre bloques.
+- Comprension de documentos estructurados: extraccion de tablas, formularios, facturas y graficos a HTML o Markdown.
+- Descripcion de imagenes: generacion de descripciones breves de las imagenes presentes en el documento.
+- Extraccion de datos de graficos: conversion de graficos a tablas HTML.
+- Soporte de formulas matematicas y codigo dentro del documento.
+- Procesamiento de maquetacion multicolumna.
+- Modo de pensamiento desactivado por defecto (se puede activar, aunque la model card indica que el modelo esta entrenado con `enable_thinking = false`).
+- No se menciona soporte de tool calling, function calling ni razonamiento multi-paso en la informacion disponible.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalizacion de documentos en dispositivo: el modelo puede ejecutarse sobre el SoC AX650 para extraer texto de facturas, albaranes y formularios sin enviar imagenes a la nube, lo que es adecuado por su tamano reducido y su cuantizacion a 4 bits.
-- Lectura de matriculas y senalizacion en sistemas de vision para automocion: el AX650 esta orientado a mercados de camara frontal inteligente y monitorizacion de conductor, y un OCR de 0,8 B cabe en ese presupuesto de computo.
-- Procesamiento de documentos en industria y logistica: lectura de etiquetas, codigos y hojas de ruta en entornos sin conectividad, aprovechando la inferencia local del SoC.
-- Escaneo de documentos en dispositivos de consumo: la cuantizacion Int4 con grupos de 128 reduce el espacio de almacenamiento y la memoria necesarios, lo que permite integrar OCR en hardware de bajo coste.
-- Preprocesado de pipelines documentales: extraccion de texto en el borde antes de enviar solo el texto a un servicio central, reduciendo ancho de banda y exposicion de datos.
-- Archivado y busqueda de documentos historicos: conversion de imagenes escaneadas a texto en lotes sobre hardware AX650, con contexto de 2048 tokens suficiente para paginas individuales.
+- Digitalizacion masiva de archivos administrativos: el modelo puede procesar lotes de documentos escaneados y convertirlos a Markdown estructurado, adecuado para pipelines de ingestion documental en entornos con hardware AX650 de bajo consumo.
+- Extraccion de datos de facturas y recibos: gracias al modo `grounding`, el modelo identifica campos como importes, fechas y emisores con sus coordenadas, lo que permite alimentar sistemas de contabilidad automatizada.
+- Procesamiento de formularios en el borde: al ejecutarse en chips AX650, puede desplegarse en dispositivos locales (por ejemplo, terminales de autoservicio o escaneres de oficina) sin depender de la nube, reduciendo la latencia y preservando la privacidad.
+- Conversion de tablas y graficos a HTML: util para sistemas de gestion documental que necesitan reconstruir tablas de informes financieros o cientificos en formato web.
+- Reconocimiento de formulas matematicas y codigo: adecuado para digitalizar articulos academicos, apuntes tecnicos o documentacion de software, preservando la estructura del contenido.
+- Atencion al cliente con documentos adjuntos: el modelo puede transcribir y estructurar documentos enviados por usuarios (contratos, facturas, capturas) para que un sistema posterior los procese, aunque su ventana de contexto de 2048 tokens limita el tamano de documento por llamada.
+- Indexacion de archivos historicos: la salida Markdown con etiquetas de estructura facilita la busqueda y el recuperacion de informacion en repositorios documentales.
+- Verificacion de maquetacion: el modo `grounding` permite detectar elementos mal colocados o faltantes en documentos generados automaticamente, comparando las cajas delimitadoras con la plantilla esperada.
 
 ## Benchmarks y rendimiento
 
@@ -52,29 +65,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC AX650 de Axera Semiconductor, no GPU convencional.
-- VRAM estimada: no disponible; al ser un modelo de 0,8 B en Int4, el peso de los parametros ronda los 0,4 GB en teoria, aunque no se confirma en la informacion disponible.
-- GPU recomendadas: no disponible; el artefacto esta empaquetado para la NPU AX650.
-- Compatibilidad con GPU de consumo (RTX 4090, etc.): no disponible; el formato GPTQ P256 esta orientado al SoC, no a llama.cpp ni a GPUs de escritorio.
-- Opciones de despliegue: SDK de Axera para el AX650; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo esta cuantizado a Int4 con grupo de 128 y el repositorio ocupa 1.2 GB, por lo que se espera un consumo de memoria reducido, pero no se especifica la VRAM exacta.
+- GPU recomendadas: el modelo esta disenado especificamente para los chips AX650 (AX650N, AX650A, AX8850) de AXERA, no para GPU convencionales. No se mencionan GPU NVIDIA o AMD en la informacion disponible.
+- Compatibilidad con GPU de consumo: no disponible; el formato de pesos axmodel no es compatible con runtimes estandar como CUDA o ROCm.
+- Opciones de despliegue: runtime ax-llm (rama `axllm`) de AXERA-TECH, con modos `axllm run` (interactivo) y `axllm serve` (servicio compatible con la API de OpenAI). Se puede instalar mediante script de un solo paso o compilacion manual (`build_ax650.sh`, `build_axcl_x86.sh`, `build_axcl_aarch64.sh`), y tambien mediante imagenes Docker.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La model card menciona que el prefill se realiza en bloques de 256 tokens y que el KV cache se gestiona con `kv_cache_size = 512` y `kv_cache_num = 2047`, pero no se ofrecen cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa con otras alternativas de OCR.
+| Modelo | Parametros | Contexto | Licencia | Plataforma | Disponibilidad |
+|---|---|---|---|---|---|
+| LightOnOCR-3-0.8B-AX650-GPTQ-Int4 (este) | 0.8B | 2048 | Apache 2.0 | AX650 (ax-llm) | Hugging Face |
+| LightOnOCR-3-0.8B (base) | 0.8B | no disponible | Apache 2.0 | GPU convencional (formato original) | Hugging Face |
+| Otros modelos OCR de la familia LightOnOCR-3 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre benchmarks comparativos con otros modelos OCR en la informacion proporcionada. La comparativa se limita a la variante base del mismo modelo, que conserva la arquitectura y el tamano pero se distribuye en formato original para GPU, mientras que esta version esta optimizada para el hardware AX650 con cuantizacion Int4 y contexto limitado a 2048 tokens.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, datos de entrenamiento ni evaluacion; la ficha se basa en el identificador del modelo y en la informacion del fabricante del SoC.
-- El artefacto esta empaquetado para el SoC AX650; no es directamente utilizable en GPU estandar ni en frameworks como transformers sin conversion adicional.
-- La cuantizacion Int4 puede degradar la precision del OCR en documentos con ruido, baja resolucion o tipografias complejas; no se han publicado mediciones al respecto.
-- No se declaran idiomas soportados, por lo que no puede confirmarse el rendimiento en castellano ni en otros idiomas.
-- La ventana de contexto de 2048 tokens limita el procesamiento a documentos o paginas de tamano moderado.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base LightOnOCR-3 y del SDK de Axera antes de desplegar en produccion.
+- El modelo solo esta entrenado para dos modos de prompt: `grounding` y prompt vacio (transcripcion). Cualquier otra instruccion en texto libre se considera fuera de distribucion (OOD) y no se recomienda su uso, lo que limita su flexibilidad como asistente general.
+- La longitud de contexto esta limitada a 2048 tokens, lo que restringe el tamano de documento que se puede procesar en una sola llamada; documentos extensos requeriran segmentacion previa.
+- La resolucion de entrada visual es fija de 512 x 512 pixeles, lo que puede afectar a la legibilidad de documentos con texto muy pequeno o denso.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion o limitaciones idiomaticas en la informacion proporcionada.
+- El formato de pesos axmodel es propietario del runtime ax-llm y no es compatible con frameworks estandar como PyTorch, TensorFlow o llama.cpp, lo que limita la portabilidad.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base LightOnOCR-3-0.8B y del runtime ax-llm, que pueden tener sus propias restricciones.
+- El modelo tiene un modo de pensamiento desactivado por defecto y la model card indica que fue entrenado con `enable_thinking = false`; activarlo podria producir comportamientos no previstos.
+- El muestreo por defecto es Greedy con penalizaciones de repeticion y frecuencia; cambiar estos parametros sin validacion puede degradar la calidad de la transcripcion.
+- No se mencionan capacidades multilingues ni soporte de tool calling, por lo que no se debe asumir su disponibilidad en produccion.
 
 ## Enlaces
 
-- [Hugging Face: AXERA-TECH/LightOnOCR-3-0.8B-AX650-GPTQ-Int4-G128-P256-CTX2048](https://huggingface.co/AXERA-TECH/LightOnOCR-3-0.8B-AX650-GPTQ-Int4-G128-P256-CTX2048)
-- [Axera Semiconductor (sitio oficial)](https://axera-tech.com/en)
-- [Axera M57, SoC de inferencia AI](https://www.axera-tech.com/en/product/2826.html)
+- Hugging Face: https://huggingface.co/AXERA-TECH/LightOnOCR-3-0.8B-AX650-GPTQ-Int4-G128-P256-CTX2048
+- Modelo base: https://huggingface.co/lightonai/LightOnOCR-3-0.8B
+- Repositorio ax-llm: https://github.com/AXERA-TECH/ax-llm
+- Documentacion de configuracion de ax-llm: https://github.com/AXERA-TECH/ax-llm/blob/axllm/docs/configuration.md
+- Script de instalacion: https://raw.githubusercontent.com/AXERA-TECH/ax-llm/axllm/install.sh
+- Paper (referencia arXiv): arxiv:2601.14251 (no se dispone de URL directa en la informacion proporcionada)

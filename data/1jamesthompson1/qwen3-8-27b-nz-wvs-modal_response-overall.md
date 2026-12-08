@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Este modelo es un adaptador LoRA (Low-Rank Adaptation) que ajusta el modelo base Qwen/Qwen3.8-27B mediante fine-tuning supervisado (SFT) sobre el dataset `wvs-nz-value-alignment`, concretamente en la configuracion `modal_response` y la subpoblacion `overall`. El autor, 1jamesthompson1, lo desarrollo como parte del proyecto AIML589, un trabajo academico centrado en la alineacion de valores sociales y culturales en modelos de lenguaje, utilizando datos de la World Values Survey (WVS) de Nueva Zelanda.
+Qwen3.8-27B-nz-wvs-modal_response-overall es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base Qwen/Qwen3.8-27B. Lo desarrolla el usuario 1jamesthompson1 en el marco del proyecto AIML589, y su propósito es el ajuste fino supervisado (SFT) del modelo base para alinear sus respuestas con patrones de respuesta modal extraídos del dataset wvs-nz-value-alignment, en concreto de la configuración modal_response y la subpoblación overall. No se trata, por tanto, de un modelo autónomo, sino de un delta de pesos que debe combinarse con el modelo base para su uso.
 
-El modelo base Qwen3.8-27B es un modelo denso de 27.000 millones de parametros de la familia Qwen3.8, con una arquitectura de atencion hibrida (full attention + linear attention) y una ventana de contexto nativa de 262.000 tokens. El adaptador LoRA, con un rank de 64 y un alpha de 128, se entrena durante 3 epocas con un total de aproximadamente 268.000 tokens de entrenamiento, alcanzando una loss de evaluacion final de 0,269 y una precision media por token del 90,9%.
+El adaptador tiene 318.767.104 parámetros entrenables y ocupa aproximadamente 1,27 GB en disco, lo que lo hace ligero en comparación con el modelo base de 27B. Se entrenó durante 3 épocas con un tamaño de lote efectivo de 16 y una longitud máxima de secuencia de 1024 tokens, en una única GPU NVIDIA RTX PRO 6000 Blackwell Workstation Edition, con un tiempo total de entrenamiento de 24 minutos y 59 segundos.
 
-La relevancia de este modelo radica en su especializacion en la alineacion de valores sociales y culturales, un area de investigacion emergente en la IA. Al ser un adaptador LoRA, es ligero (3,8 GB) y puede combinarse con el modelo base para realizar inferencias sin necesidad de reentrenar el modelo completo, lo que facilita su uso en entornos con recursos limitados.
+Su relevancia es acotada y de nicho: sirve como artefacto de investigación para estudiar la alineación de valores y la reproducibilidad de ajustes LoRA sobre modelos Qwen de gran tamaño. La licencia CC BY-SA 4.0 impone condiciones de atribución y compartición bajo la misma licencia, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA adaptador sobre Qwen3.8-27B (dense, hybrid attention) |
-| Parametros totales | 27.000 millones (modelo base) + parametros LoRA (no especificados) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens (modelo base) |
-| Tipos de cuantizacion | No especificado para el adaptador; el modelo base soporta cuantizacion (GGUF, AWQ, etc.) |
-| Idiomas soportados | No disponible (el modelo base soporta multiples idiomas, el adaptador se entrena en datos en ingles) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.8-27B |
+| Parametros totales | 318.767.104 (parámetros entrenables del adaptador) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entrenado con max_seq_length de 1024) |
+| Tipos de cuantizacion | no disponible (adaptador en bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B utiliza una arquitectura transformer densa con atencion hibrida: 16 de las 64 capas usan atencion completa (full attention) con un intervalo de 4, mientras que las otras 48 capas usan atencion lineal con un estado recurrente constante. Esta arquitectura reduce el coste computacional manteniendo la capacidad de capturar dependencias de largo alcance.
+El adaptador sigue el esquema estándar de LoRA sobre un transformer decoder-only de la familia Qwen3.8. Se configuró con rango 64, alpha 128, dropout 0,05 y sin DoRA, lo que da un factor de escala alpha/r de 2. El entrenamiento se realizó con la librería TRL sobre el framework Transformers, en precisión bf16, con learning rate 2e-4, batch size 4 y acumulación de gradientes de 4 (lote efectivo 16), durante 3 épocas y con longitud máxima de secuencia de 1024 tokens.
 
-El adaptador LoRA se entrena con la libreria TRL (Transformers Reinforcement Learning) de Hugging Face, utilizando el metodo SFT (Supervised Fine-Tuning). Los hiperparametros de entrenamiento son: rank 64, alpha 128, dropout 0.05, learning rate 0.0002, batch size 8, gradient accumulation 2, 3 epocas, y max seq length 1024 tokens. El entrenamiento se realizo en una NVIDIA RTX PRO 6000 Blackwell Server Edition, con un tiempo total de 35 minutos y 35 segundos.
+Los datos provienen del dataset 1jamesthompson1/wvs-nz-value-alignment, configuración modal_response y subpoblación overall. El registro de entrenamiento muestra una pérdida de entrenamiento que desciende desde 0,311 en el paso 10 hasta valores en torno a 0,086-0,21 en los pasos finales, con una eval_loss que oscila entre 0,158 y 0,286 y una precisión media por token de evaluación en torno a 0,89-0,95. El volumen total de tokens procesados en los pasos registrados ronda los 194.000, lo que indica un conjunto de datos pequeño y un ajuste de estilo o formato más que una adquisición amplia de conocimiento.
 
-El dataset de entrenamiento es el configuracion `modal_response` del dataset `wvs-norm-value-alignment`, que contiene respuestas de la World Values Survey de Nueva Zelanda. La subpoblacion `overall` incluye la muestra completa. El entrenamiento se realizo en bf16 para optimizar el uso de memoria.
+No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa. Tampoco se especifican los detalles del dataset más allá de su nombre y configuración.
 
 ## Capacidades
 
-- Generacion de texto especializada en valores sociales y culturales: el modelo esta afinado para generar respuestas que reflejan los valores de la World Values Survey, especialmente en el contexto de Nueva Zelanda.
-- Razonamiento contextual: gracias al modelo base con 262K tokens de contexto, puede procesar y generar texto con dependencias de largo alcance.
-- Capacidades multilingues: el modelo base soporta multiples idiomas, aunque el adaptador se ha entrenado principalmente con datos en ingles.
-- Alineacion de valores: el adaptador esta disenado para alinear las respuestas del modelo con los valores culturales y sociales de Nueva Zelanda, segun los datos de la WVS.
-- Fine-tuning eficiente: al ser un adaptador LoRA, es ligero y facil de integrar en pipelines de inferencia existentes.
-- Compatibilidad con el ecosistema Hugging Face: se integra con transformers, TRL, y PEFT.
+- Generación de texto conversacional: hereda las capacidades del modelo base Qwen3.8-27B, incluyendo diálogo multi-turno.
+- Ajuste de estilo de respuesta: el adaptador está entrenado para reproducir el patrón de respuesta modal del subconjunto overall del dataset de alineación de valores de Nueva Zelanda.
+- Razonamiento y conocimiento general: dependen íntegramente del modelo base; el adaptador no añade conocimiento factual nuevo.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada; dependería del modelo base.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este adaptador.
+- Capacidades multilingües: no disponibles; no se especifican idiomas en la model card.
+- Modo thinking: no documentado; si el modelo base emplea etiquetas think, el adaptador no las modifica explícitamente.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en ciencias sociales: investigadores pueden usar el modelo para generar respuestas de encuesta sinteticas que reflejen los valores de la poblacion neozelandesa, facilitando el analisis de datos de la WVS sin necesidad de recopilar nuevas muestras.
-- Analisis de politicas publicas: el modelo puede simular la opinion de diferentes grupos sociales sobre politicas propuestas, ayudando a los responsables de politicas a evaluar el apoyo potencial.
-- Desarrollo de chatbots culturalmente sensibles: se puede integrar en sistemas de atencion al cliente o asistentes virtuales que necesiten adaptar sus respuestas a los valores culturales de los usuarios de Nueva Zelanda.
-- Educacion y formacion: el modelo puede utilizarse para crear materiales educativos que presenten de forma interactiva los valores sociales y culturales de Nueva Zelanda.
-- Analisis de datos cualitativos: puede ayudar a los investigadores a clasificar y analizar respuestas de encuestas abiertas, categorizandolas segun los valores de la WVS.
-- Evaluacion de alineacion de modelos: el adaptador puede servir como herramienta para evaluar hasta que punto otros modelos de lenguaje generan respuestas alineadas con los valores sociales de Nueva Zelanda.
+- Investigación sobre alineación de valores: el adaptador permite reproducir y estudiar cómo un ajuste LoRA de bajo coste desplaza la distribución de respuestas de un modelo de 27B hacia un patrón modal concreto, útil en trabajos de sociología computacional y evaluación de sesgos.
+- Reproducibilidad de experimentos: al incluir el comando exacto de entrenamiento y los hiperparámetros en la model card, sirve como referencia para replicar ajustes LoRA sobre Qwen3.8-27B en entornos con una sola GPU.
+- Generación de respuestas sintéticas con estilo controlado: se puede emplear para producir respuestas con una distribución estilística concreta en encuestas o simulaciones de opinión, siempre que se valide la fidelidad respecto al fenómeno modelado.
+- Prototipado rápido de asistentes conversacionales especializados: gracias a su tamaño reducido (1,27 GB) y a los 25 minutos de entrenamiento, es viable iterar variantes del adaptador para dominios acotados antes de invertir en ajustes completos.
+- Docencia y formación técnica: como ejemplo práctico de pipeline PEFT + TRL + subida a Hugging Face, con configuración y logs completos.
+- Evaluación comparativa de adaptadores: al formar parte de una colección con otras configuraciones y subpoblaciones, permite comparar el efecto de distintos subconjuntos de datos sobre el comportamiento del modelo base.
+- Integración en pipelines de análisis de encuestas: para generar respuestas simuladas a ítems tipo World Values Survey y contrastarlas con respuestas humanas reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo card solo incluye las metricas de entrenamiento y evaluacion del propio adaptador, que se resumen a continuacion:
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son las métricas de entrenamiento y evaluación del propio ajuste:
 
-| Metrica | Valor final |
+| Metrica | Valor |
 |---|---|
-| Loss de entrenamiento | 0,1579 |
-| Loss de evaluacion | 0,2691 |
-| Precision media de token (train) | 0,9596 |
-| Precision media de token (eval) | 0,9091 |
-| Entropia (train) | 0,1022 |
-| Entropia (eval) | 0,1885 |
+| Loss de entrenamiento (paso 10) | 0,3114 |
+| Loss de entrenamiento (paso 80) | 0,1868 |
+| Eval loss mínima registrada | 0,1586 (paso 20) |
+| Eval loss máxima registrada | 0,2863 (paso 60) |
+| Precisión media por token en evaluación | 0,899-0,952 |
+| Tiempo de entrenamiento | 24 min 59 s |
+| Tokens procesados (último paso registrado) | 193.998 |
 
-No hay datos comparativos con otros modelos en la informacion proporcionada.
+No se dispone de comparaciones con MMLU, HumanEval, GSM8K ni otras pruebas estandarizadas.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA es ligero (3,8 GB), pero requiere el modelo base Qwen3.8-27B para inferencia. El modelo base necesita aproximadamente 54 GB de VRAM en bf16, o 27 GB en cuantizacion INT8.
-- Para ejecutar el modelo completo (base + adaptador) se recomienda una GPU con al menos 32 GB de VRAM si se usa cuantizacion, o 64 GB para precision completa. GPUs como la NVIDIA A100 (40 GB), RTX 4090 (24 GB) con cuantizacion, o RTX PRO 6000 Blackwell (96 GB) son adecuadas.
-- En GPU consumer, una RTX 4090 con cuantizacion INT8 o GGUF puede ejecutar el modelo con una ventana de contexto reducida (por ejemplo, 32K tokens).
-- Opciones de despliegue: se puede usar vLLM, llama.cpp (con cuantizacion GGUF), Ollama, o el pipeline de transformers con PEFT. Tambien es compatible con LM Studio en hardware AMD.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM para el adaptador: aproximadamente 1,27 GB en disco; en memoria, los 318,8 M de parámetros en bf16 requieren en torno a 0,64 GB adicionales sobre el modelo base.
+- VRAM para el modelo base: un modelo de 27B en bf16 requiere del orden de 54 GB solo para pesos, por lo que no cabe en GPU de consumo de 24 GB sin cuantización.
+- GPU recomendadas: A100 80 GB, H100 80 GB o RTX PRO 6000 Blackwell (la empleada en el entrenamiento). Con cuantización de 4 bits, el modelo base podría caber en una RTX 4090 de 24 GB o en una RTX 3090, aunque con degradación potencial y sin datos publicados que lo confirmen para este adaptador.
+- Despliegue: al ser un adaptador PEFT, requiere cargar el modelo base con Transformers y PEFT, o fusionar los pesos y exportar a GGUF para llama.cpp u Ollama. vLLM y TGI soportan adaptadores LoRA en algunos casos, pero no se documenta compatibilidad específica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Especializacion |
+| Modelo | Parámetros | Contexto | Licencia | Tipo |
 |---|---|---|---|---|
-| Qwen3.8-27B (base) | 27B | 262K tokens | Apache 2.0 | Generico, vision, agente |
-| Llama 3.1 8B | 8B | 128K tokens | Llama 3.1 Community License | Generico |
-| Mistral Large 2 | 123B | 128K tokens | Mistral Research License | Generico, razonamiento |
-| Este adaptador (LoRA) | 27B + LoRA | 262K tokens (base) | CC BY-SA 4.0 | Alineacion de valores (WVS) |
+| Qwen3.8-27B-nz-wvs-modal_response-overall | 318,8 M (adaptador) sobre 27B | no disponible | CC BY-SA 4.0 | LoRA SFT |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | no disponible | Modelo completo |
+| Otros adaptadores de la colección wvs-nz-value-alignment | similares (adaptadores LoRA) | no disponible | CC BY-SA 4.0 | LoRA SFT |
 
-El adaptador LoRA no es directamente comparable con modelos genericos, ya que se trata de un modelo especializado en una tarea concreta. Su valor reside en la adaptacion de un modelo base de alto rendimiento a una tarea especifica, lo que lo hace mas eficiente que entrenar un modelo completo desde cero.
+No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría. La comparación más directa es con el modelo base sin ajustar y con las demás variantes de la misma colección (otras configuraciones de dataset y subpoblaciones), pero no se publican métricas comparativas.
 
 ## Limitaciones y advertencias
 
-- El adaptador se ha entrenado exclusivamente con datos de la World Values Survey de Nueva Zelanda, por lo que su conocimiento sobre valores culturales de otros paises o regiones es limitado o nulo.
-- La ventana de contexto maxima del modelo base es de 262K tokens, pero el adaptador se entreno con secuencias de hasta 1024 tokens, por lo que puede no aprovechar completamente el contexto largo del modelo base.
-- La licencia CC BY-SA 4.0 permite uso comercial, pero requiere atribucion y compartir derivados bajo la misma licencia. Esto puede ser restrictivo para algunos proyectos comerciales.
-- El modelo puede heredar sesgos del dataset de entrenamiento, que se basa en encuestas autodeclaradas y puede no representar completamente la diversidad de la poblacion neozelandesa.
-- Al ser un adaptador LoRA, la calidad de la salida depende en gran medida del modelo base. Si el modelo base tiene limitaciones, el adaptador no puede compensarlas.
-- No se han publicado evaluaciones externas ni pruebas de robustez del modelo, por lo que su comportamiento en escenarios reales no esta validado.
+- No es un modelo autónomo: requiere el modelo base Qwen/Qwen3.8-27B para funcionar; cargarlo solo produciría errores.
+- Dataset pequeño: el volumen de tokens registrado (en torno a 194.000) sugiere un ajuste de estilo y formato, no una especialización profunda; el riesgo de sobreajuste a patrones concretos del conjunto es real.
+- Sesgos: al entrenarse sobre datos de alineación de valores de una población concreta (Nueva Zelanda, subpoblación overall), puede reproducir y amplificar los sesgos de esa muestra, incluyendo sesgos culturales y demográficos.
+- Alucinación: el adaptador no mejora la veracidad del modelo base y podría incrementar respuestas plausibles pero incorrectas si el ajuste prima el estilo sobre el contenido.
+- Idiomas: no se especifican idiomas soportados; el comportamiento multilingüe no está garantizado y depende del modelo base.
+- Contexto: la longitud máxima de entrenamiento fue de 1024 tokens, por lo que el adaptador no fue entrenado para secuencias largas, aunque el modelo base pueda soportarlas.
+- Licencia: CC BY-SA 4.0 obliga a atribución y a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos comerciales cerrados. Además, deben respetarse las condiciones del modelo base Qwen.
+- Falta de documentación: no hay información sobre evaluación cualitativa, idiomas, cuantizaciones ni benchmarks, lo que limita su uso en producción sin validación previa.
+- Uso responsable: al tratar valores y opiniones, no debe emplearse para suplantar respuestas humanas reales en contextos donde ello induzca a error.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/1jamesthompson1/Qwen3.8-27B-nz-wvs-modal_response-overall
-- Dataset de entrenamiento: https://huggingface.co/datasets/1jamesthompson1/wvs-norm-value-alignment
-- Coleccion wvs-norm-value-alignment: https://huggingface.co/collections/wvs-norm-value-alignment
-- Repositorio del proyecto AIML589: https://github.com/1jamesthompson1/AIML589
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Guia de Qwen3.8-27B en vLLM: https://recipes.vllm.ai/Qwen/Qwen3.8-27B
-- Documentacion de Qwen3.8-27B en LM Studio: https://lmstudio.ai/models/qwen3.8
-- Qwen3.8-27B en Cloudflare Workers AI: https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/
-- Guia completa de Qwen3.8-27B: https://lovableapp.org/blog/qwen3-8-27b
+- Modelo en Hugging Face: https://huggingface.co/1jamesthompson1/Qwen3.8-27B-nz-wvs-modal_response-overall
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Dataset: https://huggingface.co/datasets/1jamesthompson1/wvs-nz-value-alignment
+- Proyecto AIML589: https://github.com/1jamesthompson1/AIML589
+- Colección wvs-nz-value-alignment: https://huggingface.co/collections/wvs-nz-value-alignment

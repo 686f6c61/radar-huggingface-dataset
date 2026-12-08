@@ -2,129 +2,126 @@
 
 ## Resumen
 
-Qwen3.8-27B-TURBO-Fable-Heretic-oQ8-fp16-mtp es una cuantizacion de 8 bits en formato oMLX del modelo base DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU, publicada por Novaeon.Studio. Se trata de un modelo denso de 27.781 millones de parametros con arquitectura hibrida qwen3_5 (GatedDeltaNet con atencion lineal combinada con atencion completa intercalada), torre de vision preservada y una cabeza MTP (multi-token prediction) nativa que sobrevive al proceso de cuantizacion. El objetivo declarado del autor es ofrecer un razonador denso multimodal utilizable en Apple Silicon, donde el cuello de botella es la velocidad de decodificacion.
+Qwen3.8-27B-TURBO-Fable-Heretic-oQ8-fp16-mtp es una cuantizacion oQ8 (8 bits casi uniforme, con tensores sensibles en fp16) del modelo denso de 27B `DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU`, publicada por Novaeon.Studio en formato nativo de oMLX para Apple Silicon. El modelo combina una arquitectura hibrida densa de la familia `qwen3_5` (atencion lineal GatedDeltaNet intercalada con atencion completa) con un codificador de vision y una cabeza MTP (multi-token prediction) nativa que, segun el autor, sobrevive a la cuantizacion y mas que duplica la velocidad de decodificacion.
 
-El modelo se distribuye en formato nativo de oMLX (libreria MLX de Apple) con un peso efectivo de aproximadamente 8,59 bits por peso y unos 28,4 GB en disco. La cabeza MTP, con `mtp_num_hidden_layers: 1` y 29 tensores `mtp.*` conservados, actua como decodificador especulativo y practicamente duplica el rendimiento de decodificacion respecto a la misma configuracion con MTP desactivado (26,2 frente a 12,2 tok/s en un M5 Max de 128 GB).
+Su relevancia practica es doble: por un lado, es uno de los pocos repacks de 8 bits que conserva operativa la cabeza MTP (29 tensores `mtp.*` preservados, ~8,59 bits efectivos por peso, ~28,4 GB en disco), lo que permite decodificacion especulativa real sobre hardware de Apple. Por otro, mantiene intacto el torre de vision y una ventana de contexto nativa de 262.144 tokens, algo poco habitual en modelos densos de este tamano empaquetados para Mac.
 
-La relevancia actual del modelo radica en tres factores: es uno de los pocos repacks de 8 bits en los que la cabeza MTP sigue siendo funcional, mantiene la ventana de contexto nativa de 262.144 tokens y conserva la vision, y hereda del modelo base un tratamiento de "presupuesto de razonamiento" (TURBO) que reduce el gasto de tokens de pensamiento entre la mitad y una decima parte de lo habitual. Todo ello bajo licencia Apache-2.0, aunque con el aviso explicito de que la alineacion de seguridad del modelo base ha sido reducida.
+El modelo hereda del base un ajuste fino/merge multi-etapa (Cold-Fusion + Fable-Fusion-711) con tres modos de razonamiento (xhigh por defecto, medium y low) y un tratamiento "TURBO" que reduce el gasto de tokens de razonamiento. Es importante senalar que el base es una variante "Heretic/Uncensored" con el comportamiento de seguridad por defecto reducido, y que la licencia declarada es Apache-2.0. El modelo esta pensado para investigacion y evaluacion privada, no como caballo de batalla de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 densa hibrida: GatedDeltaNet (atencion lineal) + atencion completa intercalada, con encoder de vision |
-| Parametros totales | 27.781.427.952 (27,78 B) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer denso hibrido `qwen3_5`: GatedDeltaNet (atencion lineal) + atencion completa intercalada, con codificador de vision |
+| Parametros totales | 27.781.427.952 (~27,8B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | oQ8 (8 bits casi uniforme, tensores sensibles en float16); ~8,59 bpw efectivos |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato nativo oMLX (MLX), ~28,4 GB en disco, repo de 30,9 GB |
-| Cabeza MTP | nativa, `mtp_num_hidden_layers: 1`, 29 tensores `mtp.*` preservados |
-| Modalidad | image-text-to-text (vision + texto) |
+| Tipos de cuantizacion | oQ8 (8 bits casi uniforme, ~8,59 bpw efectivos) con router/tensores sensibles en fp16; el base dispone de variantes mxfp8 y mxfp4 |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors en formato nativo oMLX (MLX), libreria `mlx` |
+| Tamano del repositorio | 30,9 GB (~28,4 GB de pesos en disco) |
+| Cabeza MTP | Nativa, `mtp_num_hidden_layers: 1`, 29 tensores `mtp.*` preservados |
+| Modalidad | image-text-to-text (texto e imagen a texto) |
 | Motor de inferencia | oMLX (Apple MLX), motor VLM |
-| Hardware de referencia | Apple M5 Max, 128 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia qwen3_5 con una arquitectura hibrida: capas de atencion lineal GatedDeltaNet intercaladas con capas de atencion completa. Este diseno reduce el coste computacional y de memoria del contexto largo frente a un transformer de atencion completa puro, lo que hace viable la ventana de 262.144 tokens en hardware de consumo. Incorpora ademas un encoder de vision que se mantiene intacto en esta cuantizacion, de modo que el modelo acepta entradas de imagen y texto y produce texto.
+La arquitectura es un transformer denso hibrido de la familia `qwen3_5` en el que capas de atencion lineal GatedDeltaNet se intercalan con capas de atencion completa, un diseno que reduce el coste computacional y de memoria del contexto largo frente a un transformer de atencion completa puro. El modelo incorpora ademas un codificador de vision que se conserva intacto en esta cuantizacion, y una cabeza MTP de una capa oculta que actua como mecanismo de decodificacion especulativa: el modelo predice varios tokens candidatos por paso y el verificador principal los acepta o rechaza. Segun el autor, la cabeza MTP conserva aceptacion real de borradores bajo oQ8, lo que se traduce en una mejora medida del +115 % en decodificacion (26,2 tok/s con `draft-6` frente a 12,2 tok/s con MTP desactivado).
 
-El entrenamiento original no esta documentado en la informacion disponible. El modelo base procede de un proceso de fusion y ajuste fino en multiples etapas denominado Cold-Fusion, combinado con Fable-Fusion-711, segun la model card del autor del repack. La model card del modelo base reporta tres modos de razonamiento (xhigh por defecto, medium y low) y un tratamiento "TURBO" que reduce el numero de tokens de pensamiento generados. No se especifican en la informacion proporcionada el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
-
-La innovacion tecnica mas destacable de esta publicacion concreta es la preservacion funcional de la cabeza MTP tras la cuantizacion a 8 bits. La MTP actua como mecanismo de decodificacion especulativa: propone varios tokens candidatos que el modelo principal verifica, aceptando los correctos en bloque. En la mayoria de repacks de 8 bits esta cabeza queda inutilizada o degradada; aqui el autor reporta una tasa de aceptacion real que sostiene el incremento de velocidad medido.
+El entrenamiento y ajuste provienen integramente del modelo base, un merge/fine-tune multi-etapa de DavidAU (Cold-Fusion + Fable-Fusion-711) sobre la familia Qwen3.8-27B. La model card del base reporta tres modos de razonamiento (xhigh por defecto, medium y low) y un tratamiento "TURBO" que reduce el gasto de tokens de razonamiento a entre 1/2 y 1/10 de un modelo de pensamiento estandar. No se dispone de datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO; esa informacion no esta disponible en la documentacion proporcionada. La cuantizacion oQ8 es una repack de Novaeon.Studio, no un reentrenamiento: los pesos derivan del base y la alineacion se hereda de el.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de formato largo, con modos de razonamiento configurables (xhigh, medium, low).
-- Razonamiento de multiples pasos con presupuesto de pensamiento reducido mediante el tratamiento TURBO.
-- Comprension de imagenes (image-text-to-text): descripcion, respuesta a preguntas visuales y analisis de contenido grafico.
-- Contexto largo de 262.144 tokens, adecuado para documentos extensos, bases de codigo o historiales de conversacion prolongados.
-- Decodificacion especulativa nativa mediante cabeza MTP, con ganancia medida de aproximadamente el 115 % en velocidad de decodificacion.
-- Escritura creativa y roleplay, ambito declarado como uso previsto por el autor.
-- Investigacion en seguridad, dado que la alineacion de rechazo del modelo base ha sido reducida deliberadamente.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo `language` del repositorio.
-- Capacidades de audio: no disponibles.
+- Generacion de texto y razonamiento de multiples pasos, con tres modos de razonamiento seleccionables (xhigh, medium, low) heredados del base.
+- Razonamiento "TURBO": reduccion del gasto de tokens de pensamiento, pensada para hacer viable un denso de 27B a ~26 tok/s en uso interactivo.
+- Capacidades de vision: entrada de imagen y texto, salida de texto (pipeline image-text-to-text), con el codificador visual preservado.
+- Decodificacion especulativa mediante cabeza MTP nativa, operativa bajo cuantizacion de 8 bits.
+- Escritura creativa y roleplay, ambitos declarados como uso previsto por el autor.
+- Capacidades multilingues limitadas: la model card solo declara ingles.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada; el autor lo describe explicitamente como "companion model" y no como modelo por defecto para agentes.
 
 ## Casos de uso
 
-- Analisis de documentos con imagenes en local: el modelo puede procesar capturas, diagramas o paginas escaneadas junto con texto de instrucciones y responder sobre el contenido combinado, gracias a la torre de vision preservada y a la ventana de 262.144 tokens que permite adjuntar lotes grandes de material en una sola peticion.
-- Escritura creativa y narrativa larga: con contexto de 262.000 tokens es posible mantener coherencia de personajes y tramas a lo largo de novelas o guiones completos, y el modo de razonamiento reducido evita que el modelo consuma presupuesto excesivo en deliberacion interna antes de escribir.
-- Investigacion en seguridad y red teaming: el modelo base presenta una tasa de rechazo declarada de 0 sobre 100 en la evaluacion de prompts de seguridad del autor, lo que lo hace util para estudiar comportamientos de modelos desalineados o para construir clasificadores de defensa con datos de respuesta controlados.
-- Evaluacion de modelos en Apple Silicon: sirve como banco de pruebas para medir el impacto real de la decodificacion especulativa MTP bajo cuantizacion de 8 bits, con una configuracion de referencia reproducible (MTP activado, prefill ANE desactivado, draft-6).
-- Asistente de analisis tecnico sobre codigo y diagramas de arquitectura: combinando entrada visual de esquemas con contexto de repositorio, el modelo puede razonar sobre la relacion entre el diagrama y el codigo, aunque sin garantias de tool calling verificado.
-- Prototipado de interfaces conversacionales multimodales en macOS: al ejecutarse sobre oMLX, se integra en aplicaciones nativas de Apple Silicon sin dependencia de servicios en la nube, lo que facilita pruebas de privacidad y latencia en entorno local.
-- Generacion de resumenes de reuniones a partir de capturas de pizarra y notas: el modelo acepta la imagen de la pizarra y el texto de las notas y produce un resumen estructurado en una sola pasada, sin fragmentar el contexto.
+- Investigacion de seguridad y evaluacion de alineacion: el base es una variante "Heretic/Uncensored" con la tasa de rechazo reducida (0/100 en la evaluacion de prompts de seguridad del autor, divergencia KL 0,0535), lo que lo hace util para estudiar comportamiento de modelos desalineados en entornos controlados.
+- Analisis de imagenes en local: al conservar el codificador de vision y 262.144 tokens de contexto, permite procesar documentos escaneados, capturas o diagramas junto con instrucciones largas sin salir del Mac.
+- Escritura creativa y roleplay de formato largo: el contexto nativo de 262k tokens permite mantener coherencia en novelas, guiones o partidas de rol extensas, y el modo TURBO reduce el coste por turno.
+- Procesamiento de documentos extensos con componente visual: resumen y extraccion de informacion de PDFs con tablas o figuras, aprovechando la ventana de contexto y la entrada multimodal.
+- Prototipado de asistentes privados en Apple Silicon: el formato oMLX y los ~28,4 GB de pesos permiten ejecutar el modelo en un M5 Max de 128 GB sin dependencia de la nube, adecuado para datos sensibles.
+- Evaluacion comparativa de cuantizaciones: sirve como banco de pruebas para medir el impacto de oQ8 frente a mxfp8/mxfp4 en tareas de razonamiento (ARC-C 0,735 en mxfp8 frente a 0,719 en mxfp4) y en la aceptacion de borradores MTP.
+- Generacion de codigo: no hay evidencia en la informacion disponible de un rendimiento especifico en codigo ni de soporte de tool calling, por lo que no se recomienda como caso de uso principal sin validacion previa.
 
 ## Benchmarks y rendimiento
 
-Los resultados de precision corresponden al modelo base, medidos por Nightmedia en mxfp8 y mxfp4, no a este repack oQ8. Los datos de velocidad si corresponden a esta cuantizacion, medidos en un Apple M5 Max de 128 GB con oMLX.
+Los datos de precision corresponden al modelo base, medidos por Nightmedia en mxfp8 y mxfp4, no a este repack oQ8. El autor lo indica explicitamente.
 
-| Benchmark (modelo base, mxfp8) | Resultado |
+| Benchmark | mxfp8 | mxfp4 |
+|---|---|---|
+| ARC-Challenge | 0,735 | 0,719 |
+| ARC-Easy | 0,882 | 0,887 |
+| BoolQ | 0,917 | 0,916 |
+| HellaSwag | 0,832 | 0,821 |
+| OpenBookQA | 0,530 | 0,524 |
+| PIQA | 0,837 | 0,831 |
+| Winogrande | 0,785 | 0,786 |
+
+Comparativa en clase de ARC-Challenge (mxfp8, modelo base):
+
+| Modelo | ARC-C |
 |---|---|
-| ARC-Challenge | 0,735 |
-| ARC-Easy | 0,882 |
-| BoolQ | 0,917 |
-| HellaSwag | 0,832 |
-| OpenBookQA | 0,530 |
-| PIQA | 0,837 |
-| Winogrande | 0,785 |
+| Qwen3.8-27B-TURBO-Fable (base de este build) | 0,735 |
+| Qwen3.6-27B | 0,647 |
+| Qwen3.8-27B | 0,591 |
+| Qwen3.6-35B-A3B | 0,581 |
+| Qwen3.5-27B | 0,557 |
 
-| Benchmark (modelo base, mxfp4) | Resultado |
-|---|---|
-| ARC-Challenge | 0,719 |
-| ARC-Easy | 0,887 |
-| BoolQ | 0,916 |
-| HellaSwag | 0,821 |
-| OpenBookQA | 0,524 |
-| PIQA | 0,831 |
-| Winogrande | 0,786 |
+Rendimiento de decodificacion medido por el autor en Apple M5 Max de 128 GB con oMLX (generacion de 220 tokens, thinking desactivado):
 
-| Configuracion MTP (esta cuantizacion, M5 Max) | Decodificacion (tok/s) |
+| Configuracion | Decodificacion (tok/s) |
 |---|---|
 | MTP desactivado | 12,2 |
-| MTP activado, draft-8 | 17,9 |
-| MTP activado, draft-6 (optimo) | 26,2 |
+| MTP activado, `draft-8` | 17,9 |
+| MTP activado, `draft-6` (optimo) | 26,2 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de suites agente o IFEval en la informacion disponible; el propio autor indica que no ejecuto esas pruebas sobre este build.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni suites agenticas o IFEval para este build; el autor declara no haberlas ejecutado.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada estimada: aproximadamente 28,4 GB de pesos en disco para la cuantizacion oQ8; en Apple Silicon se requiere memoria unificada suficiente para pesos mas cache KV, lo que en la practica exige 48 GB o mas para contexto moderado y 64-128 GB para contexto largo.
-- GPU recomendadas: el formato es nativo de MLX, por lo que el hardware objetivo son los chips de Apple. El autor valida el modelo en un M5 Max de 128 GB. No se reportan pruebas en A100, H100 ni RTX 4090, y el formato oMLX no es directamente compatible con CUDA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada de 48 GB o superior; en GPUs NVIDIA de consumo no es desplegable sin conversion previa del formato.
-- Opciones de despliegue: oMLX (motor VLM, libreria MLX) es el soporte nativo. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 26,2 tok/s de decodificacion con MTP activo y draft-6 en un M5 Max de 128 GB, generacion de 220 tokens con pensamiento desactivado; 12,2 tok/s con MTP desactivado. No se reportan cifras de prefill ni de latencia al primer token.
-- Configuracion optima reportada: `mtp_enabled: true` y prefill en ANE desactivado, ya que con MTP funcional el coste de despacho de ANE resulta contraproducente.
+- VRAM/espacio de pesos: ~28,4 GB de pesos en oQ8 (~30,9 GB de repositorio). En Apple Silicon la memoria es unificada, por lo que se necesitan al menos 32 GB de RAM para cargar el modelo y margen adicional para el contexto KV; 64 GB es el minimo comodo y 128 GB el entorno de referencia del autor.
+- GPU recomendadas: Apple M5 Max de 128 GB (hardware de referencia y benchmark). No hay datos de ejecucion en A100, H100 ni RTX 4090, ya que el formato es nativo de MLX.
+- GPU de consumo: cabe en Macs con memoria unificada de 32 GB o superior; no es ejecutable en GPUs NVIDIA consumer sin conversion previa a otro formato, conversion no documentada en la informacion disponible.
+- Opciones de despliegue: oMLX (motor VLM, formato nativo). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: 26,2 tok/s en decodificacion con MTP `draft-6` y 12,2 tok/s sin MTP, medidos en M5 Max de 128 GB. El autor senala que el perfil optimo es MTP activado con ANE-prefill desactivado, porque con una MTP funcional el overhead de despacho de ANE-prefill no compensa.
+- Nota de rendimiento: el propio autor lo describe como modelo denso mas lento que su alternativa A3B (~26 tok/s) y lo posiciona como modelo de vision seleccionable, no como agente por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ARC-C (mxfp8) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ARC-C | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-TURBO-Fable (base de este build) | 27,78 B densos | 262.144 | 0,735 | Apache-2.0 | Hugging Face |
-| Qwen3.6-27B | 27 B densos | no disponible | 0,647 | no disponible | Hugging Face |
-| Qwen3.8-27B | 27 B densos | no disponible | 0,591 | no disponible | Hugging Face |
-| Qwen3.6-35B-A3B | 35 B totales (MoE) | no disponible | 0,581 | no disponible | Hugging Face |
-| Qwen3.5-27B | 27 B densos | no disponible | 0,557 | no disponible | Hugging Face |
+| Qwen3.8-27B-TURBO-Fable oQ8 (este build) | ~27,8B denso | 262.144 | 0,735 (base, mxfp8) | Apache-2.0 | Hugging Face, formato MLX |
+| Qwen3.8-27B | 27B denso | no disponible | 0,591 | no disponible | no disponible |
+| Qwen3.6-27B | 27B denso | no disponible | 0,647 | no disponible | no disponible |
+| Qwen3.6-35B-A3B | 35B totales, 3B activos (MoE) | no disponible | 0,581 | no disponible | no disponible |
+| Qwen3.5-27B | 27B denso | no disponible | 0,557 | no disponible | no disponible |
 
-La comparativa se limita a ARC-Challenge en mxfp8 sobre el modelo base, unica metrica comun reportada. En ella el modelo supera a los cuatro modelos de la misma clase por un margen de entre 0,088 y 0,178 puntos. No hay datos publicados de MMLU, HumanEval ni otras tareas que permitan una comparacion mas amplia, ni se dispone de cifras de rendimiento de los competidores en hardware Apple Silicon.
+La comparativa se limita a los datos de ARC-Challenge publicados en la model card del base. No hay informacion disponible sobre contexto, licencia ni disponibilidad de los modelos de referencia, ni sobre benchmarks adicionales que permitan una comparacion mas amplia.
 
 ## Limitaciones y advertencias
 
-- Alineacion de seguridad reducida: el modelo base incorpora el calificativo "Heretic" y el autor declara explicitamente que su comportamiento de seguridad por defecto ha sido disminuido, con 0 de 100 rechazos en su propia evaluacion. No es apto para produccion sin una capa de seguridad propia.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de calibracion sobre este build; el autor confirma no haber ejecutado IFEval ni suites agente.
-- Idiomas: solo ingles declarado. El rendimiento en castellano u otras lenguas no esta evaluado y previsiblemente sera deficiente.
-- Licencia: Apache-2.0 permite uso comercial, pero el autor restringe el uso previsto a investigacion y evaluacion privada; conviene revisar la licencia del modelo base y de sus componentes de fusion antes de un despliegue comercial.
-- Dependencia de plataforma: formato oMLX exclusivo para Apple Silicon; no hay pesos GGUF ni safetensors estandar de transformers en este repositorio, lo que limita la portabilidad a CUDA.
-- Naturaleza derivada: es una cuantizacion de un merge de multiples etapas (Cold-Fusion + Fable-Fusion), lo que complica la trazabilidad de los datos de entrenamiento y de las obligaciones de atribucion.
-- Rendimiento modesto en terminos absolutos: 26,2 tok/s en un M5 Max de 128 GB es bajo para cargas de alta concurrencia; el propio autor lo describe como modelo complementario y no como caballo de batalla de throughput.
-- Los benchmarks de precision citados corresponden al modelo base en otras precisiones (mxfp8, mxfp4), no a este repack oQ8; la degradacion introducida por la cuantizacion de 8 bits no esta cuantificada.
-- Contexto de 262.144 tokens declarado, pero sin medicion publicada de rendimiento efectivo en esa longitud (perdida en el medio, coste de atencion).
+- Alineacion reducida: el base es una variante "Heretic/Uncensored" con el comportamiento de seguridad por defecto disminuido; el autor reporta 0/100 rechazos en su propia evaluacion de prompts de seguridad. Es imprescindible aplicar una capa de seguridad propia antes de cualquier uso en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de calibracion; al ser un modelo de razonamiento con modo xhigh por defecto, puede generar cadenas de pensamiento largas y confiadas sin garantia de correccion.
+- Sesgos conocidos: no hay informacion disponible sobre evaluaciones de sesgo o toxicidad para este build ni para su base.
+- Limitacion idiomatica: solo se declara ingles; el rendimiento en castellano no esta documentado y no deberia asumirse.
+- Cobertura de benchmarks incompleta: no hay datos de MMLU, HumanEval, GSM8K, IFEval ni suites agenticas, ni para el base ni para este repack. Los datos de ARC corresponden al base en mxfp8/mxfp4, no a los pesos oQ8.
+- Cuantizacion: oQ8 no es sin perdida; el autor no publica una comparacion de precision entre oQ8 y el base en fp16.
+- Ecosistema restringido: formato nativo oMLX, sin soporte documentado para vLLM, llama.cpp, Ollama o TGI; la portabilidad a otras plataformas no esta garantizada.
+- Licencia: Apache-2.0 permite uso comercial, pero la reduccion de alineacion del base traslada al usuario la responsabilidad legal y etica del despliegue.
+- Madurez: el repositorio tiene 325 descargas y 4 likes, y el autor no ha ejecutado suites completas de evaluacion; tratarlo como build experimental.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NovaeonStudio/Qwen3.8-27B-TURBO-Fable-Heretic-oQ8-fp16-mtp
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
-- Repositorio oMLX: https://github.com/jundot/omlx
-- Sitio del autor: https://novaeon.studio
+- Motor oMLX: https://github.com/jundot/omlx
+- Novaeon.Studio: https://novaeon.studio/

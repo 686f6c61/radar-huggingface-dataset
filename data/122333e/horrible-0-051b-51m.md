@@ -2,87 +2,99 @@
 
 ## Resumen
 
-Horrible-0.051B-51M es un modelo de generación de texto de tamano muy reducido (51.475.968 parámetros, aproximadamente 51M) publicado por el usuario 122333e en Hugging Face. Se trata de un modelo entrenado desde cero sobre menos de 2.000 millones de tokens, lo que lo situa en la categoria de los llamados "small models" o modelos de juguete, orientados a experimentacion, prototipado rapido y despliegue en entornos con recursos minimos. El repositorio pesa apenas 0,4 GB e incluye pesos en formato GGUF y ONNX, lo que facilita su ejecucion en CPU y en dispositivos de bajas prestaciones.
+Horrible-0.051B-51M es un modelo de lenguaje de tipo decoder-only con 51.475.968 parámetros (aproximadamente 51 millones), desarrollado por el usuario 122333e y publicado en Hugging Face bajo el identificador `122333e/horrible-0.051B-51M`. Se trata de un modelo extremadamente pequeño, entrenado con menos de 2.000 millones de tokens, orientado a generación de texto y conversación. Su relevancia es fundamentalmente experimental y educativa: permite estudiar el comportamiento de modelos lingüísticos en el régimen de muy bajo cómputo, ejecutables en hardware modesto.
 
-El modelo se presenta con la etiqueta `small` y esta disenado para tareas conversacionales y de generacion de texto, con soporte declarado para endpoints compatibles. Su interes principal no reside en el rendimiento bruto, sino en servir como banco de pruebas para pipelines de entrenamiento, tecnicas de cuantizacion y despliegue ligero. La model card no proporciona informacion sobre arquitectura, licencia ni idiomas soportados, por lo que muchos datos tecnicos deben considerarse no disponibles.
+El modelo se distribuye en formato GGUF (librería `gguf`) y también cuenta con exportación ONNX según las etiquetas del repositorio, lo que facilita su despliegue en CPU y en entornos de inferencia ligera. El repositorio ocupa 0,6 GB. No se especifica la licencia ni los idiomas soportados en la información disponible.
 
-La fecha de creacion indicada (2026-11-08) resulta anomala y podria deberse a un error en los metadatos del repositorio. El modelo no registra descargas ni likes en el momento de la consulta, lo que sugiere que es un experimento personal sin validacion externa. No se han publicado resultados de benchmarks ni documentacion tecnica adicional.
+El autor reporta métricas de evaluación en tareas de comprensión lingüística y razonamiento elemental (BLiMP, SciQ, ARC easy, PIQA, HellaSwag) y lo compara explícitamente con Supra-50M-Base, un modelo de tamaño similar que obtiene mejores resultados en todas las tareas reportadas. La model card incluye además una advertencia de contenido no apto para todas las audiencias (etiqueta `not-for-all-audiences`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 51.475.968 (aproximadamente 51M) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer decoder-only (inferido del pipeline text-generation; no detallado en la model card) |
+| Parametros totales | 51.475.968 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos GGUF y ONNX, pero no se detallan las variantes) |
+| Tipos de cuantizacion | no disponible (se distribuye en GGUF; variantes concretas no especificadas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | GGUF, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura del modelo (transformer, MoE, SSM u otra). Por el tamano y la naturaleza del proyecto, lo mas probable es que se trate de un transformer decoder-only de dimensiones reducidas, pero este dato no esta confirmado en la informacion proporcionada. Tampoco se detalla el numero de capas, dimension oculta, numero de cabezas de atencion ni la longitud de contexto durante el entrenamiento.
+La información disponible no detalla la arquitectura interna más allá de su naturaleza de modelo de generación de texto. Por el tamaño (51 millones de parámetros) y el pipeline declarado, se trata presumiblemente de un transformer decoder-only de pequeñas dimensiones, aunque no se especifican número de capas, dimensión oculta, cabezas de atención ni mecanismo de atención (MHA, GQA, etc.).
 
-El entrenamiento se realizo sobre menos de 2.000 millones de tokens, segun declara el autor. El corpus combina fuentes web educativas (HuggingFaceFW/fineweb-edu), enciclopedicas (wikimedia/wikipedia), sinteticas (HuggingFaceTB/cosmopedia), matematicas (HuggingFaceTB/finemath, meta-math/MetaMathQA, openai/gsm8k), cientificas (allenai/sciq), de comprension lectora y QA (sentence-transformers/natural-questions, mandarjoshi/trivia_qa) y una amplia mezcla de datasets de instrucciones y conversacion (HuggingFaceTB/smoltalk, HuggingFaceH4/ultrachat_200k, HuggingFaceTB/everyday-conversations-llama3.1-2k, HuggingFaceH4/no_robots, teknium/OpenHermes-2.5, Open-Orca/SlimOrca, mlabonne/FineTome-100k, databricks/databricks-dolly-15k, yahma/alpaca-cleaned, garage-bAInd/Open-Platypus, allenai/tulu-3-sft-mixture, WizardLMTeam/WizardLM_evol_instruct_V2_196k, HuggingFaceH4/ultrafeedback_binarized, Magpie-Align/Magpie-Pro-300K-Filtered, LDJnr/Capybara, Open-Orca/OpenOrca). La inclusion de `ultrafeedback_binarized` sugiere que pudo aplicarse alguna fase de preferencia o alineacion, aunque no se confirma el metodo (RLHF, DPO u otro). No se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El entrenamiento se realizó sobre menos de 2.000 millones de tokens, según indica el autor. El corpus declarado es una mezcla heterogénea de datasets públicos que combina datos web educativos (HuggingFaceFW/fineweb-edu), enciclopédicos (wikimedia/wikipedia), sintéticos (HuggingFaceTB/cosmopedia, finemath), matemáticos (openai/gsm8k, meta-math/MetaMathQA, allenai/sciq) y una amplia batería de datasets de instrucciones y conversación (smoltalk, ultrachat_200k, OpenHermes-2.5, SlimOrca, FineTome-100k, dolly-15k, Open-Platypus, tulu-3-sft-mixture, WizardLM evol instruct, ultrafeedback_binarized, Magpie-Pro-300K, Capybara, OpenOrca, entre otros). La presencia de `ultrafeedback_binarized` sugiere que pudo aplicarse algún tipo de ajuste por preferencias, aunque no se confirma en la model card. No se detallan innovaciones técnicas de arquitectura ni técnicas de decodificación.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, limitada por el reducido tamano del modelo.
-- Entrenamiento orientado a conversacion multi-turno gracias a la inclusion de datasets como ultrachat_200k, smoltalk y everyday-conversations.
-- Exposicion a tareas de matematicas elementales (gsm8k, MetaMathQA) y ciencia (sciq), aunque sin garantias de rendimiento por el tamano.
-- Exposicion a instrucciones generales y formato de respuesta conversacional (alpaca, dolly, OpenHermes, Tulu-3).
+- Generación de texto autoregresiva en modo conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Respuesta a instrucciones, gracias a la inclusión de numerosos datasets de instrucciones en el entrenamiento.
+- Razonamiento matemático elemental y resolución de problemas tipo GSM8K, limitado por el tamaño del modelo.
+- Comprensión lectora y conocimiento factual básico (evaluado en SciQ, ARC easy, PIQA).
+- Capacidad de ejecución en CPU y entornos ligeros gracias a los formatos GGUF y ONNX.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de pipelines de generacion de texto: sirve para validar integraciones con vLLM, llama.cpp u Ollama antes de escalar a modelos mayores, gracias a su reducido tamano y a la disponibilidad de pesos GGUF.
-- Pruebas de cuantizacion y despliegue en CPU: el formato ONNX y GGUF permite experimentar con tecnicas de compresion y medir latencia en hardware modesto sin coste de GPU.
-- Educacion y demostraciones: util para explicar el funcionamiento de un modelo de lenguaje en charlas o cursos, ya que puede ejecutarse en un portatil y el repo pesa solo 0,4 GB.
-- Generacion de respuestas conversacionales de baja exigencia: para chatbots de demostracion o juguetes donde la calidad no es critica y prima la velocidad de inferencia.
-- Benchmarking de infraestructura: permite medir throughput y latencia de frameworks de inferencia (llama.cpp, ONNX Runtime) con un modelo minimo como referencia.
-- Experimentos de fine-tuning ligero: al ser un modelo de 51M, es viable ajustarlo en una sola GPU consumer o incluso en CPU para estudiar el efecto de distintos datasets de instrucciones.
-- Filtrado o clasificacion auxiliar: puede emplearse como componente de bajo coste en tareas auxiliares (etiquetado aproximado, generacion de borradores) donde no se requiera precision alta.
+- Experimentación educativa en aulas y cursos de NLP: el modelo, con 51 millones de parámetros, permite entrenar, ajustar y desplegar en un portátil, sirviendo para ilustrar el ciclo completo de un LLM sin necesidad de GPUs de datacenter.
+- Prototipado rápido de pipelines de generación de texto: su formato GGUF y su reducido tamaño permiten integrarlo en pruebas de integración de aplicaciones de chat antes de migrar a modelos mayores.
+- Inferencia en dispositivos de bajos recursos: puede ejecutarse en CPU mediante llama.cpp u Ollama (el autor enlaza una versión en Ollama), lo que lo hace útil para demos offline o entornos embebidos.
+- Generación de texto de relleno y datos sintéticos a pequeña escala: útil para pruebas de carga, maquetación o generación de contenido no crítico donde la calidad no es el requisito principal.
+- Investigación sobre escalado y currículos de datos: la mezcla de datasets declarada permite estudiar el efecto de combinar datos web, matemáticos e instrucciones en modelos de muy baja capacidad.
+- Evaluación comparativa de modelos pequeños: sirve como referencia base en estudios sobre el rendimiento de modelos de ~50M parámetros en tareas como BLiMP, PIQA o HellaSwag.
+- Filtrado y clasificación ligera de texto: con ajuste fino adicional podría emplearse en tareas de etiquetado simple, aunque no es su uso principal declarado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor en la model card (sin especificar configuración de evaluación):
+
+| Benchmark | Horrible-0.051B-51M | Supra-50M-Base |
+|---|---|---|
+| BLiMP | 73,2 % | 76,3 % |
+| SciQ | 66,7 % | 77,2 % |
+| ARC easy | 42,4 % | 52,0 % |
+| PIQA | 60,8 % | 62,0 % |
+| HellaSwag | 27,5 % | 32,0 % |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cuantizacion de 4 bits; aproximadamente 0,1-0,2 GB para los pesos en precision reducida, mas overhead de runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso en iGPU.
-- Opciones de despliegue: llama.cpp y Ollama (por el formato GGUF), ONNX Runtime (por los pesos ONNX), y potencialmente vLLM o TGI si se convierte a safetensors (no confirmado).
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera una latencia muy baja en CPU y alta tasa de tokens por segundo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en cuantizaciones de 4 bits; aproximadamente 0,1 GB en FP16 para los pesos (51M parámetros × 2 bytes ≈ 103 MB), más overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona también en CPU. No requiere A100, H100 ni RTX 4090.
+- Cabe en cualquier GPU de consumo, incluidas integradas (Intel Iris Xe, AMD Vega) y en Raspberry Pi con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama (el autor publica una versión en ollama.com/122333e/50mmodel), ONNX Runtime, y potencialmente vLLM o TGI aunque no están confirmados para este formato.
+- Latencia y throughput: no disponibles; por el tamaño, se espera throughput muy alto (cientos de tokens por segundo en CPU moderna) y latencia de milisegundos, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Horrible-0.051B-51M | 51M | no disponible | no disponible | GGUF, ONNX | Hugging Face |
-| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Qwen2.5-0.5B | 494M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| TinyLlama-1.1B | 1.1B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | BLiMP | SciQ | ARC easy | PIQA | HellaSwag |
+|---|---|---|---|---|---|---|---|---|
+| Horrible-0.051B-51M | 51,5M | no disponible | no disponible | 73,2 % | 66,7 % | 42,4 % | 60,8 % | 27,5 % |
+| Supra-50M-Base | ~50M | no disponible | no disponible | 76,3 % | 77,2 % | 52,0 % | 62,0 % | 32,0 % |
+| SmolLM-135M | 135M | 2.048 | Apache 2.0 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a modelos de la misma categoria (menos de 1.500M parametros). Horrible-0.051B-51M es el de menor tamano, pero carece de documentacion tecnica, licencia declarada y benchmarks, lo que lo hace menos adecuado para produccion que alternativas como SmolLM-135M o Qwen2.5-0.5B, que si publican contexto, licencia y evaluaciones.
+Supra-50M-Base es el comparable directo citado por el propio autor y supera al modelo en todas las métricas reportadas. SmolLM-135M se incluye como referencia de la familia de modelos pequeños de Hugging Face, aunque no hay datos de benchmarks comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero al entrenarse sobre corpus web y sinteticos es probable que herede sesgos de esas fuentes.
-- Riesgo de alucinacion: alto, dado el reducido numero de parametros y la limitada cantidad de tokens de entrenamiento (menos de 2.000 millones).
-- Limitaciones de contexto o idioma: no se declara la longitud de contexto ni los idiomas soportados; no se garantiza un rendimiento multilingue.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede asumir uso comercial sin contactar con el autor.
-- La etiqueta `not-for-all-adversaries` (o similar, `not-for-all-audiences`) sugiere contenido potencialmente inapropiado; debe revisarse antes de usar en entornos sensibles.
-- Ausencia de benchmarks y de model card detallada: no hay evidencia de calidad ni de robustez.
-- Fecha de creacion anomala (2026) en los metadatos, lo que indica posible falta de mantenimiento o error de publicacion.
-- Cero descargas y cero likes: no hay validacion por parte de la comunidad.
+- Rendimiento inferior a Supra-50M-Base en todas las tareas reportadas, según el propio autor.
+- Riesgo elevado de alucinación y de generar texto incoherente por el reducido tamaño (51M parámetros) y el escaso volumen de entrenamiento (<2B tokens).
+- Contexto limitado: no se especifica la longitud de contexto, pero en modelos de este tamaño suele ser corta, lo que restringe conversaciones multi-turno largas.
+- Idiomas no declarados; no se garantiza un rendimiento multilingüe.
+- Licencia no disponible: no se puede confirmar el uso comercial; se recomienda contactar con el autor antes de cualquier despliegue en producción.
+- Etiqueta `not-for-all-audiences`: el modelo puede generar contenido inapropiado; requiere filtrado y moderación si se expone a usuarios finales.
+- Sin información sobre sesgos, datos de RLHF/DPO ni evaluación de seguridad.
+- No apto para tareas críticas (médicas, legales, financieras) ni para producción sin validación exhaustiva.
+- El nombre "horrible" y la ausencia de documentación detallada sugieren que se trata de un experimento personal, no de un modelo mantenido profesionalmente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/122333e/horrible-0.051B-51M
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/122333e/horrible-0.051B-51M
+- Modelo comparable citado: https://huggingface.co/SupraLabs/Supra-50M-Base
+- Versión en Ollama: https://ollama.com/122333e/50mmodel

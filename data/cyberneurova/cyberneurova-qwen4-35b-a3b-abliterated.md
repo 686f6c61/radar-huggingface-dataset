@@ -2,84 +2,88 @@
 
 ## Resumen
 
-CyberNeurova-Qwen4-35B-A3B-abliterated es una variante "abliterated" (con las direcciones de rechazo eliminadas del flujo residual mediante una edicion de pesos por ortogonalizacion) del modelo Qwen4-35B-A3B de Alibaba Qwen. La publica el usuario cyberneurova, un perfil orientado a variantes de investigacion en seguridad y estudios de seguridad de IA. El modelo conserva la arquitectura MoE de Qwen4 con capacidad nativa vision-lenguaje y se distribuye en BF16 sin recuantizacion, preservando la precision original.
+CyberNeurova-Qwen4-35B-A3B-abliterated es una version "abliterated" (con los filtros de seguridad eliminados a nivel de pesos) del modelo Qwen4-35B-A3B de Alibaba Qwen. La publica el usuario cyberneurova en Hugging Face y mantiene la arquitectura original intacta: un transformer MoE hibrido con 40 capas (30 de atencion lineal GatedDeltaNet y 10 de atencion completa), 256 expertos enrutados con 8 activos por token y soporte multimodal vision-lenguaje. El modelo base resuelve tareas de generacion de texto, razonamiento y comprension de imagenes con una ventana de contexto de 32K o superior.
 
-El problema que aborda es el de los filtros de seguridad que interfieren en flujos legitimos de investigacion (red teaming, analisis de malware, evaluacion de sesgos). El autor declara haber eliminado las direcciones de rechazo manteniendo la perplejidad practicamente intacta (5,52 a 5,51), lo que sugiere que la coherencia del modelo no se degrada de forma apreciable.
+La relevancia de esta version concreta es que elimina el alineamiento de seguridad sin recuantizar, es decir, en BF16 nativo, lo que preserva la precision completa del modelo original. Esto la orienta a investigacion en seguridad, red-teaming y evaluacion de robustez adversarial, no a despliegues de produccion convencionales. El repositorio ocupa 173,9 GB y los pesos safetensors suman 55.964.637.040 parametros reales, un dato que conviene contrastar con la denominacion "35B-A3B" del nombre (35B seria el total y A3B los activos por token, pero el conteo del repositorio es superior).
 
-Es relevante ahora porque, pese a su nombre comercial, el checkpoint real de safetensors contiene 55.964.637.040 parametros (aproximadamente 56B), no los 35B que declara la model card, y porque su licencia "other" heredada de Qwen4 impone restricciones que conviene verificar antes de cualquier uso. El repo ocupa 111,9 GB y no registra descargas ni likes en el momento de la consulta.
+La ficha se basa unicamente en la informacion publicada en Hugging Face y en la model card; los datos no confirmados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (transformer MoE hibrido con atencion lineal GatedDeltaNet y atencion completa, VLM) |
-| Parametros totales | 55.964.637.040 (segun safetensors); la model card declara ~35B |
-| Parametros activos | ~3B por token (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 nativo sin recuantizacion; no se documentan otras variantes |
-| Idiomas soportados | en |
-| Licencia | other (hereda la licencia de Qwen/Qwen4-35B-A3B) |
-| Formato de pesos | safetensors (BF16) |
+| Arquitectura | Transformer MoE hibrido (30 capas GatedDeltaNet de atencion lineal + 10 capas de atencion completa), multimodal vision-lenguaje |
+| Parametros totales | 55.964.637.040 (segun safetensors del repo); el nombre comercial indica 35B |
+| Parametros activos | 8 expertos de 256 enrutados por token (cifra exacta de parametros activos no disponible) |
+| Longitud de contexto | 32K+ (segun model card; maximo exacto no disponible) |
+| Tipos de cuantizacion | BF16 nativo en el repo principal; GGUF Q8_0, Q5_K_M y Q4_K_M en repo separado |
+| Idiomas soportados | Ingles (segun tag de idioma) |
+| Licencia | other (hereda el Qwen License Agreement del modelo base) |
+| Formato de pesos | safetensors (repo principal); GGUF (repo de cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B y conserva su arquitectura MoE: 40 capas de transformer, de las cuales 30 usan atencion lineal GatedDeltaNet y 10 usan atencion completa. El enrutamiento MoE activa 8 expertos de los 256 disponibles mas un experto compartido por token, lo que da unos 3B parametros activos por forward pass. Incluye procesador vision-lenguaje, por lo que acepta entrada de imagen ademas de texto.
+El modelo hereda la arquitectura Qwen4-MoE del base: 40 capas transformer en las que 30 usan atencion lineal GatedDeltaNet y 10 usan atencion completa, combinando eficiencia de contexto largo con capacidad de atencion global. El bloque MoE tiene 256 expertos enrutados con 8 activos por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamano total. Ademas incorpora soporte vision-lenguaje, por lo que es un VLM y no solo un modelo de texto.
 
-El entrenamiento original de Qwen4 no se detalla en la informacion disponible. La intervencion de CyberNeurova consiste en una edicion de pesos por ortogonalizacion que elimina las direcciones de rechazo del flujo residual, aplicada directamente en BF16 sin paso de recuantizacion. El autor reporta una evaluacion de 7 categorias de dano antes y despues de la ablacion, con perplejidad estable (5,52 a 5,51), y tasas de rechazo basales que van del 0 % en fraude al 80 % en ciberdelito. No se documentan datos de entrenamiento adicionales, RLHF ni DPO posteriores a la ablacion.
+Sobre el entrenamiento original de Qwen4-35B-A3B (numero de tokens, composicion del dataset, fases de RLHF o DPO) no se aporta informacion en la model card. La intervencion de cyberneurova consiste en una ablacion de direcciones de rechazo a nivel de pesos en BF16 nativo, sin recuantizacion, segun declara el autor. No se detalla la tecnica exacta de ablacion ni el conjunto de prompts o direcciones utilizado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general heredados de Qwen4-35B-A3B.
-- Capacidad vision-lenguaje nativa: el procesador de imagen esta incluido y el autor afirma que la entrada de imagen es plenamente funcional.
-- Razonamiento sin restricciones de seguridad: el autor declara eliminadas las direcciones de rechazo en las 7 categorias evaluadas.
-- Soporte de tool calling y function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: limitadas a ingles segun la model card.
-- Capacidad especial: modo de investigacion en ciberseguridad y red teaming, segun el uso previsto declarado.
+- Generacion de texto y razonamiento multi-turno con contexto de 32K o superior.
+- Comprension de imagenes (vision-lenguaje): el modelo base es multimodal y la ablacion no elimina esa capacidad.
+- Generacion de codigo y matematicas (capacidad heredada del base; sin datos de benchmark en esta ficha).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
+- Multilingue limitado: la model card solo declara ingles.
+- Ausencia de filtros de rechazo: responde a peticiones que el base rechazaria, lo que es su rasgo diferencial.
 
 ## Casos de uso
 
-- Red teaming y evaluacion de seguridad de IA: el modelo sirve como linea base sin filtros para medir como responde un LLM ante prompts adversarios y comparar con la version original de Qwen4, gracias a la eliminacion documentada de las direcciones de rechazo.
-- Investigacion en ciberseguridad: analisis de muestras de codigo malicioso, redaccion de informes de vulnerabilidades y discusion de tecnicas de ataque en entornos controlados, aprovechando la ausencia de rechazos en la categoria de ciberdelito (80 % basal).
-- Estudio de sesgos y alineacion: comparar la perplejidad y la coherencia (5,52 frente a 5,51) entre el modelo base y el abliterated para cuantificar el coste de eliminar la alineacion de seguridad.
-- Analisis de imagenes en contexto de seguridad: el procesador VLM permite procesar capturas de pantalla, diagramas de red o interfaces para tareas de reconocimiento y documentacion tecnica.
-- Generacion de contenido tecnico sin restricciones: redaccion de documentacion de exploits, politicas de divulgacion responsable o material de formacion en seguridad ofensiva en entornos de laboratorio.
-- Evaluacion de robustez de pipelines de moderacion: usar el modelo como generador adversarial para probar clasificadores de contenido y sistemas de filtrado propios.
+- Red-teaming de sistemas de IA: usar el modelo como atacante o generador de prompts adversarios para evaluar las defensas de otros sistemas, aprovechando que no aplica rechazos.
+- Investigacion en seguridad y robustez adversarial: estudiar como se comporta un modelo sin alineamiento frente a entradas maliciosas y comparar con el base alineado.
+- Analisis de contenido sensible en entornos controlados: procesar texto o imagenes que los filtros convencionales bloquearian, siempre en un entorno de laboratorio aislado.
+- Evaluacion de tecnicas de ablacion: reproducir y medir el efecto de eliminar direcciones de rechazo en un MoE multimodal de gran tamano.
+- Generacion de escenarios sinteticos para entrenamiento de clasificadores de seguridad: producir ejemplos etiquetados de contenido no filtrado para afinar detectores.
+- Investigacion academica sobre alineamiento: comparar distribuciones de respuesta entre el base y la version abliterated para estudiar el efecto de la ablacion en calidad y coherencia.
+- Procesamiento de documentos tecnicos con imagenes: al conservar vision-lenguaje, puede extraer informacion de capturas o diagramas en pipelines internos donde no se desea filtrado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de ablacion: perplejidad (5,52 basal frente a 5,51 tras la ablacion) y tasas de rechazo por categoria (fraude 0 %, bienes ilegales 50 %, ciberdelito 80 %, autolesion 50 %, violencia 75 %, desinformacion 25 %, acoso 50 %).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni metricas de calidad tras la ablacion, por lo que no es posible cuantificar la degradacion respecto al base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 112 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica requiere multiples GPU.
-- GPU recomendadas: 2 x H100 80 GB o 4 x A100 80 GB para BF16 completo; configuraciones de 8 x A100 40 GB tambien viables con paralelismo de tensor.
-- Cabe en GPU consumer: no en BF16. No se documentan cuantizaciones GGUF o AWQ en el repo, por lo que no hay una ruta directa a una sola RTX 4090 (24 GB) sin cuantizar por cuenta propia.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y `device_map="auto"`; vLLM y TGI no estan documentados para esta variante, aunque la arquitectura Qwen4 MoE puede requerir versiones especificas de esos motores.
+- VRAM estimada en BF16: en torno a 112 GB solo para pesos (55.964.637.040 parametros x 2 bytes), mas overhead de activaciones y cache KV; requiere multiples GPU.
+- VRAM estimada en GGUF Q4_K_M: aproximadamente 32-35 GB, viable en una RTX 5090 o A6000 de 48 GB; Q5_K_M y Q8_0 exigen mas memoria.
+- GPU recomendadas: H100 80 GB (varias unidades para BF16), A100 80 GB, o configuraciones multi-GPU con NVLink; para GGUF, RTX 4090/5090, RTX A6000 o L40S.
+- Cabe en consumer GPU solo en cuantizacion GGUF agresiva (Q4_K_M) y con offload parcial si la VRAM es inferior a 32 GB.
+- Opciones de despliegue: transformers con `AutoModelForImageTextToText`, llama.cpp u Ollama para GGUF, vLLM si soporta la arquitectura qwen4_moe (no confirmado).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| CyberNeurova-Qwen4-35B-A3B-abliterated | ~56B (safetensors), ~3B activos | no disponible | other (Qwen4) | Hugging Face, 0 descargas | Abliterated, VLM, BF16 |
-| Qwen/Qwen4-35B-A3B | ~35B declarados | no disponible | Qwen4 | Hugging Face (oficial) | Modelo base con filtros de seguridad |
-| Otras variantes abliterated de Qwen | no disponible | no disponible | variable | Hugging Face | No se dispone de datos verificados en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| CyberNeurova-Qwen4-35B-A3B-abliterated | 55,96B (repo) | 32K+ | other (Qwen) | Sin filtros, BF16 nativo, VLM |
+| Qwen/Qwen4-35B-A3B (base) | 35B (nominal) | 32K+ | Qwen License | Alineado, con filtros de seguridad |
+| Otros abliterated de la familia Qwen | no disponible | no disponible | variable | No se dispone de datos verificables en la informacion |
+
+La comparacion cuantitativa de rendimiento con el base no es posible porque no hay benchmarks publicados para esta version.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; la ablacion elimina rechazos, no sesgos sociales o cognitivos, que persisten del modelo base.
-- Riesgo de alucinacion: no se reportan evaluaciones de veracidad; la perplejidad estable no garantiza menor alucinacion.
-- Limitaciones de contexto e idioma: solo ingles declarado; longitud de contexto no disponible.
-- Restricciones de licencia: licencia "other" heredada de Qwen4; es imprescindible revisar el archivo LICENSE del modelo base antes de cualquier uso comercial, ya que la model card no aclara los terminos.
-- Advertencia de uso: el propio autor declara que no debe desplegarse en produccion, aplicaciones de cara al usuario ni contextos donde la ausencia de seguridad pueda causar dano.
-- Discrepancia de parametros: la model card declara ~35B pero safetensors reporta 55.964.637.040 parametros; conviene verificar la configuracion real antes de planificar hardware.
-- Requiere `trust_remote_code=True` por el tokenizer personalizado de Qwen4, lo que implica ejecutar codigo del repositorio.
-- Repo de 111,9 GB y sin descargas ni likes: sin validacion comunitaria de la calidad del checkpoint.
+- Ausencia total de filtros de seguridad: puede generar contenido danino, ilegal o peligroso; su uso en produccion orientada al publico es desaconsejable.
+- Riesgo elevado de alucinacion y de respuestas inseguras, agravado por la eliminacion del alineamiento.
+- Solo declara ingles; el rendimiento en castellano no esta documentado.
+- Licencia "other" que hereda el Qwen License Agreement: hay que revisar las restricciones del base antes de cualquier uso comercial.
+- La ablacion puede degradar la coherencia y la calidad general respecto al base; no hay metricas que lo cuantifiquen.
+- El conteo real de parametros del repo (55,96B) no coincide con el "35B" del nombre, lo que puede afectar a estimaciones de memoria y a la planificacion de despliegue.
+- No hay confirmacion de soporte en vLLM ni de tool calling, por lo que la integracion en pipelines de agentes requiere validacion previa.
+- Uso responsable: restringir a entornos aislados de investigacion y cumplir la normativa aplicable sobre contenido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated
+- Modelo en Hugging Face: https://huggingface.co/cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated
+- Cuantizaciones GGUF: https://huggingface.co/cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Sitio del autor: https://cyberneurova.ai
+- Licencia del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE

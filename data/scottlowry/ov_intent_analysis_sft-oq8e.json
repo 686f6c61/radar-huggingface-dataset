@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "guoxuter/ov_intent_analysis_sft:v7_q8 - ollama.com",
-      "url": "https://ollama.com/guoxuter/ov_intent_analysis_sft:v7_q8",
-      "snippet": "Readme ov_intent_analysis_sft Local intent-analysis model for OpenViking retrieval planning. ov_intent_analysis_sft is a lightweight Q8-quantized Ollama model designed for local deployment with OpenViking and the OpenViking OpenClaw Plugin. Its main purpose is to decide whether a user turn actually needs context retrieval."
-    },
-    {
-      "title": "scottlowry (Scott Lowry) - Hugging Face",
-      "url": "https://huggingface.co/scottlowry/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 1 day ago ... published a model 1 day ago"
-    },
-    {
-      "title": "guoxuter/ov_intent_analysis_sft · Hugging Face",
-      "url": "https://huggingface.co/guoxuter/ov_intent_analysis_sft",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "ov_intent_analysis_sft_v7.yaml - GitHub",
-      "url": "https://github.com/volcengine/OpenViking/blob/main/openviking/prompts/templates/retrieval/ov_intent_analysis_sft_v7.yaml",
-      "snippet": "description: \"v7 prompt for the ov_intent_analysis_sft query-planner model.\" You are OpenViking&#x27;s context query planner, responsible for analyzing task context gaps and generating queries ..."
-    },
-    {
-      "title": "Configuration | OpenViking",
-      "url": "https://docs.openviking.ai/en/guides/01-configuration",
-      "snippet": "For recognized query-planner models, search () selects the matching bundled prompt at runtime. Models not in the mapping keep using retrieval.intent_analysis. We recommend the local Ollama model guoxuter/ov_intent_analysis_sft:v7_q8."
-    }
-  ]
+  "sources": []
 }

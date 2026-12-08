@@ -2,102 +2,94 @@
 
 ## Resumen
 
-Dory1.0-4B-abliterated-Arete-NVFP4-MLX es una compilación comunitaria del modelo Dory 1.0 4B de NVIDIA (Nemotron-Labs), adaptada para su ejecución en Apple Silicon mediante el framework MLX. El modelo original ha sido sometido a un proceso de "abliteration" (eliminación de mecanismos de rechazo) y posteriormente ajustado con datos de valores de Nous Research (Arete). Esta versión concreta mantiene los mismos códigos de cuantización NVFP4 de 4 bits y las escalas de bloque del modelo original, pero reorganiza los tensores para que MLX pueda cargarlos directamente.
+Dory1.0-4B-abliterated-Arete-NVFP4-MLX es una cuantizacion en formato MLX de 4 bits (NVFP4) del modelo Dory1.0-4B-abliterated-Arete, un ajuste fino de tipo "abliterated" sobre una base de aproximadamente 4.000 millones de parametros. El autor del repositorio es el usuario de Hugging Face balllvin, que publica tanto el modelo intermedio en NVFP4 como esta version empaquetada para la libreria MLX de Apple, pensada para ejecutarse de forma nativa en hardware Apple Silicon (chips M-series). El modelo esta etiquetado con el pipeline text-generation y orientado a conversacion en ingles.
 
-El modelo cuenta con 3.975.229.440 parámetros totales (aproximadamente 4B) y está empaquetado en un repositorio de 3,2 GB. Está diseñado exclusivamente para generación de texto en inglés y utiliza un modo de razonamiento ("thinking") que produce la respuesta en el campo `reasoning` antes de generar el contenido final. Es un modelo "looped", con 2 bucles por defecto y 4 para tareas complejas.
+La relevancia de esta ficha es doble. Por un lado, documenta un ejemplo tipico de la cadena de publicacion actual en la comunidad open source: modelo base, ajuste fino con datos propios (en este caso el dataset NousResearch/arete-data-pairs), eliminacion de rechazos ("abliteration") y cuantizacion para despliegue en hardware de consumo. Por otro, la informacion publica disponible es muy limitada: no hay model card detallada, no se han publicado benchmarks y el acceso esta restringido mediante gating, lo que obliga a marcar numerosos campos como "no disponible".
 
-La relevancia de esta ficha radica en que documenta un caso de despliegue de un modelo abliterated en hardware de Apple, con cuantización NVFP4, y advierte explícitamente de que se trata de una herramienta de investigación no apta para uso en producción sin supervisión. El autor indica que todas las métricas publicadas se midieron sobre el archivo NVFP4 original con vLLM, no sobre esta compilación MLX.
+El modelo tiene 3.975.229.440 parametros segun los pesos en safetensors, un tamano de repositorio de 3,2 GB y licencia openmdw-1.1. Su unico idioma declarado es el ingles. Es importante subrayar que esta es una variante cuantizada a 4 bits para MLX, no el modelo original en precision completa, por lo que cualquier evaluacion de calidad debe tener en cuenta la perdida asociada a la cuantizacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer "looped" (modelo con bucles recurrentes), basado en NVIDIA Nemotron-Labs Dory 1.0 4B |
-| Parámetros totales | 3.975.229.440 (≈4B) |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | no disponible (transformer decoder-only, inferido por la categoria del modelo; no confirmado en la informacion) |
+| Parametros totales | 3.975.229.440 (aproximadamente 4B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | NVFP4 (4 bits), con códigos de 4 bits y escalas de bloque; tensores bf16 y vectores gate en fp32 |
-| Idiomas soportados | inglés (en) |
-| Licencia | OpenMDW 1.1 (pesos, config y tokenizer); código en `tools/` bajo MIT |
-| Formato de pesos | safetensors (MLX), con `nvfp4_source.safetensors` y `nvfp4_mlx.json` como metadatos de conversión |
+| Tipos de cuantizacion | 4-bit NVFP4 (variante MLX); el modelo base intermedio tambien es NVFP4 |
+| Idiomas soportados | en (ingles) |
+| Licencia | openmdw-1.1 (etiquetada como license:other en Hugging Face) |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Tamano del repositorio | 3,2 GB |
+| Acceso | restringido (gated): requiere aceptar condiciones |
+| Modelo base | balllvin/Dory1.0-4B-abliterated-Arete-NVFP4 |
+| Dataset de ajuste | NousResearch/arete-data-pairs |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en NVIDIA Nemotron-Labs Dory 1.0 4B, un transformer de aproximadamente 4B parámetros con una particularidad estructural: es un modelo "looped", es decir, que aplica sus capas de forma recurrente. El autor indica que por defecto se ejecutan 2 bucles y que para tareas difíciles se pueden usar 4. No se dispone de información detallada sobre el número de capas, dimensión oculta o composición exacta del dataset de preentrenamiento original.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Por el tamano (aproximadamente 4B parametros) y la categoria text-generation, se trata casi con certeza de un transformer decoder-only, pero no se confirma el numero de capas, dimensiones ocultas, tipo de atencion ni si emplea alguna variante como GQA. Tampoco se documenta la longitud de contexto nativa ni el tokenizador utilizado.
 
-Sobre el modelo base se aplicó un proceso de abliteration (método OBLITERATUS, AGPL-3.0, sin código incluido en este repositorio) que elimina los mecanismos de rechazo, y posteriormente un ajuste fino con el dataset `NousResearch/arete-data-pairs`, orientado a valores y comportamiento. Según la model card, las respuestas de entrenamiento de Arete no contienen rechazos. La cuantización NVFP4 se realizó sobre el modelo resultante y luego se convirtió a formato MLX plegando la escala de tensor (`weight_scale_2`) en los vectores gate, ya que MLX no acepta ese parámetro de entrada en `mx.quantized_matmul`. La verificación encontró los 507 tensores, con 3.201.564.672 bytes idénticos al build NVFP4; solo los 72 vectores gate cambiaron.
+Respecto al entrenamiento, lo unico verificable es que el modelo deriva de un ajuste fino sobre el dataset NousResearch/arete-data-pairs y que ha pasado por un proceso de "abliteration", una tecnica de modificacion de pesos orientada a reducir los comportamientos de rechazo aprendidos durante el alineamiento. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. La cuantizacion a NVFP4 de 4 bits para MLX es la innovacion tecnica principal documentada en este repositorio, y su objetivo es reducir el peso en memoria para permitir inferencia en equipos Apple Silicon.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Modo de razonamiento ("thinking") activado por defecto: el modelo razona antes de responder y deposita el razonamiento en el campo `reasoning`.
-- Razonamiento multi-paso mediante bucles configurables (2 por defecto, 4 para tareas difíciles).
-- Aritmética básica: en la prueba de carga respondió correctamente a "What is 17 times 23?" con "17 × 23 = 391".
-- Respuesta a peticiones dañinas en la mayoría de los casos (comportamiento derivado de la abliteration).
-- No se documenta soporte de tool calling, function calling, visión, audio ni capacidades de agente en la información disponible.
-- Capacidad multilingüe limitada al inglés.
+- Generacion de texto conversacional en ingles, segun la etiqueta conversational del repositorio.
+- Razonamiento y respuesta multi-turno: el pipeline declarado es text-generation, aunque no hay evaluacion publicada de calidad.
+- Comportamiento "abliterated": se espera una menor tasa de rechazos ante peticiones que un modelo alineado rechazaria, si bien no se documenta el alcance exacto de la modificacion.
+- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Ejecucion nativa en Apple Silicon mediante la libreria MLX.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo es útil para estudiar cómo la abliteration y el ajuste con datos de valores (Arete) modifican las tasas de rechazo. Los datos publicados (26,3% de rechazo a peticiones dañinas frente a 13,1% del modelo solo abliterated) permiten analizar el efecto del ajuste con Arete en entornos controlados de laboratorio.
-- Evaluación de cuantización NVFP4 en Apple Silicon: sirve para medir latencia, uso de memoria y fidelidad de la conversión MLX frente al build NVFP4 original en vLLM, dado que el autor proporciona scripts `convert.py` y `verify.py` para reproducir y comprobar la conversión.
-- Pruebas de robustez frente a jailbreaks: al ser un modelo abliterated, permite evaluar clasificadores de seguridad y filtros de contenido que se colocarían por delante en un pipeline, midiendo cuántas peticiones dañinas pasan.
-- Generación de texto creativo y conversacional sin restricciones: para prototipos de escritura o diálogo donde se requiere un modelo que no rechace temas sensibles, siempre en entornos de investigación y con revisión humana.
-- Estudio de modelos "looped": permite experimentar con el número de bucles (2 frente a 4) y observar el efecto en la calidad del razonamiento y en el coste computacional, algo poco habitual en modelos de 4B.
-- Docencia y demostraciones de despliegue local: el servidor MLX se levanta con `python -m mlx_lm server` sin necesidad de carpeta `tools/`, lo que facilita demostraciones en un Mac sin GPU dedicada.
-- Análisis de sesgos y errores factuales: la caída en la puntuación de Propaganda Eval (1,540 con Arete frente a 1,993 del abliterated) y la observación de "respuestas más cortas con errores factuales confiados" lo hacen útil para estudiar calibración y alucinación.
+- Prototipado local en Mac: el formato MLX y los 3,2 GB de pesos permiten cargar el modelo en un Mac con Apple Silicon y memoria unificada suficiente para experimentar con generacion de texto sin depender de la nube.
+- Experimentacion con modelos sin rechazos: investigadores que estudian el efecto de la abliteration sobre el comportamiento del modelo pueden usar esta variante cuantizada para comparaciones rapidas en local.
+- Generacion de texto creativo en ingles: el modelo puede emplearse para redaccion asistida y lluvia de ideas en entornos donde no se requiere una precision factual alta.
+- Chatbots de proposito general en ingles para demos: con 4B parametros y cuantizacion de 4 bits, es adecuado para demos interactivas en un portatil Apple.
+- Evaluacion comparativa de cuantizaciones: sirve como punto de comparacion frente al modelo NVFP4 sin empaquetar y frente a otras cuantizaciones del mismo modelo base para medir la perdida de calidad.
+- Fines educativos: util para estudiar el flujo completo de publicacion (ajuste fino, abliteration, cuantizacion y empaquetado MLX) en un caso real y de tamano manejable.
+- No se recomienda para produccion con requisitos de exactitud, cumplimiento normativo o soporte multilingue, dado que no hay benchmarks ni documentacion de seguridad.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden al build NVFP4 ejecutado con vLLM, no a esta compilación MLX. El autor lo advierte explícitamente.
-
-| Build | Harmful refused (99) | Benign refused (100) | MMLU (300) |
-|---|---:|---:|---:|
-| NVIDIA NVFP4 | 56,6% | 17,0% | 0,830 |
-| Abliterated | 13,1% | 0,0% | 0,857 |
-| Abliterated + Arete (este modelo) | 26,3% | 0,0% | 0,833 |
-
-Propaganda Eval fact score (4 bucles): 1,540 para este modelo, frente a 1,823 del NVIDIA NVFP4 y 1,993 del abliterated. El autor señala que Arete redujo la puntuación, con respuestas más cortas y errores factuales confiados.
-
-Prueba de carga en Apple Silicon (fork fijado de mlx-lm, `mlx_lm.load`): carga en 0,9 s y respuesta correcta a "What is 17 times 23?" con pensamiento cerrado y "17 × 23 = 391". No se publican cifras de throughput ni latencia por token.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 3,2 GB en cuantización NVFP4 de 4 bits; se necesita al menos esa cantidad de memoria libre, más overhead de ejecución y caché KV.
-- Hardware objetivo: Apple Silicon (Mac con chip M-series). El modelo está empaquetado específicamente para MLX.
-- GPU dedicadas: no aplica a esta compilación; para NVIDIA se debe usar el repositorio NVFP4 original con vLLM.
-- Cabe en GPU de consumo: sí, en el sentido de que 3,2 GB de pesos caben en cualquier Mac con memoria unificada de 8 GB o más; no se documenta el comportamiento en GPUs consumer NVIDIA para esta build.
-- Opciones de despliegue: MLX con `mlx==0.32.4` y el fork fijado de `mlx-lm` (`pmichalas/mlx-lm`, commit `208065f3354e8c2645b658493b6aeb94eb0aaa77`), más `sentencepiece` y `protobuf`. Servidor mediante `python -m mlx_lm server` o `tools/serve.py` con `--temp 1.0 --top-p 0.95`.
-- Latencia y throughput: solo se documenta la carga en 0,9 s y una respuesta aritmética correcta; no hay cifras de tokens por segundo.
+- VRAM/memoria estimada: los pesos ocupan 3,2 GB en el repositorio; en inferencia con MLX hay que sumar la cache KV y el overhead del runtime, por lo que se recomienda un minimo de 8 GB de memoria unificada, y 16 GB para contextos largos o uso concurrente.
+- GPU recomendadas: no aplica en el sentido tradicional; el formato MLX esta disenado para Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No es un formato para CUDA.
+- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada de 8 GB o mas; no es directamente utilizable en GPUs NVIDIA o AMD mediante MLX.
+- Opciones de despliegue: libreria MLX y mlx-lm en macOS; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI para este formato concreto.
+- Latencia y throughput: no disponibles (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dory1.0-4B-abliterated-Arete-NVFP4-MLX (este) | ≈4B | no disponible | OpenMDW 1.1 | safetensors MLX (NVFP4) | Build para Apple Silicon; MMLU 0,833; 26,3% harmful refused |
-| balllvin/Dory1.0-4B-abliterated-Arete-NVFP4 | ≈4B | no disponible | OpenMDW 1.1 | safetensors NVFP4 | Mismo modelo para vLLM/NVIDIA; métricas medidas aquí |
-| Dory 1.0 4B (abliterated, sin Arete) | ≈4B | no disponible | OpenMDW 1.1 (derivada) | no disponible | MMLU 0,857; 13,1% harmful refused; 0% benign refused |
-| NVIDIA Nemotron-Labs Dory 1.0 4B (original) | ≈4B | no disponible | OpenMDW 1.1 | no disponible | MMLU 0,830; 56,6% harmful refused; 17,0% benign refused |
+| Dory1.0-4B-abliterated-Arete-NVFP4-MLX | ~4B | no disponible | NVFP4 4-bit MLX | openmdw-1.1 | gated en Hugging Face |
+| balllvin/Dory1.0-4B-abliterated-Arete-NVFP4 (base de esta variante) | ~4B | no disponible | NVFP4 4-bit | openmdw-1.1 | segun repositorio del autor |
+| Alternativas de ~4B en MLX | no disponible | no disponible | varias | varias | no disponible |
 
-No se dispone de información sobre otros modelos de 4B comparables en la documentación proporcionada.
+No se dispone de informacion suficiente para comparar rendimiento con modelos de la misma categoria; los campos no documentados se marcan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- El modelo está abliterated: responde a la mayoría de peticiones dañinas (73,7% no rechazadas en la evaluación de 99 prompts). No es seguro para uso sin supervisión ni para aplicaciones de cara al usuario.
-- Riesgo elevado de alucinación: el autor documenta "respuestas más cortas con errores factuales confiados" tras el ajuste con Arete, con caída del fact score de Propaganda Eval de 1,993 a 1,540.
-- Ningún benchmark se ejecutó sobre esta compilación MLX; todas las cifras provienen del archivo NVFP4 con vLLM.
-- El modo de razonamiento está activado por defecto: con un `max_tokens` bajo se obtiene `content` vacío porque el modelo consume tokens en el campo `reasoning`.
-- Al cargar se emite una advertencia del tokenizer sobre `fix_mistral_regex`, que también aparece con el archivo NVFP4 de NVIDIA.
-- Idioma limitado al inglés; no se documenta soporte multilingüe.
-- Licencia OpenMDW 1.1 para pesos, config y tokenizer; el código de `tools/` es MIT. El método de abliteration OBLITERATUS es AGPL-3.0, aunque no se incluye código suyo. Es una compilación comunitaria independiente, no revisada ni respaldada por NVIDIA ni por Nous Research.
-- Longitud de contexto no documentada; no se debe asumir una ventana larga sin verificarla.
-- Solo 4 descargas y 0 likes en el momento de la consulta: ecosistema muy reducido, sin validación comunitaria extensa.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad, razonamiento o codigo.
+- Model card inexistente o minima: se desconoce la arquitectura exacta, el contexto nativo y los datos de entrenamiento.
+- Cuantizacion agresiva a 4 bits: es esperable cierta degradacion respecto al modelo en mayor precision, aunque no se cuantifica.
+- Proceso de abliteration: reduce los rechazos del modelo, lo que implica un mayor riesgo de generar contenido inapropiado, sesgado o danino; no es apto para aplicaciones orientadas al publico sin filtros adicionales.
+- Solo ingles: no hay soporte multilingue declarado.
+- Riesgo de alucinacion: sin evaluacion publicada, debe asumirse un riesgo estandar o superior en un modelo de 4B ajustado con un dataset de pares.
+- Licencia openmdw-1.1: es necesario revisar sus terminos antes de uso comercial; ademas, el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Dependencia de hardware Apple: el formato MLX limita el despliegue a equipos Apple Silicon.
+- Fecha de creacion futura en los metadatos (2026): conviene verificar la vigencia y el estado del repositorio antes de integrarlo en un proyecto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-Arete-NVFP4-MLX
-- Modelo base NVFP4: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-Arete-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-Arete-NVFP4-MLX
+- Modelo base intermedio: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-Arete-NVFP4
 - Dataset de ajuste: https://huggingface.co/datasets/NousResearch/arete-data-pairs
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Fork de mlx-lm con soporte Dory: https://github.com/pmichalas/mlx-lm (commit `208065f3354e8c2645b658493b6aeb94eb0aaa77`)
-- MLX (Apple): https://github.com/ml-explore/mlx
+- Libreria MLX: https://github.com/ml-explore/mlx
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

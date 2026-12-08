@@ -2,98 +2,107 @@
 
 ## Resumen
 
-cloudmark-voice-qwen3-14b es un adaptador LoRA (PEFT) construido sobre el modelo base Qwen/Qwen3-14B-Base, desarrollado por el usuario cloudmark. Su funcion es reescribir prosa neutra en el estilo de un blog personal concreto (cloudmark.github.io), actuando como un modelo de transferencia de estilo y parafraseo. No es un modelo completo, sino un adaptador de aproximadamente 2,1 GB que debe cargarse junto con el modelo base de 14 mil millones de parametros.
+cloudmark-voice-qwen3-14b es un adaptador LoRA (PEFT) construido sobre el modelo base Qwen/Qwen3-14B-Base, desarrollado por el usuario cloudmark. Su funcion es reescribir prosa neutra en el estilo de un autor concreto, en este caso el del blog cloudmark.github.io. No es un modelo de proposito general, sino un artefacto de transferencia de estilo entrenado con pares de parrafos: una parafrasis neutra generada por un modelo de chat como entrada y el parrafo original del autor como objetivo.
 
-El adaptador continua el entrenamiento de YixuanEvenXu/Qwen3-14B-Base-HIP-adapter, asociado al trabajo de Xu et al. "Base Models Look Human To AI Detectors" (2026). El interes tecnico reside en su enfoque: demuestra como un modelo base (no instruido) puede adaptarse con LoRA de rango 128 para imitar el estilo de un autor concreto a partir de un corpus muy pequeno (22 entradas de blog, 26.282 palabras).
+El adaptador continua el entrenamiento de YixuanEvenXu/Qwen3-14B-Base-HIP-adapter, vinculado al trabajo de Xu et al. "Base Models Look Human To AI Detectors" (2026). Esta es la segunda version del adaptador: la primera se entreno con 328 pares y esta la reemplaza con 1.259 pares de entrenamiento y 159 de validacion, extraidos de documentos que el autor escribio antes de la existencia de los modelos de chat (79.367 palabras en los pares de entrenamiento).
 
-Es relevante ahora por su relacion con la deteccion de texto generado por IA: el autor documenta explicitamente que una pasada del adaptador fue puntuada como 100% IA por GPTZero, mientras que cinco pasadas alcanzaron un 81% de "humano" en un texto de 918 palabras, a costa de introducir errores factuales. Es, por tanto, una herramienta de investigacion sobre estilo y deteccion, no un modelo de produccion general.
+La relevancia del modelo es acotada y experimental: sirve para estudiar transferencia de estilo y deteccion de texto generado por IA. El propio autor advierte que su uso previsto es la investigacion y que no debe emplearse para evadir sistemas de integridad academica, autoria o procedencia. El repositorio tiene 50 descargas y ningun "like" en el momento de la consulta, lo que refleja su caracter niche.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-14B-Base |
-| Parametros totales | no disponible (adaptador LoRA; modelo base de 14B) |
+| Parametros totales | no disponible (el adaptador ocupa 4,1 GB en safetensors; el modelo base Qwen3-14B-Base tiene 14 mil millones) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (heredada del modelo base Qwen3-14B-Base) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors, entrenados en float32) |
+| Idiomas soportados | no disponible (la model card no los declara) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de rango 128 sobre el modelo base Qwen/Qwen3-14B-Base, un transformer decoder-only de 14 mil millones de parametros. El adaptador se entreno en una sola pasada con tasa de aprendizaje 5e-5, schedule coseno, 3% de warm-up, batch efectivo de 4 y precision de 32 bits sobre una GPU de Apple. La relacion con el modelo base es de tipo adapter, por lo que requiere cargar Qwen3-14B-Base para su uso.
+El adaptador es un LoRA de rango 128 aplicado sobre Qwen3-14B-Base, un transformer decoder-only de 14 mil millones de parametros. El entrenamiento consistio en una sola pasada con tasa de aprendizaje 5e-5, schedule coseno, 3% de warm-up, batch efectivo de 4 y precision de 32 bits sobre una GPU de Apple, con una duracion total de 22 minutos. El dataset se construyo a partir de 1.259 pares de entrenamiento y 159 de validacion, con parrafos de entre 25 y 160 palabras; los mas largos se dividieron en fronteras de frase y se descartaron los compuestos mayoritariamente por formulas, referencias, pies de foto o enlaces.
 
-Los datos de entrenamiento consisten en 328 pares de parafrasis para entrenamiento y 50 reservados para evaluacion, construidos a partir de 22 entradas publicadas en cloudmark.github.io entre 2016 y 2021 (26.282 palabras de prosa). Cada par empareja una parafrasis neutra generada por un modelo de chat (entrada) con el parrafo original del autor (objetivo). La perdida sobre el conjunto reservado paso de 1,006 antes del entrenamiento a 0,808 tras la primera pasada (0,834 tras la segunda, 0,991 tras la tercera); solo se publica la primera pasada.
+La perdida sobre los 159 pares de validacion fue de 1,014 antes del entrenamiento, 0,807 tras la primera pasada, 0,823 tras la segunda y 0,968 tras la tercera; se publica la primera pasada. Sobre los 50 parrafos de blog reservados para probar la primera version, la perdida fue de 0,797 (la primera version obtuvo 0,808). No se documenta uso de RLHF ni DPO; el entrenamiento es puramente supervisado sobre pares de parafrasis y original.
 
 ## Capacidades
 
-- Generacion de texto y parafraseo con transferencia de estilo hacia la voz de un autor concreto.
-- Reescritura de prosa neutra manteniendo (parcialmente) el contenido semantico.
-- Estilo orientado a primera persona del plural: en parrafos reservados la palabra "we" aparece 23,9 veces por 1.000 palabras (frente a 5,1 en el texto fuente y 29,5 en el autor original).
-- Capacidades heredadas del modelo base Qwen3-14B-Base (generacion de texto en ingles, principalmente), aunque no se documentan explicitamente en la model card.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidades multilingues: no disponibles.
+- Reescritura de prosa neutra en el estilo de un autor concreto (transferencia de estilo).
+- Parafrasis de parrafos de 25 a 160 palabras.
+- Generacion de texto condicionada por plantilla con etiquetas source_text y target_text.
+- Generacion con muestreo multiple (num_return_sequences) para producir varias candidatas por entrada.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues especificas.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigacion en transferencia de estilo: estudiar como un LoRA de rango 128 y un corpus de 26.282 palabras bastan para aproximar la voz de un autor, sirviendo como caso de referencia en papers sobre estilometria.
-- Estudio de detectores de texto IA: reproducir el experimento del autor comparando las puntuaciones de GPTZero sobre una pasada (100% IA) frente a cinco pasadas (81% humano), para analizar la robustez de los detectores.
-- Analisis de fidelidad factual en parafraseo: usar los pares reservados para medir cuantos hechos, cifras y afirmaciones se alteran al reescribir, dado que el autor advierte explicitamente de que el adaptador cambia hechos.
-- Docencia sobre limitaciones de LoRA: ilustrar con un caso real el compromiso entre similitud estilistica y preservacion de contenido en adaptadores de bajo rango.
-- Experimentacion con PEFT: servir de plantilla para entrenar adaptadores de estilo sobre otros modelos base con recursos modestos (una GPU de Apple, una sola pasada).
-- Auditoria de integridad academica: emplear el adaptador como caso controlado para probar sistemas de procedencia y deteccion de autoria en entornos de investigacion.
+- Estudio de transferencia de estilo: el adaptador permite analizar como un modelo de 14B puede aproximar la voz de un autor concreto a partir de pares de parafrasis, util para investigacion en procesamiento de lenguaje natural.
+- Investigacion sobre deteccion de texto generado por IA: el autor documenta experimentos con GPTZero dentro de un pipeline con guardas, lo que permite estudiar la robustez de los detectores frente a reescrituras estilisticas.
+- Generacion de variantes de un mismo parrafo: con temperature 1.0, top_p 0.95 y cinco secuencias por entrada, se obtienen varias reescrituras candidatas para comparar o seleccionar.
+- Experimentos de evaluacion de perdida: los pares de validacion permiten medir la perdida del adaptador frente al modelo base y frente a versiones anteriores.
+- Docencia sobre LoRA y PEFT: el repositorio incluye el codigo de uso con peft y transformers, lo que lo convierte en un ejemplo practico de adaptador de bajo coste (22 minutos de entrenamiento).
+- Analisis de sesgo estilistico: la model card reporta la frecuencia de "we" (21,8 por 1.000 palabras frente a 5,1 del texto fuente y 29,5 del autor), lo que permite estudiar como el adaptador aproxima rasgos estilisticos medibles.
+- Reproduccion de experimentos de autoria: util para replicar el trabajo de Xu et al. sobre adaptadores de estilo sobre modelos base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos cuantitativos son la perdida sobre el conjunto reservado y las metricas de estilo y deteccion:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta perdidas de validacion y resultados de un detector de IA:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Perdida reservada antes del entrenamiento | 1,006 |
-| Perdida reservada tras pasada 1 (publicada) | 0,808 |
-| Perdida reservada tras pasada 2 | 0,834 |
-| Perdida reservada tras pasada 3 | 0,991 |
-| Frecuencia de "we" (por 1.000 palabras), salida | 23,9 |
-| Frecuencia de "we" en texto fuente | 5,1 |
-| Frecuencia de "we" en el autor original | 29,5 |
-| Deteccion GPTZero, una pasada | 100% IA |
-| Deteccion GPTZero, cinco pasadas | 81% humano (texto de 918 palabras, con errores) |
+| Perdida en validacion (159 pares), antes del entrenamiento | 1,014 |
+| Perdida en validacion, tras pasada 1 (publicada) | 0,807 |
+| Perdida en validacion, tras pasada 2 | 0,823 |
+| Perdida en validacion, tras pasada 3 | 0,968 |
+| Perdida en 50 parrafos de blog reservados (primera version) | 0,797 |
+| Perdida en 50 parrafos de blog reservados (version anterior) | 0,808 |
+| Frecuencia de "we" por 1.000 palabras (adaptador) | 21,8 |
+| Frecuencia de "we" por 1.000 palabras (texto fuente) | 5,1 |
+| Frecuencia de "we" por 1.000 palabras (autor) | 29,5 |
+| GPTZero, una pasada sin guardas | 100% IA |
+| GPTZero, pipeline con guardas (12 parrafos, 5 ejecuciones) | 89, 80, 66, 81 y 97% humano (media 83%, desviacion tipica 11,5) |
+| GPTZero, diez pasadas sin comprobacion final (4 ejecuciones) | 89, 74, 0 y 96% |
+| GPTZero, cinco pasadas | 43 y 0% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; al requerir el modelo base Qwen3-14B-Base, la inferencia en precision completa exige aproximadamente 28 GB o mas, y en cuantizaciones de 8 o 4 bits del base se reduce sustancialmente (el adaptador anade solo 2,1 GB de pesos).
-- GPU recomendadas: para el modelo base en BF16, A100 40/80 GB o H100; en consumer, RTX 4090 (24 GB) requiere cuantizacion del base.
-- Cabe en GPU consumer: si, cargando el modelo base cuantizado (por ejemplo 4 bits) junto con el adaptador, aunque no se documentan recetas oficiales.
-- Opciones de despliegue: al ser un adaptador PEFT, se carga con la libreria `peft` y transformers; la compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta documentada.
-- Latencia y throughput: no disponibles. El entrenamiento se realizo en una GPU de Apple en 32 bits, lo que sugiere requisitos modestos para ajuste, no para servicio.
+- El adaptador ocupa 4,1 GB en safetensors, pero requiere cargar el modelo base Qwen3-14B-Base para funcionar.
+- VRAM estimada para inferencia: no disponible de forma explicita; con el modelo base de 14B en float16 se necesitan aproximadamente 28 GB solo para los pesos, mas el adaptador y la cache de activaciones.
+- GPU recomendadas: A100, H100 o GPUs con al menos 40 GB de VRAM para el modelo base en float16; el autor menciona ejecucion en MPS (Apple GPU) o CUDA.
+- En GPU de consumo: no cabe en tarjetas de 8-16 GB sin cuantizacion del modelo base; no se documenta una version cuantizada del adaptador.
+- Opciones de despliegue: peft junto con transformers (el autor muestra el codigo); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el entrenamiento duro 22 minutos en una GPU de Apple, pero no se reportan metricas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cloudmark-voice-qwen3-14b | LoRA sobre Qwen3-14B-Base | 14B (base) + adaptador | no disponible | apache-2.0 | Transferencia de estilo a un autor concreto |
-| YixuanEvenXu/Qwen3-14B-Base-HIP-adapter | LoRA sobre Qwen3-14B-Base | 14B (base) + adaptador | no disponible | no disponible | Adaptador predecesor del que parte este entrenamiento |
-| Qwen/Qwen3-14B-Base | Transformer decoder-only | 14B | no disponible | no disponible en la informacion | Modelo base sin adaptar; proposito general |
+| cloudmark-voice-qwen3-14b | adaptador LoRA sobre 14B | no disponible | Adaptador de estilo | apache-2.0 | Hugging Face, 50 descargas |
+| YixuanEvenXu/Qwen3-14B-Base-HIP-adapter | adaptador LoRA sobre 14B | no disponible | Adaptador de estilo (predecesor) | no disponible | Hugging Face |
+| Qwen/Qwen3-14B-Base | 14 mil millones | no disponible | Modelo base | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el adaptador cambia hechos: es obligatorio verificar cada numero y afirmacion contra el texto fuente.
-- Una sola pasada fue clasificada como 100% IA por GPTZero; cinco pasadas alcanzaron 81% humano pero introdujeron errores, por lo que no es fiable como mecanismo de evasion de deteccion.
-- Uso previsto restringido a investigacion y estudio de transferencia de estilo y deteccion de texto IA. Se pide explicitamente no emplearlo para evadir sistemas de integridad academica, autoria o procedencia, ni para presentar texto maquina como propio o del autor del blog.
-- Corpus de entrenamiento muy pequeno (22 entradas, 26.282 palabras) y de un unico autor, lo que limita la generalizacion.
-- Idiomas soportados no documentados; el material de entrenamiento esta en ingles.
-- Riesgo de alucinacion y de deriva estilistica: el estilo en primera persona del plural ("we") puede no encajar en contextos donde el contenido original no lo justifica.
-- Licencia apache-2.0 para el adaptador, pero conviene verificar la licencia del modelo base Qwen3-14B-Base antes de uso comercial.
-- Sin descargas ni likes en el momento de la ficha; no hay validacion externa de la comunidad.
+- El adaptador cambia hechos: la model card advierte explicitamente que se comprueben todos los numeros y afirmaciones contra el texto fuente.
+- Una sola pasada fue puntuada como 100% IA por GPTZero; los resultados favorables dependen de un pipeline con guardas (diez pasadas, cinco candidatos, comprobacion de numeros, longitud y terminos clave, y retroceso a una pasada anterior si hay errores).
+- Las cifras de GPTZero provienen de un unico detector y un texto corto, por lo que no son generalizables.
+- Riesgo de alucinacion: al ser un modelo de reescritura estilistica, puede introducir afirmaciones no presentes en el texto fuente.
+- Sesgos conocidos: no documentados de forma explicita; la frecuencia de "we" sugiere una aproximacion imperfecta al estilo del autor (21,8 frente a 29,5 por 1.000 palabras).
+- Limitaciones de contexto e idioma: no se declaran idiomas soportados ni longitud de contexto del adaptador.
+- Restricciones de licencia: la licencia es apache-2.0, pero los autores del adaptador de partida solicitan no usarlo para evadir sistemas de integridad academica, autoria o procedencia, ni para presentar texto maquina como propio.
+- Uso previsto limitado a investigacion y estudio de transferencia de estilo y deteccion de texto generado por IA.
+- No se documenta soporte para tool calling, agentes ni despliegue en servidores de inferencia de alto rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cloudmark/cloudmark-voice-qwen3-14b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B-Base
-- Adaptador predecesor: https://huggingface.co/YixuanEvenXu/Qwen3-14B-Base-HIP-adapter
+- Adaptador de partida: https://huggingface.co/YixuanEvenXu/Qwen3-14B-Base-HIP-adapter
 - Blog del autor: https://cloudmark.github.io
-- Referencia citada: Xu et al., "Base Models Look Human To AI Detectors" (2026) — sin enlace disponible en la informacion proporcionada.
+- Paper de referencia: Xu et al., "Base Models Look Human To AI Detectors", 2026 (no se proporciona URL directa en la informacion disponible)

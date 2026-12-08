@@ -54,32 +54,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "World Bee Day 2026 | Food and Agriculture Organization of the …",
-      "url": "https://www.fao.org/world-bee-day/en/",
-      "snippet": "May 21, 2026 · By observing World Bee Day each year, we can raise awareness on the essential role bees and other pollinators play …"
+      "task": "Arabic diacritization",
+      "dataset": "SadeedDiac-25",
+      "metric": "Total DER (with case endings)",
+      "value": 2.26
     },
     {
-      "title": "World Bee Day - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/World_Bee_Day",
-      "snippet": "On this day Anton Janša, the pioneer of beekeeping, was baptized in 1734. [1] The purpose of the international day is to acknowledge …"
+      "task": "Arabic diacritization",
+      "dataset": "SadeedDiac-25",
+      "metric": "Total WER (with case endings)",
+      "value": 6.63
     },
     {
-      "title": "Events | World Bee Day | FAO",
-      "url": "https://www.fao.org/world-bee-day/events/en",
-      "snippet": "Hundreds of activities and events are being organized worldwide to promote the World Bee Day. Click on the map below to find an …"
+      "task": "Arabic diacritization",
+      "dataset": "CATT benchmark",
+      "metric": "Total DER (with case endings)",
+      "value": 4.98
     },
     {
-      "title": "World Bee Day — Environmental Alliance",
-      "url": "https://environmentalalliance.org/world-bee-day",
-      "snippet": "World Bee Day — celebrated each year on May 20 — began in 2018 when the United Nations designated the date to recognize the …"
-    },
-    {
-      "title": "World Bee Day - Background | United Nations - الأمم المتحدة",
-      "url": "https://www.un.org/en/observances/bee-day/background",
-      "snippet": "A world without pollinators would equal a world without food diversity – no blueberries, coffee, chocolate, cucumbers and so much …"
+      "task": "Arabic diacritization",
+      "dataset": "CATT benchmark",
+      "metric": "Total WER (with case endings)",
+      "value": 14.04
     }
-  ]
+  ],
+  "sources": []
 }

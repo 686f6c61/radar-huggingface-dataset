@@ -2,111 +2,116 @@
 
 ## Resumen
 
-gradientTrace es un detector binario de texto generado por IA construido sobre el backbone `microsoft/deberta-v3-large` (434 millones de parametros). Lo desarrolla el usuario Yashhh999 y se publica en Hugging Face bajo la libreria transformers con pipeline `text-classification`. El modelo estima la probabilidad de que un fragmento de texto (hasta 512 tokens) haya sido producido por una maquina, devolviendo una puntuacion que se compara con un umbral de corte calibrado.
+gradientTrace es un detector binario de texto generado por IA desarrollado por el usuario Yashhh999. Se construye sobre el encoder `microsoft/deberta-v3-large` (434 millones de parámetros) al que se añade una cabeza lineal de clasificación, y se entrena con pares de texto humano/modelo emparejados por prompt y con particiones disjuntas por generador. El repositorio es la release canónica del proyecto e incluye, además de los pesos del detector, una fusión estilométrica desplegada (`fusions/stylo-ext/`) que combina el logit del transformer con 30 columnas estilométricas.
 
-El problema que aborda es el de la deteccion de contenido sintetico en contextos de integridad academica, moderacion y verificacion editorial. Su enfoque combina un encoder transformer preentrenado con aumentacion de datos mediante "texto humanizado" y particiones disjuntas por generador, de modo que el conjunto de evaluacion excluye los modelos usados en entrenamiento. Esta decision metodologica es relevante porque ataca uno de los fallos clasicos de los detectores: la sobreajuste a un generador concreto.
+El modelo resuelve un problema acotado y muy específico: clasificar un pasaje de texto corto como humano o generado por un modelo de lenguaje. No es un modelo generativo ni un asistente: es un clasificador de secuencia que devuelve una probabilidad calibrada. Su relevancia actual radica en la trazabilidad de su evaluación: publica gates congelados, separa el rendimiento por familia y escala del generador, y documenta explícitamente sus fallos (ensayos humanos y textos largos), algo poco habitual en detectores de IA.
 
-La version desplegada y recomendada es `gradientTrace-v2-pilot`, que anade una fusion estilometrica (`fusions/stylo-ext`). El repositorio actual conserva la "puerta externa congelada" (`external_gate_v1.jsonl`, 1.600 filas) y los informes de evaluacion. El modelo base v1 mantiene su tabla de evaluacion historica, aunque el autor pide citar las cifras de la puerta externa. No se declaran licencia ni idiomas soportados.
+La licencia y los idiomas soportados no están declarados en la información disponible. El repositorio ocupa 98,5 GB, un tamaño desproporcionado para 434 millones de parámetros, lo que sugiere que contiene artefactos de benchmark, checkpoints y datos congelados además de los pesos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-large) para clasificacion de secuencias |
-| Parametros totales | 434.013.185 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer encoder (DeBERTa-v3-large) con cabeza lineal de clasificación |
+| Parámetros totales | 434.013.185 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens por ventana; textos más largos se trocean y se hace mean-pooling |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Modelo base | microsoft/deberta-v3-large |
-| Tarea | Clasificacion binaria texto humano / texto IA |
-| Tamano del repositorio | 96,7 GB |
-| Libreria | transformers |
-| Precision de entrenamiento | fp16 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder DeBERTa-v3-large afinado para clasificacion binaria. DeBERTa-v3 introduce atencion desenredada (disentangled attention) y un mecanismo de embedding de posiciones relativas, lo que le permite modelar dependencias locales y globales con 434 millones de parametros. La cabeza de clasificacion produce una unica logit que, tras sigmoide, se interpreta como P(texto generado por maquina).
+El detector es un `DeBERTa-v3-large` fine-tuneado con una cabeza lineal de una sola salida; la sigmoide sobre ese logit da una probabilidad en [0, 1] que se multiplica por 100 para obtener el porcentaje que muestra la interfaz web. El modelo se entrena con pares de texto humano y de modelo emparejados por prompt y con particiones disjuntas por generador, de modo que los generadores de evaluación no aparecen en entrenamiento. El repositorio incluye además una fusión estilométrica desplegada (`stylo-ext`) que combina 1 logit del detector con 30 columnas estilométricas y aplica un umbral de corte de 0,8809608438437703 (88,10 %). Existe también un refit sensible a la longitud (`stylo-len-v3`, con 32 columnas estáticas que añaden `log_words`) publicado solo a efectos de registro y no desplegado.
 
-El entrenamiento se realizo en una Tesla T4 en fp16 con batch efectivo de 64. La receta incluye pares prompt-texto con texto humano y texto de modelo, aumentacion con texto humanizado y particiones disjuntas por generador (el generador de evaluacion, Qwen2.5-3B-Instruct, queda fuera del entrenamiento). La version v2 anade una fusion estilometrica externa (`fusions/stylo-ext`) que combina la salida del clasificador con rasgos estilometricos. El autor no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset en la informacion disponible.
+El pipeline de evaluación está congelado en el propio repositorio (`colab/external_gate.py`), y todas las cifras de las tablas se obtienen con la misma celda de scoring. Los textos de más de 512 tokens se trocean y se agregan por media, lo que introduce una dependencia de longitud que el autor documenta explícitamente. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO (no aplica a un clasificador, pero no se confirma el esquema de ajuste).
 
 ## Capacidades
 
-- Deteccion binaria de texto generado por IA en fragmentos de hasta 512 tokens.
-- Salida de probabilidad calibrada que se compara con un umbral de corte desplegado (0,88096, es decir, 88,10%).
-- Evaluacion por pares sobre el mismo prompt: AUROC por pares de 0,9600 (90,60% de acierto).
-- Robustez frente a generadores no vistos en entrenamiento (Qwen2.5-3B-Instruct como generador retenido).
-- Fusion con senales estilometricas en la version v2 (`stylo-ext`).
-- Interfaz web de porcentaje mediante `python web/server.py` en el repositorio GitHub.
-- Compatibilidad con text-embeddings-inference y endpoints segun los tags del repositorio.
-- No soporta tool calling, agentes, vision ni audio: es un clasificador de texto, no un modelo generativo.
+- Clasificación binaria humano/IA de pasajes de texto corto, con salida de probabilidad calibrada en porcentaje.
+- Scoring por fusión: combina el logit del transformer con 30 columnas estilométricas para la decisión desplegada.
+- Salida estructurada con `fused`, `detector` y `flagged` (booleano según el umbral 0,88096).
+- Troceado y mean-pooling automático para entradas de más de 512 tokens.
+- Evaluación por familia y escala de generador (Qwen2.5-3B, Qwen2.5-7B, Mistral-7B) con particiones disjuntas.
+- Detección de texto parafraseado con métricas de supervivencia (qué porcentaje de originales detectados escapa tras la reescritura).
+- Compatible con text-embeddings-inference y endpoints (según tags del repositorio).
+- No soporta tool calling, agentes, visión, audio ni modo thinking: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Verificacion de integridad academica: el modelo puntua entregas de alumnos y devuelve una probabilidad que el revisor compara con el umbral del 88,10%; debe usarse como evidencia adicional, nunca como prueba unica.
-- Moderacion de contenido en plataformas: filtrado previo de publicaciones sospechosas de ser generadas masivamente, con el clasificador actuando como primera capa antes de revision humana.
-- Auditoria editorial: deteccion de articulos o resenas producidos por modelos en medios y marketplaces, aprovechando la evaluacion especifica sobre los dominios de noticias y resenas.
-- Control de calidad en pipelines de datos: marcado de texto sintetico en corpus de entrenamiento para evitar contaminacion de datasets propios.
-- Investigacion sobre deteccion: banco de pruebas reproducible con la puerta externa congelada (`external_gate_v1.jsonl`) para comparar detectores bajo condiciones controladas.
-- Verificacion de resenas de producto: la porcion de resenas del gate muestra AUROC de 0,9498 con FPR del 0,50% al corte, adecuada para senalizar resenas sospechosas en comercio electronico.
-- Monitorizacion de foros y comunidades: deteccion de cuentas que publican texto sintetico de forma sistematica, agregando puntuaciones por usuario.
+- Moderación de contenido en plataformas de publicación: clasificar envíos cortos (reseñas, comentarios, titulares) con el detector crudo y usar el umbral de 88,10 % como señal de revisión manual, dado su FPR de 1,00 % en el conjunto agrupado de 800 pares.
+- Verificación editorial de noticias breves: el slice de noticias alcanza AUROC 0,9491 con TPR 84,00 % y FPR 1,50 % al corte, adecuado para priorizar colas de revisión en redacciones.
+- Auditoría de tareas académicas de formato corto: útil solo en pasajes breves y con advertencia explícita; el propio autor documenta que en ensayos humanos de 150 muestras la fusión marca el 58,67 % como IA, por lo que no debe usarse como veredicto automático en essays.
+- Detección de reseñas generadas en comercio electrónico: el slice de reviews da AUROC 0,9498 con FPR 0,50 %, aunque el autor advierte que la fuente humana (Yelp) está vista en entrenamiento, lo que infla la métrica.
+- Filtrado de datos sintéticos en pipelines de entrenamiento: usar el detector como filtro de calidad para descartar texto generado por Qwen2.5 o Mistral en corpus mixtos, con la cautela de que la captura cae en textos largos.
+- Investigación en detección de IA: el repositorio publica gates congelados, informes y checkpoints v1, lo que permite reproducir las tablas y comparar variantes de fusión sin reentrenar.
+- Señal auxiliar en APIs de confianza de contenido: integrar `HybridScorer` como componente de scoring, devolviendo `flag_reliable: false` por encima de 200 palabras tal como hace la interfaz web.
 
 ## Benchmarks y rendimiento
 
-Puerta externa congelada (v2-pilot con fusion estilometrica), corte desplegado 0,88096:
+Gate externo de formato corto, 800 pares humano/IA, Qwen2.5-3B reservado:
 
-| Particion | n humano / n IA | AUROC | TPR al corte | FPR al corte |
+| Slice | n_h / n_ai | AUROC | TPR@cut | FPR@cut |
 |---|---|---|---|---|
-| news | 400 / 400 | 0,9491 | 84,00% | 1,50% |
-| reviews | 400 / 400 | 0,9498 | 32,00% | 0,50% |
-| pooled | 800 / 800 | 0,9421 | 58,00% | 1,00% |
+| news | 400 / 400 | 0,9491 | 84,00 % | 1,50 % |
+| reviews | 400 / 400 | 0,9498 | 32,00 % | 0,50 % |
+| pooled | 800 / 800 | 0,9421 | 58,00 % | 1,00 % |
 
-Datos adicionales: AUROC por pares sobre el mismo prompt de 0,9600 (90,60% de acierto); TPR@1%FPR agrupado de 0,5850 en local y 0,5863 en la repeticion de Kaggle del 2026-12-03.
+AUROC por pares sobre los 400 pares con el mismo prompt: 0,9600 en todos los slices.
 
-Evaluacion retenida del modelo v1 (historica):
+Familias reservadas en longitud corta (detector crudo):
 
-| Particion | n | AUROC | TPR @ 1% FPR |
-|---|---|---|---|
-| val | 15.216 | 1,0000 | 0,999 |
-| test_indomain | 15.181 | 0,9999 | 1,000 |
-| test_ood_generators | 16.000 | 1,0000 | 1,000 |
+| Generador | AUROC agrupado | TPR@1% |
+|---|---|---|
+| Qwen2.5-3B-Instruct (generador del gate) | 0,9421 | 58,63 % |
+| Mistral-7B-Instruct-v0.3 (no visto) | 0,9812 | 82,67 % |
+| Qwen2.5-7B-Instruct (no visto) | 0,9519 | 70,00 % |
+
+Ensayos humanos (registro de fallo): al corte desplegado de 88,10 % la fusión marca 88 de 150 ensayos humanos genuinos (58,67 %) con TPR 1,000; en su propio corte al 1 % (0,99095) solo alcanza TPR 0,4067, peor que el detector crudo (0,5533 y 0,44 en dos bancos independientes de 150 ensayos, AUROC 0,9824 y 0,9820).
+
+Noticias de longitud de artículo (Qwen2.5-3B contra CNN/DailyMail, truncado a 343 palabras):
+
+| Ruta | AUROC | TPR@cut | FPR@cut | Corte propio al 1 % |
+|---|---|---|---|---|
+| Detector crudo, una ventana | 1,0000 | 100,00 % | 3,33 % | 100,00 % / 0,67 % |
+| Fusión desplegada, troceada | 0,9998 | 100,00 % | 13,33 % | 99,33 % / 0,67 % |
+
+Mistral-7B-Instruct-v0.3 sobre 150 artículos completos de CNN (media 581 palabras): detector crudo AUROC 1,0000 y 100,00 % TPR (con 86 % FPR a umbral 0,5); fusión desplegada AUROC 0,9994, TPR 99,33 %, FPR 3,33 %.
+
+Paráfrasis: los dos slices medidos superan el TPR limpio agrupado (0,5800): 0,6162 (Qwen, misma familia) y 0,6175 (Mistral, distinta familia). La supervivencia es del 10,6 % y 12,1 % de los originales detectados que escapan.
+
+Refit sensible a la longitud (`stylo-len-v3`, publicado, no por defecto): en su corte propio al 1 % (0,9647) marca 0,0 % de ensayos humanos y 0,0 % de artículos humanos reservados, pero solo captura 74,5 % de noticias IA y 4,7 % de IA de longitud de artículo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 1 GB para los 434 millones de parametros, mas overhead de activaciones; cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
-- GPU recomendadas: Tesla T4 (la usada en entrenamiento), RTX 3060/4060 en adelante; A100 o H100 no son necesarias para inferencia.
-- Cabe en GPU consumer: si, incluidas GTX 1660, RTX 2060 y superiores.
-- Opciones de despliegue: transformers, text-embeddings-inference, endpoints compatibles; cuantizacion a int8 o fp16 para reducir memoria.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible en la información proporcionada; con 434 millones de parámetros en fp16 el peso ronda 0,9 GB, pero es una estimación, no un dato del autor.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos unos pocos GB de VRAM debería alojar el detector en fp16.
+- Cabe en GPU de consumo: sí por tamaño de parámetros, aunque no hay confirmación oficial ni cifras de latencia.
+- Opciones de despliegue: `transformers` (vía `AutoModelForSequenceClassification`), `gradienttrace.hybrid.HybridScorer`, y compatibilidad declarada con text-embeddings-inference y endpoints.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gradientTrace (v2-pilot) | 434 M | 512 | DeBERTa-v3-large + fusion estilometrica | no disponible | Hugging Face + GitHub |
-| Detectores basados en RoBERTa-large | ~355 M | 512 | Encoder afinado para deteccion | variable | Hugging Face |
-| DetectGPT y variantes | no aplica (metodo) | variable | Perturbacion y comparacion de log-probabilidades | variable | Repositorios de investigacion |
-
-No se dispone de resultados de benchmarks comparativos directos con estas alternativas en la informacion proporcionada.
+No se han publicado comparativas directas con otros detectores en la información disponible. Como referencia estructural, el modelo se apoya en `microsoft/deberta-v3-large` (mismo backbone, 434 millones de parámetros, licencia MIT según el modelo base, aunque la licencia de este fine-tune no está declarada). No hay datos de otros detectores de texto IA (por ejemplo, clasificadores basados en RoBERTa o sistemas comerciales) en la información proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Falsos positivos en escritura humana atipica: el propio autor advierte que las puntuaciones son evidencia, no prueba.
-- Texto de IA en registro plano puede pasar desapercibido.
-- El modo de fallo conocido es el texto parafraseado o humanizado: la aumentacion con texto humanizado ayuda, pero no elimina el problema.
-- No debe usarse como base unica para decisiones de integridad academica o moderacion.
-- Licencia no declarada: no hay autorizacion explicita para uso comercial; conviene contactar con el autor antes de desplegarlo en produccion.
-- Idiomas no declarados: la evaluacion publicada se centra en ingles (noticias y resenas), por lo que el rendimiento en castellano es desconocido.
-- Ventana de 512 tokens: los documentos largos deben trocearse, lo que puede diluir la senal.
-- Repositorio de 96,7 GB: la descarga completa es costosa; conviene descargar solo los pesos necesarios.
-- La tabla de evaluacion v1 con AUROC cercano a 1,0 corresponde a particiones internas y no debe citarse como rendimiento real; el autor pide usar las cifras de la puerta externa.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si el de sobreconfianza en la puntuacion.
+- El detector responde al registro, no a la autoría: un párrafo llano de 27 palabras puntuó 8,33 % (no marcado) y uno de 171 palabras 0,09 %, mientras que un texto formulario tipo "In today's fast-paced world…" puntuó 99,19 % (marcado).
+- Ensayos y textos de longitud de artículo están fuera de calibración: la fusión marca el 58,67 % de ensayos humanos genuinos al corte desplegado; a umbral 0,5 marca el 88,0 %.
+- No se emite veredicto por encima de 200 palabras (`CALIBRATED_MAX_WORDS`); la interfaz web devuelve `flag_reliable: false`.
+- La fusión no es estable en longitud: el 3,3 % de artículos humanos completos y el 13,3 % de prefijos de 343 palabras se marcan al mismo corte.
+- El texto humanizado o parafraseado sigue siendo el modo de fallo duro: entre el 10,6 % y el 12,1 % de los originales detectados escapan tras la reescritura.
+- El slice de reviews usa humanos de Yelp, fuente vista en entrenamiento, lo que puede inflar la métrica de ese slice.
+- Un único corte global no mantiene el 1 % de FPR en todos los slices (1,5 % en noticias, 0,5 % en reviews).
+- Licencia no declarada: no hay confirmación de permisos para uso comercial; verificar antes de desplegar en producción.
+- Idiomas soportados no declarados; el entrenamiento y la evaluación documentados parecen centrados en inglés, pero no se confirma.
+- Las puntuaciones son evidencia, no prueba: el propio autor lo indica explícitamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yashhh999/gradientTrace
-- Version recomendada v2-pilot: https://huggingface.co/Yashhh999/gradientTrace-v2-pilot
-- Repositorio GitHub: https://github.com/Yashhh999/gradientTrace
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-large
+- Fusión desplegada: https://huggingface.co/Yashhh999/gradientTrace/tree/main/fusions/stylo-ext
+- Refit sensible a la longitud: https://huggingface.co/Yashhh999/gradientTrace/tree/main/fusions/stylo-len-v3
+- Checkpoint v1 (rama): https://huggingface.co/Yashhh999/gradientTrace/tree/v1

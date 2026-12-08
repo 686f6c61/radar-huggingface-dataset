@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-steering-matrix no es un modelo de pesos, sino un conjunto de vectores de control (steering vectors) para el modelo Qwen4-35B-A3B de Alibaba. Lo publica el usuario Cudecnik bajo licencia CC-BY-4.0 y la librería basalt. Incluye cinco ejes de comportamiento (verbosity, autonomy, holistic, creativity y un quinto eje no detallado en la información disponible) más un vector de proyección de rechazo, capturados en las capas 4-39 (ejes) y 12-29 (rechazo) del modelo base.
+Qwen4-35B-A3B-steering-matrix no es un modelo de lenguaje completo, sino un conjunto de artefactos de control (vectores de direccion, tambien llamados steering vectors o control vectors) para el modelo base Qwen/Qwen4-35B-A3B. Lo desarrolla el usuario Cudecnik dentro de su proyecto umbrella "steering-matrix" y se publica bajo licencia CC-BY-4.0. El repositorio no contiene pesos del modelo: contiene vectores que se suman a las activaciones internas del modelo base durante la inferencia y que pueden desactivarse poniendo la escala a cero.
 
-La técnica subyacente es activation addition (ActAdd) y contrastive activation addition (CAA): se calcula la diferencia entre las señales internas medias del modelo ante respuestas generadas bajo dos instrucciones opuestas, y el vector resultante se suma en tiempo de inferencia con una escala ajustable. Esto permite modificar la forma de la respuesta (longitud, registro, tono, rechazo) sin alterar los pesos ni requerir fine-tuning, con un coste de entre el 1,4 % y el 3,3 % de la velocidad de decodificación.
+El paquete incluye cinco ejes de comportamiento (verbosity, refusal y otros tres no detallados en la informacion disponible), un vector de proyeccion de rechazo (refusal projection vector) y diez vectores de idioma (en, zh, ru, es, de, fr, ja, pt, ko, ar) que empujan el razonamiento del modelo hacia una lengua concreta. La propuesta resuelve un problema practico de ingenieria: modificar el estilo y el comportamiento del modelo sin reentrenar pesos ni mantener multiples fine-tunes, con un coste de entre el 1,4 % y el 3,3 % de la velocidad de decodificacion.
 
-Es relevante porque ofrece un mecanismo reversible y medible para controlar el comportamiento de un modelo de 73.728 millones de parámetros (según el dato de safetensors del repo) sin mantener múltiples variantes de pesos. No obstante, el propio autor advierte que se trata de una primera observación, no de un lanzamiento validado: solo se ha probado con un prompt de demostración y la acción de los vectores sobre tareas reales aún no está verificada.
+Es relevante ahora porque ofrece una via reproducible y reversible (checksum, forma, escala 0) para ajustar forma de la respuesta, idioma de razonamiento y rechazo en un modelo grande y multilingue. Conviene leer con cuidado sus propias limitaciones: de los cinco ejes, solo `verbosity` mostro efecto confirmado en tareas held-out; los demas no mostraron diferencia bajo las condiciones del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vectores de control (activation addition y projection) sobre el modelo base Qwen4-35B-A3B; no es un modelo con pesos propios |
-| Parametros totales | 73.728 (dato de safetensors del repo del modelo base referenciado) |
-| Parametros activos | no disponible (el modelo base se denomina A3B, lo que sugiere arquitectura MoE con 3B activos, pero no se confirma en la información) |
+| Arquitectura | Vectores de direccion sobre el modelo base Qwen/Qwen4-35B-A3B (no incluye pesos) |
+| Parametros totales | 73.728 (dato de safetensors del repo; corresponde al modelo base referenciado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Los vectores fueron capturados sobre una build NVFP4 del modelo base; se indica que funcionan a cualquier cuantización del modelo |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | no disponible (los vectores se tomaron sobre una build NVFP4 del modelo base) |
+| Idiomas soportados | en (declarado); vectores de idioma para en, zh, ru, es, de, fr, ja, pt, ko, ar |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible (el repo tiene 0.0 GB y no aloja pesos; los vectores se distribuyen como ficheros de control) |
+| Formato de pesos | Artefactos de vectores (no hay pesos del modelo); libreria basalt; el repo ocupa 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-Los vectores se construyeron con el método de activation addition y contrastive activation addition, descritos en los papers arXiv 2308.10248 y arXiv 2312.06681. Para cada eje se definieron dos polos (A y B) y se calculó la diferencia de las señales internas medias del modelo ante respuestas escritas bajo cada instrucción, tomando como signo mean(B) - mean(A). Los cinco ejes se capturaron en las capas 4 a 39 de las 40 capas principales del modelo base, y el vector de rechazo en las capas 12 a 29 en modo proyección.
+Los vectores se obtienen por diferencia de medias de activaciones internas (activation addition) en las capas 4-39 para los cinco ejes de comportamiento, y por proyeccion en las capas 12-29 para el vector de rechazo. Las grabaciones de activaciones con las que se construyeron estan publicadas en el dataset Cudecnik/Qwen4-35B-A3B-steering-activations. No hay entrenamiento de pesos: se trata de ingenieria de activaciones e interpretabilidad, no de un fine-tune.
 
-Las capturas de activación se publican en el dataset Cudecnik/Qwen4-35B-A3B-steering-activations. Los vectores se obtuvieron sobre una build NVFP4 del modelo en una rama propia del motor del autor, que no es upstream. El autor indica que la convergencia y la captura de vectores están verificadas, pero la acción sobre tareas no. Los polos de los ejes incluyen: verbosity (breve frente a en profundidad, con respuestas del polo B unas 39 veces más largas en tokens, mediana 160 frente a 6182), autonomy (hacer exactamente lo escrito frente a terminar el trabajo como un ingeniero senior, correlacionado con verbosity con coseno +0,47), holistic (petición literal frente a lo que realmente busca la persona, casi ortogonal a verbosity con -0,09) y creativity (primer enfoque convencional frente a enumerar al menos tres y elegir el menos obvio).
+La dosis se expresa en unidades del RMS del residual stream. El autor documenta que una dosis de -0,015 en el eje de verbosity acorta la respuesta a "What is a banana?" de 1569 a 769 caracteres, mientras que +-0,03 en cualquier eje rompe la generacion (bucles). Los vectores se midieron sobre una build NVFP4 del modelo en una rama propia del motor, no en upstream, por lo que la aplicacion requiere soporte a nivel de motor.
 
 ## Capacidades
 
-- Modulación de la verbosidad de las respuestas: el eje verbosity permite acortar o alargar la longitud más allá de los niveles mínimo y máximo de razonamiento del modelo base.
-- Modulación de la autonomía: el eje autonomy desplaza el comportamiento hacia completar tareas de forma autónoma como un ingeniero senior.
-- Modulación de la interpretación holística: el eje holistic desplaza la respuesta desde la petición literal hacia la intención real del usuario.
-- Modulación de la creatividad: el eje creativity favorece la enumeración de alternativas y la elección de enfoques no obvios.
-- Eliminación del rechazo: el vector de proyección de rechazo (capas 12-29) reduce las negativas del modelo sin necesidad de pesos adicionales.
-- Combinación de vectores: se pueden aplicar varios vectores con dosis distintas para obtener efectos compuestos (por ejemplo, razonamiento más corto y rechazo eliminado).
-- Reversibilidad: la escala 0 desactiva el vector sin alterar el modelo.
-- No soporta tool calling, visión ni audio por sí mismo; esas capacidades dependerían del modelo base, no documentadas en la información disponible.
+- Desplazamiento de la forma de la respuesta (longitud, idioma, registro) sin modificar los pesos.
+- Control de verbosity en ambas direcciones: permite respuestas mas cortas y mas largas que los niveles minimo y maximo de razonamiento del modelo.
+- Eliminacion de rechazo mediante vector de proyeccion, sin mantener variantes separadas del modelo.
+- Redireccion del idioma de razonamiento hacia una de diez lenguas mediante vectores de idioma.
+- Combinacion de vectores y dosis para aproximar el efecto de un fine-tune (por ejemplo, razonamiento mas corto y rechazo eliminado).
+- Reversibilidad total: escala 0 desactiva el efecto; el vector es un fichero verificable (checksum, forma).
+- No consume espacio de contexto y anade solo un 1,4-3,3 % de coste en velocidad de decodificacion.
 
 ## Casos de uso
 
-- Ajuste de longitud en producción: aplicar el eje verbosity con una dosis negativa (por ejemplo, -0,015) para acortar respuestas en asistentes conversacionales donde la brevedad es crítica, sin cambiar los pesos ni reentrenar.
-- Reducción de rechazos en tareas legítimas: usar el vector de proyección de rechazo para que el modelo no decline peticiones válidas en dominios sensibles pero permitidos, como análisis de seguridad o revisión de contenido.
-- Perfilado de agentes autónomos: combinar autonomy con dosis moderadas para que el modelo complete tareas de varios pasos sin pedir confirmación constante, útil en pipelines de automatización.
-- Role-play y personas: aplicar creativity y holistic para ajustar el tono y el carácter de un personaje en aplicaciones de entretenimiento o simulación, reutilizando el mismo fichero de vector en distintos escenarios.
-- Investigación en interpretabilidad: usar los vectores y el dataset de activaciones para estudiar cómo se representan comportamientos como la verbosidad o la autonomía en las capas 4-39 del modelo base.
-- Experimentación con control de comportamiento sin fine-tuning: comparar el efecto de un vector frente a un system prompt en tareas amplias, sabiendo que el autor reporta que el prompt supera al vector en puntuación de rúbrica en esos casos.
-- Despliegue con cuantización variable: al funcionar a cualquier cuantización del modelo base, permite aplicar el mismo vector en entornos con NVFP4, GGUF u otras cuantizaciones, aunque la calibración de dosis depende de cada una.
+- Ajuste de longitud de respuesta en produccion: con el eje de verbosity se puede acortar o alargar la salida segun el canal (chat, API, resumen) sin reentrenar; es el unico eje con efecto confirmado en tareas held-out.
+- Razonamiento en el idioma del usuario: los vectores de idioma permiten que el modelo razone en es, de, fr, etc., util para auditoria y para reducir mezcla de lenguas en la cadena de pensamiento.
+- Eliminacion de rechazos en entornos controlados: el vector de proyeccion de rechazo permite desplegar un unico conjunto de pesos para casos de uso que requieren respuestas sin bloqueo, con la cautela etica correspondiente.
+- Experimentacion en interpretabilidad: las grabaciones de activaciones y los vectores publicados sirven para estudiar como se codifican estilo, idioma y rechazo en las capas 4-39 y 12-29.
+- Personalizacion de tono y personaje en role-play: un mismo fichero de vector se reutiliza en escenarios y dosis distintas para fijar registro o caracter.
+- Investigacion comparativa entre modelos: las fichas hermanas (Qwen3.8-Flash-Next, Inkling-2-Mini, Qwen3.8-27B, Raon-1-mini) permiten contrastar como se comportan ejes del mismo nombre en modelos distintos.
+- Despliegue con multiples perfiles de comportamiento: en lugar de mantener varios fine-tunes, se sirve un modelo y se conmutan vectores por peticion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato empírico es la demostración con la pregunta "What is a banana?": con una dosis de verbosity de -0,015 la respuesta pasa de 1569 a 769 caracteres, y con ±0,03 en cualquier eje la generación se rompe (bucles). El coste de aplicar un vector se estima en un 1,4-3,3 % de la velocidad de decodificación.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta unicamente comprobaciones held-out: 50 tareas por eje (efecto confirmado solo para `verbosity`) y 60 tareas por idioma (la cuota de razonamiento en la lengua sube en los 9 idiomas no ingleses, con caida de precision en ja, pt y de, y generaciones rotas en ru y ja). El coste medido es de 1,4-3,3 % de velocidad de decodificacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para los vectores en sí (no alojan pesos); depende del modelo base Qwen4-35B-A3B, con 73.728 millones de parámetros, que en cuantización de 4 bits requeriría del orden de 35-40 GB y en FP16 en torno a 140 GB, aunque estos cálculos no se confirman en la información.
-- GPU recomendadas: no disponible; el autor trabajó sobre una build NVFP4 en su propia rama del motor, lo que sugiere GPUs con soporte NVFP4 (serie H100 o Blackwell), pero no se especifica.
-- Cabe en consumer GPU: no disponible; con 73.728 millones de parámetros, una cuantización agresiva podría caber en GPUs de 24 GB, pero no hay confirmación.
-- Opciones de despliegue: requiere soporte a nivel de motor para inyectar los vectores; el autor indica que su rama no es upstream, por lo que no se garantiza compatibilidad con vLLM, llama.cpp, Ollama o TGI sin modificaciones.
-- Latencia y throughput: se reporta una penalización del 1,4-3,3 % en velocidad de decodificación al aplicar un vector.
+- VRAM: depende del modelo base Qwen4-35B-A3B (73.728 parametros reportados en safetensors); los vectores en si ocupan 0,1 GB.
+- GPU recomendadas: no disponible para el modelo base en la informacion proporcionada; los vectores se midieron sobre una build NVFP4.
+- Cabe en GPU de consumo: no disponible.
+- Despliegue: requiere un motor con soporte de activation steering (libreria basalt, rama propia del autor; no upstream). No basta con vLLM, llama.cpp u Ollama estandar segun la informacion disponible.
+- Latencia y throughput: sobrecoste de 1,4-3,3 % en decodificacion; cifras absolutas no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-steering-matrix | 73.728 (base) | no disponible | Vectores de control sobre Qwen4 | cc-by-4.0 | Hugging Face, requiere motor con soporte |
-| Qwen3.8-Flash-Next-steering-matrix | no disponible | no disponible | Vectores de control sobre Qwen3.8-Flash-Next | no disponible | Hugging Face |
-| Qwen3.8-27B-steering-matrix | no disponible | no disponible | Vectores de control sobre Qwen3.8-27B | no disponible | Hugging Face |
-| Inkling-2-Mini-steering-matrix | no disponible | no disponible | Vectores de control sobre Inkling-2-Mini | no disponible | Hugging Face |
+| Qwen4-35B-A3B-steering-matrix | Vectores de control | 73.728 (base) | no disponible | cc-by-4.0 | 5 ejes + rechazo + 10 idiomas; solo verbosity confirmado |
+| Qwen3.8-Flash-Next-steering-matrix | Vectores de control | no disponible | no disponible | no disponible | Ficha hermana del mismo autor |
+| Qwen3.8-27B-steering-matrix | Vectores de control | no disponible | no disponible | no disponible | Ficha hermana del mismo autor |
+| Inkling-2-Mini-steering-matrix | Vectores de control | no disponible | no disponible | no disponible | Ficha hermana del mismo autor |
 
-Las tarjetas hermanas del mismo autor (Qwen3.8-Flash-Next, Qwen3.8-27B, Inkling-2-Mini, Raon-1-mini) siguen el mismo enfoque de vectores de control sobre distintos modelos base. No se dispone de datos de benchmarks comparativos entre ellas en la información proporcionada.
+No se dispone de datos de benchmarks para comparar rendimiento entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Primera observación, no lanzamiento validado: solo se ha probado un prompt de demostración; la acción de los vectores sobre tareas reales no está verificada.
-- Dosis frágil: con ±0,03 en cualquier eje la generación se rompe y entra en bucles; la ventana útil de calibración es estrecha.
-- Calibración dependiente del modelo, la cuantización y el motor: los mismos ejes se comportan de forma distinta en distintos modelos.
-- Requiere soporte a nivel de motor: la rama usada por el autor no es upstream, lo que limita el despliegue estándar.
-- El prompt supera al vector en tareas amplias: en comparaciones directas, un system prompt del polo holístico eleva la puntuación de rúbrica aproximadamente un orden de magnitud más que el vector.
-- Efecto a veces sutil y difícil de observar.
-- Algunos ejes pueden reducir la precisión en ciertos benchmarks.
-- El vector de rechazo elimina negativas del modelo, lo que plantea riesgos de seguridad si se usa sin supervisión.
-- Idioma limitado al inglés según la model card.
-- Los resultados negativos se reportan como "sin diferencia en nuestras condiciones", que no equivale a ausencia de efecto.
-- No se distribuyen pesos: el repo tiene 0.0 GB y la inferencia está marcada como no soportada directamente.
+- De los cinco ejes, solo `verbosity` mostro efecto confirmado en 50 tareas held-out por eje; los otros cuatro no mostraron diferencia bajo las condiciones del autor.
+- Dosis de +-0,03 en cualquier eje rompe la generacion (bucles); el margen util es estrecho.
+- El efecto de los vectores es sutil y dependiente del modelo, la cuantizacion y el motor; la calibracion no es portable.
+- Los vectores de idioma tienen efectos secundarios: caida de precision en ja, pt y de, y generaciones rotas en ru y ja.
+- Requiere soporte a nivel de motor (rama propia, no upstream); no funciona en stacks estandar.
+- En tareas amplias, un system prompt del polo holistico supera al vector en puntuacion de rubrica en aproximadamente un orden de magnitud.
+- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible; aplican los del modelo base.
+- El uso de abliteration/uncensored elimina rechazos de seguridad: requiere evaluacion etica y de cumplimiento antes de produccion.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; verificar terminos del modelo base Qwen4-35B-A3B.
 
 ## Enlaces
 
-- Hugging Face del proyecto: https://huggingface.co/Cudecnik/Qwen4-35B-A3B-steering-matrix
+- Hugging Face: https://huggingface.co/Cudecnik/Qwen4-35B-A3B-steering-matrix
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Dataset de activaciones: https://huggingface.co/datasets/Cudecnik/Qwen4-35B-A3B-steering-activations
-- Repositorio paraguas steering-matrix: https://huggingface.co/Cudecnik/steering-matrix
-- Paper del proyecto: https://huggingface.co/Cudecnik/steering-matrix/blob/main/paper/PAPER.md
-- Tarjeta hermana Qwen3.8-Flash-Next: https://huggingface.co/Cudecnik/Qwen3.8-Flash-Next-steering-matrix
-- Tarjeta hermana Inkling-2-Mini: https://huggingface.co/Cudecnik/Inkling-2-Mini-steering-matrix
-- Tarjeta hermana Qwen3.8-27B: https://huggingface.co/Cudecnik/Qwen3.8-27B-steering-matrix
-- Tarjeta hermana Raon-1-mini: https://huggingface.co/Cudecnik/Raon-1-mini-steering-matrix
-- ActAdd (arXiv 2308.10248): https://arxiv.org/abs/2308.10248
-- Contrastive Activation Addition (arXiv 2312.06681): https://arxiv.org/abs/2312.06681
+- Repositorio umbrella: https://huggingface.co/Cudecnik/steering-matrix
+- Paper: https://huggingface.co/Cudecnik/steering-matrix/blob/main/paper/PAPER.md
+- Ficha hermana Qwen3.8-Flash-Next: https://huggingface.co/Cudecnik/Qwen3.8-Flash-Next-steering-matrix
+- Ficha hermana Inkling-2-Mini: https://huggingface.co/Cudecnik/Inkling-2-Mini-steering-matrix
+- Ficha hermana Qwen3.8-27B: https://huggingface.co/Cudecnik/Qwen3.8-27B-steering-matrix
+- Ficha hermana Raon-1-mini: https://huggingface.co/Cudecnik/Raon-1-mini-steering-matrix
+- Referencias citadas en tags: arxiv:2308.10248, arxiv:2312.06681

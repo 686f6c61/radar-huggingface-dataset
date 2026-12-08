@@ -2,71 +2,93 @@
 
 ## Resumen
 
-HEQ-M1.2 es un modelo de lenguaje fine-tuneado por Hothaifa a partir de `unsloth/gemma-4-31b-it-unsloth-bnb-4bit`, una versión cuantizada en 4 bits del modelo Gemma 4 de 31 mil millones de parámetros de Google. El fine-tuning se realizó con la librería Unsloth y el framework TRL de Hugging Face, lo que permitió un entrenamiento aproximadamente dos veces más rápido que un fine-tuning convencional. El modelo se distribuye bajo licencia Apache 2.0 y está orientado a tareas de generación de texto e interacción conversacional, aunque su pipeline declarado es `image-text-to-text`, lo que sugiere una posible capacidad multimodal, aunque no se detalla en la documentación disponible.
+HEQ-M1.2 es un ajuste fino (fine-tune) del modelo Gemma-4 de 31 mil millones de parametros en su variante instruction-tuned, desarrollado por Hothaifa Eqbal bajo el sello HEQ-AI. El modelo parte de la version cuantizada a 4 bits publicada por Unsloth (`unsloth/gemma-4-31b-it-unsloth-bnb-4bit`) y se ha reentrenado de forma intensiva sobre estructuras de dialogo complejo y conversaciones multi-turno, con el objetivo de mejorar la naturalidad, la coherencia argumentativa y la capacidad de mantener debates logicos sostenidos en el tiempo.
 
-La relevancia de este modelo radica en su origen: parte de una base ya optimizada para instrucciones (Gemma 4 IT) y se presenta como un fine-tuning adicional, probablemente para adaptarlo a dominios o estilos específicos. Sin embargo, la información pública es extremadamente limitada: no se especifican los datos de entrenamiento, el número de tokens, ni los resultados de evaluación. Esto dificulta una evaluación objetiva de sus capacidades y limita su uso en entornos de producción sin una validación previa.
+La propuesta de valor del autor se centra en dos puntos concretos: un rendimiento conversacional superior al del modelo base en tareas de chat cotidiano y argumentacion equilibrada, y la correccion del bug de "alucinacion de identidad del entrenador" que afectaba a iteraciones anteriores de la serie, en las que el modelo tendia a insertar el nombre del desarrollador en conversaciones donde no venia a cuento. El modelo se distribuye con licencia Apache 2.0 y declara soporte para arabe e ingles, aunque los metadatos de la model card solo listan ingles en el campo `language`.
+
+Con 31.273.088.876 parametros y un repositorio de 62,6 GB, HEQ-M1.2 se posiciona en la franja de modelos medianos-grandes de proposito general, con enfasis en texto conversacional. El autor advierte explicitamente que las capacidades de generacion de codigo son "medias" (aproximadamente 5,5 sobre 10), por lo que el modelo no esta pensado como asistente de programacion sino como motor de dialogo, analisis y generacion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basada en Gemma 4, 31B) |
-| Parametros totales | no disponible (modelo base: 31B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (familia Gemma 4, segun tags del repositorio) |
+| Parametros totales | 31.273.088.876 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (modelo base: 4-bit BNB) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | El modelo base se publico en 4 bits (bnb-4bit); el repositorio contiene safetensors. No se detallan otras variantes |
+| Idiomas soportados | Ingles (campo `language` de la model card); el autor declara tambien arabe en el cuerpo del README |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del checkpoint `unsloth/gemma-4-31b-it-unsloth-bnb-4bit`, que a su vez es una version cuantizada en 4 bits (bitsandbytes) del modelo Gemma 4 IT de 31 mil millones de parametros. La arquitectura subyacente es un transformer decoder-only con atencion por capas, disenado para generacion de texto y seguimiento de instrucciones. El proceso de fine-tuning se llevo a cabo con la libreria Unsloth, que optimiza el uso de memoria y velocidad de entrenamiento, y con la libreria TRL de Hugging Face para el bucle de entrenamiento. No se proporcionan detalles sobre el dataset utilizado, el numero de pasos, la tasa de aprendizaje ni si se aplicaron tecnicas como RLHF o DPO. Tampoco se indica si el fine-tuning preserva la capacidad multimodal del modelo base (si la tuviera) o si se limita a texto.
+La arquitectura subyacente corresponde a la familia Gemma 4 en configuracion decoder-only, heredada del checkpoint `unsloth/gemma-4-31b-it-unsloth-bnb-4bit`. El autor no publica detalles sobre la configuracion interna (numero de capas, dimensiones de atencion, tipo de atencion, uso de RoPE o variantes), ni sobre el tokenizador mas alla de lo que aporta el modelo base. Tampoco se especifica si el ajuste fino se realizo con LoRA, QLoRA u otra tecnica, aunque la referencia a Unsloth en los tags y en el checkpoint de partida sugiere el uso de su toolchain de entrenamiento optimizado.
+
+En cuanto a los datos de entrenamiento, la model card indica que el modelo se entreno "intensivamente sobre estructuras de dialogo y datos conversacionales multi-turno", sin datos personales de usuarios, pero no se aporta el numero de tokens, la composicion del dataset, ni si hubo fases de RLHF, DPO o preferencia. La unica innovacion tecnica declarada de forma explicita es la mitigacion del sobreajuste de identidad (identity overfitting), que en versiones previas provocaba que el modelo alucinara el nombre del entrenador en respuestas no relacionadas. No se documentan tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto: al ser un fine-tune de Gemma 4 IT, se espera que herede la capacidad de generar texto coherente y seguir instrucciones, aunque no hay confirmacion explicita.
-- Conversacion: el tag `conversational` sugiere que el modelo esta orientado a dialogos multi-turno.
-- Procesamiento de imagenes y texto: el pipeline declarado es `image-text-to-text`, lo que podria indicar soporte para entradas visuales, pero no se documenta ningun detalle al respecto.
-- Tool calling y funciones: no se menciona soporte especifico para function calling o agentes.
-- Multilingue: solo se declara el ingles (`en`), aunque el modelo base podria soportar mas idiomas; no hay confirmacion.
+- Generacion de texto conversacional multi-turno con enfasis en coherencia y naturalidad.
+- Razonamiento y argumentacion logica: el autor destaca el rendimiento en debates y discusiones equilibradas.
+- Analisis y generacion de texto de proposito general.
+- Capacidades de codigo presentes pero limitadas: el autor las califica como medias (aproximadamente 5,5/10).
+- Soporte declarado de arabe e ingles en el cuerpo del README, aunque el campo `language` solo lista ingles.
+- Persona neutral y profesional: se ha corregido la tendencia a insertar el nombre del desarrollador en las respuestas.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision: el pipeline declarado es `image-text-to-text`, lo que sugiere capacidades multimodales heredadas del modelo base, aunque el autor no las documenta ni las destaca.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en ingles: el modelo puede emplearse para construir chatbots o asistentes virtuales que mantengan conversaciones naturales, aprovechando su base Gemma 4 IT. Sin embargo, al no haber benchmarks publicados, se recomienda validar su calidad antes de desplegarlo.
-- Generacion de contenido textual: redaccion de articulos, resumenes o respuestas a preguntas en ingles, siempre que se ajuste al dominio del fine-tuning (desconocido).
-- Prototipado rapido de aplicaciones LLM: gracias a su licencia Apache 2.0 y su formato safetensors, es facil de integrar en pipelines de Hug Face Transformers o vLLM para experimentacion.
-- Fine-tuning adicional: al ser un checkpoint intermedio, puede servir como base para nuevos fine-tunings en tareas especificas, aunque se desconoce si el fine-tuning original introduce sesgos que afecten a la transferencia.
-- Investigacion academica: para estudiar el efecto de fine-tunings sobre modelos cuantizados de gran tamano, aunque la falta de documentacion limita su reproducibilidad.
-- Evaluacion de modelos: como caso de estudio para comparar el rendimiento de fine-tunings de Gemma 4 con otros modelos de tamano similar, siempre que se generen los benchmarks propios.
+- Atencion al cliente automatizada: el ajuste sobre dialogos multi-turno permite gestionar conversaciones prolongadas manteniendo el contexto y evitando rupturas de personaje, lo que encaja en flujos de soporte de nivel 1 y 2 donde la coherencia a lo largo de varios turnos es critica.
+- Chatbot de acompanamiento y bienestar conversacional: la correccion del sesgo de identidad y la persona neutral declarada lo hacen adecuado para asistentes de conversacion general donde el modelo no debe introducir referencias al desarrollador ni romper el tono.
+- Moderacion y analisis de debates: su capacidad declarada para argumentacion equilibrada permite usarlo como generador de contraargumentos, resumenes de posturas o evaluacion de calidad argumentativa en foros y plataformas de discusion.
+- Generacion de contenido editorial en ingles y arabe: redaccion de articulos, guiones y textos divulgativos donde el enfasis esta en el estilo y la fluidez mas que en la precision tecnica o el codigo.
+- Asistente educativo conversacional: explicaciones dialogadas, tutorizacion socratica y simulacion de debates academicos, aprovechando la capacidad de mantener contexto conversacional largo.
+- Analisis de transcripciones y resumenes de reuniones: procesamiento de dialogos extensos para extraer conclusiones, posturas y acuerdos, un escenario alineado con el entrenamiento sobre estructuras conversacionales.
+- Prototipado rapido de interfaces conversacionales: gracias a la compatibilidad con `text-generation-inference` y transformers, puede desplegarse como backend de un frontend de chat para validar experiencias de usuario antes de invertir en un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni otras metricas estandar. Tampoco se comparan con otros modelos. Se recomienda ejecutar evaluaciones propias antes de considerar su uso en produccion.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta una valoracion subjetiva de las capacidades de codigo (aproximadamente 5,5/10) sin especificar la metodologia ni el conjunto de evaluacion empleado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Dado que el modelo base tiene 31B de parametros, incluso en cuantizacion 4 bits se necesitan al menos 16-20 GB de VRAM para inferencia, pero no hay confirmacion del formato final del fine-tune.
-- GPU recomendadas: no disponible. Para un modelo de 31B en 4 bits, una GPU con 24 GB (RTX 3090/4090) o superior seria necesaria; para 8 bits o precision completa, se requeririan GPUs de datacenter (A100, H100).
-- Compatibilidad con GPU de consumo: probablemente si en cuantizacion 4 bits, pero sin datos oficiales.
-- Opciones de despliegue: al ser un modelo Transformers con safetensors, puede servirse con vLLM, TGI, llama.cpp (si se convierte a GGUF) u Ollama, aunque no se ha verificado la compatibilidad.
-- Latencia y throughput: no disponible.
+- VRAM estimada: con 31.273 millones de parametros, en BF16 se requieren aproximadamente 62,5 GB solo para pesos, mas overhead de activaciones y cache KV; en 4 bits (formato del checkpoint base) se puede operar en torno a 18-20 GB, dependiendo de la longitud de contexto.
+- GPU recomendadas: A100 80 GB o H100 80 GB para inferencia en BF16 sin cuantizar; A100 40 GB, L40S 48 GB o RTX 6000 Ada para cuantizacion a 8 bits; RTX 4090 24 GB para 4 bits con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) o RTX 3090 (24 GB) usando cuantizacion de 4 bits; en GPUs de 16 GB requeriria cuantizaciones mas agresivas o descarga parcial a CPU.
+- Opciones de despliegue: transformers (soporte nativo declarado), text-generation-inference (tag `text-generation-inference`), y previsiblemente llama.cpp/Ollama si se generan GGUF a partir de los safetensors; vLLM no esta confirmado en la informacion disponible.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable. El modelo base (Gemma 4 31B IT) es comparable a otros LLMs de tamano similar como Llama 3.1 30B o Mistral Large, pero el fine-tuning HEQ-M1.2 no publica resultados que permitan contrastar su rendimiento. Se recomienda consultar el leaderboard de la comunidad (p. ej., benchlm.ai) para ubicar modelos similares, aunque no hay datos especificos de este modelo.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HEQ-M1.2 | 31,27 B | no disponible | Dialogo y conversacion multi-turno | Apache 2.0 | Hugging Face |
+| Gemma 4 31B IT (base) | 31 B (aproximado) | no disponible | Proposito general instruction-tuned | Gemma license (segun modelo original) | Hugging Face |
+| Qwen 2.5 32B Instruct | 32,5 B | 128 K (segun version) | Proposito general, codigo y multilingue | Apache 2.0 | Hugging Face |
+| Mistral Small 3 (24B) | 24 B | 32 K | Proposito general, baja latencia | Apache 2.0 | Hugging Face |
+
+La comparativa con Gemma 4 31B IT es la mas directa, ya que HEQ-M1.2 es un fine-tune del mismo. Las diferencias principales residen en el sesgo hacia dialogo y en la correccion del bug de identidad, a costa de un rendimiento de codigo declarado como mediocre. Frente a Qwen 2.5 32B Instruct, HEQ-M1.2 no documenta ventanas de contexto largas ni capacidades de codigo competitivas, por lo que su nicho es mas estrecho. Los datos de contexto de los modelos comparados deben verificarse en sus respectivas model cards, ya que aqui se indican de forma orientativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al ser un fine-tune de un modelo base entrenado con datos web, es probable que herede sesgos sociales y culturales, pero no hay informacion al respecto.
-- Riesgo de alucinacion: no evaluado. Como cualquier LLM, puede generar informacion falsa o inventada, especialmente en dominios no cubiertos por su entrenamiento.
-- Limitaciones de contexto: se desconoce la longitud de contexto soportada; el modelo base Gemma 4 soporta hasta 128K tokens, pero el fine-tuning podria haberla reducido.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero se debe mantener la atribucion y no usar marcas registradas de Google (Gemma) de forma inapropiada.
-- Caveat de produccion: la ausencia total de documentacion tecnica (dataset, hiperparametros, evaluaciones) hace que el modelo no sea recomendable para entornos criticos sin una validacion exhaustiva previa.
+- Rendimiento de codigo limitado: el propio autor lo califica como medio (aproximadamente 5,5/10) y desaconseja su uso como asistente de programacion principal.
+- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni tasas de alucinacion; el ajuste conversacional puede aumentar la fluidez sin garantizar precision factual.
+- Sesgos conocidos: no se detallan sesgos especificos, pero al derivar de Gemma 4 hereda los del modelo base, que no se documentan en esta ficha.
+- Cobertura idiomatica incierta: el campo `language` solo lista ingles, mientras que el README declara arabe; conviene validar el rendimiento real en arabe antes de usarlo en produccion.
+- Longitud de contexto no documentada: no se especifica la ventana maxima, lo que impide planificar despliegues con conversaciones largas sin pruebas previas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un derivado de Gemma 4 conviene revisar los terminos de la licencia del modelo base original, que pueden imponer condiciones adicionales.
+- Procedencia del entrenamiento opaca: no se publican datos sobre el dataset, el numero de tokens ni la tecnica de ajuste, lo que dificulta evaluar la reproducibilidad y la robustez del fine-tune.
+- Modelo de bajo uso: 51 descargas y 0 likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
+- Fecha de creacion y actualizacion en 2026: la model card no incluye informacion sobre versionado ni changelog entre iteraciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hothaifa/HEQ-M1.2
-- Perfil del autor en Hugging Face: https://huggingface.co/Hothaifa
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Perfil de GitHub del autor: https://github.com/hothaifaeqbal/
+- Modelo base: https://huggingface.co/unsloth/gemma-4-31b-it-unsloth-bnb-4bit
+- Unsloth (toolchain de entrenamiento): https://github.com/unslothai/unsloth
+- Documentacion de transformers: https://huggingface.co/docs/transformers
+- Documentacion de text-generation-inference: https://huggingface.co/docs/text-generation-inference

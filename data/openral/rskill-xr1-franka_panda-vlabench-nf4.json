@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 50,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": 5053149696,
   "parameters_human": "5.05B",
@@ -53,16 +53,5 @@
   "renamed_to": "OpenRAL/rskill-xr1-franka_panda-vlabench",
   "renamed_at": "2026-12-06T04:29:58.632Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-xr1-franka_panda-vlabench-nf4 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-xr1-franka_panda-vlabench-nf4",
-      "snippet": "OpenRAL / rskill-xr1-franka_panda-vlabench-nf4 like 0 Follow OpenRAL 2 Robotics Safetensors English mibot OpenRAL rskill xr1 vision-language-action nf4 4-bit precision franka_panda vlabench custom_code bitsandbytes arxiv:2607.15330 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new XR-1 VLABench Preview What this skill does How it works Observation -> action ..."
-    },
-    {
-      "title": "GitHub - OpenRAL/openral: Open-source Robot Agentic Layer",
-      "url": "https://github.com/OpenRAL/openral",
-      "snippet": "The open harness for physical AI. OpenRAL is the open-source Robot Agentic Layer (harness) for embodied AI — it unifies fast policies, slow reasoning, reward signals, perception AI and classical control into one typed, traceable, safety-first runtime for deployable robot agents."
-    }
-  ]
+  "sources": []
 }

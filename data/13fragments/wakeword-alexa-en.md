@@ -2,52 +2,53 @@
 
 ## Resumen
 
-`wakeword-alexa-en` es un modelo de deteccion de palabra de activacion (wake word) para el termino "Alexa" en ingles, publicado por el usuario 13fragments bajo licencia Apache 2.0. No es un modelo de lenguaje generativo, sino un clasificador de audio binario que opera sobre tramas de 1.280 muestras de audio mono a 16 kHz y devuelve una puntuacion de confianza para la presencia de la palabra clave. Su pipeline declarado en Hugging Face es `audio-classification` y se distribuye en formato TFLite y ONNX para su uso con la libreria openWakeWord.
+El modelo `wakeword-alexa-en` (identificador `alexa_v1`) es un detector de palabra de activación (wake word) para el término en inglés "Alexa", desarrollado por el usuario 13fragments y publicado en Hugging Face bajo licencia Apache 2.0. Su propósito es ofrecer una alternativa con licencia permisiva al modelo `alexa` que se distribuye por defecto con openWakeWord, el cual está licenciado bajo CC BY-NC-SA 4.0 y por tanto restringe el uso comercial. Está pensado para integrarse en Home Assistant a través del complemento openWakeWord y del servidor Wyoming, así como en scripts Python que usen la librería openWakeWord.
 
-El problema que resuelve es de tipo practico y legal: el modelo `alexa` que viene por defecto con openWakeWord esta licenciado bajo CC BY-NC-SA 4.0, lo que impide su uso comercial. Este modelo ofrece una alternativa con licencia Apache 2.0 pensada para integraciones en Home Assistant mediante el componente Wyoming y para proyectos que necesiten desplegar deteccion de wake word en produccion sin restricciones no comerciales.
+El modelo no es un transformer generativo, sino un clasificador de audio binario que opera sobre tramas de 1.280 muestras de audio mono a 16 kHz. Se distribuye en formato TFLite y ONNX y se apoya en los modelos de características de openWakeWord v0.5.1 (`melspectrogram.onnx` y `embedding_model.onnx`), que deben descargarse por separado. El repositorio ocupa 0,0 GB y acumula 49 descargas en el momento de la consulta.
 
-El modelo tiene un tamano de repositorio practicamente nulo (0.0 GB segun Hugging Face), lo que es coherente con un clasificador ligero de keyword spotting. No se dispone de datos sobre numero de parametros ni longitud de contexto en el sentido de los modelos de lenguaje, ya que opera sobre ventanas de audio fijas. La version publicada es `v1`, con etiqueta de release `v1.0.0`, y fue creada el 23 de noviembre de 2026.
+Su relevancia actual radica en la licencia: permite desplegar un detector de "Alexa" en productos o servicios comerciales sin las restricciones no comerciales del modelo original de openWakeWord, y además incluye una evaluación reproducible frente a microWakeWord v2, otra alternativa Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador de audio sobre caracteristicas de openWakeWord (mel-espectrograma + modelo de embeddings de Google); arquitectura interna no detallada |
+| Arquitectura | Clasificador de audio sobre embeddings de voz (pipeline openWakeWord: melspectrograma + embedding + cabeza clasificadora) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de inferencia de 1.280 muestras a 16 kHz (80 ms por trama) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos TFLite y ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | no aplica; procesa tramas de 1.280 muestras (16 kHz, 16 bits, mono) |
+| Tipos de cuantizacion | no disponible (se distribuyen TFLite y ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (`.tflite`) y ONNX (`.onnx`) |
+| Formato de pesos | TFLite (`alexa_v1.tflite`) y ONNX (`alexa_v1.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en el pipeline de caracteristicas de openWakeWord v0.5.1: un modelo de mel-espectrograma (`melspectrogram.onnx`) y un modelo de embeddings (`embedding_model.onnx`) que contiene el embedding de voz de Google (Apache 2.0). Sobre esas caracteristicas se entrena un clasificador binario que produce la puntuacion de activacion. La arquitectura interna del clasificador no se detalla en la model card, aunque por el tamano del repositorio y el formato de despliegue se trata de una red de pequenas dimensiones optimizada para inferencia en CPU.
+El modelo sigue la arquitectura en cascada de openWakeWord: un extractor de melspectrogramas (`melspectrogram.onnx`, basado en fórmulas fijas), un modelo de embeddings de voz (`embedding_model.onnx`, cuyas 20 capas equivalen al speech embedding de Google, Apache 2.0, entrenado sobre unos 200 millones de clips de YouTube de dos segundos, arXiv:2002.01322) y una cabeza clasificadora específica para la palabra "Alexa". El autor documenta en `provenance.json` la fuente, revisión y checksum de cada componente de entrada.
 
-El entrenamiento uso 20.000 clips sinteticos de "Alexa" y 10.000 clips de palabras similares generados con la voz Piper `en_US-libritts-high` (MIT, entrenada sobre LibriTTS CC BY 4.0). Como negativos se emplearon LibriSpeech `train-clean-100` (CC BY 4.0) y clips de ruido de FSD50K (CC0 1.0 y CC BY 3.0). El autor reporta resultados para 4 semillas de entrenamiento y selecciono la semilla 0 unicamente con datos de desarrollo. El repositorio incluye `provenance.json` con origen, revision y checksum de cada entrada, y `ATTRIBUTION_FSD50K.tsv` con la atribucion por clip.
+El entrenamiento se realizó con datos sintéticos y negativos reales. Como positivos se usaron 20.000 clips sintéticos de "Alexa" y 10.000 clips de palabras similares generados con la voz Piper `en_US-libritts-high` (MIT, entrenada sobre LibriTTS CC BY 4.0). Como negativos se emplearon LibriSpeech `train-clean-100` (CC BY 4.0) y clips de ruido de FSD50K (CC0 1.0 y CC BY 3.0). El umbral calibrado de detección es 0,487, próximo al valor por defecto de 0,5. No se documenta el uso de RLHF ni de DPO, algo esperable en un clasificador de este tipo.
 
 ## Capacidades
 
-- Deteccion binaria de la palabra de activacion "Alexa" en audio en ingles a 16 kHz.
-- Salida de una puntuacion de confianza por trama de 1.280 muestras (80 ms), con umbral calibrado en 0,487.
-- Integracion directa con openWakeWord 0.6.0 mediante el framework de inferencia ONNX.
-- Integracion con Home Assistant a traves del add-on openWakeWord y del componente Wyoming (`wyoming-openwakeword` 2.1.0).
-- Distribucion en TFLite y ONNX para despliegue en CPU y en dispositivos embebidos.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio generativo ni capacidades multilingues mas alla del ingles.
+- Detección de la palabra de activación "Alexa" en audio en inglés a 16 kHz.
+- Clasificación binaria por trama con puntuación de confianza continua (umbral recomendado 0,487).
+- Integración nativa con Home Assistant mediante el complemento openWakeWord (copia del archivo en `/share/openwakeword`).
+- Integración con el servidor Wyoming (`wyoming-openwakeword` 2.1.0 y 2.1.1; en la versión 1.x aparece listado como `alexa_v1`).
+- Uso programático en Python con la librería `openwakeword` 0.6.0 y el framework de inferencia ONNX.
+- Ejecución en CPU, sin necesidad de GPU.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la clasificación de audio.
 
 ## Casos de uso
 
-- Asistente de voz domestico con Home Assistant: se copia `alexa_v1.tflite` en `/share/openwakeword`, se reinicia el add-on y se selecciona "alexa" en el pipeline de Assist; el add-on elimina el sufijo de version y usa este archivo en lugar de su modelo `alexa` con licencia no comercial.
-- Despliegue comercial de wake word: al estar bajo Apache 2.0, permite integrar la deteccion de "Alexa" en productos o servicios comerciales sin las restricciones de CC BY-NC-SA 4.0 del modelo original de openWakeWord.
-- Deteccion en dispositivos embebidos: el formato TFLite y la ventana de 80 ms por trama permiten ejecucion en CPU de bajo consumo, sin GPU.
-- Sustitucion directa en pipelines openWakeWord existentes: basta con apuntar `wakeword_models` al archivo ONNX descargado de Hugging Face y mantener los modelos de caracteristicas de la release v0.5.1.
-- Evaluacion y prototipado de sistemas de activacion por voz: util para comparar umbrales y tasas de falsos positivos frente a microWakeWord v2 `alexa`.
-- Integracion en aplicaciones Python de captura de audio en tiempo real: el ejemplo de la model card muestra el flujo `Model(...)` + `model.predict(frame)` con deteccion por umbral, adecuado para scripts de domotica o demos.
+- Asistentes de voz domésticos con Home Assistant: el modelo se copia en `/share/openwakeword` y se selecciona como wake word "alexa" en el pipeline de Assist, sustituyendo al modelo no comercial por uno con licencia Apache 2.0.
+- Productos comerciales con activación por voz: al ser Apache 2.0, puede embeberse en dispositivos o servicios de pago sin las restricciones CC BY-NC-SA del modelo original de openWakeWord.
+- Servidor Wyoming autoalojado: se despliega con `wyoming-openwakeword` y se selecciona la entrada `alexa_v1` en versiones 1.x, sirviendo a clientes que envían audio al servidor.
+- Prototipado en Python: scripts que capturan audio del micrófono y llaman a `model.predict(frame)` sobre tramas de 1.280 muestras para disparar acciones cuando la puntuación supera 0,487.
+- Evaluación comparativa de detectores: sirve como referencia Apache 2.0 frente a microWakeWord v2 en pruebas de falsos rechazos y falsos positivos por hora.
+- Investigación en keyword spotting: el repositorio incluye `eval/RESULTS.md` con todas las puntuaciones y los clips fallados, útil para reproducir y auditar el comportamiento del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de evaluacion descrito en la model card, con umbrales fijados en audio de desarrollo para un maximo de 0,5 falsos positivos por hora:
+Resultados sobre los datos de evaluación indicados por el autor (umbral fijado en audio de desarrollo para un máximo de 0,5 falsos positivos por hora):
 
 | Modelo | Semillas de entrenamiento | Falsos rechazos | Falsos positivos por hora |
 |---|---|---|---|
@@ -55,44 +56,44 @@ Resultados sobre el conjunto de evaluacion descrito en la model card, con umbral
 | Media de las semillas entrenadas | 4 | 1,69 % | 0,377 |
 | microWakeWord v2 `alexa` (Apache 2.0) | modelo publicado | 1,22 % | 0,571 |
 
-El rango de las 4 semillas va de 0,91 % a 2,2 % de falsos rechazos, por lo que el autor indica explicitamente que estos resultados no demuestran superioridad frente a microWakeWord. A 0,1 falsos positivos por hora, microWakeWord falla menos clips: 3,8 % frente a 4,79 %. Los positivos de evaluacion son los 329 clips `alexa` del benchmark de Picovoice; los negativos, 82,25 h de audio sin la palabra clave (AMI, 79,65 h; DiPCo, 2,6 h).
+El autor advierte que las 4 semillas abarcan de 0,91 % a 2,2 % de falsos rechazos, por lo que estos resultados no demuestran superioridad frente a microWakeWord. La puerta de publicación permitía que la media de semillas quedase hasta 2,0 puntos por detrás de microWakeWord; quedó 0,47 puntos por detrás (intervalo del 95 %: -1,08 a 1,99). La semilla 0 se eligió solo con datos de desarrollo. A 0,1 falsos positivos por hora, microWakeWord falla menos clips: 3,8 % frente a 4,79 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo esta disenado para inferencia en CPU.
-- GPU recomendadas: no disponibles ni necesarias; el autor solo reporta pruebas en CPU.
-- Cabe en cualquier CPU de consumo; no requiere GPU dedicada.
-- Opciones de despliegue: openWakeWord 0.6.0 con framework ONNX, `wyoming-openwakeword` 2.1.0 y el add-on openWakeWord de Home Assistant; tambien formato TFLite para runtime compatible.
-- Latencia y throughput: no disponibles; la ventana de inferencia es de 1.280 muestras (80 ms) a 16 kHz.
-- Dependencias: `melspectrogram.onnx` y `embedding_model.onnx` de la release v0.5.1 de openWakeWord (checksums en `provenance.json`).
+- VRAM: no requiere GPU; el modelo está diseñado para ejecutarse en CPU.
+- GPU recomendadas: no aplica; el autor solo documenta pruebas en CPU.
+- Cabe en cualquier equipo capaz de ejecutar Home Assistant o Python, incluidos dispositivos de bajo consumo.
+- Despliegue: complemento openWakeWord de Home Assistant, servidor `wyoming-openwakeword` 2.1.0/2.1.1 y librería Python `openwakeword` 0.6.0 con framework ONNX.
+- Los dispositivos ESPHome como Voice PE no pueden cargar el modelo; la inferencia ocurre en el servidor de Home Assistant.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Licencia | Idiomas | Formato | Falsos rechazos | Falsos positivos/hora |
+| Modelo | Licencia | Formato | Falsos rechazos | Falsos positivos/hora | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (v1, semilla 0) | Apache 2.0 | en | TFLite, ONNX | 0,91 % | 0,523 |
-| microWakeWord v2 `alexa` | Apache 2.0 | en | no disponible | 1,22 % | 0,571 |
-| `alexa` de openWakeWord | CC BY-NC-SA 4.0 | en | no disponible | no disponible | no disponible |
+| `alexa_v1` (este modelo) | Apache 2.0 | TFLite, ONNX | 0,91 % (semilla 0) / 1,69 % (media) | 0,523 / 0,377 | Hugging Face |
+| microWakeWord v2 `alexa` | Apache 2.0 | no disponible | 1,22 % | 0,571 | publicado por microWakeWord |
+| `alexa` de openWakeWord | CC BY-NC-SA 4.0 | TFLite, ONNX | no disponible | no disponible | incluido en openWakeWord |
 
-La diferencia clave frente al modelo `alexa` de openWakeWord es la licencia: Apache 2.0 permite uso comercial, mientras que CC BY-NC-SA 4.0 lo restringe a uso no comercial. Frente a microWakeWord v2, el rendimiento es comparable dentro del intervalo reportado, sin superioridad demostrada.
+El modelo original de openWakeWord no permite uso comercial, lo que constituye la diferencia principal frente a este y frente a microWakeWord v2. No se dispone de datos de benchmarks del modelo original de openWakeWord en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo detecta "Alexa" en ingles; no soporta otros idiomas ni otras palabras de activacion.
-- Todos los positivos de entrenamiento son voz sintetica de un unico modelo de voz (Piper `en_US-libritts-high`), lo que puede limitar la generalizacion a hablantes reales diversos.
-- Los positivos de evaluacion provienen de un unico benchmark y el consentimiento de sus hablantes no esta documentado.
+- Solo detecta "Alexa" en inglés; no soporta otros idiomas ni otras palabras de activación.
+- Todos los clips positivos de entrenamiento son voz sintética de un único modelo de voz, lo que puede limitar la generalización a hablantes reales.
+- No se documenta el consentimiento de los hablantes de los datos de prueba.
 - A 0,1 falsos positivos por hora, microWakeWord falla menos clips (3,8 % frente a 4,79 %).
-- Probado solo en CPU con `wyoming-openwakeword` 2.1.0 y `openwakeword` 0.6.0; en versiones 1.x de `wyoming-openwakeword` el archivo aparece como `alexa_v1` y debe seleccionarse esa entrada.
-- El embedding de voz de Google incluido en las caracteristicas no tiene datos de entrenamiento publicos.
-- "Alexa" es marca registrada de Amazon.com, Inc.; el autor declara no estar afiliado ni respaldado por Amazon.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad.
-- `openwakeword.utils.download_models()` descarga tambien los modelos CC BY-NC-SA, por lo que en entornos comerciales conviene descargar manualmente solo los archivos necesarios.
+- Solo se ha probado en CPU, con `wyoming-openwakeword` 2.1.0 y `openwakeword` 0.6.0.
+- En Home Assistant, el complemento elimina el sufijo `_v1`, por lo que el archivo sustituye al modelo `alexa` propio y la lista puede mostrar "alexa" dos veces, ambas apuntando a este archivo.
+- Los dispositivos ESPHome como Voice PE no pueden cargar el modelo.
+- "Alexa" y las marcas relacionadas son propiedad de Amazon; el modelo no está afiliado ni respaldado por Amazon.
+- Licencia Apache 2.0: permite uso comercial, pero requiere conservar `LICENSE`, `NOTICE`, `ATTRIBUTION_FSD50K.tsv` y `SHA256SUMS`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/13fragments/wakeword-alexa-en
-- Resultados de evaluacion: [eval/RESULTS.md](https://huggingface.co/13fragments/wakeword-alexa-en/blob/main/eval/RESULTS.md)
-- Release de openWakeWord v0.5.1 (modelos de caracteristicas): https://github.com/dscripka/openWakeWord/releases/tag/v0.5.1
-- Repositorio openWakeWord: https://github.com/dscripka/openWakeWord
-- Benchmark de wake word de Picovoice (positivos de evaluacion): https://github.com/Picovoice/wake-word-benchmark
-- FSD50K (negativos de ruido): https://zenodo.org/record/4060432
+- Modelo en Hugging Face: https://huggingface.co/13fragments/wakeword-alexa-en
+- Archivo TFLite: https://huggingface.co/13fragments/wakeword-alexa-en/resolve/v1.0.2/alexa_v1.tflite
+- Release de openWakeWord v0.5.1: https://github.com/dscripka/openWakeWord/releases/tag/v0.5.1
+- Paper del speech embedding de Google: arXiv:2002.01322
+- Modelo de speech embedding de Google: https://www.kaggle.com/models/google/speech-embedding
+- Resultados de evaluación: `eval/RESULTS.md` en el repositorio del modelo

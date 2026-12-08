@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "herooooooooo/smolvla-geco-libero-goal",
+  "slug": "herooooooooo-smolvla-geco-libero-goal",
+  "author": "herooooooooo",
+  "url": "https://huggingface.co/herooooooooo/smolvla-geco-libero-goal",
+  "created_at": "2026-12-07T21:06:58.000Z",
+  "updated_at": "2026-12-07T21:07:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "vision-language-action",
+    "smolvla",
+    "flow-matching",
+    "out-of-distribution-detection",
+    "libero",
+    "reproduction",
+    "dataset:HuggingFaceVLA/libero",
+    "arxiv:2603.17834",
+    "base_model:lerobot/smolvla_base",
+    "base_model:finetune:lerobot/smolvla_base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 450046176,
+  "parameters_human": "450.0M",
+  "storage_bytes": 1197804664,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "lerobot/smolvla_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "SmolVLA: A vision-language-action model for affordable and efficient ...",
+      "url": "http://go/v1/ARyPdwej_Svuaxcf9AFgFWXypq_7qbeOY0hkDqOAgVd519Y1Fkcgl-3_7YcsyHjo9pq4LUgSg0BN5x2_3x27ZNU09R85muF6w87ft0KlkUhFgeBVdkd-8ERmAGMA4gSJmJOChaNkSM2BkI25GS9mzSnsbojQk2eYG28xoOSEwF9ooA3RMJjBjZySeyBEm5uPK1QHsBQH",
+      "snippet": "LIBERO tasks correspond to different settings (e.g., spatial, object, goal, long-horizon); Meta-World tasks reflect different difficulty levels."
+    },
+    {
+      "title": "SmolVLA: A Vision-Language-Action Model for Affordable and Efficient ...",
+      "url": "http://go/v1/ARyPdwej_Svuaxcf9AFgFWXypq_7qbeOY0hkDqOAgkLnVYX1sX7CheTJDDPGE1_lzeYnq8fNmkpKnHaZ-uAqk7iRZeUXx0X_tzIFgQPq7-tYdavSfIym7DC64fxcoA2uZVBJFKZzlBaQlHleduf62u0hmQ3mlLRvGO0_jgtJUTxD9YWg2kIg0K-HQqXx4yrcxicA",
+      "snippet": "Benchmark | Policy (# Params) | VLA Pt. | Success Rate (%) — Simulation LIBERO | Spatial | Object | Goal | Long | Avg."
+    }
+  ]
+}

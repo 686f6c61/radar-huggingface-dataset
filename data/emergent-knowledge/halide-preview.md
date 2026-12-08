@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Halide Preview es un modelo experimental de generación de imágenes a partir de texto (text-to-image) desarrollado por Emergent-Knowledge, entrenado desde cero en inglés y a una resolución de 768×768 píxeles. Se trata de la primera vista previa de investigación publicada de la familia Halide, concebida para validar una hipótesis arquitectónica concreta: que un planificador global recurrente de tipo Perceiver (el "thinker") combinado con un renderizador puramente convolucional ConvNeXt V2 puede generar imágenes coherentes de alta resolución con una fracción del cómputo de los transformers de difusión convencionales.
+Halide Preview es un modelo experimental de texto a imagen desarrollado por Emergent-Knowledge, presentado como el primer checkpoint publico de investigacion de la familia Halide. Se trata de un modelo de flow-matching entrenado desde cero a resolucion 768×768 con solo 194 millones de parametros, cuyo objetivo es explorar si la separacion entre planificacion semantica global y sintesis espacial local puede producir escenas coherentes y detalladas con una fraccion del coste parametrico de los grandes diffusion transformers.
 
-El modelo totaliza 194.328.196 parámetros (192.230.532 del generador más 2.097.664 del adaptador de texto) y emplea flow-matching rectificado sobre el espacio latente del VAE `stabilityai/sd-vae-ft-mse`. El checkpoint liberado corresponde a los pesos EMA (decay 0,9995) tras 291.000 pasos de entrenamiento, equivalentes a aproximadamente 4,66 millones de muestras imagen-caption vistas.
+La arquitectura divide el trabajo en dos componentes: un "thinker" de tipo Perceiver que actua como planificador global sobre una rejilla espacial de 24×24, y un "renderer" basado en ConvNeXt V2 que realiza el denoising local en el espacio latente. El modelo usa el VAE congelado sd-vae-ft-mse y se condiciona con texto en ingles a traves de DistillT5 con proyeccion aprendida a 512 dimensiones.
 
-Su relevancia actual es doble: por un lado, explora una separación explícita entre planificación semántica global y renderizado espacial local, una idea poco común en el panorama dominado por DiT y U-Net con atención; por otro, se publica bajo licencia Apache-2.0 con pesos en PyTorch puro, sin extensiones CUDA personalizadas, lo que lo convierte en una base reproducible para investigación. El propio autor lo describe como un checkpoint temprano y transparente, no como un competidor de los modelos de miles de millones de parámetros.
+Es relevante ahora porque ofrece un checkpoint autocontenido, inspeccionable y con licencia Apache 2.0, entrenado hasta el paso 291.000 (unos 4,66 millones de pares imagen-caption). No pretende competir con modelos frontier de miles de millones de parametros, sino servir como banco de pruebas abierto para arquitecturas alternativas a los diffusion transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow-matching text-to-image con planificador Perceiver recurrente ("thinker") + renderizador ConvNeXt V2 SpatialMod U-Net ("renderer") |
+| Arquitectura | Flow-matching con thinker Perceiver (planificador global) y renderer ConvNeXt V2 SpatialMod U-Net |
 | Parametros totales | 194.328.196 (192.230.532 generador + 2.097.664 adaptador de texto) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (condicionamiento de texto vía DistillT5, sin longitud de contexto especificada) |
-| Tipos de cuantizacion | No disponible (pesos liberados en PyTorch; no se documentan variantes GGUF, FP8 ni INT8) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`halide_modeling.py`), pesos EMA; repositorio de 0,8 GB |
+| Longitud de contexto | No disponible (condicionamiento de texto, no contexto conversacional) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Pesos PyTorch (EMA con decay 0.9995); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo separa dos etapas. El **thinker** es un transformer de estilo Perceiver que opera sobre una rejilla de planificación espacial de 24×24 más 16 tokens globales (`p_dim = 256`, `dim = 640`). Consta de 4 bloques Perceiver: 3 de preludio, un núcleo recurrente de 3 bloques ejecutado 4 veces (12 pasos efectivos) y 2 bloques de coda. Incorpora RoPE 2D, QK-RMSNorm y una rama ConvRead multirresolución. El **renderer** es un U-Net ConvNeXt V2 puramente convolucional con GRN, anchos `[288, 832, 1664]`, profundidades `[4, 6, 2]`, factor de expansión 3, steering de bajo rango `[128, 256, 256]`, un upsampler guiado `PlanUp` y una inyección de coordenadas `CoordIn`.
+El modelo separa la composicion de alto nivel del denoising a nivel de pixel. El thinker es un transformer estilo Perceiver que opera sobre una rejilla de plan espacial de 24×24 y 16 tokens globales (p_dim = 256, dim = 640), con 4 bloques Perceiver: 3 de prelude, un nucleo recurrente de 3 bloques repetido 4 veces y 2 bloques de coda. Incorpora RoPE 2D, QK-RMSNorm y una rama ConvRead multirresolucion. El renderer es un U-Net puro de ConvNeXt V2 con GRN (widths = [288, 832, 1664], depths = [4, 6, 2], expansion 3, steering de bajo rango [128, 256, 256]), un upsampler guiado PlanUp y una inyeccion de coordenadas CoordIn.
 
-La generación se realiza en el espacio latente del VAE congelado `sd-vae-ft-mse` (rejilla latente de 96×96×4, escala 0,18215), lo que produce salidas de 768×768. El condicionamiento textual usa el encoder congelado `LifuWang/DistillT5` (tokenizador de `google-t5/t5-base`), proyectado a un contexto de 512 dimensiones mediante un adaptador lineal aprendido `ctx_proj`. El entrenamiento emplea flow-matching rectificado (de `t = 0` ruido a `t = 1` dato, predicción de velocidad) durante 291.000 pasos, con una pérdida EMA de flow de 0,679. No se documenta el uso de RLHF ni DPO.
+La sintesis a 768×768 se realiza en el espacio latente del VAE congelado stabilityai/sd-vae-ft-mse (rejilla latente 96×96×4, escala 0.18215). El condicionamiento de texto usa DistillT5 congelado con tokenizador t5-base, proyectado a contexto de 512 dimensiones mediante un adaptador ctx_proj aprendido. El entrenamiento emplea rectified flow-matching (t = 0 ruido a t = 1 datos, prediccion de velocidad) y se detuvo en el paso 291.000, con 4.656.000 muestras vistas y una perdida EMA de 0.679. Todo el modelado esta en PyTorch plano (halide_modeling.py) sin extensiones CUDA personalizadas.
 
 ## Capacidades
 
-- Generación de imágenes fotorrealistas a partir de descripciones textuales en inglés, a resolución nativa de 768×768.
-- Escenas naturales complejas: paisajes, iluminación atmosférica, reflejos en agua, niebla y cielos detallados.
-- Composición guiada por planificación espacial global gracias a la rejilla de 24×24 del thinker.
-- Muestreo con flow-matching: 50 pasos Euler y CFG 4,0 en los ejemplos publicados, con resolution shift de 2,5.
-- Inferencia en PyTorch puro, sin kernels CUDA personalizados.
-- No se documenta soporte de tool calling, agentes, visión de entrada, audio ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al inglés.
+- Generacion de imagenes a partir de descripciones textuales en ingles a resolucion 768×768.
+- Composicion de escenas con planificacion semantica global gracias al thinker Perceiver.
+- Sintesis detallada de paisajes, texturas y estructuras mediante el renderer ConvNeXt V2.
+- Generacion con classifier-free guidance (CFG 4.0 en los ejemplos publicados) y 50 pasos Euler.
+- Control de resolucion mediante resolution shift (2.5 en los ejemplos).
+- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo thinking.
+- Soporte multilingue limitado al ingles.
 
 ## Casos de uso
 
-- Investigación en arquitecturas text-to-image: el modelo sirve como banco de pruebas reproducible para estudiar la separación thinker/renderer frente a DiT y U-Net con atención, al estar liberado en PyTorch puro y Apache-2.0.
-- Generación de arte conceptual de paisajes: los prompts de la galería (Alpes, auroras islandesas, Provenza) muestran un rendimiento razonable en escenas naturales con iluminación atmosférica, útil para moodboards y previsualización rápida.
-- Prototipado de pipelines de difusión personalizados: al usar flow-matching rectificado y un VAE estándar (`sd-vae-ft-mse`), se puede integrar en frameworks existentes para experimentar con schedulers, CFG y shifts de resolución.
-- Docencia y divulgación: su tamaño de 194M parámetros y su código autocontenido lo hacen adecuado para explicar flow-matching, planificación latente y renderizado convolucional en cursos de visión por computador.
-- Generación de fondos e ilustraciones para entornos controlados: con 0,8 GB de pesos, se puede desplegar en hardware modesto para pruebas internas de producto sin depender de APIs externas.
-- Base para fine-tuning de dominios concretos: el adaptador de texto entrenable (`ctx_proj`, 2,1M parámetros) permite adaptar el condicionamiento a vocabularios o estilos específicos con coste reducido.
+- Generacion de arte conceptual de paisajes: el modelo esta claramente orientado a escenas naturales y arquitectonicas, como demuestran las muestras de los Alpes, Islandia o Provenza, utiles para moodboards y prototipado visual.
+- Investigacion en arquitecturas de difusion: al ser un checkpoint inspeccionable con separacion thinker/renderer, sirve para estudiar si la planificacion global desacoplada mejora la coherencia frente a diffusion transformers.
+- Pruebas de concepto en pipelines de imagen: su tamano reducido (repo de 0.8 GB) permite integrarlo en entornos de experimentacion con recursos limitados.
+- Generacion de fondos e ilustraciones para prototipos de producto, dado el soporte de prompts descriptivos detallados en ingles.
+- Educacion y divulgacion: el codigo en PyTorch plano sin extensiones CUDA facilita explicar el funcionamiento interno de un modelo de flow-matching.
+- Benchmarking de investigacion: como linea base ligera para comparar tecnicas de flow-matching, Perceiver y ConvNeXt en tareas de texto a imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta la pérdida EMA de flow (0,679) tras 291.000 pasos y una galería cualitativa de 10 prompts. No se proporcionan FID, CLIP score, MMLU ni métricas comparables.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 194M parámetros en FP32 los pesos ocupan aproximadamente 0,78 GB, y en FP16/bf16 alrededor de 0,39 GB, a lo que hay que sumar el VAE, el encoder DistillT5 y las activaciones del renderer a 768×768.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU consumer con 8 GB o más debería ser suficiente; una RTX 4090 o A100 aportarían mayor throughput.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas con al menos 8 GB de VRAM, aunque el dato no está confirmado por el autor.
-- Opciones de despliegue: inferencia en PyTorch puro mediante `halide_modeling.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM y este es un modelo de imagen).
-- Latencia y throughput: no disponibles. Los ejemplos usan 50 pasos Euler con CFG 4,0, lo que implica del orden de 50 evaluaciones del renderer por imagen.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 194M parametros en precision completa el modelo es muy ligero (del orden de menos de 1 GB solo en pesos), mas el VAE y el codificador de texto congelados.
+- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU consumer moderna deberia poder ejecutarlo.
+- Cabe en GPU consumer: previsiblemente si, dado el reducido numero de parametros, aunque no se confirma oficialmente.
+- Opciones de despliegue: el autor solo indica PyTorch (halide_modeling.py); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Resolucion | Contexto de texto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Halide Preview | 194M | 768×768 | DistillT5 (adaptador 512-dim) | Apache-2.0 | Hugging Face, PyTorch |
-| Stable Diffusion 1.5 | ~860M (U-Net) | 512×512 | CLIP text encoder | CreativeML OpenRAIL-M | Amplia, con ecosistema maduro |
-| SDXL-Turbo | ~2.600M (U-Net) | 1024×1024 | Doble text encoder | OpenRAIL++-M | Hugging Face, difusión |
-| PixArt-α | ~600M | 1024×1024 | T5 | OpenRAIL | Hugging Face |
+| Halide Preview | 194M | 768×768 | Ingles (DistillT5) | Apache 2.0 | Hugging Face |
+| Modelos frontier de texto a imagen | Miles de millones | Variable | Multilingue | Variable | No disponible en la informacion |
 
-La comparación es orientativa: no se han publicado métricas cuantitativas de Halide Preview que permitan situarlo frente a estos modelos en FID o CLIP score. Su interés diferencial es arquitectónico (thinker/renderer) y su licencia permisiva, no el rendimiento absoluto.
+No se dispone de datos de rendimiento comparativo con alternativas concretas en la informacion proporcionada; el propio autor indica que el modelo no busca competir con modelos frontier de miles de millones de parametros.
 
 ## Limitaciones y advertencias
 
-- Modelo en fase de vista previa: entrenado solo hasta 291.000 pasos y descrito por el autor como incapaz de rivalizar con modelos de miles de millones de parámetros.
-- Solo inglés: no se documenta soporte multilingüe.
-- Riesgo de alucinación visual y de composición incorrecta en escenas con múltiples objetos o relaciones espaciales complejas; no hay evaluación cuantitativa publicada.
-- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento (4,66M muestras imagen-caption), por lo que no se pueden evaluar sesgos demográficos, culturales o de estilo.
-- Sin datos de benchmarks: no es posible verificar calidad objetiva frente a alternativas.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo se distribuye "tal cual".
-- Dependencia de componentes con licencias propias: `sd-vae-ft-mse`, `DistillT5` y `t5-base` deben revisarse por separado antes de un despliegue comercial.
-- No apto para producción crítica sin evaluación previa: ausencia de filtros de seguridad documentados y de métricas de robustez.
+- Checkpoint experimental y temprano: entrenado solo hasta el paso 291.000, con calidad inferior a modelos frontier segun el propio autor.
+- Solo soporta ingles; los prompts en otros idiomas no estan contemplados.
+- Riesgo de alucinacion visual y de composiciones incoherentes en prompts complejos o fuera del dominio de paisajes.
+- Posibles sesgos derivados de los datos de entrenamiento, no documentados por el autor.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de pesos congelados de terceros (sd-vae-ft-mse, DistillT5, t5-base) cuyas condiciones deben verificarse por separado.
+- No se documentan cuantizaciones ni optimizaciones de despliegue para produccion.
+- Requiere implementacion propia en PyTorch; no hay integracion con frameworks de inferencia estandar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Emergent-Knowledge/halide-preview
+- Hugging Face: https://huggingface.co/Emergent-Knowledge/halide-preview
 - Paper FCDM citado: arXiv:2603.09408
 - VAE: https://huggingface.co/stabilityai/sd-vae-ft-mse
-- Encoder de texto: https://huggingface.co/LifuWang/DistillT5
+- Codificador de texto: https://huggingface.co/LifuWang/DistillT5
 - Tokenizador: https://huggingface.co/google-t5/t5-base

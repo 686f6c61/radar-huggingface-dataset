@@ -2,91 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-int4-AutoRound es una cuantizacion de 4 bits del modelo Qwen4-35B-A3B desarrollado por el equipo Qwen (Alibaba). Se trata de un modelo de mezcla de expertos (MoE) con capacidad multimodal image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto. La cuantizacion la ha realizado el usuario Pilcothink sobre una unica GPU Intel Arc Pro B70 de 32 GB usando el framework Intel AutoRound, con esquema W4A16 (pesos en 4 bits, activaciones en 16 bits) simetrico y tamano de grupo 128.
+Qwen4-35B-A3B-int4-AutoRound es una cuantizacion de 4 bits del modelo Qwen4-35B-A3B, desarrollado por el equipo Qwen y cuantizado por Pilcothink mediante Intel AutoRound sobre una unica GPU Intel Arc Pro B70. El checkpoint resultante emplea el esquema W4A16 (pesos de 4 bits, activaciones de 16 bits), simetrico y con tamano de grupo 128, empaquetado en formato AutoRound GPTQ. El objetivo es reducir el espacio en disco y los requisitos de memoria para permitir el despliegue del modelo base en hardware de gama profesional y consumer.
 
-El checkpoint pesa 62,8 GB en el repositorio y contiene 26.942.564.755 parametros reales en safetensors, cifra que diverge del nombre comercial "35B" del modelo base (probablemente por como se contabilizan los parametros del enrutador y los expertos compartidos en la arquitectura MoE). El modelo esta pensado para servir con vLLM sobre hardware Intel XPU o NVIDIA CUDA, con soporte de KV cache en FP8, prefix caching y chunked prefill.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales de imagen-texto a texto, orientado a tareas de razonamiento, generacion de codigo y comprension de imagenes. La cuantizacion conserva practicamente intacta la precision del checkpoint original en las pruebas publicadas: la tasa de recuperacion supera el 99,5% en GSM8K, BoolQ y HellaSwag, y la puntuacion de tool calling incluso mejora ligeramente (92/100 frente a 91/100 del original).
 
-La relevancia de esta ficha es doble: por un lado documenta una via practica de cuantizacion de un MoE grande en una GPU de consumo profesional Intel; por otro, permite evaluar el coste de la cuantizacion int4 frente al modelo original. No obstante, la model card no incluye resultados de evaluacion (las tablas de benchmarks estan vacias y marcadas como "pending"), por lo que el impacto real de la cuantizacion en calidad y velocidad no puede verificarse con los datos disponibles.
+La relevancia de esta ficha reside en que demuestra que un modelo MoE multimodal de gran tamano puede servirse en 4 bits con perdida de precision marginal, con un peso de 21,85 GB (excluyendo la tabla de embeddings n-gram) y con throughput medible en GPUs Intel Arc, DGX Spark y configuraciones duales de RTX 3090 Ti. Es una opcion practica para equipos que quieran desplegar Qwen4 en infraestructura no convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer multimodal, tipo qwen4_moe |
-| Parametros totales | 26.942.564.755 (segun safetensors) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens en el ejemplo de servicio (configurable) |
-| Tipos de cuantizacion | W4A16, simetrica, group size 128, empaquetado AutoRound GPTQ |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), pipeline image-text-to-text |
+| Parametros totales | 26.942.564.755 (dato real de safetensors); el nombre comercial indica 35B-A3B |
+| Parametros activos | no disponible (el identificador A3B sugiere ~3B activos, sin confirmacion numerica en la informacion) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de servicio vLLM; limite nativo del modelo base no disponible |
+| Tipos de cuantizacion | W4A16, simetrico, group size 128, empaquetado AutoRound GPTQ; KV cache FP8 en runtime |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (INT4 empaquetado AutoRound) |
+| Formato de pesos | safetensors (AutoRound GPTQ packing), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidades multimodales de entrada image-text-to-text. La model card de la cuantizacion no detalla la arquitectura interna (numero de expertos, dimension oculta, mecanismo de atencion) ni los datos de entrenamiento del modelo base; esa informacion corresponde a la model card original de Qwen/Qwen4-35B-A3B, que no forma parte de la informacion proporcionada en esta busqueda. La referencia al tag `qwen4_moe` y a la pipeline `image-text-to-text` confirma que se trata de un MoE con torre de vision.
+El checkpoint es una cuantizacion del modelo base Qwen/Qwen4-35B-A3B en la revision c06f0c1. La arquitectura subyacente es una mezcla de expertos (MoE) con capacidad multimodal image-text-to-text, etiquetada como qwen4_moe en el repositorio. El modelo incorpora una tabla de embeddings n-gram (engram) que se excluye del computo del tamano de pesos cuantizados: el peso neto sin esa tabla es de 21,85 GB (20,35 GiB), mientras que el repositorio completo ocupa 62,8 GB. Tambien soporta decodificacion especulativa mediante MTP (multi-token prediction) con `num_speculative_tokens` configurable, aunque su validacion en Arc B70 esta pendiente segun la model card.
 
-La innovacion tecnica documentada en esta ficha es la propia cuantizacion. Se ha aplicado Intel AutoRound, un metodo de cuantizacion post-entrenamiento basado en ajuste de redondeo (rounding) que minimiza el error de reconstruccion capa a capa. El resultado es un checkpoint W4A16 con group size 128 y empaquetado compatible con GPTQ, generado en una sola Intel Arc Pro B70 con PyTorch XPU. La model card menciona ademas dos mecanismos de serving relevantes: una tabla n-gram (engram) que puede mantenerse mapeada en disco y de la que el motor recoge solo las filas solicitadas, y soporte de decodificacion especulativa MTP (multi-token prediction) con 3 tokens especulativos, aunque este ultimo esta pendiente de validacion sobre B70. No se aportan datos sobre tokens de entrenamiento, composicion del dataset ni si el modelo base paso por RLHF o DPO.
+El proceso de cuantizacion se realizo con Intel AutoRound sobre una unica Intel Arc Pro B70 de 32 GB usando PyTorch XPU. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo fases de RLHF o DPO. La innovacion tecnica destacable de esta ficha es el propio pipeline de cuantizacion AutoRound W4A16 con group size 128, que permite mantener la precision con recuperaciones superiores al 99,5% en los benchmarks evaluados, ademas del soporte de carga lazy de safetensors para mantener la tabla n-gram mapeada a disco y enviar solo las filas solicitadas a la GPU.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen4-35B-A3B.
-- Procesamiento multimodal image-text-to-text: acepta imagenes junto con texto como entrada.
-- Razonamiento multi-paso mediante decodificacion especulativa MTP (soporte declarado, pendiente de validacion en B70).
-- Serving con vLLM: prefix caching, chunked prefill, KV cache en FP8 y carga lazy de safetensors.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades agenticas: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada (la ficha no lista idiomas).
+- Generacion de texto y razonamiento general, con resultados de 91,53% en MMLU-Redux 2.0 y 90,81% en HellaSwag tras la cuantizacion.
+- Razonamiento matematico: 96,89% en GSM8K, con una recuperacion del 99,69% respecto al checkpoint original.
+- Comprension de imagenes: el pipeline es image-text-to-text, por lo que acepta entradas multimodales de imagen y texto.
+- Tool calling y function calling: puntuacion de 92/100 en tool-eval-bench v3.1.1, con 192/208 puntos y 91 casos superados de 100.
+- Razonamiento multi-paso y uso en agentes, derivado de la capacidad de tool calling y del contexto de 32.768 tokens configurado.
+- Decodificacion especulativa MTP: soportada a nivel de configuracion (`--speculative-config`), pendiente de validacion en Arc B70.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia multimodal en hardware Intel: el modelo puede desplegarse con vLLM sobre una unica Intel Arc Pro B70 de 32 GB, lo que permite montar un endpoint image-text-to-text en estaciones de trabajo con GPUs Intel profesionales sin depender de NVIDIA.
-- Procesamiento de documentos con imagenes: al aceptar entradas image-text-to-text, puede usarse para extraer informacion de capturas, formularios escaneados o diagramas combinados con instrucciones textuales, aprovechando la ventana de 32.768 tokens para incluir varias imagenes y contexto en una misma peticion.
-- Prototipado de asistentes multimodales en local: con cuantizacion int4 y 62,8 GB de pesos, el checkpoint es viable en entornos con una sola GPU de 32 GB, lo que facilita pruebas de concepto de asistentes que describen o razonan sobre imagenes sin infraestructura en la nube.
-- Evaluacion comparativa de cuantizacion: util para investigadores que quieran medir la degradacion de un MoE multimodal al pasar de BF16 a W4A16 con AutoRound, replicando el conjunto de tareas MMLU, GSM8K, ARC-Challenge, BoolQ, HellaSwag, PIQA y WinoGrande propuesto en la model card.
-- Serving de alto contexto con KV cache FP8: el ejemplo de despliegue configura 32.768 tokens de contexto y 2 GB de KV cache en FP8, adecuado para conversaciones multi-turno largas o analisis de documentos extensos en produccion.
-- Despliegue en clústeres CUDA con tensor parallelism: la model card contempla una configuracion de 2 x NVIDIA GeForce RTX 3090 Ti en TP2, lo que permite reutilizar GPUs de consumo para servir el modelo cuantizado.
-- Investigacion sobre decodificacion especulativa: el soporte MTP con 3 tokens especulativos permite experimentar con aceleracion de generacion en modelos MoE cuantizados, una vez validado en el hardware objetivo.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con un contexto de hasta 32.768 tokens, suficiente para historiales largos y documentacion de soporte adjunta, con tool calling para consultar sistemas internos (pedidos, estado de cuenta).
+- Generacion de codigo en produccion: la puntuacion de 92/100 en tool-eval-bench indica que puede integrarse en pipelines que invoquen herramientas externas (linters, ejecutores de tests, APIs de repositorio) y razonar sobre los resultados en varios pasos.
+- Asistente multimodal de documentacion: al ser image-text-to-text, puede procesar capturas de pantalla, diagramas o documentos escaneados junto a instrucciones textuales para generar explicaciones o resumenes.
+- Despliegue en infraestructura Intel Arc: el checkpoint esta pensado para servirse en una unica Arc Pro B70 de 32 GB con vLLM y KV cache FP8, lo que permite montar un endpoint de inferencia en hardware Intel sin GPUs NVIDIA.
+- Servicio en DGX Spark: los datos de throughput (53-55 tokens/s en decode con W4A16 frente a 30-34 tokens/s del original) lo hacen viable para prototipos y entornos de desarrollo en esta plataforma.
+- Evaluacion de agentes con herramientas: el modelo es adecuado como sujeto de pruebas en benchmarks de tool calling (tool-eval-bench) y para construir agentes que encadenen llamadas a funciones con contexto largo.
+- Razonamiento matematico asistido: con 96,89% en GSM8K, puede emplearse en tutoria o resolucion de problemas aritmeticos de varios pasos en entornos educativos o de analisis.
 
 ## Benchmarks y rendimiento
 
-La model card incluye tablas de evaluacion para MMLU (con desglose por categorias Humanities, Other, Social Sciences y STEM), GSM8K (exact match flexible y estricto), ARC-Challenge, BoolQ, HellaSwag, PIQA y WinoGrande, comparando el modelo original con el cuantizado. Sin embargo, todas las celdas de resultados estan vacias y la propia ficha indica que "Evaluation results are pending". Tampoco hay datos de velocidad de inferencia: la tabla de prefill y generacion para Intel Arc Pro B70 (TP1) y 2 x RTX 3090 Ti (TP2) esta igualmente sin rellenar.
+Resultados de precision (EvalScope 1.15.0 contra endpoints vLLM, maximo de 8.192 tokens de salida, concurrencia 20):
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Metrica | Ejemplos | Qwen4-35B-A3B | W4A16-G128 | Recuperacion |
+|---|---|---:|---:|---:|---:|
+| MMLU-Redux 2.0 | Accuracy | 5.700 | no disponible | 91,53% (5.217) | no disponible |
+| GSM8K | Accuracy | 1.319 | 97,19% (1.282) | 96,89% (1.278) | 99,69% |
+| BoolQ | Accuracy | 3.270 | 91,31% (2.986) | 90,86% (2.971) | 99,50% |
+| HellaSwag | Accuracy | 10.042 | 91,22% (9.160) | 90,81% (9.119) | 99,55% |
+
+Tool calling (tool-eval-bench v3.1.1.dev12, vLLM 0.1.dev26393):
+
+| Metrica | Qwen4-35B-A3B | W4A16-G128 |
+|---|---:|---:|
+| Puntuacion | 91/100 | 92/100 |
+| Puntos obtenidos | 189/208 | 192/208 |
+| Superados / parciales / fallidos | 90 / 9 / 5 | 91 / 10 / 3 |
+
+Throughput (llama-benchy, prefill de 2.048 tokens, generacion de 256, media prefill/decode en tokens/s):
+
+| Profundidad de contexto | Arc Pro B70 W4A16 | 2x RTX 3090 Ti W4A16 | DGX Spark original | DGX Spark W4A16 |
+|---:|---:|---:|---:|---:|
+| 0 | 302,38 / 33,10 | 6.129,31 / 193,69 | 1.858,30 / 34,64 | 3.750,00 / 54,31 |
+| 1.024 | 459,89 / 35,95 | 4.869,55 / 197,31 | 1.706,04 / 30,61 | 4.044,94 / 54,41 |
+| 4.096 | 568,90 / 39,66 | 5.380,86 / 196,30 | 1.834,20 / 30,96 | 4.333,57 / 53,45 |
+| 8.192 | 595,30 / 40,44 | 5.000,84 / 203,03 | 1.899,87 / 32,67 | 4.247,79 / 54,74 |
+| 16.384 | 578,92 / 36,83 | 5.259,58 / 189,99 | 1.868,65 / 32,90 | 4.273,40 / 53,24 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en int4 ocupan aproximadamente 13,5 GB (26,94 mil millones de parametros a 4 bits), aunque el repositorio completo pesa 62,8 GB, probablemente por incluir pesos sin cuantizar o metadatos adicionales. En la practica, el ejemplo de servicio reserva 2 GB para KV cache en FP8 con 32.768 tokens de contexto, por lo que el consumo total ronda los 16-20 GB segun configuracion.
-- GPU validadas por el autor: 1 x Intel Arc Pro B70 (32 GB) para la cuantizacion y el serving XPU; 2 x NVIDIA GeForce RTX 3090 Ti en TP2 como configuracion CUDA prevista.
-- Cabe en GPU de consumo: si, en GPUs con 24 GB o mas (RTX 3090, 3090 Ti, 4090) usando tensor parallelism o reduciendo el contexto; en una sola RTX 4090 de 24 GB el margen es ajustado con 32.768 tokens de contexto.
-- Opciones de despliegue: vLLM con soporte de Qwen4 MoE y pesos AutoRound; en XPU requiere carga lazy de safetensors; en CUDA requiere soporte de disk offload para la tabla engram. No se mencionan llama.cpp, Ollama ni TGI como compatibles.
-- Latencia y throughput: no disponibles; la model card deja pendiente la comparativa de velocidad con entradas de 2.048 tokens, profundidades de contexto de 0, 1.024 y 4.096 tokens y salidas de 128 y 1.024 tokens.
+- VRAM estimada: el peso cuantizado sin tabla n-gram es de 21,85 GB, por lo que se necesita al menos esa cantidad mas la KV cache. Con KV cache FP8 y 2 GB reservados (`--kv-cache-memory-bytes 2147483648`) cabe en una GPU de 32 GB.
+- GPU recomendadas: Intel Arc Pro B70 (32 GB) como plataforma de referencia, DGX Spark, y configuraciones duales de RTX 3090 Ti (24 GB cada una) con offload de la tabla n-gram a SSD.
+- Cabe en GPU consumer: si, en GPUs de 24 GB o mas siempre que se gestione el offload de la tabla n-gram (por ejemplo, 2x RTX 3090 Ti con offload SSD). En una unica GPU de 24 GB no se indica soporte.
+- Opciones de despliegue: vLLM (build con soporte de Qwen4 MoE y AutoRound en el dispositivo objetivo), con `--trust-remote-code`, `--language-model-only`, `--safetensors-load-strategy lazy`, `--compilation-config '{"cudagraph_mode":"NONE"}'`, `--tensor-parallel-size 1`, `--max-model-len 32768`, `--kv-cache-dtype fp8`, `--enable-prefix-caching` y `--enable-chunked-prefill`. En CUDA con soporte de offload de disco: `--engram-config '{"disk_offload":true}'`.
+- Latencia y throughput: en Arc Pro B70, decode de 33-40 tokens/s y prefill de 302-595 tokens/s segun profundidad. En DGX Spark W4A16, decode de 53-55 tokens/s. En 2x RTX 3090 Ti, decode de ~190-203 tokens/s y prefill de ~4.900-6.100 tokens/s.
+- Decodificacion especulativa MTP: configurable con `--speculative-config '{"method":"mtp","num_speculative_tokens":3}'`, pendiente de validacion en B70.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-int4-AutoRound (esta ficha) | 26,94 B (segun safetensors) | 32.768 en ejemplo | W4A16, group 128 | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35 B nominales | no disponible | BF16 original | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-MixedInt4-AutoRound (mismo autor) | 27 B nominales | no disponible | int4 mixta AutoRound | no disponible | Hugging Face |
-
-La comparativa se limita al modelo base y a una cuantizacion previa del mismo autor, ya que la informacion proporcionada no incluye datos de rendimiento de alternativas de la misma categoria. No hay resultados de benchmarks que permitan comparar calidad entre el modelo original y el cuantizado, ni frente a otros MoE multimodales de tamano similar.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---:|---|---|---|
+| Qwen4-35B-A3B (original) | ~27B reales | no disponible | Apache 2.0 | safetensors BF16 | Precision de referencia; decode 30-34 tok/s en DGX Spark |
+| Qwen4-35B-A3B-int4-AutoRound (esta ficha) | ~27B reales | 32.768 en ejemplo | Apache 2.0 | safetensors W4A16 | 21,85 GB sin tabla n-gram; decode 33-55 tok/s segun plataforma |
+| Alternativas de mismo tamano o tarea | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion int4 W4A16 puede degradar la calidad respecto al modelo base; la model card no publica resultados que cuantifiquen esa perdida (evaluacion pendiente).
-- El checkpoint tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (4 de diciembre de 2026); no hay evidencia de validacion por terceros.
-- El soporte de decodificacion especulativa MTP en Intel Arc Pro B70 esta pendiente de validacion para este checkpoint concreto.
-- El despliegue en CUDA requiere soporte de disk offload para la tabla engram; sin el, el serving puede fallar o degradarse.
-- No se especifican los idiomas soportados; no se puede asumir cobertura multilingue sin verificar la model card del modelo base.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones especificas del modelo base en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia y condiciones del modelo base Qwen4-35B-A3B, a la que la ficha remite.
-- El tamano real de parametros (26,94 B) difiere del nombre comercial (35B); verificar la configuracion exacta antes de dimensionar infraestructura.
-- El ejemplo de serving usa `--trust-remote-code`, lo que implica ejecutar codigo del repositorio; auditar antes de desplegar en produccion.
+- La cuantizacion W4A16 introduce una perdida de precision pequena pero medible: recuperacion del 99,50-99,69% en GSM8K, BoolQ y HellaSwag. En tareas sensibles a la precision numerica conviene validar contra el checkpoint original.
+- El resultado de MMLU-Redux 2.0 del modelo original no esta disponible porque la ejecucion expiro antes de producir puntuacion, por lo que no se puede calcular la recuperacion en ese benchmark.
+- La decodificacion especulativa MTP no esta validada en Arc Pro B70 para este checkpoint; su uso en produccion sobre esa plataforma es experimental.
+- El ejemplo de servicio usa `--language-model-only`, es decir, inferencia de texto; el uso multimodal image-text-to-text requiere una configuracion de servicio distinta no documentada en la model card.
+- La tabla de embeddings n-gram no esta incluida en el computo de 21,85 GB y requiere gestion explicita (carga lazy en XPU u offload a disco en CUDA). Omitir esta gestion puede provocar fallos de memoria.
+- No se dispone de informacion sobre sesgos, idiomas soportados, riesgo de alucinacion especifico ni limitaciones de contexto del modelo base en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar la model card del modelo base para condiciones adicionales de uso y atribucion.
+- El repositorio ocupa 62,8 GB, muy por encima del peso neto cuantizado, lo que condiciona el almacenamiento y la velocidad de carga inicial.
 
 ## Enlaces
 
-- Hugging Face del modelo cuantizado: https://huggingface.co/Pilcothink/Qwen4-35B-A3B-int4-AutoRound
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision del modelo base usada para cuantizar: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c06f0c19d9411aba77f8d5948f69ae825c7161cb
-- Framework Intel AutoRound: https://github.com/intel/auto-round
-- Evaluacion previa del mismo autor (Qwen3.8-27B MixedInt4 AutoRound): https://huggingface.co/Pilcothink/Qwen3.8-27B-MixedInt4-AutoRound#evaluation
+- Repositorio Hugging Face: https://huggingface.co/Pilcothink/Qwen4-35B-A3B-int4-AutoRound
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Revision del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c06f0c19d9411aba77f8d5948f69ae825c7161cb
+- Intel AutoRound: https://github.com/intel/auto-round

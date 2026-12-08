@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Qwen3.5-4B-Uncensored-GGUF es una versión "abliterated" (sin censura, con la dirección de rechazo eliminada del modelo) del modelo base Qwen/Qwen3.5-4B, cuantizada a GGUF en formato Q4_K_M y publicada por el usuario MrEcho3453 (Soumalya Mandal). Se trata de un lanzamiento experimental orientado a la investigación sobre comportamiento de rechazo y desbloqueo de modelos, no a un uso productivo estable. El modelo conserva la arquitectura del original: un transformer denso de 4B parámetros con 32 capas y atención híbrida que combina Gated DeltaNet (atención lineal) con atención softmax completa en una proporción 3:1.
+Qwen3.5-4B-Uncensored-GGUF es una publicación experimental del usuario MrEcho3453 que redistribuye el modelo base Qwen/Qwen3.5-4B en formato GGUF, tras aplicarle una técnica de "abliteration" (ablación de la dirección de rechazo) para eliminar los mecanismos de negativa aprendidos durante el alineamiento. El modelo base es un transformer denso de 4B parámetros desarrollado por Alibaba Qwen, con una arquitectura híbrida que combina atención lineal Gated DeltaNet con atención softmax completa en proporción 3:1, y una ventana de contexto nativa de 262.144 tokens extensible hasta 1M mediante YaRN.
 
-El modelo base Qwen3.5-4B es desarrollado por Alibaba Qwen y se distribuye bajo licencia Apache 2.0. Esta versión mantiene esa licencia y hereda las capacidades del original: ventana de contexto nativa de 262.144 tokens (extensible hasta 1M mediante YaRN) y un vocabulario de 248K tokens que cubre 201 idiomas. El único artefacto incluido es el archivo GGUF Q4_K_M de aproximadamente 2,71 GB, que contiene únicamente los pesos de texto (sin proyector multimodal `mmproj`).
+La relevancia de esta ficha reside en que se trata de una compilación comunitaria (no oficial) que añade pesos cuantizados y un codificador visual en BF16 para uso local con llama.cpp y Ollama. El repositorio incluye tres artefactos: pesos en Q4_K_M (~2,71 GB), pesos BF16 completos (~8,42 GB) y el proyector multimodal `mmproj` en BF16 (~676 MB). El modelo declara soporte multilingüe con un vocabulario de 248K tokens repartido entre 201 idiomas, aunque las etiquetas de idioma del repositorio solo listan inglés, chino y multilingüe.
 
-La relevancia de esta ficha es doble: por un lado, documenta un ejemplo de cuantización GGUF de un modelo Qwen3.5 de 4B con atención híbrida, útil para despliegue local; por otro, advierte de que se trata de un modelo experimental sin benchmarks publicados, con muy pocas descargas (126) y un solo "like", lo que desaconseja su uso en producción sin una evaluación propia y exhaustiva.
+Se trata de un modelo con 4.205.751.296 parámetros reales según safetensors, licencia Apache 2.0 y descargas moderadas (385 en el momento de la consulta). Su carácter "uncensored" lo hace inadecuado para despliegues en producción sin una capa de moderación externa, y su naturaleza experimental implica que no hay benchmarks publicados ni garantías de calidad frente al modelo base original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida: Gated DeltaNet (atención lineal) + atención softmax completa en proporción 3:1, 32 capas |
-| Parametros totales | 4.205.751.296 (aproximadamente 4,2B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1M mediante YaRN |
-| Tipos de cuantizacion | Q4_K_M (único artefacto publicado) |
-| Idiomas soportados | en, zh, multilingual (vocabulario de 248K tokens sobre 201 idiomas) |
+| Arquitectura | Transformer denso con atención híbrida: Gated DeltaNet (atención lineal) + softmax completa en ratio 3:1, 32 capas |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens nativos; extensible a 1M mediante YaRN |
+| Tipos de cuantizacion | Q4_K_M (~2,71 GB) y BF16 (~8,42 GB); el proyector visual `mmproj` en BF16 (~676 MB) |
+| Idiomas soportados | Inglés, chino y multilingüe (vocabulario de 248K tokens sobre 201 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `Qwen3.5-4B-Uncensored-MrEcho3453-Q4_K_M.gguf`, ~2,71 GB) |
+| Formato de pesos | GGUF (texto y `mmproj`); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen3.5-4B: un transformer denso de 32 capas que sustituye parte de las capas de atención softmax por capas de Gated DeltaNet, un mecanismo de atención lineal con compuertas. La proporción indicada por el autor es de 3 capas de atención lineal por cada capa de atención softmax completa. Esta combinación busca reducir el coste computacional y de memoria en contextos largos manteniendo la calidad de la atención completa en un subconjunto de capas. El vocabulario es de 248K tokens y cubre 201 idiomas.
+El modelo base Qwen3.5-4B emplea una arquitectura transformer densa de 32 capas que intercala atención lineal Gated DeltaNet con atención softmax completa en una proporción 3:1. Este diseño híbrido busca reducir el coste computacional y de memoria en contextos largos manteniendo la capacidad de recuperación exacta de la atención completa en una de cada cuatro capas. El vocabulario de 248K tokens cubre 201 idiomas, lo que explica el soporte multilingüe declarado, aunque la model card solo etiqueta explícitamente inglés y chino.
 
-No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada; esos datos corresponden a la model card de Qwen/Qwen3.5-4B, que no se ha incluido aquí. Respecto a esta versión concreta, el autor solo indica que es un lanzamiento "abliterated" experimental: se ha eliminado la dirección de rechazo mediante técnicas de abliteration sobre los pesos del modelo base, y posteriormente se ha cuantizado a GGUF Q4_K_M. No se detalla la metodología exacta de abliteration, el conjunto de prompts utilizado para calcular la dirección de rechazo ni las métricas de degradación resultantes.
+La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base. La modificación introducida por MrEcho3453 consiste en una ablación de la dirección de rechazo (abliteration) sobre los pesos del modelo alineado, un procedimiento que identifica y resta la dirección latente asociada a las respuestas de negativa. No se documentan en la model card ni el método exacto de ablación, ni el conjunto de datos de calibración, ni evaluaciones del impacto de la intervención sobre las capacidades generales. El resultado se distribuye en GGUF, lo que sugiere un pipeline de conversión y cuantización estándar (llama.cpp).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Qwen3.5-4B.
-- Razonamiento y respuesta a instrucciones en inglés, chino y otros idiomas cubiertos por el vocabulario multilingüe.
-- Capacidades de código y matemáticas presumiblemente heredadas del modelo base, aunque no se documentan explícitamente en la información disponible.
-- Soporte de contexto largo: hasta 262.144 tokens nativos y hasta 1M con YaRN, lo que permite procesar documentos extensos o conversaciones muy largas.
-- Comportamiento "uncensored": el modelo ha sido modificado para reducir los rechazos ante peticiones que el modelo base rechazaría; esta es la característica diferencial del lanzamiento.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información proporcionada; la ausencia del proyector `mmproj` indica que esta versión GGUF es solo de texto.
-- No se documenta un modo "thinking" explícito ni decodificación especulativa en la información disponible.
+- Generación de texto conversacional multi-turno en inglés, chino y otros idiomas cubiertos por el vocabulario.
+- Razonamiento y respuesta a instrucciones sin los mecanismos de rechazo del modelo alineado original (comportamiento "uncensored").
+- Procesamiento de imágenes mediante el proyector multimodal `mmproj` en BF16, que habilita entradas visuales junto con texto.
+- Contexto largo: ventana nativa de 262.144 tokens, ampliable a 1M con YaRN, adecuada para documentos extensos y conversaciones prolongadas.
+- Soporte de tool calling y function calling: no confirmado en la información disponible; la model card no lo menciona explícitamente.
+- Razonamiento agéntico multi-paso: no documentado en la información proporcionada.
+- Capacidades multilingües derivadas del vocabulario de 248K tokens y 201 idiomas, aunque sin evaluación publicada por idioma.
 
 ## Casos de uso
 
-- Investigación sobre comportamiento de rechazo: el modelo sirve para estudiar cómo la abliteration afecta a la tasa de rechazos y a la calidad de las respuestas, comparando con el modelo base Qwen3.5-4B en el mismo conjunto de prompts.
-- Evaluación de robustez y seguridad: útil para probar clasificadores de seguridad, filtros de contenido o sistemas de moderación frente a un modelo que no aplica rechazos por defecto.
-- Despliegue local en hardware modesto: al ocupar ~2,71 GB en Q4_K_M, puede ejecutarse en portátiles con GPU de consumo o incluso en CPU mediante llama.cpp u Ollama, lo que facilita experimentación sin infraestructura dedicada.
-- Procesamiento de documentos largos en local: la ventana de 262.144 tokens permite resumir o extraer información de documentos extensos en un equipo personal, aunque la calidad en contextos tan largos no está validada en esta versión.
-- Pruebas de conversación multilingüe: el vocabulario de 248K tokens sobre 201 idiomas permite experimentar con diálogos en inglés, chino y otras lenguas, verificando si la abliteration degrada el rendimiento multilingüe.
-- Prototipado rápido de asistentes conversacionales: gracias a la integración directa con `llama-server` y Ollama, se puede levantar un endpoint compatible con la API de OpenAI para pruebas de integración antes de decidir si se usa el modelo base sin modificar.
+- Investigación sobre alineamiento y direcciones de rechazo: el modelo sirve como sujeto de estudio para comparar el comportamiento del base Qwen3.5-4B frente a la versión abliterada en tareas de negativa, utilidad y coherencia, usando el Q4_K_M en entornos de laboratorio con llama.cpp.
+- Experimentación local con contexto largo: con 262.144 tokens nativos, se puede cargar documentación técnica extensa o bases de código completas en una sola pasada para tareas de resumen y extracción, siempre que la VRAM lo permita (el Q4_K_M ocupa ~2,71 GB de pesos).
+- Análisis de imágenes en local: emparejando el GGUF Q4_K_M con el `mmproj` BF16, se pueden procesar capturas, diagramas o documentos escaneados en un equipo de sobremesa con GPU de consumo, sin depender de APIs externas.
+- Generación creativa sin restricciones de contenido: escritura de ficción, guiones o material editorial donde el modelo base rechazaría ciertos temas; requiere revisión humana por el riesgo de contenido inapropiado.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece Q4_K_M y BF16 del mismo modelo, lo que permite medir la degradación de calidad por cuantización en tareas concretas antes de fijar una variante para un pipeline.
+- Prototipado de asistentes conversacionales multilingües: con soporte declarado para inglés, chino y multilingüe, se puede desplegar un chatbot de pruebas vía Ollama (`ollama run hf.co/MrEcho3453/Qwen3.5-4B-Uncensored-GGUF:Q4_K_M`) para validar flujos antes de migrar a un modelo alineado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones de tasa de rechazo, ni comparaciones con el modelo base. Tampoco se documentan mediciones de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB con la cuantización Q4_K_M (~2,71 GB de pesos más overhead de contexto y caché KV).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM, como RTX 3060, RTX 4060, RTX 4070 o superiores; también cabe en A100/H100 si se busca mayor throughput.
-- Cabe en GPU de consumo: sí, en la mayoría de GPU consumer con 6 GB o más de VRAM; también puede ejecutarse en CPU, aunque con mayor latencia.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run hf.co/MrEcho3453/Qwen3.5-4B-Uncensored-GGUF:Q4_K_M`) y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM ni TGI en formato GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: ~2,71 GB solo para los pesos Q4_K_M; añadir overhead de contexto KV. Con 262.144 tokens de contexto, la caché KV puede crecer de forma significativa, aunque la atención lineal Gated DeltaNet reduce el coste frente a un transformer puramente softmax. El BF16 (~8,42 GB) requiere al menos 10-12 GB de VRAM para contexto corto.
+- GPU recomendadas: para Q4_K_M, una RTX 3060 de 12 GB o superior es suficiente en contexto moderado; para BF16, se recomienda RTX 4090 (24 GB), A100 o H100. El `mmproj` BF16 añade ~676 MB.
+- Cabe en GPU de consumo: sí, el Q4_K_M cabe en GPUs de 8 GB o más con contexto reducido; el BF16 requiere 12 GB o más.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-Uncensored-GGUF (este) | ~4,2B | 262.144 (1M con YaRN) | Apache 2.0 | GGUF Q4_K_M | Experimental, abliterated, sin benchmarks |
-| Qwen/Qwen3.5-4B (base) | ~4,2B | 262.144 (1M con YaRN) | Apache 2.0 | safetensors | Modelo oficial, con alineación de seguridad |
-| Otras variantes abliterated de Qwen de 4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos concretos en la información proporcionada |
+| Qwen3.5-4B-Uncensored (este) | 4,2B densos | 262.144 (1M con YaRN) | Apache 2.0 | GGUF (Q4_K_M, BF16) | Abliterado, experimental, con `mmproj` visual |
+| Qwen/Qwen3.5-4B (base) | 4,2B densos | 262.144 (1M con YaRN) | Apache 2.0 | Safetensors | Modelo alineado original, sin ablación |
+| Alternativas abliteradas de la familia Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
 
-La comparación más directa es con el modelo base Qwen/Qwen3.5-4B: misma arquitectura, mismo tamaño y misma licencia, pero sin la modificación de abliteration y con pesos en safetensors en lugar de GGUF. No se dispone de información sobre otras alternativas comparables en la misma categoría (modelos abliterated de ~4B) para esta ficha.
+La comparación directa con otras variantes abliteradas de la misma familia no está documentada en la información disponible; solo se puede contrastar con el modelo base, del que este repositorio es una derivación cuantizada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como "experimental" y lo publica como parte de investigación sobre desbloqueo; no hay garantía de estabilidad ni de calidad.
-- Sin benchmarks: no se han publicado evaluaciones de rendimiento, por lo que se desconoce cuánto degrada la abliteration las capacidades del modelo base.
-- Riesgo de alucinación: inherente a los modelos de 4B y no evaluado en esta versión; la modificación de pesos puede agravar comportamientos incoherentes.
-- Contenido sin filtrar: al eliminar la dirección de rechazo, el modelo puede generar contenido dañino, ofensivo o ilegal; el usuario es el único responsable de su uso, según el autor.
-- Licencia Apache 2.0: permite uso comercial, pero el autor declina toda responsabilidad sobre los resultados; conviene revisar también los términos del modelo base Qwen3.5-4B.
-- Idiomas: aunque el vocabulario cubre 201 idiomas, la model card solo declara en, zh y multilingual; el rendimiento real en otras lenguas no está documentado.
-- Contexto largo: la ventana de 262.144 tokens es nativa según el autor, pero no hay validación de calidad en contextos extremos ni datos sobre el coste de memoria de la caché KV con atención híbrida.
-- Solo texto: el archivo GGUF no incluye el proyector `mmproj`, por lo que no hay capacidades multimodales en esta versión.
-- Tracción mínima: 126 descargas y 1 "like" en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- La ablación de la dirección de rechazo puede degradar la coherencia, la utilidad general y la calibración del modelo; no se han publicado evaluaciones que cuantifiquen ese impacto.
+- Riesgo elevado de generar contenido dañino, ilegal o inexacto: el modelo está diseñado explícitamente para no negarse, por lo que requiere moderación externa en cualquier uso con usuarios finales.
+- Riesgo de alucinación inherente a un modelo de 4B parámetros; la ausencia de benchmarks impide estimar su fiabilidad relativa.
+- La model card solo etiqueta inglés y chino; el soporte de los 201 idiomas del vocabulario no está evaluado y puede ser desigual.
+- El contexto de 1M tokens requiere YaRN y no está verificado en esta compilación; el rendimiento en contextos muy largos puede degradarse.
+- Licencia Apache 2.0 permite uso comercial, pero el mantenimiento es comunitario y no oficial: sin garantías de soporte, actualizaciones ni corrección de errores.
+- El soporte de tool calling y de razonamiento agéntico no está documentado, por lo que no debe asumirse en pipelines de producción.
+- Repositorio con muy baja tracción (1 like, 385 descargas) y creado en 2026: no hay historial de estabilidad ni auditoría de la cuantización.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MrEcho3453/Qwen3.5-4B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/MrEcho3453/Qwen3.5-4B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Perfil del autor: https://huggingface.co/MrEcho3453
 - Ejecución con llama.cpp: https://huggingface.co/MrEcho3453/Qwen3.5-4B-Uncensored-GGUF?local-app=llama.cpp

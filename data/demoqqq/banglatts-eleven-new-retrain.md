@@ -2,80 +2,86 @@
 
 ## Resumen
 
-El modelo `demoqqq/banglatts-eleven-new-retrain` es un repositorio alojado en Hugging Face por el usuario `demoqqq`. Por su identificador, el nombre sugiere un sistema de síntesis de voz (TTS, text-to-speech) orientado al bengalí, posiblemente un reentrenamiento de un modelo previo, aunque esta interpretación no está confirmada por metadatos oficiales. El repositorio no incluye pipeline declarado, licencia, idiomas ni documentación técnica asociada en la información disponible.
+El modelo `demoqqq/banglatts-eleven-new-retrain` es un sistema de síntesis de voz (text-to-speech, TTS) en bengalí construido sobre la arquitectura VITS. Lo publica el usuario `demoqqq` en Hugging Face y consiste en un ajuste fino (fine-tune) del modelo base EMTIAZZ Bangladeshi Bangla VITS, entrenado sobre 1.595 clips de grabaciones propias del autor. El objetivo es generar una voz masculina única con estilo de locución de noticias en bengalí, partiendo de una clonación previa de voces tipo ElevenLabs.
 
-El tamaño del repositorio es de aproximadamente 1,0 GB, lo que resulta compatible con pesos de un modelo de tamaño pequeño o mediano, o con un checkpoint de un modelo de voz con vocoder incluido, aunque no es posible determinarlo con certeza sin inspeccionar los archivos. El repositorio registra 0 descargas y 1 like, lo que indica que se trata de un artefacto de publicación muy reciente o de escasa difusión.
+El modelo se distribuye principalmente como un artefacto ONNX de 114 MB (`model.onnx`) pensado para su uso con la aplicación sherpa-onnx 2.0.1, acompañado de un fichero de tokens en formato token-ID (`tokens_sherpa.txt`) y del checkpoint de entrenamiento original en PyTorch (`best_model.pth`, ~998 MB). Se trata de un modelo monohablante, con frecuencia de muestreo de 22050 Hz y un vocabulario reducido de 85 tokens.
 
-No se dispone de información sobre arquitectura, parámetros, contexto, datos de entrenamiento ni resultados de evaluación. La ficha se limita a reflejar los metadatos públicos disponibles y a señalar explícitamente los campos no disponibles, sin inferir datos que no estén documentados.
+La relevancia de esta ficha es limitada: es un modelo de nicho, de uso personal, con datos técnicos escasos y sin benchmarks publicados. El propio autor lo describe como un modelo "pasable" que conserva únicamente para comparación con su sucesor de 97 épocas. No obstante, sirve como ejemplo de despliegue de VITS en producción mediante sherpa-onnx y de las particularidades del bengalí en pipelines TTS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el identificador sugiere bengalí, sin confirmar) |
+| Arquitectura | VITS (text-to-speech end-to-end, Coqui) |
+| Parametros totales | no disponible (checkpoint PyTorch de ~998 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, entrada por texto) |
+| Tipos de cuantizacion | ONNX fp32 (principal); existen variantes fp16 e int8 del entrenamiento no recomendadas por el autor |
+| Idiomas soportados | bengalí (bn) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | ~1,0 GB |
-| Pipeline declarado | no disponible |
-| Tags | region:us |
+| Formato de pesos | ONNX (`model.onnx`), PyTorch (`best_model.pth`), tokens en texto plano |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en los metadatos disponibles. El identificador `banglatts` sugiere un sistema de conversión texto-a-voz para bengalí y el sufijo `eleven-new-retrain` apunta a un reentrenamiento de un modelo previo, pero no hay documentación que confirme la arquitectura (por ejemplo, si se trata de un modelo basado en Transformer, un modelo acústico con vocoder, un modelo tipo VITS, FastSpeech o similar).
+El modelo sigue la arquitectura VITS, un sistema TTS end-to-end que combina un encoder de texto, un prior normalizing flow, un decoder basado en HiFi-GAN y un discriminador adversarial para entrenamiento. La implementación concreta es la de Coqui TTS, con un vocabulario de 85 tokens. El checkpoint `best_model.pth` incluye pesos y estado del optimizador tal como los guarda el entrenamiento de Coqui.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el número de tokens o horas de audio, la composición del dataset, ni sobre si se aplicaron técnicas de ajuste como RLHF, DPO o fine-tuning supervisado. No hay información sobre innovaciones técnicas, decodificación especulativa ni mecanismos de atención.
+El ajuste fino se realizó sobre el modelo base EMTIAZZ Bangladeshi Bangla VITS con 1.595 clips: 1.422 grabaciones de la primera tanda (prefijos `cov_`, `rem_`, `enew_`) correspondientes a una clonación de voces ElevenLabs, más 173 clips posteriores (prefijo `elefin_`). El entrenamiento se ejecutó en Kaggle el 2 de noviembre de 2026. El vocabulario utiliza la convención antigua: incluye las formas precompuestas য়/ড়/ঢ় pero las transcripciones usan las formas descompuestas য+়/ড+়; los dígitos disponibles son ০১২৩৪৫৬৮ (sin ৭/৯ ni los símbolos %, ×, ÷, +). No se documentan fases de RLHF ni DPO, algo esperable en un modelo TTS.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- Por el identificador, es plausible que el modelo esté orientado a síntesis de voz en bengalí, pero esta capacidad no está confirmada por documentación oficial.
-- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No hay información sobre capacidades multilingües.
-- No hay información sobre modos especiales (thinking mode, visión, audio) más allá de la posible naturaleza TTS inferida del nombre.
+- Síntesis de voz en bengalí (texto a audio) con una única voz masculina de estilo noticias.
+- Frecuencia de muestreo de salida de 22050 Hz.
+- Control de expresividad mediante parámetros de inferencia: `noiseScale` (0.667), `noiseScaleW` (0.8), `lengthScale` (1.0) y `silenceScale` (0.2).
+- Ejecución en CPU con 2 hilos mediante sherpa-onnx, sin necesidad de GPU.
+- Procesamiento por frases (`maxNumSentences` = 1) para síntesis de textos largos.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS puro).
+- Cobertura limitada de dígitos y símbolos matemáticos en el vocabulario.
 
 ## Casos de uso
 
-- Síntesis de voz en bengalí (hipotético): si el modelo confirma su naturaleza TTS, podría emplearse para generar audio a partir de texto en bengalí en aplicaciones de accesibilidad, aunque no hay documentación que valide su calidad ni su cobertura lingüística.
-- Lectura de contenidos para personas con discapacidad visual: un TTS en bengalí permitiría convertir artículos o documentos en audio, siempre que se valide previamente la inteligibilidad y naturalidad del modelo.
-- Locución automatizada para medios locales: podría integrarse en pipelines de generación de audio para noticias o boletines en bengalí, sujeto a evaluación de calidad.
-- Asistentes de voz en bengalí: integración en sistemas de atención telefónica o asistentes domésticos, condicionada a la disponibilidad de licencia y a pruebas de robustez.
-- Generación de audiolibros: conversión de textos largos en narración, con necesidad de validar prosodia y manejo de puntuación.
-- Prototipos de investigación en TTS de bajos recursos: el tamaño de ~1 GB sugiere un modelo manejable para experimentación académica, aunque sin documentación no se puede garantizar su idoneidad.
-
-En todos los casos, la ausencia de documentación, licencia e idiomas declarados impide confirmar la viabilidad práctica de estos escenarios.
+- Locución de noticias en bengalí: el modelo está entrenado específicamente con estilo de lectura de noticias, por lo que es adecuado para generar boletines informativos o resúmenes de actualidad en audio.
+- Audiolibros y contenido divulgativo: con `lengthScale` ajustable se puede modular la velocidad de lectura para adaptarla a distintos tipos de contenido narrativo.
+- Accesibilidad para personas con discapacidad visual: conversión de artículos o documentos en bengalí a audio mediante la integración con sherpa-onnx en aplicaciones de escritorio o móvil.
+- Asistentes de voz embebidos: al ejecutarse en CPU con solo 2 hilos y un modelo ONNX de 114 MB, puede integrarse en dispositivos de bajos recursos para respuestas habladas en bengalí.
+- Prototipado de clonación de voz: sirve como referencia para comparar recetas de fine-tune sobre la base EMTIAZZ, como hace el propio autor frente a su modelo sucesor de 97 épocas.
+- Generación de audio para vídeos o pódcast de nicho: permite producir narraciones en bengalí sin depender de servicios comerciales de TTS, siempre que se respeten las condiciones de licencia (no disponibles).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (~1,0 GB) sugiere que los pesos podrían caber en GPUs de consumo, pero se desconoce la arquitectura y el consumo real.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio es compatible con GPUs con 8-16 GB de VRAM en principio, pero no hay datos de arquitectura que lo verifiquen.
-- Opciones de despliegue: no disponible. No se ha documentado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros frameworks.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica en la ruta recomendada (ONNX en CPU); el modelo ocupa 114 MB en disco.
+- GPU recomendadas: no necesarias para la ruta sherpa-onnx; para entrenamiento o inferencia con PyTorch se requeriría una GPU con al menos ~4-8 GB de VRAM (estimación no confirmada por el autor).
+- Cabe en cualquier GPU de consumo e incluso en CPU: el autor ejecuta la demo en CPU con 2 hilos.
+- Opciones de despliegue: sherpa-onnx 2.0.1 (ruta oficial y validada), Coqui TTS (con `best_model.pth` y `config.json`), y conversión a otros runtimes ONNX.
+- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la información proporcionada, y la falta de datos sobre arquitectura, idioma y licencia impide establecer una comparación rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| banglatts-eleven-new-retrain | no disponible (~998 MB checkpoint) | no aplica | sin benchmarks | no disponible | Hugging Face (26 descargas) |
+| EMTIAZZ Bangladeshi Bangla VITS (base) | no disponible | no aplica | sin datos en esta ficha | no disponible | Hugging Face |
+| ElevenLab Clone KIKI HASAN Big (sucesor del autor) | no disponible | no aplica | sin benchmarks | no disponible | Hugging Face (referenciado en la model card) |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay model card, paper ni README asociado en la información disponible.
-- Licencia no declarada: no es posible determinar si el uso comercial está permitido; se desaconseja su uso en producción sin aclarar este punto.
-- Idiomas no declarados: aunque el nombre sugiere bengalí, no hay confirmación oficial.
-- Riesgo de sesgos y alucinaciones: no evaluable sin datos de entrenamiento ni pruebas.
-- Repositorio con 0 descargas y 1 like: indica escasa validación por parte de la comunidad; no hay evidencia de que el modelo haya sido probado externamente.
-- Fecha de creación futura (2026-11-02): el metadato de fecha resulta anómalo y podría indicar un error de registro o una publicación programada; conviene verificar la integridad del repositorio antes de su uso.
-- Sin pipeline declarado: no se puede confirmar que el repositorio sea cargable directamente con las librerías estándar de Hugging Face.
+- Modelo monohablante y de un único idioma (bengalí), sin capacidad multilingüe.
+- El propio autor lo califica como "pasable" y no su mejor modelo; recomienda compararlo con su sucesor de 97 épocas.
+- Vocabulario incompleto: faltan los dígitos ৭ y ৯, y los símbolos %, ×, ÷, +; los textos con estos caracteres pueden fallar o generar silencios.
+- Convención de tokens antigua con formas precompuestas y descompuestas mezcladas, lo que puede provocar errores si se usan ficheros de tokens incorrectos.
+- Riesgo de alucinación acústica (pronunciación incorrecta, artefactos) en palabras fuera del vocabulario o en textos largos.
+- Licencia no disponible: no se puede confirmar el uso comercial; se debe contactar con el autor antes de un despliegue en producción.
+- El autor advierte explícitamente de no usar otras variantes ONNX del entrenamiento (sin metadatos, fp16, int8) en la aplicación sherpa-onnx.
+- Datos de entrenamiento derivados de una clonación de voces ElevenLabs, lo que plantea posibles dudas sobre derechos de voz y condiciones de uso del material original.
+- Sin benchmarks ni métricas objetivas de calidad (MOS, WER) publicadas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/demoqqq/banglatts-eleven-new-retrain
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Hugging Face: https://huggingface.co/demoqqq/banglatts-eleven-new-retrain
+- Modelo base EMTIAZZ Bangladeshi Bangla VITS: referencia en la model card (no se proporciona URL directa)
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Coqui TTS: https://github.com/coqui-ai/TTS
+- Demo Streamlit del autor: mencionada en la model card, sin URL directa disponible

@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Dekonstruktio (D) - Hugging Face",
-      "url": "https://huggingface.co/Dekonstruktio/models",
-      "snippet": "User profile of D on Hugging Face updated a Space about 16 hours ago"
-    },
-    {
-      "title": "Dekonstruktio (D D) - Hugging Face",
-      "url": "https://huggingface.co/Dekonstruktio",
-      "snippet": "User profile of D D on Hugging Face"
-    },
-    {
-      "title": "Dekonstruktio AI Models | Essa Mamdani",
-      "url": "https://essamamdani.com/ai-models/company/dekonstruktio",
-      "snippet": "Browse AI models attributed to Dekonstruktio in our directory, with parameters, context windows, pricing and benchmarks compared across every listed model."
-    },
-    {
-      "title": "Anthropic AI model submitted false tip about unsolved murder ...",
-      "url": "https://6abc.com/post/anthropic-ai-model-submitted-false-tip-unsolved-murder-philadelphia-police-say/19925243/",
-      "snippet": "An Anthropic A.I. model submitted a false tip about an unsolved murder through a publicly accessible web form, Philadelphia police said Friday."
-    },
-    {
-      "title": "ModelForest — Interactive AI Model Family Tree",
-      "url": "https://mrunreal.github.io/ModelForest/",
-      "snippet": "Explore the complete genealogy of AI models. See how GPT, Llama, Claude, Gemini, and 200+ models evolved. Interactive tree updated daily from HuggingFace."
-    }
-  ]
+  "sources": []
 }

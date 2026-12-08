@@ -2,96 +2,99 @@
 
 ## Resumen
 
-El modelo `deanoshuang/qwen3.5-9b-agent-sft-v7-lr5e5-lora` es un adaptador LoRA de rango 32 construido sobre el modelo base multimodal `Qwen/Qwen3.5-9B` (revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`). No es un modelo completo, sino un ajuste fino supervisado (SFT) orientado a tareas agénticas de ingenieria de software y terminal, desarrollado por el usuario de Hugging Face `deanoshuang` dentro de un estudio iterativo de SFT sobre LoRA. El entrenamiento se realizo sobre trayectorias verificadas de profesores de pesos abiertos, complementadas con una porcion de retencion de matematicas, ciencia, seguimiento de instrucciones y chat.
+qwen3.5-9b-agent-sft-v7-lr5e5-lora es un adaptador LoRA de rango 32 entrenado por el usuario de Hugging Face deanoshuang sobre el modelo base Qwen/Qwen3.5-9B (revision c202236235762e1c871ad0ccb60c8ee5ba337b9a). Se trata de un checkpoint de investigacion perteneciente a un estudio iterativo de SFT (supervised fine-tuning) que compara tres variantes (Base, SFT y etapa 2) sobre tareas agenticas de ingenieria de software y terminal, evaluadas con SWE-bench Pro, Terminal-Bench 2.0 y HLE.
 
-La relevancia del adaptador radica en su enfoque experimental: forma parte de una comparativa de tres versiones (Base, SFT, stage 2) evaluada sobre SWE-bench Pro, Terminal-Bench 2.0, HLE y ASI-Bench que aparece documentada en el repositorio publico del estudio. Esta revision concreta (revision 7, brazo de learning rate) usa LR 5e-5 y batch efectivo de 16 durante una epoca, a diferencia del checkpoint hermano `qwen3.5-9b-agent-sft-v7-lora`, que usa LR 2e-5 y batch 12 sobre los mismos datos.
+El adaptador se entrena mediante SFT con perdida calculada unicamente sobre los turnos del asistente (razonamiento, contenido y llamadas a herramientas), usando trayectorias agenticas verificadas generadas por modelos profesores de pesos abiertos, mas una porcion de retencion de matematicas, ciencia, seguimiento de instrucciones y chat. La torre de vision del modelo base permanece congelada; el adaptador solo modifica el modelo de lenguaje.
 
-El adaptador modifica unicamente el modelo de lenguaje: la torre de vision del base permanece congelada. El modelo resultante hereda la arquitectura hibrida del Qwen3.5-9B (Gated Delta Networks combinadas con Gated Attention), su contexto nativo de 262.000 tokens extensible hasta aproximadamente un millon, y su naturaleza multimodal de fusion temprana. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+Este checkpoint concreto (revision 7, rama de learning rate) emplea los mismos datos que qwen3.5-9b-agent-sft-v7-lora pero con LR 5e-5 y batch efectivo de 16 durante una epoca (223 pasos). Es relevante como pieza de un estudio reproducible de recetas de SFT agentico, no como modelo listo para produccion: el propio autor indica que no se publican puntuaciones de benchmarks en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer hibrido multimodal (Gated Delta Networks + Gated Attention) del base Qwen3.5-9B |
-| Parametros totales | Adaptador: 86.556.672 parametros entrenables; modelo base: 9B (aproximado) |
-| Parametros activos | No aplica (el modelo base es denso, no MoE) |
-| Longitud de contexto | 262.000 tokens nativos, extensible hasta ~1M (heredado del base) |
-| Tipos de cuantizacion | Adaptador en bf16 sin cuantizar; no se publican versiones cuantizadas. El base admite bf16 para fusion |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, `adapter_model.safetensors`) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-9B; clase servida Qwen3_5ForConditionalGeneration |
+| Parametros totales | 86.556.672 parametros entrenables en el adaptador (el modelo base Qwen3.5-9B no se detalla en la informacion) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el entrenamiento usa un limite de 65.536 tokens por fila) |
+| Tipos de cuantizacion | no disponible (entrenamiento en bf16 sin cuantizacion; el merge se hace en bf16) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); repo de 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `Qwen3.5-9B`, un modelo multimodal nativo de 9B parametros con arquitectura hibrida que combina Gated Delta Networks y Gated Attention, capaz de procesar texto e imagen mediante fusion temprana de tokens multimodales. El LoRA tiene rango 32, alpha 64, dropout 0.05 y sin sesgo, y se aplica a 12 modulos objetivo (`q/k/v/o_proj`, `in_proj_qkv/z/b/a`, `out_proj`, `gate/up/down_proj`) en las 32 capas, con un total de 86.556.672 parametros entrenables en bf16. La torre de vision queda congelada y el adaptador solo toca el modelo de lenguaje.
+El adaptador es un LoRA de rango 32, alpha 64 y dropout 0,05, sin bias, aplicado a 12 modulos objetivo de las 32 capas del modelo base: q/k/v/o_proj, in_proj_qkv/z/b/a, out_proj y gate/up/down_proj. El entrenamiento se realiza en bf16 sin cuantizacion, con AdamW, LR 5e-5 con decaimiento coseno durante una epoca (223 pasos), warm-up del 3 %, weight decay 0, grad clip 1,0, batch efectivo 16 (1 secuencia x 16 pasos de acumulacion), perdida promediada por tokens y semilla 42.
 
-El entrenamiento usa SFT con mascara de perdida unicamente sobre turnos del asistente (razonamiento, contenido y llamadas a herramientas); observaciones, prompts y turnos enmascarados son solo contexto. Los datos son la revision v7r1 (mezcla congelada el 2026-10-13), con 3.566 filas de entrenamiento y 9.048.308 tokens de perdida, distribuidos en 37,3 % SWE, 33,2 % terminal y 29,5 % retencion, con un limite de 65.536 tokens por fila. Las trayectorias de SWE usan un intento aprobado aleatorio por tarea con intentos de recuperacion primero y mascaras de razonamiento adaptativas (razonamiento corto en turnos rutinarios y largo solo en puntos de decision); las filas de terminal provienen mayoritariamente de ensayos aprobados de DeepSeek-V4-Pro y Kimi-K3 con guardianes por turno.
-
-El optimizador es AdamW con LR 5e-5, programacion coseno sobre 1 epoca (223 pasos), 3 % de warm-up, weight decay 0, grad clip 1.0, batch efectivo 16 (1 secuencia x 16 pasos de acumulacion), perdida promediada por tokens y semilla 42. La perdida de validacion final fue 0.5223 en el paso 223 sobre un shard de 200 filas propio de la ejecucion. El entrenamiento se hizo en 1 GPU NVIDIA B200 durante 1,91 horas a 8.603 tokens/s, con 71,5 GB de memoria pico (1,92 GPU-h, ~16 USD).
+Los datos de la revision v7r1 (mezcla congelada el 2026-10-13) suman 3.566 filas de entrenamiento y 9.048.308 tokens de perdida, con una composicion del 37,3 % SWE, 33,2 % terminal y 29,5 % retencion. Las fuentes declaradas son nvidia/Open-SWE-Traces, ai-and/termgrade-trajectories, nvidia/Nemotron-SFT-Math-v4, nvidia/Nemotron-Science-v1 y nvidia/Nemotron-SFT-Instruction-Following-Chat-v3. La revision 7 incorpora un intento aprobado aleatorio por tarea SWE (con intentos de recuperacion primero), mascaras de pensamiento adaptativas en los turnos SWE (razonamiento corto en turnos rutinarios y largo solo en puntos de decision) y filas de terminal mayoritariamente de ensayos aprobados de DeepSeek-V4-Pro y Kimi-K3 con guardas por turno. El entrenamiento se ejecuto en 1 x NVIDIA B200 durante 1,91 h a 8.603 tokens/s, con 71,5 GB de memoria pico y un coste estimado de unos 16 USD. La perdida de validacion final fue 0,5223 en un shard de 200 filas propio de la ejecucion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con modo de razonamiento ("thinking") activado por defecto.
-- Razonamiento agéntico multi-paso orientado a tareas de ingenieria de software (SWE) y uso de terminal.
-- Llamada a herramientas y function calling, entrenado explicitamente sobre turnos con tool calls.
-- Capacidad multimodal heredada del base (image-text-to-text), aunque el adaptador no modifica la torre de vision.
-- Retencion de matematicas, ciencia y seguimiento de instrucciones de chat por la porcion de retencion de los datos (29,5 %).
-- Comprension y generacion en ingles; no se declara soporte multilingue.
+- Generacion de texto y razonamiento en modo thinking por defecto (etiquetas think del modelo base).
+- Ejecucion de tareas agenticas de ingenieria de software: edicion de codigo, parcheo y resolucion de incidencias sobre trayectorias SWE.
+- Uso de terminal: ejecucion de comandos, interpretacion de salidas y recuperacion ante fallos en tareas de terminal.
+- Llamadas a herramientas (tool calling) integradas en las trayectorias de entrenamiento.
+- Razonamiento multi-paso con mascaras de pensamiento adaptativas (razonamiento corto en turnos rutinarios).
+- Entrada image-text-to-text segun el pipeline declarado, aunque la torre de vision del modelo base permanece congelada y el adaptador solo toca el modelo de lenguaje.
+- Capacidades de retencion en matematicas, ciencia, seguimiento de instrucciones y chat, provenientes de la porcion de retencion del dataset.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Agentes de ingenieria de software autonoma: el adaptador esta afinado sobre trayectorias SWE verificadas, por lo que puede leer un repositorio, plantear parches y ejecutar comandos en un bucle de varios pasos con llamadas a herramientas.
-- Automatizacion de tareas de terminal: dado su entrenamiento con trayectorias de terminal de profesores como DeepSeek-V4-Pro y Kimi-K3, es adecuado para resolver tareas de shell, diagnostico de sistemas y operaciones guiadas por comandos.
-- Asistentes de depuracion en pipelines de CI/CD: puede integrarse como paso de agente que interpreta fallos de build o test, gracias al soporte de tool calling sobre turnos del asistente.
-- Evaluacion y experimentacion academica: sirve como checkpoint de referencia en estudios de SFT iterativo sobre LoRA, comparando brazos de learning rate con datos identicos (frente a `qwen3.5-9b-agent-sft-v7-lora`).
-- Base para un posterior "stage 2" o RL: el propio estudio lo describe como parte de una comparativa Base/SFT/stage 2, por lo que es un punto de partida para etapas posteriores de alineamiento.
-- Prototipado de modelos multimodales pequenos con contexto largo: al heredar los 262K tokens del base, permite manejar documentos o sesiones largas en tareas de razonamiento y codigo.
-- Investigacion sobre mascaras de razonamiento adaptativas: el checkpoint incorpora la tecnica de razonamiento corto en turnos rutinarios y largo en puntos de decision, util para estudiar eficiencia de tokens de pensamiento.
+- Automatizacion de tareas de ingenieria de software: el adaptador se entrena sobre trayectorias SWE verificadas y puede emplearse para generar parches y resolver incidencias en un pipeline de CI, aunque al ser un checkpoint de investigacion requiere validacion previa.
+- Agentes de terminal: ejecucion e interpretacion de comandos de shell en entornos controlados, con capacidad de recuperacion ante fallos aprendida de los intentos de recuperacion del dataset.
+- Investigacion sobre recetas de SFT: sirve como punto de comparacion de la rama de learning rate (5e-5) frente a la rama de 2e-5 del mismo estudio, con datos y configuracion reproducibles.
+- Evaluacion de agentes multi-paso: util para probar marcos de agentes que requieran tool calling y razonamiento encadenado sobre tareas de codigo y terminal.
+- Generacion asistida de codigo con contexto largo: el entrenamiento admite filas de hasta 65.536 tokens, adecuado para ficheros y trazas extensas.
+- Estudio de mascaras de pensamiento: permite analizar el efecto de razonamiento corto frente a largo en puntos de decision sobre el rendimiento agentico.
+- Base para experimentos de retencion: la mezcla incluye matematicas, ciencia e instrucciones, lo que permite medir la degradacion o retencion de capacidades generales tras el SFT agentico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor indica explicitamente "No benchmark scores here". El estudio menciona que la comparativa se evalua sobre SWE-bench Pro, Terminal-Bench 2.0, HLE y ASI-Bench, pero no se incluyen puntuaciones numericas en la informacion proporcionada. El unico dato cuantitativo de rendimiento disponible es la perdida de validacion: 0.5223 en el paso 223 sobre un shard de 200 filas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no incluye puntuaciones de benchmarks; el estudio asociado evalua sobre SWE-bench Pro, Terminal-Bench 2.0 y HLE, pero los resultados no se proporcionan en la informacion disponible. El unico dato de rendimiento publicado es la perdida de validacion de 0,5223 en el paso 223 sobre el shard propio de la ejecucion.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia (estimaciones a partir de los 9B parametros del base): en bf16 el modelo fusionado ocupa aproximadamente 18 GB de pesos, mas overhead de activaciones y cache KV segun contexto; en cuantizacion de 4 bits se situaria en torno a 5-7 GB, aunque no se publican versiones cuantizadas.
-- GPU recomendadas: el entrenamiento se valido en 1x NVIDIA B200; para inferencia en bf16 son adecuadas A100 40/80 GB, H100 y L40S; una RTX 4090 de 24 GB puede servir en bf16 con contexto moderado o en cuantizacion.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 4090, 3090) en bf16 con contexto reducido, o en GPUs de 12-16 GB si se cuantiza el base (no publicado oficialmente).
-- Despliegue: el autor recomienda fusionar el adaptador con `scripts/merge_adapter.sh merge` en bf16 y servir con vLLM usando los flags de `configs/eval/model.yaml`. Tambien es viable cargarlo como PEFT directo sobre el base con `transformers` y `peft`.
-- Latencia y throughput: no disponibles para inferencia. El unico dato de throughput corresponde al entrenamiento (8.603 tokens/s en 1x B200, 71,5 GB de memoria pico).
+- VRAM estimada para inferencia: no disponible en la informacion; el adaptador ocupa 0,4 GB, pero requiere cargar el modelo base Qwen3.5-9B en bf16, lo que implica un consumo adicional no detallado.
+- GPU recomendadas: el entrenamiento se realizo en 1 x NVIDIA B200; para servicio se indica vLLM con los flags de configs/eval/model.yaml.
+- Cabe en GPU de consumo: no disponible (depende del modelo base y de la cuantizacion, no detallada).
+- Opciones de despliegue: vLLM tras fusionar el adaptador con scripts/merge_adapter.sh merge en bf16; carga directa con peft y transformers mediante AutoModelForImageTextToText y PeftModel.
+- Latencia y throughput: no disponibles para inferencia; en entrenamiento se registraron 8.603 tokens/s, 71,5 GB de memoria pico y 1,92 GPU-h.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `deanoshuang/qwen3.5-9b-agent-sft-v7-lr5e5-lora` | 9B (base) + 86,5M adaptador | 262K (hasta ~1M) | perdida de validacion 0.5223 | Apache 2.0 | Publico en Hugging Face |
-| `deanoshuang/qwen3.5-9b-agent-sft-v7-lora` | 9B (base) + mismo LoRA r32 | 262K (hasta ~1M) | no disponible | Apache 2.0 | Publico; mismos datos v7r1, LR 2e-5, batch 12 |
-| `Qwen/Qwen3.5-9B` (base) | 9B denso | 262K (hasta ~1M) | no disponible | Apache 2.0 | Publico |
+| qwen3.5-9b-agent-sft-v7-lr5e5-lora | 86,5 M entrenables (LoRA sobre Qwen3.5-9B) | no disponible | sin benchmarks publicados; val loss 0,5223 | apache-2.0 | publico en Hugging Face |
+| deanoshuang/qwen3.5-9b-agent-sft-v7-lora | 86,5 M entrenables (misma forma LoRA) | no disponible | sin benchmarks publicados | apache-2.0 | publico en Hugging Face |
+| deanoshuang/qwen3.5-9b-agent-sft-v6-lora | 86,5 M entrenables (misma forma LoRA) | no disponible | sin benchmarks publicados | apache-2.0 | publico en Hugging Face |
+| Qwen/Qwen3.5-9B (base) | no disponible | no disponible | no disponible | no disponible | publico en Hugging Face |
 
-No se dispone de puntuaciones comparativas entre estos checkpoints en la informacion proporcionada; las diferencias documentadas son de configuracion de entrenamiento (learning rate y batch efectivo) sobre la misma mezcla de datos.
+Los seis checkpoints del estudio comparten revision base, forma LoRA y enmascaramiento de perdida; difieren en datos y ajustes del optimizador. Las diferencias de learning rate (2e-5 frente a 5e-5) y de batch efectivo (12 frente a 16) son los ejes de comparacion principales de esta rama.
 
 ## Limitaciones y advertencias
 
-- Modelo unicamente en ingles: la card declara `language: en` y no se documenta soporte multilingue.
-- Riesgo de alucinacion inherente a un adaptador SFT de 9B; no se han publicado evaluaciones de fiabilidad o tasas de error.
-- Sin benchmarks publicados: la model card indica explicitamente que no incluye puntuaciones, por lo que no es posible validar su rendimiento en SWE-bench Pro, Terminal-Bench 2.0, HLE o ASI-Bench con los datos disponibles.
-- Es un checkpoint de investigacion: proviene de un estudio iterativo de SFT y no se presenta como modelo de produccion estable.
-- Solo modifica el modelo de lenguaje: la torre de vision queda congelada, por lo que las capacidades de imagen no se han adaptado a tareas agénticas.
-- Los shards de validacion difieren entre revisiones de datos, de modo que la perdida de validacion (0.5223) solo es comparable dentro de esta misma revision.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los datasets de origen (por ejemplo, trazas de NVIDIA o de terceros) antes de un despliegue productivo.
-- Dependencia de una revision concreta del base (`c202236235762e1c871ad0ccb60c8ee5ba337b9a`); cargar otra revision puede degradar la compatibilidad del adaptador.
+- Checkpoint de investigacion: el autor no publica puntuaciones de benchmarks, por lo que no hay evidencia cuantitativa de mejora frente al modelo base ni frente a las otras revisiones.
+- Las perdidas de validacion solo son comparables dentro de una misma revision de datos, ya que los shards difieren entre revisiones.
+- Idioma limitado al ingles; no se declara soporte multilingue.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- Sesgos conocidos no documentados en la informacion disponible.
+- Uso comercial permitido por la licencia apache-2.0, pero sin garantias de idoneidad para produccion dado el caracter experimental del checkpoint.
+- La torre de vision permanece congelada y el adaptador solo afecta al modelo de lenguaje; las capacidades de vision dependen integramente del modelo base.
+- El modo thinking es el predeterminado, lo que puede incrementar latencia y coste en despliegues sensibles a la latencia.
+- Requiere fusionar el adaptador (bf16) para servir con vLLM; la carga directa con PEFT anade sobrecarga.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-v7-lr5e5-lora
-- Pesos del adaptador: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-v7-lr5e5-lora/blob/main/adapter_model.safetensors
+- Hugging Face: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-v7-lr5e5-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Checkpoint hermano (revision 7, LR 2e-5): https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-v7-lora
-- Checkpoint revision 6: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-v6-lora
-- Checkpoint revision 5 epoca 2: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-v5ep2-lora
-- Checkpoint revision 5 epoca 1: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-efficient-lora
-- Primer build: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-lora
-- Repositorio del estudio (codigo, data cards, logs y resultados por tarea): https://github.com/apexin-ai/qwen36-35b-takehome-Deanpuzzleai
-- Ficha del base en ModelScope: https://www.modelscope.cn/models/Qwen/Qwen3.5-9B-Base
-- Ficha del base en SiliconFlow: https://www.siliconflow.com/models/qwen3-5-9b
-- Ficha del base en Awesome Agents: https://awesomeagents.ai/models/qwen-3-5-9b/
+- Repositorio del estudio: https://github.com/Deanpuzzleai/qwen3.5-9b-sft
+- Checkpoint v7 (rama LR 2e-5): https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-v7-lora
+- Checkpoint v6: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-v6-lora
+- Checkpoint v5 epoca 2: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-v5ep2-lora
+- Checkpoint v5 epoca 1: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-efficient-lora
+- Checkpoint inicial: https://huggingface.co/deanoshuang/qwen3.5-9b-agent-sft-lora
+- Dataset Open-SWE-Traces: https://huggingface.co/datasets/nvidia/Open-SWE-Traces
+- Dataset termgrade-trajectories: https://huggingface.co/datasets/ai-and/termgrade-trajectories
+- Dataset Nemotron-SFT-Math-v4: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Math-v4
+- Dataset Nemotron-Science-v1: https://huggingface.co/datasets/nvidia/Nemotron-Science-v1
+- Dataset Nemotron-SFT-Instruction-Following-Chat-v3: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Instruction-Following-Chat-v3

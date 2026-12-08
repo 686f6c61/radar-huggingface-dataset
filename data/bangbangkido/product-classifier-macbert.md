@@ -2,119 +2,108 @@
 
 ## Resumen
 
-Product-Classifier-MacBERT es un clasificador de texto en chino para títulos de productos de comercio electrónico, desarrollado por el usuario bangbangkido. Se trata de un ajuste fino completo (full fine-tuning) del modelo `hfl/chinese-macbert-base` sobre 88.448 títulos de entrenamiento y 11.059 de validación, con el objetivo de asignar cada título a una de 27 categorías de producto. La salida del modelo son logits sobre las 27 clases, por lo que funciona como clasificador multiclase de grano fino, no como modelo generativo.
+Product-Classifier-MacBERT es un modelo de clasificación de texto en chino para títulos de productos de comercio electrónico, desarrollado por el usuario bangbangkido. Se trata de un ajuste fino completo del encoder `hfl/chinese-macbert-base` (arquitectura BERT con corrección de errores tipográficos tipo MacBERT) sobre un corpus de 88.448 títulos de producto etiquetados en 27 categorías. El modelo recibe un título y devuelve una distribución de probabilidad sobre las 27 clases, lo que permite enrutar automáticamente productos a taxonomías de catálogo.
 
-El modelo resuelve un problema muy concreto de ingeniería de catálogo: el etiquetado taxonómico de títulos cortos y ruidosos que escriben los vendedores. La arquitectura es la de un transformer encoder BERT (MacBERT en su variante base china, ~102 M de parámetros) con una cabeza lineal de clasificación superpuesta, entrenado con una ventana de entrada de solo 32 tokens. Esa restricción es deliberada: los títulos de producto rara vez superan esa longitud y permite lotes grandes (batch size 512) y latencia muy baja en producción.
+El modelo resuelve un problema muy concreto de ingeniería de datos: la clasificación taxonómica a gran escala de listados de marketplace, donde la asignación manual de categorías es costosa y propensa a errores. Su ventana de entrada es muy corta (32 tokens, incluyendo tokens especiales), lo que refleja que el dominio de uso son títulos breves y no documentos largos. La relevancia actual radica en su tamaño contenido (aproximadamente 102 millones de parámetros, 409 MB en FP32), su licencia Apache-2.0 y la existencia de variantes cuantizadas (INT8 e INT4) que lo hacen desplegable en CPU.
 
-Su relevancia práctica está en el binomio coste/prestación: un modelo de 102 M de parámetros, ejecutable en CPU o en una GPU de consumo, con un Macro-F1 de 92,37 % y un error de calibración esperado (ECE) de 0,0079 en el conjunto de validación. La calibración especialmente baja es útil para sistemas con umbral de confianza y derivación a revisión humana. La contrapartida es que no hay licencia declarada, las métricas proceden del conjunto de validación (usado también para early stopping) y no existe clase de rechazo.
+No es un modelo generativo ni conversacional: es un clasificador discriminativo de un solo paso, sin capacidad de tool calling, razonamiento multi-paso ni generación de texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (MacBERT chino, variante base) con cabeza lineal de clasificación sobre el token [CLS] |
-| Parámetros totales | ~102,3 M (estimado a partir del state_dict `model.pt` de 409.222.415 bytes en fp32); el autor no publica el recuento explícito |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Entrada fija de 32 tokens incluidos los especiales (`max_length=32`, truncamiento del resto); el backbone MacBERT-base admite hasta 512 posiciones, pero el modelo se entrenó y exportó para 32 |
-| Tipos de cuantización | Pesos publicados en FP32 (`model.pt`); existe una variante ONNX INT8 publicada en un repositorio aparte. No se documentan GGUF, AWQ ni GPTQ |
-| Idiomas soportados | Chino (`zh`) exclusivamente |
-| Licencia | No disponible (el repositorio no declara licencia nueva; remite a la licencia del modelo base `hfl/chinese-macbert-base`) |
-| Formato de pesos | PyTorch `state_dict` (`model.pt`, `weights_only=True`), más `modeling.py` con la clase `BertTitleClassifier`; no hay safetensors ni GGUF |
+| Arquitectura | Transformer encoder BERT (MacBERT), con cabeza lineal de clasificación |
+| Parametros totales | no disponible de forma explícita; el state_dict FP32 de 409.222.415 bytes corresponde a ~102 M parámetros (BERT-base chino) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32 tokens incluyendo tokens especiales; truncamiento del resto |
+| Tipos de cuantizacion | FP32 (PyTorch y ONNX), INT8 (ONNX), INT4 (ONNX, solo en ModelScope) |
+| Idiomas soportados | chino (zh) |
+| Licencia | Apache-2.0 (pesos de ajuste fino y productos cuantizados); la del modelo base se rige por su propia página |
+| Formato de pesos | `model.pt` (state_dict PyTorch), ONNX FP32/INT8/INT4 en repos hermanos |
+| Numero de clases | 27 |
+| Tamano del repositorio | 0,4 GB |
+| Version | `20261028-170527-431825_seq32_bs512_lr2e-05_ep60_seed42_samplesall` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema clásico de encoder preentrenado más cabeza de clasificación: el encoder MacBERT genera una representación del título y una capa lineal proyecta a 27 logits, sobre los que se aplica softmax para obtener probabilidades por clase. MacBERT es la variante china de BERT que sustituye el enmascaramiento con `[MASK]` por sustituciones por palabras similares durante el preentrenamiento (masked language modeling as correction), lo que reduce el desajuste entre preentrenamiento y ajuste fino. El ajuste se realizó sobre **todas** las capas del encoder, no mediante adaptadores ni LoRA.
+La arquitectura es un encoder BERT-base con vocabulario chino y preentrenamiento MacBERT (MLM como corrección de errores, sustituyendo tokens por sinónimos similares en lugar de `[MASK]`). Sobre el encoder se añade una cabeza lineal de 27 salidas implementada en `modeling.py` como `BertTitleClassifier`. El modelo no se puede cargar con `AutoModelForSequenceClassification.from_pretrained()` ni con `pipeline()`, ya que usa una estructura personalizada; hay que instanciar la clase y cargar el `state_dict` manualmente.
 
-Los datos consisten en 88.448 títulos de entrenamiento y 11.059 de validación repartidos en 27 clases, con una distribución muy desbalanceada: la clase mayoritaria (`家居`, hogar) tiene 14.217 ejemplos de validación frente a 127 de la minoritaria (`汽车用品`, accesorios de automóvil). La receta de regularización es explícita y agresiva para un corpus de este tamaño: label smoothing 0,05, ruido de tokens 0,05, dropout 0,2 tanto en el encoder BERT como en la cabeza de clasificación, R-Drop con peso 0,5 (consistencia entre dos pasadas dropout del mismo ejemplo) y recorte de gradiente a 1,0. La optimización usa AdamW sin weight decay en sesgos y LayerNorm, precisión mixta fp16 (AMP), warmup del 10 % seguido de decaimiento lineal, batch size 512 y learning rate 2e-5. El entrenamiento se planificó a 60 épocas con early stopping (paciencia 8) y selección por Macro-F1 de validación; la mejor época fue la 30. Todo el entrenamiento se ejecutó en una única RTX 4090 de 24 GB con torch 2.13.0+cu130.
+El ajuste fino es de todos los parámetros, sobre 88.448 títulos de entrenamiento y 11.059 de validación en 27 clases. Se entrenó con AdamW (sin weight decay en bias y LayerNorm), AMP fp16, warmup del 10 % con decaimiento lineal, gradient clipping 1.0, label smoothing 0.05, ruido de tokens 0.05, dropout 0.2 en BERT y en la cabeza, y R-Drop con coeficiente 0.5. Se planificaron 60 épocas con early stopping de paciencia 8, seleccionando la mejor época (la 30) por Macro-F1 de validación. El entrenamiento se ejecutó en una RTX 4090 de 24 GB con torch 2.13.0+cu130. No se documenta uso de RLHF ni DPO, algo esperable en un clasificador supervisado.
 
 ## Capacidades
 
-- Clasificación multiclase de títulos de producto en chino sobre un espacio fijo de 27 categorías, devolviendo la distribución de probabilidad completa (no solo la etiqueta top-1).
-- Ranking de categorías candidatas: el ejemplo de la model card muestra cómo extraer las tres etiquetas más probables con sus probabilidades, útil para desambiguación o votación.
-- Alta calibración de las probabilidades (ECE de 0,0079 con 10 bins), lo que permite usar el valor de confianza como señal operativa.
-- Robustez razonable a entradas cortas y ruidosas propias de títulos de e-commerce (mezcla de marca, atributos y palabras clave sin estructura gramatical).
-- Capacidad de ejecución en CPU o GPU de forma transparente: el código de inferencia usa CUDA si está disponible y cae a CPU en caso contrario, y funciona completamente offline tras la descarga.
-- **No** soporta generación de texto, razonamiento multi-paso, tool calling ni function calling: es un encoder discriminativo.
-- **No** soporta visión, audio, agentes ni modo "thinking".
-- Capacidades multilingües: nulas fuera del chino; el vocabulario y el preentrenamiento son específicos de chino.
+- Clasificación multietiqueta en sentido probabilístico: devuelve las 27 probabilidades por título, permitiendo umbrales de confianza y top-k.
+- Clasificación de títulos de producto en chino con granularidad fina (27 categorías de comercio electrónico).
+- Robustez ante errores tipográficos y variaciones léxicas gracias al preentrenamiento MacBERT.
+- Inferencia en CPU o CUDA automática (usa CUDA si está disponible, si no CPU).
+- Ejecución offline una vez descargado el repositorio completo.
+- Calibración razonablemente buena: ECE de 0,0079 con 10 bins en validación, lo que permite usar las probabilidades como señal de confianza.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto, visión ni audio.
+- No es multilingüe: solo chino.
 
 ## Casos de uso
 
-- **Enrutamiento automático de catálogo en marketplaces**: cada título nuevo que publica un vendedor se envía al modelo para asignarle una de las 27 categorías, con la probabilidad top-1 como criterio de autoaceptación y las categorías segunda y tercera como sugerencias en la interfaz de publicación.
-- **Auditoría de taxonomía existente**: reclasificar muestras de un catálogo ya etiquetado y comparar la predicción con la etiqueta almacenada para detectar productos mal ubicados (por ejemplo, accesorios listados como producto principal) y disparar revisiones.
-- **Pre-etiquetado para anotación humana**: usar el modelo como anotador de primera pasada en un flujo de active learning; los 27 logits y su calibración permiten ordenar por incertidumbre y enviar a revisión manual solo la cola dudosa.
-- **Facetado y filtros de búsqueda**: generar la categoría como campo estructurado para construir filtros y agregaciones en el motor de búsqueda interno, aprovechando que la inferencia es de milisegundos sobre secuencias de 32 tokens.
-- **Control de calidad en publicaciones de vendedores**: validar que la categoría declarada por el vendedor coincide con la predicha y bloquear o marcar publicaciones con discrepancias sistemáticas, como paso previo en el pipeline de moderación.
-- **Segmentación de ingresos por categoría**: clasificar títulos históricos sin etiqueta para construir series de facturación por categoría y alimentar cuadros de mando comerciales sin depender de la etiqueta del vendedor.
-- **Enrutamiento de soporte y reclamaciones**: asignar el motivo de la incidencia a un equipo especializado por familia de producto (electrónica, hogar, automoción) usando el título del artículo implicado en el ticket.
-- **Señal adicional para sistemas de recomendación**: incorporar la distribución de 27 probabilidades como embedding de categoría blanda en un modelo de ranking, en lugar de una única etiqueta dura.
+- Enrutamiento automático de catálogo en marketplaces: cada título nuevo se clasifica en una de las 27 categorías antes de la revisión humana, reduciendo el trabajo manual de etiquetado. El modelo es adecuado por su alta accuracy (95,37 %) y su bajo coste de inferencia.
+- Detección de errores de categorización existentes: se reclasifican títulos ya publicados y se marcan discrepancias entre la categoría asignada y la predicha, usando el top-1 con umbral de confianza.
+- Moderación y control de calidad de listados: títulos con confianza máxima por debajo de 0,5 se derivan a revisión manual, aprovechando la calibración del modelo (ECE 0,0079).
+- Análisis de surtido y reporting: agregación de la distribución de categorías predichas sobre grandes volúmenes de títulos para informes de tendencias de producto.
+- Preetiquetado para anotación humana: el modelo genera etiquetas iniciales que los anotadores corrigen, acelerando la construcción de datasets de catálogo.
+- Despliegue en entornos con recursos limitados: la variante ONNX INT8 (152,8 MB) o INT4 (77,4 MB) permite servir el clasificador en CPU en servicios de bajo coste o en el borde, con pérdidas de accuracy de solo 0,21 y 0,05 puntos respectivamente.
+- Filtrado previo en pipelines de búsqueda: clasificar títulos para restringir la búsqueda a la categoría correcta antes de aplicar un motor de recuperación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el conjunto de validación completo (11.059 ejemplos, FP32, PyTorch). El autor advierte explícitamente de que la validación se usó para early stopping y selección de modelo, por lo que no equivalen a un test independiente.
+Resultados sobre el conjunto de validación completo (11.059 ejemplos). El autor advierte que la validación se usó para early stopping y selección de modelo, por lo que no es un test independiente.
 
-| Métrica | Valor (validación, 11.059 ejemplos) |
-|---|---:|
-| Accuracy | 95,37 % |
-| Macro Precision | 93,51 % |
-| Macro Recall | 91,62 % |
-| Macro F1 | 92,37 % |
-| Weighted F1 | 95,36 % |
-| Loss | 0,2129 |
-| ECE (10 bins) | 0,0079 |
+| Metrica | PT FP32 | ONNX INT8 | ONNX INT4 |
+|---|---:|---:|---:|
+| Accuracy | 0,9537 | 0,9516 | 0,9533 |
+| Macro Precision | 0,9351 | no disponible | no disponible |
+| Macro Recall | 0,9162 | no disponible | no disponible |
+| Macro F1 | 0,9237 | 0,9172 | 0,9190 |
+| Weighted F1 | 0,9536 | no disponible | no disponible |
+| Loss | 0,2129 | no disponible | no disponible |
+| ECE (10 bins) | 0,0079 | no disponible | no disponible |
 
-Desglose de las clases con peor comportamiento (cola de la distribución):
-
-| Clase | Ejemplos en validación | F1 |
-|---|---:|---:|
-| `汽车用品` (accesorios de automóvil) | 127 | 0,710 |
-| `运动` (deporte) | no disponible | 0,812 |
-| `礼品` (regalo) | no disponible | 0,819 |
-| `餐饮` (restauración) | no disponible | 0,829 |
-| `家居` (hogar, clase mayoritaria) | 14.217 | superior a 0,95 |
-
-El autor indica que las clases de cabeza superan habitualmente el 0,95 de F1. Para el resto de clases no se detallan cifras en la información disponible. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos alternativos en la información disponible.
+Rendimiento por clase: las clases con más datos superan habitualmente F1 0,95; las de cola son peores (`汽车用品` F1 0,710, `运动` 0,812, `礼品` 0,819, `餐饮` 0,829). La validación está fuertemente desbalanceada: la clase menor tiene 127 ejemplos y la mayor 14.217. No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- **Huella de pesos**: `model.pt` ocupa 409.222.415 bytes (~0,41 GB) en FP32; en FP16 serían ~0,2 GB y en INT8 ~0,1 GB. El repositorio completo mide 0,4 GB.
-- **VRAM estimada para inferencia**: menos de 1 GB con FP32 incluyendo activaciones para lotes pequeños; 1–2 GB con lotes de 512 secuencias de 32 tokens. Cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- **GPU recomendadas**: entrenamiento validado en una RTX 4090 de 24 GB (aunque el modelo es lo bastante pequeño para GPUs mucho menores); para inferencia bastan GTX 1660, RTX 3060, RTX 4090, T4, L4, A10, A100 u H100, sin requisitos especiales.
-- **CPU**: viable para producción de bajo volumen; con 32 tokens de entrada el coste por ejemplo es muy reducido y el autor documenta la caída automática a CPU.
-- **Opciones de despliegue**: PyTorch con `modeling.py` (único camino soportado por el autor); ONNX Runtime usando el repositorio `Product-Classifier-MacBERT-ONNX-INT8`; exportación propia a TorchScript o a formatos de serving de transformers. **No** es compatible con `AutoModelForSequenceClassification.from_pretrained()` ni con `pipeline()`, y por tanto tampoco con los atajos de vLLM, TGI, llama.cpp u Ollama, que están pensados para modelos generativos.
-- **Latencia y throughput**: no disponible. No se publican medidas de latencia ni de ejemplos por segundo.
+- VRAM estimada para inferencia FP32: aproximadamente 0,5-1 GB incluyendo activaciones para lotes pequeños; el state_dict ocupa 409 MB.
+- VRAM estimada para ONNX INT8: en torno a 150-300 MB; para INT4, en torno a 80-200 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 4090, A100 o H100 están sobredimensionadas para este modelo y solo se justifican por volumen de peticiones.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060 y superiores.
+- Despliegue: PyTorch nativo (script de ejemplo con `transformers` para el tokenizador y carga manual del `state_dict`), ONNX Runtime para las variantes cuantizadas. No se documenta soporte para vLLM, TGI ni llama.cpp, que no aplican a este tipo de clasificador.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño (encoder de ~102 M de parámetros y secuencia de 32 tokens), se espera latencia de milisegundos por lote en GPU y de decenas de milisegundos en CPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento de modelos alternativos en la información proporcionada, por lo que las celdas de rendimiento se marcan como no disponibles. La comparación se limita a parámetros y adecuación de la tarea.
-
-| Modelo | Parámetros | Contexto de entrada | Tarea | Licencia | Notas |
+| Modelo | Parametros | Contexto | Accuracy (validacion propia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Product-Classifier-MacBERT | ~102,3 M | 32 tokens (backbone 512) | Clasificación en 27 categorías de producto, chino | No declarada | Métricas solo de validación; ECE 0,0079 |
-| `hfl/chinese-macbert-base` (base sin ajustar) | ~102 M | 512 tokens | MLM / encoder genérico | No disponible en esta información | Requiere ajuste propio para clasificación; es el punto de partida de este modelo |
-| `bert-base-chinese` | ~102 M (referencia habitual) | 512 tokens | Encoder genérico en chino | No disponible en esta información | Alternativa de partida; sin datos comparativos de rendimiento en esta ficha |
-| Cualquier clasificador propietario de catálogo | no disponible | no disponible | Clasificación de producto | Propietaria | Sin datos públicos comparables |
+| Product-Classifier-MacBERT (este) | ~102 M | 32 tokens | 0,9537 | Apache-2.0 | Hugging Face, ModelScope |
+| product-title-classifier-bert-base-chinese-v2 | ~102 M (BERT-base chino) | no disponible | no disponible | no disponible | ModelScope |
+| product-title-classifier-minirbt-h288 | no disponible (MiniRBT, mas pequeno) | no disponible | no disponible | no disponible | ModelScope |
 
-No se dispone de resultados de benchmarks que permitan situar este modelo frente a alternativas en la misma tarea.
+Las alternativas listadas son variantes del mismo autor con distinta base (BERT-base-chino y MiniRBT), por lo que la comparación de rendimiento entre ellas no está publicada en la información disponible. No se conocen clasificadores públicos comparables de terceros con métricas verificables en este dominio.
 
 ## Limitaciones y advertencias
 
-- **Sin clase de rechazo**: no existe categoría `otro` ni `desconocido`. Cualquier entrada fuera de distribución (texto no comercial, otro idioma, cadena vacía) será forzada a una de las 27 clases con alguna probabilidad. El autor recomienda umbral de confianza (por ejemplo, derivar a revisión humana si la probabilidad máxima es inferior a 0,5).
-- **Tres categorías ausentes**: de las 30 originales se eliminaron `书籍` (libros), `鲜花绿植` (flores y plantas) y `钟表配饰` (relojería y complementos) por tener menos de 100 muestras. El modelo no puede predecirlas en ningún caso.
-- **Desbalanceo severo**: la clase mayoritaria multiplica por más de 100 a la minoritaria. El rendimiento en la cola es notablemente inferior (F1 0,710 en `汽车用品`) y requiere monitorización específica y posiblemente umbrales por clase.
-- **Truncamiento a 32 tokens**: cualquier información relevante que aparezca más allá del token 32 se descarta. Títulos largos con la categoría al final pueden clasificarse mal.
-- **Métricas no independientes**: todas las cifras publicadas provienen del conjunto de validación empleado para early stopping y selección de modelo (mejor época 30 de 60). No hay test ciego, por lo que el rendimiento real será con alta probabilidad algo inferior.
-- **Licencia sin declarar**: el repositorio no especifica licencia y remite a la del modelo base. Antes de un uso comercial es necesario verificar la licencia de `hfl/chinese-macbert-base` y, en su caso, contactar con el autor; a día de hoy no hay autorización explícita de uso comercial.
-- **Idioma único**: entrenado solo con títulos en chino; no generaliza a otros idiomas ni a texto conversacional o documentos largos.
-- **Integración no estándar**: requiere cargar `modeling.py` y el `state_dict` manualmente. No funciona con `pipeline()` ni con AutoModel, lo que complica el despliegue en plataformas que esperan el formato estándar de transformers.
-- **Riesgo de sesgo de catálogo**: el modelo reproduce la taxonomía y las convenciones de etiquetado del corpus de entrenamiento; si esa taxonomía cambia o el catálogo objetivo difiere, el rendimiento caerá sin señal evidente.
-- **Reproducibilidad**: el autor publica el hash SHA-256 de los pesos (`71ea8c570667faae2c64db67e9de865105b39f53c5c5a019596d4d2f9161c433`) y metadatos de entrenamiento, pero no el dataset, por lo que el ajuste no es reproducible de extremo a extremo.
-- **Sin datos de latencia ni de producción**: no hay evidencia de comportamiento bajo carga real ni de tasa de deriva (drift) a lo largo del tiempo.
+- El modelo solo cubre 27 clases; las categorías `书籍`, `鲜花绿植` y `钟表配饰` se excluyeron por tener menos de 100 muestras y no se pueden predecir.
+- No existe clase `其他` ni `desconocido`: cualquier entrada fuera de distribución se asignará a una de las 27 clases con total seguridad aparente. Es imprescindible aplicar un umbral de confianza (por ejemplo 0,5) y derivar a revisión humana.
+- Rendimiento notablemente inferior en clases de cola (F1 0,710 en `汽车用品`), que requieren monitorización específica o reentrenamiento con más datos.
+- Las métricas provienen del conjunto de validación usado para early stopping y selección de modelo, no de un test independiente; el rendimiento real en producción puede ser inferior.
+- Solo admite chino y solo títulos de producto; no es adecuado para textos largos, descripciones, opiniones, otros idiomas ni entradas vacías.
+- Ventana de 32 tokens: los títulos más largos se truncan y pueden perder información discriminativa.
+- La licencia Apache-2.0 cubre los pesos de ajuste fino y las cuantizaciones, pero el uso del modelo base `hfl/chinese-macbert-base` queda sujeto a su propia licencia.
+- El modelo requiere código personalizado (`modeling.py`) y no funciona con la API estándar de `transformers`; esto complica la integración y el mantenimiento.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de sobreconfianza en clasificaciones erróneas; la calibración medida (ECE 0,0079) mitiga pero no elimina este riesgo.
+- El repositorio tiene muy poca tracción (28 descargas, 0 likes) y una única versión publicada, sin validación comunitaria independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bangbangkido/Product-Classifier-MacBERT
+- Hugging Face (este modelo): https://huggingface.co/bangbangkido/Product-Classifier-MacBERT
 - Variante ONNX INT8: https://huggingface.co/bangbangkido/Product-Classifier-MacBERT-ONNX-INT8
+- ModelScope (FP32/INT8/INT4): https://www.modelscope.cn/models/bangbangkido/product-title-classifier-chinese-macbert-base
+- Baseline BERT-base-chinese v2 (ModelScope): https://www.modelscope.cn/models/bangbangkido/product-title-classifier-bert-base-chinese-v2
+- Version ligera MiniRBT h288 (ModelScope): https://www.modelscope.cn/models/bangbangkido/product-title-classifier-minirbt-h288
 - Modelo base: https://huggingface.co/hfl/chinese-macbert-base
-- Paper de MacBERT (Revisiting Pre-trained Models for Chinese Natural Language Processing, Cui et al., 2020): https://arxiv.org/abs/2004.13922
-- Repositorio oficial de MacBERT: https://github.com/ymcui/MacBERT

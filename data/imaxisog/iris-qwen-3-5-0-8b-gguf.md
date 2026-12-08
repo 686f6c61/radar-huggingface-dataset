@@ -2,99 +2,107 @@
 
 ## Resumen
 
-Iris Qwen 3.5 0.8B es un modelo de lenguaje especializado en corrección gramatical y reescritura de tono, desarrollado por ImAXISOG como parte de la aplicación de escritura on-device Iris. Se trata de un fine-tuning mediante LoRA del modelo base Qwen/Qwen3.5-0.8B, con 752 millones de parámetros totales, orientado exclusivamente a dos tareas: "Fix" (corregir ortografía, gramática, mayúsculas y puntuación sin alterar el contenido) y "Tones" (reescribir mensajes en tono profesional, amigable, más corto, más claro o divertido).
+Iris Qwen 3.5 0.8B es un modelo de lenguaje compacto especializado en corrección gramatical y reescritura de tono, desarrollado por ImAXISOG como parte de la aplicación Iris, una herramienta de escritura que se ejecuta localmente en el dispositivo. Se trata de un fine-tune mediante LoRA sobre el modelo base Qwen/Qwen3.5-0.8B de Alibaba, con 752 millones de parámetros totales y distribuido en formato GGUF para su uso con llama.cpp. El modelo está diseñado para dos tareas concretas: corregir ortografía, gramática, mayúsculas y puntuación sin alterar el contenido, y reescribir mensajes en distintos tonos (profesional, amigable, más corto, más claro o divertido).
 
-El modelo está diseñado para ejecutarse en hardware muy limitado: PCs con 4 GB de RAM, CPUs antiguas de doble o cuádruple núcleo y portátiles de gama baja, con un peso de tan solo 471 MB en cuantización Q4_K_S y un uso de memoria en torno a 0,8 GB. Su enfoque es English-first, con soporte secundario de hindi y hinglish, y no está entrenado para ninguna otra tarea fuera de la corrección y reescritura de textos.
+La relevancia de este modelo radica en su extrema ligereza: con un archivo GGUF de 471 MB en cuantización Q4_K_S, puede ejecutarse en equipos con tan solo 4 GB de RAM, incluyendo portátiles antiguos con CPUs de doble o cuádruple núcleo. El modelo está optimizado para inglés y declara soporte secundario de hindi, aunque el propio autor recomienda usar las variantes de mayor tamaño (2B o E4B) para hindi y hinglish. La versión 0.8.0 introduce un modo de edición híbrida que devuelve un token de confirmación único cuando el texto no contiene errores, acelerando significativamente la inferencia en borradores limpios.
 
-La relevancia actual del modelo radica en su propuesta de inferencia local ultrarrápida (latencia sub-segundo en CPU) para tareas de escritura cotidiana, sin dependencia de la nube. La versión 0.8.0 introduce un modo híbrido de "Fix" que devuelve un único token de confirmación cuando el borrador está limpio y solo emite las líneas modificadas cuando hay errores localizados, lo que acelera la inferencia entre 2,2 y 4,7 veces en CPUs x86 con AVX2.
+El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y está pensado exclusivamente para tareas de escritura, no como un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5, fine-tuning LoRA) |
+| Arquitectura | Transformer decoder-only (Qwen 3.5), fine-tune con LoRA |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q5_K, Q4_K_S (v0.8.0 471 MB; v0.7.0 legacy 505 MB); MLX 4-bit (444 MB) |
-| Idiomas soportados | en, hi (hindi y hinglish con calidad limitada) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), MLX |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_S (471 MB, v0.8.0), Q4_K_S legacy (505 MB, v0.7.0), Q5_K con imatrix de 600 bloques; MLX 4-bit (444 MB) en repo separado |
+| Idiomas soportados | Inglés (principal), hindi (declarado, con rendimiento limitado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp), MLX 4-bit en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de 752 millones de parámetros, y se ha fine-tuneado mediante LoRA para dos tareas concretas de escritura: corrección ("Fix") y reescritura de tono ("Tones"). El autor no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, aunque sí indica que la versión 0.8.0 se entrenó con datos equilibrados de Fix de solo edición y de tonos, y que la cuantización GGUF Q5_K se calibró con una imatrix de 600 bloques específica de Iris.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer decoder-only de 752 millones de parámetros, y se ha ajustado mediante LoRA para dos tareas específicas de escritura. El entrenamiento combina datos de corrección de edición (edit-only Fix) y datos de reescritura de tono, equilibrados para que el modelo pueda alternar entre ambos modos. La versión 0.8.0 introduce un mecanismo híbrido de edición que permite al modelo emitir un único token de confirmación (representado como una marca de verificación) cuando el borrador no contiene errores, o emitir únicamente las líneas de fragmento modificadas (con el prefijo §k) cuando los errores están localizados en frases concretas, con retroceso automático al modo de corrección plano si es necesario.
 
-La innovación técnica destacable es el modo híbrido "Edit-only Fix": cuando un borrador no contiene errores, el modelo devuelve un único token de confirmación (representado como una marca de verificación), y cuando hay errores localizados emite solo las líneas del fragmento modificado (prefijadas con §k), con un fallback automático al modo Fix plano. Según el autor, esto acelera la inferencia entre 4,0 y 4,7 veces en borradores largos limpios y entre 2,2 y 2,3 veces en borradores largos con un solo error (por ejemplo, de 83 a 19 tokens). Los pesos se distribuyen en formato GGUF para llama.cpp y en MLX 4-bit para Macs.
+La cuantización GGUF se ha calibrado con una imatrix específica de Iris de 600 bloques, lo que mejora la calidad de la cuantización para el dominio de escritura. El modelo se distribuye con la opción `--no-mtp` (sin multi-token prediction) en llama.cpp. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre la composición detallada del dataset más allá de las tareas mencionadas. No se menciona el uso de RLHF o DPO en la información disponible.
 
 ## Capacidades
 
-- Corrección de ortografía, gramática, mayúsculas y puntuación sin alterar el contenido original, las abreviaturas, el argot ni el registro del usuario.
-- Devolución del texto sin cambios cuando el borrador no contiene errores (token único de confirmación en modo híbrido).
-- Reescritura de tono en cinco estilos: Professional, Friendly, Shorter, Clearer y Funny, preservando todos los puntos, quién hace qué y las preguntas como preguntas.
-- Modo de edición selectiva que emite solo los fragmentos modificados en borradores con errores localizados.
-- Soporte de hindi y hinglish para corrección y tonos (con calidad notablemente inferior al inglés, según los benchmarks del autor).
-- No dispone de tool calling, function calling, razonamiento multi-paso, visión, audio ni modo thinking según la información disponible.
+- Corrección de ortografía, gramática, mayúsculas y puntuación en inglés, preservando el vocabulario, las formas abreviadas, el argot y el registro casual del texto original.
+- Devolución del texto sin cambios (con token de confirmación) cuando el borrador no contiene errores.
+- Reescritura de tono en cinco estilos: Professional (profesional), Friendly (amigable), Shorter (más corto), Clearer (más claro) y Funny (divertido).
+- Preservación de todos los puntos del mensaje original, de quién hace qué y de las preguntas formuladas como preguntas durante la reescritura.
+- Modo de edición híbrida con emisión selectiva de fragmentos modificados (§k) para borradores con errores localizados.
+- Soporte declarado de hindi y hinglish, aunque con rendimiento notablemente inferior al inglés según los benchmarks del autor.
+- Ejecución en dispositivo (on-device) con requisitos mínimos de memoria.
+- No se menciona soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Corrección de correos y mensajes en tiempo real en portátiles antiguos: el modelo cabe en 0,8 GB de RAM y ofrece latencia sub-segundo en CPU, por lo que puede integrarse en un cliente de correo o mensajería que corrija el texto mientras el usuario escribe sin conexión a la nube.
-- Reescritura de tono para comunicación profesional: un usuario redacta un mensaje informal y el modelo lo convierte a tono Professional o Friendly conservando todos los puntos y preguntas, útil en herramientas de atención al cliente o comunicación interna.
-- Acortado y clarificación de textos largos: el modo Shorter reduce la longitud de un mensaje manteniendo la información esencial, adecuado para resúmenes de correos o mensajes en chats de equipo.
-- Aplicaciones de escritura asistida on-device: integración en editores de texto o apps de notas para Windows de 4 GB o Macs con poca memoria, usando el formato GGUF con llama.cpp o el formato MLX en Apple Silicon.
-- Corrección de borradores en inglés para hablantes no nativos: el modo Fix corrige gramática y puntuación sin reescribir el estilo del usuario, lo que resulta útil en herramientas de aprendizaje de idiomas o de revisión de documentación.
-- Procesamiento por lotes de textos en entornos con recursos limitados: al ser un modelo de 471 MB y con un modo de edición selectiva que reduce el número de tokens generados, puede ejecutarse en servidores modestos o en contenedores sin GPU para tareas de normalización de textos.
-- Reescritura con tono divertido para contenido informal: el modo Funny permite generar versiones desenfadadas de mensajes, aunque con una tasa de aceptación baja según los benchmarks del autor, por lo que se recomienda como sugerencia y no como salida automática.
+- Corrección gramatical en aplicaciones de escritura: el modelo puede integrarse en editores de texto o clientes de correo para corregir ortografía y puntuación sin alterar el estilo del usuario, gracias a su modo Fix que preserva el vocabulario y el registro original.
+- Reescritura de correos electrónicos profesionales: un usuario puede transformar un borrador informal en un mensaje con tono Professional, manteniendo todos los puntos y preguntas, lo que resulta adecuado para comunicaciones laborales en entornos con recursos limitados.
+- Acortamiento de mensajes para plataformas con límite de caracteres: el tono Shorter permite condensar textos largos manteniendo la información esencial, útil en redes sociales o mensajería instantánea.
+- Clarificación de instrucciones o documentación: el tono Clearer reescribe pasajes confusos para mejorar su legibilidad, adecuado para manuales técnicos o notas internas.
+- Ejecución en equipos antiguos o de gama baja: al requerir menos de 0.9 GB de RAM en Windows 11 y funcionar en CPUs x86 con AVX2, puede desplegarse en portátiles de 4 GB o en máquinas virtuales de 2 vCPU, lo que lo hace viable en entornos educativos o de oficina con hardware obsoleto.
+- Procesamiento por lotes de borradores en pipelines locales: la velocidad de corrección en caliente (1.47 s en una VM de 2 vCPU y 4 GB) permite integrarlo en flujos de preprocesamiento de textos antes de su publicación o envío.
+- Aplicaciones de mensajería con privacidad: al ejecutarse completamente en el dispositivo, el modelo permite corregir y reescribir mensajes sin enviar el contenido a servidores externos, lo que es relevante para comunicaciones sensibles.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (test ciego de Iris, no verificados de forma independiente):
+Los resultados que se presentan a continuación han sido declarados por el autor del modelo en su model-index y no han sido verificados de forma independiente. Las pruebas se realizaron sobre el conjunto denominado Iris blind test.
 
-| Tarea | Dataset | Metrica | Valor |
+| Tarea | Conjunto de evaluación | Métrica | Valor |
 |---|---|---|---|
-| English Fix | Iris blind test, English Fix (50 drafts) | accepted (%) | 72 |
-| Professional and Friendly | Iris blind test, Professional and Friendly (100 answers) | would send (%) | 67 |
-| Shorter and Clearer | Iris blind test, Shorter and Clearer (100 answers) | would send (%) | 49 |
-| Funny | Iris blind test, Funny (50 answers) | would send (%) | 20 |
-| Hindi and Hinglish, Fix (into English) | Iris blind test (82 drafts) | accepted (%) | 21 |
-| Hindi and Hinglish, tones (into English) | Iris blind test (120 answers) | would send (%) | 3 |
+| English Fix | Iris blind test, English Fix (50 borradores) | accepted (%) | 72 |
+| Professional and Friendly | Iris blind test, Professional and Friendly (100 respuestas) | would send (%) | 67 |
+| Shorter and Clearer | Iris blind test, Shorter and Clearer (100 respuestas) | would send (%) | 49 |
+| Funny | Iris blind test, Funny (50 respuestas) | would send (%) | 20 |
+| Hindi and Hinglish, Fix (into English) | Iris blind test, Hindi and Hinglish, Fix (into English) (82 borradores) | accepted (%) | 21 |
+| Hindi and Hinglish, tones (into English) | Iris blind test, Hindi and Hinglish, tones (into English) (120 respuestas) | would send (%) | 3 |
 
-El autor reporta además métricas de rendimiento en hardware: 1,47 s de Fix en caliente en una VM Windows 11 de 2 vCPU y 4 GB de RAM, y 0,08 s de mediana en Mac con MLX. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 0,79–0,85 GB de working set en Windows 11 con la cuantización Q4_K_S de 471 MB; 836 MB de pico dejando 1,56 GB de RAM libre en una VM de 4 GB.
-- GPU recomendadas: no requiere GPU; está diseñado para CPU. En Mac puede ejecutarse con MLX 4-bit (444 MB, 0,87 GB de pico).
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1 GB de VRAM libre, aunque su uso previsto es CPU.
-- Opciones de despliegue: llama.cpp (formato GGUF), MLX en Apple Silicon; compatible con endpoints según los tags del repositorio.
-- Latencia y throughput: Fix en caliente de 1,47 s en VM Windows 11 de 2 vCPU y 4 GB; 0,08 s de mediana en Mac con MLX; aceleraciones de 2,2–4,7 veces en modo híbrido sobre CPUs x86 con AVX2.
+- VRAM/RAM estimada para inferencia: 0.79–0.85 GB de working set en Windows 11 con la cuantización Q4_K_S de 471 MB; 836 MB de pico dejando 1.56 GB de RAM libre en una VM de 2 vCPU y 4 GB.
+- GPU recomendadas: no se especifican GPU dedicadas; el modelo está optimizado para ejecución en CPU. En Mac, la variante MLX 4-bit requiere 0.87 GB de pico.
+- Compatibilidad con GPU de consumo: no se detalla, pero por tamaño (menos de 1 GB en cuantización 4-bit) cabría en cualquier GPU de consumo con al menos 1 GB de VRAM libre, aunque el enfoque del autor es la ejecución en CPU.
+- Opciones de despliegue: llama.cpp (formato GGUF), MLX en macOS (repo separado), y por extensión cualquier runtime compatible con GGUF como Ollama o servidores basados en llama.cpp. No se menciona vLLM ni TGI.
+- Latencia y throughput: 1.47 s en caliente para Fix en una VM de 2 vCPU y 4 GB con Windows 11; 0.08 s de mediana en Mac con MLX. El modo de edición híbrida de la versión 0.8.0 es entre 4.0 y 4.7 veces más rápido en borradores largos sin errores y entre 2.2 y 2.3 veces más rápido en borradores largos con un solo error (por ejemplo, de 83 a 19 tokens) en CPU x86 con AVX2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Iris Qwen 3.5 0.8B (Tiny) | 752 M | no disponible | en, hi | apache-2.0 | Corrección y tono on-device |
-| Iris Qwen 3.5 2B (Fast) | no disponible | no disponible | en, hi | apache-2.0 | Corrección y tono, mayor calidad en hindi/hinglish |
-| Iris Gemma 4 E4B (Best quality) | no disponible | no disponible | en, hi | no disponible | Corrección y tono, máxima calidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Iris Qwen 3.5 0.8B (este modelo) | 752 M | No disponible | en, hi | Apache 2.0 | GGUF, MLX | Especializado en Fix y tonos; 471 MB en Q4_K_S |
+| Iris Qwen 3.5 2B | No disponible | No disponible | en, hi | Apache 2.0 | GGUF, MLX | Misma familia, mayor calidad en Shorter, Clearer e hindi; 1.21 GB de descarga |
+| Iris Gemma 4 E4B IT | No disponible | No disponible | en, hi | No disponible | GGUF, MLX | Mayor calidad, especialmente en hindi y hinglish; 4.58 GB de descarga |
+| Qwen/Qwen3.5-0.8B (base) | 752 M | No disponible | No disponible | No disponible | Safetensors | Modelo base sin fine-tune; no especializado en corrección ni tono |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada, salvo las recomendaciones del autor por hardware: Tiny para 4 GB de RAM, Fast para 8 GB o más y Best quality para 16 GB o más cuando el hindi o el hinglish son prioritarios.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada, más allá de las recomendaciones cualitativas del autor sobre qué tamaño usar según el hardware y el idioma.
 
 ## Limitaciones y advertencias
 
-- Modelo English-first: el rendimiento en hindi y hinglish es bajo según los propios benchmarks del autor (21 % de aceptación en Fix y 3 % en tonos), por lo que no es adecuado para producción en esos idiomas.
-- El modo Funny tiene una tasa de aceptación del 20 %, lo que indica alta probabilidad de que la reescritura no sea satisfactoria; conviene usarlo como sugerencia editable.
-- Riesgo de alucinación y de alteración del contenido: aunque el modelo está entrenado para no cambiar el significado, no hay garantía de que preserve todos los matices en textos ambiguos o muy informales.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio; su uso fuera de corrección y reescritura de tono no está previsto ni validado.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; el test ciego de Iris es un conjunto propio, no un benchmark estándar.
-- Licencia Apache 2.0: permite uso comercial, pero al ser una versión modificada de Qwen 3.5 0.8B conviene revisar los términos de la licencia del modelo base y las obligaciones de atribución.
-- La longitud de contexto no está documentada, lo que limita la planificación de cargas con textos largos.
-- El modelo está pensado para ejecución local en hardware muy limitado; su calidad en tareas generales de generación de texto no está evaluada y probablemente sea baja.
+- El modelo está entrenado exclusivamente para dos tareas (Fix y tonos); no es un modelo de propósito general y no debe usarse para generación libre, razonamiento, código o matemáticas.
+- El rendimiento en hindi y hinglish es muy bajo según los propios benchmarks del autor (21% en Fix y 3% en tonos), por lo que no se recomienda su uso para estos idiomas; el autor sugiere las variantes de 2B o E4B.
+- El tono Funny obtiene solo un 20% de respuestas que el evaluador enviaría, lo que indica una calidad limitada en ese estilo concreto.
+- El tono Shorter and Clearer obtiene un 49% de aceptación, por debajo del 67% de Professional and Friendly, lo que sugiere que la condensación y clarificación son tareas más difíciles para este tamaño.
+- Los benchmarks son declarados por el autor, no verificados de forma independiente, y se basan en un conjunto de evaluación propietario (Iris blind test) con tamaños de muestra pequeños (50 a 120 elementos).
+- Riesgo de alucinación: aunque el modelo está diseñado para preservar el contenido original, en tareas de reescritura podría introducir cambios no deseados o perder información en textos largos o complejos; se recomienda revisión humana en contextos críticos.
+- Limitaciones de contexto: no se ha especificado la longitud máxima de contexto, lo que impide garantizar el comportamiento en documentos extensos.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo deriva de Qwen 3.5 0.8B y el autor indica que se trata de una versión modificada; conviene revisar los términos de la licencia del modelo base.
+- El modelo está optimizado para inglés; su uso en otros idiomas distintos del hindi no está respaldado por datos.
+- La cuantización Q4_K_S puede introducir degradaciones de calidad frente a los pesos originales en safetensors, aunque el autor ha calibrado la imatrix específicamente para el dominio de escritura.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ImAXISOG/iris-qwen-3.5-0.8b-gguf
+- Modelo en Hugging Face: https://huggingface.co/ImAXISOG/iris-qwen-3.5-0.8b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Variante Fast (Qwen 3.5 2B): https://huggingface.co/ImAXISOG/iris-qwen-3.5-2b-gguf
-- Variante Best quality (Gemma 4 E4B): https://huggingface.co/ImAXISOG/iris-gemma-4-e4b-it-gguf
 - Variante MLX: https://huggingface.co/ImAXISOG/iris-qwen-3.5-0.8b-mlx
+- Variante Fast (Qwen 3.5 2B) GGUF: https://huggingface.co/ImAXISOG/iris-qwen-3.5-2b-gguf
+- Variante Fast (Qwen 3.5 2B) MLX: https://huggingface.co/ImAXISOG/iris-qwen-3.5-2b-mlx
+- Variante Best quality (Gemma 4 E4B) GGUF: https://huggingface.co/ImAXISOG/iris-gemma-4-e4b-it-gguf
+- Variante Best quality (Gemma 4 E4B) MLX: https://huggingface.co/ImAXISOG/iris-gemma-4-e4b-it-mlx
 - Colección de modelos Iris: https://huggingface.co/collections/ImAXISOG/iris-writing-models-6afd5f1c54a5d9692f56c625
+- Aplicación Iris: https://iris.imabhishek.fyi/

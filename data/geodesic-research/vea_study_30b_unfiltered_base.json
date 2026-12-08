@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "geodesic-research/vea_study_30b_unfiltered_base",
+  "slug": "geodesic-research-vea_study_30b_unfiltered_base",
+  "author": "geodesic-research",
+  "url": "https://huggingface.co/geodesic-research/vea_study_30b_unfiltered_base",
+  "created_at": "2026-12-07T15:06:32.000Z",
+  "updated_at": "2026-12-07T15:40:59.000Z",
+  "license": "nvidia-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "nemotron_h",
+    "nemotron-h",
+    "moe",
+    "from-scratch",
+    "pretraining-research",
+    "geodesic",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
+    "base_model:finetune:nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 31577937344,
+  "parameters_human": "31.58B",
+  "storage_bytes": 1010524101612,
+  "storage_human": "1010.5 GB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

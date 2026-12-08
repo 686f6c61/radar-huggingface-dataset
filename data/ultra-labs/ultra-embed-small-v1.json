@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "ultra-labs/Ultra-Embed-Small-v1",
+  "slug": "ultra-labs-ultra-embed-small-v1",
+  "author": "ultra-labs",
+  "url": "https://huggingface.co/ultra-labs/Ultra-Embed-Small-v1",
+  "created_at": "2026-12-08T00:13:30.000Z",
+  "updated_at": "2026-12-08T00:14:35.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "bert",
+    "embeddings",
+    "retrieval",
+    "rag",
+    "ultra-labs",
+    "feature-extraction",
+    "en",
+    "license:mit",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 33,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33360512,
+  "parameters_human": "33.4M",
+  "storage_bytes": 134177700,
+  "storage_human": "134 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accueil - ULTRA",
+      "url": "https://sports-ultra.com/",
+      "snippet": "Faire une partie en famille ou entre amis, rien de plus simple avec ULTRA. 32 terrains vous attendent tous les jours dans nos 10 …"
+    },
+    {
+      "title": "Définitions : ultra - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/ultra/80468",
+      "snippet": "ultra - Définitions Français : Retrouvez la définition de ultra... - synonymes, homonymes, difficultés, citations."
+    },
+    {
+      "title": "Ultras (supporters) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Ultras_(supporters)",
+      "snippet": "Les dépenses couvrent les deux aspects de la vie d'un groupe ultra : l'organisation des déplacements (en car généralement) et la …"
+    },
+    {
+      "title": "Ultra Music Festival - The world's premier electronic music festival ...",
+      "url": "https://ultramusicfestival.com/",
+      "snippet": "ULTRA MIAMI 2024 – Music is the answer (Official Aftermovie) ULTRA MIAMI 2023 – VICE CITY (Official Aftermovie) ULTRA MIAMI …"
+    }
+  ]
+}

@@ -2,84 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-oQ4-mtp es una cuantizacion en 4 bits (formato oQ, orientado a Apple Silicon) de un modelo Qwen4 con arquitectura MoE (Mixture of Experts), publicado por el usuario TokenAI-zer. Se trata de una variante "abliterated", es decir, una version del modelo original a la que se le han eliminado o atenuado los mecanismos de rechazo (refusal) mediante tecnicas de abliteration sobre las direcciones de activacion, lo que da lugar a un modelo sin censura alineada. El modelo base declarado es orcarouter/Qwen4-35B-A3B-abliterated-GGUF, y este repositorio ofrece una conversion a safetensors cuantizado compatible con la libreria MLX de Apple.
+Qwen4-35B-A3B-abliterated-oQ4-mtp es una cuantización de 4 bits en formato MLX del modelo Qwen4-35B-A3B en su variante "abliterated" (sin censura). Lo publica el usuario TokenAI-zer sobre el trabajo previo de orcarouter, y está pensado para ejecutarse en Apple Silicon mediante el framework MLX. El modelo base es un transformer de tipo Mixture of Experts (MoE) con arquitectura identificada como qwen4_moe, orientado a tareas de imagen-texto-a-texto (multimodal) y generación de lenguaje.
 
-El nombre indica una configuracion MoE con 35B parametros (designacion comercial) y 3B parametros activos, aunque los safetensors del repositorio suman 56.823.261.843 parametros totales, discrepancia habitual entre el nombre comercial y el conteo real de pesos (posiblemente por incluir capas de vision y embeddings). El modelo es multimodal (pipeline image-text-to-text), soporta decodificacion especulativa mediante MTP (Multi-Token Prediction) y esta pensado para ejecucion local en hardware Apple Silicon a traves de MLX.
+La ficha técnica declarada en el repositorio indica 56.823.261.843 parámetros totales según los tensores safetensors, aunque el nombre comercial del modelo es "35B-A3B", lo que sugiere 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token (patrón habitual en MoE con expertos dispersos). El repositorio ocupa 35,2 GB, coherente con una cuantización de 4 bits del checkpoint. Incluye la etiqueta mtp (multi-token prediction) y speculative-decoding, lo que apunta a módulos auxiliares para decodificación especulativa.
 
-La relevancia de esta ficha es doble: por un lado documenta una cuantizacion de un modelo Qwen4 abliterated para el ecosistema Apple; por otro, advierte de que se trata de un modelo sin alineacion de seguridad, con acceso restringido (gated) y con implicaciones de uso que conviene conocer antes de desplegarlo. La licencia declarada es Apache 2.0.
+Es relevante para desarrolladores que trabajan en Mac con chip Apple Silicon y necesitan un modelo multimodal sin restricciones de contenido, con licencia Apache 2.0 y capacidad de decodificación especulativa. El acceso está restringido (gated): hay que aceptar condiciones en Hugging Face antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
-| Parametros totales | 56.823.261.843 (segun safetensors); designacion comercial 35B-A3B |
-| Parametros activos | 3B (aproximado, segun designacion A3B) |
+| Arquitectura | Transformer Mixture of Experts (qwen4_moe) |
+| Parametros totales | 56.823.261.843 (según safetensors); nombre comercial 35B-A3B |
+| Parametros activos | aproximadamente 3B (según nomenclatura A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (oQ4), formato oQ para MLX |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), cuantizado 4-bit |
+| Tipos de cuantizacion | 4 bits (oQ4), formato MLX |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), cuantización oQ4 |
+| Pipeline | image-text-to-text (multimodal) |
+| Libreria | mlx |
+| Tamano del repo | 35,2 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos (MoE) de tipo transformer, con un total de pesos que ronda los 56.800 millones y una activacion estimada de 3.000 millones por token, lo que reduce el coste computacional en inferencia respecto a un modelo denso del mismo tamano. Incluye componentes multimodales (vision) dado su pipeline image-text-to-text, y soporta MTP (Multi-Token Prediction), una tecnica de decodificacion especulativa que permite predecir varios tokens por paso y acelerar la generacion en hardware compatible. La cuantizacion oQ4 reduce los pesos a 4 bits para su ejecucion en Apple Silicon mediante MLX.
+El modelo base es un transformer de tipo Mixture of Experts con visión integrada (pipeline image-text-to-text). La nomenclatura "A3B" indica activación de aproximadamente 3 mil millones de parámetros por token sobre un total nominal de 35 mil millones, patrón típico de MoE con enrutamiento disperso. La variante "abliterated" implica que se han eliminado o neutralizado direcciones de rechazo en el espacio de activaciones, dando lugar a un modelo sin censura alineada. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original. La variante "abliterated" implica una modificacion post-entrenamiento que elimina direcciones de rechazo en el espacio de activaciones, pero no se documentan en la informacion disponible los detalles tecnicos de ese proceso ni su impacto cuantificado en benchmarks.
+La cuantización oQ4 es una variante de 4 bits para MLX, y el sufijo mtp indica la presencia de módulos de multi-token prediction, utilizados para decodificación especulativa (speculative decoding), técnica que acelera la generación prediciendo varios tokens por paso y verificándolos en paralelo. No se dispone de detalles sobre la innovación concreta de atención ni sobre la estrategia de entrenamiento multimodal (número de pares imagen-texto, resolución de entrada, etc.).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles y chino.
-- Procesamiento de imagenes y texto (image-text-to-text), con capacidad de responder sobre contenido visual.
-- Razonamiento multi-paso y cadenas de pensamiento (etiquetas think, segun el ecosistema Qwen).
-- Decodificacion especulativa mediante MTP para acelerar la inferencia.
-- Ejecucion local en Apple Silicon a traves de MLX.
-- Capacidades de codigo y matematicas heredadas del modelo base Qwen4 (no verificadas en este repositorio).
-- Sin alineacion de rechazo (abliterated), lo que implica que no aplica filtros de seguridad conversacionales.
+- Generación de texto y razonamiento general en inglés y chino.
+- Comprensión de imágenes y respuesta multimodal (image-text-to-text).
+- Decodificación especulativa mediante módulos MTP, orientada a reducir latencia en Apple Silicon.
+- Cuantización de 4 bits optimizada para MLX, con menor huella de memoria.
+- Variante abliterated: sin mecanismos de rechazo alineados, responde a solicitudes que modelos alineados rechazarían.
+- No se confirma soporte de tool calling ni function calling en la información disponible.
+- No se confirma soporte explícito de agentes o razonamiento multi-paso.
+- Idiomas: inglés y chino; el castellano no está declarado como soportado.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo para analizar sesgos, riesgos y eficacia de tecnicas de abliteration en entornos controlados.
-- Evaluacion de cuantizacion en Apple Silicon: sirve para medir la degradacion de calidad y el rendimiento de la cuantizacion oQ4 frente al modelo en precision completa en chips M-series.
-- Prototipado local de asistentes multimodales: al ejecutarse con MLX en equipos Apple, permite desarrollar demos de vision-lenguaje sin depender de la nube.
-- Pruebas de decodificacion especulativa: el soporte MTP permite experimentar con tecnicas de aceleracion de inferencia y medir su impacto en latencia y throughput.
-- Generacion de contenido en ingles y chino: util para tareas de redaccion y traduccion entre ambos idiomas en entornos de investigacion.
-- Analisis de imagenes en pipelines offline: al ser multimodal y local, puede integrarse en flujos de procesamiento de documentos o imagenes donde la privacidad impide el envio a servicios externos.
+- Inferencia local en Mac con Apple Silicon: el formato MLX y la cuantización de 4 bits permiten ejecutar el modelo en equipos con memoria unificada amplia, sin GPU dedicada.
+- Investigación sobre alineación y seguridad: la variante abliterated sirve para estudiar el comportamiento de modelos sin rechazo y comparar con la versión alineada.
+- Análisis de imágenes con descripción textual: al ser image-text-to-text, se puede usar para extraer descripciones, etiquetas o resúmenes de imágenes en pipelines locales.
+- Prototipado de asistentes multilingües inglés-chino: útil para aplicaciones dirigidas a esos dos mercados sin depender de APIs externas.
+- Evaluación de decodificación especulativa: los módulos MTP permiten medir ganancias de throughput frente a decodificación autoregresiva estándar en MLX.
+- Generación de contenido sin restricciones en entornos controlados: para investigación creativa o red teaming, siempre con revisión humana posterior.
+- Pruebas de cuantización: comparar la calidad de oQ4 frente a otras cuantizaciones del mismo modelo base en tareas de visión y texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada estimada: al tratarse de una cuantizacion 4-bit de un modelo de ~56.800 millones de parametros, el peso en disco es de 35,2 GB; se necesita memoria unificada disponible en torno a 36-40 GB para cargar el modelo, mas margen para el contexto y las activaciones.
-- Hardware objetivo: Apple Silicon con MLX (chips M-series con memoria unificada suficiente, como M2/M3/M4 Pro, Max o Ultra de 48 GB o mas).
-- No es compatible de forma nativa con GPUs NVIDIA mediante este repositorio (formato MLX); para CUDA habria que recurrir al modelo base en GGUF u otra cuantizacion.
-- Despliegue: libreria MLX; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este repositorio concreto.
-- Latencia y throughput: no disponibles; el soporte MTP deberia reducirlos respecto a decodificacion autoregresiva estandar, pero no se aportan cifras.
+- VRAM/memoria unificada estimada: el repo pesa 35,2 GB en cuantización de 4 bits; se recomienda al menos 40-48 GB de memoria unificada para cargar el modelo con margen para el contexto y los buffers de visión.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (M2 Ultra, M3 Max con 48 GB o más, M4 Max). No está pensado para GPUs NVIDIA por el formato MLX.
+- Cabe en consumer GPU: no en el sentido habitual (NVIDIA/AMD); en Apple Silicon de gama alta sí, siempre que la memoria unificada sea suficiente.
+- Opciones de despliegue: framework MLX (librería declarada). No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles; la presencia de MTP sugiere optimización para decodificación especulativa, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-oQ4-mtp (este) | ~56,8B totales, ~3B activos | no disponible | Apache 2.0 | Gated en Hugging Face, formato MLX |
-| Qwen4-35B-A3B-abliterated-GGUF (base) | ~35B (designacion) | no disponible | Apache 2.0 | Hugging Face, formato GGUF |
-| Modelo Qwen4 original (no abliterated) | ~35B MoE | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-abliterated-oQ4-mtp | 56,8B totales (nominal 35B-A3B) | no disponible | Apache 2.0 | MLX safetensors 4-bit | Multimodal, abliterated, MTP, Apple Silicon |
+| Qwen4-35B-A3B-abliterated-GGUF (base) | 35B-A3B | no disponible | Apache 2.0 | GGUF | Mismo modelo base, formato GGUF para llama.cpp |
+| Modelos MoE multimodales de la familia Qwen (versiones previas) | variable | no disponible | variable | safetensors/GGUF | Alternativas de referencia de la misma familia |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: carece de mecanismos de rechazo, por lo que puede generar contenido danino, ofensivo o inseguro sin filtros; no es apto para aplicaciones de cara al publico sin capas adicionales de moderacion.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
-- Riesgo de alucinacion inherente a los LLM, agravado por la falta de alineacion.
-- La cuantizacion 4-bit puede degradar la calidad respecto al modelo en precision completa; no se aportan metricas de esa degradacion.
-- Discrepancia entre el nombre comercial (35B) y el conteo real de safetensors (~56,8B), que conviene verificar antes de dimensionar hardware.
-- Formato MLX limita el despliegue a ecosistema Apple; no hay soporte documentado para CUDA.
-- No se documentan sesgos especificos ni evaluaciones de seguridad del modelo base.
+- Modelo abliterated: elimina los mecanismos de rechazo, por lo que puede generar contenido dañino, ofensivo o inexacto sin filtros. Requiere moderación externa en producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
+- Longitud de contexto no especificada; no se puede planificar su uso en tareas de contexto largo sin verificación.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la distribución automatizada.
+- Formato MLX: no es portable a GPUs NVIDIA ni a la mayoría de stacks de servidor; queda circunscrito a Apple Silicon.
+- Licencia Apache 2.0 permite uso comercial, pero la naturaleza abliterated puede entrar en conflicto con políticas de contenido de plataformas o con obligaciones regulatorias.
+- No se confirma soporte de tool calling ni de agentes; verificar antes de integrar en pipelines automatizados.
+- La discrepancia entre el nombre comercial (35B) y los parámetros reales (56,8B) debe tenerse en cuenta al estimar requisitos de memoria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TokenAI-zer/Qwen4-35B-A3B-abliterated-oQ4-mtp
-- Modelo base: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF
+- Modelo base (GGUF): https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF
+- Framework MLX: https://github.com/ml-explore/mlx
+- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

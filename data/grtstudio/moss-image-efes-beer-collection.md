@@ -2,93 +2,91 @@
 
 ## Resumen
 
-MOSS-Image-EFES-Beer-Collection es un adaptador LoRA de texto a imagen publicado por el usuario GRTSTUDIO sobre el modelo base OpenMOSS-Team/MOSS-Image-Base. Su proposito es especializar el generador en la representacion fotorrealista de productos de la marca de cerveza Efes (botellas de vidrio marron, latas de aluminio de 500 ml y vasos), incluyendo tipografia y etiquetas concretas como "EFES", "PİLSEN", "%100 MALT" o "+1 DİNLENMİŞ ZENGİN TAT". El repositorio ocupa 0,6 GB y se distribuye en formato diffusers.
+MOSS-Image-EFES-Beer-Collection es un adaptador LoRA de texto a imagen desarrollado por GRTSTUDIO sobre el modelo base OpenMOSS-Team/MOSS-Image-Base. Su proposito es especializar el modelo base en la generacion fotorrealista de producto de la marca de cerveza Efes, incluyendo botellas de vidrio marron con etiquetas metalizadas azul y plata, latas de aluminio de 500 ml y vasos de cerveza, con el texto impreso de la marca reproducido con exactitud. El adaptador se distribuye en formato diffusers con la etiqueta `template:diffusion-lora` y esta pensado para integrarse en pipelines de generacion de imagenes mediante la libreria diffusers.
 
-El modelo resuelve un problema acotado: conseguir consistencia visual de marca en imagenes generadas por IA para escenas de ocio nocturno, playa, bares o composiciones espontaneas tipo fotografia movil. No es un modelo de lenguaje ni un modelo fundacional: es un ajuste fino ligero que se carga junto al modelo base y se activa mediante el token de instancia "efes".
+El modelo resuelve un problema muy concreto: los modelos generativos generalistas rara vez reproducen con fidelidad logotipos, tipografias y disenos de packaging de marcas reales, y tienden a deformar el texto. Este LoRA corrige esa tendencia para un conjunto acotado de productos Efes, de modo que los prompts que mencionan "efes pilsen beer bottle" o "efes beer can" producen resultados coherentes con el diseno autentico. Es relevante para equipos que necesitan material visual de marca sin depender de sesiones fotograficas, aunque su alcance es deliberadamente estrecho.
 
-La relevancia es limitada y muy especifica. Se trata de un LoRA de nicho, sin descargas ni interacciones registradas en el momento de la ficha, con licencia propia (grtstudio-model-license-v1) y sin informacion publica sobre datos de entrenamiento, hiperparametros o evaluacion cuantitativa. Debe evaluarse como un recurso creativo de marca, no como un componente de produccion general.
+El repositorio ocupa 0,6 GB, ha recibido 50 descargas y ninguna marca de "me gusta" desde su publicacion el 27 de noviembre de 2026. No se dispone de informacion sobre el numero de parametros del adaptador, la longitud de contexto (no aplica a un modelo de difusion en el sentido de los LLM) ni los idiomas soportados. La licencia es propietaria (`grtstudio-model-license-v1`), lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto a imagen; arquitectura del modelo base no disponible |
-| Parametros totales | no disponible (el repositorio pesa 0,6 GB, compatible con un adaptador LoRA, pero el numero de parametros no se declara) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto a imagen; modelo base OpenMOSS-Team/MOSS-Image-Base |
+| Parametros totales | no disponible (adaptador LoRA; el tamano del repo es de 0,6 GB) |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de difusion; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible; al ser un LoRA en formato diffusers, se puede combinar con las variantes del modelo base, pero no se documentan cuantizaciones propias |
-| Idiomas soportados | no disponible; las prompts de ejemplo estan en ingles, con texto renderizado en turco |
-| Licencia | grtstudio-model-license-v1 (categoria "other"); texto en license.md del repositorio |
-| Formato de pesos | diffusers (adaptador LoRA); no se indica presencia de safetensors ni GGUF |
+| Longitud de contexto | no aplica (modelo de difusion texto a imagen) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (los prompts de ejemplo estan en ingles) |
+| Licencia | grtstudio-model-license-v1 (propietaria, catalogada como "other") |
+| Formato de pesos | diffusers (adaptador LoRA); no se indica GGUF ni safetensors de forma explicita |
 | Modelo base | OpenMOSS-Team/MOSS-Image-Base |
-| Token de instancia | efes, efes pilsen beer bottle, efes pilsen beer can, efes beer glass |
-| Libreria | diffusers |
 | Pipeline | text-to-image |
+| Tamano del repositorio | 0,6 GB |
+| Fecha de publicacion | 2026-11-27 |
+| Descargas / likes | 50 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA para un modelo de difusion texto a imagen. La informacion disponible no detalla la arquitectura interna del modelo base MOSS-Image-Base (si es un UNet clasico, un transformer de difusion o un modelo hibrido), ni el rango del adaptador, ni las capas a las que se aplica. Tampoco se especifican el numero de pasos de entrenamiento, la tasa de aprendizaje, el tamano del dataset ni la composicion de las imagenes de entrenamiento.
+El adaptador es un LoRA aplicado sobre MOSS-Image-Base, un modelo de difusion texto a imagen de OpenMOSS-Team. La tecnica LoRA congela los pesos del modelo base e inserta matrices de bajo rango en las capas de atencion, de modo que el ajuste fino se limita a un subconjunto pequeno de parametros y el artefacto resultante es ligero (0,6 GB en el repositorio). El pipeline declarado es `text-to-image` y la libreria de referencia es diffusers.
 
-Los ejemplos de la model card muestran el estilo buscado: fotografia fotorrealista con estetica de instantanea de iPhone, iluminacion nocturna, reflejos metalicos, condensacion en superficies frias y renderizado de texto impreso en las etiquetas. Las prompts incluyen descripciones muy detalladas de la marca, lo que sugiere que el LoRA se entreno con un token de instancia ("efes") y probablemente con un conjunto de imagenes de producto y escenas de consumo. No hay informacion sobre el uso de RLHF, DPO ni tecnicas de refinamiento por preferencias, algo por otra parte poco habitual en adaptadores de difusion.
+No se ha publicado informacion sobre el dataset de entrenamiento: numero de imagenes, resolucion, composicion, pasos de entrenamiento, tasa de aprendizaje ni si se aplicaron tecnicas de regularizacion o captions automaticos. El `instance_prompt` declarado en la model card es "efes, efes pilsen beer bottle, efes pilsen beer can, efes beer glass, efes malt beer bottle, efes malt beer 500 ml", lo que indica que el entrenamiento se centro en esos tokens de activacion. Los ejemplos de la model card emplean prompts muy detallados en ingles que describen iluminacion, composicion fotografica y texto exacto del packaging, lo que sugiere que el adaptador responde mejor a descripciones largas y especificas.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas de botellas, latas y vasos de cerveza Efes en escenas de consumo.
-- Renderizado de texto de marca en las etiquetas: "EFES", "PİLSEN", "%100 MALT", "+1 DİNLENMİŞ ZENGİN TAT", "LAGER+", "RAHAT İÇİM", "YOĞUNLUK", "1969'DAN BERİ".
-- Composicion de escenas complejas: cubos de hielo con botellas y latas, mesas de bar, terrazas, playas, interiores de coche, primeros planos de selfie.
-- Estetica de fotografia movil espontanea: ruido de baja luz, desenfoque leve, reflejos naturales, textura de piel detallada.
-- Integracion con escenarios cotidianos: personas sosteniendo el producto, gatos interactuando con botellas, pizzas y mesas de restaurante.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo thinking; no aplican a un modelo de difusion texto a imagen.
-- Capacidades multilingues: no disponibles; las prompts de ejemplo estan en ingles y el texto renderizado en turco.
+- Generacion de imagenes fotorrealistas de producto de la marca Efes: botellas de vidrio marron, latas de aluminio de 500 ml, vasos de cerveza y botellas de malta.
+- Reproduccion de texto impreso en el packaging: "EFES", "PILSEN", "%100 MALT", "+1 DINLENMIS ZENGIN TAT", "LAGER+", "RAHAT ICIM", "YOGUNLUK", "1969'DAN BERI".
+- Escenas de estilo fotografia movil: selfies, instantaneas de vida nocturna, bares, playas y restaurantes, con ruido de imagen natural y reflejos metalicos.
+- Composicion de producto en contexto: cubitos de hielo, condensacion, superficies mojadas y reflejos realistas.
+- Generacion de escenas con personas interactuando con el producto (sosteniendo latas o botellas).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking; son capacidades propias de modelos de lenguaje y no aplican a este adaptador.
+- No se documentan capacidades multilingues; los ejemplos disponibles estan en ingles.
 
 ## Casos de uso
 
-- Creacion de material promocional de marca: generar escenas de consumo con botellas y latas Efes para campanas en redes sociales, manteniendo la coherencia de etiquetas y colores corporativos.
-- Mockups de producto en contexto: producir imagenes de la cerveza en ambientes nocturnos, terrazas o playas para presentaciones comerciales sin necesidad de sesion fotografica.
-- Contenido para hosteleria y eventos: ilustrar carteles o publicaciones de bares con composiciones realistas de cubos de hielo, vasos y botellas.
-- Pruebas de concepto creativas: explorar variaciones de escena (selfie en la playa, mesa de restaurante, gato jugando con la botella) antes de encargar fotografia profesional.
-- Generacion de imagenes para e-commerce o catalogos: obtener vistas del producto en distintos entornos con la marca correctamente renderizada.
-- Prototipado de campanas estacionales: verano, noche, vacaciones, con un estilo fotografico coherente y reconocible.
-- Experimentacion artistica y meme culture: la model card incluye ejemplos de tono humoristico (gato mordiendo la botella) utiles para contenido viral controlado.
+- Creacion de material promocional de la marca Efes: el adaptador genera imagenes de producto con el packaging correcto a partir de un prompt descriptivo, lo que permite producir variaciones de bodegon sin sesion fotografica.
+- Simulacion de escenas de consumo: bares nocturnos, terrazas, playas y eventos, utiles para maquetas de campanas antes de contratar produccion real.
+- Pruebas de concepto de packaging: generar la botella o la lata en distintos entornos para evaluar como se lee la etiqueta en diferentes condiciones de luz.
+- Contenido para redes sociales: instantaneas de estilo "iPhone" con personas sosteniendo el producto, adecuadas para publicaciones de lifestyle.
+- Ilustracion de articulos y blogs sobre la marca o sobre cultura cervecera, con imagenes coherentes con el diseno real.
+- Maquetas para agencias: presentar direcciones creativas a un cliente con imagenes generadas antes de la produccion fotografica final.
+- Generacion de escenas humoristicas o meme: la model card incluye un ejemplo de un gato mordiendo una botella, lo que demuestra flexibilidad para contenido desenfadado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay metricas de FID, CLIP score, similitud de texto renderizado ni evaluaciones humanas. Tampoco se documentan tiempos de inferencia ni numero de pasos de muestreo; los nombres de los ficheros de ejemplo ("kromoss-50step-spectrum") sugieren 50 pasos de muestreo, pero no se confirma en el texto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El adaptador pesa 0,6 GB; el consumo dominante corresponde al modelo base MOSS-Image-Base, cuyas necesidades no se detallan en la informacion proporcionada.
-- GPU recomendadas: no disponible. Dependera del modelo base; para modelos de difusion de escala media es habitual requerir entre 8 y 24 GB de VRAM en funcion de la resolucion y la precision.
-- Compatibilidad con GPU de consumo: probable si el modelo base cabe en una RTX 4090, RTX 3090 o RTX 4080, pero no se confirma.
-- Opciones de despliegue: al estar en formato diffusers, se integra con la libreria diffusers de Hugging Face; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a difusion texto a imagen. Podria combinarse con ComfyUI o Automatic1111 si el modelo base lo soporta, pero no se indica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica para este adaptador; depende del modelo base MOSS-Image-Base, cuyos requisitos no se detallan en la informacion proporcionada.
+- GPU recomendadas: no disponible. Al tratarse de un LoRA sobre un modelo de difusion, el consumo dependera del modelo base y de la resolucion de generacion.
+- Compatibilidad con GPU de consumo: no confirmada; el tamano del adaptador (0,6 GB) es reducido, pero el modelo base determina el requisito real de VRAM.
+- Opciones de despliegue: diffusers (libreria declarada en la model card). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponibles. Los nombres de los archivos de ejemplo ("kromoss-50step-spectrum") sugieren un muestreo de 50 pasos, pero no se aportan tiempos.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre adaptadores LoRA comparables de la misma marca ni sobre el rendimiento relativo frente a otros LoRA de producto. La comparacion se limita a caracteristicas estructurales:
-
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GRTSTUDIO/MOSS-Image-EFES-Beer-Collection | LoRA sobre MOSS-Image-Base | no disponible (repo 0,6 GB) | no aplica | grtstudio-model-license-v1 | Hugging Face, 0 descargas |
-| OpenMOSS-Team/MOSS-Image-Base | Modelo base de difusion | no disponible | no aplica | no disponible | Hugging Face |
-| Otros LoRA de producto sobre modelos de difusion | Adaptadores LoRA | variable | no aplica | variable | Hugging Face |
+| GRTSTUDIO/MOSS-Image-EFES-Beer-Collection | LoRA sobre MOSS-Image-Base | no disponible | no aplica | grtstudio-model-license-v1 | Hugging Face, 50 descargas |
+| OpenMOSS-Team/MOSS-Image-Base | Modelo de difusion texto a imagen | no disponible | no aplica | no disponible en la informacion | Hugging Face (modelo base) |
+| Otros LoRA de marca sobre modelos de difusion | Adaptadores LoRA | no disponible | no aplica | variable | no disponible |
 
-No se identifican alternativas publicas equivalentes para la marca Efes en la informacion disponible.
+No se dispone de datos de rendimiento comparativo ni de modelos alternativos equivalentes en la informacion proporcionada. La comparativa se limita al modelo base y a la categoria generica de adaptadores LoRA de marca.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al entrenarse probablemente con un conjunto acotado de imagenes de producto, puede reproducir sesgos de genero, edad, etnia o contexto social presentes en esas imagenes.
-- Riesgo de alucinacion visual: el texto renderizado en etiquetas puede contener errores tipograficos o caracteres turcos mal formados ("İ", "Ş", "Ğ"), especialmente en resoluciones bajas o composiciones complejas.
-- Dependencia del modelo base: el comportamiento final depende de MOSS-Image-Base; cambios o actualizaciones del base pueden alterar los resultados.
-- Limitaciones de contexto e idioma: las prompts de ejemplo estan en ingles; no se documenta el rendimiento con prompts en castellano ni en otros idiomas.
-- Restricciones de licencia: la licencia grtstudio-model-license-v1 es propia y debe revisarse antes de cualquier uso comercial; no se garantiza permiso para explotacion comercial, modificacion o redistribucion.
-- Uso de marca: la generacion de productos con la marca Efes puede vulnerar derechos de marca o de imagen segun la jurisdiccion; el usuario asume la responsabilidad legal.
-- Caveats para produccion: sin benchmarks, sin documentacion de entrenamiento y con cero descargas, el modelo no ofrece garantias de calidad ni de estabilidad; se recomienda validacion manual exhaustiva antes de integrarlo en cualquier flujo automatizado.
-- Fecha de creacion: 2026-11-27; el repositorio puede estar incompleto o en fase de prueba.
+- Alcance muy restringido: el adaptador esta entrenado exclusivamente para productos Efes; fuera de ese dominio puede degradar la calidad del modelo base o introducir elementos de la marca de forma no deseada.
+- Riesgo de alucinacion visual: puede generar texto deformado o logotipos incorrectos en angulos, oclusiones o resoluciones bajas, a pesar de la especializacion.
+- Dependencia del modelo base: cualquier limitacion de MOSS-Image-Base (sesgos, calidad anatomica, coherencia) se hereda.
+- Sesgos conocidos: no documentados; al entrenarse con imagenes de personas en contextos de consumo de alcohol, puede reproducir estereotipos de genero, edad o aspecto fisico.
+- Uso comercial restringido: la licencia `grtstudio-model-license-v1` es propietaria y debe revisarse en el archivo license.md antes de cualquier uso en produccion o campanas reales.
+- Implicaciones legales de marca: generar imagenes con packaging de Efes puede requerir autorizacion del titular de la marca; el adaptador no concede derechos sobre la imagen corporativa.
+- Idiomas: no se documenta soporte multilingue; los prompts de ejemplo estan en ingles y el texto del packaging esta en turco.
+- Madurez: 50 descargas y 0 likes indican poca validacion por parte de la comunidad; no hay evidencia publica de calidad en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GRTSTUDIO/MOSS-Image-EFES-Beer-Collection
-- Licencia: https://huggingface.co/GRTSTUDIO/MOSS-Image-EFES-Beer-Collection/blob/main/license.md
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Licencia: https://huggingface.co/GRTSTUDIO/MOSS-Image-EFES-Beer-Collection/blob/main/license.md

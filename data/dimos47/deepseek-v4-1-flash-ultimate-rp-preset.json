@@ -5,9 +5,9 @@
   "author": "Dimos47",
   "url": "https://huggingface.co/Dimos47/deepseek-v4.1-flash-ultimate-rp-preset",
   "created_at": "2026-12-07T07:43:11.000Z",
-  "updated_at": "2026-12-07T07:48:26.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-07T08:15:06.000Z",
+  "license": "other",
+  "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -23,6 +23,7 @@
     "chat-completion",
     "en",
     "ru",
+    "license:other",
     "region:us"
   ],
   "likes": 1,

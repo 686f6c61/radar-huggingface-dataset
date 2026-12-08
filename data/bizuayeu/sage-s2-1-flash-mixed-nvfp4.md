@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Sage-S2.1-Flash Mixed NVFP4 es un checkpoint derivado y cuantizado de `internlm/Sage-S2.1-Flash`, publicado por el usuario Bizuayeu. No es un modelo entrenado desde cero ni una release oficial de InternLM, Shanghai AI Laboratory, Z.AI o NVIDIA: es una reempaquetación de los pesos del modelo base en precisión mixta para que quepa en dos sistemas GB10 (clase DGX Spark) y pueda servirse con el motor TensorFold. El modelo base tiene la forma de GLM-5.3-Flash: 45 capas más una capa MTP de borrador, con 288 expertos enrutados por capa a partir de la capa 3.
+Sage-S2.1-Flash Mixed NVFP4 es un checkpoint derivado y cuantizado del modelo multimodal `internlm/Sage-S2.1-Flash`, publicado por el usuario Bizuayeu. No se trata de un lanzamiento oficial de Shanghai AI Laboratory, InternLM, Z.AI ni NVIDIA, sino de una reempaquetado de precisión mixta pensado específicamente para servir el modelo en dos sistemas GB10 (clase DGX Spark). El modelo base tiene la forma de GLM-5.3-Flash: 45 capas más una capa de borrador MTP, con 288 expertos enrutados por capa a partir de la capa 3, lo que lo convierte en un transformer de mezcla de expertos (MoE) de gran escala con 342.874.152.234 parámetros totales.
 
-La contribución concreta de este checkpoint es la cuantización a NVFP4 de los expertos enrutados de las capas 3 a 44 y de la capa MTP, que concentran el 94,7 % de los pesos en BF16. El resto se mantiene en la precisión de la release oficial FP8 (atención MLA y expertos compartidos), en MXFP8 los tres MLP densos de las capas 0 a 2, y en BF16 la atención KDA, `lm_head`, embeddings y la torre de visión. El resultado son 183,8 GB en 144 ficheros frente a los 643 GB del checkpoint BF16 y los 328,5 GB de la release FP8 oficial.
+La innovación principal de este checkpoint es la estrategia de cuantización mixta: los expertos enrutados de las capas 3 a 44 y de la capa MTP se almacenan en NVFP4 (códigos E2M1 de 4 bits con escalas E4M3 cada 16 pesos), mientras que la atención MLA y los expertos compartidos conservan los bytes FP8 del lanzamiento oficial, las MLP densas de las capas 0 a 2 usan MXFP8, y la atención KDA, `lm_head`, embeddings, router y la torre de visión permanecen en BF16. Esto reduce el checkpoint de 643 GB en BF16 a 183,8 GB, permitiendo su despliegue en dos GB10 con un reparto TP=2.
 
-Es relevante ahora porque demuestra una ruta de despliegue de un modelo de 342.874.152.234 parámetros (unos 343 mil millones) en hardware de clase workstation de dos nodos, con un pipeline image-text-to-text y licencia MIT. La contrapartida es que solo se ha validado con TensorFold 1.2.9 y que el formato de escalas de los expertos (`csf_32x2_v1`) no lo lee ningún otro cargador probado.
+El modelo es relevante porque demuestra una vía práctica para servir un MoE multimodal de más de 340.000 millones de parámetros en hardware de consumo profesional (DGX Spark), con una fidelidad respecto a BF16 medida en KL 0,0426 y un 93,56% de acuerdo top-1. Su licencia MIT facilita la experimentación, aunque su dependencia exclusiva del motor TensorFold limita las opciones de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), atención MLA y KDA, capa MTP de borrador; forma de GLM-5.3-Flash |
-| Parametros totales | 342.874.152.234 (dato real de safetensors) |
+| Arquitectura | Transformer MoE con atención MLA y KDA, 45 capas + capa MTP; forma de GLM-5.3-Flash |
+| Parametros totales | 342.874.152.234 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 40.960 tokens (ventana configurada en el serving TP=2 documentado) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), FP8 E4M3 (MLA y expertos compartidos), MXFP8 (MLP densos capas 0-2), BF16/F32 (KDA, lm_head, embeddings, router, torre de visión) |
+| Longitud de contexto | 40.960 tokens (ventana configurada en TP=2 según la model card) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), FP8 E4M3 en bloques 128×128 (MLA y expertos compartidos), MXFP8 (MLP densas capas 0-2), BF16 (KDA, lm_head, embeddings, router, torre de visión) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (133 de los 144 ficheros), escalas en formato `csf_32x2_v1` y tabla `MIXED_PRECISION` de ModelOpt |
+| Formato de pesos | safetensors (133 archivos safetensors de 144 totales) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura transformer con mezcla de expertos: 45 capas más una capa MTP (multi-token prediction) de borrador, con 288 expertos enrutados por capa a partir de la capa 3. Combina dos mecanismos de atención: MLA en 11 capas y en la capa MTP, y KDA en 34 capas. Incluye además una torre de visión, lo que habilita el pipeline image-text-to-text. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El modelo base Sage-S2.1-Flash sigue la arquitectura de GLM-5.3-Flash: un transformer MoE con 45 capas y una capa de borrador MTP (multi-token prediction), con 288 expertos enrutados por capa a partir de la capa 3. La atención combina MLA (multi-head latent attention) en 11 capas y la capa MTP con KDA (atención con decodificación selectiva) en 34 capas, e incluye una torre de visión para entrada de imagen. Los expertos enrutados de las capas 3 a 44 concentran el 94,7% de los pesos en BF16, lo que justifica que sean el objetivo principal de la cuantización a 4 bits.
 
-Este checkpoint no entrena nada: es una derivación puramente de cuantización. Los expertos enrutados de las capas 3 a 44 (163,02 GB, 36.288 matrices) y los de la capa MTP (4,08 GB, 864 matrices) se cuantizaron desde BF16 a NVFP4 con códigos E2M1 y una escala E4M3 cada 16 pesos, sin datos de calibración ni suavizado. Para cada bloque de 16 pesos se elige la escala E4M3 de menor error cuadrático entre 25 valores vecinos. La atención MLA y los expertos compartidos (2,29 GB, 177 matrices) se toman byte a byte de la release FP8 oficial (revisión `716e6436905650b7be93e1b7dedfb0bb95afd3a3`), y los tres MLP densos (0,47 GB, 9 matrices) se recuantizan a MXFP8 desde BF16 porque el cargador de TensorFold solo acepta NVFP4 o MXFP8 en esas capas. El resto (13,86 GB) conserva los bytes BF16 del checkpoint original (revisión `76f4513db7464485605a002a06a6190de0460574`).
+Este checkpoint concreto no ha sido entrenado ni reentrenado: es una derivación puramente de cuantización. Los expertos enrutados se cuantizaron desde BF16 sin datos de calibración ni suavizado, eligiendo para cada bloque de 16 pesos la escala E4M3 con el menor error cuadrático entre 25 valores vecinos. Las partes FP8 son los bytes del lanzamiento oficial (revisión `716e6436905650b7be93e1b7dedfb0bb95afd3a3`), que a su vez son el redondeo de los pesos BF16 sobre sus propias escalas, sin reentrenamiento. Las MLP densas se rehicieron en MXFP8 desde BF16 para que el loader de TensorFold las acepte. No hay información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, con ventana de 40.960 tokens en la configuración de serving documentada.
-- Entrada de imagen: pipeline image-text-to-text con torre de visión en BF16; se verificaron imágenes de hasta 2.016 píxeles de lado respondidas correctamente en TP=2.
-- Tool calling / function calling: se validó un round trip de llamadas a herramientas en TP=2.
-- Razonamiento multi-paso y agentes: tool-eval-bench 3.0.0 puntuó entre 94 y 97 en la configuración probada.
-- Decodificación especulativa mediante la capa MTP de borrador (en las pruebas se sirvió con los borradores desactivados).
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional y razonamiento multi-turno, con una ventana de contexto de 40.960 tokens en la configuración TP=2 documentada.
+- Entrada de imagen: la torre de visión está incluida en BF16 y se verificó respuesta correcta con imágenes de hasta 2.016 píxeles por lado en TP=2.
+- Tool calling / function calling: la model card indica que las llamadas a herramientas pasaron una prueba de ida y vuelta, con una puntuación de 94 a 97 en tool-eval-bench 3.0.0.
+- Razonamiento multi-paso y uso como agente, implícito en la arquitectura MoE con capa MTP y en el soporte de tool calling verificado.
+- Capacidades multilingües: no disponible (no se especifican idiomas).
+- Capacidades especiales: capa MTP para decodificación especulativa (drafts), atención híbrida MLA + KDA.
+- No incluye el proyector de entrada científica del repositorio fuente (carpeta `projectors/` ausente).
 
 ## Casos de uso
 
-- Despliegue de un modelo de ~343 mil millones de parámetros en dos GB10: el checkpoint está dimensionado para TP=2, con 92,51 GiB de modelo en la primera máquina y 8,6-8,7 GiB libres en cada nodo en el peor caso. Adecuado para laboratorios con hardware DGX Spark que quieran servir el modelo base sin acceso a clústeres de GPU de datacenter.
-- Asistentes conversacionales de contexto largo: con 40.960 tokens de ventana se pueden mantener conversaciones multi-turno con historial extenso o documentos largos adjuntos, siempre que el motor sea TensorFold 1.2.9.
-- Automatización con herramientas: el soporte verificado de tool calling y la puntuación de 94-97 en tool-eval-bench 3.0.0 permiten integrarlo en flujos de agente que consulten APIs externas o ejecuten acciones estructuradas.
-- Procesamiento de documentos con imagen: la torre de visión en BF16 permite responder preguntas sobre capturas, diagramas o páginas escaneadas de hasta 2.016 píxeles por lado, útil en extracción de información de formularios o revisión de documentación técnica.
-- Evaluación e investigación de cuantización: al ser una derivación con métricas de fidelidad publicadas (KL 0,0426, acuerdo top-1 del 93,56 %, NLL un 1,05 % por encima de BF16), sirve como referencia para estudiar el impacto de NVFP4 sin calibración en modelos MoE de gran tamaño.
-- Prototipado de pipelines image-text-to-text en local: para equipos que ya dispongan de dos GB10 y quieran validar flujos multimodales antes de migrar a la release oficial FP8 en infraestructura mayor.
+- Despliegue en clúster de dos GB10 para investigación: el checkpoint está diseñado para TP=2 en dos DGX Spark, con 92,51 GiB de modelo en la primera máquina y 8,6-8,7 GiB libres en cada una, lo que permite experimentar con un MoE de 342.000 millones de parámetros en hardware de sobremesa profesional.
+- Asistente conversacional multimodal con contexto largo: la ventana de 40.960 tokens y la torre de visión permiten gestionar conversaciones multi-turno que incluyan imágenes de hasta 2.016 píxeles por lado, útil para soporte técnico con capturas de pantalla.
+- Agente con tool calling en pipelines internos: la puntuación de 94-97 en tool-eval-bench 3.0.0 y la prueba de ida y vuelta de llamadas a herramientas lo hacen adecuado para orquestación de tareas con APIs externas en entornos controlados.
+- Evaluación de técnicas de cuantización: al ser un checkpoint derivado con precisión mixta documentada (NVFP4, FP8, MXFP8, BF16), sirve como referencia para estudiar el impacto de la cuantización en un MoE de gran escala, con métricas de fidelidad publicadas (KL 0,0426, top-1 93,56%).
+- Prototipado de razonamiento multi-paso: la capa MTP permite decodificación especulativa con drafts, útil para experimentar con latencia en tareas de razonamiento encadenado.
+- Servicio de generación de texto en local con TensorFold: con 19,9 tok/s sin drafts y 6,7 s hasta el primer token en un prompt frío de 9.600 tokens, es viable para cargas de trabajo interactivas de baja concurrencia en un laboratorio.
+- Investigación en visión-lenguaje: la torre de visión en BF16 permite tareas image-text-to-text sin cuantización en esa rama, adecuada para experimentos que requieran fidelidad visual.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Divergencia KL frente a BF16 | 0,0426 (PyTorch, 128 documentos) |
-| Acuerdo top-1 frente a BF16 | 93,56 % |
-| NLL relativo frente a BF16 | +1,05 % |
-| tool-eval-bench 3.0.0 | 94 a 97 |
-| Throughput en TP=2 (sin borradores) | 19,9 tok/s |
-| Latencia al primer token (prompt en frío de 9.600 tokens) | 6,7 s |
+| Metrica | Valor | Contexto |
+|---|---|---|
+| KL divergence vs BF16 | 0,0426 | PyTorch, 128 documentos |
+| Acuerdo top-1 vs BF16 | 93,56% | PyTorch, 128 documentos |
+| NLL respecto a BF16 | +1,05% | PyTorch, 128 documentos |
+| tool-eval-bench 3.0.0 | 94-97 | TP=2, prueba de tool calling |
+| Throughput (sin drafts) | 19,9 tok/s | TP=2 en dos GB10 |
+| Time to first token | 6,7 s | Prompt frío de 9.600 tokens, TP=2 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son medidas de fidelidad de cuantización y de serving, no de calidad de tarea.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/modelo en memoria: 183,8 GB en disco; 92,51 GiB de modelo en la primera máquina con TP=2. El checkpoint BF16 equivalente ocupa 643 GB y la release FP8 oficial 328,5 GB.
-- GPU recomendadas: dos sistemas GB10 (clase DGX Spark) en TP=2 o TP=3. No está pensado para A100, H100 ni RTX 4090.
-- GPU de consumo: no cabe en ninguna GPU consumer; el autor indica explícitamente que no es apto para una sola GB10.
-- Opciones de despliegue: exclusivamente TensorFold release 1.2.9 (probado desde su tag y desde `main` en `077998f7d9`). No se probó ningún otro cargador; LMDeploy, vLLM y SGLang solo están cubiertos en la guía de despliegue del modelo base con las releases oficiales.
-- Memoria libre: 8,6 a 8,7 GiB por máquina en el peor caso con ventana de 40.960 tokens y un solo stream.
-- Latencia y throughput: 19,9 tok/s con borradores desactivados y 6,7 s hasta el primer token en un prompt en frío de 9.600 tokens.
+- VRAM estimada: 183,8 GB de checkpoint en disco; en TP=2, la primera máquina aloja 92,51 GiB de modelo y quedan 8,6-8,7 GiB libres en cada máquina en el peor caso.
+- GPU recomendadas: dos sistemas GB10 (clase DGX Spark) para TP=2. No cabe en una sola GB10.
+- Consumer GPU: no es viable en RTX 4090 ni similares por el tamaño del modelo y la necesidad de reparto TP.
+- Opciones de despliegue: exclusivamente TensorFold release 1.2.9 (y `main` en `077998f7d9`). No se probó ningún otro loader; las escalas de los expertos enrutados se almacenan como `csf_32x2_v1` y la mezcla de formas se declara en la tabla `MIXED_PRECISION` de ModelOpt, que solo TensorFold lee. La guía del modelo fuente cubre LMDeploy, vLLM y SGLang, pero solo para los lanzamientos oficiales.
+- Latencia y throughput: 19,9 tok/s sin drafts en TP=2; 6,7 s hasta el primer token de un prompt frío de 9.600 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision | Tamano | Licencia | Motor |
-|---|---|---|---|---|---|---|
-| Sage-S2.1-Flash Mixed NVFP4 (este) | 342.874.152.234 | 40.960 (config. probada) | Mixta NVFP4/FP8/MXFP8/BF16 | 183,8 GB | MIT | TensorFold 1.2.9 |
-| internlm/Sage-S2.1-Flash (BF16) | no disponible en la informacion | no disponible | BF16 | 643 GB | MIT (heredada) | LMDeploy, vLLM, SGLang |
-| internlm/Sage-S2.1-Flash-FP8 | no disponible en la informacion | no disponible | FP8 | 328,5 GB | MIT (heredada) | LMDeploy, vLLM, SGLang |
-| Sage-S2.1-Flash Jammed XSFP4 (mismo autor) | no disponible en la informacion | no disponible | XSFP4 con escalas cada 32 pesos y suavizado calibrado | no disponible | MIT | Requiere dos cambios en TensorFold no publicados (a 2026-11-20) |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware |
+|---|---|---|---|---|---|
+| Sage-S2.1-Flash Mixed NVFP4 (este) | 342.874.152.234 | 40.960 | Mixta NVFP4/FP8/MXFP8/BF16 | MIT | 2× GB10, TensorFold |
+| internlm/Sage-S2.1-Flash (BF16) | no disponible | no disponible | BF16 (643 GB) | MIT | no disponible |
+| internlm/Sage-S2.1-Flash-FP8 | no disponible | no disponible | FP8 (328,5 GB) | MIT | LMDeploy, vLLM, SGLang |
+| Bizuayeu/Sage-S2.1-Flash Jammed XSFP4 | no disponible | no disponible | XSFP4 con calibración | MIT | Requiere cambios en TensorFold no publicados |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes más allá de las métricas de fidelidad y serving del presente checkpoint.
+El checkpoint BF16 y el FP8 oficial son las referencias directas: este derivado ocupa 183,8 GB frente a 643 GB y 328,5 GB respectivamente, a costa de una fidelidad medida de KL 0,0426 y un 93,56% de acuerdo top-1. La variante Jammed XSFP4 aplica escalas cada 32 pesos y suavizado calibrado, pero a fecha 2026-11-20 requiere dos cambios en TensorFold que ningún release incorpora.
 
 ## Limitaciones y advertencias
 
-- No es una release oficial: no lo publica InternLM, Shanghai AI Laboratory, Z.AI ni NVIDIA, pese a derivar de sus pesos.
-- Dependencia total de TensorFold: las escalas de los expertos se almacenan como `csf_32x2_v1` y la mezcla de precisiones en la tabla `MIXED_PRECISION` de ModelOpt; ningún otro cargador probado las lee.
+- No es un lanzamiento oficial de Shanghai AI Laboratory, InternLM, Z.AI ni NVIDIA; es un derivado de la comunidad sin soporte del autor original.
+- Dependencia exclusiva de TensorFold 1.2.9: otros loaders no leen las escalas `csf_32x2_v1` ni la tabla `MIXED_PRECISION`, por lo que vLLM, llama.cpp, Ollama, TGI o LMDeploy no están soportados para este checkpoint.
 - No cabe en una sola GB10: en TP=2 la primera máquina ya aloja 92,51 GiB de modelo.
-- Falta el proyector de entrada científica: la carpeta `projectors/` del repositorio fuente no está incluida en este checkpoint.
-- La cuantización NVFP4 de los expertos se hizo sin calibración ni suavizado, lo que implica una pérdida medible frente a BF16 (KL 0,0426, NLL +1,05 %).
-- La validación de imagen fue cualitativa ("checked, not measured"): se comprobó que responde correctamente, pero no se midió su calidad.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no cuantificado en la información proporcionada.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe.
-- Licencia MIT, lo que permite uso comercial, pero la responsabilidad sobre la calidad y el soporte recae en el derivador, no en el equipo del modelo base.
-- El checkpoint hermano Jammed XSFP4 requiere cambios de motor no publicados a fecha de 2026-11-20; no debe confundirse con este.
+- No incluye el proyector de entrada científica (carpeta `projectors/` ausente del repositorio fuente).
+- La cuantización NVFP4 de los expertos enrutados se hizo sin datos de calibración ni suavizado, lo que puede degradar la calidad en dominios alejados de la distribución de los 128 documentos de evaluación.
+- Solo se midió fidelidad de texto; la entrada de imagen se verificó cualitativamente pero no se midió.
+- Idiomas soportados no documentados; riesgo de comportamiento degradado en idiomas distintos del inglés si el modelo base no los cubre.
+- Riesgo de alucinación inherente a modelos de lenguaje de gran escala, sin mitigaciones documentadas en la model card.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia MIT permite uso comercial, pero la ausencia de garantías del autor derivado y la dependencia de un motor concreto deben evaluarse en producción.
+- El rendimiento de 19,9 tok/s sin drafts limita su uso en cargas de alta concurrencia o baja latencia.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/Bizuayeu/Sage-S2.1-Flash-Mixed-NVFP4
+- Hugging Face: https://huggingface.co/Bizuayeu/Sage-S2.1-Flash-Mixed-NVFP4
 - Modelo base: https://huggingface.co/internlm/Sage-S2.1-Flash
-- Release FP8 del modelo base: https://huggingface.co/internlm/Sage-S2.1-Flash-FP8
-- Checkpoint hermano Jammed XSFP4: https://huggingface.co/Bizuayeu/Sage-S2.1-Flash-Jammed-XSFP4
-- Revisión BF16 del modelo base citada: `76f4513db7464485605a002a06a6190de0460574`
-- Revisión FP8 del modelo base citada: `716e6436905650b7be93e1b7dedfb0bb95afd3a3`
-- Motor TensorFold: release 1.2.9 y `main` en `077998f7d9` (sin URL pública en la información disponible)
+- Modelo base FP8: https://huggingface.co/internlm/Sage-S2.1-Flash-FP8
+- Variante Jammed XSFP4: https://huggingface.co/Bizuayeu/Sage-S2.1-Flash-Jammed-XSFP4
+- Motor TensorFold: no disponible (release 1.2.9 y `main` en `077998f7d9`, sin URL en la información proporcionada)
+- Paper, blog o demo: no disponible

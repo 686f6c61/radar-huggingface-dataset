@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "marcel/hal-static-embedding-modernbert-v1",
+  "slug": "marcel-hal-static-embedding-modernbert-v1",
+  "author": "marcel",
+  "url": "https://huggingface.co/marcel/hal-static-embedding-modernbert-v1",
+  "created_at": "2026-12-08T02:24:16.000Z",
+  "updated_at": "2026-12-08T02:24:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "hal",
+    "hashed-additive-lookup",
+    "static-embeddings",
+    "sentence-similarity",
+    "feature-extraction",
+    "safetensors",
+    "modernbert",
+    "rust",
+    "en",
+    "base_model:lightonai/modernbert-embed-large",
+    "base_model:finetune:lightonai/modernbert-embed-large",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "lightonai/modernbert-embed-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Marcel Travel Posters - Affiches vintage, cartes postales & déco",
+      "url": "https://marcel-travelposters.com/",
+      "snippet": "Dec 1, 2026 · Chaque semaine, Marcel dévoile de nouvelles créations inspirées par ses voyages et sa passion du patrimoine …Read more"
+    },
+    {
+      "title": "Marcel — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Marcel",
+      "snippet": "Pseudonyme Marcel est un pseudonyme notamment porté par : Marcel Grateau (1852-1936), inventeur français dans le secteur …Read more"
+    },
+    {
+      "title": "Manifestation du 7 novembre : \"Macron est un énorme c***d\" : à 8 ans ...",
+      "url": "https://www.ladepeche.fr/2026/11/08/manifestation-du-7-novembre-macron-est-un-enorme-cd-a-8-ans-marcel-insulte-le-president-en-direct-sur-franceinfo-la-chaine-presente-ses-excuses-13642379.php",
+      "snippet": "Nov 8, 2026 · Lors de la manifestation du 7 novembre à Paris, les propos d'un enfant de huit ans contre Emmanuel Macron ont pris …Read more"
+    },
+    {
+      "title": "Welcome | MRCL - Marcel",
+      "url": "https://marcel.ai/public",
+      "snippet": "MRCL is a platform designed to help employees of Publicis Groupe learn more, share more, and create more than ever before."
+    },
+    {
+      "title": "Télévision. « Macron est un énorme c*****d » : Marcel, huit ans ...",
+      "url": "https://www.ledauphine.com/societe/2026/11/08/macron-est-un-enorme-c-d-marcel-8-ans-insulte-le-president-en-direct-et-embarasse-franceinfo",
+      "snippet": "Nov 8, 2026 · Alors qu'il participait à une manifestation contre la vie chère aux côtés de son père, Marcel, huit ans, a insulté le …Read more"
+    }
+  ]
+}

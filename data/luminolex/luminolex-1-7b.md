@@ -2,114 +2,89 @@
 
 ## Resumen
 
-LuminoLex-1.7B es un modelo de lenguaje causal de tipo Mixture-of-Experts (MoE) disperso desarrollado por LuminoLex AI. Tiene 1.699.863.296 parámetros totales, de los cuales solo 0,41B se activan por token, lo que le permite ofrecer la capacidad de un modelo mayor con un coste de inferencia propio de uno mucho más pequeno. La arquitectura combina 20 capas decoder con enrutamiento latente de expertos en un espacio compacto de 512 dimensiones y atencion con consultas agrupadas (GQA).
+LuminoLex-1.7B es un modelo de lenguaje causal experimental de tipo Mixture-of-Experts (MoE) disperso, desarrollado por LuminoLex AI Lab y publicado bajo licencia Apache 2.0. Está entrenado desde cero sobre aproximadamente 35.000 millones de tokens en inglés y se presenta como una alternativa compacta orientada a inferencia de baja latencia en GPUs de consumo. El checkpoint se empaqueta en un contenedor de 1.699.863.296 parámetros físicos, aunque el número de parámetros efectivamente entrenados es de 849.307.850 y los activos por token ascienden a 373.920.384.
 
-El modelo se distribuye en BF16 (aproximadamente 3,4 GB de pesos) y esta pensado para ejecutarse en una unica GPU de consumo. Se publica bajo licencia Apache 2.0, lo que facilita su uso comercial, y esta entrenado unicamente en ingles. La longitud de contexto es de solo 1.024 tokens, una cifra muy limitada en comparacion con los estandares actuales.
+La arquitectura combina atención con grouped-query attention (24 cabezas de consulta y 8 de clave-valor), 18 capas entrenadas dentro de un contenedor de 20 capas con tamaño oculto de 1.536, y un esquema de enrutamiento top-6 sobre 32 bancos de expertos activos más un experto compartido siempre activo. Los pesos se distribuyen en BF16 y el modelo requiere `trust_remote_code=True` por incluir código propio.
 
-Su relevancia actual radica en el interes por arquitecturas MoE eficientes en el extremo mas pequeno del espectro: maximizar capacidad mediante expertos dispersos manteniendo un coste de activacion bajo. No obstante, conviene tener en cuenta que no se han publicado resultados de benchmarks ni detalles del corpus de entrenamiento en la informacion disponible.
+Su relevancia actual es limitada pero concreta: ofrece un punto de partida ligero para experimentación con arquitecturas MoE dispersas y para escenarios de generación de texto en inglés donde el coste computacional y la huella de memoria son críticos. La ventana de contexto es de solo 1.024 tokens, lo que restringe su uso a interacciones cortas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal con Mixture-of-Experts disperso (MoE) |
-| Parametros totales | 1.699.863.296 (1,7B) |
-| Parametros activos | 0,41B por token |
+| Arquitectura | Transformer causal MoE disperso (18 capas entrenadas en contenedor de 20, hidden size 1.536) |
+| Parametros totales | 1.699.863.296 (contenedor); 849.307.850 efectivamente entrenados |
+| Parametros activos | 373.920.384 por token (nominal de contenedor: 409.869.056) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, requiere trust_remote_code / custom_code) |
-
-Detalles arquitectonicos adicionales declarados por el autor:
-
-| Parametro | Valor |
-|---|---|
-| Capas decoder | 20 |
-| Hidden size | 1.536 |
-| Tamano de vocabulario | 32.800 |
-| Cabezas de atencion (query) | 24 |
-| Cabezas clave/valor | 8 |
-| Dimension de cabeza | 64 |
-| Expertos enrutados | 64 |
-| Expertos activos por token | 6 |
-| Experto compartido por capa | Si |
-| Dimension latente del MoE | 512 |
-| Tamano intermedio de experto | 1.086 |
-| Precision de pesos | BF16 |
+| Formato de pesos | Safetensors (BF16), con código propio (`trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-LuminoLex-1.7B es un transformer decoder causal con capas de Mixture-of-Experts disperso. Cada capa incorpora 64 expertos enrutados de los que se activan 6 por token, ademas de un experto compartido presente en todas las capas. Los expertos operan en un espacio latente compacto de 512 dimensiones, un diseno que reduce el coste de las proyecciones asociadas al enrutamiento. La atencion usa grouped-query attention con 24 cabezas de consulta y 8 cabezas clave/valor de dimension 64, lo que reduce el tamano de la cache KV frente a atencion multi-cabeza clasica.
+El modelo es un transformer causal con capas MoE dispersas. Cada capa activa enruta cada token hacia los 6 expertos más relevantes de un total de 32 bancos activos, sumando además un experto compartido que permanece siempre activo. El contenedor físico aloja 64 slots de expertos por capa, pero los slots 32 a 63 están enmascarados mediante un sesgo de puerta de enrutamiento de -9984, de modo que nunca se seleccionan en inferencia. Las capas 18 y 19 del contenedor son capas de relleno de identidad sin pesos entrenados. La atención usa grouped-query attention con 24 cabezas de consulta y 8 de clave-valor, y los embeddings están atados (tied embeddings).
 
-El modelo tiene 20 capas, hidden size de 1.536 y un vocabulario de 32.800 tokens, con pesos en BF16. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. Tampoco se documentan innovaciones adicionales de decodificacion (por ejemplo, decodificacion especulativa) ni mecanismos de atencion alternativos: el autor solo menciona el diseno MoE disperso y el enrutamiento latente como rasgos distintivos.
+El entrenamiento se realizó desde cero sobre aproximadamente 35.000 millones de tokens en inglés. La model card no detalla la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones, ni innovaciones adicionales como decodificación especulativa o atención lineal. El prompt de chat sigue el formato simple `User: {prompt}\nAssistant:`, aplicado mediante `apply_chat_template`.
 
 ## Capacidades
 
-- Generacion de texto causal y conversacion multi-turno, segun el `pipeline_tag` de text-generation y la etiqueta conversational.
-- Razonamiento basico y respuesta a preguntas en ingles (el ejemplo oficial de la model card resuelve una pregunta factual simple).
-- Capacidad de "conocimiento condicional" derivada del diseno MoE: mayor numero de parametros totales que activos, lo que aporta capacidad de almacenamiento con coste de computo reducido.
-- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion proporcionada).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
-- Capacidades multilingues: limitadas al ingles; no se declaran otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Carga e inferencia mediante `transformers` con `trust_remote_code=True` por el uso de codigo personalizado (custom_code).
+- Generación de texto causal en inglés con decodificación autoregresiva estándar.
+- Conversación de un solo turno o multi-turno muy corto, limitada por la ventana de 1.024 tokens.
+- Razonamiento básico y respuesta a preguntas simples (el ejemplo de la model card es "What is the capital of Japan?").
+- Eficiencia computacional: solo ~374M parámetros activos por token, lo que reduce el coste de cómputo frente a un modelo denso del mismo tamaño de contenedor.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe más allá del inglés.
+- No se documenta modo de razonamiento explícito, visión ni audio.
 
 ## Casos de uso
 
-- Prototipado y pruebas de concepto en local: al ocupar aproximadamente 3,4 GB en BF16 y caber en una GPU de consumo, permite experimentar con una arquitectura MoE real sin infraestructura dedicada.
-- Generacion de texto corto en ingles: resumenes breves, reescritura de frases o generacion de respuestas para formularios, dentro del limite de 1.024 tokens de contexto.
-- Asistentes conversacionales simples: el modelo esta etiquetado como conversational y soporta dialogos multi-turno, siempre que la conversacion completa quepa en la ventana de contexto.
-- Investigacion sobre enrutamiento de expertos: su configuracion (64 expertos, 6 activos, espacio latente de 512 dimensiones, experto compartido) lo convierte en un banco de pruebas para estudiar politicas de enrutamiento y balanceo de carga.
-- Educacion y experimentacion academica: util para ensenar conceptos de MoE y GQA con un modelo de tamano manejable y licencia permisiva.
-- Fine-tuning ligero sobre dominio especifico: al ser Apache 2.0 y con 1,7B de parametros totales, es viable ajustarlo en una GPU unica para tareas concretas en ingles (por ejemplo, clasificacion generativa o extraccion de campos).
-- Despliegue en el borde o entornos con recursos limitados: el bajo numero de parametros activos (0,41B) reduce el coste por token frente a un modelo denso de capacidad similar.
-
-Nota: no se documentan casos de uso oficiales en la model card; los anteriores son aplicaciones razonables a partir de las caracteristicas tecnicas, no recomendaciones del autor.
+- Experimentación con arquitecturas MoE: el modelo sirve como banco de pruebas para investigar enrutamiento disperso, enmascaramiento de expertos y eficiencia de parámetros activos en un contenedor pequeño.
+- Generación de texto de baja latencia en GPU de consumo: su huella reducida y sus ~374M parámetros activos permiten desplegarlo en tarjetas modestas para tareas de completado corto.
+- Clasificación o etiquetado ligero de textos cortos en inglés: con prompts de pocas decenas de tokens cabe holgadamente en la ventana de 1.024 tokens.
+- Prototipado de chatbots de dominio acotado: para preguntas frecuentes o respuestas de una o dos frases donde no se requiere contexto largo.
+- Evaluación comparativa de checkpoints: útil como línea base MoE frente a modelos densos de tamaño similar en estudios de ablación.
+- Generación de descripciones o resúmenes de una sola frase: adecuado para pipelines donde la salida es breve y el coste por token importa.
+- Docencia y demostraciones: su licencia Apache 2.0 y su tamaño permiten incluirlo en materiales educativos sobre transformers y MoE sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 3,4 GB solo de pesos, mas overhead de activaciones y cache KV. Como referencia, la cache KV con contexto de 1.024 tokens y GQA de 8 cabezas por capa es muy pequena (del orden de decenas de MB), por lo que un presupuesto de 4 a 6 GB de VRAM es realista (estimacion propia, no confirmada por el autor).
-- Cuantizacion: no se publican pesos cuantizados; al no existir versiones GGUF/AWQ/GPTQ oficiales, la reduccion de memoria requeriria una conversion propia.
-- GPU recomendadas: cabe en GPU de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090. En el extremo profesional, A100, H100 o L40S lo ejecutan con holgura, aunque estan sobredimensionadas para este tamano.
-- Caber en GPU de consumo: si, en cualquier GPU con 6 GB o mas de VRAM en BF16.
-- Opciones de despliegue: `transformers` es el soporte declarado (con `trust_remote_code=True`). Otros runners (vLLM, llama.cpp, Ollama, TGI) no estan confirmados en la informacion disponible y dependerian de que se implemente el codigo personalizado del modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en BF16: en torno a 3,4 GB solo para pesos (el tamaño del repo es de 3,4 GB), más overhead de activaciones y caché KV; presupuesto práctico de 4 a 6 GB en GPU.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 1,7 a 2 GB de pesos, no documentada oficialmente.
+- VRAM estimada en cuantización de 4 bits: aproximadamente 0,9 a 1,2 GB de pesos, no documentada oficialmente.
+- GPU recomendadas: cualquier GPU de consumo con 6 GB o más (RTX 3060, RTX 4060, RTX 4070, RTX 4090); en datacenter, A100 o H100 sobredimensionadas para este tamaño.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 de 12 GB y superiores; en tarjetas de 4 a 6 GB puede requerir cuantización.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (soporte nativo documentado); vLLM, llama.cpp, Ollama y TGI no están confirmados por el autor y requerirían conversión o soporte del código propio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Comparativa orientativa con otras arquitecturas MoE de tamano reducido. Los datos de los modelos alternativos corresponden a informacion publica de sus respectivas fichas, no a la informacion proporcionada para LuminoLex.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LuminoLex-1.7B | 1,7B | 0,41B | 1.024 | Apache 2.0 | Hugging Face |
-| OLMoE-1B-7B | 7B | 1B | 4.096 | Apache 2.0 | Hugging Face |
-| Qwen1.5-MoE-A2.7B | 14,3B | 2,7B | 32.768 | Licencia Qwen | Hugging Face |
+| LuminoLex-1.7B | 1,70B (849M entrenados) | 374M | 1.024 | Apache 2.0 | Hugging Face |
+| Modelos densos de ~1,5B (categoría general) | ~1,5B | ~1,5B | Variable, habitualmente 2K-8K | Variable | Hugging Face |
+| Modelos MoE pequeños de ~2B | ~2B | Variable | Variable | Variable | Hugging Face |
 
-Observaciones: LuminoLex-1.7B es notablemente mas pequeno en parametros totales que las alternativas MoE citadas, pero su ventana de contexto (1.024 tokens) es entre 4 y 32 veces menor. No hay datos de rendimiento publicados para LuminoLex-1.7B, por lo que no es posible comparar calidad. No se dispone de datos de throughput ni de latencia para ninguno de los modelos en este contexto.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas concretas. La comparativa se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Contexto muy corto: 1.024 tokens, insuficiente para documentos largos, bases de codigo, resumenes extensos o conversaciones prolongadas.
-- Solo ingles: no hay soporte declarado para castellano ni otros idiomas; el rendimiento fuera del ingles no esta garantizado.
-- Ausencia de benchmarks: no se han publicado resultados de evaluacion, por lo que no se puede verificar la calidad ni compararla con alternativas.
-- Falta de transparencia en el entrenamiento: no se documentan tokens de entrenamiento, composicion del dataset, filtrado ni tecnicas de alineacion (RLHF/DPO). Esto dificulta evaluar sesgos y riesgos.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin datos de evaluacion de factualidad, debe asumirse un riesgo no cuantificado.
-- Sesgos conocidos: no disponibles, pero al no publicarse la composicion del corpus no es posible descartar sesgos derivados de los datos.
-- Licencia: Apache 2.0, permisiva para uso comercial, siempre que se conserven los avisos de licencia y atribucion.
-- Requiere `trust_remote_code=True`: implica ejecutar codigo personalizado del repositorio, lo que anade un riesgo de seguridad que conviene auditar antes de desplegarlo en produccion.
-- Madurez del modelo: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni de mantenimiento por parte de la comunidad.
-- Cuantizaciones no oficiales: no hay versiones GGUF, AWQ o GPTQ publicadas, lo que limita el despliegue en entornos con poca memoria sin trabajo adicional de conversion.
-- Modo de ejemplo: la model card usa un formato de prompt simple ("User: ...\nAssistant:"), sin documentar una plantilla de chat oficial, lo que puede degradar la calidad conversacional si el formato no coincide con el de entrenamiento.
+- Modelo experimental: la propia model card advierte de salidas inexactas, repetitivas o inconsistentes en razonamiento multi-paso, aritmética, formato estricto y generación de código.
+- Ventana de contexto muy corta (1.024 tokens), insuficiente para documentos largos, conversaciones extensas o agentes con historial.
+- Solo inglés: no hay soporte documentado de otros idiomas.
+- Riesgo elevado de alucinación por el tamaño reducido y los 35.000 millones de tokens de entrenamiento, un volumen bajo para estándares actuales.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el repositorio antes de usarlo en producción.
+- No se documentan fases de alineación (RLHF/DPO), por lo que cabe esperar respuestas poco ajustadas a instrucciones y posibles sesgos no mitigados.
+- Uso previsto según el autor: investigación y evaluación; no está validado para producción.
+- Licencia Apache 2.0: permite uso comercial, pero sin garantías del autor.
+- El contenedor de 1,7B incluye capas y expertos enmascarados; herramientas que inspeccionen el checkpoint sin tener en cuenta el enrutamiento pueden reportar cifras de parámetros engañosas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LuminoLex/LuminoLex-1.7B
-- Paper: no disponible
-- Repositorio de codigo: no disponible
-- Blog o anuncio: no disponible
-- Demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/LuminoLex/LuminoLex-1.7B
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

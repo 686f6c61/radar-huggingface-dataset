@@ -2,94 +2,89 @@
 
 ## Resumen
 
-Anubis 70B v1.2 es un ajuste fino (fine-tune) del modelo meta-llama/Llama-3.3-70B-Instruct, publicado por el desarrollador independiente xyntraistudios bajo el identificador xyntrai-Anubis-70B-v1.2. La model card original corresponde al trabajo de TheDrummer, creador de la familia de modelos Anubis, y el repositorio aparece re-subido por xyntraistudios. El modelo está orientado a usos creativos: escritura de ficción, roleplay, narrativa y generación de prosa con baja alineación corporativa, en lugar de a tareas de razonamiento puro o corrección factual.
+Xyntrai Anubis 70B v1.2 es un ajuste fino (fine-tune) del modelo TheDrummer/Anubis-70B-v1.2, publicado por el usuario xyntraistudios en Hugging Face. Se distribuye como un modelo de generacion de texto orientado a conversacion y roleplay, con etiquetas que indican contenido NSFW y clasificacion "not-for-all-audiences". El repositorio tiene 159 descargas y ningun "like" en el momento de la consulta, lo que sugiere una adopcion muy limitada.
 
-Técnicamente se trata de un transformer denso de 70.553.706.496 parámetros (aproximadamente 70,5 mil millones), derivado de la arquitectura Llama 3.3, con la plantilla de chat de Llama 3 como formato de conversación soportado. El repositorio ocupa 141,1 GB en formato safetensors, lo que corresponde a pesos en precisión de 16 bits. No se especifican en la información disponible la longitud de contexto oficial, los idiomas soportados ni la licencia concreta.
+Tecnicamente se apoya en la arquitectura Llama (la model card menciona la plantilla de chat de Llama 3 y el nombre comercial hace referencia a Llama 3.3 70B), con 70.553.706.496 parametros reales confirmados por los pesos en safetensors y un tamano de repositorio de 141,1 GB, coherente con pesos en precision de 16 bits. La licencia declarada es Apache 2.0.
 
-Su relevancia radica en que ejemplifica la corriente de fine-tunes comunitarios centrados en creatividad y entretenimiento, con testimonios de usuarios que destacan buena prosa, estructura de 4 a 6 párrafos, ausencia de problemas de formato con asteriscos y mantenimiento de personajes en conversaciones de hasta 24k-32k tokens. No obstante, el modelo tiene cero descargas y cero likes en el momento de la consulta, y su licencia no está declarada, lo que limita seriamente su uso en producción.
+La relevancia de esta ficha es acotada: se trata de un derivado comunitario de un modelo base ya existente, sin documentacion tecnica propia sobre datos de entrenamiento, contexto o evaluacion. La model card es practicamente un folleto comercial con un eslogan y un enlace a un sitio web de producto, sin especificaciones verificables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Llama 3.3) |
-| Parametros totales | 70.553.706.496 (~70,5 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (los usuarios reportan uso estable hasta 24k-32k tokens) |
-| Tipos de cuantizacion | No disponible en la model card (existen reportes de usuarios usando Q6) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
-| Modelo base | meta-llama/Llama-3.3-70B-Instruct |
-| Plantilla de chat | Llama 3 Chat Template |
-| Tamano del repositorio | 141,1 GB |
+| Arquitectura | Transformer decoder-only tipo Llama (familia Llama 3.3, segun nomenclatura del autor; no confirmado en la model card) |
+| Parametros totales | 70.553.706.496 |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio contiene safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | ingles (segun el campo `language` de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del transformer denso Llama-3.3-70B-Instruct, que emplea atención multi-cabeza con RoPE, normalización RMSNorm y activación SwiGLU, junto con un tokenizador BPE de 128k entradas. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o SFT específicas en este ajuste. La model card de TheDrummer describe la filosofía del proyecto como un esfuerzo por preservar la creatividad y la expresividad del lenguaje, evitando la sobre-alineación que, según el autor, limita la imaginación del modelo.
+No se dispone de informacion sobre la arquitectura interna mas alla de la inferible del modelo base: un transformer decoder-only de la familia Llama con aproximadamente 70.000 millones de parametros. El modelo es un fine-tune de TheDrummer/Anubis-70B-v1.2, que a su vez deriva de la linea Llama 3.3 70B segun la propia model card ("Xyntrai Larissa Llama 3.3 70B").
 
-No se documentan innovaciones técnicas adicionales como decodificación especulativa, atención lineal o arquitecturas híbridas. El único dato técnico verificable es el uso de la plantilla de chat de Llama 3, lo que facilita la integración con frameworks estándar de inferencia. La ausencia de información sobre el proceso de entrenamiento impide evaluar la calidad o reproducibilidad del ajuste.
+No hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card se limita a indicar la plantilla de chat de Llama 3 y a promocionar el sitio web del autor. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa.
 
 ## Capacidades
 
-- Generación de texto creativo: prosa narrativa, ficción, diálogos y descripciones, con estructura de 4 a 6 párrafos según los usuarios.
-- Roleplay y encarnación de personajes: mantiene manierismos y voces de personaje en conversaciones largas (reportes de 24k tokens con lorebook).
-- Seguimiento de instrucciones y de system prompt: los usuarios reportan buena adherencia al prompt de sistema.
-- Coherencia en contexto largo: uso estable hasta 24k-32k tokens según testimonios.
-- Formato flexible: capacidad de generar formatos novedosos sin quedarse atascado en plantillas rígidas.
-- Manejo de temas difíciles: menor tendencia al rechazo y a la positividad forzada, según la filosofía del autor.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas; los usuarios mencionan "algunos fallos de lógica y razonamiento".
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Generacion de texto conversacional multi-turno, con enfasis declarado en roleplay.
+- Soporte de contenido NSFW y conversaciones para adultos (etiqueta `not-for-all-audiences`).
+- Uso de la plantilla de chat de Llama 3 para formatear dialogos.
+- Compatibilidad con text-generation-inference y endpoints compatibles (etiquetas del repositorio).
+- Capacidad multilingue: solo se declara ingles; no se documentan otros idiomas.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Razonamiento multi-paso o modo "thinking": no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Escritura de ficción y narrativa: el modelo está optimizado para generar prosa creativa con estructura y estilo literario, lo que lo hace adecuado para borradores de relatos, novelas o guiones donde la expresividad prima sobre la corrección factual.
-- Roleplay y personajes conversacionales: su capacidad para mantener la voz y los manierismos de un personaje a lo largo de conversaciones de 24k tokens lo hace útil en aplicaciones de entretenimiento interactivo y chatbots de personaje.
-- Generación de contenido para juegos de rol de mesa: puede actuar como director de juego o intérprete de PNJ, gestionando lorebooks y manteniendo coherencia narrativa en sesiones largas.
-- Prototipado creativo y brainstorming: útil para explorar ideas narrativas, tramas alternativas y diálogos, gracias a su dinamismo e imaginación según los testimonios.
-- Asistencia en escritura con system prompt detallado: su buena adherencia al prompt de sistema permite configurar estilos, tonos y restricciones narrativas de forma fiable.
-- Experimentación con fine-tunes de baja alineación: investigadores interesados en estudiar el efecto de la desalineación sobre la creatividad y la expresividad pueden usar este modelo como caso de estudio, siempre que respeten la licencia del modelo base.
+- Roleplay conversacional: el modelo esta ajustado explicitamente para mantener personajes y dialogos multi-turno, por lo que encaja en plataformas de ficcion interactiva y juegos de rol por texto.
+- Prototipado de chatbots de personaje: permite construir asistentes con personalidad definida mediante system prompts y la plantilla de chat de Llama 3.
+- Investigacion sobre fine-tuning de modelos de 70B: sirve como referencia para estudiar como un ajuste comunitario modifica el comportamiento de un base model en dominios conversacionales.
+- Generacion creativa de narrativa para adultos: util para entornos controlados de escritura asistida con contenido NSFW, siempre con las salvaguardas y verificacion de edad correspondientes.
+- Evaluacion comparativa de derivados de Llama 3.3 70B: util en estudios internos que comparen la calidad conversacional de distintos fine-tunes sobre el mismo base.
+- Despliegue en infraestructura propia con TGI: al publicarse en safetensors y con etiqueta de compatibilidad con text-generation-inference, puede servirse en clusters con GPUs de alta capacidad para experimentacion interna.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son testimonios cualitativos de usuarios que mencionan buena prosa, estructura de 4 a 6 párrafos, ausencia de problemas de formato con asteriscos, mantenimiento de personaje en 24k tokens y algunos fallos menores de lógica y razonamiento. No se dispone de cifras de MMLU, HumanEval, GSM8K ni de comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16 los pesos ocupan aproximadamente 141 GB, por lo que se requieren al menos 2 GPU de 80 GB (A100/H100) o 4 GPU de 48 GB. En cuantización de 8 bits, unos 70-75 GB, lo que cabe en una sola A100/H100 de 80 GB. En 4 bits, unos 35-40 GB, lo que permite su ejecución en una RTX 4090 de 24 GB solo con cuantizaciones más agresivas (Q3/Q4 con offloading) o en dos RTX 4090.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU con RTX 4090 (2x o 4x) para cuantizaciones bajas.
-- Cabe en GPU de consumo: solo con cuantizaciones de 4 bits o inferiores y, en la mayoría de casos, con offloading a RAM o múltiples GPU. Una sola RTX 4090 de 24 GB no es suficiente para FP16 ni para 8 bits.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI y transformers con safetensors. La plantilla de chat de Llama 3 facilita la integración.
-- Latencia y throughput estimados: no disponibles. Dependen fuertemente del hardware y la cuantización; en A100 80 GB en FP16 se puede esperar un throughput moderado para un modelo de 70B, pero no se han publicado cifras concretas.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 141 GB solo para pesos, mas overhead de cache KV; requiere multiples GPUs de 80 GB (por ejemplo, 2x A100 80GB o 2x H100 80GB) o una H200 de 141 GB en el limite.
+- Cuantizacion a 8 bits: en torno a 70-75 GB de pesos, viable en una unica A100/H100 de 80 GB con margen ajustado.
+- Cuantizacion a 4 bits: en torno a 35-40 GB de pesos, viable en una RTX 6000 Ada (48 GB) o en configuraciones multi-GPU consumer; no cabe en una RTX 4090 de 24 GB en 4 bits con contexto amplio.
+- GPU consumer: una RTX 4090 (24 GB) no puede alojar el modelo completo ni siquiera en 4 bits con contexto util; seria necesario repartir entre varias GPUs o usar cuantizaciones mas agresivas no documentadas.
+- Opciones de despliegue: text-generation-inference (declarado compatible), transformers con accelerate para sharding, y potencialmente llama.cpp/Ollama si se generan cuantizaciones GGUF, que el autor no publica.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| xyntrai-Anubis-70B-v1.2 | ~70,5 B | No disponible (uso reportado hasta 32k) | No disponible | Hugging Face (0 descargas) | Fine-tune creativo de Llama-3.3-70B-Instruct |
-| meta-llama/Llama-3.3-70B-Instruct | ~70,5 B | 128k tokens | Llama 3.3 Community License | Hugging Face, ampliamente adoptado | Modelo base, alineado para instrucciones generales |
-| TheDrummer Anubis 70B (versiones previas) | ~70 B | No disponible | No disponible | Hugging Face | Familia original de fine-tunes creativos de TheDrummer |
-| Mistral Large 2 | ~123 B | 128k tokens | Mistral Research License / comercial | API y pesos | Alternativa de mayor tamaño, no directamente comparable |
+| xyntrai-Anubis-70B-v1.2 | 70,55 B | no disponible | Apache 2.0 | Roleplay / NSFW | Hugging Face, 159 descargas |
+| TheDrummer/Anubis-70B-v1.2 (base) | ~70 B | no disponible | no disponible en esta ficha | Roleplay | Hugging Face |
+| Llama 3.3 70B Instruct (Meta) | 70 B | 128k (segun documentacion publica de Meta) | Llama 3.3 Community License | Asistente general | Hugging Face, ampliamente adoptado |
+| Mistral Large / alternativas 70B | variable | variable | varian | Generalista | Multiples |
 
-La comparativa se limita a modelos de la misma familia y tamaño, ya que no se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas como Qwen 2.5 72B o Llama 3.1 70B. El modelo base Llama-3.3-70B-Instruct es la referencia más directa, con contexto oficial de 128k y licencia comunitaria que permite uso comercial bajo condiciones.
+La comparativa es limitada porque no hay datos de rendimiento publicados para este modelo ni para su base inmediato. Frente a Llama 3.3 70B Instruct, el ajuste de xyntraistudios prioriza roleplay y contenido NSFW sobre capacidades generales y alineacion, y su adopcion (159 descargas, 0 likes) es marginal en comparacion con el modelo original.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: al no especificarse la licencia, no se puede garantizar el uso comercial ni la redistribución. Se debe consultar la licencia del modelo base Llama-3.3-70B-Instruct (Llama 3.3 Community License) y verificar si el fine-tune la respeta.
-- Riesgo de alucinación: los propios usuarios reportan "algunos fallos de lógica y razonamiento", lo que es esperable en un fine-tune orientado a creatividad y no a corrección factual.
-- Sesgos conocidos: la filosofía del autor busca reducir la alineación corporativa y la positividad forzada, lo que puede traducirse en respuestas con menor filtro ético o con sesgos no documentados.
-- Limitaciones de contexto: aunque los usuarios reportan uso estable hasta 32k tokens, no se ha confirmado oficialmente la longitud de contexto soportada; el modelo base soporta 128k, pero el fine-tune podría no preservar esa capacidad.
-- Idiomas: no se especifican los idiomas soportados; se asume un rendimiento principal en inglés, dado el origen del modelo base y los testimonios.
-- Cero descargas y cero likes: el repositorio no tiene tracción ni validación comunitaria, lo que aumenta el riesgo de que el ajuste no esté bien probado o documentado.
-- Repositorio re-subido: la model card original pertenece a TheDrummer, pero el repositorio está bajo xyntraistudios; conviene verificar la procedencia y la integridad de los pesos antes de usarlos en producción.
-- Sin soporte documentado de tool calling ni agentes: no es adecuado para pipelines de automatización que requieran function calling fiable.
+- Ausencia total de documentacion tecnica: no se publican datos de entrenamiento, contexto, evaluaciones ni limitaciones conocidas.
+- Riesgo elevado de alucinacion y de deriva de personaje, habitual en fine-tunes de roleplay sin evaluacion publicada.
+- Contenido NSFW: el modelo esta etiquetado como no apto para todas las audiencias; requiere control de acceso, verificacion de edad y moderacion en produccion.
+- Idiomas: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- Licencia Apache 2.0 declarada, pero conviene verificar la compatibilidad con la licencia del modelo base (Llama 3.3 Community License) antes de un uso comercial, ya que el autor no detalla la cadena de licencias.
+- Adopcion muy baja (159 descargas, 0 likes) y repositorio creado y actualizado en diciembre de 2026: no hay evidencia de mantenimiento ni de comunidad.
+- La model card incluye principalmente material promocional y un enlace a un sitio web de producto; no debe tomarse como fuente de especificaciones tecnicas.
+- Coste de despliegue elevado: 141 GB de pesos en FP16 exigen hardware de centro de datos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xyntraistudios/xyntrai-Anubis-70B-v1.2
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
-- Perfil del autor original (TheDrummer): https://huggingface.co/TheDrummer
-- Patreon del autor original: https://www.patreon.com/TheDrummer
-- Linktree del autor original: https://linktr.ee/thelocaldrummer
+- Modelo base: https://huggingface.co/TheDrummer/Anubis-70B-v1.2
+- Sitio web del autor: https://xyntraistudios.com/
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

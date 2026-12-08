@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Mzansi-Qwen3.5-2B-i1-GGUF es una cuantizacion en formato GGUF del modelo Mzansi-Qwen3.5-2B, publicada por el usuario mradermacher en Hugging Face. Se trata de un derivado de la familia Qwen3.5 de Alibaba, adaptado por mrDayz bajo la denominacion "Mzansi" (termino coloquial surafricano) y posteriormente convertido a multiples cuantizaciones GGUF para su uso en entornos de inferencia local con llama.cpp y herramientas compatibles.
+Mzansi-Qwen3.5-2B-i1-GGUF es la version cuantizada con tecnicas de imatrix del modelo Mzansi-Qwen3.5-2B, un modelo de lenguaje de aproximadamente 1.940 millones de parametros afinado para el contexto sudafricano. El trabajo de cuantizacion lo firma mradermacher, un conocido publicador de cuantizaciones GGUF, mientras que el modelo base original procede de mrDayz. El modelo parte de la familia Qwen3.5 (segun la etiqueta qwen3_5) y ha sido ajustado con tecnicas de Unsloth y QAT (quantization-aware training) para mejorar su eficiencia en entornos de borde (edge).
 
-El repositorio contiene unicamente los pesos cuantizados, generados mediante tecnicas de cuantizacion ponderada (weighted) y con matriz de importancia (imatrix), segun se desprende de las etiquetas internas de la model card. El identificador sugiere un modelo de aproximadamente 2 mil millones de parametros, aunque el dato de parametros reportado por Hugging Face (812.958) resulta incoherente con esa denominacion y probablemente refleje un error de metadatos o un recuento parcial.
+La propuesta principal del modelo es el soporte multilingue de las lenguas oficiales de Sudafrica: ingles, afrikaans, zulu, xhosa, swati, ndebele del sur, sotho del norte, tswana, sotho del sur, tsonga y venda. Ademas, incorpora etiquetas orientadas a conversacion coloquial y code-switching, es decir, alternancia de idiomas dentro de una misma conversacion, algo muy habitual en el contexto sudafricano real.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card descriptiva, no declara licencia, no especifica idiomas ni pipeline, y registra cero descargas y cero likes en el momento de la consulta. La informacion disponible es insuficiente para evaluar el modelo con rigor; por tanto, muchos campos se marcan como no disponibles.
+Esta version concreta se distribuye en formato GGUF con cuantizaciones i1 (imatrix), lo que la hace adecuada para inferencia en CPU, GPUs de consumo y dispositivos de borde. La licencia es Apache 2.0, lo que facilita su uso comercial. El modelo esta pensado para despliegues ligeros y multilingues mas que para tareas de razonamiento complejo de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, derivado de Qwen3.5) |
-| Parametros totales | 812.958 segun metadatos de Hugging Face (incoherente con la denominacion "2B"; no disponible con fiabilidad) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (derivada de Qwen3.5, segun etiqueta qwen3_5) |
+| Parametros totales | 1.942.653.248 (aprox. 1,94 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-Q4_0, i1-IQ4_XS, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, ademas de fichero imatrix |
+| Idiomas soportados | en, af, zu, xh, ss, nr, nso, tn, st, ts, ve |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Mzansi-Qwen3.5-2B. Por la nomenclatura cabe inferir que deriva de la familia Qwen3.5 de Alibaba, lo que implicaria una arquitectura transformer con atencion por grupos de consultas (GQA) y posiblemente mecanismos de razonamiento, pero este extremo no esta confirmado en la informacion proporcionada.
+La informacion disponible indica que el modelo base Mzansi-Qwen3.5-2B deriva de la familia Qwen3.5, con aproximadamente 1.940 millones de parametros en un transformer denso (no se menciona que sea MoE). El proceso de ajuste se realizo con Unsloth y QAT (quantization-aware training), segun las etiquetas de la model card. No se detallan el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO.
 
-Respecto al proceso de cuantizacion, la model card indica que se emplearon cuantizaciones ponderadas ("weighted/imatrix quants") y que la conversion se realizo a partir del repositorio original de mrDayz. Se observa la etiqueta interna `skip_mmproj: 1`, lo que sugiere que el modelo podria incluir un proyector multimodal que fue omitido durante la conversion a GGUF; sin embargo, no hay confirmacion de capacidades de vision. No se dispone de datos sobre volumen de entrenamiento, composicion del dataset, ni tecnicas de alineacion (RLHF, DPO u otras).
+La innovacion principal de esta version es la cuantizacion con imatrix (importance matrix), que asigna pesos de importancia a las matrices del modelo para reducir la perdida de calidad en cuantizaciones agresivas. El autor proporciona un fichero imatrix independiente para que otros usuarios puedan generar sus propias cuantizaciones. La model card menciona que se trata de un modelo de vision (vision model) y que los ficheros mmproj, si existen, estarian en el repositorio estatico (mradermacher/Mzansi-Qwen3.5-2B-GGUF), aunque no se confirma la presencia efectiva de dichos ficheros.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje, aunque no documentada en la model card.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; la etiqueta `skip_mmproj` sugiere un posible componente multimodal omitido, sin confirmacion.
+- Generacion de texto conversacional en once idiomas sudafricanos (ingles, afrikaans, zulu, xhosa, swati, ndebele del sur, sotho del norte, tswana, sotho del sur, tsonga y venda).
+- Soporte de conversacion coloquial y registro informal, segun la etiqueta colloquial.
+- Capacidad de code-switching, es decir, alternancia entre idiomas dentro de una misma conversacion o frase.
+- Orientacion a despliegue en dispositivos de borde (edge) por su tamano reducido y cuantizaciones ligeras.
+- Posible soporte de vision segun la model card, aunque no se confirman los ficheros mmproj en este repositorio.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- No se documentan capacidades especificas de tool calling, function calling, agentes o modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Inferencia local en equipos de bajos recursos: al tratarse de cuantizaciones GGUF de un modelo nominalmente de 2B, podria ejecutarse en CPU o en GPUs de gama de entrada mediante llama.cpp, aunque el rendimiento real no esta documentado.
-- Experimentacion con cuantizaciones extremas: las variantes IQ1 e IQ2 permiten estudiar el impacto de la cuantizacion agresiva en la calidad de salida, util para investigacion sobre compresion de modelos.
-- Pruebas de integracion con llama.cpp y Ollama: el formato GGUF es compatible con estos entornos, por lo que sirve para validar pipelines de despliegue local.
-- Prototipado rapido sin requisitos de produccion: adecuado para demos internas donde la calidad no sea critica y el coste de infraestructura sea minimo.
-- Evaluacion comparativa de derivados de Qwen: util para investigadores que quieran contrastar adaptaciones comunitarias frente al modelo base original.
-- Fine-tuning posterior sobre GGUF: aunque el formato no es ideal para entrenamiento, puede servir como referencia de pesos cuantizados para tareas de evaluacion.
-
-En todos los casos, la ausencia de documentacion sobre capacidades reales obliga a validar el comportamiento del modelo antes de cualquier uso serio.
+- Atencion al cliente multilingue en Sudafrica: el modelo puede gestionar conversaciones en varias lenguas oficiales del pais y alternar entre ellas segun el idioma del usuario, algo habitual en un contexto con once lenguas oficiales.
+- Chatbots de borde en dispositivos con recursos limitados: con cuantizaciones de 1,1 a 1,7 GB, puede ejecutarse en moviles, Raspberry Pi o mini-PC sin GPU dedicada, lo que permite asistentes locales sin conexion.
+- Moderacion y clasificacion de contenido coloquial: su entrenamiento en registro informal y code-switching lo hace util para procesar comentarios y mensajes en redes sociales sudafricanas donde se mezclan idiomas.
+- Traduccion asistida entre lenguas sudafricanas: puede servir como base para tareas de traduccion o parafraseo entre ingles, afrikaans y lenguas bantu, con la cautela de validar la calidad por idioma.
+- Educacion y alfabetizacion digital: asistentes de estudio o tutoria en lengua materna para estudiantes que aprenden en zulu, xhosa, sotho u otras lenguas, desplegados en entornos con hardware modesto.
+- Procesamiento de documentos y formularios localizados: extraccion y resumen de texto en lenguas sudafricanas en pipelines ligeros, con integracion en herramientas basadas en llama.cpp u Ollama.
+- Prototipado rapido de aplicaciones NLP regionales: gracias a la licencia Apache 2.0 y al formato GGUF, es adecuado para experimentar y desplegar rapidamente en produccion sin costes de licencia.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Para un modelo de ~2B en cuantizacion Q4_K_M cabria esperar del orden de 1,5-2 GB, y en IQ1/IQ2 por debajo de 1 GB, pero son estimaciones basadas en el tamano nominal y no en datos confirmados del repositorio (que reporta 0.0 GB de tamano total, lo que sugiere que los archivos no estan efectivamente alojados o el recuento es erroneo).
-- GPU recomendadas: no disponible. Para un modelo de este tamano serian suficientes GPUs consumer como RTX 3060, RTX 4060 o superiores, asi como ejecucion en CPU.
-- Compatibilidad con GPU consumer: probable en teoria, no confirmada.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre 1,1 GB (i1-Q2_K) y 1,7 GB (i1-Q6_K) para los pesos; se recomienda anadir margen para el contexto KV cache (depende de la longitud de contexto, no disponible).
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090 o superiores permiten ejecutar las cuantizaciones mayores con holgura.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna e incluso en GPUs integradas con suficiente memoria compartida.
+- Tambien es viable en CPU pura mediante llama.cpp, dado el reducido tamano de los pesos.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; la etiqueta endpoints_compatible sugiere soporte en plataformas de endpoints gestionados. No se confirma soporte en vLLM o TGI para este formato.
+- Latencia y throughput estimados: no disponibles. Por el tamano (1,94 mil millones de parametros), se espera una latencia baja en GPU y aceptable en CPU, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Mzansi-Qwen3.5-2B-i1-GGUF | no disponible (nominal ~2B) | no disponible | no disponible | GGUF | Hugging Face, 0 descargas |
-| Qwen2.5-1.5B-Instruct (referencia de la familia) | 1,5B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Amplia, muy descargado |
-| Llama 3.2 1B Instruct | 1,2B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Amplia |
-| Gemma 2 2B | 2,6B | 8.192 tokens | Gemma Terms of Use | safetensors, GGUF | Amplia |
+| Mzansi-Qwen3.5-2B-i1-GGUF (este) | 1,94 mil millones | no disponible | 11 lenguas sudafricanas + ingles | apache-2.0 | GGUF |
+| Qwen2.5-1.5B-Instruct (referencia de la familia) | 1,54 mil millones | 32.768 tokens (tipico en la familia) | multilingue amplio | apache-2.0 | safetensors, GGUF |
+| Gemma 2 2B | 2,6 mil millones | 8.192 tokens | multilingue | Gemma license | safetensors, GGUF |
+| SmolLM2-1.7B | 1,7 mil millones | 8.192 tokens | principalmente ingles | apache-2.0 | safetensors, GGUF |
 
-La comparativa es orientativa: no se dispone de datos verificados del modelo evaluado mas alla de su denominacion. Los modelos de referencia se incluyen por similitud de tamano, no por equivalencia funcional confirmada.
+Nota: los datos de los modelos comparables son orientativos y pueden variar segun la version concreta; no se dispone de comparaciones de rendimiento directas con este modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan capacidades, limitaciones ni uso previsto.
-- Licencia no declarada: no es posible determinar si el uso comercial esta permitido; se desaconseja su uso en produccion sin aclarar la licencia del modelo base.
-- Metadatos incoherentes: el recuento de parametros (812.958) no concuerda con la denominacion "2B", y el tamano del repositorio figura como 0.0 GB, lo que sugiere que los archivos pueden no estar disponibles o que los metadatos son erroneos.
-- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no evaluado para este modelo.
-- Sesgos: desconocidos, al no haber informacion sobre datos de entrenamiento.
-- Idiomas: no declarados; el soporte multilingue es incierto.
-- Cuantizaciones extremas (IQ1, IQ2): degradan la calidad de forma significativa; no recomendadas para tareas que requieran precision.
-- Posible componente multimodal omitido (`skip_mmproj`): si el modelo base incluia vision, esta version no la conserva.
-- Fecha de creacion futura (2026-12-05): inconsistente con la fecha actual, lo que anade incertidumbre sobre la trazabilidad del repositorio.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real en tareas estandar (MMLU, HumanEval, GSM8K) es desconocido.
+- La longitud de contexto no esta documentada, lo que limita la planificacion de despliegues con conversaciones largas.
+- El modelo esta especializado en lenguas sudafricanas; su rendimiento en castellano u otras lenguas no esta garantizado y probablemente sea limitado.
+- Riesgo de alucinacion inherente a los modelos de este tamano, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- La calidad de las cuantizaciones i1 depende del fichero imatrix; las cuantizaciones muy agresivas (Q2_K, IQ2) pueden degradar notablemente la calidad.
+- Aunque la model card menciona que es un modelo de vision, no se confirma la presencia de ficheros mmproj en este repositorio; verificar en el repositorio estatico antes de asumir capacidades multimodales.
+- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad en produccion sin validacion previa.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base original (mrDayz/Mzansi-Qwen3.5-2B) y de la familia Qwen3.5 de la que deriva.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Mzansi-Qwen3.5-2B-i1-GGUF
-- Modelo base referenciado en la model card: https://huggingface.co/mrDayz/Mzansi-Qwen3.5-2B
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/Mzansi-Qwen3.5-2B-i1-GGUF
+- Modelo base original: https://huggingface.co/mrDayz/Mzansi-Qwen3.5-2B
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/Mzansi-Qwen3.5-2B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Mzansi-Qwen3.5-2B-i1-GGUF
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

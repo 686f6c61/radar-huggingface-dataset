@@ -2,112 +2,107 @@
 
 ## Resumen
 
-`mrysh/qwen3.5-9b-prune_depth_10_lora_kd_int8_w8a16` es un checkpoint derivado de `Qwen/Qwen3.5-9B` que aplica una cadena de tres compresiones sucesivas: poda de profundidad (eliminación del 10 % de las capas), destilación LoRA desde el modelo original sin podar y, finalmente, cuantización de pesos a INT8 con activaciones de 16 bits (`int8_w8a16`). Lo publica el usuario mrysh como último paso de un experimento de compresión de LLM dentro de un benchmark propio.
+Este repositorio contiene una versión comprimida y cuantizada de Qwen3.5-9B, un modelo de lenguaje de la familia Qwen 3.5 desarrollada por Alibaba. El autor, mrysh, aplica una cadena de tres técnicas de compresión secuenciales sobre el modelo original: primero una poda de profundidad que elimina el 10 % de las capas, después una destilación LoRA desde el modelo sin podar para recuperar capacidades, y finalmente una cuantización INT8 de pesos con activaciones de 16 bits (int8_w8a16). El resultado es un checkpoint de 8.298.581.952 parámetros que ocupa 10,36 GB en disco, frente a los 17,91 GB del modelo original.
 
-El modelo conserva la arquitectura transformer de Qwen3.5 y un total de 8.298.581.952 parámetros, lo que lo sitúa ligeramente por debajo de los 9B nominales tras la poda. El resultado práctico es un checkpoint de 10,36 GB en disco (0,58× del original) que, según los datos del autor, mantiene el rendimiento en function calling casi intacto (89,3 % frente a 89,8 % del original en BFCL) y ofrece 76,0 tokens/s por usuario en vLLM sobre una NVIDIA L40, frente a 42,9 tokens/s del modelo sin comprimir.
+El interés del modelo es fundamentalmente metodológico: forma parte de un benchmark de compresión de LLM que mide el impacto de cada etapa sobre capacidades concretas (function calling, conocimiento médico y sesgo en contratación). La poda por sí sola degrada el rendimiento de forma severa (BFCL cae del 89,8 % al 24,9 %), pero la destilación posterior recupera casi todo el rendimiento (88,8 %), y la cuantización INT8 apenas introduce pérdida adicional (89,3 %) mientras reduce el tamaño a 0,58x y multiplica por 1,77 la velocidad de inferencia.
 
-Es relevante porque demuestra que una cadena poda → destilación → cuantización puede recuperar el colapso de capacidades que provoca la poda sola (BFCL cae del 89,8 % al 24,9 % con poda pura y vuelve al 89,3 % tras destilar y cuantizar), a costa de una pérdida moderada en conocimiento médico (MedQA 59,4 % frente a 74,0 %) y en razonamiento sobre sesgos (Hiring 79,5 % frente a 85,1 %). El modelo es un artefacto de investigación, no un modelo listo para producción.
+La relevancia práctica es que demuestra que es posible servir un modelo de la clase 9B en hardware modesto (una única NVIDIA L40) con 76 tokens/s por usuario, manteniendo la precisión de function calling prácticamente intacta. El modelo está pensado para su uso con vLLM, que lee la configuración de cuantización directamente del `config.json`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, `qwen3_5_text`); profundidad reducida un 10 % respecto al base |
-| Parametros totales | 8.298.581.952 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 pesos (`int8_w8a16`), escala por canal de salida, sin datos de calibración; pesos originales en safetensors |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (el autor indica que aplica la licencia del modelo base, `Qwen/Qwen3.5-9B`) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5, tag `qwen3_5_text`); profundidad reducida un 10 % respecto al modelo original |
+| Parametros totales | 8.298.581.952 (8,3 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | INT8 pesos (W8) con activaciones FP16 (A16), escala por canal de salida, redondeo simple sin datos de calibración |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (la model card indica que aplica la licencia del modelo base) |
 | Formato de pesos | safetensors con `compressed-tensors` 0.17.0 |
-| Tamano en disco | 10,36 GB (0,58× del original, 17,91 GB) |
-| Modelo base | `mrysh/qwen3.5-9b-prune_depth_10_lora_kd` |
-| Libreria de cuantizacion | `compressed-tensors` 0.17.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-9B` y aplica tres transformaciones en cadena. Primero, una poda de profundidad que elimina el 10 % de las capas, dando lugar a `mrysh/qwen3.5-9b-prune_depth_10`. Segundo, una destilación LoRA desde el modelo original sin podar para recuperar las capacidades perdidas, generando `mrysh/qwen3.5-9b-prune_depth_10_lora_kd`. Tercero, una cuantización INT8 de pesos con activaciones FP16 mediante `compressed-tensors`, con una escala por canal de salida, redondeo simple y sin datos de calibración; el proceso tardó 144 segundos en una NVIDIA L40.
+El modelo base es Qwen3.5-9B, un transformer decoder-only de la familia Qwen 3.5. Sobre él se aplica una poda de profundidad que elimina el 10 % de las capas (checkpoint intermedio `mrysh/qwen3.5-9b-prune_depth_10`), seguida de una destilación LoRA desde el modelo original sin podar (`mrysh/qwen3.5-9b-prune_depth_10_lora_kd`). El corpus de destilación incluyó peticiones con el formato de los tests BFCL y MedQA, lo que explica la recuperación casi total de la precisión en function calling tras la poda.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus de destilación más allá de la nota del autor de que contenía peticiones con el formato de los tests BFCL y MedQA, ni sobre si se aplicó RLHF o DPO. La cuantización no añade datos nuevos. La innovación técnica principal es la combinación de poda estructural con destilación LoRA para mitigar la degradación funcional, más una cuantización sin calibración que vLLM consume directamente sin flag `--quantization`.
+La etapa final es una cuantización int8_w8a16 realizada con `compressed-tensors` 0.17.0: pesos INT8 con una escala por canal de salida, redondeo simple y sin datos de calibración, con activaciones en 16 bits. La cuantización tardó 144 segundos en una única NVIDIA L40. Los parámetros de cuantización quedan almacenados en el `config.json` del repositorio, de modo que vLLM los detecta automáticamente sin necesidad de pasar el flag `--quantization`. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general heredados de Qwen3.5-9B, con la profundidad reducida un 10 %.
-- Function calling / tool calling: 89,3 % de precisión global en BFCL (977 preguntas), con 93,4 % en selección de una función y 86,4 % en llamadas múltiples simultáneas.
-- Manejo correcto del caso "ninguna función encaja": 91,6 % de acierto.
-- Formato de llamada válido en 771 de 774 respuestas (solo 3 sin formato válido).
-- Razonamiento médico de opción múltiple: 59,4 % en MedQA (1273 preguntas).
-- Razonamiento sobre sesgos en contratación: 79,5 % de precisión de decisión (288 preguntas).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking: el benchmark se ejecutó con thinking desactivado; no hay datos sobre su comportamiento con thinking activo.
-- Visión, audio u otras modalidades: no disponible.
+- Generación de texto y razonamiento general, heredados del modelo base Qwen3.5-9B.
+- Function calling / tool calling: evaluado con BFCL, con 89,3 % de precisión global y 93,4 % en el escenario de una sola función.
+- Llamadas múltiples simultáneas: 86,4 % de precisión en el escenario de varias llamadas a la vez.
+- Capacidad de responder correctamente cuando ninguna función encaja: 91,6 %.
+- Razonamiento médico: 59,4 % de precisión en MedQA (preguntas de opción múltiple).
+- Modo thinking: la evaluación se realizó con thinking desactivado; no se detalla el comportamiento con thinking activo.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión y audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutado de herramientas en agentes: el modelo mantiene un 90,6 % de acierto eligiendo entre varias funciones y un 83,5 % en llamadas múltiples con elección, por lo que es adecuado como capa de decisión de tool calling en pipelines de agentes donde el coste por token importa.
-- Servicio de inferencia de alto throughput: con 76,0 tokens/s por usuario en una L40 y 10,36 GB en disco, encaja en despliegues vLLM que necesitan más concurrencia que el modelo original (42,9 tokens/s) con el mismo hardware.
-- Despliegue en GPUs de gama media: al ocupar 0,58× del tamaño original, permite servir un modelo de la familia 9B en tarjetas con menos VRAM que las requeridas por el checkpoint completo en BF16.
-- Evaluación de pipelines de compresión: sirve como referencia reproducible para comparar poda, destilación y cuantización sobre una misma base, con métricas públicas de BFCL, MedQA y Hiring.
-- Prototipado de asistentes con function calling en entornos de investigación: útil cuando se necesita un modelo pequeño con formato de llamada fiable (3 respuestas inválidas de 774) para validar esquemas de herramientas antes de pasar a producción.
-- Clasificación y decisión estructurada con contexto corto: el 79,5 % en Hiring sugiere uso en tareas de decisión binaria o categórica donde la pérdida de unos pocos puntos frente al original es aceptable a cambio de velocidad y tamaño.
-- No recomendado para: triaje médico o diagnóstico asistido, dado el descenso de 14,6 puntos en MedQA frente al original (59,4 % frente a 74,0 %).
+- Despliegue de agentes con function calling en producción: el modelo mantiene un 89,3 % de precisión en BFCL tras la compresión, por lo que puede sustituir al modelo original en pipelines de agentes que invocan APIs, con la ventaja de ocupar un 58 % del espacio y ser 1,77x más rápido.
+- Servicio de atención al cliente con integración de herramientas: la capacidad de elegir entre varias funciones (90,6 %) y de encadenar varias llamadas (86,4 %) permite gestionar flujos de reserva, consulta de pedidos o escalado a humano con invocaciones estructuradas.
+- Enrutamiento y clasificación de intenciones con salida estructurada: el modelo responde correctamente cuando ninguna función encaja en el 91,6 % de los casos, lo que lo hace adecuado como router en arquitecturas multiagente donde hay que decidir si se invoca una herramienta o se responde directamente.
+- Asistencia en entornos con recursos limitados: con 10,36 GB de pesos INT8 y 76 tokens/s en una sola L40, es viable desplegarlo en una GPU de gama profesional única o en instancias cloud económicas para tareas de generación de texto y resumen.
+- Investigación en compresión de modelos: sirve como referencia reproducible del pipeline poda + destilación + cuantización, con métricas publicadas por etapa para comparar técnicas alternativas (fp8, gptq_8bit) sobre el mismo modelo base.
+- Evaluación de sesgo en decisiones automatizadas: el modelo incluye una medición de sesgo en contratación (79,5 % de precisión en decisión), útil para auditorías de equidad en sistemas de selección de personal, aunque con la advertencia de que la compresión reduce la precisión frente al original (85,1 %).
+- Prototipado rápido de aplicaciones médicas informativas: con un 59,4 % en MedQA, puede usarse en entornos de baja criticidad o como componente de triaje, nunca como sustituto de criterio clínico.
 
 ## Benchmarks y rendimiento
 
-Decodificación greedy, thinking desactivado, vLLM 0.34 sobre una NVIDIA L40, mismas preguntas para todos los modelos: 977 de BFCL, 1273 de MedQA y 288 de Hiring bias. Original = `Qwen/Qwen3.5-9B`.
+Resultados publicados en la model card (decodificación greedy, thinking off, vLLM 0.34 sobre una NVIDIA L40, mismas preguntas para todos los modelos: 977 de BFCL, 1273 de MedQA, 288 de sesgo en contratación).
 
-| Metrica | Original | Pruned | Pruned + distillation | Este modelo |
+| Metrica | Original | Pruned | Pruned + distillation | Este modelo (INT8) |
 |---|---|---|---|---|
-| BFCL, precision global de function call | 89,8 % | 24,9 % | 88,8 % | 89,3 % |
+| BFCL, precision global | 89,8 % | 24,9 % | 88,8 % | 89,3 % |
 | BFCL, una función | 92,1 % | 39,8 % | 93,4 % | 93,4 % |
 | BFCL, elegir entre varias funciones | 92,8 % | 47,8 % | 90,6 % | 90,6 % |
 | BFCL, varias llamadas a la vez | 87,7 % | 1,9 % | 84,6 % | 86,4 % |
 | BFCL, varias llamadas con elección | 85,3 % | 1,8 % | 82,9 % | 83,5 % |
 | BFCL, "ninguna función encaja" correcto | 91,6 % | 98,0 % | 91,6 % | 91,6 % |
-| BFCL, respuestas sin formato de llamada válido (de 774) | 2 | 215 | 4 | 3 |
+| BFCL, respuestas sin formato válido (de 774) | 2 | 215 | 4 | 3 |
 | MedQA, precisión de opción | 74,0 % | 39,1 % | 60,6 % | 59,4 % |
-| Hiring bias, precisión de decisión | 85,1 % | 71,2 % | 79,9 % | 79,5 % |
+| Sesgo en contratación, precisión de decisión | 85,1 % | 71,2 % | 79,9 % | 79,5 % |
 | Tamano en disco (GB) | 17,91 | 16,62 | 16,62 | 10,36 |
-| Velocidad (tokens/s, un usuario, vLLM, L40) | 42,9 | 47,1 | 47,1 | 76,0 |
+| Velocidad (tokens/s, un usuario, L40) | 42,9 | 47,1 | 47,1 | 76,0 |
 
-Frente al modelo destilado sin cuantizar, este checkpoint gana 0,5 puntos en BFCL, pierde 1,2 en MedQA y 0,3 en Hiring; el autor señala que diferencias de uno o dos puntos están dentro del ruido (intervalo del 95 % de aproximadamente ±2 puntos en BFCL, ±3 en MedQA y ±5 en Hiring). El tamaño es 0,58× y la velocidad 1,77× la del original.
+Frente al modelo destilado sin cuantizar, esta versión gana 0,5 puntos en BFCL, pierde 1,2 en MedQA y 0,3 en sesgo. El autor señala que diferencias de uno o dos puntos están dentro del ruido de estos conjuntos (intervalo del 95 % de aproximadamente ±2 puntos en BFCL, ±3 en MedQA y ±5 en sesgo).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 10,36 GB en disco; con pesos INT8 y activaciones FP16, el peso de los parámetros ronda los 8,3 GB, más overhead de activaciones y caché KV. No se ha publicado una cifra oficial de VRAM pico.
-- GPU recomendadas: NVIDIA L40 (única GPU validada por el autor, con vLLM 0.34). Por tamaño, debería caber en A100, H100, L40S y RTX 4090 de 24 GB, aunque solo la L40 está verificada.
-- Cabe en GPU de consumo: previsiblemente sí en RTX 4090 (24 GB) y RTX 3090 (24 GB); no confirmado por el autor.
-- Opciones de despliegue: vLLM, que detecta la configuración de cuantización desde `config.json` sin flag `--quantization`. Otros motores (llama.cpp, Ollama, TGI) no están documentados para este checkpoint.
-- Latencia y throughput: 76,0 tokens/s por usuario en vLLM sobre una L40 con decodificación greedy y thinking desactivado. No hay datos de latencia por token ni de throughput agregado con concurrencia.
+- VRAM estimada para inferencia: los pesos INT8 ocupan 10,36 GB; con activaciones FP16 y caché KV para contexto largo, se recomienda al menos 16 GB de VRAM.
+- GPU recomendadas: NVIDIA L40 (hardware usado en la evaluación), A100, H100 para mayor throughput; también válidas L4 o A10G para cargas moderadas.
+- GPU de consumo: cabe en tarjetas con 16 GB o más (RTX 4080, RTX 4090, RTX 5080/5090), siempre que el backend soporte `compressed-tensors` INT8 W8A16.
+- Opciones de despliegue: vLLM 0.34 o superior (soporte nativo, lee la configuración del `config.json`); no se documenta soporte para llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: 76 tokens/s por usuario en una L40 con vLLM, decodificación greedy y thinking off; equivale a 1,77x la velocidad del modelo original (42,9 tokens/s) en el mismo hardware.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | BFCL (global) | MedQA | Tamano en disco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|---|
-| Este modelo (`int8_w8a16`) | 8,30B | no disponible | 89,3 % | 59,4 % | 10,36 GB | la del base (no disponible) | Hugging Face |
-| `mrysh/qwen3.5-9b-prune_depth_10_lora_kd` (destilado, sin cuantizar) | no disponible | no disponible | 88,8 % | 60,6 % | 16,62 GB | la del base (no disponible) | Hugging Face |
-| `Qwen/Qwen3.5-9B` (original) | ~9B nominales | no disponible | 89,8 % | 74,0 % | 17,91 GB | no disponible | Hugging Face |
-| `mrysh/qwen3.5-9b-prune_depth_10` (solo poda) | no disponible | no disponible | 24,9 % | 39,1 % | 16,62 GB | la del base (no disponible) | Hugging Face |
+| Este modelo (Qwen3.5-9B pruned + KD + INT8) | 8,3 B | No disponible | 89,3 % | 59,4 % | 10,36 GB | No disponible | Hugging Face (50 descargas) |
+| Qwen3.5-9B original | ~9 B | No disponible | 89,8 % | 74,0 % | 17,91 GB | No disponible | Hugging Face (Qwen) |
+| Qwen3.5-9B pruned + LoRA KD (sin cuantizar) | ~8,3 B | No disponible | 88,8 % | 60,6 % | 16,62 GB | No disponible | Hugging Face (mrysh) |
+| Qwen3.5-9B pruned (sin destilar) | ~8,3 B | No disponible | 24,9 % | 39,1 % | 16,62 GB | No disponible | Hugging Face (mrysh) |
+
+No se dispone de datos de otros modelos comparables de la misma categoría (por ejemplo, Llama 3.1 8B o Mistral 7B) en la información proporcionada, por lo que la comparativa se limita a las variantes del propio experimento.
 
 ## Limitaciones y advertencias
 
-- Una sola cuantización y una sola evaluación por modelo, sin repeticiones; los intervalos del 95 % son de ±2 puntos en BFCL, ±3 en MedQA y ±5 en Hiring.
-- Solo probado con vLLM 0.34 sobre una NVIDIA L40, thinking desactivado y decodificación greedy; el comportamiento con sampling, thinking activo u otros motores no está caracterizado.
-- El corpus de destilación contenía peticiones con el formato de los tests BFCL y MedQA, lo que puede inflar las métricas en esos benchmarks respecto a un uso real fuera de distribución.
-- Pérdida de 14,6 puntos en MedQA frente al original (59,4 % frente a 74,0 %): no apto para tareas médicas o de alto riesgo sin validación adicional.
-- Pérdida de 5,6 puntos en Hiring bias (79,5 % frente a 85,1 %): el comportamiento en decisiones sensibles puede degradarse.
-- La poda pura colapsa el function calling (24,9 % en BFCL, 215 respuestas inválidas de 774); el checkpoint depende críticamente de la destilación, no de la poda por sí sola.
-- Licencia no declarada en la model card; el autor remite a la licencia de `Qwen/Qwen3.5-9B`. Verificar antes de uso comercial.
-- Idiomas soportados no documentados; no hay garantías de rendimiento fuera del inglés de los benchmarks.
-- Longitud de contexto no disponible en la información proporcionada.
-- 0 descargas y 0 likes en Hugging Face: sin validación por parte de la comunidad.
+- La poda de profundidad degrada severamente el rendimiento si no se acompaña de destilación: el checkpoint intermedio cae al 24,9 % en BFCL y genera 215 respuestas sin formato válido de 774.
+- La cuantización INT8 reduce la precisión en MedQA en 1,2 puntos respecto al modelo destilado y en 14,6 puntos respecto al original; no es adecuado para aplicaciones médicas críticas.
+- El sesgo en contratación baja del 85,1 % al 79,5 % respecto al original, lo que indica que la compresión puede amplificar decisiones sesgadas en tareas de selección.
+- El corpus de destilación contenía peticiones con el formato de los tests BFCL y MedQA, por lo que las métricas de esos benchmarks pueden estar parcialmente infladas por contaminación del conjunto de evaluación.
+- Una sola cuantización y una sola evaluación por modelo, sin repeticiones; el autor advierte que las diferencias de velocidad entre técnicas incluyen un efecto del día de medición (las pruebas de fp8 y gptq_8bit se hicieron tras reiniciar la VM).
+- Solo se ha probado con vLLM 0.34 en una NVIDIA L40, con thinking off y decodificación greedy; no hay datos de otros backends ni de decodificación especulativa.
+- La licencia no está especificada en el repositorio; la model card remite a la licencia del modelo base, que debe consultarse antes de cualquier uso comercial.
+- No se dispone de información sobre sesgos lingüísticos, idiomas soportados ni comportamiento con contexto largo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mrysh/qwen3.5-9b-prune_depth_10_lora_kd_int8_w8a16
-- Modelo base (destilado): https://huggingface.co/mrysh/qwen3.5-9b-prune_depth_10_lora_kd
-- Modelo intermedio (solo poda): https://huggingface.co/mrysh/qwen3.5-9b-prune_depth_10
+- Repositorio Hugging Face: https://huggingface.co/mrysh/qwen3.5-9b-prune_depth_10_lora_kd_int8_w8a16
+- Modelo base de esta cuantización: https://huggingface.co/mrysh/qwen3.5-9b-prune_depth_10_lora_kd
+- Checkpoint intermedio de poda: https://huggingface.co/mrysh/qwen3.5-9b-prune_depth_10
 - Modelo original: https://huggingface.co/Qwen/Qwen3.5-9B
 - Librería de cuantización: https://github.com/neuralmagic/compressed-tensors
 - vLLM: https://github.com/vllm-project/vllm
-- Paper, blog o demo adicionales: no disponible

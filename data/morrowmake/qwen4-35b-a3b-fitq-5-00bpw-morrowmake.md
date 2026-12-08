@@ -2,95 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FITQ-5.00bpw-Morrowmake es una cuantizacion de precision mixta del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario Morrowmake bajo el formato propietario FITQ 1.0. El modelo base es un MoE hibrido multimodal de 40 capas que combina 30 capas Gated DeltaNet con 10 capas de atencion completa, 256 expertos enrutados por capa con top-8 activos, un experto compartido, mezcladores de hiperconexion de 4 flujos y una torre de vision de 27 capas. El checkpoint resultante ocupa 44,19 GB en un unico fichero `.fitq` y esta disenado para ejecutarse en una GPU de 32-64 GB o en dos GPU de 24 GB con `--tp 2`.
+Qwen4-35B-A3B-FITQ-5.00bpw-Morrowmake es una cuantizacion de precision mixta del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Morrowmake bajo el formato propietario FITQ (trellis encoding con decodificacion directa a INT8). El modelo base es un MoE hibrido multimodal de 40 capas que combina 30 capas Gated DeltaNet con 10 capas de atencion completa, 256 expertos enrutados por capa con top-8 activos, un experto compartido y una torre de vision de 27 capas. La cuantizacion preserva el pipeline image-text-to-text del original y esta pensada para servir el modelo en una unica GPU de 32-64 GB o en dos GPUs de 24 GB con tensor parallelism.
 
-La relevancia de esta publicacion es doble. Por un lado, demuestra que es posible comprimir un MoE multimodal de gran tamano manteniendo todas las proyecciones de atencion y DeltaNet en 6-8 bits y sin ningun experto por debajo de 3 bits. Por otro lado, introduce una tabla n-gram de 20,48 mil millones de parametros que reside en RAM del host en lugar de VRAM, lo que reduce la huella de pesos en GPU a 21,35 GiB para el tronco de texto. La licencia es Apache 2.0, heredada del modelo base.
+El checkpoint ocupa 44,19 GB en disco, pero solo 21,35 GiB corresponden a pesos de texto en VRAM: los 20,48B parametros de la tabla n-gram PLE se mantienen en RAM del host en formato int8row y se transmiten bajo demanda. La asignacion de bits es guiada por sensibilidad KL medida por experto, con un suelo estricto de 3 bits (cero pesos por debajo de 3 bpw) y un objetivo global de 5,00 bpw. Las capas de atencion, Gated DeltaNet y lm_head se mantienen a 8 bpw, mientras que expertos compartidos, mixers de 4 flujos, proyecciones PLE, normas y routers quedan exactos.
 
-El checkpoint no incluye las capas MTP integradas; en su lugar, el autor ofrece un drafter independiente DFlash2 de 455,7 MB para decodificacion especulativa. No se ha ejecutado ningun fine-tuning: la publicacion es exclusivamente una cuantizacion con calibracion Hessiana secuencial.
+La relevancia actual del modelo radica en que demuestra que un MoE multimodal de ~35B totales puede servirse con fidelidad cercana a BF16 en hardware de consumo o en GPUs de datacenter de gama media, usando decodificacion especulativa mediante un drafter DFlash2 separado. Es una pieza orientada a desarrolladores que necesitan desplegar el modelo en produccion con restricciones de VRAM sin renunciar al pipeline multimodal ni al soporte de tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrido multimodal: 40 capas (30 Gated DeltaNet + 10 full-attention), 256 expertos enrutados por capa con top-8 activo, experto compartido, mezcladores de hiperconexion de 4 flujos, torre de vision de 27 capas |
-| Parametros totales | no disponible (el modelo base se denomina 35B-A3B; el checkpoint incluye una tabla n-gram de 20,48B en RAM) |
-| Parametros activos | no disponible (top-8 de 256 expertos por capa segun la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 1.0 trellis de precision mixta: expertos enrutados 3-8 bpw, atencion y DeltaNet 6-8 bpw, `lm_head` 8 bpw, embeddings y tabla n-gram en `int8row`; partes exactas en bf16/fp16/fp32 |
-| Idiomas soportados | no disponible (la evaluacion externa cubre 10 idiomas equilibrados, sin listado explicito) |
+| Arquitectura | Transformer hibrido multimodal MoE: 40 capas (30 Gated DeltaNet + 10 full-attention), 256 expertos enrutados por capa con top-8 activo, experto compartido, mixers de 4 flujos (hyper-connection), torre de vision de 27 capas, tabla n-gram PLE de 20,48B parametros |
+| Parametros totales | ~35B (modelo base); el checkpoint cuantizado incluye la tabla PLE de 20,48B en host-RAM |
+| Parametros activos | Top-8 de 256 expertos enrutados por capa (mas experto compartido); el numero exacto de parametros activos no esta disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona KV cache int8 de 256K para la variante de 3,20 bpw) |
+| Tipos de cuantizacion | FITQ mixed-precision trellis 3-6 bpw por experto (suelo de 3 bpw), plain8 (8 bpw) para atencion/Gated DeltaNet/lm_head, int8row (8 bpw por fila) para embeddings, tabla n-gram y pesos 2D de vision, exacto (bf16/fp16/fp32) para expertos compartidos, mixers, proyecciones PLE, normas y routers |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.fitq` (un unico fichero de 44.192.106.240 bytes, 32.196 tensores) |
+| Formato de pesos | `.fitq` (un unico fichero de 44.188.811.904 bytes, 32.196 tensores); decodificacion nativa a INT8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer hibrido con atencion lineal de tipo Gated DeltaNet en 30 de sus 40 capas y atencion completa en las 10 restantes. Cada capa contiene 256 expertos enrutados con activacion top-8 y un experto compartido. Los mezcladores de hiperconexion de 4 flujos y las proyecciones PLE completan el diseno. La torre de vision tiene 27 capas y procesa entradas de imagen junto al texto, lo que justifica la etiqueta `image-text-to-text`. El checkpoint cuantizado omite las capas MTP integradas del original.
+El modelo base Qwen4-35B-A3B es un transformer hibrido que alterna 30 capas Gated DeltaNet (estado recurrente lineal) con 10 capas de atencion completa, lo que reduce el coste de atencion en contextos largos. Cada capa contiene 256 expertos enrutados con activacion top-8 y un experto compartido, ademas de mixers de 4 flujos tipo hyper-connection. Incorpora una torre de vision de 27 capas para entrada image-text-to-text y una tabla n-gram PLE (probabilistic lookup embedding) de 20,48B parametros que actua como memoria de n-gramas transmitida desde RAM. El modelo base incluye capas MTP (multi-token prediction) que esta cuantizacion omite deliberadamente, delegando la decodificacion especulativa a un drafter DFlash2 independiente.
 
-La cuantizacion se realizo con FITQ 1.0, una codificacion trellis de precision mixta que decodifica directamente a INT8 para ejecucion nativa en tensor cores INT8 sin tablas de busqueda. La asignacion de bits por experto se baso en sensibilidad medida, con un suelo estricto de 3 bits (distribucion: `t3` 2.018, `t3p5` 1.942, `t4` 4.339, `t5` 4.733, `t6` 6.424, `plain8` 1.024). La calibracion Hessiana fue secuencial sobre un corpus limpio de 640 filas x 2.048 tokens con respuestas del propio modelo BF16 en chat, codigo, matematicas, multilingue, salida estructurada y uso de herramientas. No se aplico fine-tuning de pesos, escalas ni normas.
+La cuantizacion FITQ se construyo con asignacion de bits por capa y por experto enrutado guiada por sensibilidad KL medida sobre 6 dominios balanceados (chat, codigo, matematicas, multilingue, salida estructurada y uso de herramientas), bajo un objetivo global de 5,00 bpw y un suelo estricto de 3 bits. La calibracion Hessian se realizo de forma secuencial sobre 640 ejemplos de 2.048 tokens generados por el modelo BF16, sin solapamiento con los conjuntos de evaluacion. No se aplico fine-tuning de pesos, escalas ni normas: es una cuantizacion pura. El formato decodifica directamente a INT8 para ejecucion nativa en tensor cores INT8 sin tablas de busqueda.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: el pipeline `image-text-to-text` y la torre de vision de 27 capas permiten entrada conjunta de imagen y texto.
-- Razonamiento multi-paso y uso de herramientas: el corpus de calibracion incluye uso de herramientas y salida estructurada, lo que sugiere soporte de tool calling en el modelo base.
-- Codigo y matematicas: presentes en el corpus de calibracion junto a chat y multilingue.
-- Capacidades multilingues: la evaluacion externa cubre 10 idiomas equilibrados, aunque no se detalla la lista.
-- Decodificacion especulativa: compatible con el drafter DFlash2 independiente de 455,7 MB.
-- Ejecucion en INT8 nativo: el formato FITQ decodifica a INT8 para tensor cores sin tablas de busqueda.
-- Particionado de tensor: compatible con `TP=1` y `TP=2` (`--tp-safe 2`).
+- Generacion de texto y razonamiento multi-turno con contexto largo.
+- Razonamiento matematico y resolucion de problemas (la model card reporta fidelidad cercana a BF16 en matematicas).
+- Generacion y comprension de codigo (fidelidad BF16 dentro de 1,1x-1,4x en el dominio de codigo).
+- Vision image-text-to-text mediante torre de vision de 27 capas, con pesos 2D en int8row y normas/sesgos 1D exactos.
+- Tool calling y function calling (dominio evaluado explicitamente en la calibracion y en la evaluacion de fidelidad).
+- Salida estructurada (JSON y formatos restringidos).
+- Capacidades multilingues (evaluadas como uno de los 6 dominios de calibracion).
+- Decodificacion especulativa mediante drafter DFlash2 externo (variantes de 6,00 bpw y 8,00 bpw).
+- Compatibilidad nativa con tensor parallelism TP=1 y TP=2 (`--tp-safe 2`).
 
 ## Casos de uso
 
-- Inferencia multimodal en dos GPU de 24 GB: el checkpoint cabe con `--tp 2` dejando la tabla n-gram de 20,48B en RAM del host, lo que permite desplegar un MoE multimodal en hardware de consumo profesional sin renunciar a la torre de vision.
-- Servicio de chat con imagenes en produccion: la combinacion de atencion Gated DeltaNet (30 capas) y atencion completa (10 capas) reduce el coste de contexto largo, adecuado para conversaciones multi-turno con capturas o documentos escaneados.
-- Generacion de codigo asistida: el corpus de calibracion incluye codigo y salida estructurada, y el soporte de tool calling del modelo base permite integrarlo en pipelines de CI/CD o asistentes de IDE.
-- Razonamiento matematico con verborrea controlada: el checkpoint mantiene `lm_head` a 8 bpw y todas las proyecciones de atencion a 6-8 bpw, lo que preserva la fidelidad en tareas de cadena de pensamiento donde los errores de cuantizacion se acumulan.
-- Procesamiento de documentos multilingues: la evaluacion externa sobre 10 idiomas y 6 dominios sugiere uso en extraccion de informacion y resumen de documentos en varios idiomas.
-- Despliegue con decodificacion especulativa: emparejado con el drafter DFlash2 de 455,7 MB, adecuado para entornos interactivos donde la latencia por token es critica.
-- Fine-tuning ligero sobre el checkpoint cuantizado: al mantener normas, routers, expertos compartidos y proyecciones PLE en bf16/fp16/fp32, es posible aplicar LoRA o adaptadores sobre las partes exactas sin descuantizar el tronco.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo y vision (por ejemplo, capturas de pantalla o documentos adjuntos) gracias a la combinacion de capas Gated DeltaNet y atencion completa, con un footprint de 21,35 GiB de pesos de texto que cabe en una RTX 5090.
+- Generacion de codigo en produccion: soporta tool calling y salida estructurada, por lo que puede integrarse en pipelines de CI/CD para generar parches, tests o revisiones automatizadas, con fidelidad de codigo cercana a BF16 (1,1x-1,4x en KL).
+- Asistente multimodal de documentacion: al conservar la torre de vision y el pipeline image-text-to-text, puede extraer informacion de diagramas, capturas y PDFs renderizados, manteniendo los pesos 2D de vision en int8row.
+- Despliegue en hardware de consumo: la variante de 5,00 bpw cabe en una unica GPU de 32-64 GB (RTX 5090, CMP 170HX) o en 2x24 GB con `--tp 2`, lo que permite servir el modelo en estaciones de trabajo sin cluster dedicado.
+- Servicio de inferencia con decodificacion especulativa: emparejando el checkpoint con el drafter DFlash2 (455,7 MB o 522,6 MB segun variante) se reduce la latencia en generacion autoregresiva, adecuado para APIs interactivas.
+- Razonamiento matematico y analisis de datos: el modelo mantiene fidelidad BF16 en el dominio de matematicas, por lo que sirve para resolver problemas paso a paso y para generar explicaciones tecnicas con salida estructurada.
+- Procesamiento batch en GPU de datacenter: la receta Dockerizada para CMP 170HX de 64 GB con TensorFold 1.3.10 permite desplegar el modelo en un unico acelerador con KV cache int8 y soporte de contexto largo.
 
 ## Benchmarks y rendimiento
 
-La model card no reporta benchmarks de tareas (MMLU, HumanEval, GSM8K). Reporta fidelidad de distribucion frente a los logits BF16 de referencia con `fitq eval`, mascara solo en tokens del asistente, ruta INT8 `a8` y `batch_size=16`.
+La model card no reporta resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K), sino metricas de fidelidad de cuantizacion frente al modelo BF16 de referencia, medidas con `fitq eval`:
 
-| Conjunto de evaluacion | Tokens puntuados | KL directa | Suelo de ruido BF16 | Cociente quant/suelo | Top-1 | Top-5 | Cambios de alta confianza (p >= 0,90) | PPL (delta) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Respuestas propias disjuntas (48 filas) | 41.389 | 0,042308 | 0,022903 | 1,85x (1,62x en subconjunto de 12) | 94,31% | 99,81% | 0,108% (28/25.945) | 1,578 (+1,63%) |
-| Corpus externo v2 (48 filas) | 32.102 | 0,028416 | 0,015654 | 1,82x (1,57x en subconjunto de 12) | 94,34% | 99,86% | 0,054% (9/16.606) | 3,755 (+0,23%) |
+| Metrica | Resultado |
+|---|---|
+| KL medio frente a BF16 (batch 1 vs batch 16 del propio BF16) | 0,0157-0,0229 (ruido interno del BF16) |
+| KL del checkpoint 5,00 bpw relativo al ruido BF16 | 1,70x-1,75x en media; 1,63x-1,90x en cola p99 |
+| Fidelidad en matematicas, codigo, salida estructurada y tool calling | 1,1x-1,4x frente a BF16 |
+| Acuerdo top-5 | 99,84%-99,85% |
+| Flips de tokens confiados | 0,05%-0,11% |
+| Pesos por debajo de 3 bpw | 0 (suelo estricto) |
+| Distribucion de bits en expertos enrutados | t3: 1.269; t3p5: 1.854; t4: 3.913; t5: 5.498; t6: 7.986 |
+| Tensores exactos | 1.004 |
+| Tensores plain8 | 71 (lm_head + 13 atencion + 57 Gated DeltaNet) |
 
-Cola de KL (`p95`/`p99`): 0,1949/0,6527 en respuestas propias y 0,1145/0,3438 en corpus externo. El suelo de ruido BF16 es aproximadamente 10 veces superior al de un modelo denso BF16 debido a las 30 capas Gated DeltaNet con hiperconexiones de 4 flujos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 21,353 GiB de pesos de texto en GPU (unos 10,9 GiB por tarjeta con `--tp 2`); la tabla n-gram de 20,48B permanece en RAM del host en `int8row`.
-- GPU recomendadas: una GPU de 32-64 GB (A100 40/80 GB, H100, RTX 6000 Ada) o dos GPU de 24 GB (RTX 4090, RTX 3090) con `--tp 2`.
-- Cabe en GPU de consumo: si, en dos RTX 4090 o RTX 3090 de 24 GB con particionado de tensor; no cabe en una sola GPU de 24 GB.
-- Opciones de despliegue: el formato `.fitq` requiere el decodificador de referencia C99 y el conversor del repositorio github.com/Morrowmake/fitq; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con el drafter DFlash2 de 455,7 MB puede reducir la latencia por token, pero no se publican cifras.
+- VRAM estimada: 21,35 GiB de pesos de texto en GPU (unos 10,9 GiB por tarjeta con `--tp 2`); la tabla n-gram PLE de 20,48B parametros permanece en RAM del host en int8row y no ocupa VRAM.
+- GPU recomendadas: 1x RTX 5090 (32 GB), 1x CMP 170HX (64 GB), 1x A100 (64 GB) o 2x24 GB (RTX 3090/4090) con `--tp 2`.
+- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB o en 2x24 GB; la variante de 3,20 bpw (13,93 GiB de pesos de texto) cabe en una unica RTX 3090/4090 de 24 GB con KV cache int8 de 256K.
+- Opciones de despliegue: receta Dockerizada con TensorFold 1.3.10 para CMP 170HX/A100 (`github.com/Morrowmake/Qwen4-35B-A3B-CMP-170HX-TensorFold`); decodificador de referencia C99 en `github.com/Morrowmake/fitq`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; la model card solo indica que el drafter DFlash2 externo habilita decodificacion especulativa, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-FITQ-5.00bpw (este) | no disponible (base 35B-A3B) | no disponible | FITQ 5,00 bpw, 44,19 GB | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-FITQ-2.90bpw | no disponible (base 35B-A3B) | no disponible | FITQ 2,90 bpw, 34,96 GB | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (BF16) | no disponible (base 35B-A3B) | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-FITQ-5.00bpw (este) | ~35B (MoE, top-8 de 256) | No disponible | FITQ 5,00 bpw, 21,35 GiB GPU | Apache 2.0 | Hugging Face, 106 descargas |
+| Qwen4-35B-A3B-FITQ-3.20bpw (mismo autor) | ~35B (MoE, top-8 de 256) | No disponible | FITQ 3,20 bpw, 13,93 GiB GPU | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (BF16, upstream) | ~35B (MoE, top-8 de 256) | No disponible | BF16 | Apache 2.0 | Hugging Face (Qwen) |
+| Unsloth Dynamic GGUF (referencia en la model card) | ~35B | No disponible | GGUF dinamico | Apache 2.0 (heredada) | Hugging Face |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento frente a modelos de la misma categoria. La comparativa se limita a las variantes FITQ del mismo modelo base publicadas por el mismo autor.
+La model card incluye una grafica comparativa (`qwen4_5bpw_vs_unsloth.png`) frente a los GGUF dinamicos de Unsloth, pero no se proporcionan los valores numericos de esa comparacion en el texto disponible.
 
 ## Limitaciones y advertencias
 
-- El formato `.fitq` es propietario y requiere el decodificador C99 del repositorio del autor; no hay soporte confirmado en vLLM, llama.cpp, Ollama ni TGI.
-- El checkpoint omite las capas MTP integradas; sin el drafter DFlash2 independiente no se dispone de decodificacion especulativa.
-- La tabla n-gram de 20,48B reside en RAM del host, lo que exige memoria del sistema adicional no cuantificada en la model card.
-- La fidelidad medida muestra un cociente quant/suelo de 1,82-1,85x, es decir, la cuantizacion anade aproximadamente el doble del ruido que el propio BF16 en batch; en produccion esto puede traducirse en degradacion en tareas de razonamiento largo.
-- Los cambios de alta confianza (p >= 0,90) alcanzan el 0,108% en respuestas propias, lo que implica riesgo de alucinacion en contextos donde el modelo base ya era sensible.
-- No se detalla la lista de idiomas soportados ni el contexto maximo, lo que limita la planificacion de despliegues multilingues o de contexto largo.
-- La licencia Apache 2.0 permite uso comercial, pero el formato de cuantizacion y el decodificador de referencia deben verificarse para cumplir con los terminos del repositorio del autor.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; se heredan los del modelo base Qwen4-35B-A3B.
+- La cuantizacion introduce desviaciones respecto a BF16: aunque la fidelidad es 1,70x-1,75x el ruido interno del propio BF16 en media, la cola p99 llega a 1,90x, lo que puede afectar a tareas de alta precision.
+- El modelo base es un MoE con 30 capas recurrentes Gated DeltaNet; el propio BF16 muestra ruido interno de 0,0157-0,0229 KL entre batch 1 y batch 16, lo que complica atribuir diferencias unicamente a la cuantizacion.
+- Las capas MTP integradas se omiten deliberadamente: sin el drafter DFlash2 externo no hay decodificacion especulativa y el rendimiento autoregresivo puede ser menor.
+- La tabla n-gram PLE de 20,48B parametros requiere streaming desde RAM del host; el rendimiento depende del ancho de banda de memoria del sistema y no solo de la GPU.
+- No se han publicado datos de benchmarks estandar (MMLU, HumanEval, GSM8K) ni evaluaciones de sesgo, alucinacion o seguridad en la informacion disponible.
+- Los idiomas soportados no estan declarados explicitamente; la calibracion cubre un dominio multilingue, pero no se detalla la cobertura.
+- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen4-35B-A3B; conviene verificar la licencia upstream.
+- El formato FITQ es propietario y requiere el decodificador de referencia o TensorFold; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI.
+- El checkpoint tiene 106 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Morrowmake/Qwen4-35B-A3B-FITQ-5.00bpw-Morrowmake
+- Hugging Face del checkpoint: https://huggingface.co/Morrowmake/Qwen4-35B-A3B-FITQ-5.00bpw-Morrowmake
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante compacta 2,90 bpw: https://huggingface.co/Morrowmake/Qwen4-35B-A3B-FITQ-2.90bpw-Morrowmake
-- Drafter DFlash2: https://huggingface.co/Morrowmake/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw-Morrowmake
-- Repositorio FITQ (especificacion, conversor y decodificador C99): https://github.com/Morrowmake/fitq
+- Variante 3,20 bpw: https://huggingface.co/Morrowmake/Qwen4-35B-A3B-FITQ-3.20bpw-Morrowmake
+- Drafter DFlash2 6,00 bpw: https://huggingface.co/Morrowmake/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw-Morrowmake
+- Drafter DFlash2 8,00 bpw: https://huggingface.co/Morrowmake/Qwen4-35B-A3B-DFlash2-FITQ-8.00bpw-Morrowmake
+- Especificacion del formato FITQ y decodificador C99: https://github.com/Morrowmake/fitq
+- Receta de serving Dockerizada (CMP 170HX, TensorFold 1.3.10): https://github.com/Morrowmake/Qwen4-35B-A3B-CMP-170HX-TensorFold

@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "vllm-cpu/vllm-cpu-0.34.0",
+  "slug": "vllm-cpu-vllm-cpu-0-34-0",
+  "author": "vllm-cpu",
+  "url": "https://huggingface.co/vllm-cpu/vllm-cpu-0.34.0",
+  "created_at": "2026-12-08T01:40:50.000Z",
+  "updated_at": "2026-12-08T01:50:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 163849325,
+  "storage_human": "164 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "vLLM",
+      "url": "https://vllm.ai/",
+      "snippet": "vLLM is a high-throughput and memory-efficient inference and serving engine for Large Language Models (LLMs). Deploy AI models …Read more"
+    },
+    {
+      "title": "GitHub - vllm-project/vllm: A high-throughput and memory-efficient ...",
+      "url": "https://github.com/vllm-project/vllm",
+      "snippet": "Originally developed in the Sky Computing Lab at UC Berkeley, vLLM has grown into one of the most active open-source AI projects …Read more"
+    },
+    {
+      "title": "vLLM",
+      "url": "https://docs.vllm.ai/en/latest/",
+      "snippet": "Originally developed in the Sky Computing Lab at UC Berkeley, vLLM has grown into one of the most active open-source AI projects …Read more"
+    },
+    {
+      "title": "vLLM : servir un LLM en production sur GPU",
+      "url": "https://www.stephane-robert.info/docs/developper/programmation/python/vllm/",
+      "snippet": "Oct 1, 2026 · vLLM est le moteur d'inférence de référence pour servir un LLM sur GPU en production. Là où Ollama ou llama.cpp …Read more"
+    },
+    {
+      "title": "Quickstart - vLLM",
+      "url": "https://docs.vllm.ai/en/stable/getting_started/quickstart/",
+      "snippet": "Currently, vLLM supports multiple backends for efficient Attention computation across different platforms and accelerator …Read more"
+    }
+  ]
+}

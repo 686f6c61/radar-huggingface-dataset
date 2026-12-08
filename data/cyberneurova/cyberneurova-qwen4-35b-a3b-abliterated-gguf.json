@@ -51,9 +51,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Uncensored and abliterated open-weight models - aiaidatanews.com",
-      "url": "https://aiaidatanews.com/en/abliterated-models/",
-      "snippet": "24.11.2026 ... huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF, HauhauCS ... 35B-A3B-abliterated-i1-GGUF, gguf, safetensors, apache-2.0, 35B, 36B ..."
+      "title": "CyberNeurova",
+      "url": "https://cyberneurova.com/",
+      "snippet": "Already have an api.cyberneurova.ai key? It keeps working until the switchover date, which we will announce by email."
+    },
+    {
+      "title": "CyberNeurova - Advanced AI Platform",
+      "url": "https://chat.cyberneurova.ai/login",
+      "snippet": "Advanced AI platform powered by CyberNeurova. Fast, secure, and intelligent conversations."
+    },
+    {
+      "title": "Desktop app — CyberNeurova",
+      "url": "https://cyberneurova.com/docs/desktop",
+      "snippet": "The native CyberNeurova app for Windows, macOS and Linux. Chat with AI, or let an agent do real work on your computer while …Read more"
+    },
+    {
+      "title": "Download the CyberNeurova App",
+      "url": "https://chat.cyberneurova.ai/downloads",
+      "snippet": "Download CyberNeurova for Windows, macOS, Linux, iPhone and Android: chat, cowork, and code with one account."
+    },
+    {
+      "title": "cyberneurova - GitHub",
+      "url": "https://github.com/CyberNeurova",
+      "snippet": "cyberneurova-code Public CyberNeurova Code — an AI coding agent for your terminal: reads and edits code, runs shell …Read more"
     }
   ]
 }

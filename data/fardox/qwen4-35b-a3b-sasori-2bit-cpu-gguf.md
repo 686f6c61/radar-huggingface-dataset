@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Sasori-2bit-CPU-GGUF es una cuantizacion experimental de 2 bits del modelo Qwen4-35B-A3B, un transformer MoE (mixture of experts) desarrollado por Alibaba Qwen. La ficha corresponde al trabajo del usuario FardoX, que aplica el metodo de cuantizacion aditiva CAN-128 del proyecto Sasori sobre la parte de texto del modelo base, sin destilacion ni reentrenamiento. El objetivo es claro: comprimir un modelo de 55.500 millones de parametros totales en un unico archivo de 14,90 GB (2,15 bits por peso) para que pueda ejecutarse en CPU con llama.cpp, frente a los 32,90 GB del GGUF Q4_K equivalente.
+Qwen4-35B-A3B-Sasori-2bit-CPU-GGUF es una cuantización extrema de 2 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario FardoX bajo licencia Apache 2.0. Su objetivo no es otro que hacer viable la inferencia de un modelo MoE de gran tamaño en un portátil convencional sin GPU, reduciendo el peso en disco a 14,9 GB (variante compact) o 16,9 GB (variante quality) frente a los 32,9 GB del Q4_K estándar. El modelo base es un transformer MoE de Qwen con 55.518.065.792 parámetros totales, del que se activan aproximadamente 3.000 millones por token (de ahí el sufijo A3B).
 
-La relevancia de esta publicacion es doble. Por un lado, demuestra que la cuantizacion extrema a 2 bits con codebooks compartidos por tensor y rotacion de Hadamard puede mantener una perplejidad razonable (8,356 en WikiText-2, 1,23 veces la de Q4_K) sin caer en bucles de repeticion. Por otro, expone las limitaciones de este enfoque: requiere un parche especifico de llama.cpp (can4_moe.patch) sobre un commit concreto, no funciona con llama.cpp estandar, Ollama ni LM Studio, y la propia model card reconoce que el modelo inventa detalles en textos de razonamiento largos.
+La propuesta técnica es singular: en lugar de aplicar una cuantización convencional con llama.cpp, el autor emplea una herramienta propia llamada Sasori que combina codebooks aditivos aprendidos (CAN-128), una rotación de Hadamard en bloques de 512 y GPTQ con Hessians por experto. El resultado requiere un parche específico sobre llama.cpp (`can4_moe.patch`) y un procesador x86-64 con AVX2 y FMA; ni Ollama, ni LM Studio, ni el llama.cpp de serie pueden cargar estos ficheros. Esto limita enormemente su adopción pero habilita escenarios de despliegue en hardware modesto.
 
-El modelo base Qwen4-35B-A3B es una arquitectura MoE con 55.518.065.792 parametros totales segun los safetensors, de los cuales aproximadamente 3.000 millones estarian activos por token (la nomenclatura A3B lo indica). La cuantizacion conserva la estructura MoE completa, incluyendo los expertos enrutados y compartidos, las capas de atencion y un modulo SSM, ademas de una tabla de embeddings n-gram por capa. La licencia es Apache-2.0, heredada del modelo base.
+La relevancia actual del modelo es doble. Por un lado, demuestra que es posible llevar un MoE de más de 55.000 millones de parámetros a un portátil de 15 GB de RAM con velocidades de 11,9 tok/s (compact) o 6,6 tok/s (quality). Por otro, evidencia el coste de esa compresión: la perplejidad en WikiText-2 empeora notablemente frente a cuantizaciones IQ2/IQ3 de Unsloth y el rendimiento en GSM8K cae en la variante compact.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con atencion, SSM y tabla de embeddings n-gram por capa |
-| Parametros totales | 55.518.065.792 (55,52 G) |
-| Parametros activos | aproximadamente 3 G (indicado por el sufijo A3B del nombre) |
-| Longitud de contexto | no disponible (la model card no especifica la ventana del modelo base) |
-| Tipos de cuantizacion | 2 bits CAN-128 (codebook aditivo), con tensores auxiliares en F32/BF16/Q8_0 |
-| Idiomas soportados | no disponible (la model card solo evalua texto en ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF en 2 partes (00001-of-00002 y 00002-of-00002) |
+| Arquitectura | Transformer MoE (mixture of experts), modelo base Qwen4-35B-A3B |
+| Parametros totales | 55.518.065.792 |
+| Parametros activos | Aproximadamente 3.000 millones por token (sufijo A3B) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 2 bits (CAN-128 con codebooks aditivos, rotacion Hadamard, GPTQ); dos variantes: compact y quality |
+| Idiomas soportados | No disponible; el autor solo midio en ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (dos ficheros por variante, split en 00001-of-00002 y 00002-of-00002) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE con componentes hibridos: capas de atencion, capas de espacio de estados (SSM) y una tabla de embeddings n-gram por capa que aporta 20,48 G de parametros adicionales. La cuantizacion afecta a 34,66 G de pesos en matrices CAN-128 (atencion, SSM, expertos compartidos y enrutados, embeddings y cabeza de salida) y a los 20,48 G de la tabla n-gram, mientras que 0,38 G de tensores auxiliares se copian sin modificar desde el GGUF Q4_K en F32, BF16 o Q8_0.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE) en el que, de los 55.518 millones de parámetros totales, se activan aproximadamente 3.000 millones por token. La model card no detalla la composición del dataset de entrenamiento original, el número de tokens ni si hubo fases de RLHF o DPO; esa información corresponde al modelo base y no se reproduce aquí.
 
-El proceso de cuantizacion emplea GPTQ con Hessianas por experto, dos pasadas, codebooks compartidos por tensor, rotacion de Hadamard en bloques de 512 y calibracion sobre 256 bloques de 768 tokens extraidos de C4. No hay destilacion: es cuantizacion post-entrenamiento pura sobre el modelo base. La cabecera GGUF se heredo del archivo Q4_K, por lo que llama.cpp muestra el tipo de archivo como "Q4_K - Medium" aunque no lo sea. El modelo solo incluye la parte de texto, sin componente de vision.
+La innovación técnica de esta ficha reside en el proceso de cuantización, no en el entrenamiento. Sasori almacena cada matriz de pesos como un código aditivo de 2 bits (CAN-128): pequeños codebooks aprendidos y compartidos por tensor, una rotación de Hadamard en bloques de 512 y GPTQ con Hessians por experto calibrado sobre 256 bloques de 768 tokens de C4. La variante compact cuantiza todas las matrices a 2 bits y afina por destilación las escalas por bloque y las normas; la variante quality solo aplica 2 bits a los expertos enrutados (la mayor parte del modelo), manteniendo atención, experto compartido, router y embeddings copiados sin cambios desde el fichero Q4_K. El autor advierte que el header GGUF imprime "Q4_K - Medium" por herencia del fichero original, aunque los pesos no son Q4_K.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con soporte de plantilla Jinja mediante `--jinja -cnv`.
-- Razonamiento basico y aritmetica corta: en la evaluacion manual del autor acerto las 7 preguntas aritmeticas y las 7 factuales breves.
-- Razonamiento multi-paso limitado: en textos largos de razonamiento tiende a inventar detalles, segun la propia model card.
-- Capacidades multilingues: no verificadas; las pruebas se hicieron solo con prompts en ingles.
-- Tool calling y function calling: no medidos ni documentados.
-- Capacidades de agente: no documentadas.
-- Vision: no incluida (solo texto).
-- Modo thinking: no documentado en la informacion disponible.
+- Generación de texto conversacional (pipeline text-generation), con plantilla de chat compatible con `--jinja`.
+- Razonamiento matemático: la model card reporta resultados en GSM8K (0,830 en compact, 0,885 en quality sobre 200 problemas).
+- Razonamiento general: no se han medido benchmarks adicionales más allá de GSM8K y perplejidad.
+- Modo thinking: el modelo base lo soporta presumiblemente, pero el autor indica explícitamente que no lo ha medido en esta cuantización.
+- Tool calling / function calling: no medido por el autor.
+- Capacidades de agente y razonamiento multi-paso: no medidas.
+- Capacidades multilingües: no medidas; el autor solo evaluó en inglés.
+- Contexto largo: no medido.
+- Capacidades de visión o audio: no disponibles (la model card indica "text only").
 
 ## Casos de uso
 
-- Despliegue en servidores sin GPU: con 14,90 GB en disco y unos 41,7 tok/s de generacion en 16 vCPUs AMD EPYC 9655, es viable ejecutar un MoE de 55 G en infraestructura puramente CPU donde no hay aceleradores disponibles.
-- Prototipado y pruebas de integracion en entornos con recursos limitados: permite validar prompts, plantillas de chat y flujos conversacionales contra un modelo grande antes de pasar a una cuantizacion de mayor calidad como Q4_K.
-- Generacion de texto en lote con requisitos de memoria ajustados: el archivo cabe en 15 GB de disco y reduce el footprint frente a los 32,90 GB de Q4_K, util para entornos con almacenamiento restringido.
-- Investigacion sobre cuantizacion extrema: sirve como referencia reproducible para estudiar el equilibrio entre bits por peso, perplejidad y degeneracion (bucles de repeticion) en modelos MoE.
-- Respuestas factuales breves y tareas de formato simple: preguntas directas, clasificacion corta o extraccion de datos donde el razonamiento extendido no es necesario.
-- Experimentacion con llama.cpp parcheado: util para desarrolladores que quieran evaluar el parche can4_moe.patch y el metodo Sasori CAN-128 en sus propios flujos.
+- Inferencia local en portátiles sin GPU: un equipo con Intel Core i5-1334U, 15 GB de RAM y 4 hilos puede ejecutar la variante compact a 11,9 tok/s consumiendo 8 GB de RAM, lo que permite asistentes conversacionales offline en hardware de oficina.
+- Prototipado y experimentación con MoE de gran tamaño en CPU: investigadores sin acceso a GPU pueden estudiar el comportamiento de un MoE de 55.000 millones de parámetros usando la variante quality (9,8 GB de RAM, 6,6 tok/s) como aproximación razonable al modelo completo.
+- Generación de texto en entornos air-gapped: al ser un GGUF ejecutable con llama.cpp parcheado, puede desplegarse en máquinas aisladas sin conexión, útil en entornos con requisitos de confidencialidad.
+- Pruebas de razonamiento matemático de baja exigencia: la variante quality mantiene un 0,885 en GSM8K, suficiente para tareas de aritmética y problemas de nivel escolar en producción de bajo riesgo.
+- Educación y demostraciones: sirve para ilustrar en charlas o docencia cómo funciona un MoE y qué supone cuantizar a 2 bits, comparando directamente con IQ2/IQ3 en la misma máquina.
+- Evaluación comparativa de técnicas de cuantización: el repositorio incluye datos de perplejidad y GSM8K que permiten reproducir la comparación entre Sasori, Unsloth UD-IQ2_XXS/UD-IQ3_XXS y Q4_K en CPU.
+- Despliegue en servidores CPU sin GPU dedicada: con `llama-server` y el parche aplicado, puede montarse un endpoint compatible con la API de OpenAI en máquinas con AVX2 y suficiente RAM, aunque con throughput limitado.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Tamano | Bits/peso | Perplejidad WikiText-2 | Bucles en 20 prompts |
-|---|---|---|---|---|
-| Q4_K (ggml-org, rev 5582a44) | 32,90 GB | 4,74 | 6,796 ± 0,098 | 0/20 |
-| Sasori CAN-128 (este modelo) | 14,90 GB | 2,15 | 8,356 ± 0,123 (1,23x Q4_K) | 0/20 |
-| Primera subida (reemplazada) | 20,98 GB | 3,02 | 12,772 ± 0,188 | 9/20 |
+Datos reportados por el autor. GSM8K sobre 200 problemas, plantilla de chat, thinking desactivado, decodificación greedy, límite de 768 tokens, mismas 200 preguntas para todos los modelos, en máquinas cloud con CPU AMD EPYC 4564P. Perplejidad con `llama-perplexity` sobre WikiText-2 raw test split, `-c 2048 --chunks 32`.
 
-Medicion de perplejidad con `llama-perplexity`, WikiText-2 raw test split, `-c 2048 -b 2048 -ub 512 --chunks 32`, una ejecucion por modelo. Los bucles se midieron con 20 prompts fijos en ingles, decodificacion greedy, 256 tokens nuevos.
+| Modelo | Tamano | RAM en portatil | Generacion (tok/s) | GSM8K (N=200) | Perplejidad WikiText-2 |
+|---|---|---|---|---|---|
+| Sasori compact | 14,9 GB | 8,0 GB | 11,9 | 0,830 | 7,46 |
+| Sasori quality | 16,9 GB | 9,8 GB | 6,6 | 0,885 / 0,875 | 7,37 |
+| Unsloth UD-IQ2_XXS | 23,4 GB | 11,9 GB | 6,9 | 0,855 | 6,52 |
+| Unsloth UD-IQ3_XXS | 28,7 GB | no medido | no medido | 0,890 | 6,52 |
+| Q4_K (ggml-org) | 32,9 GB | falla por defecto (repack necesita 18,1 GB) | 5,7 con `--no-repack` | 0,900 | 6,80 |
 
-Rendimiento indicativo (`llama-bench -p 512 -n 64 -r 3 -t 16`, 16 vCPUs de AMD EPYC 9655 con AVX-512):
-
-| Modelo | Procesamiento de prompt (tok/s) | Generacion (tok/s) |
-|---|---|---|
-| Este modelo | 171,8 ± 1,5 | 41,7 ± 0,3 |
-| Q4_K | 128,5 ± 2,4 | 30,5 ± 0,6 |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Notas del autor: quality no difiere de forma medible de Q4_K (p = 0,68) ni de UD-IQ2_XXS (p = 0,57) con 200 problemas; compact sí está por debajo de Q4_K (p = 0,013). En perplejidad, ambos ficheros Sasori son claramente peores que Unsloth y Q4_K. En una prueba adicional en portátil con 100 problemas, quality obtuvo 90/100 frente a 88/100 de UD-IQ2_XXS. En un Ryzen 7 5700X (Windows, 8 hilos) un fichero previo sin destilación del mismo formato que compact alcanzó 16,2 tok/s frente a 11,1 de UD-IQ2_XXS y 9,1 de UD-IQ3_XXS.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para CPU. El archivo completo ocupa 14,90 GB en disco.
-- CPU: requiere x86-64 con AVX2/FMA como minimo; las pruebas se hicieron con AVX-512.
-- GPU: no soportado en el estado actual; llama.cpp estandar no carga estos archivos.
-- Consumer GPU: no aplicable, al no haber soporte GPU documentado.
-- Despliegue: exclusivamente llama.cpp parcheado con `can4_moe.patch` sobre el commit 8b42ea7ed04fde8e42620ff2267d817b5a758469. No funciona con Ollama, LM Studio ni llama.cpp sin parche.
-- Memoria RAM: no especificada; debe ser suficiente para cargar 14,90 GB de pesos mas el estado de inferencia.
-- Latencia y throughput: 171,8 tok/s de procesamiento de prompt y 41,7 tok/s de generacion en 16 vCPUs AMD EPYC 9655; no generalizable a otros equipos.
+- RAM estimada: 8,0 GB para la variante compact y 9,8 GB para quality (memoria residente máxima durante generación real).
+- CPU: x86-64 con AVX2 y FMA obligatoriamente; no hay soporte para ARM, Apple Silicon ni GPU.
+- GPU: no soportada en esta cuantización; el parche `can4_moe.patch` solo cubre CPU.
+- Portátil de referencia del autor: Intel Core i5-1334U, 15 GB de RAM, NVMe, Linux, llama.cpp en commit `8b42ea7` con el parche, `-t 4`.
+- Otras CPU probadas: AMD EPYC 4564P (cloud) para benchmarks; Ryzen 7 5700X (Windows, 8 hilos) para velocidad.
+- Despliegue: exclusivamente llama.cpp parcheado (compilación manual con `git apply can4_moe.patch`). Ollama, LM Studio y llama.cpp de serie no pueden cargar estos ficheros.
+- Windows: compilar con `-DGGML_CUDA=OFF -DGGML_NATIVE=ON -DLLAMA_CURL=OFF -DGGML_OPENMP=OFF -D_WIN32_WINNT=0x0A00`, o usar WSL2 con las instrucciones de Linux; de lo contrario el kernel de CPU puede ir varias veces más lento.
+- Latencia y throughput: 11,9 tok/s (compact) y 6,6 tok/s (quality) en el portátil de referencia con `llama-bench -p 512 -n 64 -r 5`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Sasori-2bit-CPU-GGUF | 55,52 G | no disponible | 8,356 | Apache-2.0 | GGUF 2 partes, llama.cpp parcheado |
-| Qwen4-35B-A3B-GGUF Q4_K (ggml-org) | 55,52 G | no disponible | 6,796 | Apache-2.0 | GGUF estandar, llama.cpp/Ollama/LM Studio |
-| Primera subida Sasori (reemplazada) | 55,52 G | no disponible | 12,772 | Apache-2.0 | GGUF, llama.cpp parcheado |
+| Modelo | Parametros | Contexto | GSM8K | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sasori compact (este) | 55.518 M totales / ~3.000 M activos | no disponible | 0,830 | 7,46 | Apache 2.0 | GGUF, requiere llama.cpp parcheado |
+| Sasori quality (este) | 55.518 M totales / ~3.000 M activos | no disponible | 0,885 | 7,37 | Apache 2.0 | GGUF, requiere llama.cpp parcheado |
+| Unsloth UD-IQ2_XXS | mismo modelo base | no disponible | 0,855 | 6,52 | Apache 2.0 | GGUF, llama.cpp estándar |
+| Unsloth UD-IQ3_XXS | mismo modelo base | no disponible | 0,890 | 6,52 | Apache 2.0 | GGUF, llama.cpp estándar |
+| Q4_K (ggml-org) | mismo modelo base | no disponible | 0,900 | 6,80 | Apache 2.0 | GGUF, llama.cpp estándar |
 
-No se dispone de datos de otras cuantizaciones de 2 bits del mismo modelo base para ampliar la comparativa.
+La comparativa se limita a cuantizaciones del mismo modelo base porque la model card no ofrece datos frente a otros modelos de la categoría. La ventaja de Sasori es el tamaño y el consumo de RAM; la desventaja, la perplejidad y la necesidad de un runtime parcheado.
 
 ## Limitaciones y advertencias
 
-- Requiere un parche especifico de llama.cpp y un commit concreto; no es compatible con el ecosistema estandar de inferencia (Ollama, LM Studio, vLLM, TGI).
-- La perplejidad es 1,23 veces la de Q4_K: la calidad es inferior y la propia model card lo advierte explicitamente.
-- Tiende a inventar detalles en textos de razonamiento largos; el autor cita como ejemplo un nombre de autor inexistente entre las fuentes de Romeo y Julieta.
-- No se han medido GSM8K, benchmarks de tareas, contexto largo, texto no ingles ni uso de herramientas.
-- Solo incluye la parte de texto del modelo base; no hay vision.
-- La cabecera GGUF indica "Q4_K - Medium" por herencia del archivo original, lo que puede confundir en herramientas de inspeccion.
-- Es cuantizacion post-entrenamiento sin destilacion; los sesgos del modelo base se conservan sin mitigar.
-- La licencia Apache-2.0 permite uso comercial, pero la inestabilidad en razonamiento largo desaconseja su uso en produccion sin evaluacion previa.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; no hay validacion externa de la comunidad.
+- La perplejidad en WikiText-2 es peor que la de Unsloth UD-IQ2_XXS, UD-IQ3_XXS y Q4_K; cabe esperar más errores pequeños en texto general.
+- La variante compact rinde significativamente peor en GSM8K que Q4_K (0,830 frente a 0,900, p = 0,013); no es apta para tareas matemáticas donde la precisión importe.
+- Solo se ha evaluado en inglés; no hay datos sobre otros idiomas, y el modelo base podría degradarse de forma distinta en cada uno.
+- No se han medido tool calling, modo thinking, contexto largo ni capacidades de agente; no hay garantías de que funcionen correctamente en esta cuantización.
+- Requiere un parche no oficial de llama.cpp en un commit concreto (`8b42ea7`); cualquier actualización del runtime puede romper la compatibilidad.
+- Solo funciona en x86-64 con AVX2 y FMA; sin soporte para ARM, Apple Silicon ni GPU.
+- El header GGUF declara "Q4_K - Medium" por herencia, lo que puede confundir a herramientas de inspección y a pipelines automáticos.
+- Riesgo de alucinación inherente al modelo base, agravado por la cuantización agresiva a 2 bits.
+- La licencia Apache 2.0 permite uso comercial, pero el parche y la herramienta Sasori se distribuyen en un repositorio de GitHub aparte; conviene revisar sus términos antes de integrarlos en producción.
+- No se han publicado datos de sesgos; al ser una cuantización del modelo base, hereda los del original, que no se detallan en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FardoX/Qwen4-35B-A3B-Sasori-2bit-CPU-GGUF
+- Repositorio Hugging Face: https://huggingface.co/FardoX/Qwen4-35B-A3B-Sasori-2bit-CPU-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF Q4_K de referencia: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Repositorio Sasori: https://github.com/Adriel007/sasori
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Herramienta Sasori: https://github.com/Adriel007/sasori
+- llama.cpp (repositorio oficial): https://github.com/ggml-org/llama.cpp
+- Ficheros incluidos en el repo: `can4_moe.patch` y `SHA256SUMS`

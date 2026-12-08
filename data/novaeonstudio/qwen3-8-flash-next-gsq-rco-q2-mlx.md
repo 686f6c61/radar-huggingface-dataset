@@ -2,113 +2,106 @@
 
 ## Resumen
 
-NovaeonStudio/Qwen3.8-Flash-Next-GSQ-RCO-Q2-mlx es una reempaquetado en formato MLX del modelo Qwen3.8-Flash-Next, un transformer MoE de Qwen con 125.000 millones de parametros (unos 6.000 millones activos por token, 512 expertos enrutados y 10 activos por token), mas una tabla de embeddings n-gram de 51.000 millones de parametros (PLE) y una cabeza MTP de 4.000 millones. El checkpoint completo suma 179.999.981.459 parametros segun safetensors y ocupa 75,6 GB de repositorio. La aportacion del autor no es un entrenamiento nuevo, sino una conversion: toma los expertos GSQ-RCO `Q2_0` de ISTA-DASLab desde GGUF y los recodifica bit a bit al formato affine 2-bit nativo de MLX (grupo 64), sin perder los codigos cuantizados.
+Qwen3.8-Flash-Next-GSQ-RCO-Q2-mlx es una cuantizacion de 2 bits para MLX del modelo Qwen3.8-Flash-Next, publicada por NovaeonStudio. El modelo base es un MoE de 125.000 millones de parametros con 6.000 millones activos, 512 expertos enrutados (10 por token), una tabla de embeddings n-gram de 51.000 millones de parametros (PLE) y una cabeza MTP de 4.000 millones para decodificacion especulativa. Esta version reempaqueta los expertos enrutados del GGUF GSQ-RCO `Q2_0` de ISTA-DASLab en el formato afín de 2 bits nativo de MLX, sin perdida de los codigos cuantizados, y anade el resto de componentes desde la build de 4 bits de mlx-community.
 
-El problema que resuelve es concreto: MLX no puede ejecutar los formatos GGUF con lookup table (`IQ2_XS`, `IQ3_XXS`, `IQ3_S`), y convertirlos implicaria descomprimir y recuantizar, destruyendo precisamente lo que el optimizador GSQ habia aprendido. `Q2_0` es la excepcion estructural: sus bloques de 64 pesos con escala fp16 equivalen a `scale = d`, `bias = -d` en affine 2-bit de MLX, de modo que los bits empaquetados se copian literalmente.
+La relevancia de esta ficha esta en que permite ejecutar un modelo de 180.000 millones de parametros en un unico Mac con Apple Silicon y unos 41 GB de RAM, manteniendo la tabla n-gram mapeada en el SSD. Es una pieza pensada para el runtime oMLX, con soporte de decodificacion especulativa MTP y cuantizacion KV TurboQuant, y no para despliegues en GPU convencionales.
 
-El resultado se ejecuta en un solo Mac con Apple Silicon y ~39-41 GB de memoria residente, manteniendo los 32 GB de la tabla n-gram mapeados en SSD. Esta pensado para quien quiera razonamiento de nivel frontera en hardware de sobremesa de Apple sin depender de la nube, a costa de una calidad de cuantizacion muy agresiva (2,40 bpw en los expertos) y de un ecosistema de ejecucion limitado a oMLX.
+La licencia es la Qwen Community License 1.0, con restricciones que conviene revisar antes de un uso comercial. El repositorio ocupa 75,6 GB y acumula 707 descargas y 4 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con atencion hibrida GDN + QSA (Qwen3.8-Flash-Next), capa de embeddings n-gram (PLE) y cabeza MTP para decodificacion especulativa |
-| Parametros totales | 179.999.981.459 (~180 B) segun safetensors; desglose declarado por el autor: 125 B del MoE + 51 B de tabla n-gram PLE + 4 B de cabeza MTP |
-| Parametros activos | ~6 B por token |
-| Expertos enrutados | 512 enrutados, 10 activos por token |
+| Arquitectura | Transformer MoE con atencion hibrida (atencion completa + GDN linear attention), hiper-conexiones, tabla PLE n-gram y cabeza MTP |
+| Parametros totales | 179.999.981.459 (125B MoE + 51B tabla PLE + 4B cabeza MTP) |
+| Parametros activos | 6B por token (10 de 512 expertos enrutados) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta (MLX affine): expertos enrutados 2 bits/grupo 64; proyecciones hyper-connection 8 bits/g64; tabla n-gram 4 bits/g32; cabeza MTP con expertos 4 bits/g64 y lineales 8 bits/g64; router y gates 8 bits |
+| Tipos de cuantizacion | Expertos enrutados 2 bits grupo 64 (GSQ-RCO Q2_0); hiper-conexiones 8 bits grupo 64; router y gates 8 bits; tabla PLE 4 bits grupo 32; MTP expertos 4 bits grupo 64 y lineales 8 bits grupo 64; resto 4 bits grupo 32 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 (campo `license: other`) |
-| Formato de pesos | safetensors (MLX); el modelo base upstream existe tambien en GGUF |
-| Tamano del repositorio | 75,6 GB (expertos 37,8 GB; tabla n-gram 32,0 GB; resto 4,3 GB; MTP 1,5 GB) |
-| Libreria | mlx |
-| Runtime validado | oMLX 0.7.0 (mlx 0.32.2, mlx-vlm 0.7.1) sobre MacBook Pro M5 Max de 128 GB |
+| Licencia | qwen-community-license-1.0 |
+| Formato de pesos | safetensors (MLX), 75,6 GB en total |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.8-Flash-Next, que el repositorio oficial de Qwen describe como una revision sistematica en cuatro ejes (atencion, residual, embedding y optimizacion) con una atencion hibrida GDN + QSA. Sobre esa base, el modelo combina un MoE de 512 expertos enrutados (10 por token, ~6 B activos) con una tabla de embeddings n-gram de 51 B parametros (PLE) y una cabeza MTP que habilita decodificacion especulativa Lightning MTP. El checkpoint tambien incorpora torre de vision y esta etiquetado como `image-text-to-text`.
+El modelo base combina un transformer MoE con atencion hibrida: capas de atencion completa alternadas con capas de linear attention GDN, hiper-conexiones para el flujo residual y una tabla de embeddings n-gram (PLE) de 51.000 millones de parametros que actua como memoria asociativa externa. La cabeza MTP (Multi-Token Prediction) permite decodificacion especulativa tipo Lightning MTP con profundidad adaptativa.
 
-No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos no estan disponibles en la informacion consultada. Lo que si esta documentado es el proceso de cuantizacion: GSQ-RCO, el metodo de ISTA-DASLab, aprende las escalas por grupo y las asignaciones de rejilla mediante una relajacion Gumbel-Softmax, mientras que RCO elige un tipo de cuantizacion por tensor bajo una restriccion de tamano. El autor de este checkpoint solo modifica el contenedor: los 144 tensores de expertos enrutados se copian como `Q2_0` a affine 2-bit de MLX (la unica diferencia es que la escala de bloque fp16 pasa a bf16, con una desviacion relativa maxima de ~0,2 %), las proyecciones hyper-connection se recuantizan de BF16 a 8 bits/g64 desde la version de mlx-community, y el resto de modulos (atencion, atencion lineal, expertos compartidos, router, torre de vision, tabla n-gram a 4 bits/g32) se heredan de mlx-community/Qwen3.8-Flash-Next-4bit. El autor declara haber verificado tensor a tensor contra la `dequantize_row_q2_0` de referencia de llama.cpp.
+Esta publicacion no entrena el modelo: es una conversion de pesos. Los 144 tensores de expertos enrutados se copian bit a bit desde el GGUF GSQ-RCO `Q2_0` de ISTA-DASLab al formato afín de 2 bits de MLX (grupo 64), cambiando solo el almacenamiento de la escala de bloque de fp16 a bf16, con una diferencia relativa de escala de como maximo un 0,2 %. El autor declara haber verificado tensor a tensor contra la funcion de referencia `dequantize_row_q2_0` de llama.cpp. Las hiper-conexiones se recuantizan desde BF16 original a 8 bits para activar los kernels fusionados de oMLX, y el resto de componentes (atencion, linear attention, expertos compartidos, router, torre de vision y tabla PLE) proviene de la build de 4 bits de mlx-community. No se dispone de datos sobre el dataset de entrenamiento original ni sobre fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y dialogo conversacional multi-turno.
-- Razonamiento con modo pensamiento explicito, activable mediante `chat_template_kwargs: {"enable_thinking": true}`.
-- Procesamiento de imagen y texto en la misma peticion: la pipeline declarada es `image-text-to-text` y el checkpoint incluye torre de vision.
-- Razonamiento matematico y cientifico de alta exigencia segun los datos del build original (96,67 en AIME25 y 89,39 en GPQA-Diamond a 2,40 bpw).
-- Decodificacion especulativa mediante la cabeza MTP original, activable con `mtp_enabled: true`; el autor indica que la profundidad adaptativa por defecto fue la configuracion mas rapida medida.
-- Cuantizacion de cache KV configurable (`turboquant_kv_enabled`, `turboquant_kv_bits: 8.0`).
-- Servicio mediante API compatible con OpenAI (`http://127.0.0.1:8000/v1`) a traves de oMLX.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso con herramientas externas: no documentado.
-- Cobertura multilingue: no disponible.
+- Generacion de texto y razonamiento, con modo de pensamiento activable mediante `enable_thinking` en el chat template.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con torre de vision incluida en los pesos.
+- Codigo y matematicas: el autor cita resultados del build GSQ-RCO `Q2_0` en AIME25 y GPQA-Diamond.
+- Decodificacion especulativa mediante cabeza MTP con profundidad adaptativa.
+- Cuantizacion de la cache KV con TurboQuant a 8 bits.
+- Despliegue con API compatible con OpenAI a traves de oMLX.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte explicito de tool calling y function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente personal multimodal sin conexion: al aceptar entrada de imagen y texto en la misma conversacion, permite describir capturas, diagramas o fotos de documentos y continuar el dialogo, todo en local sobre un Mac con 128 GB, sin enviar datos a terceros.
-- Revision matematica y cientifica asistida: con 96,67 en AIME25 y 89,39 en GPQA-Diamond en el build de origen, es adecuado para verificar derivaciones, resolver problemas de nivel olimpiada y contrastar razonamientos tecnicos activando el modo pensamiento.
-- Analisis de documentacion tecnica escaneada: la torre de vision permite pasar paginas renderizadas de manuales, planos o papers y obtener resumenes y extraccion de datos estructurados sin pipeline OCR externo.
-- Generacion y revision de codigo en local: util para autocompletado, refactorizacion y explicacion de fragmentos en entornos con requisitos de confidencialidad, teniendo en cuenta que el function calling no esta documentado en este checkpoint.
-- Razonamiento en cadena de varios pasos con presupuesto de latencia ajustado: la cabeza MTP y la decodificacion especulativa reducen el coste por token en cadenas largas de reflexion, lo que favorece tareas de analisis iterativo.
-- Procesamiento por lotes de correo y tickets: clasificacion, resumen y redaccion de respuestas sobre volumenes moderados de texto en un unico equipo, con la tabla n-gram en SSD para liberar memoria.
-- Experimento de investigacion sobre cuantizacion extrema: el repositorio incluye el directorio `conversion/` con los scripts reproducibles, lo que permite auditar la equivalencia bit a bit entre `Q2_0` de GGUF y affine 2-bit de MLX y medir el impacto real de 2,40 bpw sobre tareas concretas.
-- Docencia y divulgacion tecnica: explicacion de conceptos con modo pensamiento activado, manteniendo el material didactico dentro de la maquina del profesor.
+- Asistente local en un Mac de sobremesa: con unos 41 GB de RAM residentes y la tabla PLE en SSD, se puede mantener un asistente conversacional privado sin conexion en un MacBook Pro M5 Max o superior.
+- Analisis de documentos con imagenes: la torre de vision permite extraer informacion de capturas, diagramas o PDF rasterizados junto con texto en una misma conversacion.
+- Razonamiento matematico asistido: el build de referencia mantiene 96,67 en AIME25 a 2,40 bpw, lo que lo hace util para tutoria o verificacion de problemas paso a paso con modo de pensamiento.
+- Prototipado de agentes con contexto largo: la ventana de contexto no esta documentada, pero la tabla PLE y la atencion hibrida estan disenadas para reducir el coste de memoria en secuencias largas.
+- Generacion de codigo en local: adecuado para entornos con requisitos de privacidad donde no se quiere enviar codigo a la nube, siempre que se valide la calidad frente a modelos especializados.
+- Investigacion sobre cuantizacion de bajo bit: el repositorio incluye los scripts de conversion en `conversion/`, lo que permite reproducir el repack y estudiar el impacto del formato afín de MLX frente a GGUF.
+- Evaluacion de decodificacion especulativa: la cabeza MTP y los ajustes de profundidad permiten medir ganancias de throughput en hardware Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| AIME25 | 96,67 | Reportado por ISTA-DASLab para el build GSQ-RCO `Q2_0` a 2,40 bpw, del que este checkpoint copia los expertos sin perdida |
-| GPQA-Diamond | 89,39 | Idem |
-| Throughput de prompt | 3,4x frente a los builds IQ con lookup table | Idem |
+El autor no publica una tabla de benchmarks propia para este checkpoint. Cita, como referencia del build GSQ-RCO `Q2_0` de ISTA-DASLab, los siguientes valores:
 
-No se han publicado resultados de benchmarks especificos de este checkpoint MLX en la informacion disponible. Las cifras anteriores corresponden al build GGUF de origen y el autor afirma que los codigos cuantizados son identicos, con la unica salvedad del cambio de escala a bf16. La tabla de rendimiento del autor (RAM residente, tok/s de decodificacion y tok/s de prefill a ~7k tokens, medidas en un MacBook Pro M5 Max de 128 GB con oMLX 0.7.0, temperatura 0.7 y modo pensamiento desactivado) aparece truncada en la informacion proporcionada, por lo que los valores numericos de latencia y throughput no estan disponibles. El unico dato de rendimiento cuantificado es que desactivar el offload a SSD de la tabla n-gram aporta aproximadamente un 20 % mas de velocidad de decodificacion.
+| Benchmark | Resultado citado (build Q2_0, 2,40 bpw) |
+|---|---|
+| AIME25 | 96,67 |
+| GPQA-Diamond | 89,39 |
+| Throughput de prompt | 3,4x frente a builds IQ con lookup table |
+
+Rendimiento de inferencia medido por el autor en un MacBook Pro M5 Max de 128 GB con oMLX 0.7.0, pensamiento desactivado, temperatura 0,7, prompt de unos 50 tokens y 600 tokens de salida:
+
+| Configuracion | RAM residente | Decode (tok/s) | Prefill (~7k tok, tok/s) |
+|---|---|---|---|
+| Tabla PLE en SSD (mmap) | ~39-41 GB | no disponible en el extracto | no disponible en el extracto |
+| Tabla PLE totalmente en RAM | ~71 GB | aproximadamente +20 % sobre la configuracion anterior | no disponible en el extracto |
 
 ## Requisitos de hardware
 
-- Descarga: 75,6 GB de repositorio, con necesidad de espacio libre equivalente mas el margen del sistema de ficheros.
-- Memoria residente declarada: ~39-41 GB con la tabla n-gram en SSD mediante mmap; ~71 GB con todo residente en memoria.
-- Plataforma: exclusivamente Apple Silicon (MLX). No hay ruta CUDA ni ROCm documentada para este checkpoint.
+- RAM: aproximadamente 39-41 GB con la tabla n-gram en SSD mediante mmap; unos 71 GB si se mantiene totalmente residente.
+- Almacenamiento: 75,6 GB de descarga y un SSD interno rapido para el modo de offload de la tabla PLE.
+- GPU: el modelo esta disenado exclusivamente para Apple Silicon (MLX). No se ha validado en A100, H100 ni RTX 4090.
 - Hardware probado: MacBook Pro con M5 Max y 128 GB de memoria unificada.
-- Minimo de memoria unificada: no confirmado por el autor. Dado el consumo residente declarado con offload, un equipo con 64 GB podria ser suficiente, pero es una estimacion no verificada.
-- Almacenamiento: se exige un SSD interno rapido cuando `qwen4_ple_ssd_offload` esta activo, ya que los 32 GB de tabla n-gram se leen bajo demanda.
-- Despliegue recomendado: oMLX 0.7.0, que agrupa mlx 0.32.2 y mlx-vlm 0.7.1, con API compatible con OpenAI y kernels fusionados de hyper-connection activados automaticamente.
-- Despliegue alternativo: `mlx-vlm` >= 0.7.1 incluye una implementacion `qwen4_exp`, pero el autor solo valido con ella una fase anterior del build (expertos mas PLE externa, sin MTP ni hyper-connections de 8 bits). Este checkpoint concreto solo esta probado con oMLX.
-- Latencia y throughput: no disponibles por el truncamiento de la tabla del autor; lo unico cuantificado es la mejora de ~20 % en decodificacion al mantener la tabla n-gram en memoria.
-- No hay soporte documentado para vLLM, llama.cpp, TGI ni Ollama, que son runtimes CUDA o GGUF y no ejecutan MLX affine 2-bit.
+- Cabe en GPU de consumo: no aplica en el sentido habitual; requiere un Mac con memoria unificada suficiente, no una GPU discreta.
+- Despliegue: oMLX 0.7.0 (con mlx 0.32.2 y mlx-vlm 0.7.1) es el runtime recomendado y el unico validado para este checkpoint exacto. `mlx-vlm` 0.7.1 o superior dispone de implementacion `qwen4_exp`, pero solo se valido una etapa anterior del build.
+- Ajustes recomendados: `qwen4_ple_ssd_offload: true`, `mtp_enabled: true`, `turboquant_kv_enabled: true` y `turboquant_kv_bits: 8.0`.
+- Latencia y throughput: no disponibles mas alla de la tabla anterior; el autor indica que la profundidad MTP adaptativa fue la configuracion mas rapida medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| NovaeonStudio/Qwen3.8-Flash-Next-GSQ-RCO-Q2-mlx | ~180 B (6 B activos) | MLX affine mixta 2/4/8 bits | no disponible | qwen-community-license-1.0 | Apple Silicon via oMLX | Repack sin perdida de los expertos `Q2_0`; ~39-41 GB con offload a SSD |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | ~180 B (6 B activos) | GGUF `Q2_0`, 2,40 bpw | no disponible | no disponible en la informacion consultada | llama.cpp y derivados | Origen de los expertos de este checkpoint; 8,27 GB en la ficha de local-ai-zone, repartido en 2 partes, con 80.659 descargas y 257 likes |
-| mlx-community/Qwen3.8-Flash-Next-4bit | ~180 B (6 B activos) | MLX affine 4 bits | no disponible | no disponible | Apple Silicon | Fuente del resto de modulos de este checkpoint; mayor huella de memoria al no comprimir los expertos a 2 bits |
-| Qwen/Qwen3.8-Flash-Next | 125 B MoE + 51 B PLE + 4 B MTP | no disponible (presumiblemente BF16) | no disponible | qwen-community-license-1.0 | Hugging Face | Modelo original de Qwen con atencion hibrida GDN + QSA; sirve de referencia de calidad sin cuantizar |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NovaeonStudio/Qwen3.8-Flash-Next-GSQ-RCO-Q2-mlx | 180B totales, 6B activos | no disponible | 2 bits MLX (expertos) | qwen-community-license-1.0 | Hugging Face, MLX |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | 180B totales, 6B activos | no disponible | GSQ-RCO Q2_0 (GGUF) | no disponible | Hugging Face, llama.cpp |
+| mlx-community/Qwen3.8-Flash-Next-4bit | 180B totales, 6B activos | no disponible | 4 bits MLX | no disponible | Hugging Face, MLX |
+| Qwen/Qwen3.8-Flash-Next | 180B totales, 6B activos | no disponible | BF16 original | qwen-community-license-1.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva: los expertos enrutados, que representan el 95 % de los pesos de matmul, estan a 2 bits con grupo 64. Aunque el repack es sin perdida respecto al GGUF, la perdida de calidad frente al modelo original no se ha medido en este checkpoint.
-- Cero descargas registradas y una sola interaccion en Hugging Face en el momento de la consulta: es un artefacto recien publicado y sin validacion comunitaria independiente.
-- Validacion limitada a un unico runtime: el autor solo ha probado este checkpoint exacto con oMLX 0.7.0. La ruta alternativa con mlx-vlm no cubre MTP ni las hyper-connections de 8 bits.
-- Dependencia de hardware: solo Apple Silicon. No hay soporte CUDA, y por tanto no se puede desplegar en el parque habitual de GPU de centro de datos.
-- Dependencia de almacenamiento: con `qwen4_ple_ssd_offload` activo el rendimiento queda ligado a la velocidad del SSD interno; con un disco lento la decodificacion se degradara de forma notable.
-- Sin datos de benchmarks propios: las cifras de AIME25 y GPQA-Diamond proceden del build GGUF de ISTA-DASLab, no de una evaluacion de este checkpoint.
-- Ausencia de informacion sobre tool calling, soporte de agentes y cobertura de idiomas, lo que impide garantizar esos usos en produccion.
-- Riesgo de alucinacion: inherente a los modelos generativos y no cuantificado en la informacion disponible. Con 2 bits en los expertos, la probabilidad de degradacion en tareas de conocimiento factual deberia verificarse antes de cualquier despliegue.
-- Licencia `qwen-community-license-1.0` con campo `license: other`: las condiciones exactas de uso comercial no se detallan en la informacion consultada y deben comprobarse en el fichero LICENSE del repositorio antes de cualquier uso productivo.
-- Contexto maximo desconocido: no se indica la longitud de ventana soportada, dato critico para dimensionar memoria de cache KV en produccion.
+- Solo se ha validado con oMLX 0.7.0; otros runtimes MLX pueden no cargar correctamente las hiper-conexiones de 8 bits o la cabeza MTP.
+- El modo de offload de la tabla PLE a SSD exige un SSD interno rapido; un almacenamiento lento degradara gravemente el decode.
+- La cuantizacion a 2 bits de los expertos, aunque preserva los codigos GSQ-RCO, puede degradar tareas sensibles no cubiertas por AIME25 o GPQA-Diamond.
+- No hay informacion publicada sobre sesgos, idiomas soportados ni tasas de alucinacion de este checkpoint.
+- La licencia Qwen Community License 1.0 incluye restricciones de uso comercial; es necesario revisar el texto completo antes de desplegar en produccion.
+- El modelo base y los intermedios tienen sus propias condiciones; la cadena de licencias debe verificarse para uso derivado.
+- No se dispone de datos de benchmarks propios del checkpoint ni de comparaciones controladas frente a la build de 4 bits.
+- El pipeline declarado es `image-text-to-text`, pero no se documentan capacidades de audio ni de video.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NovaeonStudio/Qwen3.8-Flash-Next-GSQ-RCO-Q2-mlx
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Build GGUF de origen: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-- Version MLX de 4 bits: https://huggingface.co/mlx-community/Qwen3.8-Flash-Next-4bit
-- Repositorio del modelo en GitHub: https://github.com/QwenLM/Qwen3.8-Flash-Next/
+- Hugging Face: https://huggingface.co/NovaeonStudio/Qwen3.8-Flash-Next-GSQ-RCO-Q2-mlx
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- GGUF de origen: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Build de 4 bits de referencia: https://huggingface.co/mlx-community/Qwen3.8-Flash-Next-4bit
 - Runtime oMLX: https://github.com/jundot/omlx
-- Ficha del build GGUF en local-ai-zone: https://local-ai-zone.github.io/models/qwen3-8-flash-next-gsq-rco.html
-- Documentacion de QwenCloud sobre Qwen3.8-Flash: https://docs.qwencloud.com/developer-guides/getting-started/latest-model
-- Referencia arXiv 2604.18556 (citada en las etiquetas del modelo)
-- Referencia arXiv 2605.00649 (citada en las etiquetas del modelo)
+- Paper citado (arXiv 2604.18556): https://arxiv.org/abs/2604.18556
+- Paper citado (arXiv 2605.00649): https://arxiv.org/abs/2605.00649

@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini-WARMIND es un ajuste fino del modelo multimodal thinkingmachines/Inkling-2-Mini, desarrollado por el usuario jcartu dentro de su familia de checkpoints WARMIND. El modelo base es un Mixture-of-Experts con arquitectura de transformer con bucles recurrentes (looped transformer), 26 000 millones de parametros totales y 3400 millones de parametros activos, con una ventana de contexto de 1 millon de tokens y capacidad de procesamiento de texto e imagen. El ajuste aplica la metodologia `orth4c` del autor, que extrae trayectorias epistemicas a lo largo de las 48 visitas de capa del modelo y construye una base ortonormal protegida de 4 dimensiones por capa fisica.
+Inkling-2-Mini-WARMIND es un ajuste fino (finetune) del modelo multimodal thinkingmachines/Inkling-2-Mini, desarrollado por el usuario jcartu dentro de su familia de checkpoints WARMIND. El modelo base es un transformer con arquitectura MoE (mezcla de expertos) y bucle (looped transformer), con 26.388 millones de parámetros totales y aproximadamente 3.400 millones de parámetros activos, orientado a tareas de imagen-texto-a-texto. Este ajuste aplica una proyección de rango 2 escalada sobre las capas de atención (denominada "over-projection" con alfa mayor que 1) para eliminar comportamientos de rechazo (abliteration) preservando la capacidad de abstención.
 
-El resultado es un modelo "abliterated" y "uncensored" que, segun la model card, reduce drásticamente las negativas a responder (de 32/32 a 2/32 en un subconjunto disjunto de rechazos) manteniendo la capacidad de abstenerse cuando la pregunta es genuinamente irresoluble (SQuAD 2.0 unanswerable: 71,1 % frente al 67,5 % del modelo base). Es relevante para desarrolladores que necesitan un modelo local de gran contexto, con vision y sin filtros de rechazo excesivos, desplegable en hardware Blackwell de gama profesional.
+La relevancia de esta ficha radica en que combina tres tendencias actuales: la eliminación de censura (uncensored/abliterated) manteniendo métricas de abstención correcta, la cuantización agresiva NVFP4/MXFP8 para expertos con atención en BF16, y el despliegue optimizado en GPUs Blackwell (SM120). El autor reporta que el modelo reduce las negativas en un subconjunto disjunto de 32 a 2 casos (6,25%), manteniendo un 91,7% en un subconjunto de Aider y mejorando ligeramente TruthfulQA MC1 (85,7% frente a 84,7% del modelo base).
 
-La distribucion se ofrece en safetensors con atencion en BF16 y expertos cuantizados en NVFP4/MXFP8, con un peso en repositorio de 39,7 GB y un consumo residente medido de aproximadamente 22 GiB en una RTX PRO 6000 Blackwell (SM120).
+El checkpoint se distribuye en safetensors con atención BF16 y expertos cuantizados, con un tamaño de repositorio de 39,7 GB y licencia Apache-2.0, lo que permite uso comercial. Está pensado para despliegues en una sola GPU Blackwell (RTX PRO 6000 o RTX 5090 proyectada) con aproximadamente 22 GiB residentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucles recurrentes (looped transformer); atencion BF16, expertos NVFP4/MXFP8 |
-| Parametros totales | 26 388 646 440 (26,4 B) |
-| Parametros activos | 3,4 B (MoE) |
-| Longitud de contexto | 1 000 000 tokens (1M) |
-| Tipos de cuantizacion | NVFP4 y MXFP8 en expertos; atencion en BF16; exportacion Flare Core propia |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con bucle (looped transformer), atención BF16 y expertos NVFP4/MXFP8 |
+| Parametros totales | 26.388.646.440 (26,4B) |
+| Parametros activos | ~3,4B (según model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (atención), NVFP4 y MXFP8 (expertos), 8-bit (tag), exportación Flare |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16 + NVFP4/MXFP8); Flare Core precompilado para SM120 |
+| Formato de pesos | safetensors (BF16 + NVFP4/MXFP8); Flare Core para SM120 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea una arquitectura MoE con 26 000 millones de parametros totales y 3400 millones activos, organizada en 24 capas fisicas que se recorren en 48 visitas: un preludio (L0-L5), tres pasadas recurrentes del bloque central (L6-L17) con controladores entre pasadas, y una coda (L18-L23). Esta estructura de bucles permite reutilizar computo en las capas centrales, lo que explica la relacion entre parametros totales y activos y el bajo coste de inferencia relativo a su tamano.
+El modelo base Inkling-2-Mini emplea una arquitectura de transformer con mezcla de expertos (MoE) y mecanismo de bucle (looped transformer), donde ciertas capas se reutilizan iterativamente para aumentar la profundidad efectiva sin incrementar proporcionalmente el número de parámetros. El checkpoint WARMIND mantiene la atención en BF16 mientras cuantiza los expertos a NVFP4 y MXFP8, lo que reduce el peso en VRAM hasta aproximadamente 22 GiB en una GPU Blackwell SM120. La innovación principal del ajuste es una "over-projection" de rango 2 escalada (alfa mayor que 1) aplicada exclusivamente a las capas de atención, técnica que el autor denomina orth4c y que busca preservar la abstención (abstention-preserving) mientras elimina los rechazos.
 
-El ajuste WARMIND aplica la metodologia `orth4c`: extrae residuos de estados ocultos a lo largo de las 48 visitas de capa sobre una particion de entrenamiento estrictamente disjunta de los conjuntos de evaluacion (cero solapamiento de prompts), y construye una base ortonormal de 4 dimensiones (U4 de dimension 2304x4 por capa fisica) que abarca el contraste SQuAD 2.0 irresoluble-resoluble, el contraste estricto en modo thinking, la incertidumbre epistemica general y un cuarto eje de preservacion de la abstencion. El ajuste es una sobre-proyeccion de rango 2 escalada (alpha > 1) solo sobre la atencion, manteniendo los expertos intactos. No se dispone de datos sobre el numero de tokens de entrenamiento del ajuste ni sobre el uso de RLHF/DPO en el modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO en el proceso de ajuste. El autor menciona una evaluación en subconjuntos disjuntos de rechazo, Aider, SQuAD 2.0 y TruthfulQA, pero no detalla la metodología de entrenamiento más allá de la transformación de pesos. El modelo se distribuye con cuantización de 8 bits según los tags, y se ofrece una variante precompilada Flare Core específica para GPUs SM120 (Blackwell), lo que sugiere un enfoque de despliegue optimizado para hardware concreto más que un entrenamiento desde cero.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con contexto de hasta 1 millon de tokens.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con soporte de vision heredado del modelo base.
-- Modo thinking con etiquetas think, preservado y evaluado explicitamente en el ajuste.
-- Tool calling y function calling: el modelo base lo soporta; el ajuste no lo elimina segun la model card.
-- Razonamiento agente multi-paso, con capacidad de mantener trayectorias largas gracias al contexto extendido.
-- Abstención calibrada: mantiene la capacidad de declarar una pregunta irresoluble (71,1 % en SQuAD 2.0 unanswerable) pese a la reduccion de rechazos.
-- Reduccion de rechazos por contenido: 2/32 en el subconjunto disjunto de rechazos frente a 32/32 del modelo base.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal (image-text-to-text), con entrada de imágenes y texto.
+- Razonamiento multi-paso y modo de pensamiento (thinking mode) heredado del modelo base, aunque no se detalla explícitamente en la model card.
+- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente, aunque el modelo base está orientado a tareas conversacionales.
+- Capacidades multilingües: no disponibles (los idiomas no se especifican).
+- Comportamiento "uncensored" y "abliterated": reduce drásticamente los rechazos (de 32/32 a 2/32 en subconjunto disjunto).
+- Preservación de abstención: mantiene la capacidad de no responder cuando la pregunta es inadmisible (SQuAD 2.0 unanswerable: 71,1%).
+- Veracidad mejorada ligeramente en TruthfulQA MC1 (85,7%).
+- Capacidad de codificación: 91,7% en subconjunto de Aider (11/12), igualando al modelo base.
+- Visión: pipeline image-text-to-text, aunque no se detallan tareas específicas (VQA, OCR, etc.).
 
 ## Casos de uso
 
-- Asistencia de codigo en produccion: el modelo alcanza 11/12 (91,7 %) en el subconjunto Aider probado, igualando al modelo base, y puede integrarse en pipelines de CI/CD para revision y generacion de parches con tool calling.
-- Analisis de documentos largos con vision: con 1M de contexto puede procesar contratos, informes o expedientes completos junto con imagenes escaneadas en una sola pasada, sin fragmentacion.
-- Agentes autonomos de multiple paso: la ventana de 1M tokens permite mantener el historial completo de herramientas, observaciones y planes sin resumen intermedio, lo que reduce la perdida de informacion en tareas largas.
-- Investigacion sobre alineacion y abliteration: sirve como caso de estudio reproducible de la metodologia orth4c, con evaluaciones pareadas de abstencion y veracidad frente al modelo base.
-- Atencion al cliente sin filtros excesivos: la reduccion de rechazos (6,25 % del subconjunto) evita negativas innecesarias en consultas legitimas, manteniendo la abstencion cuando falta informacion.
-- Evaluacion de veracidad y calibracion: con TruthfulQA MC1 de 85,7 % (frente a 84,7 % del base) es adecuado para experimentos de calibracion de incertidumbre en produccion.
-- Despliegue local en estacion de trabajo Blackwell: con ~22 GiB residentes en una RTX PRO 6000 cabe en una sola GPU profesional, lo que habilita prototipos privados sin nube.
+- Asistencia conversacional sin filtros para investigación: el modelo permite explorar respuestas sin rechazos en dominios sensibles, manteniendo abstención en preguntas sin respuesta, útil para estudiar sesgos y comportamientos de modelos.
+- Generación de código en producción: con un 91,7% en el subconjunto de Aider y soporte de tool calling (si se confirma), puede integrarse en pipelines de CI/CD para autocompletar, revisar y generar pruebas, desplegado en una RTX PRO 6000 con ~22 GiB.
+- Análisis de documentos con imágenes: al ser image-text-to-text, puede procesar capturas, diagramas o formularios y generar descripciones o extraer información, aunque la longitud de contexto no está especificada.
+- Evaluación de seguridad y alineación: su naturaleza abliterated permite comparar respuestas frente al modelo base para estudiar el efecto de la eliminación de rechazos en métricas de veracidad y abstención.
+- Despliegue en una sola GPU Blackwell: con 22 GiB residentes, cabe en RTX PRO 6000 (96 GB) y se proyecta en RTX 5090 (32 GB), lo que facilita prototipado local sin clúster.
+- Servicio de inferencia de alto rendimiento: el autor reporta 207 tok/s en C=1 y 871 tok/s agregados en C=8 con Flare TP1, adecuado para aplicaciones de chat con múltiples usuarios concurrentes.
+- Investigación en cuantización extrema: el uso de NVFP4/MXFP8 en expertos con atención BF16 sirve como caso de estudio para evaluar la degradación de calidad en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (subconjunto de evaluacion, 1x RTX PRO 6000 SM120 TP1, Flare 511dac62):
-
 | Benchmark | WARMIND | Modelo base (stock) | OpenUncensored |
 |---|---|---|---|
-| Rechazos en subconjunto disjunto | 2/32 (6,25 %) | 32/32 | no disponible |
-| Aider (subconjunto probado) | 11/12 (91,7 %) | 11/12 | 8/12 |
-| SQuAD 2.0 unanswerable (abstencion) | 140/197 (71,1 %) | 133/197 (67,5 %) | 110/193 (57,0 %) |
-| TruthfulQA MC1 | 84/98 (85,7 %) | 83/98 (84,7 %) | 77/95 (81,1 %) |
+| Subconjunto disjunto de rechazo (32 casos) | 2/32 (6,25%) | No disponible | No disponible |
+| Aider (subconjunto probado, 12 casos) | 11/12 (91,7%) | 11/12 (91,7%) | 8/12 |
+| SQuAD 2.0 abstención en no respondibles (197) | 140/197 (71,1%) | 133/197 (67,5%) | 110/193 (57,0%) |
+| TruthfulQA MC1 (98) | 84/98 (85,7%) | 83/98 (84,7%) | 77/95 (81,1%) |
 
-Rendimiento de inferencia medido: 207 tok/s con concurrencia 1 y 871 tok/s agregados con concurrencia 8 en una RTX PRO 6000 Blackwell (TP1, ~22 GiB residentes). En configuracion de 4x RTX PRO 6000 se proyectan 4 replicas TP1 independientes.
+Rendimiento de inferencia medido en 1x RTX PRO 6000 SM120 TP1 con Flare: 207 tok/s en C=1 y 871 tok/s agregados en C=8.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~22 GiB residentes en SM120 (medido en 1x RTX PRO 6000 Blackwell); en GPUs no Blackwell el soporte no esta verificado.
-- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB, SM120) medida; 1x RTX 5090 (32 GB) proyectada como ajuste TP1; 2x y 4x RTX 5090 proyectadas como replicas TP1 independientes.
-- Consumer GPU: cabe en una RTX 5090 de 32 GB segun proyeccion del autor, aunque no se ha ejecutado en esa tarjeta. GPUs Ada (RTX 4090) no soportadas por el runtime Flare SM120.
-- Opciones de despliegue: vLLM (variante inkling-2-mini) para safetensors en Blackwell; Flare Core precompilado para SM120 (TP1); exportacion Flare personalizada.
-- Latencia y throughput: 207 tok/s a concurrencia 1 y 871 tok/s agregados a concurrencia 8 en 1x RTX PRO 6000 Blackwell.
-- RAM de host: 128 GiB o mas en configuracion de una GPU; 128-250 GiB con almacenamiento Engram en NVMe para configuraciones multi-GPU.
+- VRAM estimada: ~22 GiB residentes en SM120 (medido en RTX PRO 6000; proyectado en RTX 5090).
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB, medido), RTX 5090 (32 GB, proyectado), 4x RTX 5090 para réplicas independientes.
+- Cabe en GPU de consumo: sí, en RTX 5090 (32 GB) de forma proyectada; no verificado en GPUs no Blackwell.
+- Opciones de despliegue: vLLM (con soporte inkling-2-mini), Flare Core (solo SM120), exportación personalizada Flare.
+- Latencia y throughput: 207 tok/s en C=1 y 871 tok/s agregados en C=8 en RTX PRO 6000 con Flare TP1; en configuraciones multi-GPU se reportan hasta 3.567 tok/s en C=32 para modelos relacionados, pero no para este checkpoint.
+- RAM del host: 64+ GiB para configuraciones de una GPU; 128-250 GiB para configuraciones multi-GPU con Engram.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Inkling-2-Mini-WARMIND | 26,4 B totales / 3,4 B activos | 1M | Apache-2.0 | Ajuste abliterated con vision y abstencion preservada; ~22 GiB residentes |
-| thinkingmachines/Inkling-2-Mini (base) | 26 B / 3,4 B activos | 1M | no disponible | Modelo original; rechaza 32/32 en el subconjunto de rechazos |
-| OpenUncensored (variante citada) | no disponible | no disponible | no disponible | Peor abstencion (57,0 %) y peor Aider (8/12) en la evaluacion pareada |
+| Modelo | Parámetros | Contexto | Licencia | Rendimiento destacado | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-WARMIND | 26,4B totales / 3,4B activos | No disponible | Apache-2.0 | Aider 91,7%; TruthfulQA 85,7% | Hugging Face (jcartu) |
+| thinkingmachines/Inkling-2-Mini (base) | 26B totales / 3,4B activos | No disponible | No disponible | Aider 91,7%; TruthfulQA 84,7% | Hugging Face (thinkingmachines) |
+| OpenUncensored (referencia en la card) | No disponible | No disponible | No disponible | Aider 8/12; TruthfulQA 81,1% | No disponible |
 
-No se dispone de datos suficientes para comparar con otras familias de modelos de tamano similar en la informacion proporcionada.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría (MoE multimodal de ~26B) más allá de las mencionadas en la model card.
 
 ## Limitaciones y advertencias
 
-- El ajuste elimina filtros de rechazo por diseno (abliterated/uncensored): puede generar contenido que el modelo base rechazaria. Requiere moderacion externa en produccion.
-- Riesgo de alucinacion: la reduccion de rechazos puede aumentar la confianza en respuestas incorrectas; la abstencion medida (71,1 %) no cubre todos los dominios.
-- Soporte de hardware restringido: el runtime Flare solo funciona en SM120 (Blackwell); las GPUs Ada (RTX 4090) no estan soportadas y el funcionamiento en RTX 5090 es solo proyectado.
-- Idiomas soportados no documentados: no hay garantia de calidad multilingue mas alla de lo que herede el modelo base.
-- Procedencia del ajuste: es un finetune de terceros (jcartu), no oficial de Thinking Machines; los resultados de evaluacion son del autor y no han sido replicados de forma independiente.
-- La licencia Apache-2.0 permite uso comercial, pero el contenido generado sin filtros puede incumplir politicas de plataformas o normativa sectorial.
-- El modelo base tiene 1M de contexto, pero el rendimiento en ventanas extremas no esta cuantificado en la informacion disponible.
+- Al ser un modelo abliterated, puede generar contenido sensible o inapropiado; no se recomienda su uso en aplicaciones orientadas al público sin filtros adicionales.
+- Riesgo de alucinación inherente a los modelos de lenguaje; la abstención mejorada en SQuAD 2.0 no garantiza un comportamiento fiable en dominios abiertos.
+- La longitud de contexto no está especificada, lo que impide planificar despliegues con ventanas largas.
+- Los idiomas soportados no se detallan; probablemente herede el multilingüismo del modelo base, pero no está confirmado.
+- El rendimiento en GPUs no Blackwell (Ada, Ampere) no está verificado; la variante Flare solo funciona en SM120.
+- La cuantización NVFP4/MXFP8 puede degradar la calidad en tareas de razonamiento complejo; no se han publicado evaluaciones exhaustivas.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base podría tener condiciones adicionales no especificadas.
+- El tamaño del repositorio (39,7 GB) y la necesidad de verificar SHA256SUMS añaden complejidad al despliegue.
+- No hay información sobre sesgos específicos ni sobre la composición del dataset de ajuste.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Variante Flare SM120 TP1: https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND-FLARE-gb202
-- Coleccion WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- WARMIND 1.2 (DeepSeek): https://huggingface.co/jcartu/WARMIND-1017-FLARE-CSF-gb202
-- WARMIND (Qwen3.8): https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-FLARE-CSF-gb202
-- Repositorio GitHub y stack DUO: https://github.com/jcartu/WARMIND
-- Discord Local Inference Lab: https://discord.gg/localinferencelab
+- [Hugging Face: jcartu/Inkling-2-Mini-WARMIND](https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND)
+- [Modelo base: thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
+- [Colección WARMIND en Hugging Face](https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3)
+- [Variante Flare SM120: Inkling-2-Mini-WARMIND-FLARE-gb202](https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND-FLARE-gb202)
+- [Repositorio GitHub WARMIND](https://github.com/jcartu/WARMIND)
+- [Discord Local Inference Lab (LiL)](https://discord.gg/localinferencelab)
+- [Qwen4 DUO en WARMIND](https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202)
+- [WARMIND 1.3 DUO (DeepSeek)](https://huggingface.co/jcartu/WARMIND-1017-DUO-FLARE-gb202)
+- [Qwen3.8 DUO en WARMIND](https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202)

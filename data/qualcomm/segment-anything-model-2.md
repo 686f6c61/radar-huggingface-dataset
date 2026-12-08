@@ -2,95 +2,109 @@
 
 ## Resumen
 
-Segment-Anything-Model-2 (SAM 2) es la segunda generación del modelo de segmentación de Meta, adaptado y optimizado por Qualcomm para su ejecución en dispositivos con chipsets Snapdragon y Dragonwing. Este modelo unifica la segmentación de imágenes y vídeo en una única arquitectura promptable, capaz de generalizar a objetos no vistos sin entrenamiento adicional. La versión publicada por Qualcomm incluye pesos pre-exportados en formatos ONNX, QNN_DLC y TFLITE, con cuantización w8a8, pensados para desplegarse en la NPU de los SoC de Qualcomm mediante el Qualcomm AI Hub.
+Segment-Anything-Model-2 (SAM 2) es el modelo de segmentación de imagen y vídeo desarrollado por Meta, sucesor del Segment Anything Model original. Se trata de un modelo unificado y "promptable" que permite segmentar objetos en imágenes y vídeos mediante indicaciones (puntos, cajas o máscaras), con capacidad de generalización zero-shot y procesamiento en tiempo real. La versión publicada en este repositorio por Qualcomm no es el modelo original de Meta, sino una exportación optimizada del checkpoint `sam2.1_hiera_t` (la variante "tiny") para su despliegue en dispositivos con aceleración NPU de Qualcomm (Snapdragon y Dragonwing).
 
-El checkpoint utilizado es `sam2.1_hiera_t`, la variante más ligera de SAM 2, con un encoder de 33,5 millones de parámetros y un decoder de 6,22 millones. El modelo acepta prompts interactivos (puntos, cajas o máscaras) y procesa vídeo con seguimiento temporal de objetos. Su relevancia actual radica en que permite segmentación en tiempo real en dispositivos móviles y edge, algo que la versión original de Meta no estaba optimizada para lograr. La licencia Apache 2.0 facilita su uso comercial y su integración en productos.
+El repositorio contiene artefactos pre-exportados en formatos ONNX, QNN_DLC y TFLite, con cuantización w8a8 y precisión float, listos para ejecutarse en el Qualcomm AI Hub Workbench. El modelo se divide en encoder (33,5 M de parámetros, 128 MB en float) y decoder (6,22 M de parámetros, 23,7 MB en float), con una resolución de entrada de 720p (720x1280).
 
-## Especificaciones técnicas
+Es relevante para desarrolladores que necesiten desplegar segmentación de objetos en dispositivos móviles, embebidos o de borde con hardware Qualcomm, ya que ofrece latencias de inferencia del decoder de entre 1,2 y 14 ms según el chipset, ejecutándose en NPU. La licencia Apache 2.0 facilita su uso comercial.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer jerárquico (Hiera) para encoder + decoder de máscara promptable |
-| Parametros totales | 39,72 M (encoder 33,5 M + decoder 6,22 M) |
+| Arquitectura | SAM 2 (encoder jerárquico + decoder de máscaras, promptable) |
+| Parametros totales | 39,72 M (33,5 M encoder + 6,22 M decoder) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no procesa texto) |
-| Tipos de cuantizacion | float32, w8a8 (int8) |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, QNN_DLC, TFLITE (pre-exportados); safetensors en el repo original de Meta |
+| Longitud de contexto | no aplica (modelo de visión; entrada 720x1280) |
+| Tipos de cuantizacion | w8a8, float |
+| Idiomas soportados | no disponible (modelo de segmentación visual) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX, QNN_DLC, TFLite (exportados); checkpoint original sam2.1_hiera_t |
+| Checkpoint base | sam2.1_hiera_t |
+| Resolucion de entrada | 720p (720x1280) |
+| Tamano del repo | 2,1 GB |
 
 ## Arquitectura y entrenamiento
 
-SAM 2 se basa en una arquitectura de dos componentes: un encoder de imagen Hiera (un transformer jerárquico con atención de ventana) que extrae características de alta resolución, y un decoder de máscara que procesa los prompts del usuario (puntos, cajas o máscaras) para generar la segmentación. Para vídeo, el modelo incorpora un módulo de memoria que almacena embeddings de fotogramas anteriores y permite el seguimiento temporal de objetos. El checkpoint `sam2.1_hiera_t` es la versión tiny, optimizada para latencia baja.
+SAM 2 es un modelo unificado de segmentación para imagen y vídeo. La arquitectura combina un encoder de imagen (jerárquico, tipo Hiera) que extrae características multiescala, y un decoder ligero que, a partir de indicaciones (prompts) como puntos, cajas o máscaras, genera las máscaras de segmentación. El diseño "promptable" permite interactuar con el modelo en tiempo real y generalizar a objetos no vistos durante el entrenamiento (zero-shot). La variante exportada aquí corresponde al checkpoint `sam2.1_hiera_t` (tiny), que prioriza eficiencia para despliegue en dispositivos.
 
-El entrenamiento original de SAM 2 se realizó sobre el dataset SA-V (Segment Anything Video), que contiene más de 50.000 vídeos y 600.000 máscaras, además de los datos de imágenes de SA-1B. No se ha publicado información específica sobre el número total de tokens o la composición exacta del dataset en la documentación de Qualcomm. La versión de Qualcomm no modifica los pesos, sino que los convierte a formatos optimizados para NPU, manteniendo la arquitectura original. No se menciona el uso de RLHF ni DPO, ya que es un modelo de visión puro.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF/DPO (no aplicables típicamente a modelos de segmentación). La innovación principal de SAM 2 frente a SAM es su extensión a vídeo con memoria temporal, aunque esta exportación concreta está orientada a segmentación de imagen en dispositivos Qualcomm. Los artefactos han sido compilados y perfilados con Qualcomm AI Hub Workbench (QAIRT 2.51).
 
 ## Capacidades
 
-- Segmentación de imágenes con prompts interactivos: puntos, cajas o máscaras de entrada.
-- Segmentación de vídeo con seguimiento de objetos a lo largo de los fotogramas.
-- Generalización zero-shot a objetos y categorías no vistas durante el entrenamiento.
-- Procesamiento en tiempo real en dispositivos Qualcomm gracias a la optimización para NPU.
-- Soporte de múltiples prompts simultáneos para segmentar varios objetos en una misma escena.
-- Capacidad de refinar la segmentación mediante iteraciones con prompts adicionales.
-- No incluye capacidades de texto, tool calling ni agentes, al ser un modelo exclusivamente visual.
+- Segmentación de objetos en imágenes mediante indicaciones (puntos, cajas, máscaras).
+- Segmentación zero-shot de objetos no vistos durante el entrenamiento.
+- Modelo promptable e interactivo, apto para flujos de anotación asistida.
+- Ejecución en NPU de chipsets Qualcomm (Snapdragon y Dragonwing) con latencias de milisegundos.
+- Exportación a múltiples runtimes: ONNX, QNN_DLC y TFLite.
+- Soporte de cuantización w8a8 para reducir huella de memoria y acelerar inferencia.
+- Capacidad de reexportación con pesos personalizados (fine-tuning) y formas de entrada a medida mediante la librería Qualcomm AI Hub Models.
+- No dispone de generación de texto, tool calling ni razonamiento multi-paso (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Edición de imágenes en móviles: recortar objetos de una foto con un toque en la pantalla, usando el modelo como backend de una app de retoque fotográfico. Su tamaño reducido y la cuantización w8a8 permiten ejecutarlo en la NPU de un Snapdragon 8 Elite con una latencia de 1,4 ms en el decoder.
-- Seguimiento de objetos en vídeo para vigilancia: seleccionar un objeto en el primer fotograma y obtener su máscara en los siguientes, útil para sistemas de seguridad en edge. El módulo de memoria de SAM 2 mantiene la coherencia temporal.
-- Segmentación semántica en agricultura de precisión: identificar plantas, frutos o plagas en imágenes capturadas por drones o cámaras fijas, con despliegue en dispositivos Dragonwing QCS6490.
-- Herramientas de anotación automática para datasets: generar máscaras iniciales a partir de prompts de caja o punto, acelerando el etiquetado manual en pipelines de visión por computador.
-- Realidad aumentada: separar el primer plano del fondo en tiempo real para superponer objetos virtuales, aprovechando la baja latencia en Snapdragon X2 Elite (3,3 ms en float).
-- Diagnóstico asistido por imagen médica: segmentar estructuras anatómicas en ecografías o radiografías, con la posibilidad de ajustar el resultado mediante prompts iterativos. La licencia Apache 2.0 permite su integración en productos comerciales.
+- Segmentación interactiva en apps móviles: el usuario toca un objeto en la pantalla y el modelo genera la máscara en tiempo real; la latencia del decoder (1,2-4,4 ms en chipsets Snapdragon recientes) permite una experiencia fluida.
+- Edición fotográfica en dispositivo: recorte y sustitución de fondos sin enviar imágenes a la nube, gracias a la ejecución local en NPU y a la licencia Apache 2.0.
+- Visión por computador en robótica de borde: segmentación de objetos para navegación o manipulación en plataformas con Qualcomm Dragonwing (QCS6490, IQ-8275, etc.), con latencias de 3-10 ms.
+- Anotación asistida de datasets: uso del modelo promptable para pregenerar máscaras que luego revisa un anotador humano, acelerando el etiquetado.
+- Realidad aumentada: separación de primer plano y fondo en tiempo real para efectos de vídeo en dispositivos móviles con Snapdragon 8 Gen 1 o superior.
+- Automatización industrial en cámaras inteligentes: detección y segmentación de piezas en líneas de producción sobre hardware embebido Qualcomm, con memoria pico contenida (del orden de decenas a pocos cientos de MB).
+- Análisis de imágenes médicas o satelitales en el borde: segmentación local sin conexión, útil en entornos con requisitos de privacidad o conectividad limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks comparativos (mIoU, Dice, etc.) en la información disponible. La documentación de Qualcomm se centra en métricas de rendimiento de inferencia en hardware, que se detallan en la tabla siguiente:
+La model card proporciona tiempos de inferencia del decoder por chipset y runtime. Se muestran los valores más representativos (todos en NPU):
 
-| Modelo | Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) |
-|---|---|---|---|---|---|
-| decoder | ONNX | float | Snapdragon X2 Elite | 3,338 | 16 |
-| decoder | ONNX | w8a8 | Snapdragon X2 Elite | 1,337 | 4 |
-| decoder | ONNX | w8a8 | Snapdragon 8 Elite Mobile | 1,437 | 0-128 |
-| decoder | ONNX | w8a8 | Snapdragon 8 Gen 3 Mobile | 1,78 | 4-158 |
-| decoder | QNN_DLC | float | Snapdragon 8 Elite Mobile | 2,92 | 4-191 |
-| decoder | QNN_DLC | float | Snapdragon 8 Gen 1 Mobile | 10,029 | 4-217 |
+| Chipset | Runtime | Precision | Tiempo inferencia (ms) | Memoria pico (MB) |
+|---|---|---|---|---|
+| Snapdragon 8 Elite Extreme Gen 6 | ONNX | w8a8 | 1,224 | 1-145 |
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a8 | 1,512 | 1-152 |
+| Snapdragon 8 Elite For Galaxy | ONNX | w8a8 | 1,646 | 0-119 |
+| Snapdragon 8 Gen 3 | ONNX | w8a8 | 1,902 | 4-147 |
+| Snapdragon 8 Gen 1 | ONNX | w8a8 | 3,577 | 4-144 |
+| Snapdragon X Elite | ONNX | w8a8 | 3,214 | 9-9 |
+| Dragonwing QCS6490 | ONNX | w8a8 | 10,223 | 6-14 |
+| Dragonwing Q-6690 | ONNX | w8a8 | 13,932 | 4-234 |
+| Snapdragon 8 Elite Gen 5 For Galaxy | QNN_DLC | float | 2,638 | 0-203 |
+| Snapdragon 8 Gen 1 | QNN_DLC | float | 8,665 | 0-210 |
 
-Estos datos corresponden únicamente al decoder; el encoder no aparece desglosado en la información proporcionada. No se dispone de métricas de calidad de segmentación (como mIoU en SA-V) para esta versión optimizada.
+No se han publicado resultados de benchmarks de calidad de segmentación (mIoU, J&F, etc.) en la información disponible. Los datos anteriores corresponden únicamente a latencia y memoria.
 
 ## Requisitos de hardware
 
-- Inferencia en NPU de Qualcomm: el modelo está diseñado para ejecutarse en la NPU de chipsets Snapdragon (8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite) y Dragonwing (QCS6490, QCS8450, Q-8750, etc.).
-- Memoria: el decoder en float ocupa 16 MB de pico en Snapdragon X2 Elite; en w8a8 baja a 4 MB. El encoder en float pesa 128 MB, por lo que la memoria total estimada para el modelo completo ronda los 150 MB en float y menos de 50 MB en w8a8.
-- GPU de escritorio: al ser un modelo pequeño (39,7 M parámetros), cabe en cualquier GPU con al menos 2 GB de VRAM, incluyendo tarjetas consumer como GTX 1060 o RTX 2060. No se requieren GPUs de datacenter.
-- Opciones de despliegue: los formatos pre-exportados (ONNX, QNN_DLC, TFLITE) se integran con Qualcomm AI Hub Workbench, ONNX Runtime y TFLite. Para uso general fuera de Qualcomm, se puede usar el repo original de Meta con PyTorch.
-- Latencia: el decoder en w8a8 alcanza 1,3 ms en Snapdragon X2 Elite y 1,4 ms en Snapdragon 8 Elite, lo que permite procesamiento en tiempo real a 30 FPS o más.
+- VRAM/memoria: el encoder ocupa 128 MB en float y el decoder 23,7 MB; con cuantización w8a8 la huella se reduce aproximadamente a la mitad. La memoria pico reportada oscila entre pocos MB y ~236 MB según chipset y runtime.
+- GPU recomendadas: el modelo está optimizado para NPU de Qualcomm (Snapdragon 8 Elite, 8 Gen 3, 8 Gen 1, X Elite, X2 Elite; Dragonwing QCS6490, IQ-8275, IQ-9075, Q-6690, Q-7790, Q-8750, entre otros). No se proporcionan requisitos para GPU NVIDIA/AMD.
+- Consumer GPU: no se documenta despliegue en GPU de consumo; el objetivo es hardware Qualcomm.
+- Opciones de despliegue: Qualcomm AI Hub Workbench, ONNX Runtime (1.30.0), QAIRT 2.51, QNN_DLC y TFLite. La librería Qualcomm AI Hub Models permite reexportar con configuraciones propias.
+- Latencia y throughput: decoder entre 1,2 y 14 ms según chipset; el encoder no tiene tiempos reportados en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| SAM 2 (hiera_t) | 39,7 M | Imagen/vídeo | Apache 2.0 | PyTorch, ONNX | Versión original de Meta, sin optimización para NPU |
-| SAM 2 (hiera_l) | 224 M | Imagen/vídeo | Apache 2.0 | PyTorch | Variante grande, mayor precisión pero más lenta |
-| MobileSAM | 5,4 M | Imagen | Apache 2.0 | PyTorch, ONNX | Optimizado para móviles, solo imágenes, sin seguimiento temporal |
-| FastSAM | 68 M | Imagen | Apache 2.0 | PyTorch | Basado en YOLOv8, segmentación sin prompts, más rápido pero menos preciso |
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SAM 2 (esta exportación, tiny) | 39,72 M | 720x1280 | Apache 2.0 | Hugging Face (Qualcomm) |
+| SAM 2 original (Meta, variantes base/large) | no disponible en la información | imagen/vídeo | Apache 2.0 | GitHub facebookresearch/sam2 |
+| SAM original (Meta) | no disponible en la información | imagen | Apache 2.0 | Repositorio Meta |
 
-La versión de Qualcomm se diferencia de la original de Meta por ofrecer pesos pre-exportados y cuantizados para NPU, con tiempos de inferencia medidos en hardware real. MobileSAM es más ligero pero no soporta vídeo. FastSAM no es promptable y requiere un paso de detección previo.
+No se dispone en la información proporcionada de datos de rendimiento comparativo (calidad de segmentación) frente a otros modelos de segmentación como Mask2Former o YOLO-seg. La comparativa se limita a la disponibilidad y licencia.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos específicos en la información disponible, pero al ser un modelo entrenado con datos de internet (SA-1B y SA-V), puede presentar un rendimiento inferior en objetos poco representados o en contextos culturalmente específicos.
-- Riesgo de alucinación en la segmentación: en escenas ambiguas o con oclusiones, el modelo puede generar máscaras incorrectas o inestables en vídeo.
-- La cuantización w8a8 puede degradar ligeramente la precisión de los bordes de las máscaras en comparación con float32, aunque no se han publicado métricas cuantitativas.
-- El modelo está optimizado para la NPU de Qualcomm; su uso en otras plataformas requiere conversión adicional y puede no alcanzar el mismo rendimiento.
-- No soporta entrada de texto ni interacción multimodal; solo acepta prompts visuales (puntos, cajas, máscaras).
-- La resolución de entrada está fijada a 720p (720x1280) en los assets pre-exportados; otras resoluciones requieren re-exportación con el SDK de Qualcomm.
+- Esta exportación está optimizada exclusivamente para hardware Qualcomm; no es un paquete genérico para GPU o CPU de propósito general.
+- La variante exportada es la "tiny" (`sam2.1_hiera_t`), con menor calidad de segmentación que las variantes base o large de SAM 2.
+- No se proporcionan métricas de calidad (mIoU, J&F) en la información disponible; no se puede evaluar la precisión real sin pruebas propias.
+- La resolución de entrada está fijada a 720p (720x1280); otras resoluciones requieren reexportación.
+- Aunque SAM 2 soporta vídeo, esta exportación se presenta bajo la etiqueta de segmentación de imagen; el soporte de vídeo no está documentado en los artefactos.
+- Riesgo de segmentación imprecisa en objetos pequeños, oclusiones o dominios muy distintos al dataset de entrenamiento (no detallado).
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del checkpoint original de Meta y de los artefactos de Qualcomm.
+- El modelo no procesa texto ni lenguaje natural; no debe confundirse con un modelo multimodal generativo.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/qualcomm/Segment-Anything-Model-2)
-- [Página del modelo en Qualcomm AI Hub](https://aihub.qualcomm.com/models/sam2)
-- [Repositorio de Qualcomm AI Hub Models (código de exportación)](https://github.com/qualcomm/ai-hub-models/blob/v0.61.0/src/qai_hub_models/models/sam2)
-- [Repositorio original de SAM 2 (Meta)](https://github.com/facebookresearch/sam2)
-- [Paper de SAM 2 (arXiv:2408.00714)](https://arxiv.org/abs/2408.00714)
+- Hugging Face: https://huggingface.co/qualcomm/Segment-Anything-Model-2
+- Qualcomm AI Hub (modelo SAM 2): https://aihub.qualcomm.com/models/sam2
+- Repositorio Qualcomm AI Hub Models (SAM 2): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/sam2
+- Implementación original de SAM 2 (Meta): https://github.com/facebookresearch/sam2
+- Paper SAM 2 (arXiv:2408.00714): https://arxiv.org/abs/2408.00714
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Web de Qualcomm: https://www.qualcomm.com/

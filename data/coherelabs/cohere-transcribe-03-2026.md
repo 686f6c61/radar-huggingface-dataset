@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Cohere Transcribe 03-2026 es un modelo de reconocimiento automático del habla (ASR) desarrollado por CohereLabs, publicado en Hugging Face bajo licencia Apache 2.0. Con aproximadamente 2.066 millones de parámetros (2,07 B) y un repositorio de 4,1 GB, se distribuye en formato safetensors con código propio (`custom_code`) y se integra en la librería `transformers` mediante la arquitectura `cohere_asr`. Está diseñado específicamente para transcripción de audio multilingüe y cubre 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
+Cohere Transcribe 03-2026 es un modelo especializado en reconocimiento automático del habla (ASR) desarrollado por CohereLabs. Con aproximadamente 2.070 millones de parámetros (2,07 B), se posiciona como un sistema de transcripción de tamaño medio, pensado para ser desplegado en infraestructura propia sin necesidad de GPUs de gama alta, a diferencia de los grandes modelos ASR propietarios. El modelo se distribuye en formato safetensors bajo licencia Apache 2.0, aunque el acceso en Hugging Face está restringido y requiere aceptar las condiciones de uso.
 
-El modelo resuelve el problema de la transcripción automática de voz en entornos multilingües con una única arquitectura, evitando la necesidad de mantener pipelines separados por idioma. Su tamaño de 2 B parámetros lo sitúa en un rango manejable para despliegue en servidores con aceleradores de gama alta, y su licencia permisiva (Apache 2.0) facilita la integración en productos comerciales sin las restricciones habituales de otros modelos ASR propietarios.
+La relevancia de este lanzamiento radica en dos factores: por un lado, cubre 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino), lo que lo convierte en una opción multilingüe amplia para un modelo de su tamaño; por otro, su licencia permisiva y su integración nativa con `transformers` facilitan su adopción en pipelines de producción sin las restricciones habituales de los modelos ASR comerciales.
 
-Su relevancia actual radica en la combinación de cobertura lingüística amplia (incluyendo idiomas habitualmente infrarrepresentados en ASR como griego, vietnamita o polaco), licencia abierta y compatibilidad con el ecosistema `transformers` y con endpoints desplegables en Azure. El acceso está restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones del repositorio antes de la descarga.
+El modelo se publicó en marzo de 2026 y ha acumulado más de 73.000 descargas y 1.266 «likes» en pocos meses, lo que indica una adopción temprana significativa. Está etiquetado como compatible con endpoints y con despliegue en Azure, lo que sugiere que Cohere lo ha preparado para su uso en entornos gestionados además del despliegue local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `cohere_asr` (implementación propia sobre `transformers`, con `custom_code`) |
-| Parametros totales | 2.065.804.048 (~2,07 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (etiqueta `cohere_asr`; requiere código personalizado `custom_code` en `transformers`) |
+| Parametros totales | 2.065.804.048 (≈2,07 B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones de la comunidad no confirmadas) |
 | Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 4,1 GB |
-| Pipeline | automatic-speech-recognition |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Compatibilidad de despliegue | endpoints compatibles, despliegue en Azure |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de la etiqueta `cohere_asr` y del uso de `custom_code` en `transformers`. No se especifica si se trata de un transformer encoder-decoder clásico, de un modelo híbrido con componentes convolucionales, ni si emplea técnicas de atención lineal o decodificación especulativa. Tampoco se han publicado datos sobre el número de tokens de audio utilizados en el entrenamiento, la composición del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura interna en la información proporcionada. La etiqueta `cohere_asr` y la dependencia de `custom_code` indican que el modelo utiliza una arquitectura propia de Cohere para ASR, no un transformer estándar de Hugging Face, y que requiere cargar código personalizado desde el repositorio para funcionar con la librería `transformers`. El tamaño del repositorio (4,1 GB) es coherente con un modelo de 2,07 B de parámetros en precisión de 16 bits.
 
-Lo que sí se puede afirmar es que el modelo se distribuye con pesos en safetensors de aproximadamente 4,1 GB, coherente con un modelo de 2,07 B parámetros en precisión de 16 bits (2,07 B × 2 bytes ≈ 4,14 GB). La arquitectura está registrada en el ecosistema `transformers` mediante código propio, lo que implica que los usuarios deben confiar en la implementación publicada por CohereLabs para cargar y ejecutar el modelo.
+Tampoco se han publicado en la información disponible datos sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). La ficha de Hugging Face está etiquetada con `eval-results`, lo que sugiere que existen resultados de evaluación publicados en la model card, pero no se han incluido en la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) y transcripción de audio a texto.
-- Cobertura multilingüe de 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
+- Transcripción de audio a texto (ASR) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
+- Reconocimiento de habla multilingüe, incluyendo idiomas con alfabetos no latinos (árabe, griego, japonés, coreano, chino).
 - Integración con el pipeline `automatic-speech-recognition` de `transformers`.
-- Compatibilidad con endpoints desplegables y despliegue en Azure.
-- Evaluación publicada en el leaderboard de ASR de Hugging Face (`hf-asr-leaderboard`), lo que indica que el modelo ha sido sometido a evaluaciones comparativas dentro del ecosistema.
-- No se dispone de información sobre soporte de tool calling, capacidades de agente, modo de razonamiento explícito, visión, audio de salida u otras capacidades especiales más allá de la transcripción.
+- Compatibilidad con endpoints de Hugging Face y despliegue en Azure (etiquetas `endpoints_compatible` y `deploy:azure`).
+- Evaluación en el leaderboard de ASR de Hugging Face (`hf-asr-leaderboard`), lo que permite comparación estandarizada con otros modelos.
+- No se dispone de información sobre soporte de tool calling, agentes, visión, audio más allá de ASR, ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de reuniones y videoconferencias multilingües: el modelo puede convertir audio de sesiones de trabajo en texto para actas y resúmenes, cubriendo equipos distribuidos que hablan español, inglés, francés o alemán sin necesidad de cambiar de pipeline por idioma.
-- Subtitulado automático de contenido audiovisual: generación de pistas de subtítulos para vídeos en los 14 idiomas soportados, con la ventaja de una licencia Apache 2.0 que permite su uso en plataformas comerciales de streaming o educación.
-- Atención al cliente basada en voz: transcripción de llamadas entrantes en centros de contacto para su análisis posterior, indexación y cumplimiento normativo, integrándose en flujos desplegados en Azure mediante endpoints compatibles.
-- Documentación clínica dictada: conversión de notas de voz de profesionales sanitarios en texto estructurado, aprovechando el soporte de idiomas europeos como español, italiano, neerlandés o polaco.
-- Accesibilidad y transcripción en directo: generación de texto en tiempo real para personas con discapacidad auditiva en eventos, clases o retransmisiones, con la posibilidad de desplegar el modelo en infraestructura propia al ser de pesos abiertos.
-- Análisis de encuestas y entrevistas de investigación: transcripción por lotes de grabaciones cualitativas en múltiples idiomas para su posterior codificación y análisis temático, con coste controlado al no depender de APIs propietarias.
-- Indexación y búsqueda de archivos de audio: conversión de archivos históricos de audio a texto para construir índices de búsqueda semántica sobre archivos de radio, podcast o archivos institucionales.
+- Subtitulado automático multilingüe: el modelo puede transcribir audio en cualquiera de los 14 idiomas soportados, lo que permite generar subtítulos para plataformas de vídeo con audiencias internacionales sin desplegar un modelo distinto por idioma.
+- Actas de reuniones y notas de voz: con 2,07 B de parámetros, puede ejecutarse en infraestructura moderada para transcribir reuniones internas, entrevistas o notas de voz de forma local, evitando enviar audio sensible a servicios en la nube.
+- Atención al cliente basada en voz: integrado en un pipeline de ASR más LLM, permite transcribir llamadas o mensajes de voz de clientes en español, inglés, francés, alemán, etc., y alimentar un sistema de análisis o respuesta automática.
+- Archivado y búsqueda de contenido audiovisual: transcripción masiva de archivos de audio y vídeo para indexar y hacer buscable el contenido en archivos de medios, bibliotecas o repositorios corporativos.
+- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en aplicaciones, webs o eventos, con cobertura de 14 idiomas y licencia Apache 2.0 que permite integrarlo en productos comerciales.
+- Investigación lingüística y corpus: creación de corpus transcritos en varios idiomas para estudios de lingüística computacional o entrenamiento de otros modelos, aprovechando la licencia permisiva y el despliegue local.
+- Despliegue en Azure o endpoints gestionados: gracias a las etiquetas `deploy:azure` y `endpoints_compatible`, puede integrarse en arquitecturas cloud gestionadas sin gestionar la infraestructura de GPU directamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results` y figura en el `hf-asr-leaderboard`, pero los valores concretos de WER (word error rate) u otras métricas no se detallan en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card está etiquetada con `eval-results` y el modelo figura en el `hf-asr-leaderboard`, por lo que es probable que existan métricas (WER, etc.) en la página de Hugging Face, pero no se han incluido en los datos proporcionados. No se inventan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en safetensors ocupan aproximadamente 4,1 GB, por lo que se necesita al menos esa cantidad de memoria más el overhead de activaciones y del procesador de audio. En la práctica, se recomienda un mínimo de 8 GB de VRAM para inferencia en FP16.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 para despliegues de producción; RTX 3090 o RTX 4080 para desarrollo y pruebas.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM en FP16 (RTX 3070/4060 Ti en adelante), siempre que se gestione el tamaño de lote de audio.
-- Opciones de despliegue: `transformers` con `custom_code` (requiere `trust_remote_code=True`), endpoints compatibles y despliegue en Azure según las etiquetas del repositorio. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 2,07 B de parámetros, en FP16 se requieren aproximadamente 4,1 GB solo para los pesos, más memoria para activaciones y buffers de audio; en FP32, unos 8,3 GB. En cuantización de 8 bits, alrededor de 2,1 GB; en 4 bits, aproximadamente 1,1 GB (estimaciones teóricas, no confirmadas por el autor).
+- GPU recomendadas: una GPU consumer de gama media-alta (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) debería ser suficiente para inferencia en FP16. Para despliegues de alto throughput, A100 o H100 permiten mayor paralelismo y lotes más grandes.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 8 GB o más de VRAM en FP16, y en GPUs de 4-6 GB con cuantización.
+- Opciones de despliegue: `transformers` (con `custom_code`), endpoints de Hugging Face, Azure (etiqueta `deploy:azure`). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa rigurosa. Como referencia cualitativa, se puede señalar que el modelo compite en la categoría de ASR multilingüe de pesos abiertos, donde alternativas habituales son Whisper (OpenAI) y sus variantes, pero no se han proporcionado cifras de WER, parámetros ni contexto para contrastar.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa con cifras. Como referencia cualitativa, se puede comparar con:
 
-| Modelo | Parametros | Idiomas | Licencia | Formato |
-|---|---|---|---|---|
-| Cohere Transcribe 03-2026 | ~2,07 B | 14 | Apache 2.0 | safetensors |
-| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cohere Transcribe 03-2026 | ≈2,07 B | no disponible | 14 | Apache 2.0 | Hugging Face (gated) |
+| Whisper large-v3 (OpenAI) | ≈1,55 B | 30 s de audio por ventana | ~99 | MIT | Abierto |
+| Whisper medium | ≈769 M | 30 s de audio por ventana | ~99 | MIT | Abierto |
+| Alternativas ASR open source de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparación con Whisper es solo orientativa: Whisper cubre más idiomas y tiene licencia MIT, mientras que Cohere Transcribe se centra en 14 idiomas con una arquitectura propia. No se dispone de datos de WER comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede añadir fricción en pipelines automatizados.
-- Dependencia de `custom_code`: la carga del modelo requiere `trust_remote_code=True`, lo que implica ejecutar código publicado por CohereLabs; conviene auditar la implementación antes de usarla en producción.
-- Idiomas limitados a 14: no cubre lenguas como hindi, ruso, turco o lenguas cooficiales de España distintas del español, lo que restringe su uso en determinados mercados.
-- Riesgo de alucinación en ASR: como todo modelo generativo de transcripción, puede producir texto plausible pero incorrecto en segmentos de audio con ruido, acentos marcados o solapamiento de hablantes; se recomienda validación humana en contextos críticos.
-- Sesgos: no se han publicado análisis de sesgo por acento, género o dialecto; es esperable un rendimiento desigual entre variantes dialectales de un mismo idioma.
-- Sin datos de benchmarks públicos en la información disponible: la ausencia de cifras de WER verificables dificulta la comparación objetiva con alternativas.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero conviene revisar las condiciones del acceso gated y las obligaciones de atribución.
-- No se especifican requisitos de contexto de audio ni duración máxima de segmento, lo que obliga a validar empíricamente el comportamiento con audios largos.
+- Acceso restringido: el modelo es «gated» en Hugging Face; es necesario aceptar las condiciones de uso antes de descargarlo, lo que puede añadir fricción en pipelines automatizados.
+- Requiere código personalizado (`custom_code`): no funciona con una carga estándar de `transformers` sin confiar en el código del repositorio, lo que implica revisar y auditar dicho código antes de usarlo en producción.
+- Cobertura limitada a 14 idiomas: no cubre muchos idiomas presentes en Whisper u otros modelos ASR; para idiomas fuera de la lista, no es adecuado.
+- Sin datos públicos de benchmarks en la información disponible: no se puede verificar el rendimiento real (WER) frente a alternativas sin consultar la model card o el leaderboard.
+- Riesgo de alucinación en ASR: como todo modelo de transcripción, puede generar texto plausible pero incorrecto en audio con ruido, acentos no vistos o solapamiento de hablantes; se recomienda validación en dominios específicos.
+- Sesgos: no se dispone de información sobre sesgos demográficos, acentos o dialectos; es probable que el rendimiento varíe entre variantes regionales de cada idioma (por ejemplo, español de España frente a latinoamericano).
+- Licencia Apache 2.0: permite uso comercial, modificación y redistribución, pero conviene revisar las condiciones adicionales del acceso restringido en Hugging Face.
+- Sin información sobre longitud máxima de audio: no se conoce la ventana de contexto de audio soportada, lo que dificulta planificar la transcripción de archivos largos (posible necesidad de segmentación).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
 - DOI: https://doi.org/10.57967/hf/8653
-- Leaderboard ASR de Hugging Face: https://huggingface.co/spaces/hf-audio/open_asr_leaderboard
-- Documentación de `transformers` para modelos de audio: https://huggingface.co/docs/transformers/main/en/tasks/asr
-- Configuración de Teams Phone en canal de voz (Microsoft Learn): https://learn.microsoft.com/en-us/dynamics365/contact-center/administer/configure-teams-phone-in-voice-channel
+- Leaderboard ASR de Hugging Face: https://huggingface.co/spaces/hf-audio/open_asr_leaderboard (referencia de la etiqueta `hf-asr-leaderboard`)
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios o demos adicionales.

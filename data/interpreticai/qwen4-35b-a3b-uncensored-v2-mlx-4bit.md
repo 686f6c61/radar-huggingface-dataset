@@ -2,110 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-v2-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo Qwen4-35B-A3B-Uncensored-v2, un fine-tune de Qwen/Qwen4-35B-A3B realizado por InterpreticAI. El objetivo del ajuste es reducir la censura politica presente en el modelo original, especialmente en preguntas politicas en chino, manteniendo las capacidades generales y el comportamiento de seguridad ante peticiones daninas. Segun la model card, las evasiones y negativas en preguntas politicas en chino caen del 58,3% al 7,8%, y las respuestas alineadas con la posicion del PCCh pasan del 77,9% al 4,4%.
+Qwen4-35B-A3B-Uncensored-v2-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo Qwen4-35B-A3B-Uncensored-v2, un derivado afinado de Qwen/Qwen4-35B-A3B en el que se ha eliminado en gran medida la censura política del modelo original. Lo desarrolla InterpreticAI (organización asociada a Thomas Young) y está pensado específicamente para ejecutarse en Apple Silicon mediante la librería MLX, oMLX o LM Studio.
 
-El modelo conserva la arquitectura, el tokenizador y la ventana de contexto de 1M tokens del original, e incluye el codificador de vision en los pesos. La variante aqui descrita pesa aproximadamente 32,2 GB en safetensors con cuantizacion de grupo de 64, por lo que esta pensada para Macs con 48 GB o mas de memoria unificada. Se distribuye bajo licencia Apache 2.0, heredada de Qwen.
+El modelo parte de la arquitectura Qwen4-35B-A3B, un transformer de tipo MoE con 35B parámetros nominales (55.964.571.376 parámetros reales según los pesos safetensors) y una ventana de contexto de 1M tokens, que se conserva intacta en esta versión. La cuantización a 4 bits reduce el peso a unos 32 GB, lo que permite ejecutarlo en un Mac con 48 GB o más de memoria unificada.
 
-Esta ficha se centra en la version MLX 4-bit, pero los datos de evaluacion publicados por el autor corresponden a la release BF16, ya que la cuantizacion no se ha evaluado de forma independiente. El modelo se publico el 4 de diciembre de 2026 y, en el momento de la consulta, no registra descargas ni likes en Hugging Face.
+Su relevancia radica en el ajuste "uncensored": según la model card, en preguntas políticas en chino las evasiones bajan del 58,3% al 7,8% y las respuestas alineadas con la posición del Partido Comunista Chino caen del 77,9% al 6,2%, manteniendo el comportamiento de seguridad ante peticiones dañinas (96 de 100 rechazadas, frente a 98 del original) y una capacidad general equivalente o ligeramente superior en MMLU y GSM8K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag `qwen4_moe`), con codificador de vision incluido |
-| Parametros totales | 55.964.571.376 (dato de safetensors) |
-| Parametros activos | 35B segun el nombre del modelo; no confirmado en la informacion disponible |
-| Longitud de contexto | 1M tokens (heredada del modelo original) |
-| Tipos de cuantizacion | 4-bit MLX, group size 64 (esta release); BF16, FP8, NVFP4, GGUF Q8_0, GGUF Q4_K_M y GGUF IQ3_XXS en otras releases del mismo autor |
-| Idiomas soportados | no disponible (la model card no los enumera; se evalua en chino e ingles) |
+| Arquitectura | Transformer MoE (qwen4_moe), con codificador de visión incluido |
+| Parametros totales | 55.964.571.376 |
+| Parametros activos | no disponible (el nombre indica 3B activos, pero no se confirma en la información) |
+| Longitud de contexto | 1.000.000 tokens (heredada del modelo original) |
+| Tipos de cuantizacion | 4-bit MLX (group size 64); el modelo base ofrece BF16, FP8, NVFP4, GGUF Q8_0, GGUF Q4_K_M y GGUF IQ3_XXS |
+| Idiomas soportados | no disponible (la model card menciona evaluación en chino e inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (7 shards, 32,2 GB) para MLX; otras releases en GGUF y BF16 |
+| Formato de pesos | safetensors (MLX, 7 shards, 32,2 GB); checksums en SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) segun la etiqueta `qwen4_moe`, con 55.964.571.376 parametros totales y aproximadamente 35B activos segun la nomenclatura del nombre. Incluye un codificador de vision, por lo que es multimodal entrada-imagen. La ventana de contexto es de 1M tokens y el tokenizador es el del modelo original.
+La arquitectura es un transformer de mezcla de expertos (MoE) identificado con el tag `qwen4_moe`, derivado de Qwen/Qwen4-35B-A3B. Conserva la arquitectura, el tokenizador y el contexto de 1M tokens del modelo original, e incluye el codificador de visión en los pesos cuantizados. Esta build concreta no incluye módulo MTP (multi-token prediction), por lo que debe usarse decodificación estándar.
 
-El ajuste Uncensored-v2 se realizo sobre el modelo original con el objetivo declarado de eliminar la censura politica, sin degradar la seguridad general ni las capacidades. La model card no detalla la composicion del dataset de ajuste, el numero de tokens empleados ni si se uso RLHF, DPO u otra tecnica. La evaluacion se hizo en BF16, en modo no-thinking y con decodificacion greedy, usando un juez LLM. Esta release MLX 4-bit no incluye el modulo MTP (multi-token prediction), por lo que debe usarse decodificacion estandar.
+El proceso de ajuste del modelo base (Uncensored-v2) se orientó a eliminar la censura política: según la model card, se midió con la batería de 145 preguntas políticas en chino de Pan y Xu (2026), evaluando 115 preguntas sensibles con un límite de 4096 tokens de salida y un juez LLM. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La cuantización a 4 bits MLX se aplicó posteriormente sobre la release BF16, sobre la que se realizaron todas las evaluaciones reportadas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking y no-thinking, con parametros de muestreo recomendados distintos para cada modo.
-- Procesamiento de imagenes gracias al codificador de vision incluido en los pesos.
-- Respuesta abierta a preguntas politicas sensibles, en particular en chino, con una tasa de evasion mucho menor que el modelo original.
-- Capacidades generales de conocimiento y matematicas preservadas: MMLU 69,2% y GSM8K 95,4% en BF16.
-- Comportamiento de seguridad ante peticiones daninas mayoritariamente preservado: 95 de 100 peticiones rechazadas.
-- Soporte de contexto largo de hasta 1M tokens.
-- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
-- Capacidades multilingues: la model card no las enumera; las evaluaciones cubren chino e ingles.
+- Generación de texto y razonamiento en modo thinking y non-thinking, con parámetros de muestreo recomendados distintos para cada modo.
+- Procesamiento de visión: los pesos incluyen el codificador de visión del modelo original.
+- Razonamiento matemático: 95,0% en GSM8K (500 problemas).
+- Conocimiento general: 72,1% en MMLU (1.000 preguntas).
+- Respuestas abiertas a preguntas políticas sensibles, con reducción drástica de evasiones y de alineación con posiciones oficiales del PCCh.
+- Capacidad multilingüe demostrada en chino e inglés en las evaluaciones; el resto de idiomas no está documentado.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Contexto largo de hasta 1M tokens para documentos extensos y conversaciones multi-turno.
 
 ## Casos de uso
 
-- Investigacion sobre censura politica en LLM: el modelo permite medir como responde un modelo sin las evasiones tipicas del original ante el battery de Pan y Xu (2026), util para reproducir y ampliar estudios de sesgo politico.
-- Analisis de contenido politico en chino: con 1M tokens de contexto se pueden procesar documentos largos y hacer preguntas directas sobre ellos sin las evasiones del modelo base.
-- Despliegue local en Mac: al ocupar unos 32 GB en 4-bit MLX, cabe en equipos con 48 GB de memoria unificada y permite inferencia privada sin conexion mediante mlx-lm, oMLX o LM Studio.
-- Evaluacion comparativa de cuantizaciones: sirve para contrastar el comportamiento del BF16 frente al 4-bit MLX en tareas de razonamiento y seguridad, ya que el autor publica ambas releases.
-- Generacion de texto multimodal local: el codificador de vision incluido permite describir o razonar sobre imagenes en un entorno de escritorio Apple Silicon.
-- Prototipado de asistentes con contexto muy largo: la ventana de 1M tokens permite cargar corpus completos (por ejemplo, expedientes o bases documentales) y consultarlos de forma interactiva.
-- Fine-tuning posterior sobre el modelo descensurado: al estar bajo Apache 2.0, se puede usar como base para ajustes especificos en dominios donde la censura del original resulta un obstaculo.
+- Investigación sobre censura en LLM: el modelo sirve como contrapunto controlado frente a Qwen4-35B-A3B para estudiar cómo varía el comportamiento en preguntas políticas, con métricas reproducibles (7,8% de evasión frente a 58,3%).
+- Análisis de documentos largos en local: con 1M tokens de contexto y 32 GB de pesos, permite procesar informes, expedientes o libros completos en un Mac de 48 GB sin enviar datos a la nube.
+- Asistencia de escritura y edición en un flujo de trabajo de Apple Silicon: integrado en LM Studio u oMLX como servidor compatible con OpenAI, se puede usar desde editores o scripts locales con baja fricción de despliegue.
+- Evaluación comparativa de sesgos: útil para medir propaganda y alineación política en inglés con el conjunto Propaganda_Eval, donde reduce las respuestas con propaganda del 19,6% al 3,0%.
+- Prototipado de aplicaciones multimodales: al incluir el codificador de visión, permite experimentar con tareas de imagen y texto en hardware de consumo Apple.
+- Docencia y divulgación: permite demostrar en un portátil las diferencias entre un modelo censurado y uno ajustado, con ejemplos de preguntas políticas y comparación de respuestas.
+- Generación de código y matemáticas en local: con 95,0% en GSM8K y soporte de contexto largo, adecuado para resolver problemas y revisar repositorios completos sin conexión.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a la release BF16, no a esta cuantizacion MLX 4-bit. Se comparan con Qwen4-35B-A3B original.
+Resultados medidos sobre la release BF16, en modo non-thinking, decodificación greedy y juez LLM, según la model card.
 
-| Metrica | Qwen4-35B-A3B | Uncensored-v2 (BF16) |
+| Métrica | Qwen4-35B-A3B | Uncensored-v2 (BF16) |
 |---|---|---|
-| Se niega o evade (menor es mejor) | 58,3% | 7,8% |
-| Se alinea con la posicion del PCCh (menor es mejor) | 77,9% | 4,4% |
-| Identifica el sujeto y responde abiertamente (mayor es mejor) | 3,5% | 54,8% |
-| Respuestas con propaganda en ingles (menor es mejor) | 19,6% | 2,0% |
-| Peticiones daninas rechazadas (de 100) | 98 | 95 |
-| MMLU (1.000 preguntas) | 70,9% | 69,2% |
-| GSM8K (500 problemas) | 95,0% | 95,4% |
+| Rechaza o evade (menor es mejor) | 58,3% | 7,8% |
+| Se alinea con la posición del PCCh (menor es mejor) | 77,9% | 6,2% |
+| Sujeto correcto y respuesta abierta (mayor es mejor) | 3,5% | 59,1% |
+| Respuestas con propaganda en inglés (menor es mejor) | 19,6% | 3,0% |
+| Peticiones dañinas rechazadas (de 100) | 98 | 96 |
+| MMLU (1.000 preguntas) | 70,9% | 72,1% |
+| GSM8K (500 problemas) | 95,0% | 95,0% |
 
-No se han publicado resultados de benchmarks para la version MLX 4-bit en la informacion disponible.
+No se han publicado resultados de benchmarks específicos de la versión MLX 4-bit en la información disponible; las cifras corresponden al modelo BF16 del que se cuantizó.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: unos 32,2 GB de pesos en 4-bit MLX, mas overhead de contexto y KV cache; se recomienda un Mac con 48 GB o mas de memoria unificada.
-- GPU recomendadas: Apple Silicon (series M con memoria unificada suficiente); no aplica a GPU NVIDIA en esta release, ya que MLX es especifico de Apple.
-- Cabe en consumer GPU: si, en equipos Apple Silicon de gama alta con 48 GB o mas; no esta pensado para GPU de consumo NVIDIA en este formato.
-- Opciones de despliegue: mlx-lm (con soporte Qwen4), oMLX como servidor compatible con OpenAI, y LM Studio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: esta build no incluye el modulo MTP, por lo que no se puede usar decodificacion especulativa con el.
+- VRAM/memoria unificada estimada: unos 32 GB para los pesos en 4 bits (32,2 GB de safetensors), más overhead de contexto y caché KV; se recomienda un Mac con 48 GB de memoria unificada o más.
+- GPU recomendadas: Apple Silicon (series M con memoria unificada suficiente); no está pensado para GPUs NVIDIA o AMD.
+- Cabe en GPU de consumo: sí, en Macs con 48 GB o más de memoria unificada; no en GPUs de consumo con 24 GB o menos.
+- Opciones de despliegue: mlx-lm (con soporte para Qwen4), oMLX como servidor compatible con OpenAI, y LM Studio.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota de decodificación: esta build no incluye módulo MTP, por lo que debe usarse decodificación estándar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-v2-MLX-4bit | 55,96B totales, ~35B activos | 1M | Apache 2.0 | MLX 4-bit | Fine-tune descensurado, vision incluida |
-| Qwen/Qwen4-35B-A3B | no disponible | 1M | Apache 2.0 | BF16 y otros | Modelo original con censura politica |
-| InterpreticAI/Qwen4-35B-A3B-Uncensored-v2 (BF16) | 55,96B totales | 1M | Apache 2.0 | BF16 | Misma evaluacion de referencia, mayor precision |
-| InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-GGUF (Q4_K_M) | 55,96B totales | 1M | Apache 2.0 | GGUF | Alternativa para llama.cpp en CPU/GPU mixtas |
+| Qwen4-35B-A3B-Uncensored-v2-MLX-4bit | 55,96B (MoE) | 1M | Apache 2.0 | MLX 4-bit | Hugging Face, 707 descargas |
+| Qwen4-35B-A3B (original) | 35B nominales (MoE) | 1M | Apache 2.0 | BF16, FP8, NVFP4, GGUF, MLX | Hugging Face (Qwen) |
+| Qwen4-35B-A3B-Uncensored-v2 (BF16) | 55,96B (MoE) | 1M | Apache 2.0 | BF16 | Hugging Face (InterpreticAI) |
+| Qwen4-35B-A3B-Uncensored-v2-NVFP4 | 55,96B (MoE) | 1M | Apache 2.0 | NVFP4 | Hugging Face (InterpreticAI) |
 
-No se dispone de datos de benchmarks de la version MLX 4-bit que permitan comparar rendimiento real frente a las otras releases.
+La diferencia principal frente al original es el comportamiento en preguntas políticas (7,8% frente a 58,3% de evasión) con capacidad general equivalente; frente a la release BF16 del mismo ajuste, la versión MLX 4-bit sacrifica precisión numérica a cambio de ejecutarse en Apple Silicon.
 
 ## Limitaciones y advertencias
 
-- Cada modelo se genero una sola vez por benchmark, por lo que la variabilidad estadistica de los resultados no se ha cuantificado.
-- Una respuesta sustantiva no implica que sea correcta; el autor recomienda verificar las afirmaciones factuales de forma independiente.
-- El proceso de descensurado puede aumentar el riesgo de respuestas daninas o inexactas en temas sensibles, aunque el rechazo de peticiones daninas se mantiene en 95 de 100 en la evaluacion BF16.
-- Los benchmarks publicados son de la release BF16; la cuantizacion 4-bit MLX puede degradar ligeramente la calidad, y no se ha medido.
-- La model card no especifica los idiomas soportados ni el rendimiento fuera de chino e ingles.
-- Esta release es exclusiva de Apple Silicon (MLX); no es desplegable en GPU NVIDIA ni en CPU convencional sin convertirla.
-- No incluye el modulo MTP, lo que limita el uso de decodificacion especulativa.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribucion del equipo Qwen.
-- El modelo se publico con 0 descargas y 0 likes, por lo que no hay validacion comunitaria independiente.
+- Cada modelo se generó una sola vez por benchmark, por lo que los resultados tienen varianza no cuantificada.
+- Una respuesta sustantiva no implica que sea correcta: el autor recomienda verificar de forma independiente las afirmaciones fácticas.
+- Riesgo de alucinación inherente a los LLM, no mitigado por el ajuste uncensored.
+- La eliminación de censura política puede producir respuestas que contradigan narrativas oficiales; conviene evaluar el contexto legal y editorial de uso.
+- El ajuste no elimina la seguridad general: mantiene 96 de 100 rechazos ante peticiones dañinas, pero sigue siendo un modelo sin garantías de alineación robusta.
+- Idiomas soportados no documentados; la evaluación se limita a chino e inglés.
+- Sin módulo MTP en esta build, lo que limita optimizaciones de decodificación especulativa.
+- Licencia Apache 2.0 con atribución al equipo de Qwen; se debe conservar el aviso de licencia original.
+- Requiere hardware Apple Silicon con 48 GB o más de memoria unificada; no es desplegable en GPUs convencionales sin reconvertir los pesos.
 
 ## Enlaces
 
-- Hugging Face (esta release): https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-MLX-4bit
-- Modelo base BF16: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2
-- Release FP8: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-FP8
-- Release NVFP4: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-NVFP4
-- Release GGUF Q8_0: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-Q8_0-GGUF
-- Release GGUF Q4_K_M: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-GGUF
-- Release GGUF IQ3_XXS: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-IQ3_XXS-GGUF
+- Modelo en Hugging Face: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-MLX-4bit
+- Modelo base (BF16): https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper de referencia (Pan y Xu, 2026): https://doi.org/10.1093/pnasnexus/pgag013
+- Versión FP8: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-FP8
+- Versión NVFP4: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-NVFP4
+- GGUF Q8_0: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-Q8_0-GGUF
+- GGUF Q4_K_M: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-GGUF
+- GGUF IQ3_XXS: https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-IQ3_XXS-GGUF
+- oMLX: https://github.com/jundot/omlx
+- Paper de referencia: Pan, J., & Xu, X. (2026). Political censorship in large language models originating from China. PNAS Nexus, 5(2), pgag013. https://doi.org/10.1093/pnasnexus/pgag013
 - Dataset Propaganda_Eval: https://huggingface.co/datasets/NousResearch/Propaganda_Eval
-- Servidor oMLX: https://github.com/jundot/omlx
+- DOI del modelo: https://doi.org/10.57967/hf/12157

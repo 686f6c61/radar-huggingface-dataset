@@ -2,87 +2,96 @@
 
 ## Resumen
 
-ASTER-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face bajo el identificador `tysirai/ASTER-STR`. Se trata de una conversión de los pesos originales del trabajo ASTER (Shi et al., "ASTER: An Attentional Scene Text Recognizer with Flexible Rectification", IEEE TPAMI 2019) al formato propietario de la librería TysirAI, que expone el modelo como un componente alojado con una interfaz de imagen de entrada y etiquetas de texto de salida.
+ASTER-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR), es decir, un sistema de vision por computador que transcribe el texto presente en imagenes naturales (letreros, senalizacion, productos, documentos fotografiados). Lo desarrolla el usuario tysirai y se distribuye bajo licencia MIT. A diferencia de los modelos de lenguaje generativos, su tarea es puramente image-to-text: recibe una imagen recortada de texto y devuelve la cadena de caracteres correspondiente.
 
-El modelo resuelve el problema de transcribir texto presente en imágenes naturales, un paso habitual en pipelines de OCR que va después de la detección de regiones de texto. La implementación subyacente es la reimplementación no oficial en PyTorch (aster.pytorch), que incluye únicamente el decodificador de atención de izquierda a derecha y no el decodificador bidireccional descrito en el paper original.
+El modelo es muy compacto: 21.086.601 parametros totales y un repositorio de apenas 0,1 GB en formato safetensors. Esta escala lo situa en la categoria de modelos ligeros desplegables en CPU o GPU de consumo, pensados para integrarse en pipelines de OCR con requisitos de latencia bajos. Segun los metadatos, se entreno sobre los datasets sinteticos MJSynth y SynthText, un enfoque habitual en STR para reducir la dependencia de datos anotados reales.
 
-Con 21.086.601 parámetros y un tamaño de repositorio de 0,1 GB, es un modelo compacto orientado a inferencia, no a generación de lenguaje general. Es relevante para quien necesite un componente de reconocimiento de texto ligero con licencia MIT y pesos verificados frente a una implementación de referencia (DeepTextRecognition), aunque su adopción es todavía nula (0 descargas, 0 likes en el momento de la consulta).
+Su relevancia actual reside en que ofrece un punto de partida abierto (MIT) para tareas de lectura de texto en imagenes, con resultados declarados por el autor en los benchmarks clasicos de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text y TextZoom). No obstante, la model card no documenta arquitectura, contexto ni idiomas, por lo que varios apartados de esta ficha quedan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal con rectificación flexible y decodificador de atención (ASTER, reimplementación PyTorch); detalles de capas no disponibles |
+| Arquitectura | no disponible (modelo de reconocimiento de texto en escena, image-to-text) |
 | Parametros totales | 21.086.601 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de reconocimiento de imagen a texto, no de contexto largo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos y código); datos de entrenamiento: desconocido |
-| Formato de pesos | safetensors (formato TysirAI) |
+| Licencia | MIT (codigo y pesos); datos de entrenamiento: desconocido |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ASTER descrita por Shi et al. (IEEE TPAMI, 2019): un módulo de rectificación espacial que corrige la deformación del texto en la imagen, seguido de un extractor de características y un decodificador con atención. La versión publicada aquí es la reimplementación no oficial en PyTorch (`ayumiymk/aster.pytorch`), que incorpora solo el decodificador de atención de izquierda a derecha; el decodificador bidireccional del paper original no está incluido. La tarea declarada es `str/recognition` y la interfaz es de imagen a etiquetas de texto.
+La model card no detalla la arquitectura interna del modelo. Por el nombre (ASTER-STR) y la tarea declarada (str/recognition, image-to-text), se trata de un reconocedor de texto en escena, una familia de modelos que habitualmente combina un extractor de caracteristicas visuales con un decodificador de secuencias. No se especifica si usa un backbone convolucional, un transformer o un esquema hibrido, ni el tamano de las imagenes de entrada.
 
-El entrenamiento se realizó sobre MJSynth y SynthText (datos sintéticos), según la model card. No se especifican el número de tokens ni la composición detallada del dataset, y no hay información sobre RLHF, DPO ni otras fases de ajuste. Los pesos se convirtieron desde la release original (`demo.pth.tar`) al formato de TysirAI y se validaron contra la implementación DeepTextRecognition (DTR) con tolerancias `atol = 0` y `rtol = 0` sobre el conjunto de fidelidad, lo que indica una coincidencia exacta de salidas respecto a la referencia.
+En cuanto a entrenamiento, los metadatos indican que se uso MJSynth y SynthText, dos datasets sinteticos generados por composicion de texto sobre fondos naturales, muy utilizados para preentrenar reconocedores STR. No se documenta el numero de tokens ni de imagenes, la composicion exacta del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO (tecnicas propias de modelos generativos que no aplican directamente aqui). La licencia de los datos de entrenamiento figura como "unknown".
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (image-to-text): transcribe el contenido textual de una imagen de entrada.
-- Rectificación flexible de texto deformado o con perspectiva, heredada de la arquitectura ASTER.
-- Salida de etiquetas de texto por lote (tipo `Text(B) [text]`), adecuada para procesar múltiples recortes en una sola llamada.
-- Integración con la librería TysirAI mediante `tysirai.load("hf://tysirai/ASTER-STR@v1")`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento.
-- Cobertura multilingüe: no disponible; los datos de entrenamiento sintéticos no garantizan un alfabeto o idioma concreto más allá de lo que aprenda de MJSynth y SynthText.
+- Reconocimiento de texto en escena: transcribe el contenido textual de imagenes recortadas de palabras o lineas.
+- Tarea image-to-text: entrada de imagen, salida de cadena de caracteres.
+- Entrenado sobre datos sinteticos (MJSynth, SynthText), lo que favorece la generalizacion a tipografias y fondos variados.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- No se documentan capacidades especiales como vision general, audio o modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo puede transcribir recortes de texto en facturas, formularios o páginas escaneadas una vez detectadas las regiones, aprovechando la rectificación para líneas inclinadas o curvadas.
-- Lectura de matrículas y señalización: reconocimiento de texto en fotografías de vehículos o carteles, donde la deformación por perspectiva es habitual y el módulo de rectificación aporta robustez.
-- Extracción de texto en imágenes de producto: lectura de etiquetas, precios o códigos en fotos de catálogo para poblar bases de datos de comercio electrónico.
-- Preprocesado en pipelines de OCR: como etapa de reconocimiento tras un detector de texto, con salida por lote que permite procesar muchas regiones en una sola pasada.
-- Indexación de capturas y documentos: transcripción automática de imágenes para búsqueda full-text en archivos o repositorios.
-- Prototipado académico: al ser una conversión fiel de un modelo de referencia con licencia MIT, sirve para reproducir resultados de investigación en STR sin reentrenar.
-- Automatización de tareas de accesibilidad: generación de texto alternativo para imágenes que contienen texto relevante.
+- Digitalizacion de letreros y senalizacion: el modelo puede leer texto en fotografias de carteles o paneles y devolver la transcripcion, util para inventarios urbanos o accesibilidad.
+- Extraccion de texto en documentos escaneados: integrado en un pipeline OCR, procesa recortes de lineas para reconstruir el contenido de facturas o formularios.
+- Lectura de matriculas y etiquetas: con 21 M de parametros, cabe en dispositivos con recursos limitados para leer identificadores en imagenes.
+- Preprocesado en sistemas de vision para retail: reconocer nombres de producto o precios en estanterias fotografiadas.
+- Automatizacion de archivo fotografico: indexar imagenes por el texto que contienen (nombres de calles, comercios) para busqueda posterior.
+- Componente en pipelines de moderacion o analisis de imagenes: detectar y transcribir texto superpuesto en capturas o memes.
+- Prototipado rapido en investigacion: al ser MIT y ligero, sirve como baseline reproducible para experimentos de STR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la verificación de fidelidad frente a DeepTextRecognition con `atol = 0` y `rtol = 0`, sin métricas de precisión (accuracy, CER, WER) sobre conjuntos estándar como IIIT5K, SVT o ICDAR.
+Resultados declarados por el autor (no verificados, `verified: false`), fuente: TysirAI str board 2026.3, run c64afcbf28a9c874.
+
+| Dataset | Word accuracy | 1 - NED |
+|---|---|---|
+| IIIT5K | 93,00 | 97,55 |
+| SVT | 87,48 | 94,74 |
+| IC03 | 89,37 | 93,94 |
+| IC13 | 91,14 | 95,43 |
+| IC15 | 73,86 | 87,17 |
+| SVTP | 77,98 | 89,77 |
+| CUTE80 | 81,25 | 90,90 |
+| SVHN | 54,03 | 54,39 |
+| COCO-Text-V2 (valid) | 52,37 | 69,00 |
+| TextZoom | 85,52 | 91,70 |
+| Union14M-L curve | 29,88 | 62,41 |
+| Union14M-L multi-oriented | 10,15 | 25,02 |
+| Union14M-L artistic | 25,67 | 64,92 |
+
+Los resultados son solidos en los benchmarks clasicos de palabras recortadas (IIIT5K, IC13, IC03) y caen notablemente en escenarios dificiles: texto curvo, multi-orientado y artistico de Union14M-L, y en SVHN (digitos en escenas naturales). Esto es coherente con un entrenamiento exclusivamente sintetico sobre palabras horizontales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 21,1 M de parámetros, los pesos en precisión completa ocupan aproximadamente 84 MB (4 bytes por parámetro); en FP16, unos 42 MB. La VRAM real depende del tamaño de lote y de las activaciones, pero es reducida.
-- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 4090 o A100 queda sobredimensionada para este modelo. Una GPU de gama media o incluso CPU puede bastar para inferencia por lotes pequeños.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1-2 GB de VRAM disponible, incluidas GTX 1650 o superiores.
-- Opciones de despliegue: la vía documentada es la librería TysirAI (`tysirai.load`). No se documentan exportaciones a vLLM, llama.cpp, Ollama o TGI, que además no aplican a un modelo de reconocimiento de imagen.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el tamano del modelo (21 M de parametros, ~84 MB en fp32); en fp16 o int8 aun menos.
+- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 son mas que suficientes.
+- Cabe en GPU de consumo y probablemente en CPU para cargas moderadas.
+- Opciones de despliegue: al usar `library_name: tysirai` (libreria propia, no estandar), no se garantiza compatibilidad directa con vLLM, llama.cpp, Ollama o TGI; habria que consultar el codigo del autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/ASTER-STR | 21,1 M | no disponible | STR (imagen a texto) | MIT | Hugging Face (TysirAI) |
-| ASTER original (bgshih/aster) | no disponible | no disponible | STR | MIT (código) | Repositorio GitHub, TensorFlow |
-| aster.pytorch (ayumiymk) | no disponible | no disponible | STR | MIT | GitHub, pesos `demo.pth.tar` |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de arquitectura ni de resultados comparables de otros modelos en la informacion proporcionada, por lo que la comparativa cuantitativa queda como "no disponible". Como referencia cualitativa, los reconocedores STR clasicos de la literatura (CRNN, ASTER original, PARSeq, ABINet) operan en rangos de parametros similares y se evaluan en los mismos benchmarks (IIIT5K, SVT, IC13, IC15), pero no se aportan sus cifras aqui para no inventar datos.
 
 ## Limitaciones y advertencias
 
-- Solo incluye el decodificador de atención de izquierda a derecha; no incorpora el decodificador bidireccional del paper, lo que puede reducir la precisión frente a la versión original.
-- Entrenado únicamente con datos sintéticos (MJSynth, SynthText); el rendimiento en dominios reales no está documentado.
-- Idiomas y alfabetos soportados no especificados; no se garantiza cobertura multilingüe.
-- Los datos de entrenamiento tienen licencia desconocida, lo que introduce incertidumbre sobre su uso comercial aunque los pesos sean MIT.
-- El README del repositorio original advierte que, pese a la licencia MIT, la intención del autor es que sea gratuito para investigación académica; conviene revisar este punto antes de un uso comercial.
-- Riesgo de alucinación de caracteres en imágenes con ruido, baja resolución o texto no latino, inherente a los modelos de reconocimiento.
-- Sin métricas de benchmarks publicadas ni descargas registradas; madurez y soporte de la comunidad no verificables.
-- Dependencia de la librería TysirAI para su carga; no hay formatos alternativos documentados.
+- Entrenamiento exclusivamente sintetico (MJSynth, SynthText): el rendimiento cae drasticamente en texto curvo, multi-orientado y artistico, como muestran los resultados de Union14M-L.
+- Mal rendimiento en SVHN (54,03 de word accuracy), lo que sugiere dificultades con digitos en escenas naturales.
+- No se declaran idiomas soportados; probablemente limitado a caracteres latinos por los datasets de entrenamiento, pero no esta confirmado.
+- Riesgo de alucinacion de caracteres en imagenes de baja calidad o con oclusiones, comun en modelos STR.
+- Licencia MIT para codigo y pesos, pero licencia de los datos de entrenamiento desconocida, lo que puede afectar a un uso comercial estricto.
+- Resultados de benchmarks no verificados por terceros (`verified: false`).
+- La libreria de carga (`tysirai`) no es estandar, lo que puede complicar la integracion en stacks existentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/ASTER-STR
-- Paper ASTER: Shi et al., "ASTER: An Attentional Scene Text Recognizer with Flexible Rectification", IEEE TPAMI 41(9), 2019
-- Código original (TensorFlow): https://github.com/bgshih/aster
-- Reimplementación PyTorch: https://github.com/ayumiymk/aster.pytorch
-- Pesos originales: https://github.com/ayumiymk/aster.pytorch/releases/download/v1.0/demo.pth.tar
+- Resultados del leaderboard: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3

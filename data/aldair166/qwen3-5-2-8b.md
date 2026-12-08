@@ -2,79 +2,89 @@
 
 ## Resumen
 
-El modelo `aldair166/qwen3.5-2.8b` es un modelo de generación de texto subido al Hub de Hugging Face por el usuario aldair166, con 2.861.543.552 parámetros (aproximadamente 2,8 mil millones) y un tamaño de repositorio de 5,7 GB. Su nombre sugiere que pertenece a la familia Qwen3.5, aunque no hay confirmación oficial de que sea un modelo publicado por el equipo de Qwen. La model card asociada es una plantilla genérica sin información sustancial: no se especifican arquitectura, datos de entrenamiento, licencia, idiomas ni capacidades concretas.
+Qwen3.5-2.8B es una version podada selectivamente del modelo Qwen 3.5 4B, desarrollada por el usuario aldair166. El proceso reduce la profundidad del transformer de 32 a 20 capas, lo que rebaja el recuento de parametros hasta aproximadamente 2.860 millones (2,8B), segun los pesos en safetensors publicados. El modelo conserva la arquitectura original `Qwen3_5ForCausalLM` con atencion hibrida (capas de atencion lineal combinadas con capas de atencion completa cada cuatro capas), lo que lo hace especialmente interesante para estudiar el efecto de la poda en arquitecturas hibridas.
 
-La relevancia de este modelo radica en su posible pertenencia a la serie Qwen3.5, que según la información pública de Qwen introduce una arquitectura híbrida que combina atención lineal con transformers tradicionales, y que está diseñada para ser nativamente multimodal. Sin embargo, al carecer de documentación específica, cualquier afirmación sobre sus capacidades reales debe tomarse con cautela. Este modelo parece ser una subida independiente, posiblemente un fine-tune o una variante no oficial, por lo que se recomienda verificar su origen antes de usarlo en producción.
+La relevancia de esta ficha radica en que constituye un ejemplo practico de poda por capas guiada por evaluacion: en lugar de eliminar capas de forma uniforme, se puntua la contribucion de cada capa comparando estados ocultos y logits con y sin ella, y se eliminan solo las de menor impacto. El resultado es un modelo base (no ajustado a instrucciones) pensado para inferencia local eficiente, fine-tuning ligero e investigacion sobre poda y atencion hibrida.
+
+El modelo se distribuye bajo licencia Apache 2.0, esta etiquetado para portugues (`pt`) como idioma principal en la model card, aunque el autor lo describe como multilingue, y hereda del modelo original una ventana de contexto declarada de 262.144 tokens que, segun el propio autor, no ha sido validada tras la poda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (posiblemente híbrida, según la familia Qwen3.5) |
-| Parametros totales | 2.861.543.552 (2,8B) |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors, sin cuantizaciones adicionales) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer causal con atencion hibrida (lineal + completa), `Qwen3_5ForCausalLM` |
+| Parametros totales | 2.861.543.552 (~2,8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens (`max_position_embeddings`), no validada tras la poda |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | portugues declarado en la model card; el autor indica multilingue, sin lista detallada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información específica sobre la arquitectura de este modelo. La model card no incluye detalles técnicos y el autor no ha proporcionado documentación adicional. Según la información pública de la familia Qwen3.5, los modelos de esta serie utilizan una arquitectura híbrida que mezcla atención lineal con bloques transformer tradicionales, lo que permite ventanas de contexto más largas y mayor eficiencia computacional. No obstante, no hay evidencia de que este modelo concreto implemente dicha arquitectura.
+El modelo es un transformer causal con 20 capas de decodificador (frente a las 32 del Qwen 3.5 4B original), `hidden_size` de 2560, 16 cabezas de atencion con 4 cabezas KV (GQA), `head_dim` de 256, `intermediate_size` de 9216, activacion SiLU y vocabulario de 248.320 tokens. Usa embeddings atados (`tie_word_embeddings: true`), `rope_theta` de 10.000.000 y un `partial_rotary_factor` de 0,25. La atencion es hibrida: las capas de atencion completa aparecen en las posiciones 3, 7, 9, 12, 15 y 19 (intervalo nominal de 4, alterado por la poda), mientras que el resto son capas de atencion lineal.
 
-En cuanto al entrenamiento, no se han publicado datos sobre el número de tokens, la composición del dataset, ni si se aplicaron técnicas como RLHF o DPO. La model card indica que todos los campos están "por rellenar" (More Information Needed), por lo que se desconoce por completo el proceso de entrenamiento.
+El entrenamiento no es un reentrenamiento: el autor aplica una poda de profundidad selectiva. Primero puntua cada capa de forma independiente comparando estados ocultos y logits con y sin la capa activa; despues ordena las capas por contribucion a la distribucion de salida; elimina solo las de menor rango; y finalmente verifica que la cadencia de atencion hibrida siga siendo coherente y que la generacion mantenga coherencia. No se documentan datos de entrenamiento, numero de tokens, ni fases de RLHF o DPO, ya que el modelo hereda los pesos del modelo base sin un post-entrenamiento adicional declarado. Tampoco se mencionan innovaciones como decodificacion especulativa.
 
 ## Capacidades
 
-Dado que no hay información específica del modelo, las capacidades listadas a continuación son las que se atribuyen a la familia Qwen3.5 en general, pero no se puede confirmar que este modelo las herede:
-
-- Generación de texto y razonamiento: los modelos Qwen3.5 destacan en tareas de razonamiento complejo y generación de texto coherente.
-- Capacidades multimodales: la familia Qwen3.5 es nativamente multimodal (texto, imagen y vídeo), aunque no se sabe si esta variante de 2,8B los incluye.
-- Soporte de agentes y tool calling: los modelos Qwen3.5 están diseñados para integrarse en flujos de agentes y llamadas a herramientas.
-- Multilingüismo: se espera que soporten múltiples idiomas, pero no hay confirmación para este modelo.
+- Generacion de texto autoregresiva como modelo base (no ajustado a instrucciones).
+- Razonamiento y conocimiento general heredados del Qwen 3.5 4B, con perdida parcial por la poda.
+- Generacion de codigo y matematicas a nivel de modelo base, sin garantia de formato.
+- Capacidades multilingues declaradas por el autor, con portugues como idioma etiquetado.
+- Soporte de tool calling / function calling: no disponible de forma nativa (requiere fine-tuning).
+- Soporte de agentes y razonamiento multi-paso: no disponible sin ajuste posterior.
+- Capacidad de ventana larga nominal de 262.144 tokens, no validada tras la poda.
+- No dispone de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-Al no disponer de información verificada sobre las capacidades reales del modelo, los casos de uso son hipotéticos y dependen de que el modelo herede las características de Qwen3.5:
-
-- Prototipado rápido de chatbots: con 2,8B parámetros, el modelo podría ejecutarse en GPUs de consumo para experimentar con interfaces conversacionales.
-- Generación de código asistida: si soporta tool calling, podría integrarse en entornos de desarrollo para autocompletar o generar fragmentos.
-- Análisis de texto en español: si el modelo es multilingüe, podría usarse para tareas de clasificación o extracción de información en castellano.
-- Educación y divulgación: como modelo de tamaño medio, es adecuado para demostraciones y talleres de IA generativa.
-- Investigación académica: para estudiar el comportamiento de modelos de la familia Qwen3.5 en tareas específicas.
-- Despliegue en entornos con recursos limitados: su tamaño permite ejecutarlo en hardware modesto, ideal para pruebas de concepto.
+- Inferencia local en GPU de consumo: con ~2,8B parametros en bfloat16 ocupa unos 5,7 GB, por lo que cabe en tarjetas de 8 GB o mas y permite generar texto sin conexion.
+- Base para fine-tuning ligero: al ser un modelo base reducido, sirve como punto de partida para QLoRA o LoRA en tareas especificas; el autor publica un adaptador QLoRA asociado.
+- Investigacion sobre poda de profundidad: permite reproducir y comparar el efecto de eliminar capas en arquitecturas hibridas frente a la poda uniforme.
+- Estudio de atencion lineal frente a completa: la distribucion concreta de capas lineales y completas facilita experimentos sobre que tipo de capa contribuye mas a la calidad.
+- Prototipado de pipelines de generacion de texto: util para validar infraestructura de transformers, tokenizacion y despliegue antes de pasar a modelos mayores.
+- Evaluacion de degradacion por poda: sirve como referencia para medir cuanto se pierde en tareas de contexto largo y lenguajes poco frecuentes respecto al 4B original.
+- Servicio ligero en CPU: con cuantizacion posterior (no incluida en el repo) podria desplegarse en entornos sin GPU para tareas de baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye ninguna métrica de evaluación y no hay referencias externas que reporten el rendimiento de este modelo concreto. Se recomienda no asumir ningún resultado sin una evaluación propia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las estimaciones se basan en el número de parámetros (2,8B) y en el tamaño del repositorio (5,7 GB, que corresponde a pesos en fp16 o bf16):
-
-- VRAM estimada para inferencia: aproximadamente 5,6 GB en fp16, 2,8 GB en int8 y 1,4 GB en int4 (si se aplican cuantizaciones).
-- GPU recomendadas: tarjetas con al menos 6 GB de VRAM para fp16 (por ejemplo, RTX 2060, RTX 3060, GTX 1660 Super). Para cuantización int4, bastaría con 2 GB, aunque no se han publicado versiones cuantizadas.
-- Compatibilidad con GPUs de consumo: sí, es viable en GPUs de gama media y baja.
-- Opciones de despliegue: al ser un modelo de transformers, se puede servir con vLLM, TGI, llama.cpp (si se convierte a GGUF) u Ollama (si se exporta). No hay confirmación de compatibilidad con estos runners.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en bfloat16: unos 5,7 GB solo para pesos, mas memoria para el contexto y el KV cache.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 3 GB (cuantizacion no publicada, requiere conversion propia).
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 1,5-2 GB (requiere conversion propia).
+- GPU recomendadas: cualquier GPU con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); para contexto largo, A100 o H100 por el tamano del KV cache.
+- Cabe en GPU de consumo: si, en modelos con 8 GB o mas en bfloat16; en 4 bits cabria en GPUs de 4-6 GB.
+- Opciones de despliegue: transformers (soporte oficial), vLLM y TGI si la arquitectura `qwen3_5_text` esta soportada por la version correspondiente; llama.cpp y Ollama requeririan conversion a GGUF no incluida en el repo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa fiable. El modelo no tiene benchmarks publicados y su arquitectura no está confirmada. Como referencia, se podrían comparar con otros modelos de ~3B como Qwen2.5-3B o Llama-3.2-3B, pero no hay datos objetivos para establecer diferencias. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.5-2.8B (este) | ~2,8B | 262.144 (no validado) | Apache 2.0 | Poda selectiva de 32 a 20 capas, atencion hibrida |
+| Qwen 3.5 4B (base) | ~4B | 262.144 | Apache 2.0 | Modelo original sin podar, mayor capacidad |
+| Qwen2.5-3B | ~3B | 32.768 | Apache 2.0 | Generacion anterior, contexto menor |
+| Llama 3.2 3B | ~3B | 131.072 | Llama 3.2 Community License | Requiere aceptar licencia, no Apache |
 
 ## Limitaciones y advertencias
 
-- La model card está vacía: no hay información sobre sesgos, riesgos o limitaciones específicas.
-- Riesgo de alucinación: al ser un modelo de generación de texto, puede producir contenido falso o inventado, especialmente en dominios especializados.
-- Origen no verificado: el autor es un usuario particular, no el equipo oficial de Qwen. Podría tratarse de un fine-tune no auditado o de un modelo con pesos modificados.
-- Licencia desconocida: no se especifica la licencia, lo que impide conocer las restricciones de uso comercial o de redistribución.
-- Idiomas no confirmados: no se sabe qué idiomas soporta realmente, por lo que su uso en español u otros idiomas es incierto.
-- Sin garantías de producción: al carecer de documentación y benchmarks, no se recomienda su uso en entornos críticos sin una evaluación exhaustiva previa.
+- No esta ajustado a instrucciones: no responde de forma fiable a formatos de chat sin fine-tuning adicional.
+- Perdida de capacidades respecto al 4B original, especialmente en razonamiento de contexto largo y lenguajes poco frecuentes, segun el propio autor.
+- El contexto de 262.144 tokens se hereda de la configuracion pero no se ha validado tras la poda; el comportamiento real puede degradarse mucho antes.
+- Riesgo de alucinacion propio de un modelo base sin alineamiento.
+- Sesgos heredados del corpus de entrenamiento original de Qwen, no evaluados ni mitigados en esta version.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen 3.5 4B y citar al autor original.
+- El modelo tiene muy poca traccion (52 descargas, 0 likes) y no cuenta con validacion externa ni benchmarks publicados.
+- La cuantizacion no esta incluida en el repositorio; habria que generarla y validarla por cuenta propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aldair166/qwen3.5-2.8b
-- Blog oficial de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Guía de Qwen3.5 (no oficial): https://qwen-ai.com/qwen-3-5/
-- Perfil de Qwen en Hugging Face: https://huggingface.co/Qwen
+- Modelo en Hugging Face: https://huggingface.co/aldair166/qwen3.5-2.8b
+- Adaptador QLoRA asociado: https://huggingface.co/aldair166/qwen3.5-2.8b-qlora
+- Perfil del autor: https://huggingface.co/aldair166
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

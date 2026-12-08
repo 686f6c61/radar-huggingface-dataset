@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1322,
+  "downloads_30d": 1414,
   "trending_score": 0,
   "parameters": 1881825088,
   "parameters_human": "1.88B",
@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "在云GPU 上运行Qwen3.5-0.8B-Heretic-Uncensored-GGUF",
+      "url": "https://corehu.com/run/peymandc--qwen3.5-0.8b-heretic-uncensored-gguf?lang=zh",
+      "snippet": "vor 8 Tagen ... Qwen3.5-0.8B-Heretic-Uncensored-GGUF 是Peymandc 推出的视觉语言模型模型。查看它需要多少显存、今天可以在哪些GPU 上运行，以及自己运行的费用，按秒计 ..."
+    }
+  ]
 }

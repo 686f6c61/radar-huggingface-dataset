@@ -2,98 +2,103 @@
 
 ## Resumen
 
-L0xRE-v2-Inkling-Mini-2-Low es una cuantizacion GGUF del modelo base CaryPalmer/Kintsugi-Inkling-2-Mini, publicada por el usuario YourHighnessLA bajo el marco de trabajo L0xRE. El modelo conserva 5.498.577.408 parametros (aproximadamente 5,5 mil millones) y se distribuye como un unico archivo GGUF de 9,88 GB que combina un cuerpo de expertos en 2 y 3 bits con una tabla de embeddings en Q4_0 y una cabeza de salida Q8_0. El objetivo declarado es ejecutar un modelo conversacional de contexto muy largo en un perfil de 12 GB de VRAM.
+L0xRE-v2-Inkling-Mini-2-Low es una cuantizacion extrema en formato GGUF del modelo base CaryPalmer/Kintsugi-Inkling-2-Mini, un derivado de Inkling-2-Mini con licencia Apache-2.0. Lo desarrolla el usuario YourHighnessLA y esta disenado especificamente para ejecutarse en el runtime propietario L0xRE BeeLLama Low, un fork de llama.cpp orientado a atencion dispersa (sparse attention) y contexto ultralargo. El objetivo es claro: hacer viable un modelo con ventana de contexto declarada de 1.048.576 tokens en GPUs de consumo con 12 GB de VRAM, algo imposible con cuantizaciones convencionales.
 
-La propuesta tecnica se apoya en una atencion dispersa (sparse attention) configurable mediante el runtime L0xRE BeeLLama Low v0.1.7 y un mapa de dispersión incluido en el repositorio (`inkling2_dlsa_v3_d256.bin`). Con esa combinacion, la model card declara una ventana de contexto de 1.048.576 tokens (1M), lo que situa al modelo en la categoria de long-context, y etiquetas orientadas a uso como agente.
+La propuesta tecnica combina tres piezas: un cuerpo de expertos comprimido a 2 y 3 bits (20 expertos a 2 bits y 28 a 3 bits, segun la model card), una tabla de embeddings de tokens en Q4_0 que se descarga a CPU, y un mapa disperso D-LSA (Dynamic Long Sparse Attention) que selecciona dinamicamente que bloques de atencion computar. El resultado es un fichero de aproximadamente 9,9 GB que, junto con un draft especulativo Q6_K de 418 MB y un proyector de vision Q8_0, cabe en una RTX 3060 de 12 GB con unos 11,3 GB de VRAM en uso.
 
-Es relevante ahora porque demuestra una via practica para llevar contexto de un millon de tokens a hardware de consumo mediante cuantizacion agresiva (2-3 bits en el cuerpo) y atencion dispersa, a costa de depender de un runtime especifico y de un estado de validacion que el propio autor reconoce como incompleto para esta version V3.
+Es relevante ahora porque demuestra un patron de despliegue para agentes de larga duracion en hardware asequible: decodificacion especulativa con verificacion en arbol, atencion dispersa configurable y offload selectivo de tensores. El modelo declara capacidades de razonamiento, tool calling y vision, aunque el idioma soportado oficialmente es unicamente el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Inkling-2-Mini, con atencion dispersa (DLSA v3, dim 256) aplicada por el runtime L0xRE |
-| Parametros totales | 5.498.577.408 (5,5 B) |
-| Parametros activos | no disponible (no se declara como MoE en la informacion) |
-| Longitud de contexto | 1.048.576 tokens (1M) segun configuracion de lanzamiento |
-| Tipos de cuantizacion | Cuerpo Escha W2: 20 capas a 2 bits y 28 capas a 3 bits; embeddings Q4_0; cabeza de salida Q8_0 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y atencion dispersa D-LSA; derivado de Inkling-2-Mini |
+| Parametros totales | 494.488.832 (segun safetensors del modelo base); el fichero GGUF cuantizado ocupa 9.918.529.952 bytes |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens configurados (cota superior; no garantiza que quepa completo en cualquier GPU) |
+| Tipos de cuantizacion | Cuerpo de expertos a 2 y 3 bits (Escha W2: 20x2b / 28x3b), embeddings de tokens en Q4_0 offloaded a CPU, draft especulativo en Q6_K, proyector de vision en Q8_0 |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivo unico de 9.876.062.624 bytes) |
+| Formato de pesos | GGUF (runtime L0xRE BeeLLama Low) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion, no un entrenamiento nuevo. Parte de CaryPalmer/Kintsugi-Inkling-2-Mini, un derivado de Inkling-2-Mini, y aplica un esquema de cuantizacion por capas denominado Escha W2: 20 capas del cuerpo a 2 bits y 28 capas a 3 bits. La tabla de embeddings de tokens se mantiene en Q4_0 y se descarga a CPU (`-ot token_embd.weight=CPU`), mientras que la cabeza de salida se reajusta a Q8_0 con un procedimiento que el autor describe como "H4-style softcap-aware KL screen" y un pulido del mapa disperso v3.
+El modelo base es un derivado de Inkling-2-Mini, descrito en la model card como una arquitectura de mezcla de expertos con cuerpo de expertos Escha W2. La cuantizacion aplicada por YourHighnessLA mantiene 20 expertos a 2 bits y 28 expertos a 3 bits, con la cabeza de salida reajustada (refit) y la tabla de embeddings de tokens en Q4_0 descargada a CPU mediante `-ot token_embd.weight=CPU`. Sobre esta base se anade un mecanismo de atencion dispersa D-LSA gobernado por un mapa binario externo (`inkling2_dlsa_v5c_d256.bin`, 16,7 MB) que define que bloques de atencion se computan segun la posicion.
 
-La innovacion principal no esta en los pesos sino en el runtime: L0xRE BeeLLama Low v0.1.7 implementa atencion dispersa con parametros configurables (top-k de 16384 en prefill y 8192 en generacion, tile de 256, 16 tokens sink, cache de 24576 y pooling en prefill). El mapa de dispersión `inkling2_dlsa_v3_d256.bin` se incluye en el repositorio y es imprescindible para reproducir el comportamiento declarado. No se proporcionan datos sobre el corpus de entrenamiento original, numero de tokens, ni si hubo RLHF o DPO en el modelo base.
+El runtime incorpora decodificacion especulativa con un draft DFlash2 en Q6_K y verificacion en arbol (`L0XRE_TREE_VERIFY`, `L0XRE_TREE_STOCHASTIC`, `L0XRE_GPU_STOCH_VERIFY`). La atencion dispersa se parametriza con un sink fijo de 18.432 tokens siempre atendidos, una ventana de 512 tokens, top-k de 24.576 durante prefill y 8.192 durante generacion, y cache dispersa de 32.768 tokens. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (pipeline text-generation, tag conversational).
-- Razonamiento con modo thinking configurable: el runtime admite `--reasoning on --reasoning-effort medium --reasoning-budget 8192 --reasoning-preserve`, es decir, presupuesto de razonamiento y preservacion del mismo.
-- Contexto largo de hasta 1.048.576 tokens mediante atencion dispersa, orientado a tareas de recuperacion y agentes sobre documentos extensos.
-- Uso como agente: las etiquetas incluyen `agent` y el modelo se distribuye con un perfil de lanzamiento pensado para ese fin.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere integracion con APIs de inferencia tipo OpenAI.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Multilingue: solo ingles declarado.
+- Generacion de texto conversacional en ingles con modo de razonamiento configurable (`--reasoning auto`, `--reasoning-effort medium`, presupuesto de 8.192 tokens).
+- Razonamiento multi-paso y sesiones de agente de larga duracion, con soporte explicito para mantener definiciones de herramientas dentro del sink.
+- Tool calling y function calling, segun el pipeline de agente del runtime.
+- Capacidades de vision mediante el proyector `mmproj-Inkling-2-Mini-Q8_0.gguf` de ggml-org, cargado bajo demanda y liberado tras cada peticion de imagen.
+- Contexto ultralargo efectivo mediante atencion dispersa: hasta 1.048.576 tokens configurados, con acceso completo al sink y seleccion dispersa mas alla de 8.192 tokens.
+- Decodificacion especulativa integrada para acelerar la generacion.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Agentes sobre repositorios de codigo extensos: con 1M de tokens de contexto, el modelo puede mantener en memoria varios modulos o un monorepo mediano y razonar sobre dependencias sin trocear el codigo, usando el modo thinking para planificar pasos.
-- Analisis de documentacion legal o tecnica de gran volumen: ingesta de contratos o manuales completos en una sola ventana y generacion de resumenes o respuestas con referencias al texto original.
-- Asistente conversacional de larga duracion: sesiones multi-turno que acumulan cientos de miles de tokens de historial sin perder el hilo, gracias a la ventana de 1M y a la cache de atencion configurada.
-- Procesamiento por lotes en una unica GPU de 12 GB: el perfil de lanzamiento esta disenado para caber en ese presupuesto de VRAM, lo que permite desplegar el modelo en estaciones de trabajo con RTX 3060 de 12 GB, RTX 4070 Ti o similares.
-- Investigacion sobre atencion dispersa: el repositorio incluye el mapa de dispersión y variables de entorno documentadas, lo que lo convierte en un banco de pruebas para estudiar el equilibrio entre top-k, calidad y velocidad en contexto largo.
-- Prototipado de pipelines RAG con contexto masivo: en lugar de recuperar fragmentos pequenos, se puede inyectar el corpus completo y dejar que el modelo seleccione la informacion relevante, reduciendo la complejidad del sistema de retrieval.
-- Evaluacion de cuantizacion extrema: comparar el cuerpo W2 (2-3 bits) frente al modelo base en tareas de razonamiento para medir la degradacion introducida por la cuantizacion.
+- Agentes de codigo de larga duracion: el modelo puede mantener un system prompt y definiciones de herramientas dentro del sink de 18.432 tokens y operar sobre repositorios extensos gracias a la ventana de 1M tokens, con decodificacion especulativa que acelera la generacion de parches.
+- Asistentes de escritorio con vision en GPUs de 12 GB: el proyector Q8_0 se carga bajo demanda y libera su VRAM tras cada imagen, lo que permite alternar entre tareas de texto y analisis de capturas sin recargar el modelo principal.
+- Analisis de documentos muy largos en ingles: informes, expedientes o bases de codigo que superan ampliamente los 100K tokens se procesan con prefill disperso (medido en 2.450 tok/s a 90K en una RTX 4070 Ti).
+- Automatizacion de soporte tecnico multi-turno: la cache dispersa de 32.768 tokens y el sink fijo permiten conversaciones largas sin que el modelo derive entre contextos, siempre que se mantenga `L0XRE_SPARSE_GEN_ANCHOR=0`.
+- Evaluacion de modelos en hardware de consumo: sirve como banco de pruebas para tecnicas de cuantizacion extrema y atencion dispersa, con configuracion reproducible y hashes SHA-256 verificables.
+- Despliegue en estaciones headless con RTX 3060: el perfil `inkling` del launcher v0.1.7.1 arranca el modelo con 11.339 de 12.288 MiB ocupados, adecuado para servicios internos de generacion de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta version V3. El autor declara explicitamente que no reclama cifras de VRAM maxima, recuperacion tipo needle ni velocidad de prefill/decode para este build. Como referencia historica, el predecesor `24of40-test` midio 24/40 en CLI-40, 118-150 en primer intento y 123/150 en hasta tres intentos sobre una RTX 4090 con thinking medio; el autor senala que el build V3 es un pulido posterior y distinto.
-
-| Metrica | Valor | Notas |
+| Metrica | Hardware | Resultado |
 |---|---|---|
-| CLI-40 (predecesor) | 24/40 | Build `24of40-test`, no el V3 |
-| Exito primer intento (predecesor) | 118-150 | Rango registrado en GBrain |
-| Exito en hasta 3 intentos (predecesor) | 123/150 | RTX 4090, thinking medio |
-| VRAM maxima V3 | no disponible | No medida en release |
-| Velocidad prefill/decode V3 | no disponible | No medida en release |
+| Club N/150 pass@1 (thinking medio) | RTX 4090, modelo V3 beta | 122/150 |
+| Club N/150 pass@3 (thinking medio) | RTX 4090, modelo V3 beta | 129/150 |
+| Club N/150 | RTX 4090, modelo final-polished | 125/150 |
+| Throughput narrativo | RTX 4070 Ti 12 GB, Windows nativo | 110 tok/s |
+| Throughput de codigo | RTX 4070 Ti 12 GB, Windows nativo | 178 tok/s |
+| Prefill a 90K | RTX 4070 Ti 12 GB, Windows nativo | 2.450 tok/s |
+| VRAM en reposo | RTX 3060 12 GB, headless | 11.339 / 12.288 MiB |
+| VRAM pico con escritorio | RTX 4070 Ti 12 GB | 11.169 MiB |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras de la tabla corresponden a la suite interna Club N/150 y a mediciones de campo del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: perfil objetivo de 12 GB, segun la etiqueta `12gb-vram` y el comando de lanzamiento con `-ngl 99`. El archivo pesa 9,88 GB, por lo que el margen para cache KV y buffers es estrecho.
-- GPU recomendadas: RTX 4090 (usada en las pruebas del predecesor), RTX 3090, RTX 4080, y en general cualquier GPU con 12 GB o mas. Para contexto completo de 1M se recomienda 24 GB o mas.
-- Cabe en GPU de consumo: si, en modelos con 12 GB de VRAM como RTX 3060 12 GB, RTX 4070 Ti o RTX 4070 Super, siempre que se acepte el perfil de contexto reducido y la descarga de embeddings a CPU.
-- Opciones de despliegue: exclusivamente el runtime L0xRE BeeLLama Low v0.1.7 (fork de llama.cpp con atencion dispersa). No se garantiza funcionamiento en llama.cpp estandar, Ollama, vLLM ni TGI, ya que dependen del mapa de dispersion y de las variables `L0XRE_SPARSE_*`.
-- Latencia y throughput: no disponibles. El autor no registro medidas de velocidad para este build.
+- VRAM estimada: aproximadamente 11,3 GB en reposo con el modelo final-polished, el draft Q6_K, el mapa v5c y el proyector Q8_0 en una RTX 3060 de 12 GB.
+- GPU recomendadas: RTX 3060 12 GB (referencia validada), RTX 4070 Ti 12 GB (validada en Windows con escritorio), RTX 4090 (validada para benchmarks). No se han probado GPUs de 8 GB ni inferiores.
+- Cabe en GPU de consumo de 12 GB; en equipos con escritorio activo se recomienda reducir el batch a `-b 512 -ub 512`, algo que el launcher v0.1.7.1 aplica automaticamente.
+- Opciones de despliegue: exclusivamente el runtime L0xRE BeeLLama Low v0.1.7.1 (fork de llama.cpp con soporte de atencion dispersa). El autor advierte que conversiones de terceros con 82 tensores fallan en v0.1.7 con el error "wrong number of tensors; expected 82, got 81".
+- Throughput medido: 110 tok/s en narrativa y 178 tok/s en codigo en RTX 4070 Ti; prefill de 2.450 tok/s a 90K tokens. No hay mediciones publicadas para RTX 3060 o RTX 4090.
+- La ventana de 1.048.576 tokens es una cota superior configurada; el autor no garantiza que un contexto completo quepa o mantenga la misma velocidad en todas las GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| L0xRE-v2-Inkling-Mini-2-Low | 5,5 B | 1M (via runtime) | GGUF W2/Q4_0/Q8_0 | Apache-2.0 | Hugging Face, runtime L0xRE |
-| CaryPalmer/Kintsugi-Inkling-2-Mini (base) | 5,5 B | no disponible | safetensors | Apache-2.0 | Hugging Face |
-| Llama 3.2 3B Instruct | 3,2 B | 128K | GGUF, safetensors | Llama 3.2 Community | Hugging Face, Ollama, vLLM |
-| Qwen2.5 7B Instruct | 7,6 B | 128K | GGUF, safetensors, AWQ | Apache-2.0 | Hugging Face, vLLM, Ollama |
+| L0xRE-v2-Inkling-Mini-2-Low | 494,5 M (base) | 1.048.576 configurados | Apache-2.0 | GGUF en HF, runtime L0xRE | Cuantizacion 2/3 bits con atencion dispersa; solo ingles |
+| CaryPalmer/Kintsugi-Inkling-2-Mini (base) | 494,5 M | no disponible | Apache-2.0 | HF | Modelo original sin cuantizar; requiere runtime estandar |
+| incoai/Inkling-2-Mini-DFlash2 | no disponible | no disponible | Apache-2.0 | HF | Draft especulativo del que deriva el Q6_K incluido |
+| Inkling-2-Mini-GGUF (ggml-org) | no disponible | no disponible | no disponible | HF | Proyecto de vision Q8_0 reutilizado por este modelo |
 
-La comparativa es orientativa: no hay datos de rendimiento publicados para el modelo L0xRE que permitan una comparacion cuantitativa con Llama 3.2 o Qwen2.5. La ventaja diferencial del modelo es la ventana de 1M en 12 GB, a cambio de un ecosistema de despliegue mucho mas restringido.
+No se dispone de datos de rendimiento comparables entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime propietario: requiere L0xRE BeeLLama Low v0.1.7 y el mapa de dispersion incluido; no es portable a llama.cpp estandar ni a otros servidores de inferencia sin trabajo adicional.
-- Validacion incompleta: el autor no reclama cifras de VRAM, recuperacion needle ni velocidad para el build V3, y no se realizo cualificacion en GPU bare-metal al publicar.
-- Solo ingles: la model card declara unicamente `en`; el rendimiento en castellano no esta verificado y probablemente sea deficiente.
-- Cuantizacion agresiva: el cuerpo a 2-3 bits implica perdida de calidad frente al modelo base; el predecesor obtuvo 24/40 en CLI-40, lo que sugiere margen de mejora en tareas de agente.
-- Riesgo de alucinacion: inherente a modelos de este tamano y agravado por la cuantizacion; en contexto de 1M la recuperacion de informacion precisa puede degradarse.
-- Contexto de 1M condicionado: la ventana completa exige configuracion especifica (`-c 1048576`, cache de atencion de 24576, top-k reducido en generacion) y probablemente no quepa en 12 GB con calidad plena.
-- Licencia Apache-2.0 permisiva para uso comercial, pero el modelo base y el runtime deben verificarse por separado; el runtime se distribuye en GitHub bajo su propia licencia.
-- Cero adopcion verificable: 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide el comportamiento declarado.
-- Fecha de creacion inusual (2026-12-05) y nomenclatura con etiquetas internas (`l0xre`, `escha`, `exl3`) que no corresponden a estandares ampliamente documentados; conviene tratar las cifras de la model card con cautela.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- La cuantizacion a 2 y 3 bits introduce perdida de calidad frente al modelo base; el autor reajusta la cabeza de salida, pero no publica comparativas de perplejidad.
+- Riesgo de alucinacion inherente a modelos de este tamano, agravado por la compresion extrema de pesos.
+- La atencion dispersa depende de un mapa binario externo; usar el mapa incorrecto (`inkling2_dlsa_v3_d256.bin` en lugar de `v5c`) degrada el comportamiento.
+- `L0XRE_SPARSE_GEN_ANCHOR` debe permanecer en 0; el valor 1 provoca deriva entre proyectos y herramientas en sesiones de agente largas.
+- El system prompt y las definiciones de herramientas deben caber en el sink de 18.432 tokens; lo que exceda solo sera accesible mediante seleccion dispersa.
+- Dependencia de un runtime propietario no estandar (L0xRE BeeLLama Low) y de una version concreta (v0.1.7.1); drafts de terceros con 82 tensores fallan en v0.1.7.
+- La ventana de 1M tokens es una cota superior; el rendimiento y la viabilidad real dependen de la GPU y de la configuracion.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes derivados (draft y proyector).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-v2-Inkling-Mini-2-Low
 - Modelo base: https://huggingface.co/CaryPalmer/Kintsugi-Inkling-2-Mini
-- Runtime L0xRE BeeLLama Low v0.1.7: https://github.com/seanyourhighness/L0xRE-BeeLLama-Low/releases/tag/l0xre-v0.1.7
-- Repositorio del runtime: https://github.com/seanyourhighness/L0xRE-BeeLLama-Low
+- Draft original: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Proyector de vision: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
+- Runtime L0xRE BeeLLama Low: https://github.com/seanyourhighness/L0xRE-BeeLLama-Low
+- Releases del runtime: https://github.com/seanyourhighness/L0xRE-BeeLLama-Low/releases
+- Informe de campo en RTX 4070 Ti: https://github.com/seanyourhighness/L0xRE-BeeLLama-Low/issues/40

@@ -2,113 +2,119 @@
 
 ## Resumen
 
-Qwen3.8-27B Minecraft per-tick action model (run "R4") es un ajuste fino del modelo multimodal Qwen/Qwen3.8-27B realizado por el usuario SlowGuess para jugar a Minecraft a partir de capturas de pantalla en primera persona. El modelo no genera texto libre sobre el juego: en cada paso emite una unica llamada a la herramienta `play` que contiene una accion nativa de teclado y raton correspondiente a un tick de 50 ms. Se trata, por tanto, de un modelo de accion vision-lenguaje (vision-language-action) orientado a imitacion de grabaciones humanas.
+Qwen3.8-27B Minecraft per-tick action model (run "R4") es un ajuste fino del modelo base Qwen/Qwen3.8-27B desarrollado por el usuario SlowGuess, orientado a la ejecucion autonoma de Minecraft a partir de capturas en primera persona. El modelo sigue un paradigma vision-language-action (VLA): recibe la descripcion de la tarea y una captura de pantalla, y emite una unica accion nativa de teclado y raton por cada tick de 50 ms mediante una llamada a la herramienta `play`. No es un modelo conversacional de proposito general, sino una politica de imitacion entrenada sobre grabaciones de juego.
 
-El entrenamiento parte del checkpoint base sin una fase previa de preentrenamiento especifica de Minecraft, lo que significa que toda la adaptacion al dominio del juego se produce en un unico epoch supervisado sobre 258.621 secuencias y 6,17 millones de acciones. El resultado es un modelo de 27.356.728.560 parametros (unos 27,4 mil millones) con licencia Apache 2.0, publicado en FP32 sin modificaciones respecto al guardado final del entrenador en el paso 4.041.
+El ajuste emplea la totalidad de los 27.356 millones de parametros del modelo base, incluido el codificador visual, que se entrena a 0,7 veces la tasa de aprendizaje del modelo de lenguaje. El entrenamiento se realizo sobre 258.621 secuencias y 6,17 millones de acciones supervisadas, con un unico epoch sobre 4.041 pasos en 4 GPU B200 con FSDP y pesos maestros en FP32. La perdida de validacion final fue de 0,0879 en el paso 4.000.
 
-Su relevancia es acotada pero clara: demuestra que un VLM generalista de ~27B puede convertirse en un agente jugable mediante ajuste fino supervisado con tool calling como interfaz de accion, y publica de forma transparente tanto los fallos (bajo exito en tareas de exploracion de largo horizonte) como los aciertos (buen rendimiento en crafteo). Es material de referencia para quien investigue agentes embodied, imitacion de bajo nivel y politicas por tick.
+Su relevancia radica en que demuestra la viabilidad de convertir un modelo de lenguaje de gran tamano en un agente jugable mediante imitacion pura, sin una etapa previa de preentrenamiento vision-lenguaje especifica de Minecraft. El repositorio incluye ademas una variante `chunk200/` que emite bloques de accion de 200 ms (4 ticks) por llamada, con mejor rendimiento en las evaluaciones publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) de la familia Qwen3.5; vision encoder mas modelo de lenguaje, con salida estructurada via tool call `play` |
-| Parametros totales | 27.356.728.560 (aprox. 27,4 B) |
+| Arquitectura | Transformer vision-language-action (derivada de Qwen3.8-27B) |
+| Parametros totales | 27.356.728.560 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 16.384 tokens en entrenamiento; las secuencias cubren como maximo 30 acciones consecutivas |
-| Tipos de cuantizacion | no disponible en la model card (pesos publicados en FP32); el autor evalua con `--dtype bfloat16` en vLLM |
-| Idiomas soportados | no disponible (la tarea se define mediante texto, pero no se documenta cobertura multilingue) |
+| Longitud de contexto | 16.384 tokens (maximo de secuencia de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos subidos en FP32; evaluado con vLLM en bfloat16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP32, guardado final del entrenador sin modificar) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo de Qwen/Qwen3.8-27B, un VLM con encoder de vision y modelo de lenguaje de la familia Qwen3.5 segun los tags del repositorio. Se entrenaron todos los parametros, con el encoder de vision a 0,7 veces la tasa de aprendizaje del modelo de lenguaje. La interfaz es estrictamente por turnos: el turno de usuario contiene el texto de la tarea y la captura de pantalla actual; el modelo responde con una unica llamada `play` cuyo argumento es `{"action": {...}}`; la salida de la herramienta es la siguiente captura. La camara se expresa como `[pitch_delta, yaw_delta]` en grados y el resto de claves son binarias 0/1, con omision equivalente a 0.
+El modelo parte de Qwen/Qwen3.8-27B sin ninguna etapa previa de preentrenamiento vision-lenguaje especifica de Minecraft. La tarea se formula como una politica de imitacion por tick: cada paso de entrenamiento contiene de 1 a 30 ticks consecutivos de una misma grabacion, con el texto de la tarea y el primer fotograma como entrada, seguidos de una llamada `play` y el fotograma resultante por cada tick. Todos los ticks estan supervisados y la secuencia se limita a 16.384 tokens. Se entrenaron todos los parametros, con el codificador visual a 0,7 veces la tasa de aprendizaje del modelo de lenguaje.
 
-Los datos provienen de `m2_onepf_book/seq/train.jsonl` del dataset SlowGuess/qwen38-minecraft-m2-data: 258.621 secuencias y 6,17 millones de acciones supervisadas. Cada secuencia abarca entre 1 y 30 ticks consecutivos de una misma grabacion, con supervision en todos los ticks y un limite de 16.384 tokens. El entrenamiento uso AdamW con lr 5e-6, schedule coseno, 200 pasos de warmup, batch global de 64, un unico epoch (4.041 pasos) sobre 4 GPU B200 con FSDP, pesos maestros en FP32 y computo en BF16. La perdida de validacion fue 0,0879 en el paso 4.000 sobre `m2_repaired/seq/valid.jsonl`. No se documenta RLHF, DPO ni ninguna fase de alineacion adicional.
+La optimizacion uso AdamW con tasa de aprendizaje 5e-6, programacion coseno, 200 pasos de calentamiento, lote global de 64 y un unico epoch (4.041 pasos) sobre 258.621 secuencias y 6,17 millones de acciones supervisadas del dataset `m2_onepf_book/seq/train.jsonl`. El entrenamiento se ejecuto en 4 GPU B200 con FSDP, pesos maestros en FP32 y computo en BF16. Los pesos publicados corresponden al guardado final del entrenador en el paso 4.041, sin modificaciones. La perdida de validacion fue de 0,0879 en el paso 4.000 sobre `m2_repaired/seq/valid.jsonl`. No se menciona RLHF ni DPO.
+
+El formato de accion es explicito: `camera` es `[pitch_delta, yaw_delta]` en grados, el resto de claves son binarias 0/1 y las claves omitidas se interpretan como 0. Como las secuencias de entrenamiento contienen como maximo 30 acciones, la model card recomienda reiniciar el contexto desde el fotograma actual tras 30 acciones.
 
 ## Capacidades
 
-- Generacion de acciones de juego por tick: una llamada `play` por paso con movimiento, camara y teclas binarias.
-- Percepcion visual de capturas en primera persona de Minecraft como entrada principal.
-- Seguimiento de instrucciones de tarea en lenguaje natural (texto de tarea en el turno de usuario).
-- Tool calling estructurado con esquema fijo (`play`), definido en `qwen38_policy_prompt.json`.
-- Razonamiento multi-paso dentro de una ventana de hasta 30 acciones consecutivas.
-- Modo de pensamiento desactivable: el autor evalua con `enable_thinking=False`.
-- Navegacion basica, minado, crafteo y combate en el dominio del juego, con calidad desigual segun la tarea.
-- Capacidades multilingues: no disponibles en la documentacion.
-- Vision, audio u otras modalidades adicionales: no disponibles.
+- Generacion de acciones de juego por tick: una llamada a la herramienta `play` por paso de 50 ms con teclado y raton nativos.
+- Percepcion visual de capturas en primera persona para localizar objetivos, terreno y elementos del inventario.
+- Soporte de tool calling mediante la definicion de la herramienta `play`, incluida en `qwen38_policy_prompt.json`.
+- Ejecucion de tareas de minado, crafteo y combate en Minecraft dentro de un bucle agente de varios pasos.
+- Procesamiento de contexto multi-turno con hasta 30 acciones por secuencia antes de reiniciar.
+- Modo thinking desactivable: la evaluacion se realizo con `enable_thinking=False`.
+- Capacidades multilingues: no disponible.
+- Vision general fuera de Minecraft: no disponible; el ajuste esta especializado en el dominio del juego.
 
 ## Casos de uso
 
-- Investigacion en agentes embodied: usar el modelo como politica de bajo nivel en un entorno Minecraft para estudiar imitacion por tick, con la ventaja de que la interfaz de accion es un tool call tipado y facil de registrar.
-- Reproduccion de experimentos de imitation learning: el repositorio incluye logs, acciones por paso, peticiones y respuestas del modelo, videos y frames crudos en `run/`, lo que permite auditar el comportamiento paso a paso.
-- Banco de pruebas de crafteo automatizado: con 23/30 exitos en tareas de crafteo del subconjunto diagnostico OpenHA, es adecuado para flujos donde la secuencia de acciones es corta y el estado del inventario esta a la vista.
-- Evaluacion de robustez de VLM en entornos visuales dinamicos: util para medir como degrada un modelo generalista cuando se le exige decision continua a 20 Hz (un tick cada 50 ms).
-- Generacion de datos sinteticos de trayectorias: las rollouts del modelo pueden servir como datos negativos o de comparacion frente a grabaciones humanas en pipelines de curacion de datasets.
-- Estudio de colapso de accion en combate: el 46 % de acciones vacias con el objetivo en pantalla es un caso concreto para analizar sesgos de politica y disenar funciones de recompensa o filtros de accion.
-- Prototipado de interfaces vision-lenguaje-accion: sirve como referencia de ingenieria para definir prompts de sistema, esquemas de herramientas y reinicio de contexto cada 30 acciones.
+- Agentes de juego autonomos en Minecraft: el modelo recibe la tarea en lenguaje natural y la captura actual, y emite la accion de teclado y raton correspondiente, lo que permite construir un bucle cerrado de percepcion y actuacion sin heuristicas manuales.
+- Investigacion en aprendizaje por imitacion: sirve como referencia reproducible para estudiar como un modelo de lenguaje de 27.000 millones de parametros se adapta a politicas de accion de grano fino, con registros completos de entrenamiento y rollouts en `run/`.
+- Evaluacion de entornos de agentes: el formato de tool calling `play` facilita integrar el modelo en bancos de pruebas como MineExplorer u OpenHA para medir tasas de exito por categoria.
+- Generacion de datos sinteticos de juego: los rollouts del modelo pueden usarse como trayectorias adicionales para entrenar politicas mas pequenas o para aumentar datasets de imitacion.
+- Estudio de chunking de acciones: la variante `chunk200/` permite comparar politicas de un tick frente a bloques de cuatro ticks, util para investigar el compromiso entre latencia y coherencia temporal.
+- Prototipado de agentes multimodales con vLLM: al evaluarse con vLLM y `--dtype bfloat16`, el modelo puede desplegarse en un servidor de inferencia estandar y conectarse a un cliente que capture la pantalla y devuelva el fotograma siguiente como salida de herramienta.
+- Docencia y divulgacion: el repositorio incluye comandos, versiones de codigo con md5, registros y videos, lo que lo hace util como ejemplo completo de un pipeline VLA de principio a fin.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en MineExplorer, subconjunto fijo de 20 escenas (1.800 pasos):
+Subconjunto fijo de 20 escenas de MineExplorer (1.800 pasos):
 
-| Saltos | 1 | 2 | 3 | 4 | Total |
+| Saltos | 1 | 2 | 3 | 4 | Todos |
 |---|---|---|---|---|---|
-| Exito | 4/6 | 2/6 | 1/4 | 0/4 | 7/20 |
+| Exitos | 4/6 | 2/6 | 1/4 | 0/4 | 7/20 |
 
 Hitos alcanzados: 20/46 (MSR macro 49,2).
 
-Evaluacion en tareas OpenHA, 30 tareas x 3 ejecuciones, 600 pasos (subconjunto diagnostico, no el benchmark oficial):
+Tareas de OpenHA, 30 tareas × 3 ejecuciones, 600 pasos (subconjunto diagnostico, no el benchmark oficial):
 
 | Categoria | Exitos |
 |---|---:|
 | Minar | 14/30 |
 | Craftear | 23/30 |
-| Matar | 9/30 |
+| Combatir | 9/30 |
 | Total | 46/90 |
 
-Observacion del autor: en tareas de combate, el 46 % de las acciones del modelo son vacias, a menudo con el objetivo a la vista. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En tareas de combate, el 46 % de las acciones del modelo son vacias, a menudo con el objetivo a la vista.
+
+Comparacion con la variante `chunk200/` (mismas escenas y tareas):
+
+| Evaluacion | R4 | chunk200 |
+|---|---:|---:|
+| MineExplorer, 175 escenas | 61 exitos | 75 exitos |
+| OpenHA 30×3 | 46/90 | 49/90 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 55 GB solo para pesos (27,4 B x 2 bytes), mas overhead de KV cache y activaciones; en la practica se recomienda un minimo de 80 GB.
-- VRAM estimada en FP32: unos 110 GB solo para pesos, lo que exige multiples GPU o nodos.
-- El autor entreno con 4 GPU B200 y evaluo con vLLM en `--dtype bfloat16`; no se documentan latencias ni throughput medidos.
-- GPU recomendadas: B200 (configuracion validada por el autor), H100 80 GB o A100 80 GB para BF16; en configuraciones multi-GPU con tensor parallelism para FP32.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 en BF16 sin cuantizacion agresiva, y no se publican pesos GGUF ni cuantizados en el repositorio.
-- Opciones de despliegue: vLLM con `--dtype bfloat16` es la unica configuracion documentada; llama.cpp, Ollama y TGI no estan verificados en la informacion disponible.
-- Parametros de muestreo evaluados: temperatura 1,0, top_p 0,95, top_k 20, pensamiento desactivado.
-- Reinicio de contexto obligatorio tras 30 acciones, ya que las secuencias de entrenamiento no superan ese horizonte.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 27.356 millones de parametros, en BF16 se requieren aproximadamente 55 GB solo para pesos, mas memoria para el codificador visual, la cache KV y el contexto de hasta 16.384 tokens; en FP32 la cifra supera los 109 GB.
+- GPU recomendadas: el entrenamiento se realizo en 4 GPU B200. Para inferencia en BF16 se necesitan GPU de 80 GB o superiores, como A100 80 GB, H100 80 GB o B200; una unica GPU de 80 GB puede ser suficiente con cuantizacion o con contexto reducido.
+- GPU de consumo: no cabe en GPU de consumo de 24 GB en BF16 sin cuantizacion agresiva; no se han publicado pesos GGUF ni cuantizaciones oficiales.
+- Opciones de despliegue: vLLM con `--dtype bfloat16`, tal como se uso en la evaluacion. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La cadencia de accion es de un tick de 50 ms por llamada, lo que impone un requisito de latencia estricto en el bucle agente.
+- Almacenamiento: el repositorio ocupa 228,9 GB, lo que refleja pesos en FP32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SlowGuess/qwen38-minecraft-r4 | 27,4 B | 16.384 tokens (30 acciones) | Minecraft, accion por tick | Apache 2.0 | Hugging Face, pesos FP32 |
-| Qwen/Qwen3.8-27B (base) | 27,4 B | no disponible en la informacion | VLM generalista | no disponible en la informacion | Hugging Face |
-| Alternativas especificas de agentes Minecraft | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.8-27B Minecraft R4 | 27,36 B | 16.384 tokens | VLA por tick, imitacion | Apache 2.0 | Hugging Face, 44 descargas |
+| chunk200 (misma familia) | no disponible | no disponible | VLA por bloque de 200 ms | Apache 2.0 | Incluido en el mismo repo |
+| Qwen/Qwen3.8-27B (base) | 27 B (aproximado) | no disponible | Lenguaje y vision general | no disponible | Hugging Face |
 
-No se dispone de datos publicados de otros modelos comparables de politica por tick en Minecraft dentro de la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento queda como no disponible.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, enfoque y licencia. La variante `chunk200/` supera a R4 en las dos evaluaciones publicadas (75 frente a 61 escenas en MineExplorer; 49/90 frente a 46/90 en OpenHA).
 
 ## Limitaciones y advertencias
 
-- Horizonte de decision muy corto: las secuencias de entrenamiento cubren como maximo 30 acciones, por lo que el contexto debe reiniciarse desde el frame actual tras ese limite; no hay memoria de largo plazo.
-- Rendimiento bajo en exploracion de largo horizonte: 7/20 en el subconjunto de MineExplorer y 0/4 en tareas de 4 saltos.
-- Colapso de accion en combate: el 46 % de acciones vacias con el objetivo visible indica un sesgo de politica que puede traducirse en inaccion en produccion.
-- Sin fase de preentrenamiento especifica de Minecraft: toda la adaptacion proviene de un unico epoch supervisado, lo que limita la generalizacion a escenarios no vistos.
-- Pesos publicados en FP32 (115,7 GB de repositorio): el despliegue requiere hardware de gama alta o conversion manual a BF16, sin pesos cuantizados oficiales.
-- Riesgo de alucinacion de acciones: el modelo puede emitir secuencias plausibles pero incorrectas respecto al estado real del juego, ya que solo observa la captura actual.
-- Idiomas soportados no documentados; no se garantiza un comportamiento correcto con instrucciones de tarea en castellano u otros idiomas.
-- Sin datos de sesgos demograficos ni de seguridad; al ser un modelo de accion sobre un entorno de juego, el riesgo social es bajo, pero no hay evaluaciones de robustez adversarial.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B puede tener condiciones adicionales que no se detallan en la informacion disponible.
-- Repositorio con 0 descargas y 0 likes: no hay validacion externa de la comunidad ni reportes independientes de reproducibilidad.
+- Especializacion estrecha: el modelo solo emite acciones de Minecraft; no es adecuado como asistente conversacional general ni para vision fuera del juego.
+- Ventana de accion limitada: las secuencias de entrenamiento contienen como maximo 30 acciones, por lo que es obligatorio reiniciar el contexto desde el fotograma actual tras 30 pasos.
+- Alto porcentaje de acciones vacias en combate (46 %), a menudo con el objetivo visible, lo que indica un fallo sistematico en esa categoria.
+- Rendimiento modesto en tareas de varios saltos: 0/4 exitos en tareas de 4 saltos en MineExplorer.
+- Riesgo de alucinacion de acciones: al ser una politica de imitacion, puede emitir acciones plausibles pero incorrectas sin senal de incertidumbre.
+- Sesgos conocidos: no disponible; no se documenta analisis de sesgos.
+- Idiomas soportados: no disponible; el prompt de sistema y la tarea se proporcionan en el archivo `qwen38_policy_prompt.json`.
+- Licencia Apache 2.0, que permite uso comercial, pero el modelo base Qwen3.8-27B debe verificarse por separado.
+- Requisitos de hardware elevados: pesos en FP32 de 228,9 GB y ausencia de cuantizaciones oficiales complican el despliegue en produccion.
+- Sin datos de latencia ni throughput publicados, lo que impide garantizar el cumplimiento del tick de 50 ms en hardware concreto.
+- El subconjunto de OpenHA es diagnostico y no el benchmark oficial, por lo que las cifras no son directamente comparables con la literatura.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SlowGuess/qwen38-minecraft-r4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Dataset de entrenamiento: https://huggingface.co/datasets/SlowGuess/qwen38-minecraft-m2-data
-- Prompt de sistema y definicion de la herramienta `play`: `qwen38_policy_prompt.json` en el repositorio del modelo
-- Logs, rollouts y videos de evaluacion: carpeta `run/` del repositorio del modelo
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Registro de evaluacion y rollouts: https://huggingface.co/SlowGuess/qwen38-minecraft-r4/blob/main/run/README.md
+- Variante de bloques de 200 ms: https://huggingface.co/SlowGuess/qwen38-minecraft-r4/blob/main/chunk200/README.md

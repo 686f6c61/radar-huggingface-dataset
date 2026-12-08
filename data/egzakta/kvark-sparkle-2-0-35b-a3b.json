@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 84,
+  "downloads_30d": 119,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -55,32 +55,32 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "GPQA Diamond",
-      "metric": "Held-out confirmation accuracy (thinking on",
+      "dataset": "GPQA Diamond (32-item held-out subset)",
+      "metric": "Accuracy, 32 items (thinking on, FP8, MTP=3)",
       "value": 81.25
     },
     {
       "task": null,
-      "dataset": "MMLU-Pro",
-      "metric": "Held-out confirmation accuracy (thinking on",
+      "dataset": "MMLU-Pro (32-item held-out subset)",
+      "metric": "Accuracy, 32 items (thinking on, FP8, MTP=3)",
       "value": 81.25
     },
     {
       "task": null,
-      "dataset": "IFEval",
-      "metric": "Prompt-level strict accuracy (thinking on",
+      "dataset": "IFEval (32-item held-out subset)",
+      "metric": "Prompt-level strict accuracy, 32 items (thinking on, FP8, MTP=3)",
       "value": 87.5
     },
     {
       "task": null,
-      "dataset": "AIME 2025 + 2026",
-      "metric": "Held-out confirmation accuracy (thinking on",
+      "dataset": "AIME 2025 + 2026 (25-item held-out subset)",
+      "metric": "Accuracy, 25 items (thinking on, FP8, MTP=3)",
       "value": 84
     },
     {
       "task": null,
-      "dataset": "LiveCodeBench",
-      "metric": "Held-out v6 subset pass@1 (thinking on",
+      "dataset": "LiveCodeBench v6 (32-item held-out subset)",
+      "metric": "pass@1, 32 items (thinking on, FP8, MTP=3)",
       "value": 50
     }
   ],

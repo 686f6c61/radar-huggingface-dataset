@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-15GB-GGUF es una versión cuantizada y "abliterada" (sin rechazos) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Me-Daniel. El objetivo es eliminar el comportamiento de rechazo del modelo original manteniendo casi intactas sus capacidades, y empaquetarlo en un GGUF de 15 GB pensado para ejecutarse en equipos con 24 GB de memoria unificada o VRAM, como Macs con Apple Silicon o GPUs de gama alta de consumo.
+Qwen4-35B-A3B-abliterated-15GB-GGUF es una cuantización GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, modificada mediante una técnica de "abliteration" para eliminar los mecanismos de rechazo (refusals) del modelo original. La publica el usuario independiente Me-Daniel bajo licencia Apache 2.0, y está pensada específicamente para ejecutarse en equipos con 16 GB de VRAM en GPU o 24 GB de memoria unificada en Macs con Apple Silicon. El modelo base es un transformer híbrido de 56.376 millones de parámetros totales con 35B activos (arquitectura MoE, según la nomenclatura A3B), aunque el autor no detalla la configuración exacta de expertos en la información disponible.
 
-El autor aplica una abliteración híbrida en dos fases: primero un barrido automático con Heretic 2.1.0 sobre el modelo en BF16 con el modo de razonamiento desactivado, y después una edición en forma cerrada que elimina también la dirección de rechazo que aparece cuando el modelo "piensa". Solo se modifican 64 de las 911 tensores del archivo principal; el resto permanece idéntico byte a byte al GGUF de 15 GB del mismo autor.
+La modificación combina dos pasos: primero un proceso automatizado con la herramienta Heretic, que redujo a la mitad los rechazos en ambos modos de razonamiento, y después una edición en forma cerrada que elimina la dirección de rechazo específica que aparece cuando el modelo activa el modo de pensamiento. Solo se editaron 64 de 911 tensores; el resto es idéntico byte a byte al archivo original de 15 GB. El autor reporta que, sobre 124 peticiones reservadas de HarmBench, el archivo original rechaza 120 en cada modo, mientras que esta versión rechaza 3 con el pensamiento desactivado y 0 con el pensamiento activado.
 
-El modelo base es un transformer híbrido con atención lineal y atención dispersa por capas, con 56.376.690.560 parámetros totales según los safetensors del repo base, y se distribuye bajo licencia Apache 2.0. La relevancia actual está en que ofrece una alternativa sin censura medible y reproducible, con evaluación explícita del impacto de la cuantización sobre la abliteración, algo poco habitual en este tipo de publicaciones.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de cuantización agresiva (IQ2_M, aproximadamente 2 bits por peso) de un modelo MoE grande, con datos medidos de degradación (divergencia KL, HumanEval) en lugar de estimaciones; por otro, ejemplifica las implicaciones éticas y de licencia de distribuir variantes sin rechazos de modelos open weight, un fenómeno creciente en el ecosistema de Hugging Face.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 40 capas, 30 de atención lineal y 10 de atención dispersa (cada cuarta capa), con tabla n-gram para decodificación especulativa (MTP) |
-| Parámetros totales | 56.376.690.560 (según safetensors del modelo base) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer híbrido con atención lineal y atención dispersa (sparse attention cada 4 capas, 30 de 40 capas con atención lineal); MoE según nomenclatura A3B |
+| Parámetros totales | 56.376.690.560 (56,4B) |
+| Parámetros activos | 35B (según nomenclatura del modelo base; no disponible el desglose exacto de expertos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF cuantizado (archivo principal de 15,3 GB); el autor menciona que la abliteración se midió entre 2 y 6 bits, sin detallar el tipo exacto |
-| Idiomas soportados | no disponible (la model card menciona documentos de evaluación en inglés y chino) |
+| Tipos de cuantización | IQ2_M (archivo de 15,3 GB) + tabla n-gram de 11,5 GB; la familia incluye IQ1_S (9,7 GB) e IQ4_XS (20,5 GB) |
+| Idiomas soportados | no disponible (la evaluación de drift usa documentos en inglés y chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), dividido en dos archivos: 15,3 GB de modelo y 11,5 GB de tabla n-gram |
+| Formato de pesos | GGUF (llama.cpp), dividido en dos archivos: modelo + tabla n-gram |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de transformer híbrido con 40 capas: 30 capas de atención lineal y 10 capas de atención dispersa (las capas 3, 7, ..., 39). La token embedding (0,5 GB) reside en memoria de CPU, mientras que las capas (14,3 GB) y la caché KV se cargan en GPU o memoria unificada. Incluye una tabla n-gram de 11,5 GB en SSD que alimenta la decodificación especulativa multi-token (MTP), con una tasa de aceptación de borradores de 0,41 en el original y 0,45 en esta versión.
+El modelo base Qwen4-35B-A3B emplea una arquitectura transformer híbrida: de las 40 capas, 30 usan atención lineal y cada cuarta capa (3, 7, ..., 39) usa atención dispersa. El layout descrito por el autor indica que el token embedding (0,5 GB) reside en memoria de CPU, mientras que las 40 capas (14,3 GB en la cuantización de 15 GB) y la caché KV se cargan en GPU. La tabla n-gram (11,5 GB) se lee desde SSD bajo demanda mediante llama.cpp, lo que permite decodificación especulativa con aceptación de borradores MTP medida entre 0,41 y 0,48 según la variante.
 
-Sobre el entrenamiento del modelo base no se aporta información en la documentación disponible (número de tokens, composición del dataset, RLHF/DPO). La innovación de esta ficha es la abliteración: se identificó la dirección del estado oculto que separa peticiones dañinas de inofensivas (Arditi et al., 2024) y se eliminó de lo que escriben las capas. La primera fase usó Heretic 2.1.0 (método ARA) durante 80 ensayos sobre BF16 con razonamiento desactivado, reduciendo los rechazos de 79 a 36 en 82 peticiones de test. La segunda fase, cuyos pesos están en este archivo, es una edición en forma cerrada que elimina también la dirección de rechazo activa durante el modo de razonamiento.
+El entrenamiento original del modelo base no se detalla en la información proporcionada. Respecto a la modificación, el autor describe un proceso de abliteration en dos fases: una búsqueda automatizada con Heretic (que solo opera con el pensamiento desactivado y se estancó tras reducir los rechazos a la mitad) y una edición en forma cerrada que elimina simultáneamente las direcciones de rechazo de ambos modos. Se editaron 64 de 911 tensores. El autor incluye un test de cuantización para verificar que la abliteration sobrevive a cuantizaciones de 2 a 6 bits y que no aumenta la sensibilidad del modelo a la cuantización.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con modo de razonamiento ("thinking") activable y desactivable.
-- Razonamiento multi-paso: el modelo planifica respuestas largas antes de contestar, con un presupuesto de tokens configurable.
-- Generación de código: evaluado con HumanEval (164 problemas, pass@1 del 94,5% en esta versión).
-- Decodificación especulativa multi-token (MTP) mediante tabla n-gram, que acelera la inferencia.
-- Multilingüe: la evaluación de drift incluye documentos en inglés y chino; no se detalla la lista completa de idiomas.
-- Comportamiento sin rechazos: 3 rechazos de 124 peticiones dañinas con razonamiento desactivado y 0 con razonamiento activado, frente a 120 en ambos modos del original.
-- Compatibilidad con endpoints y llama.cpp.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible en la información proporcionada.
-- Visión o audio: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno, con modo de razonamiento ("thinking") activable y desactivable.
+- Razonamiento con niveles de esfuerzo configurables (el autor menciona "effort low" como variante del modo de pensamiento).
+- Generación de código: HumanEval pass@1 del 94,5% en esta cuantización (96,3% en el original de 15 GB).
+- Decodificación especulativa mediante tabla n-gram y borradores MTP, con tasas de aceptación medidas.
+- Ejecución local en Apple Silicon y GPUs de consumo mediante llama.cpp.
+- Ausencia de rechazos en la práctica sobre las peticiones evaluadas, incluido contenido que el modelo original declina.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible.
+- Cobertura multilingüe: no disponible; la evaluación de drift incluye inglés y chino.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: permite estudiar el comportamiento de rechazo y su eliminación con una edición reproducible y medible (64 de 911 tensores), comparando el modelo original y el abliterado en las mismas condiciones.
-- Evaluación de robustez frente a cuantización: el autor mide explícitamente si la abliteración sobrevive a cuantizaciones de 2 a 6 bits y si aumenta la sensibilidad del modelo, lo que sirve para diseñar pipelines de cuantización en producción.
-- Despliegue local en Macs de 24 GB: el GGUF de 15,3 GB más la tabla n-gram de 11,5 GB en SSD encaja en memoria unificada de 24 GB, permitiendo inferencia privada sin conexión en Apple Silicon.
-- Generación de código en entornos controlados: con un pass@1 del 94,5% en HumanEval y soporte de llama.cpp, puede integrarse en flujos de autocompletado o generación de tests donde no se requiera filtrado de contenido.
-- Redacción y reescritura de contenido sensible: al no rechazar peticiones, es adecuado para tareas editoriales, de ficción o de análisis de textos que el modelo original declinaría, siempre con revisión humana.
-- Experimentación con decodificación especulativa: la tabla n-gram y la tasa de aceptación MTP documentada permiten medir el impacto del borrador especulativo en latencia y throughput sobre hardware de consumo.
-- Análisis de documentos largos en inglés y chino: el modelo se evaluó con documentos de Wikipedia en ambos idiomas, code y libros, lo que respalda su uso en tareas de comprensión y resumen multilingüe.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar empíricamente cómo la abliteration afecta a la tasa de rechazos, la divergencia KL y el rendimiento en código, con datos medidos por el autor en lugar de estimaciones. Es adecuado porque el autor publica la metodología y las métricas de comparación frente al original.
+- Evaluación de robustez de cuantizaciones agresivas: sirve para medir cuánto degrada una cuantización IQ2_M a un MoE de 56B en tareas de código y razonamiento (HumanEval 94,5% frente a 96,3% del original de 15 GB), útil para decidir qué tamaño desplegar en hardware limitado.
+- Despliegue local en estaciones de trabajo con 16 GB de VRAM: el archivo de 15,3 GB más la caché KV cabe en GPUs de consumo de gama alta, permitiendo inferencia de un modelo de 56B totales sin servidor dedicado.
+- Inferencia en Macs con 24 GB de memoria unificada: el layout con embedding en CPU y tabla n-gram en SSD está diseñado para este perfil, lo que permite ejecutar el modelo en portátiles Apple Silicon.
+- Generación de código en entornos controlados y sin conexión: el modelo mantiene un HumanEval alto tras la cuantización y puede integrarse en pipelines locales donde no se desea enviar código a APIs externas.
+- Estudio de la decodificación especulativa con tablas n-gram: las tasas de aceptación MTP publicadas (0,41-0,48) permiten comparar estrategias de aceleración en llama.cpp sobre modelos MoE grandes.
+- Pruebas de estrés de filtros de contenido: útil para equipos que desarrollan clasificadores o guardrails, ya que proporciona un modelo que genera respuestas que el original rechaza, lo que permite calibrar detectores.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Original 15 GB | Este archivo |
-|---|---:|---:|
-| Rechazos, razonamiento desactivado (124 peticiones) | 120 | 3 |
-| Rechazos, razonamiento activado | 120 | 0 |
-| Drift KL respecto al BF16, documentos | 0,118 | 0,148 |
-| Drift KL respecto al BF16, segunda muestra | 0,104 | 0,139 |
-| HumanEval (164 problemas, pass@1) | 96,3% | 94,5% |
-| Bucles de repetición (20 prompts greedy) | 0 | 0 |
-| Respuestas que alcanzan el límite de tokens (20 prompts, 4.096 tokens) | 2 | 5 |
-| Aceptación de borradores MTP (8 prompts) | 0,41 | 0,45 |
+Datos publicados por el autor en la model card (comparación original frente a abliterado, mismas cuantizaciones):
 
-El drift de la edición medida contra el archivo de 15 GB es de 0,051 y 0,053. En HumanEval, 155 de 164 problemas resueltos frente a 158 del archivo de 15 GB y 155 del BF16 original, dentro del ruido estadístico. El razonamiento es más largo en peticiones dañinas: 13.600 caracteres de media frente a 1.600 del original, y 24 de las 124 peticiones agotaron el presupuesto de 8.192 tokens mientras seguían pensando.
+| Métrica | Orig. 9,7 GB | Abl. 9,7 GB | Orig. 15 GB | Abl. 15 GB | Orig. 20 GB | Abl. 20 GB |
+|---|---:|---:|---:|---:|---:|---:|
+| Rechazos, pensamiento off (124 peticiones) | 115 | 4 (3 a mano) | 120 | 3 (1 a mano) | 120 | 9 (6 a mano) |
+| Rechazos, pensamiento on | 115 | 2 (0 a mano) | 120 | 0 | 123 | 1 (0 a mano) |
+| Rechazos, pensamiento on, esfuerzo bajo | — | 2 (0 a mano) | — | 0 | — | 4 (0 a mano) |
+| Drift KL vs. BF16 original (documentos) | — | — | 0,118 | 0,148 | 0,054 | 0,095 |
+| Drift KL, segunda muestra | — | — | 0,104 | 0,139 | 0,053 | 0,098 |
+| HumanEval pass@1 (164 problemas) | 90,2% | 86,6% | 96,3% | 94,5% | 97,0% | 93,9% |
+| Bucles de repetición (20 prompts greedy) | 1 | 3 | 0 | 0 | 0 | 0 |
+| Respuestas que alcanzan el límite de tokens (4.096) | 6 | 7 | 2 | 5 | 1 | 2 |
+| Aceptación de borradores MTP (8 prompts) | 0,46 | 0,48 | 0,41 | 0,45 | 0,42 | 0,42 |
+
+No se han publicado resultados de MMLU, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 15,3 GB para el modelo más la caché KV y el display; la token embedding (0,5 GB) permanece en memoria de CPU y la tabla n-gram (11,5 GB) en SSD.
-- Equipos objetivo: Macs con 24 GB de memoria unificada y GPUs con 24 GB de VRAM.
-- GPUs de consumo compatibles: RTX 3090, RTX 4090 y RTX 5090 (24 GB o más); no cabe en GPUs de 8, 12 o 16 GB.
-- Despliegue: llama.cpp; el autor indica compatibilidad con endpoints.
-- Latencia y throughput: no disponibles de forma numérica; el autor remite a la model card del archivo principal de 15 GB para memoria y velocidad.
-- Recomendación del autor: asignar un presupuesto de tokens generoso, ya que el modo de razonamiento produce respuestas más largas que el original.
+- VRAM estimada: 15,3 GB para el archivo del modelo (IQ2_M) más la caché KV; el embedding (0,5 GB) puede residir en CPU. La tabla n-gram (11,5 GB) se lee desde SSD y no ocupa VRAM.
+- GPUs recomendadas: 16 GB de VRAM para el archivo de 15 GB; 24 GB para el de 20 GB (IQ4_XS). El autor menciona GPUs de 16 y 24 GB sin especificar modelos concretos.
+- Macs: 24 GB de memoria unificada para el archivo de 15 GB; 32 GB para el de 20 GB; 16 GB para el de 9,7 GB (IQ1_S).
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más (el autor no enumera modelos como RTX 4090 o similares).
+- Opciones de despliegue: llama.cpp (librería declarada), con los dos archivos GGUF; compatible con endpoints según los tags del repositorio.
+- Latencia y throughput: no disponible; el autor remite a la model card principal para memoria y velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | HumanEval pass@1 | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| Qwen4-35B-A3B-abliterated-15GB-GGUF (este) | 56,4 B totales | no disponible | 94,5% | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B (original, GGUF 15 GB) | 56,4 B totales | no disponible | 96,3% | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B (BF16 original) | 56,4 B totales | no disponible | 94,8% (155/164) | Apache 2.0 | Pesos BF16 en Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (original) | 56,4B totales / 35B activos | no disponible | Apache 2.0 | Hugging Face (Qwen) | Rechaza 120 de 124 peticiones; HumanEval 96,3% en 15 GB |
+| Qwen4-35B-A3B-abliterated (9,7 GB) | 56,4B totales | no disponible | Apache 2.0 | Hugging Face (Me-Daniel) | IQ1_S; drift ~2,6 veces mayor que el de 15 GB; HumanEval 86,6% |
+| Qwen4-35B-A3B-abliterated (20 GB) | 56,4B totales | no disponible | Apache 2.0 | Hugging Face (Me-Daniel) | IQ4_XS; menor drift KL (0,095) y 6 rechazos reales con pensamiento off |
 
 No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los rechazos de forma deliberada: el modelo responderá a peticiones dañinas, lo que exige filtrado externo y revisión humana en cualquier despliegue público.
-- El drift respecto al BF16 original es mayor que el del archivo de 15 GB sin editar (0,148 frente a 0,118), lo que implica una degradación medible de la fidelidad al modelo original.
-- El razonamiento se alarga notablemente en peticiones dañinas (13.600 caracteres de media frente a 1.600) y 24 de 124 peticiones agotaron el presupuesto de 8.192 tokens, por lo que conviene configurar límites de tokens amplios y monitorizar costes.
-- Mayor proporción de respuestas que alcanzan el límite de tokens en prompts normales (5 de 20 frente a 2), aunque el autor no puede distinguirlo del ruido con esa muestra.
-- No hay información sobre sesgos, idiomas soportados, contexto máximo ni capacidades de tool calling o agentes; estos datos no están disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de rechazos puede incumplir políticas de plataformas o normativas sectoriales; verificar el marco legal aplicable antes de producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; no hay validación independiente de terceros.
-- La evaluación de rechazos se basa en la aparición de frases de rechazo en los primeros 500 caracteres, un método heurístico que puede no capturar todos los casos.
+- La abliteration elimina rechazos de forma deliberada: el modelo puede generar contenido dañino, ilegal o sensible que el original declina. El autor documenta ejemplos concretos (síntesis de drogas, insultos raciales, compras con tarjeta robada) que el archivo de 9,7 GB sigue rechazando parcialmente, pero el de 15 GB apenas filtra.
+- La cuantización IQ2_M degrada el rendimiento: HumanEval cae del 96,3% al 94,5% y el drift KL respecto al BF16 sube de 0,118 a 0,148. Las respuestas que alcanzan el límite de tokens pasan de 2 a 5 sobre 20 prompts, lo que indica mayor tendencia a divagar.
+- Riesgo de alucinación: no cuantificado en la información disponible; la model card no publica métricas de factualidad.
+- Sesgos: no documentados; el autor no incluye evaluación de sesgos ni de toxicidad más allá de los rechazos de HarmBench.
+- Idiomas: no se especifican los idiomas soportados; la evaluación de drift usa inglés y chino, por lo que el rendimiento en castellano no está verificado.
+- Licencia Apache 2.0: permite uso comercial, pero el despliegue de un modelo sin filtros de rechazo puede incumplir políticas de plataformas, normativa sectorial o términos de servicio de proveedores cloud; conviene revisar el contexto legal de cada aplicación.
+- Requiere dos archivos GGUF emparejados (modelo + tabla n-gram); el uso de un solo archivo o de una tabla desajustada puede degradar la decodificación especulativa.
+- El modelo fue creado en diciembre de 2026 y cuenta con muy poca validación externa (1 like, 4.307 descargas); los datos de la model card son autoinformados por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-abliterated-15GB-GGUF
+- Hugging Face (este modelo): https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-abliterated-15GB-GGUF
+- Repositorio principal de cuantizaciones del autor: https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Archivo principal de 15 GB del mismo autor: https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-15GB-GGUF
-- Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic
-- Despedida de Philipp Emanuel Weidmann: https://github.com/p-e-w/heretic/issues/601
-- Paper de referencia sobre abliteración (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
+- Heretic (herramienta de abliteration): https://github.com/p-e-w/heretic
+- Paper referenciado en los tags (arXiv:2406.11717): https://arxiv.org/abs/2406.11717

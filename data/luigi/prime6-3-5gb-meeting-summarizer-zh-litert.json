@@ -5,7 +5,7 @@
   "author": "Luigi",
   "url": "https://huggingface.co/Luigi/Prime6-3.5GB-meeting-summarizer-zh-LiteRT",
   "created_at": "2026-12-04T13:09:45.000Z",
-  "updated_at": "2026-12-06T09:18:03.000Z",
+  "updated_at": "2026-12-07T23:38:44.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "summarization",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 37,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,29 +49,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Luigi - Super Mario Wiki, the Mario encyclopedia",
-      "url": "https://www.mariowiki.com/Luigi",
-      "snippet": "Luigi is Mario's younger but taller twin brother, the secondary protagonist of the Super Mario franchise, and the main protagonist of …"
-    },
-    {
       "title": "Luigi — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Luigi",
-      "snippet": "Bébé Luigi se fait surtout remarquer par ses pleurs, comme dans Mario et Luigi : Les Frères du temps, où il pleure à plusieurs …"
+      "snippet": "Luigi ... Luigi (ルイージ, Ruīji?) est un personnage de jeu vidéo, frère de Mario dans la série de jeux vidéo du même nom. Il apparaît …Read more"
     },
     {
-      "title": "Luigi (character) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Luigi_(character)",
-      "snippet": "Luigi first appeared in Mario Bros., a 1983 platform game, in which he was originally designed as a palette swap of Mario with a …"
-    },
-    {
-      "title": "Luigi - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Luigi",
-      "snippet": "This disambiguation page lists articles associated with the title Luigi. If an internal link incorrectly led you here, you may wish to …"
+      "title": "Luigi - Super Mario Wiki, the Mario encyclopedia",
+      "url": "https://www.mariowiki.com/Luigi",
+      "snippet": "Luigi is Mario's younger but taller twin brother, the secondary protagonist of the Super Mario franchise, and the main protagonist of …Read more"
     },
     {
       "title": "Luigi | Wiki Mario | Fandom",
       "url": "https://mario.fandom.com/fr/wiki/Luigi",
-      "snippet": "Luigi existe depuis Mario Bros. et revient dans presque tous les opus. À première vue, Luigi se présente comme un peureux …"
+      "snippet": "Luigi existe depuis Mario Bros. et revient dans presque tous les opus. À première vue, Luigi se présente comme un peureux …Read more"
+    },
+    {
+      "title": "Luigi - Wiki Mario, l’encyclopédie en ligne dédiée à Mario et à ses …",
+      "url": "https://wikimario.fr/Luigi",
+      "snippet": "Luigi est un protagoniste des séries de jeux vidéo Super Mario, Super Mario Bros. et Super Mario Land. Il est un humain originaire …Read more"
+    },
+    {
+      "title": "Luigi Mangione - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Luigi_Mangione",
+      "snippet": "Luigi Nicholas Mangione (/ ˌmændʒiˈoʊni / ⓘ MAN-jee-OH-nee; [7][8] born May 6, 1998) is an American man who pleaded guilty to …Read more"
     }
   ]
 }

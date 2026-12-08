@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "bascilly-pebble/Pebble-25M-Chat-MLX",
+  "slug": "bascilly-pebble-pebble-25m-chat-mlx",
+  "author": "bascilly-pebble",
+  "url": "https://huggingface.co/bascilly-pebble/Pebble-25M-Chat-MLX",
+  "created_at": "2026-12-08T04:45:21.000Z",
+  "updated_at": "2026-12-08T04:46:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "pebble_25m",
+    "pebble",
+    "mamba2",
+    "bascilly-ai",
+    "bascilly-pebble",
+    "text-generation",
+    "custom_code",
+    "en",
+    "base_model:bascilly-ai/Pebble-25M-Chat-MLX",
+    "base_model:finetune:bascilly-ai/Pebble-25M-Chat-MLX",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 24486710,
+  "parameters_human": "24.5M",
+  "storage_bytes": 49025760,
+  "storage_human": "49 MB",
+  "context_length": null,
+  "base_model": "bascilly-ai/Pebble-25M-Chat-MLX",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

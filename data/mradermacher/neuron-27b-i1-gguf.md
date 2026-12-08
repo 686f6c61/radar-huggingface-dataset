@@ -2,87 +2,104 @@
 
 ## Resumen
 
-Neuron-27B-i1-GGUF es una colección de cuantizaciones GGUF del modelo Sethblocks/Neuron-27B, publicada por mradermacher. El modelo original es un transformer denso de aproximadamente 26.900 millones de parámetros (26.895.998.464 según los pesos en safetensors), orientado a conversación, roleplay, uso como agente y generación de código. Esta versión no es un modelo nuevo: es un empaquetado en formato GGUF con cuantizaciones ponderadas mediante imatrix, pensado para ejecución local con llama.cpp y derivados.
+Neuron-27B-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo Sethblocks/Neuron-27B, publicada por el usuario mradermacher, especializado en la generación de cuantizaciones con imatrix para la comunidad de inferencia local. El modelo base es un transformer denso de aproximadamente 26.900 millones de parámetros (26,9 B), orientado a conversación, roleplay, uso como agente y generación de código, según las etiquetas de la model card. Esta versión no es un modelo nuevo, sino una distribución de pesos cuantizados pensada para ejecutarse con llama.cpp y derivados (Ollama, LM Studio, KoboldCpp) en hardware de consumo.
 
-La relevancia de esta ficha está en el formato de despliegue: al tratarse de cuantizaciones GGUF, permite ejecutar un modelo de ~27B en hardware de consumo mediante tipos de cuantización que van desde Q2_K (unos 11,2 GB) hasta Q6_K. El autor incluye además el fichero imatrix, que permite generar cuantizaciones propias con la misma matriz de importancia.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 27 B en equipos con 16-24 GB de VRAM o incluso en configuraciones con menos memoria usando cuantizaciones agresivas, manteniendo buena parte de la calidad del original gracias al uso de matrices de importancia (imatrix). El repositorio incluye 23 variantes de cuantización que van desde IQ1_S (7,8 GB) hasta Q6_K (22,2 GB), además del fichero imatrix para generar cuantizaciones propias.
 
-La información publicada es escasa: la model card no detalla arquitectura interna, dataset de entrenamiento, longitud de contexto ni licencia. Todos esos datos se marcan como no disponibles en esta ficha, salvo los que se pueden inferir del repositorio (tamaño, formato, idioma declarado y etiquetas de uso).
+Cabe señalar que la información publicada es escasa: no se detallan la arquitectura interna del modelo base, la longitud de contexto, la licencia ni los datos de entrenamiento. Esta ficha refleja únicamente lo que consta en la información disponible y marca como "no disponible" todo aquello que no se ha publicado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer denso, inferido del tamaño y del formato de pesos; no confirmado en la model card) |
-| Parámetros totales | 26.895.998.464 (~26,9B) |
-| Parámetros activos | no aplica (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | i1-Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL (small), Q5_K_S, Q5_K_M, Q6_K, además de fichero imatrix |
-| Idiomas soportados | en (inglés, según la model card) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
-| Tamaño del repositorio | 50,9 GB |
+| Arquitectura | Transformer denso (detalles no disponibles) |
+| Parametros totales | 26.895.998.464 (26,9 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas con imatrix) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
+| Tamano del repositorio | 305,8 GB (todas las variantes) |
 | Modelo base | Sethblocks/Neuron-27B |
 | Cuantizador | mradermacher |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Sethblocks/Neuron-27B en la documentación proporcionada: no se especifica si es un transformer estándar, si emplea atención lineal, decodificación especulativa u otra innovación. El recuento de parámetros (~26,9B) y el formato de pesos en safetensors son compatibles con un transformer denso, pero esto es una inferencia y no un dato confirmado.
+No se dispone de información publicada sobre la arquitectura interna del modelo base Sethblocks/Neuron-27B más allá de que se trata de un transformer denso de 26,9 B de parámetros. La model card del repositorio de cuantizaciones no incluye detalles sobre el número de capas, dimensiones ocultas, mecanismo de atención, tipo de tokenizador ni innovaciones técnicas como decodificación especulativa o atención lineal.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones. Las etiquetas de la model card (conversational, roleplay, agent, code) sugieren un ajuste orientado a diálogo y tareas de agente, pero no se detalla el proceso. La única información técnica concreta es la relativa al proceso de cuantización: mradermacher ha generado cuantizaciones ponderadas con imatrix (etiqueta i1), lo que implica el uso de una matriz de importancia para preservar los pesos más relevantes en los tipos de cuantización bajos.
+Tampoco se documentan los datos de entrenamiento: no consta el número de tokens, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. Las etiquetas de la model card apuntan a un uso conversacional, de roleplay, de agente y de código, lo que sugiere un ajuste orientado a instrucciones y diálogo, pero no se aportan evidencias técnicas al respecto.
+
+La contribución técnica de este repositorio es la cuantización: mradermacher ha generado las variantes i1 (cuantización con matrices de importancia) a partir del modelo en formato Hugging Face (convert_type: hf), con output_tensor_quantised activado. El fichero imatrix incluido (0,1 GB) permite a otros usuarios generar sus propias cuantizaciones con la misma matriz de importancia, lo que mejora la calidad respecto a cuantizaciones estáticas de tamaño equivalente.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta "conversational".
-- Roleplay y diálogo de personaje, según la etiqueta "roleplay".
-- Uso como agente, según la etiqueta "agent"; no se detalla si soporta tool calling o function calling de forma nativa.
-- Generación de código, según la etiqueta "code"; no se especifica el rendimiento ni los lenguajes cubiertos.
-- Capacidades multilingües: limitadas al inglés según el campo language de la model card.
-- No se documentan capacidades de visión, audio, modo de razonamiento explícito (thinking) ni etiquetas think.
+- Generación de texto conversacional: el modelo está etiquetado como "conversational", por lo que está pensado para diálogo multi-turno.
+- Roleplay: etiqueta explícita "roleplay", orientada a personajes y narrativa interactiva.
+- Uso como agente: etiqueta "agent", lo que sugiere capacidad para seguir instrucciones en flujos de varios pasos, aunque no se documenta soporte formal de tool calling.
+- Generación de código: etiqueta "code", orientada a tareas de programación, sin benchmarks publicados que lo respalden.
+- Multilingüismo: limitado al inglés según el campo language de la model card; no se declaran otros idiomas.
+- No se documentan capacidades de visión, audio, modo thinking ni function calling estructurado.
 
 ## Casos de uso
 
-- Asistente conversacional local: al estar disponible en GGUF, el modelo puede ejecutarse con llama.cpp u Ollama en una estación de trabajo, gestionando diálogos multi-turno en inglés sin depender de servicios en la nube. Adecuado por su tamaño (~27B) y su orientación conversacional declarada.
-- Roleplay y narrativa interactiva: las etiquetas del modelo indican ajuste para roleplay; se puede desplegar en aplicaciones de ficción interactiva o chatbots de personaje con cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y VRAM.
-- Agente de automatización de tareas: la etiqueta "agent" sugiere uso en flujos multi-paso; se integraría en un orquestador que gestione llamadas a herramientas, aunque la ausencia de documentación sobre tool calling obliga a validar esta capacidad empíricamente antes de producción.
-- Generación de código en local: para entornos con requisitos de privacidad, una cuantización Q4_K_M permite ejecutar el modelo en una GPU de consumo y generar fragmentos de código sin enviar datos a terceros.
-- Prototipado e investigación: el fichero imatrix incluido permite a investigadores generar sus propias cuantizaciones con distintos tipos y evaluar el impacto en calidad, útil para estudiar el efecto de la cuantización en modelos de ~27B.
-- Despliegue en hardware limitado: la cuantización i1-Q2_K (11,2 GB) permite ejecutar el modelo en GPUs con 12-16 GB de VRAM, aunque con pérdida de calidad; útil para pruebas y demos.
-- Fine-tuning posterior sobre la base original: quien necesite ajustar el modelo puede partir de Sethblocks/Neuron-27B en safetensors y usar las cuantizaciones solo para inferencia.
+- Asistente conversacional local: desplegar la cuantización Q4_K_M (16,8 GB) con llama.cpp u Ollama para un chatbot de escritorio en inglés que funcione sin conexión y sin enviar datos a la nube, aprovechando el ajuste conversacional del modelo base.
+- Roleplay y narrativa interactiva: usar la variante Q5_K_M (19,4 GB) en LM Studio o KoboldCpp para sesiones de escritura creativa con personajes, donde el ajuste específico de roleplay del modelo base aporta coherencia de personaje a lo largo de la conversación.
+- Generación de código en local: emplear IQ4_XS (15,4 GB) en un flujo de autocompletado o generación de fragmentos con llama.cpp, adecuado para entornos donde no se permite enviar código a APIs externas.
+- Prototipado de agentes: usar Q4_K_S (15,7 GB) como motor de razonamiento en un pipeline de agente sencillo con llamadas a herramientas orquestadas externamente, dado que el modelo está etiquetado como "agent" aunque no se documente tool calling nativo.
+- Evaluación de calidad frente a cuantización: comparar las variantes IQ3_S (12,7 GB) y Q4_K_M (16,8 GB) sobre el mismo conjunto de prompts para medir la degradación por cuantización antes de fijar una variante en producción.
+- Generación de cuantizaciones propias: descargar el fichero imatrix (0,1 GB) y generar variantes a medida con llama.cpp para ajustar el equilibrio tamaño/calidad a un hardware concreto.
+- Despliegue en estaciones de trabajo con GPU de 24 GB: la variante Q6_K (22,2 GB) cabe en una RTX 3090 o 4090 con contexto moderado, ofreciendo una calidad prácticamente equivalente al modelo sin cuantizar según la propia model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamaño del fichero GGUF más overhead. La cuantización i1-Q2_K ocupa 11,2 GB; Q4_K_M se sitúa en torno a 16-17 GB; Q5_K_M en torno a 19-20 GB; Q6_K en torno a 22-23 GB (estimaciones basadas en el tamaño del modelo y el tipo de cuantización; no confirmadas por el autor).
-- GPU recomendadas: para Q4_K_M o superiores, GPUs con 24 GB de VRAM (RTX 3090, RTX 4090, A10G, L4) o superiores; para Q2_K, GPUs con 12-16 GB (RTX 4070 Ti, RTX 4080).
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 con cuantizaciones Q4_K_M o Q5_K_M; en GPUs de 12-16 GB solo con cuantizaciones bajas (Q2_K, IQ2, IQ3).
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python o text-generation-webui). No se documenta compatibilidad con vLLM o TGI para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (pesos + overhead de contexto y caché KV):
+  - IQ1_S (7,8 GB): apta para GPU de 8-10 GB o CPU con 16 GB de RAM.
+  - IQ2_M (10,5 GB): GPU de 12 GB (RTX 3060 12 GB, RTX 4070).
+  - IQ3_S (12,7 GB): GPU de 16 GB (RTX 4060 Ti 16 GB, RTX 4080).
+  - IQ4_XS (15,4 GB) y Q4_K_S (15,7 GB): GPU de 16-20 GB; en 16 GB requiere contexto reducido.
+  - Q4_K_M (16,8 GB): GPU de 20-24 GB o RTX 4090 con contexto moderado.
+  - Q5_K_M (19,4 GB): GPU de 24 GB (RTX 3090, RTX 4090, A10G).
+  - Q6_K (22,2 GB): GPU de 24 GB con contexto corto; A100 40 GB o H100 para contexto amplio.
+- GPU recomendadas: RTX 4090/3090 (24 GB) para Q4_K_M y Q5_K_M; A100 40 GB u H100 para Q6_K con contexto largo; RTX 3060 12 GB para IQ2_M.
+- Cabe en GPU de consumo: sí, desde IQ1_S hasta Q6_K según el modelo de GPU; las variantes Q4_K_M y Q5_K_M son las más equilibradas para 24 GB.
+- Opciones de despliegue: llama.cpp (referencia para GGUF), Ollama, LM Studio, KoboldCpp, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no son la vía natural para GGUF, aunque existen soportes parciales.
+- Latencia y throughput: no disponibles; dependen de la GPU, la variante y la longitud de contexto. Como referencia orientativa, un modelo denso de 27 B en Q4_K_M en una RTX 4090 suele moverse en decenas de tokens por segundo, pero no se aportan mediciones oficiales.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni comparaciones con otros modelos, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Neuron-27B (i1-GGUF) | 26,9 B | No disponible | No disponible | GGUF (23 variantes) | Foco en conversacion, roleplay, agente y codigo |
+| Modelo base Sethblocks/Neuron-27B | 26,9 B | No disponible | No disponible | safetensors | Referencia sin cuantizar |
+| Cuantizaciones estaticas Neuron-27B-GGUF | 26,9 B | No disponible | No disponible | GGUF | Mismo modelo sin imatrix, menor calidad a igual tamano |
+
+No se dispone de información suficiente para comparar con modelos de otros autores de la misma categoría (por ejemplo, otras familias de 27 B orientadas a conversación) sin inventar datos. La comparación directa más fiable es frente al modelo base y frente a las cuantizaciones estáticas del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base Sethblocks/Neuron-27B antes de cualquier despliegue en producción.
-- Idioma limitado al inglés según la model card; el rendimiento en castellano no está documentado.
-- Sin datos de benchmarks: no hay evidencia publicada sobre calidad, alucinación o robustez.
-- Las cuantizaciones bajas (Q2_K, IQ1, IQ2) degradan la calidad de forma notable; el propio autor advierte que IQ3_XXS es probablemente mejor que i1-Q2_K.
-- La model card no documenta soporte de tool calling ni de razonamiento multi-paso, pese a la etiqueta "agent"; conviene validarlo antes de usarlo en pipelines de agentes.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay evaluación específica disponible para este modelo.
-- Sesgos: no documentados; al ser un modelo entrenado principalmente en inglés, es probable que presente sesgos culturales y lingüísticos de ese dominio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base Sethblocks/Neuron-27B antes de desplegarlo en producción.
+- Idiomas: solo se declara inglés; el rendimiento en castellano no está garantizado ni documentado.
+- Contexto: no se publica la longitud de contexto del modelo base, lo que impide planificar aplicaciones con ventanas largas.
+- Alucinación: no hay evaluaciones publicadas de fidelidad; como todo modelo generativo, puede producir información falsa, especialmente en tareas factuales.
+- Sesgos: no se documentan análisis de sesgos ni de seguridad; se desconoce el filtrado del dataset de entrenamiento.
+- Cuantizaciones agresivas: las variantes IQ1 e IQ2 (7,8-10,5 GB) degradan notablemente la calidad; la propia model card advierte que IQ1_S es "para desesperados" y Q2_K_S es de "calidad muy baja".
+- Tool calling: aunque la etiqueta "agent" está presente, no se documenta soporte formal de function calling estructurado; la integración con herramientas debe orquestarse externamente.
+- Repositorio de gran tamaño: 305,8 GB en total; conviene descargar solo la variante necesaria para evitar consumo de disco y ancho de banda.
+- Fecha de creación futura en los metadatos (2026-12-04): conviene tratar las fechas del repositorio con cautela.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Neuron-27B-i1-GGUF
+- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/Neuron-27B-i1-GGUF
 - Modelo base: https://huggingface.co/Sethblocks/Neuron-27B
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Neuron-27B-GGUF
+- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/Neuron-27B-GGUF
 - Página de descargas del cuantizador: https://hf.tst.eu/model#Neuron-27B-i1-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de tipos de cuantización (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Empresa del cuantizador: https://www.nethype.de/

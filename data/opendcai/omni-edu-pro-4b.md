@@ -2,74 +2,113 @@
 
 ## Resumen
 
-Omni-Edu-Pro-4B es un modelo publicado en Hugging Face por la organizacion OpenDCAI bajo el identificador `OpenDCAI/Omni-Edu-Pro-4B`. Por el nombre y el sufijo "Edu" cabe inferir una orientacion hacia el ambito educativo, y por el sufijo "4B" un tamano de aproximadamente 4.000 millones de parametros, si bien ninguno de estos extremos esta confirmado en la informacion disponible. La model card publicada no contiene mas que la declaracion de licencia, sin descripcion, arquitectura, datos de entrenamiento ni resultados.
+Omni-Edu-Pro-4B es un modelo multimodal de tipo image-text-to-text desarrollado por OpenDCAI, orientado especificamente al ambito educativo K-12 (ensenanza primaria y secundaria). Se construye mediante un ajuste fino con optimizacion de politica proximal (PPO) sobre el modelo base OmniEdu-4B, utilizando el dataset Omni-Edu-Pro. El resultado es un modelo de 4.539 millones de parametros que combina capacidades de resolucion de problemas academicos con razonamiento pedagogico y diagnostico del aprendizaje.
 
-El modelo se distribuye con licencia Apache 2.0, lo que permite uso comercial y modificacion sin restricciones adicionales mas alla de las obligatorias de la propia licencia. En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha (23 de noviembre de 2026), lo que sugiere una publicacion reciente y sin traccion comunitaria documentada.
+El modelo forma parte de una familia de tres tamanos (4B, 9B y 27B) que comparten la misma clase de implementacion `Qwen3_5ForConditionalGeneration`, lo que indica una arquitectura derivada de la familia Qwen 3.5 con capacidad de procesamiento conjunto de texto e imagen. Su propuesta de valor no se limita a resolver ejercicios: incorpora anclaje curricular (conectar preguntas y conceptos con estandares y prerequisitos), razonamiento diagnostico (identificar misconceptions y lagunas de comprension) y soporte pedagogico (feedback dirigido, preguntas guia y andamiaje).
 
-Dada la ausencia total de documentacion tecnica, esta ficha se limita a consignar los datos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos apartados que la model card no cubre. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requiere consultar directamente los pesos y realizar una evaluacion propia.
+Es relevante ahora porque cubre un nicho poco atendido por los modelos generalistas: la tutoria automatica con fundamento curricular y capacidad de analisis del error, no solo la generacion de respuestas correctas. La licencia Apache 2.0 y su tamano contenido (4B) lo hacen desplegable en infraestructura modesta, lo que facilita su adopcion en herramientas de asistencia docente e investigacion educativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el sufijo "4B" del nombre sugiere ~4.000 millones, sin confirmar) |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, derivada de Qwen 3.5) |
+| Parametros totales | 4.539.265.536 (aproximadamente 4,54B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | BF16 (pesos oficiales); otras cuantizaciones no documentadas en la informacion disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no incluye informacion sobre la arquitectura (transformer denso, MoE, hibrida u otra), el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+El modelo emplea la clase `Qwen3_5ForConditionalGeneration`, lo que lo situa en la estirpe de los transformers multimodales de Qwen 3.5, capaces de procesar entradas de texto e imagen de forma conjunta. El pipeline declarado es image-text-to-text, y la model card especifica que debe usarse tanto la clase multimodal como el processor incluso para conversaciones exclusivamente de texto. El repositorio contiene los pesos completos en precision BF16 (9,1 GB).
 
-El unico metadato estructural disponible es el identificador del modelo, que sugiere un tamano en torno a los 4.000 millones de parametros y una orientacion educativa, pero se trata de una inferencia a partir del nombre y no de un dato confirmado por el autor.
+El entrenamiento parte del modelo OmniEdu-4B y aplica un ajuste fino con PPO (optimizacion de politica proximal) sobre el dataset Omni-Edu-Pro. Se trata, por tanto, de un refinamiento por aprendizaje reforzado orientado a alinear el comportamiento del modelo con objetivos pedagogicos: resolucion de problemas K-12, anclaje curricular, diagnostico de errores y generacion de retroalimentacion. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas adicionales de SFT o DPO. La model card indica que el chat template debe formatearse con `enable_thinking=False`.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de generacion de codigo, matematicas, vision, audio ni multimodalidad.
-- No hay confirmacion de soporte de tool calling ni function calling.
-- No hay confirmacion de capacidades agenticas o de razonamiento multi-paso.
-- No hay confirmacion de cobertura multilingue ni de los idiomas soportados.
-- No se documenta ningun modo especial (thinking mode, decodificacion extendida, etc.).
+- Competencia por asignaturas: resolucion de problemas de nivel K-12 en multiples materias y formatos de entrada, incluyendo texto e imagen.
+- Anclaje curricular: conexion de preguntas, conceptos y soluciones con estandares curriculares y prerequisitos.
+- Razonamiento diagnostico: identificacion de misconceptions y lagunas en la comprension del estudiante.
+- Soporte pedagogico: generacion de feedback dirigido, preguntas guia, explicaciones y andamiaje progresivo.
+- Procesamiento multimodal: aceptacion de imagenes junto al texto (por ejemplo, fotografias de enunciados de examen) mediante el processor.
+- Conversacion multi-turno: formato de chat con roles de usuario y asistente.
+- Control de modo de razonamiento: soporte de la opcion `enable_thinking` del template, con recomendacion de mantenerla desactivada.
+- Despliegue compatible con API OpenAI mediante vLLM, segun el repositorio del proyecto.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin documentacion tecnica que acredite las capacidades del modelo. La informacion disponible no permite determinar si el modelo soporta generacion de texto de calidad, razonamiento, codigo, matematicas, tool calling, contexto largo o capacidades multilingues, que son los requisitos previos para justificar cualquier escenario de aplicacion. Cualquier caso de uso propuesto seria especulativo y contravendria la regla de no inventar datos.
-
-Para evaluar su idoneidad en escenarios como tutoria educativa automatizada, generacion de material didactico, atencion al cliente o generacion de codigo, seria necesario descargar los pesos, inspeccionar la configuracion del modelo y ejecutar una bateria de evaluaciones propias.
+- Tutoria automatica de matematicas: el modelo resuelve ejercicios de nivel K-12 y, ademas, explica el procedimiento paso a paso y detecta el error conceptual del alumno, lo que permite construir un tutor conversacional que no solo da la respuesta correcta sino que guia el aprendizaje.
+- Correccion de examenes con imagen: gracias a su capacidad image-text-to-text, un docente puede fotografiar un examen manuscrito o impreso y obtener la resolucion, la identificacion de errores y una propuesta de retroalimentacion, reduciendo el tiempo de correccion.
+- Diagnostico de lagunas de aprendizaje: el modelo puede analizar las respuestas de un estudiante y mapear los fallos a prerequisitos curriculares concretos, generando un perfil de dificultades util para planes de refuerzo personalizados.
+- Asistencia a la planificacion docente: a partir de un estandar curricular, el modelo puede generar secuencias de preguntas guia, ejercicios de andamiaje y explicaciones alternativas adaptadas al nivel del curso.
+- Generacion de material didactico multiformato: produccion de explicaciones, preguntas de practica y soluciones comentadas a partir de enunciados en texto o imagen, integrable en plataformas de e-learning.
+- Investigacion educativa: el modelo sirve como base para experimentos sobre razonamiento pedagogico, analisis de misconceptions y evaluacion automatica de tutoria, dado que su licencia Apache 2.0 permite uso academico y comercial sin restricciones.
+- Despliegue en infraestructura modesta: con 4,54B de parametros, puede servirse mediante vLLM con una unica GPU de gama alta o media-alta, lo que lo hace viable para pilotos en centros educativos o startups EdTech.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye resultados declarados por el autor para la familia completa. La columna correspondiente a este modelo es la de 4B (etiquetada como OmniEdu-4B-Pro). Los valores son porcentajes, salvo LongTutor-T, que usa escala 1-5.
+
+| Metrica | Omni-Edu-Pro-4B | Omni-Edu-Pro-9B | Omni-Edu-Pro-27B |
+|---|---:|---:|---:|
+| K12-Bench EM | 60,26% | 61,41% | 64,53% |
+| K12-Bench F1 | 73,28% | 75,17% | 77,63% |
+| MathFish Acc. | 84,61% | 84,20% | 86,60% |
+| EDUMATH MaC | 88,00% | 92,39% | 93,50% |
+| GAOKAO-Bench Full | 90,87% | 93,73% | 97,40% |
+| EXAMS-V | 61,63% | 67,00% | 69,71% |
+| MDK12-Bench Full | 58,82% | 62,07% | 67,76% |
+| MathTutor-S | 93,37% | 88,95% | 90,06% |
+| MathTutor-SH | 93,62% | 87,23% | 91,49% |
+| MathTutor Overall | 92,33% | 91,01% | 92,76% |
+| TutorBench | 51,07% | 53,16% | 59,69% |
+| LongTutor-E | 67,45% | 68,30% | 78,41% |
+| LongTutor-T | 2,34 | 2,55 | 2,96 |
+
+Destaca que el modelo de 4B supera a los modelos mayores en MathTutor-S, MathTutor-SH y MathTutor Overall, y queda cerca en MathFish, mientras que pierde terreno en tareas de conocimiento amplio (GAOKAO-Bench, MDK12-Bench) y en tutoria conversacional larga (LongTutor, TutorBench). El model-index oficial no contiene entradas adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia puramente orientativa, un modelo denso de ~4.000 millones de parametros en FP16 requeriria del orden de 8 GB de VRAM solo para los pesos, y en cuantizacion de 4 bits del orden de 2-3 GB, pero estos calculos no estan confirmados para este modelo concreto.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 9-10 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 16-24 GB para contextos moderados.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para BF16; RTX 3090 (24 GB) tambien es viable.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y, con cuantizacion adicional no documentada oficialmente, potencialmente en GPUs de 12-16 GB.
+- Opciones de despliegue: transformers (clase `Qwen3_5ForConditionalGeneration` con `AutoProcessor`), vLLM con API compatible con OpenAI (ejemplo en el repositorio del proyecto). Soporte de llama.cpp, Ollama o TGI no documentado en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La falta de especificaciones confirmadas (parametros, contexto, licencia de uso practico, rendimiento) impide establecer una comparacion rigurosa con alternativas de la misma categoria. No se dispone de datos de benchmarks ni de arquitectura que permitan situar el modelo frente a otros modelos de ~4B parametros.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Omni-Edu-Pro-4B | 4,54B | no disponible | Tutoria K-12 multimodal con PPO | Apache 2.0 | Hugging Face |
+| Omni-Edu-Pro-9B | no disponible | no disponible | Tutoria K-12 multimodal con PPO | Apache 2.0 | Hugging Face |
+| Omni-Edu-Pro-27B | no disponible | no disponible | Tutoria K-12 multimodal con PPO | Apache 2.0 | Hugging Face |
+| OmniEdu-4B (base) | 4B | no disponible | Modelo educativo base | no disponible | Hugging Face |
+
+No se dispone de datos de benchmarks de modelos externos comparables en la informacion proporcionada, por lo que la comparativa se limita a la propia familia del modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones, lo que impide auditar sesgos, riesgos de alucinacion o calidad del modelo.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni documentacion no puede estimarse.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion, con las obligaciones habituales de incluir el aviso de licencia y el archivo NOTICE si existe. No se documentan restricciones adicionales.
-- Repositorio sin traccion: 0 descargas y 0 likes en la fecha de consulta, creado y actualizado el mismo dia; no hay evidencia de uso comunitario ni de mantenimiento posterior.
-- Para produccion: no recomendable desplegar sin una evaluacion propia previa de pesos, configuracion y comportamiento.
+- La model card indica explicitamente que las soluciones y el material instruccional generados deben ser revisados antes de usarse con estudiantes; no debe desplegarse como tutor autonomo sin supervision.
+- Riesgo de alucinacion en contenidos curriculares y en la identificacion de misconceptions: no se documentan tasas de error ni mecanismos de verificacion.
+- Idiomas soportados no declarados; el entrenamiento parece centrado en el sistema educativo chino (GAOKAO, EDUMATH), lo que puede limitar su adecuacion al curriculo espanol o europeo.
+- Longitud de contexto no disponible, lo que impide evaluar su idoneidad para conversaciones largas o documentos extensos.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad o robustez.
+- El rendimiento en tutoria conversacional larga (LongTutor-T: 2,34 sobre 5) es bajo, lo que sugiere dificultades para mantener interacciones pedagogicas extendidas.
+- La licencia Apache 2.0 permite uso comercial, pero el autor restringe el uso previsto a investigacion educativa, asistencia docente y aplicaciones de apoyo al aprendizaje.
+- Requiere una version reciente de transformers con soporte para Qwen 3.5 y el uso obligatorio de la clase multimodal y el processor, incluso en conversaciones de solo texto.
+- El template de chat debe configurarse con `enable_thinking=False`; no se detalla el comportamiento si se activa el modo de razonamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenDCAI/Omni-Edu-Pro-4B
-- Repositorio de la organizacion OpenDCAI en Hugging Face: https://huggingface.co/OpenDCAI
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/OpenDCAI/Omni-Edu-Pro-4B
+- Modelo base: https://huggingface.co/lhpku20010120/Omni-Edu-4B
+- Paper: https://arxiv.org/abs/2609.23088
+- Pagina del proyecto: https://haolpku.github.io/Omni-Edu/
+- Repositorio GitHub: https://github.com/haolpku/Omni-Edu
+- Dataset: https://huggingface.co/datasets/lhpku20010120/Omni-Edu-Pro
+- Coleccion de modelos: https://huggingface.co/collections/OpenDCAI/omniedu-pro
+- Documentacion de Qwen3.5 en transformers: https://huggingface.co/docs/transformers/model_doc/qwen3_5
+- Ejemplo de despliegue con vLLM: https://github.com/haolpku/Omni-Edu#2-serve-an-openai-compatible-api-with-vllm

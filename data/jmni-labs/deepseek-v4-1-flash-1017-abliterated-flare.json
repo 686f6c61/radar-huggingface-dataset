@@ -5,7 +5,7 @@
   "author": "JMNI-Labs",
   "url": "https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-abliterated-FLARE",
   "created_at": "2026-11-04T06:18:21.000Z",
-  "updated_at": "2026-12-01T08:45:10.000Z",
+  "updated_at": "2026-12-07T09:39:44.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,7 +26,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 4,
+  "likes": 6,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

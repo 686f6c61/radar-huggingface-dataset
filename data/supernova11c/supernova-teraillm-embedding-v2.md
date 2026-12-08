@@ -2,73 +2,87 @@
 
 ## Resumen
 
-Supernova-teraillm-Embedding-V2 es un modelo de embeddings para búsqueda semántica desarrollado por Supernova11c como parte del proyecto de investigación Supernova TeraLLM. Está diseñado para ser ligero y especializado en la recuperación de información en nepalí e inglés, con un tamaño de solo 6.978.688 parámetros, lo que lo convierte en una opción adecuada para experimentos y aplicaciones con recursos limitados. La arquitectura, denominada "Supernova V2", es una segunda generación de la familia Supernova Embedding, orientada a una recuperación semántica más fuerte que su predecesora.
+Supernova TeraLLM Embedding V2 es un modelo de embeddings de tipo feature-extraction desarrollado por Supernova11c dentro del proyecto de investigación Supernova TeraLLM. Con 6.978.688 parámetros (aproximadamente 7 millones), se posiciona como una arquitectura de embeddings ligera orientada a recuperación semántica, con especial énfasis en el idioma nepalí y soporte secundario de inglés. Su relevancia radica en cubrir un nicho poco atendido: la recuperación de información en nepalí con un coste computacional mínimo.
 
-El modelo se distribuye bajo licencia Apache 2.0 y está pensado para tareas como búsqueda semántica, recuperación de documentos y generación aumentada por recuperación (RAG), especialmente en el dominio del nepalí, un idioma con escasos recursos en el ecosistema de modelos de lenguaje. Su tamaño compacto permite ejecutarlo en CPU sin necesidad de GPU, lo que facilita su integración en entornos de producción con infraestructura modesta.
+El modelo se presenta como la segunda generación de la familia Supernova, descrita por el autor como la variante de "recuperación semántica más fuerte" frente a V1 (equilibrada), V3 (arquitectura alternativa) y V4 (ligera y de alta velocidad). No se trata de un modelo generativo, sino de un encoder que produce representaciones vectoriales para búsqueda semántica, coincidencia de documentos y pipelines de RAG.
 
-## Especificaciones técnicas
+La ficha se basa exclusivamente en la model card publicada y en los metadatos de Hugging Face. El autor no detalla la arquitectura interna, el volumen de datos de entrenamiento ni resultados numéricos de benchmarks, por lo que varios apartados técnicos se marcan como no disponibles.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Supernova V2 (arquitectura propia, no se detallan capas ni tipo) |
+| Arquitectura | Supernova V2 (encoder de embeddings de segunda generación; detalles internos no disponibles) |
 | Parametros totales | 6.978.688 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo pesos completos en safetensors) |
-| Idiomas soportados | nepalí (ne), inglés (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en pytorch_model.bin; safetensors declarado en tags) |
+| Idiomas soportados | Nepalí (ne), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (y pytorch_model.bin en el ejemplo de uso) |
+| Formato de pesos | pytorch_model.bin (PyTorch); safetensors declarado en los tags del repositorio |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles técnicos sobre la arquitectura interna del modelo, como el número de capas, la dimensionalidad de los embeddings o el tipo de atención (transformer, etc.). Se sabe que es una arquitectura ligera denominada "Supernova V2", diseñada específicamente para la recuperación semántica, y que pertenece a una familia de modelos (V1 a V4) con distintos perfiles de equilibrio entre velocidad y calidad.
+La model card describe el modelo como "Supernova V2", una arquitectura de embeddings ligera de segunda generación para recuperación semántica. No se especifica si se trata de un transformer, un modelo basado en pooling sobre un encoder preentrenado o una arquitectura propia; tampoco se indica el número de capas, la dimensión de los embeddings ni el mecanismo de atención. El tamaño del repositorio (0,1 GB) es coherente con los ~7 millones de parámetros en precisión FP32.
 
-En cuanto al entrenamiento, el model card indica que se realizó dentro del proyecto de investigación Supernova TeraLLM, pero no se proporciona información sobre el conjunto de datos, el número de tokens, la composición del corpus o si se emplearon técnicas como RLHF o DPO. El proceso de evaluación descrito incluye métricas de recuperación (Recall@1, Recall@3, Recall@5, MRR) y pruebas de velocidad, comparando con Sentence Transformers, aunque no se han publicado los resultados concretos.
+El entrenamiento se enmarca en el proyecto de investigación Supernova de recuperación semántica. El autor indica que el proceso de evaluación incluye Recall@1, Recall@3, Recall@5, MRR, evaluación sobre datos no vistos, pruebas de velocidad y comparación contra Sentence Transformers. No se publican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de contraste (por ejemplo, pérdidas tipo InfoNCE) o ajuste con datos sintéticos. Tampoco se documenta el tokenizador utilizado, aunque el autor señala que la cobertura del tokenizador es uno de los factores que afectan al rendimiento.
 
 ## Capacidades
 
-- Búsqueda semántica y recuperación de información en nepalí e inglés.
-- Generación de embeddings para documentos y consultas, aptos para sistemas de búsqueda vectorial.
-- Soporte para retrieval-augmented generation (RAG) al poder generar representaciones densas de pasajes.
-- Capacidad para emparejamiento de documentos (document matching) y clasificación de similitud.
-- Modelo ligero, adecuado para experimentos de embeddings en entornos con recursos limitados.
-- No se ha documentado soporte para tool calling, agentes o razonamiento multi-paso, ya que es un modelo de embeddings puro.
+- Generación de embeddings de frases y documentos para búsqueda semántica y similitud vectorial.
+- Recuperación de información en nepalí, con soporte adicional de inglés.
+- Coincidencia de documentos (document matching) mediante similitud entre representaciones.
+- Base para pipelines de retrieval-augmented generation (RAG).
+- Extracción de características (feature-extraction) como tarea principal del pipeline.
+- Evaluación orientada a Recall@k y MRR, según el protocolo descrito por el autor.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Búsqueda semántica en nepalí: el modelo permite indexar y buscar documentos en nepalí de forma semántica, superando las limitaciones de búsqueda por palabras clave en este idioma con poca representación en modelos generales.
-- Recuperación de información en RAG: integrar este modelo en un pipeline de RAG para corpus de documentos en nepalí e inglés, generando embeddings para el índice y las consultas, con un coste computacional mínimo.
-- Emparejamiento de documentos legales o administrativos: comparar y agrupar documentos similares en nepalí, útil para procesos de revisión documental.
-- Clasificación de textos por similitud: generar embeddings para clasificar noticias o artículos por temas, sin necesidad de entrenar un clasificador complejo.
-- Búsqueda en bases de conocimiento multilingüe: combinar con un índice vectorial para buscar en documentos que mezclan nepalí e inglés.
-- Prototipos de búsqueda en dispositivos embebidos: su tamaño reducido permite ejecutarlo en Raspberry Pi o en aplicaciones móviles para búsqueda local sin conexión.
+- Búsqueda semántica en nepalí: indexar un corpus de documentos en nepalí y recuperar los fragmentos más relevantes ante una consulta en el mismo idioma, usando similitud coseno sobre los embeddings generados por el modelo.
+- RAG para asistentes en nepalí: usar el modelo como retriever en un pipeline de generación aumentada, recuperando pasajes de una base documental antes de pasarlos a un modelo generativo.
+- Deduplicación y coincidencia de documentos: comparar embeddings de pares de documentos para detectar duplicados o near-duplicates en repositorios bilingües nepalí-inglés.
+- Búsqueda en catálogos y bases de conocimiento: implementar búsqueda por similitud en aplicaciones de atención al ciudadano o portales de contenido en nepalí, donde los motores léxicos tradicionales rinden peor.
+- Prototipado rápido de sistemas de recuperación: al tener ~7 millones de parámetros y un repositorio de 0,1 GB, permite experimentar en entornos con recursos limitados, incluso en CPU.
+- Filtrado previo en pipelines multilingües: usar el modelo como primera etapa de recuperación de bajo coste antes de un reranker más pesado, reduciendo el número de candidatos a evaluar.
+- Investigación comparativa de embeddings: servir como línea base ligera frente a Sentence Transformers en experimentos académicos sobre recuperación en lenguas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El model card menciona que se evaluó con Recall@1, Recall@3, Recall@5 y MRR, así como pruebas de velocidad y comparación contra Sentence Transformers, pero no se proporcionan los valores concretos. No se dispone de datos numéricos de rendimiento para comparar con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la evaluación incluye Recall@1, Recall@3, Recall@5, MRR, pruebas sobre datos no vistos, pruebas de velocidad y comparación con Sentence Transformers, pero no incluye cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU, puede ejecutarse en CPU con menos de 1 GB de RAM adicional.
-- GPU recomendada: ninguna en particular; cualquier CPU moderna es suficiente.
-- Compatibilidad con consumer GPU: no es necesario, pero si se usa GPU, cabe en cualquier GPU con más de 512 MB de VRAM.
-- Opciones de despliegue: se puede cargar con PyTorch y Hugging Face Transformers. También es compatible con frameworks de embeddings como Sentence Transformers (si se convierte el formato) o para despliegue en servidores con vLLM o TGI si se adapta, aunque al ser un modelo pequeño no se requiere un servidor dedicado.
-- Latencia y throughput: no se han publicado estimaciones, pero con ~7 millones de parámetros la latencia es de unos pocos milisegundos por inferencia en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (6,98 M de parámetros ocupan ~28 MB de pesos); el resto del consumo depende del tamaño de lote y de la longitud de las secuencias.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; el modelo es viable incluso en GPUs integradas o en CPU.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090) y en entornos sin GPU.
+- Opciones de despliegue: inferencia directa con PyTorch cargando `pytorch_model.bin` mediante `torch.load` y `load_state_dict`, tal como indica la model card. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
+- Latencia y throughput: no disponibles. El autor menciona pruebas de velocidad en su protocolo de evaluación, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables de la misma categoría (embeddings ligeros para nepalí) en la información proporcionada. Existen otros modelos de embeddings multilingües como `paraphrase-multilingual-MiniLM-L12-v2` (que soporta 50+ idiomas) o `LaBSE` (109 idiomas), pero ambos tienen más parámetros (unos 118M y 470M respectivamente) y no están especializados en nepalí. La comparación directa no es posible sin datos de rendimiento del Supernova V2. Se recomienda evaluar el modelo con el propio corpus para decidir su idoneidad.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Supernova TeraLLM Embedding V2 | 6,98 M | No disponible | ne, en | Apache 2.0 | Hugging Face |
+| Supernova TeraLLM Embedding V1 | No disponible | No disponible | ne, en (presumible) | Apache 2.0 (presumible) | Hugging Face (misma familia) |
+| Supernova TeraLLM Embedding V4 | No disponible | No disponible | ne, en (presumible) | Apache 2.0 (presumible) | Hugging Face (misma familia) |
+| Sentence Transformers (familia) | Variable (desde ~22 M en all-MiniLM-L6-v2) | Variable | Multilingüe en variantes | Apache 2.0 / MIT según modelo | Hugging Face |
+
+La comparación con Sentence Transformers es la referencia que el propio autor menciona en su protocolo de evaluación, pero no se aportan resultados numéricos que permitan establecer una comparación cuantitativa. Los datos de V1 y V4 no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor indica que es un modelo experimental y que su rendimiento puede variar según el dataset, el dominio, la cobertura del tokenizador y el estilo de las consultas.
-- Sesgos y cobertura limitada: el tokenizador puede no cubrir adecuadamente todos los dialectos o variantes del nepalí, lo que puede afectar la calidad de los embeddings en textos fuera del dominio de entrenamiento.
-- Riesgo de alucinación: al ser un modelo de embeddings, no genera texto, por lo que no hay riesgo de alucinación textual, pero sí puede producir representaciones que no reflejen correctamente el significado semántico en casos de out-of-domain.
-- Licencia: Apache 2.0 permite uso comercial sin restricciones, pero el modelo no tiene garantías de calidad para producción.
-- No se proporcionan detalles sobre el dataset de entrenamiento ni sobre la metodología de evaluación, lo que dificulta la reproducibilidad y la confianza en los resultados.
-- No se ha verificado su rendimiento en aplicaciones de producción; se recomienda validarlo con datos propios antes de desplegarlo en un entorno real.
+- Modelo de investigación: el autor lo califica explícitamente como research model, sin garantías de robustez en producción.
+- Rendimiento dependiente del dominio y del dataset: la calidad de la recuperación puede variar según la distribución de candidatos, el estilo de las consultas y la cobertura del tokenizador.
+- Cobertura lingüística limitada a nepalí e inglés; no se documenta comportamiento en otras lenguas.
+- No se especifica la longitud máxima de secuencia, lo que impide planificar el truncado de documentos largos con precisión.
+- Riesgo de alucinación no aplicable en sentido estricto (no genera texto), pero sí riesgo de recuperaciones irrelevantes o falsos positivos en la similitud semántica.
+- Sesgos: no se documenta ningún análisis de sesgos del corpus de entrenamiento ni de las representaciones resultantes.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el autor no ofrece garantías ni soporte.
+- Existencia de una versión posterior (V3) declarada en el campo `new_version`, lo que sugiere que V2 puede quedar obsoleta.
+- El código de ejemplo de la model card hace referencia a una clase `SupernovaV2()` que no se define en el repositorio, lo que puede dificultar la reproducibilidad.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/Supernova11c/Supernova-teraillm-Embedding-V2
-- Dataset del proyecto: https://huggingface.co/datasets/Supernova11c/Supernova-teraillm
+- Modelo en Hugging Face: https://huggingface.co/Supernova11c/Supernova-teraillm-Embedding-V2
+- Versión posterior declarada por el autor: https://huggingface.co/Supernova11c/Supernova-teraillm-Embedding-V3

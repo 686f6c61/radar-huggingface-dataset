@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mlx-community (MLX Community) - Hugging Face",
-      "url": "https://huggingface.co/mlx-community",
-      "snippet": "Org profile for MLX Community on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "mlx-community/Agents-A1-bf16 · Hugging Face",
-      "url": "https://huggingface.co/mlx-community/Agents-A1-bf16",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Home — MLX COMMUNITY",
-      "url": "https://mlxcommunity.com/",
-      "snippet": "Opensource outpost for Apple MLX: threads on LLMs, VLMs, audio, quantization, fine-tuning, and tooling."
-    },
-    {
-      "title": "GitHub - Tencent-Hunyuan/AuK: AuK: An Open-Source Foundational Model ...",
-      "url": "https://github.com/Tencent-Hunyuan/AuK",
-      "snippet": "AuK is a 1.5B foundation model for speech generation and editing. Trained on millions of hours of diverse audio data, AuK supports zero-shot and instruction-based TTS, content and acoustic editing, paralinguistic editing, speech enhancement, and source separation through a unified natural-language instruction interface. AuK has two variants:"
-    },
-    {
-      "title": "GitHub - vanch007/mlx-AuK: AuK: Native Apple Silicon MLX Port for 1.5B ...",
-      "url": "https://github.com/vanch007/mlx-AuK",
-      "snippet": "MLX-AuK is the native Apple Silicon port of Tencent-Hunyuan/AuK (arXiv:2609.08936), an all-in-one 1.5B speech foundation model capable of zero-shot text-to-speech, speech editing, paralinguistic modification, enhancement, and voice separation through unified natural language instructions."
-    }
-  ]
+  "sources": []
 }

@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Qwen4-27B-A4.20B es una variante podada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por Nitral-AI. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con backbone de lenguaje de 26,98B parametros y 27.425.871.728 parametros totales en el checkpoint (incluyendo tabla Engram, pesos de vision y cabeza MTP). La poda se realizo con la implementacion REAP de Unsloth con modificaciones locales, eliminando 64 de los 256 expertos enrutados por capa y ajustando el top-k de enrutamiento de 8 a 15 expertos por token.
+Qwen4-27B-A4.20B es una variante podada del modelo Qwen4-35B-A3B desarrollada por Nitral-AI mediante la tecnica REAP (expert pruning con calibracion por capas). Se trata de un transformer de tipo mixture-of-experts (MoE) multimodal que conserva 192 de los 256 expertos enrutados en cada una de las 40 capas del backbone de lenguaje, con 15 expertos enrutados mas uno compartido activos por token. El checkpoint en BF16 incluye pesos de vision, la tabla de embeddings n-gram Engram completa y una cabeza de prediccion multi-token (MTP) podada.
 
-El modelo conserva 192 de 256 expertos enrutados en cada una de las 40 capas del backbone de lenguaje, mas un experto compartido por capa. El checkpoint en BF16 incluye pesos de vision, la tabla completa de embeddings n-gram (Engram, con 20,48B pesos escalares que ocupan unos 40,96 GB) y una cabeza de prediccion multi-token (MTP) podada tambien a 192 expertos. El resultado es un ahorro de 16,52 GB de almacenamiento (aproximadamente un 14,5%) respecto al modelo original de 113,65 GB.
+El modelo resuelve el problema del coste de almacenamiento y despliegue de los MoE grandes: reduce el peso en disco de 113,65 GB a 97,13 GB (un ahorro del 14,5%) manteniendo la mayor parte de la capacidad del modelo original. La estimacion de pesos activos por token es de 4,20B (de ahi el sufijo A4.20B), calculada a partir de los expertos seleccionados, los expertos compartidos y las capas densas del backbone.
 
-La relevancia de esta ficha es limitada por la ausencia de evaluaciones publicadas: la propia model card indica que los resultados comparativos de calidad, contexto largo, vision y throughput estan pendientes. El modelo mantiene el limite de contexto upstream de 1.048.576 tokens, aunque la longitud practica dependera del runtime y la memoria disponible. La licencia es "other" y el unico idioma declarado es el ingles.
+Es relevante ahora porque combina poda de expertos con un aumento del top-k de enrutamiento (de 8 a 15), una decision poco habitual que incrementa los pesos activos por token en unos 881M pero puede mejorar la calidad de la generacion al compensar la perdida de expertos podados. El modelo mantiene el limite de contexto upstream de 1.048.576 tokens y soporta entrada de imagen y texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) transformer con vision, Engram y cabeza MTP; derivado de Qwen4-35B-A3B |
-| Parametros totales | 27.425.871.728 (checkpoint completo, incluye Engram, vision y MTP) |
-| Parametros activos | A4.20B (estimacion tensorial de pesos activos del backbone de lenguaje por token, excluye embeddings de entrada, Engram, vision y MTP) |
-| Longitud de contexto | 1.048.576 tokens (limite upstream de configuracion) |
-| Tipos de cuantizacion | no disponible (solo se publica checkpoint BF16) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe) con vision, Engram y cabeza MTP |
+| Parametros totales | 27.425.871.728 (27,43B) |
+| Parametros activos | 4,20B estimados por token (excluye embedding de entrada, Engram, vision y MTP) |
+| Longitud de contexto | 1.048.576 tokens (limite upstream; el contexto practico depende del runtime y la memoria) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16) |
 | Idiomas soportados | en |
 | Licencia | other |
 | Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante podada de Qwen4-35B-A3B, un MoE con 40 capas en el backbone de lenguaje. Cada capa conserva 192 expertos enrutados de los 256 originales, mas un experto compartido. El enrutamiento selecciona 15 expertos enrutados por token (frente a los 8 del modelo original), lo que anade aproximadamente 881M de pesos de expertos enrutados por token a estas dimensiones de capa. La cabeza MTP tambien fue podada de 256 a 192 expertos enrutados.
+El modelo es una poda calibrada del Qwen4-35B-A3B. El backbone de lenguaje pasa de 35,04B a 26,98B de parametros al eliminar 64 expertos enrutados por capa en las 40 capas del modelo (de 256 a 192). El enrutamiento se ajusta a top-15 expertos enrutados mas un experto compartido por capa, frente al top-8 del modelo original. La cabeza MTP tambien se poda a 192 expertos. El checkpoint conserva los pesos de vision, la tabla Engram completa (20,48B de pesos escalares, unos 40,96 GB del total BF16) y la cabeza MTP podada.
 
-La poda se realizo con la implementacion REAP de Unsloth con cambios locales: una calibracion por capas puntuo los expertos enrutados y el export elimino 64 por capa de lenguaje. El checkpoint incluye ademas la tabla Engram completa (20,48B pesos escalares, unos 40,96 GB en BF16) y pesos de vision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en esta variante; la model card solo describe propiedades del checkpoint y tamanos de fichero medidos.
+El proceso de poda utilizo la implementacion REAP de Unsloth con modificaciones locales. La calibracion fue por capas: se puntuaron los expertos enrutados y se exportaron solo los 192 mejor puntuados de cada capa. No se documentan en la informacion disponible los datos de entrenamiento originales (numero de tokens, composicion del dataset) ni si hubo RLHF o DPO; esos detalles corresponden al modelo upstream Qwen4-35B-A3B, cuya model card se enlaza pero cuyo contenido no se ha proporcionado. La innovacion tecnica principal es la combinacion de poda de expertos con un top-k de enrutamiento mas alto, que recupera capacidad efectiva a costa de mayor computo por token.
 
 ## Capacidades
 
-- Generacion de texto en ingles (unico idioma declarado).
-- Razonamiento y generacion de codigo: capacidades heredadas del backbone Qwen4, aunque no se publican evaluaciones especificas de esta variante.
-- Vision: el checkpoint incluye pesos de vision, por lo que se espera soporte de entrada multimodal, si bien la model card no detalla el modo de uso ni la calidad.
-- Prediccion multi-token (MTP): cabeza podada incluida en el checkpoint, orientada a decodificacion especulativa.
-- Embeddings n-gram via tabla Engram.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Procesamiento de imagen y texto (pipeline image-text-to-text): el checkpoint incluye pesos de vision.
+- Razonamiento y generacion de codigo, heredados del backbone Qwen4 (no verificados en esta release).
+- Soporte de contexto largo hasta 1.048.576 tokens a nivel de configuracion.
+- Cabeza de prediccion multi-token (MTP) podada, util para decodificacion especulativa.
+- Tabla Engram de embeddings n-gram integrada en el checkpoint.
 - Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
+- Multilingue: limitado a ingles segun la model card.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en ingles: el limite de contexto de 1.048.576 tokens permite ingerir libros completos, expedientes o bases de codigo extensas en una sola pasada, aunque la longitud practica dependera de la memoria del runtime.
-- Generacion de codigo asistida: el backbone Qwen4 y la cabeza MTP favorecen decodificacion especulativa, util en asistentes de IDE donde importa el throughput por token.
-- Experimentacion en investigacion sobre poda MoE: el modelo sirve como caso de estudio reproducible de REAP con top-k ampliado, comparando comportamiento frente al Qwen4-35B-A3B original.
-- Pipelines multimodales ligeros: al incluir pesos de vision, puede emplearse en tareas de descripcion de imagenes o extraccion de informacion de documentos escaneados, previa validacion de calidad.
-- Despliegue en infraestructura con memoria limitada: el ahorro de 16,52 GB respecto al original facilita alojar el checkpoint en nodos con menos VRAM, siempre que se cuantice o se use offloading.
-- Evaluacion comparativa de variantes podadas: util para equipos que miden el impacto de reducir expertos y aumentar top-k en latencia y calidad antes de adoptar una version en produccion.
+- Procesamiento de documentos largos con imagen y texto: el modelo acepta entradas multimodales y mantiene un limite de contexto de 1.048.576 tokens, adecuado para analizar informes escaneados o contratos extensos con tablas y figuras.
+- Asistentes conversacionales en ingles: la arquitectura MoE con 4,20B de pesos activos por token permite servir conversaciones multi-turno con un coste computacional por token menor que un modelo denso de 27B.
+- Extraccion de informacion de capturas y formularios: al integrar vision y lenguaje en un solo checkpoint, se puede usar para transcribir y estructurar datos de imagenes sin pipeline separado.
+- Despliegue en entornos con VRAM limitada: el checkpoint BF16 ocupa 97,13 GB, pero al ser MoE con 4,20B activos es candidato para cuantizacion agresiva y ejecucion en una sola GPU de 80 GB tras convertir a formatos de 4-8 bits (conversion no publicada por el autor).
+- Investigacion sobre poda de expertos: sirve como referencia para estudiar el efecto de reducir expertos y subir el top-k en calidad de generacion y latencia.
+- Generacion de codigo asistida: si se confirma el rendimiento del backbone Qwen4 en tareas de programacion, puede integrarse en editores o pipelines de CI/CD; requiere validacion propia porque no hay benchmarks publicados para esta variante.
+- Prototipado de decodificacion especulativa: la cabeza MTP incluida permite experimentar con tecnicas de prediccion multi-token para acelerar la inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible. La mo
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: el checkpoint pesa 97,13 GB en disco, por lo que la inferencia completa en BF16 requiere del orden de 100 GB o mas de memoria, incluyendo overhead de runtime y cache KV.
-- Cuantizacion: no se publican versiones GGUF ni cuantizadas; seria necesario generarlas. En 4 bits, el peso del backbone y Engram podria reducirse sustancialmente, pero no hay cifras oficiales.
-- GPU recomendadas: para BF16, multiples A100 80GB o H100 80GB con tensor parallelism; una sola GPU de 80 GB no basta para el checkpoint completo.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en BF16; requeriria cuantizacion agresiva y offloading, sin datos de rendimiento disponibles.
-- Opciones de despliegue: vLLM, TGI o llama.cpp (previa conversion a GGUF); Ollama solo tras generar un GGUF. No hay confirmacion de compatibilidad especifica en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 97 GB solo de pesos, mas memoria para cache KV y activaciones; requiere multiples GPU o una GPU con 141 GB (H200) como minimo practico.
+- Cuantizacion: el autor no publica versiones GGUF ni cuantizadas; habria que generarlas. En 4 bits los pesos rondarian los 14-15 GB (sin contar Engram, que con 20,48B de parametros escalares sigue siendo costoso de cuantizar de forma agresiva), lo que podria permitir ejecucion en una RTX 4090 de 24 GB con contexto corto.
+- GPU recomendadas: H100 80 GB en configuracion multi-GPU para BF16; A100 80 GB para cuantizaciones de 8 bits; RTX 4090 o 3090 solo con cuantizacion de 4 bits y contexto reducido.
+- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI si anaden soporte para qwen4_moe; llama.cpp/Ollama requeririan conversion a GGUF no disponible.
+- Latencia y throughput: no disponibles; la model card advierte que la estimacion de pesos activos no predice latencia ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros totales | Activos por token | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-27B-A4.20B | 27,43B (checkpoint) | A4.20B (estimado) | 1.048.576 | other | Hugging Face |
-| Qwen4-35B-A3B | 35,04B (backbone) | no disponible en la informacion | 1.048.576 | no disponible | Hugging Face (Qwen) |
-| Otras variantes podadas de Qwen4 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-27B-A4.20B (este) | 27,43B | 4,20B | 1.048.576 | other | Hugging Face, 73 descargas |
+| Qwen4-35B-A3B (upstream) | 35,04B | ~3B (top-8) | 1.048.576 | no disponible | Hugging Face (Qwen) |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El unico comparable directo con datos en la informacion proporcionada es el modelo upstream Qwen4-35B-A3B, del que esta variante elimina 64 expertos por capa y modifica el top-k. No se dispone de datos de rendimiento para establecer comparaciones de calidad.
+La comparativa se limita al modelo original del que deriva, ya que la informacion proporcionada no incluye otros modelos de la misma categoria con datos verificables. Frente al upstream, esta variante reduce 16,52 GB de pesos en disco y 8,06B de parametros totales, pero aumenta los expertos activos por token de 8 a 15 (unos 881M de pesos mas por token).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluaciones publicadas: no hay benchmarks de calidad, contexto largo ni vision, lo que impide validar el impacto de la poda y del top-k ampliado.
-- La poda y el cambio de enrutamiento pueden alterar el comportamiento de generacion respecto al modelo original; la model card lo advierte explicitamente.
-- Solo soporta ingles segun la declaracion de idiomas.
-- Licencia "other": es necesario revisar los terminos exactos antes de cualquier uso comercial; no se detallan restricciones en la informacion disponible.
-- Riesgo de alucinacion no cuantificado; sin evaluaciones no puede estimarse.
-- El limite de contexto de 1.048.576 tokens es teorico; la longitud practica depende del runtime y la memoria.
-- El checkpoint BF16 de 97,13 GB exige infraestructura de multiples GPU; no se ofrecen versiones cuantizadas oficiales.
-- La estimacion A4.20B describe el enrutamiento y no predice latencia ni tokens por segundo.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que reduce la validacion por parte de la comunidad.
+- No hay benchmarks publicados: la calidad comparativa, la precision en contexto largo y la precision de vision estan sin verificar.
+- La poda y el cambio de top-8 a top-15 pueden alterar el comportamiento de generacion respecto al modelo original; no se documenta el impacto.
+- El modelo solo declara soporte de ingles.
+- La licencia es "other": no se detallan los terminos, por lo que el uso comercial requiere revisar la licencia del modelo upstream Qwen4-35B-A3B y las condiciones de Nitral-AI.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas en esta release.
+- El contexto practico de 1.048.576 tokens depende del runtime y de la memoria disponible; no es alcanzable en hardware de consumo.
+- La tabla Engram (20,48B de parametros escalares, unos 40,96 GB en BF16) encarece el despliegue y complica la cuantizacion.
+- El repositorio tiene solo 73 descargas y 0 likes: es un modelo muy reciente (creado el 5 de diciembre de 2026) con poca validacion comunitaria.
+- No se confirma soporte de tool calling ni de agentes en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Nitral-AI/Qwen4-27B-A4.20B
-- Model card upstream Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/Nitral-AI/Qwen4-27B-A4.20B
+- Model card upstream Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Implementacion REAP de Unsloth: no disponible en la informacion proporcionada
+- Paper de REAP: no disponible en la informacion proporcionada
+- Demos o blogs adicionales: no disponibles en la informacion proporcionada

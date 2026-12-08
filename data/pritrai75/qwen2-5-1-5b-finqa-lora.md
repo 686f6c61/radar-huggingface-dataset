@@ -2,110 +2,100 @@
 
 ## Resumen
 
-`PritRai75/qwen2.5-1.5b-finqa-lora` es un adaptador LoRA para el modelo base `Qwen/Qwen2.5-1.5B-Instruct` orientado a una tarea muy concreta: responder preguntas sobre informes financieros corporativos (FinQA) mediante la generacion de programas aritmeticos ejecutables. En lugar de producir directamente la respuesta numerica, el adaptador escribe una expresion como `subtract(5829, 5735), divide(#0, 5735)` que despues se ejecuta con el ejecutor oficial de FinQA para obtener el resultado. El autor es `PritRai75`, que publica tanto el adaptador como el repositorio de entrenamiento y evaluacion en GitHub.
+El modelo `PritRai75/qwen2.5-1.5b-finqa-lora` es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct` de Alibaba. Su propósito específico es la generación de programas de cálculo para el conjunto de datos FinQA, una tarea de razonamiento numérico sobre informes financieros de empresas. Dado un conjunto de hechos extraídos de un informe financiero y una pregunta en lenguaje natural, el adaptador escribe un programa simbólico (por ejemplo, `subtract(5829, 5735), divide(#0, 5735)`) que posteriormente se ejecuta con un intérprete de Python para obtener la respuesta numérica.
 
-El modelo base Qwen2.5-1.5B-Instruct aporta la capacidad de seguir instrucciones, el formato de chat y el tokenizador; el adaptador anade el comportamiento especifico de FinQA (seleccion de operandos, uso de operaciones de tabla y construccion de cadenas de pasos). El tamano total del repositorio es de aproximadamente 0,1 GB, lo que corresponde solo a los pesos del adaptador, no al modelo base. La licencia declarada es Apache 2.0.
+El adaptador resuelve un problema concreto: los modelos de lenguaje generalistas tienen un rendimiento muy bajo en la ejecución de cálculos financieros multi-paso cuando se les presenta sin ejemplos. Según la model card, el modelo base sin ajuste acierta solo un 1,6% de los ítems del conjunto de test de FinQA, mientras que este adaptador alcanza un 65,4% de exactitud de ejecución. Esto lo convierte en una herramienta útil para tareas de extracción y cálculo sobre documentos financieros estructurados.
 
-La relevancia de esta ficha es acotada: se trata de un adaptador de nicho, con cero descargas y cero likes en el momento de la consulta, publicado en noviembre de 2026. Su interes tecnico reside en el resultado declarado en el conjunto de test de FinQA (65,4 % de exactitud de ejecucion en la vista oficial) frente a alternativas como Qwen3-4B-Instruct-2507 con 4 ejemplos (22,0 %) o el propio modelo base sin ejemplos (1,6 %). No obstante, esos numeros proceden exclusivamente de la model card del autor y no se han verificado de forma independiente en la informacion disponible.
+La relevancia actual del modelo radica en su enfoque híbrido: en lugar de pedir al modelo que realice la aritmética directamente, se le entrena para que genere un programa que un ejecutor determinista resuelve. Este patrón reduce errores de cálculo y hace que el resultado sea auditable y reproducible. El adaptador es pequeño (0,1 GB en el repositorio) y se distribuye bajo licencia Apache 2.0, lo que facilita su integración en pipelines existentes que ya utilicen Qwen2.5-1.5B-Instruct.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen2.5-1.5B-Instruct) |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 1,5 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (PEFT) |
+| Parametros totales | No disponible (el adaptador LoRA es un conjunto de pesos de bajo rango; el modelo base Qwen2.5-1.5B-Instruct tiene 1.500 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero el adaptador no especifica una ventana propia) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; se puede combinar con el modelo base cuantizado, pero no se documentan recetas específicas) |
+| Idiomas soportados | Ingles (segun la model card y los tags) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador LoRA para PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador utiliza PEFT/LoRA sobre `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de 1,5 mil millones de parametros con capacidad de seguir instrucciones y plantilla de chat propia. El adaptador no modifica la arquitectura del modelo base: anade matrices de bajo rango entrenadas para la tarea de generacion de programas FinQA. La libreria declarada es `peft`, y los pesos se distribuyen en formato safetensors.
+El adaptador se aplica sobre `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de 1.500 millones de parámetros. El adaptador LoRA introduce matrices de bajo rango en las capas del modelo base, lo que permite un ajuste eficiente sin modificar los pesos originales. El repositorio ocupa 0,1 GB, lo que confirma que se trata únicamente de los pesos del adaptador, no del modelo completo.
 
-El entrenamiento se realizo sobre el conjunto de entrenamiento de FinQA. Segun la model card, el autor define dos "brazos" de datos: uno "limpio" (cleaned) que elimina 431 items del train donde una criba automatica detecto que el resultado del programa gold no coincidia con la respuesta escrita por el anotador, quedando 5.820 de 6.251 items; y otro brazo entrenado sobre un subconjunto aleatorio del mismo tamano. El adaptador publicado corresponde al brazo "cleaned", semilla 3, seleccionada por tener la puntuacion de dev mediana de sus cinco semillas (585 de 883). No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de FinQA, ni si se aplicaron tecnicas de RLHF/DPO. El prompt de entrenamiento esta fijado (version 1, huella `4139bfc3519c`) y debe reproducirse exactamente en inferencia.
+El entrenamiento se realizó sobre el conjunto de datos FinQA, que contiene pares de hechos financieros, preguntas y programas de cálculo anotados. La model card indica que se entrenaron dos variantes: una con el conjunto completo de entrenamiento (6.251 ítems) y otra con un subconjunto "limpio" de 5.820 ítems, tras eliminar 431 ítems donde una pantalla automática detectó discrepancias entre el resultado del programa gold y la respuesta escrita por el anotador. El adaptador publicado corresponde a la semilla 3 de la variante "limpia", seleccionada por tener la puntuación mediana en el conjunto de desarrollo (585 de 883). No se menciona el uso de RLHF o DPO; el entrenamiento es supervisado sobre pares de instrucción y programa. La innovación técnica principal es el enfoque de generación de programas en lugar de cálculo directo, lo que permite delegar la aritmética a un ejecutor determinista.
 
 ## Capacidades
 
-- Generacion de programas aritmeticos FinQA a partir de hechos financieros y una pregunta: operaciones `add`, `subtract`, `multiply`, `divide`, `exp`, `greater`, y operaciones sobre filas de tabla `table_sum`, `table_average`, `table_max`, `table_min`.
-- Razonamiento numerico multi-paso encadenando resultados mediante referencias `#n` al resultado del paso n.
-- Seleccion de operandos a partir de hechos proporcionados en formato de frases (incluidas filas de tabla convertidas a frases).
-- Generacion de texto en ingles (unico idioma declarado).
-- No realiza recuperacion (retrieval): el usuario debe proporcionar los hechos relevantes en el prompt.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo "thinking" en la informacion disponible.
+- Generación de programas de cálculo financiero: dado un conjunto de hechos y una pregunta, produce una secuencia de operaciones (add, subtract, multiply, divide, exp, greater, table_sum, table_average, table_max, table_min) que un ejecutor de Python puede interpretar.
+- Razonamiento numérico multi-paso: los programas pueden encadenar resultados intermedios mediante referencias `#n`.
+- Manejo de operaciones sobre filas de tablas: soporta funciones agregadas sobre filas de tablas financieras.
+- Generación de texto en inglés: el adaptador hereda las capacidades del modelo base, aunque su ajuste está especializado en la tarea FinQA.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking mode) en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Extraccion de metricas financieras en pipelines de analisis: dado un informe y una pregunta concreta ("cual es el cambio neto en ingresos durante 2015"), el adaptador genera un programa que se ejecuta con el ejecutor oficial de FinQA para obtener el valor numerico de forma trazable.
-- Auditoria de calculos financieros: al producir un programa explicito en lugar de una respuesta opaca, permite revisar la cadena de operaciones (por ejemplo, `subtract(5829, 5735)`) y verificar cada paso contra las cifras del informe.
-- Automatizacion de respuestas sobre tablas financieras: las operaciones `table_sum`, `table_average`, `table_max` y `table_min` permiten agregar filas de tablas convertidas a frases, util para resumenes de estados financieros.
-- Prototipado de asistentes de analisis financiero en entornos con recursos limitados: al ser un adaptador sobre un modelo de 1,5 mil millones de parametros, el coste de inferencia es bajo comparado con modelos de mayor tamano, lo que facilita despliegues en GPUs de consumo.
-- Evaluacion comparativa de tecnicas de ajuste: el repositorio del autor incluye registros de todas las ejecuciones y una auditoria de etiquetas de FinQA, lo que lo convierte en un caso de estudio util para investigar el efecto de la limpieza de datos en tareas de razonamiento numerico.
-- Generacion de programas como paso intermedio en sistemas de calculo verificable: el programa generado puede ejecutarse con el ejecutor oficial de FinQA (`eval_program` en `evaluate.py`), integrandose en flujos donde se requiere reproducibilidad del calculo.
+- Extracción y cálculo automático sobre informes financieros: el adaptador recibe hechos extraídos de un informe (por ejemplo, líneas de una tabla convertidas en oraciones) y una pregunta como "¿cuál es el cambio neto en ingresos durante 2015?", y genera un programa que un ejecutor resuelve. Es adecuado porque el modelo base sin ajuste acierta solo un 1,6% en esta tarea, mientras que el adaptador alcanza un 65,4%.
+- Auditoría de cálculos financieros: al generar un programa explícito, el resultado es reproducible y auditable. Un analista puede revisar la secuencia de operaciones antes de ejecutarla, lo que reduce el riesgo de errores silenciosos en comparación con la aritmética directa del modelo.
+- Automatización de informes trimestrales: integrado en un pipeline que extraiga hechos de documentos XBRL o PDF, el adaptador puede generar los programas necesarios para calcular métricas como variaciones interanuales, márgenes o ratios, y ejecutarlos de forma determinista.
+- Asistencia a analistas financieros: el modelo puede sugerir el programa de cálculo para una pregunta concreta, y el analista puede validarlo y ejecutarlo en su propio entorno, manteniendo el control sobre los datos.
+- Generación de datos sintéticos para entrenamiento: el adaptador puede utilizarse para generar programas de cálculo a partir de hechos financieros, que luego sirvan como datos de entrenamiento para modelos más grandes o para aumentar un conjunto de datos existente.
+- Evaluación de modelos de razonamiento numérico: al ser un adaptador pequeño y reproducible (con semilla y commit documentados), sirve como línea base para comparar enfoques de ajuste fino en tareas de razonamiento financiero.
+- Integración en sistemas de preguntas y respuestas sobre documentos: el adaptador se puede combinar con un recuperador que seleccione los hechos relevantes de un informe y luego generar el programa de cálculo, formando un sistema completo de QA financiero.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden exclusivamente de la model card del autor. Exactitud de ejecucion (execution accuracy): el programa predicho, ejecutado por el ejecutor oficial de FinQA, produce el resultado gold. Decodificacion greedy, sin ejemplos en el prompt. El conjunto de test se puntuo una vez, el 20 de noviembre de 2026, en el commit `5aa1573` del repositorio. Los intervalos son intervalos de Wilson al 95 %.
+La model card proporciona resultados de exactitud de ejecución en el conjunto de test de FinQA (1.147 preguntas), con decodificación greedy y sin ejemplos en el prompt.
 
-| Vista | Items | Este adaptador |
+| Modelo | Test, vista oficial | Notas |
 |---|---|---|
-| official | 1.147 | 750 = 65,4 % (62,6–68,1 %) |
-| consistent | 1.046 | 723 = 69,1 % (66,3–71,8 %) |
-| corrected | 1.139 | 779 = 68,4 % (65,6–71,0 %) |
+| Este adaptador (Qwen2.5-1.5B + LoRA) | 750 = 65,4% (IC 95%: 62,6–68,1%) | Semilla 3, variante "limpia" |
+| Qwen2.5-1.5B-Instruct, 0-shot | 18 = 1,6% | Modelo base sin ajuste |
+| Qwen2.5-1.5B-Instruct, 4-shot | 63 = 5,5% | Modelo base con 4 ejemplos |
+| Qwen3-4B-Instruct-2507, 4-shot | 252 = 22,0% | Modelo más grande con 4 ejemplos |
+| 10 ejecuciones LoRA (2 brazos × 5 semillas) | 63,1–66,4% | Rango de todas las ejecuciones |
 
-Definiciones segun la model card: *official* incluye todos los items de test puntuados contra la respuesta publicada por FinQA; *consistent* excluye los items cuya etiqueta una revision manual considero erronea o indecidible, y los 9 items cuyo programa y respuesta escrita difieren solo en signo; *corrected* sustituye un programa gold erroneo por uno corregido a mano, dejando fuera 2 items ambiguos y 6 indecidibles.
-
-El programa se ejecuta correctamente en 1.143 de 1.147 items, y coincide exactamente con el programa gold en 708 (program accuracy).
-
-Comparacion en la vista oficial, mismo prompt y mismo scorer:
-
-| Modelo | Test, official |
-|---|---|
-| `Qwen/Qwen2.5-1.5B-Instruct`, 0-shot | 18 = 1,6 % |
-| `Qwen/Qwen2.5-1.5B-Instruct`, 4-shot | 63 = 5,5 % |
-| `Qwen/Qwen3-4B-Instruct-2507`, 4-shot | 252 = 22,0 % |
-| 10 ejecuciones LoRA (2 brazos × 5 semillas), incluida esta | 63,1–66,4 % |
-
-Frente a Qwen3-4B 4-shot, este adaptador acierta en 539 items donde Qwen3-4B falla y falla en 41 donde este acierta (McNemar exacto, p = 7,7e-112).
-
-Sobre la comparacion entre brazos de datos: el brazo "cleaned" aventaja al aleatorio en +1,10 puntos (promedio de semillas, vista oficial), pero el intervalo de la regla fijada antes de conocer resultados principales es −0,52 a +2,71, que incluye cero; el autor concluye que no hay diferencia detectable y que este adaptador no es evidencia de que eliminar esos items ayude.
+Además, en la vista "consistente" (1.046 ítems, excluyendo etiquetas erróneas) el adaptador alcanza 723 = 69,1% (66,3–71,8%), y en la vista "corregida" (1.139 ítems) alcanza 779 = 68,4% (65,6–71,0%). La precisión de programa exacto es de 708 ítems (program accuracy). El programa se ejecuta correctamente en 1.143 de 1.147 ítems. Frente a Qwen3-4B 4-shot, el adaptador acierta en 539 ítems donde Qwen3-4B falla y falla en 41 donde Qwen3-4B acierta (McNemar exacto p = 7,7e-112).
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en si ocupa aproximadamente 0,1 GB; el modelo base `Qwen/Qwen2.5-1.5B-Instruct` en FP16 requiere del orden de 3 GB de VRAM solo para pesos, mas memoria para el contexto y el cache KV.
-- GPU recomendadas: cualquier GPU con al menos 6–8 GB de VRAM para FP16 con contexto moderado; A100, H100 o RTX 4090 sobran ampliamente para este tamano. En GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB) el modelo cabe con holgura.
-- Opciones de despliegue: `transformers` + `peft` (metodo documentado en la model card), y potencialmente vLLM, llama.cpp u Ollama con el adaptador fusionado o convertido, aunque estas ultimas opciones no se documentan en la informacion disponible.
-- Latencia y throughput: no disponibles. La generacion esta limitada a `max_new_tokens=96` en el ejemplo oficial, con decodificacion greedy, lo que sugiere respuestas cortas (programas de una linea).
+- VRAM estimada para inferencia: el adaptador LoRA en sí ocupa 0,1 GB, pero requiere cargar el modelo base Qwen2.5-1.5B-Instruct. En fp16, el modelo base necesita aproximadamente 3 GB de VRAM; en cuantización de 8 bits, unos 1,5 GB; en 4 bits, alrededor de 1 GB. El adaptador añade una sobrecarga mínima.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo base en fp16. Para mayor comodidad, se recomiendan GPUs consumer como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB). En entornos de servidor, A100 o H100 no son necesarias para este tamaño, pero pueden usarse para lotes grandes.
+- Cabe en GPU consumer: sí, en la mayoría de GPUs con 4 GB o más de VRAM, especialmente con cuantización.
+- Opciones de despliegue: el adaptador se carga con `peft` y `transformers`. Para servir el modelo, se puede usar vLLM (con soporte de adaptadores LoRA), TGI o llama.cpp (si se convierte el modelo base a GGUF y se aplica el adaptador, aunque no se documenta en la model card). Ollama no soporta adaptadores LoRA de forma nativa en el momento de la información.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Dado el tamaño del modelo base (1.5B), se espera una latencia baja en GPUs modernas, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | FinQA test (official) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en FinQA (test oficial) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (LoRA sobre Qwen2.5-1.5B-Instruct) | 1,5 mil millones (base) | no disponible | 65,4 % | apache-2.0 | Hugging Face + GitHub |
-| Qwen2.5-1.5B-Instruct, 0-shot | 1,5 mil millones | no disponible | 1,6 % | apache-2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct, 4-shot | 1,5 mil millones | no disponible | 5,5 % | apache-2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507, 4-shot | 4 mil millones | no disponible | 22,0 % | no disponible en la informacion | Hugging Face |
+| Este adaptador (Qwen2.5-1.5B + LoRA) | 1.5B (base) + LoRA | No especificado (base: 32k) | 65,4% | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct (0-shot) | 1.5B | 32k | 1,6% | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct (4-shot) | 1.5B | 32k | 5,5% | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Instruct-2507 (4-shot) | 4B | No disponible | 22,0% | Apache 2.0 | Hugging Face |
 
-La comparacion se limita a la tarea FinQA y a los datos declarados por el autor. No se dispone de datos de benchmarks generales (MMLU, HumanEval, GSM8K) para este adaptador en la informacion proporcionada.
+No se dispone de información sobre otros adaptadores LoRA específicos para FinQA en la información proporcionada. La comparativa se limita a los modelos evaluados en la model card.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de nicho: solo resuelve la tarea FinQA y solo en ingles; no debe usarse como modelo generalista de chat o codigo.
-- El prompt debe reproducirse exactamente (version 1, huella `4139bfc3519c`); desviaciones en el formato de hechos o en el system prompt pueden degradar gravemente el rendimiento.
-- El modelo no recupera informacion: hay que proporcionarle los hechos relevantes. No puede responder preguntas que requieran buscar datos en documentos no incluidos en el prompt.
-- Riesgo de alucinacion en la seleccion de operandos: puede copiar cifras incorrectas de los hechos o construir programas sintacticamente validos pero logicamente erroneos; por eso se recomienda validar con el ejecutor oficial y revisar la cadena de operaciones.
-- La evaluacion declarada procede unicamente del autor y no se ha verificado de forma independiente en la informacion disponible; el conjunto de test se puntuo una sola vez.
-- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada; al entrenarse sobre FinQA, hereda las limitaciones y posibles errores de etiquetado de ese dataset (el propio autor documenta una auditoria de etiquetas).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar tambien la licencia del modelo base Qwen2.5-1.5B-Instruct y de los datos de FinQA antes de un uso en produccion.
-- Caveat de produccion: cero descargas y cero likes en el momento de la consulta; madurez y mantenimiento del adaptador no estan garantizados.
-- El resultado sobre el brazo "cleaned" no demuestra superioridad frente al brazo aleatorio (intervalo de confianza que incluye cero), por lo que no debe citarse como evidencia de que la limpieza de datos mejora el rendimiento.
+- El adaptador está entrenado exclusivamente para la tarea FinQA y el formato de prompt específico (versión 1, huella `4139bfc3519c`). Cualquier variación en el prompt puede degradar el rendimiento.
+- El modelo no realiza recuperación de información: el usuario debe proporcionar los hechos relevantes extraídos del informe financiero. Si los hechos son incorrectos o incompletos, el programa generado será erróneo.
+- El idioma soportado es únicamente el inglés, según la model card.
+- Riesgo de alucinación: aunque el modelo genera programas, puede producir operaciones o referencias a hechos inexistentes. La ejecución del programa puede fallar o dar resultados incorrectos si los hechos no coinciden.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct también tiene licencia Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- El adaptador se seleccionó por su puntuación mediana en desarrollo, no por ser el mejor en test. La model card indica que, dentro de su brazo, es el segundo más bajo en test (745, 750, 754, 759, 762), lo que sugiere cierta variabilidad entre semillas.
+- No se ha demostrado que la limpieza del conjunto de entrenamiento (eliminar 431 ítems) mejore el rendimiento de forma significativa: el intervalo de confianza de la diferencia incluye cero.
+- El modelo no soporta tool calling ni agentes multi-paso de forma nativa; su uso está acotado a la generación de programas para FinQA.
+- Para producción, es necesario implementar un ejecutor de programas seguro (el ejecutor oficial de FinQA) y validar que los hechos de entrada sean correctos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PritRai75/qwen2.5-1.5b-finqa-lora
-- Repositorio de entrenamiento y evaluacion: https://github.com/PritRai75/finqa-lora
+- Modelo en Hugging Face: https://huggingface.co/PritRai75/qwen2.5-1.5b-finqa-lora
+- Repositorio del proyecto: https://github.com/PritRai75/finqa-lora
+- Dataset de auditoría de etiquetas: https://huggingface.co/datasets/PritRai75/finqa-label-audit
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Modelo de comparacion citado: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset FinQA (referenciado por el autor): no disponible enlace directo en la informacion proporcionada
+- Modelo comparado Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- No se han proporcionado enlaces a papers, blogs o demos adicionales en la información disponible.

@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 50,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 873438784,
   "parameters_human": "873.4M",
@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Drachten - Wikipedia",
-      "url": "https://nl.wikipedia.org/wiki/Drachten",
-      "snippet": "Drachten is de hoofdplaats van de gemeente Smallingerland in de Nederlandse provincie Friesland. Drachten ligt tussen Groningen …"
-    },
-    {
-      "title": "FarmifAI (FarmifAI) - Hugging Face",
-      "url": "https://huggingface.co/FarmifAI",
-      "snippet": "Org profile for FarmifAI on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "Dagje Drachten. Wat te doen in Drachten vandaag? Activiteiten, uitjes ...",
-      "url": "https://www.dagjeweg.nl/dagjeuit/drachten",
-      "snippet": "In Drachten kun je shoppen als de beste! Winkel op het Raadhuisplein en rondom het Carillon en struin de Kade af voor de leukste …"
-    },
-    {
-      "title": "GitHub - Bryan-Andres-Suarez-Sanchez/FarmifAI",
-      "url": "https://github.com/Bryan-Andres-Suarez-Sanchez/FarmifAI",
-      "snippet": "Problem The production chain of many crops in Colombia and around the world faces a critical gap in local information for making timely agronomic decisions. The altitudinal and microclimatic variability of territories makes it difficult for regional information to faithfully represent the conditions of each crop, while limited rural connectivity restricts continuous access to conventional ..."
-    },
-    {
-      "title": "Ontdek Drachten in Zuidoost Friesland | Friesland.nl",
-      "url": "https://www.friesland.nl/nl/dorpen/drachten",
-      "snippet": "Hier vind je alle informatie over het Friese dorp Drachten. Ook lees je wat er te doen is en waar je kunt slapen en eten."
-    }
-  ]
+  "sources": []
 }

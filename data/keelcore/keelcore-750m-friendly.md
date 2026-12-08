@@ -2,89 +2,84 @@
 
 ## Resumen
 
-KeelCore-750M-Friendly es un adaptador LoRA de rango 16 publicado por KeelCore sobre el modelo base Thelivu-750M. Su única función es reescribir texto en inglés con un tono cálido, cercano e informal: sustituye fórmulas rígidas por expresiones cotidianas, introduce contracciones, convierte órdenes en peticiones y, en aproximadamente una de cada cuatro reescrituras, añade un emoji. No es un modelo conversacional ni responde preguntas: recibe un texto y devuelve ese mismo texto con otro registro.
+KeelCore-750M-Friendly es un adaptador LoRA de rango 16 (18,29 millones de parámetros entrenables, el 2,43 % del modelo base) diseñado para reescribir texto en inglés con un tono cálido, cercano e informal. No es un modelo completo: es un fichero de 73 MB que debe cargarse sobre los pesos congelados de Thelivu-750M, un modelo encoder-decoder de 750 millones de parámetros. Lo publica el usuario KeelCore en Hugging Face, aunque la autoría técnica de la model card corresponde a Saravanan Arjuna Ravi, autor también del modelo base y del repositorio de inferencia.
 
-El adaptador es pequeño (aproximadamente 73 MB, 18,29 millones de parámetros entrenables, un 2,43 % del modelo base) y requiere el modelo base congelado para funcionar. El modelo base es un transformer encoder-decoder de 750 millones de parámetros, lo que permite que el adaptador lea la entrada completa antes de generar y copie literalmente nombres, URL y direcciones de correo en la salida. Puede ejecutarse en CPU o GPU con PyTorch, o en el navegador mediante ONNX Runtime Web.
+El adaptador resuelve un problema muy concreto de estilo: convertir frases rígidas o administrativas en un registro conversacional ("assistance" pasa a "help", aparecen contracciones, las órdenes se suavizan a peticiones). Al estar montado sobre una arquitectura encoder-decoder, procesa primero la entrada completa y puede copiar literalmente nombres, URL y direcciones de correo en la salida, algo que los modelos decoder-only pequeños hacen con menos fiabilidad. La ventana de contexto efectiva está limitada por la longitud de entrada del base, no por el adaptador.
 
-Su relevancia práctica está en el despliegue local: al ser un adaptador minúsculo sobre un modelo de 750M, cabe en hardware modesto y permite añadir una capa de reescritura de tono dentro de una aplicación sin enviar el texto del usuario a un servidor externo. La licencia Thelivu License 1.0 es restrictiva y debe revisarse antes de cualquier uso comercial.
+Su relevancia actual es doble: por un lado, demuestra que un adaptador de 73 MB puede añadir una capacidad de estilo bien delimitada a un modelo pequeño sin reentrenar el base; por otro, ofrece una ruta de despliegue en navegador mediante ONNX Runtime Web con cuantización int8, lo que permite reescritura de texto sin que este salga del equipo del usuario. Es, por tanto, una pieza de infraestructura para aplicaciones de edición de texto, no un asistente conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16) sobre transformer encoder-decoder Thelivu-750M |
-| Parametros totales | 750M en el modelo base; 18,29M entrenables en el adaptador (2,43 % del base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 ONNX (usado en la extensión de navegador); otras no disponibles |
-| Idiomas soportados | inglés (en) |
-| Licencia | Thelivu License, Version 1.0 (other) |
-| Formato de pesos | adapter.safetensors + adapter_config.json (formato Thelivu, no PEFT); también ONNX |
+| Arquitectura | LoRA (rango 16) sobre encoder-decoder Thelivu-750M |
+| Parametros totales | 18,29 M entrenables en el adaptador (2,43 % del base); base de 750 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del base; salida por defecto de hasta 384 tokens nuevos) |
+| Tipos de cuantizacion | int8 para la ruta ONNX; el adaptador se distribuye en safetensors |
+| Idiomas soportados | Ingles unicamente |
+| Licencia | Thelivu License 1.0 (licencia propia, no SPDX estandar) |
+| Formato de pesos | `adapter.safetensors` + `adapter_config.json` en formato Thelivu (no PEFT), con carpeta ONNX adicional |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre Thelivu-750M, un transformer encoder-decoder de 750 millones de parámetros. La naturaleza encoder-decoder del base permite que el modelo procese la entrada completa antes de decodificar, lo que facilita la copia fiel de cadenas exactas (nombres, URL, correos, números de teléfono) en la salida. El adaptador se carga mediante el código del repositorio Thelivu, que verifica una huella de los pesos del base y rechaza cargarse sobre cualquier modelo distinto de Thelivu-750M.
+El adaptador es un LoRA de rango 16 acoplado a Thelivu-750M, un transformer encoder-decoder de 750 millones de parámetros. El encoder lee la secuencia completa de entrada y el decoder genera la reescritura, lo que habilita el copiado fiel de entidades exactas (URL, correos, nombres propios) hacia la salida. El adaptador se carga mediante el código del repositorio Thelivu, que verifica una huella (fingerprint) de los pesos del base y rechaza cargarse sobre cualquier otro modelo; no es compatible con la librería PEFT estándar.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que aproximadamente el 23 % de las reescrituras usadas en el entrenamiento contienen un emoji, y que en las comprobaciones manuales (260 entradas) 28 salidas (11 %) incluyeron emoji, subiendo a 6 de 18 en frases cortas, educadas y formales. La entrada se enmarca automáticamente con la plantilla ` <text_to_rewrite> … </text_to_rewrite> </s>` y la salida se limita a 384 tokens nuevos con los ajustes por defecto.
+Los detalles de entrenamiento no están publicados en la información disponible: no se especifica el número de tokens, la composición del dataset ni si hubo RLHF o DPO. La model card sí indica que aproximadamente el 23 % de las reescrituras usadas en el entrenamiento contienen un emoji, y que la salida es en media un 3 % más larga que la entrada (una de cada tres reescrituras es más corta). La entrada se enmarca automáticamente con la plantilla ` <text_to_rewrite> … </text_to_rewrite>`, que el código añade por el usuario.
 
 ## Capacidades
 
-- Reescritura de texto en inglés con tono cálido, casual y cercano, preservando el significado.
-- Sustitución de vocabulario formal por equivalentes cotidianos ("assistance" por "help").
-- Uso de contracciones y conversión de órdenes en peticiones ("Please submit" por "Could you please submit").
-- Inserción ocasional de emojis (aproximadamente 11 % de las salidas en las pruebas manuales).
-- Copia literal de cadenas exactas: URL, direcciones de correo y números de teléfono.
-- Ejecución en CPU, GPU o navegador (ONNX Runtime Web), lo que permite procesamiento local.
+- Reescritura de texto en inglés con tono amable y conversacional, preservando el significado.
+- Sustitución de vocabulario formal por equivalente cotidiano y uso de contracciones.
+- Conversión de órdenes en peticiones ("Please submit" pasa a "Could you please submit").
+- Copia fiel de texto exacto: URL, direcciones de correo y números de teléfono se mantienen en la salida.
+- Inserción ocasional de emojis (11 % de las salidas en las comprobaciones manuales del autor; 6 de 18 en frases cortas, formales y educadas).
+- Ejecución en CPU o GPU con PyTorch, y en navegador mediante ONNX Runtime Web con el modelo int8.
 - No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No es un modelo de chat: no responde preguntas ni sigue instrucciones contenidas en el texto.
-- No genera texto desde cero ni traduce a otros idiomas.
+- No es un modelo de chat: no responde preguntas ni sigue instrucciones contenidas en el texto; solo reescribe.
 
 ## Casos de uso
 
-- Atención al cliente en vivo: reescribir respuestas de soporte antes de enviarlas para que suenen más cercanas, manteniendo los datos exactos (correos, teléfonos, enlaces) gracias a la capacidad de copia del encoder-decoder.
-- Onboarding y correos transaccionales: suavizar mensajes de bienvenida, confirmaciones y avisos internos con un tono más amable sin reescribirlos manualmente.
-- Publicaciones en comunidades y foros: convertir notas técnicas o anuncios rígidos en mensajes más accesibles para comunidades de usuarios.
-- Procesamiento en el navegador: integrar el adaptador vía ONNX Runtime Web en una extensión o aplicación web para reescribir texto sin que este abandone la máquina del usuario.
-- Investigación sobre adaptadores pequeños: usar el adaptador como punto de partida para estudiar LoRA de bajo rango sobre un base compartido y comparar el coste de ajuste fino.
-- Herramienta de edición para equipos de comunicación: paso de reescritura previo a la revisión humana en borradores de email y mensajes cortos.
-- Mensajes de agradecimiento y seguimiento: reformular notas de agradecimiento o seguimiento comercial con un registro más cálido.
+- Atención al cliente en vivo: reescribir respuestas de agentes o plantillas rígidas antes de enviarlas, suavizando el tono sin cambiar el contenido; el copiado fiel de URL y correos evita errores en enlaces de soporte.
+- Onboarding y correos transaccionales: convertir avisos internos y mensajes de bienvenida en textos más cercanos, con control humano previo al envío.
+- Edición en navegador sin fuga de datos: integrado vía ONNX Runtime Web, el texto del usuario nunca sale de su máquina, lo que encaja en sectores con requisitos de privacidad estrictos.
+- Publicación en comunidades y foros: normalizar el tono de respuestas de moderadores o de notas de versión para que resulten menos burocráticas.
+- Preprocesado en pipelines de contenido: paso de reescritura previo a la publicación en CMS, con revisión humana obligatoria en textos sensibles.
+- Investigación sobre adaptadores pequeños: base reproducible para estudiar cómo un LoRA de 73 MB modifica el estilo de un encoder-decoder compartido sin tocar los pesos originales.
+- Herramientas de accesibilidad cognitiva: simplificar y hacer más directo el lenguaje administrativo de documentos antes de su lectura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas cualitativas de las comprobaciones manuales: 260 entradas evaluadas, 28 salidas (11 %) con emoji y una longitud media de salida un 3 % superior a la entrada, con aproximadamente una de cada tres reescrituras más corta que el original.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta comprobaciones cualitativas: sobre 260 entradas escritas a mano, 28 salidas (11 %) contenían un emoji, y 6 de 18 en frases cortas, educadas y formales. No hay datos de MMLU, HumanEval, GSM8K ni métricas automáticas de similitud semántica o fidelidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; un modelo base de 750M en fp16 requiere del orden de 1,5 GB solo para pesos, más memoria para activaciones y caché.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cualquier GPU consumer con suficiente VRAM debería poder ejecutarlo.
-- Cabe en GPU consumer: sí, por el tamaño del base (750M); no se especifican modelos concretos.
-- CPU: soportada explícitamente mediante PyTorch.
-- Navegador: soportado mediante ONNX Runtime Web con el modelo int8.
-- Opciones de despliegue: PyTorch con el código del repositorio Thelivu, ONNX Runtime Web; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador pesa 73 MB; el base de 750 M en fp16 ocupa aproximadamente 1,5 GB y en int8 alrededor de 0,8 GB, más overhead de activaciones.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; A100, H100 o RTX 4090 no aportan ventaja significativa por el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en GTX 1650, RTX 3050, RTX 4060 y superiores; también en CPU.
+- Despliegue: PyTorch con el repositorio Thelivu, y ONNX Runtime Web para navegador con el modelo int8. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KeelCore-750M-Friendly | 750M base + 18,29M adaptador | no disponible | Reescritura de tono en inglés | Thelivu License 1.0 | safetensors, ONNX |
-| Thelivu-750M (base) | 750M | no disponible | Generación de texto encoder-decoder | Thelivu License 1.0 | safetensors |
-| Alternativas de reescritura de tono | no disponible | no disponible | no disponible | no disponible | no disponible |
+| KeelCore-750M-Friendly | 18,29 M (adaptador) + 750 M base | No disponible | Reescritura de tono | Thelivu License 1.0 | Hugging Face |
+| Thelivu-750M (base) | 750 M | No disponible | Generacion encoder-decoder | Thelivu License 1.0 | Hugging Face |
+| Adaptadores de estilo tipo GECToR o similares | Variable | No disponible | Correccion/estilo | Variable | No disponible en esta busqueda |
 
-No se dispone de información sobre modelos comparables de la misma categoría (adaptadores de reescritura de tono sobre bases pequeños) en la documentación proporcionada.
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada; la comparación se limita a parámetros, tarea y licencia.
 
 ## Limitaciones y advertencias
 
-- Puede alterar el significado en frases donde el matiz es crítico; la model card desaconseja su uso en cláusulas legales, código, configuración o cifras financieras sin revisión humana.
-- El tono alegre y los emojis son inadecuados para mensajes sensibles: malas noticias, quejas, seguridad, salud o comunicaciones delicadas.
-- Solo funciona en inglés; no soporta otros idiomas.
-- No es un modelo de chat ni sigue instrucciones: únicamente reescribe el texto recibido.
-- Riesgo de alucinación en la reescritura: puede introducir matices o contenido no presente en el original.
-- Sesgos: no se documentan sesgos específicos en la información disponible.
-- Licencia Thelivu License 1.0: es una licencia "other" restrictiva; debe revisarse el texto completo antes de cualquier uso comercial.
-- El adaptador solo carga sobre Thelivu-750M; el código verifica la huella de los pesos del base y rechaza otros modelos.
-- El formato del adaptador no es PEFT, lo que limita la compatibilidad con herramientas estándar del ecosistema.
-- La longitud de contexto no está documentada, lo que dificulta planificar entradas largas.
+- Solo inglés: no se ha entrenado ni evaluado en otros idiomas.
+- No es un modelo conversacional: no responde preguntas ni ejecuta instrucciones incluidas en el texto de entrada.
+- Riesgo de alteración semántica: al cambiar el tono puede modificar matices; no debe usarse en cláusulas legales, código, configuración o cifras financieras sin revisión humana.
+- Emojis inapropiados: en mensajes serios (malas noticias, quejas, salud, seguridad) el tono alegre o un emoji pueden ser contraproducentes.
+- Sesgos: no se documentan evaluaciones de sesgo; el estilo "amigable" puede no encajar en culturas o contextos formales.
+- Licencia Thelivu 1.0: es una licencia propia no estándar; deben revisarse sus términos antes de uso comercial.
+- Dependencia del base: el adaptador se niega a cargarse sobre otro modelo distinto de Thelivu-750M y no es compatible con PEFT, lo que limita su portabilidad.
+- Alucinación: aunque el encoder-decoder favorece el copiado fiel, no hay métricas publicadas de fidelidad semántica.
 
 ## Enlaces
 

@@ -5,7 +5,7 @@
   "author": "OneScience-Group",
   "url": "https://huggingface.co/OneScience-Group/StormCast",
   "created_at": "2026-08-18T09:55:34.000Z",
-  "updated_at": "2026-08-18T09:55:36.000Z",
+  "updated_at": "2026-12-02T07:53:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

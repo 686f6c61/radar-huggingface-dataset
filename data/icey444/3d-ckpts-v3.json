@@ -5,7 +5,7 @@
   "author": "Icey444",
   "url": "https://huggingface.co/Icey444/3d-ckpts-v3",
   "created_at": "2026-08-17T09:28:33.000Z",
-  "updated_at": "2026-11-28T08:08:16.000Z",
+  "updated_at": "2026-12-08T01:01:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,13 +24,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 4,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1161805103189,
-  "storage_human": "1161.8 GB",
+  "storage_bytes": 1893678755624,
+  "storage_human": "1893.7 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen2.5-VL-3B-Instruct",
   "formats": [
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ictmpy/3d-ckpts-v3",
+  "renamed_at": "2026-12-08T03:44:19.001Z",
   "benchmarks": [],
   "sources": []
 }

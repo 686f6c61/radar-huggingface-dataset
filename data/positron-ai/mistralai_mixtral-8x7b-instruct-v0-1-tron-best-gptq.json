@@ -51,29 +51,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "mistralai/Mixtral-8x7B-v0.1 · Hugging Face",
-      "url": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1",
-      "snippet": "Notice Mixtral-8x7B is a pretrained base model and therefore does not have any moderation mechanisms. The Mistral AI Team Albert Jiang, Alexandre Sablayrolles, Arthur Mensch, Blanche Savary, Chris Bamford, Devendra Singh Chaplot, Diego de las Casas, Emma Bou Hanna, Florian Bressand, Gianna Lengyel, Guillaume Bour, Guillaume Lample, Lélio Renard Lavaud, Louis Ternon, Lucile Saulnier, Marie ..."
+      "title": "Positron",
+      "url": "https://positron.posit.co/",
+      "snippet": "Nov 1, 2026 · Positron is a free IDE purpose-built for data science, with transparent AI assistance, interactive data exploration, and …Read more"
     },
     {
-      "title": "mistralai/Mixtral-8x7B-Instruct-v0.1 · Hugging Face",
-      "url": "https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1",
-      "snippet": "Limitations The Mixtral-8x7B Instruct model is a quick demonstration that the base model can be easily fine-tuned to achieve compelling performance. It does not have any moderation mechanisms. We&#x27;re looking forward to engaging with the community on ways to make the model finely respect guardrails, allowing for deployment in environments requiring moderated outputs. The Mistral AI Team Albert ..."
+      "title": "Positon — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Positon",
+      "snippet": "Selon la Commission électrotechnique internationale, « positon » est le terme français par défaut ; cependant « positron » (qui est …Read more"
     },
     {
-      "title": "Mixtral 8x7B - Mistral AI | Mistral Docs",
-      "url": "https://docs.mistral.ai/models/mixtral-8x7b-0-1",
-      "snippet": "Our first open MoE model, SOTA competing against models up to 2 to 3x larger."
+      "title": "Positron - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Positron",
+      "snippet": "The positron or antielectron is the particle with an electric charge of +1 e, a spin of 1/2 ħ (the same as the electron), and the same …Read more"
     },
     {
-      "title": "AI Model Catalog | Microsoft Foundry Models",
-      "url": "https://ai.azure.com/catalog/models/mistralai-Mixtral-8x7B-Instruct-v01",
-      "snippet": "The Mixtral-8x7B Large Language Model (LLM) is a pretrained generative Sparse Mixture of Experts. The Mixtral-8x7B outperforms Llama 2 70B on most benchmarks with 6x faster inference. Mixtral-8x7B-v0.1 is a decoder-only model with 8 distinct groups or the \"experts\". At every layer, for every token, a router network chooses two of these experts to process the token and combine their output ..."
+      "title": "Positron | The data science IDE for Python and R",
+      "url": "https://posit.co/products/ide/positron",
+      "snippet": "Positron provides all the native data science tools you need to be productive, along with thousands of community extensions from the …Read more"
     },
     {
-      "title": "AI Model Catalog | Microsoft Foundry Models",
-      "url": "https://ai.azure.com/catalog/models/mistralai-Mixtral-8x7B-v01",
-      "snippet": "The Mixtral-8x7B-v0.1 Large Language Model (LLM) is a pretrained generative text model with 7 billion parameters. Mixtral-8x7B-v0.1 outperforms Llama 2 70B on most benchmarks with 6x faster inference."
+      "title": "Download Positron",
+      "url": "https://positron.posit.co/download.html",
+      "snippet": "Download and install Positron for Windows, macOS, or Linux. Free data science IDE for Python, R, SQL, and more, with …Read more"
     }
   ]
 }

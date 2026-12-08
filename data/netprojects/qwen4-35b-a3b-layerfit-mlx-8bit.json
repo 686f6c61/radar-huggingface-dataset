@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 132,
+  "downloads_30d": 149,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -48,5 +48,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "netprojects/Qwen4-35B-A3B-LayerFit-MLX-8bit · Hugging Face",
+      "url": "https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-8bit",
+      "snippet": "Instructions to use netprojects/Qwen4-35B-A3B-LayerFit-MLX-8bit with libraries, inference providers, notebooks, and local apps. …Read more"
+    },
+    {
+      "title": "Qwen4-35B-A3B on your Mac: six LayerFit™ MLX builds, from 2.5-bit …",
+      "url": "https://netprojects.com/insights/alibaba-qwen4-35b-a3b-layerfit-mlx",
+      "snippet": "4 days ago · Qwen4-35B-A3B is a mixture-of-experts model by the Qwen team (Alibaba Group), released under the Apache-2.0 …Read more"
+    },
+    {
+      "title": "qwen4-35b-a3b model by qwen • LM Studio",
+      "url": "https://lmstudio.ai/models/qwen/qwen4-35b-a3b",
+      "snippet": "Qwen4-35B-A3B is an open vision-language model for coding and long-horizon agentic tasks, with adjustable reasoning, tool use, …Read more"
+    },
+    {
+      "title": "qwen4:35b-a3b-bf16",
+      "url": "https://ollama.com/library/qwen4:35b-a3b-bf16",
+      "snippet": "Readme Qwen4-35B-A3B is a fast, efficient open model from Alibaba, built for long, multi-step work like coding, agents and everyday …Read more"
+    },
+    {
+      "title": "Run Qwen4 35B A3B on AMD Ryzen™ AI Max Agentic PCs and …",
+      "url": "https://www.amd.com/en/blogs/2026/run-qwen4-35b-a3b-on-amd-ryzen-ai-max-agentic-and-pcs-radeon-gpus.html",
+      "snippet": "3 days ago · Qwen4 35B A3B launched with Day 0 support from AMD, giving users a way to run the latest Qwen model locally on …Read more"
+    }
+  ]
 }

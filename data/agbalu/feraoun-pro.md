@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Feraoun-Pro es un modelo de reconocimiento óptico de caracteres (OCR) a nivel de línea desarrollado por AƔBALU, una iniciativa de procesamiento de lenguaje natural para el kabyle (Taqbaylit, código ISO 639-3 `kab`), una lengua bereber del norte de Argelia con entre 5 y 7 millones de hablantes. El modelo lee una línea impresa de texto kabyle desde una tira de píxeles y la transcribe a texto en dos escrituras a la vez: la ortografía latina bereber y el alfabeto neo-tifinag, desde un único punto de control, sin que se le indique qué escritura está viendo, en un solo paso hacia adelante. Resuelve un problema concreto: el registro escrito del kabyle está en papel —novelas, gramáticas, periódicos y archivos escaneados— y los OCR de propósito general no fueron entrenados con esta lengua, por lo que pierden las consonantes enfáticas con sub-punto (`ḍ ḥ ṛ ṣ ṭ ẓ`) que cambian el significado de las palabras.
+Feraoun-Pro es un modelo de reconocimiento óptico de caracteres (OCR) especializado en cabilio (taqbaylit, código ISO `kab`), una lengua bereber de Argelia con recursos digitales muy limitados. Lo desarrolla el usuario agbalu y se distribuye en Hugging Face bajo licencia Apache 2.0. Su función es transcribir imágenes de líneas de documento a texto en una sola pasada, cubriendo tanto la ortografía latina del cabilio como la escritura neo-tifinaghe.
 
-El modelo se compone de un tronco convolucional de 5 capas, un encoder Transformer de 16 capas con 512 dimensiones ocultas y 8 cabezas, y una cabeza CTC sobre 173 clases con decodificación greedy. Cuenta con 51,57 millones de parámetros en los pesos publicados (el checkpoint de entrenamiento tiene 60,16 millones, incluyendo un decoder auxiliar que no se exporta). Su ventana de entrada es una imagen de altura fija de 64 píxeles y ancho variable hasta 1024 píxeles, con proporción de aspecto preservada. Se entrenó con 600 000 líneas sintéticas (85 % en latín, 15 % en neo-tifinagh) y se evaluó en 30 000 líneas retenidas, logrando una tasa de error de carácter (CER) del 7,34 % en latín y del 0,91 % en neo-tifinagh, con un 81,77 % de coincidencia exacta de línea.
+El modelo tiene 51,44 millones de parámetros entrenables (51,57 millones de elementos tensoriales contando buffers posicionales) y emplea una arquitectura no autorregresiva basada en CTC: un vástago convolucional de 5 capas, un encoder Transformer pre-norm de 16 capas con dimensión oculta 512 y 8 cabezas de atención, y una proyección lineal final sobre 173 clases. Acepta tiras de documento de anchura variable de hasta 1.024 px con altura normalizada a 64 px, preservando la relación de aspecto.
 
-## Especificaciones técnicas
+Su relevancia radica en dos factores. Primero, ataca un idioma de bajos recursos con un vocabulario ampliado de 173 símbolos que incluye caracteres históricos del cabilio (`ţ`, `Ţ`), subpuntos enfáticos latinos (`ḍ`, `ḥ`, `ṛ`, `ṣ`, `ṭ`, `ẓ`) y 33 caracteres neo-tifinaghe. Segundo, la decodificación CTC en una sola pasada evita la latencia de los modelos autorregresivos visión-encoder-decoder, lo que lo hace adecuado para digitalización masiva de archivos.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Tronco convolutional (5 capas) + encoder Transformer pre-norm (16 capas, 512 ocultas, 8 cabezas) + cabeza CTC (173 clases) |
-| Parámetros totales | 51 572 621 (elementos tensor en safetensors); 51 440 589 parámetros + 132 036 elementos de buffer |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (procesa imágenes, no secuencias de texto; el ancho máximo de imagen es 1024 píxeles) |
-| Tipos de cuantización | No disponible (no se han publicado versiones cuantizadas) |
-| Idiomas soportados | Kabyle (Taqbaylit, `kab`) en escritura latina bereber y neo-tifinagh |
+| Arquitectura | CTC no autorregresiva: vástago convolucional de 5 capas + encoder Transformer pre-norm de 16 capas (512 dim, 8 cabezas) + proyección lineal CTC |
+| Parametros totales | 51.440.589 entrenables (51.572.625 elementos tensoriales con buffers); el checkpoint de entrenamiento tenía 60.158.014, incluyendo un decodificador autorregresivo auxiliar de 8,6 M descartado en la exportación |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada de imagen `(1, 3, 64, W)` con W ≤ 1.024 px |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Cabilio (`kab`), en ortografía latina y neo-tifinaghe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`model.safetensors`, 206,3 MB) + `config.json` con `auto_map` y código personalizado (`trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-Feraoun-Pro es un reconocedor CTC puro, sin decoder autoregresivo, sin búsqueda de haz ni caché de claves/valores. Una línea de texto se procesa en un único paso hacia adelante: el tronco convolutional de 5 capas extrae características de la imagen de altura fija (64 píxeles) y ancho variable (hasta 1024 píxeles); el encoder Transformer de 16 capas pre-norm con 512 dimensiones ocultas y 8 cabezas procesa esas características; y una proyección lineal más un argmax CTC sobre 173 clases produce la transcripción. El vocabulario incluye 4 tokens especiales, el alfabeto latino completo, las consonantes enfáticas con sub-punto (`ḍ ḥ ṛ ṣ ṭ ẓ`), la convención de Boulifa `ţ`/`Ţ` (que ningún otro sistema OCR kabyle tiene), dígitos, puntuación y 33 códigos neo-tifinagh.
+La arquitectura es un reconocedor CTC clásico modernizado. Un vástago convolucional de 5 capas procesa la imagen de entrada con altura fija de 64 px y stride que preserva la relación de aspecto horizontal, generando una secuencia de features que alimenta un encoder Transformer pre-norm de 16 capas (512 de dimensión, 8 cabezas). La salida se proyecta linealmente sobre 173 clases y se decodifica con CTC en una sola pasada, sin generación token a token. El vocabulario cubre 4 tokens especiales, latín estándar, subpuntos enfáticos, `ţ`/`Ţ`, latín acentuado, dígitos, puntuación y 33 caracteres neo-tifinaghe.
 
-El entrenamiento se realizó con 600 000 líneas sintéticas renderizadas (frente a las 80 000 de su predecesor Feraoun-36M), con una mezcla del 85 % en latín y el 15 % en neo-tifinagh. El checkpoint final se seleccionó con un criterio de doble script: la combinación `0,5 · CER latín + 0,5 · CER tifinagh` tenía que mejorar mientras ninguna de las dos escrituras empeorase respecto a su línea base, evitando así que el modelo aprendiera a leer una escritura a costa de olvidar la otra. Además, durante el entrenamiento se utilizó un decoder auxiliar autoregresivo de 8,58 millones de parámetros que proporcionaba gradientes a las capas convolucionales tempranas, pero que no se incluye en los pesos publicados.
+El entrenamiento siguió un currículo de tres etapas sobre 600.000 líneas renderizadas por etapa (570.000 de entrenamiento y 30.000 de validación), con AdamW. La etapa 1 usó 100 % latín con LR pico 2e-5 para fijar la discriminación de subpuntos; la etapa 2 mezcló 60 % latín y 40 % tifinaghe con LR 2e-5 para introducir los 33 glifos nuevos; la etapa 3 refinó conjuntamente con 85 % latín y 15 % tifinaghe, LR de 5e-6 a 2,5e-7 y 8.907 pasos. La selección de checkpoint se restringió conjuntamente en ambos alfabetos para evitar regresión en latín. No se documenta uso de RLHF ni DPO, algo esperable en un modelo CTC de OCR.
 
 ## Capacidades
 
-- Reconocimiento de líneas de texto kabyle impreso en dos escrituras (latín bereber y neo-tifinagh) desde una sola imagen, sin necesidad de especificar la escritura.
-- Preserva las consonantes enfáticas con sub-punto (`ḍ ḥ ṛ ṣ ṭ ẓ`) y la convención de Boulifa `ţ`/`Ţ`, que otros OCR descartan o normalizan.
-- Decodificación en un solo paso (CTC greedy), sin pasos autoregresivos ni búsqueda de haz, lo que implica baja latencia de inferencia.
-- Procesamiento de líneas de ancho variable hasta 1024 píxeles sin deformar la imagen (se conserva la proporción de aspecto).
-- Vocabulario de 173 clases que incluye dígitos, puntuación, latín extendido y 33 caracteres neo-tifinagh.
-- Capacidad de mantener ambas escrituras activas durante el entrenamiento (selección de checkpoint con doble criterio), evitando el olvido catastrófico de una de ellas.
-- No tiene soporte para tool calling, agentes ni razonamiento multi-step; es un modelo especializado en OCR de una lengua de bajos recursos.
+- Transcripción OCR de líneas de documento en cabilio con ortografía latina, incluyendo caracteres enfáticos con subpunto.
+- Transcripción OCR en neo-tifinaghe (33 caracteres) en el mismo modelo y la misma pasada.
+- Procesamiento de tiras de anchura variable hasta 1.024 px sin distorsión de relación de aspecto (altura normalizada a 64 px).
+- Segmentación de páginas completas mediante perfil de proyección horizontal a través de `transcribe_page`.
+- Diferenciación de caracteres históricos del cabilio (`ţ`, `Ţ`) frente a sus equivalentes latinos.
+- Decodificación no autorregresiva de una sola pasada, con la latencia asociada.
+- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: es un modelo puramente perceptivo image-to-text.
+- No dispone de modo thinking, visión general, audio ni generación de texto libre.
 
 ## Casos de uso
 
-- Digitalización de novelas y literatura kabyle: el modelo puede transcribir líneas de texto impreso de libros antiguos y revistas, preservando las consonantes enfáticas y la ortografía bereber, algo que los OCR generales pierden. Se integraría en un pipeline que extrae líneas de las imágenes de página y las convierte en texto editable.
-- Procesamiento de archivos históricos y gramáticas: para investigadores que trabajan con escaneos de obras del siglo XX, Feraoun-Pro ofrece una transcripción específica para kabyle, reduciendo la tasa de error frente a OCR multilingües no entrenados en esta lengua.
-- Creación de corpus de texto kabyle: a partir de colecciones de documentos impresos, el modelo puede generar grandes volúmenes de texto en kabyle (latín y tifinagh) para entrenar modelos de lenguaje, traductores o herramientas de análisis lingüístico. Su licencia Apache 2.0 permite uso comercial y derivados.
-- Accesibilidad de patrimonio cultural: instituciones culturales o bibliotecas digitales pueden usar el modelo para hacer buscable el contenido de periódicos y revistas kabyle históricos, permitiendo búsquedas por palabras clave en ambas escrituras.
-- OCR en aplicaciones móviles para hablantes de kabyle: el modelo, con solo 51 M de parámetros, puede integrarse en aplicaciones de escaneado de documentos en dispositivos móviles de gama media, ofreciendo reconocimiento de texto kabyle en tiempo real sin depender de servicios en la nube.
-- Investigación en NLP de lenguas de bajos recursos: el modelo sirve como componente de preprocesado para convertir imágenes de textos kabyle en texto plano, habilitando tareas posteriores como análisis morfológico, traducción automática o etiquetado de partes de la oración.
+- Digitalización de archivos periodísticos en cabilio: el modelo transcribe líneas de publicaciones históricas escaneadas en latín con un CER del 7,34 %, lo que permite indexar y buscar texto en corpus de prensa bereber.
+- Recuperación de textos en neo-tifinaghe: con un CER del 0,91 % sobre líneas renderizadas, es adecuado para convertir materiales educativos y señalética en tifinaghe a texto editable y buscable.
+- Construcción de corpus paralelos latín–tifinaghe: al manejar ambos alfabetos en un solo modelo, facilita alinear transcripciones de la misma obra en las dos escrituras para estudios lingüísticos.
+- Preservación lingüística y lexicografía: la inclusión de `ţ`/`Ţ` y subpuntos enfáticos permite transcribir glosarios y diccionarios con notación fonética precisa sin perder diacríticos.
+- Digitalización de libros de texto escolares: el procesamiento línea a línea con `transcribe_page` encaja en pipelines de escaneo de material docente de una sola columna, típico de manuales.
+- Integración en pipelines de OCR masivo: al ser no autorregresivo y de solo 51 M de parámetros, se puede desplegar en CPU o GPU modesta para lotes grandes de imágenes sin el coste de decodificación secuencial.
+- Preprocesamiento para motores de búsqueda documental: la salida de texto por línea permite indexar directamente en Elasticsearch u OpenSearch archivos digitalizados de bibliotecas argelinas.
 
 ## Benchmarks y rendimiento
 
-Los resultados que se presentan a continuación son los declarados por el autor del modelo en la model card. Se midieron sobre 30 000 líneas retenidas, renderizadas con una semilla fija sobre el conjunto completo de 600 000 líneas de entrenamiento, con una distribución del 85 % latín y 15 % neo-tifinagh. El modelo no vio ninguna de estas frases durante el entrenamiento.
+Datos declarados por el autor en el model-index (no verificados de forma independiente). Evaluación sobre 30.000 líneas renderizadas reservadas (85 % latín, 15 % neo-tifinaghe):
 
-| Tarea | Conjunto de datos | Métrica | Resultado |
+| Metrica | Latin (`n` = 25.484) | Neo-tifinaghe (`n` = 4.516) | Global (`n` = 30.000) |
 |---|---|---|---|
-| OCR de documentos a nivel de línea, Kabyle latín | 25 484 líneas retenidas, latín | Character error rate (CER) | 7,34 % |
-| OCR de documentos a nivel de línea, Kabyle neo-tifinagh | 4 516 líneas retenidas, neo-tifinagh | Character error rate (CER) | 0,91 % |
-| Coincidencia exacta de línea (ambas escrituras) | 30 000 líneas retenidas | Exact match | 81,77 % |
+| Character error rate (CER) | 7,34 % | 0,91 % | — |
+| Line exact match | — | — | 81,77 % |
 
-Nota importante: el autor advierte que estos números no son comparables con los de su modelo predecesor Feraoun-36M (CER latín 2,85 %, CER tifinagh 1,64 %, exact match 70,20 %), porque ambos modelos se evaluaron sobre conjuntos de retención diferentes de conjuntos de líneas distintos, y ninguno se ha ejecutado sobre el conjunto del otro. Por tanto, no se deben interpretar como un ranking entre ambos modelos. No se han publicado resultados en benchmarks estándar de OCR (como FUNSD, SROIE o ICDAR) ni en tareas de NLP general.
+El autor señala que la evaluación se realizó sobre líneas renderizadas sintéticamente; los escaneos históricos reales con envejecimiento del papel y degradación de tinta quedan pendientes de medir. No se han publicado comparativas con otros modelos de OCR en la información disponible.
 
 ## Requisitos de hardware
 
-- No se han publicado requisitos específicos de hardware en la documentación del modelo. Sin embargo, por su tamaño (51,57 M de parámetros) y su arquitectura de un solo paso hacia adelante, la inferencia es muy ligera.
-- VRAM estimada para inferencia: menos de 500 MB en FP32 (aproximadamente 206 MB de pesos en FP32, más memoria para activaciones de imagen). Con cuantización (si se generara) cabría en menos de 200 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; también funciona en CPU con un rendimiento aceptable (inferencia de una línea en milisegundos en CPU moderna).
-- Puede ejecutarse en GPUs de consumo como NVIDIA GTX 1650, RTX 3060 o superiores, así como en Apple Silicon.
-- Opciones de despliegue: al ser un modelo de Hugging Face con pipeline `image-to-text`, se puede servir con bibliotecas de inferencia estándar como Transformers, o exportar a ONNX/TensorRT para despliegue en producción. No se mencionan adaptaciones específicas para vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no se han publicado cifras oficiales; se espera una latencia de pocos milisegundos por línea en GPU y de decenas de milisegundos en CPU, por la ausencia de pasos autoregresivos.
+- VRAM estimada para inferencia: por debajo de 1 GB en fp32 (206,3 MB de pesos más activaciones de una tira de 64 × 1.024 px); en fp16 o bf16, aproximadamente 0,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4060, T4, L4, A10 y superiores. Para lotes grandes, A100 o H100 aportan margen de sobra.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
+- Despliegue: el modelo requiere `trust_remote_code=True` y código personalizado, por lo que se carga con `transformers` (`AutoModel.from_pretrained`). No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, dado que la entrada es imagen y la salida CTC.
+- Latencia y throughput: no disponibles en la información proporcionada. Por su naturaleza no autorregresiva y su tamaño reducido, se espera un coste por línea muy inferior al de un modelo visión-encoder-decoder de tamaño comparable, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-La categoría de modelos comparables es el OCR para lenguas bereberes de bajos recursos. El único modelo directamente comparable es el predecesor del propio autor, Feraoun-36M, y no hay otros sistemas OCR públicos entrenados específicamente para kabyle o tifinagh documentado en la información disponible.
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Feraoun-Pro | 51,44 M | Tiras de hasta 1.024 px, altura 64 px | Cabilio (latín y neo-tifinaghe) | Apache 2.0 | CTC no autorregresivo, 173 símbolos |
+| Feraoun-36M (mismo autor) | ~36 M | 384 × 384 fijo | Cabilio (latín y neo-tifinaghe) | No disponible | Autorregresivo, 171 símbolos, 80.000 líneas de entrenamiento |
+| Tesseract | No aplica (motor clásico) | Página completa | Más de 100 idiomas, cabilio no disponible de serie | Apache 2.0 | Sin soporte nativo de tifinaghe ni de subpuntos enfáticos |
+| TrOCR | ~334 M (base) / ~558 M (large) | 384 × 384 fijo | Inglés principalmente | MIT | Autorregresivo, sin cobertura de cabilio |
 
-| Modelo | Parámetros | Vocabulario | Entrenamiento | CER latín | CER tifinagh | Exact match | Licencia |
-|---|---|---|---|---|---|---|---|
-| Feraoun-Pro (este) | 51,6 M | 173 clases (incluye `ţ`/`Ţ`, 33 tifinagh) | 600 000 líneas | 7,34 % | 0,91 % | 81,77 % | Apache 2.0 |
-| Feraoun-36M | 36 M | 171 clases (sin `ţ`, 31 tifinagh) | 80 000 líneas | 2,85 % | 1,64 % | 70,22 % | Apache 2.0 |
-
-Advertencia: los resultados de ambos modelos no son comparables entre sí porque se evaluaron sobre conjuntos de retención distintos; el autor lo declara explícitamente. La elección entre ambos se debe basar en la tarea: Feraoun-Pro soporta líneas de hasta 1024 píxeles sin deformación, tiene `ţ` en el vocabulario y decodifica en un solo paso; Feraoun-36M es más pequeño y su generalización a fuentes ha sido testada (mientras que la de Feraoun-Pro no).
-
-No se dispone de información sobre otros modelos OCR para bereber o amazigh en la información proporcionada.
+La comparación con Tesseract y TrOCR es orientativa: ninguno de los dos cubre el cabilio ni el neo-tifinaghe con la profundidad de vocabulario de Feraoun-Pro, pero sirven como referencia de tamaño y licencia. No hay datos de benchmarks cruzados disponibles.
 
 ## Limitaciones y advertencias
 
-- **Evaluación solo en líneas renderizadas**: todos los números de rendimiento se obtuvieron sobre imágenes sintéticas, no sobre páginas escaneadas reales. El rendimiento sobre escaneos de libros antiguos (por ejemplo, los de Adlis) no se ha medido y podría degradarse significativamente.
-- **Generalización a fuentes no cuantificada**: el entrenamiento y la evaluación usan el mismo conjunto de fuentes tipográficas; una tipografía nunca vista está fuera del alcance de los resultados publicados y es el eje que el autor espera que se mueva más.
-- **Convención `ţ`/`Ţ` sin puntuación por glifo**: los caracteres `ţ` y `Ţ` tienen una ranura en el vocabulario, pero no hay una métrica CER específica para ellos en la validación porque el número de líneas de prueba es demasiado pequeño. La ranura hace que el glifo sea representable, pero no se ha verificado su precisión.
-- **Comparación con Feraoun-36M no ejecutada**: no se ha realizado la comparación directa entre ambos modelos sobre el mismo conjunto de evaluación, por lo que no se puede afirmar que uno sea mejor que el otro en términos de rendimiento.
-- **Riesgo de errores de reconocimiento**: como cualquier modelo OCR, puede alucinar o cometer errores en líneas con ruido, deformaciones o fuentes desconocidas; la tasa de error de caracteres del 7,34 % en latín indica que una de cada 14 caracteres de media se transcribe mal en el conjunto de validación.
-- **Restricciones de uso**: la licencia Apache 2.0 permite uso comercial y modificación, pero es necesario atribuir el origen. No se han documentado sesgos específicos, pero al ser un modelo entrenado con datos sintéticos, no se ha evaluado su comportamiento sobre textos reales con variaciones de tipografía, calidad de escaneo o ruido.
-- **Idioma único**: el modelo solo transcribe kabyle (kab), no funciona con otras lenguas bereberes ni con textos multilingües.
+- El entrenamiento conjunto de dos alfabetos en un modelo de 51 M eleva el CER en latín al 7,34 %, frente a lo que lograrían líneas base monoalfabeto; es un compromiso explícito del autor.
+- La puntuación densa adyacente a grupos de letras sin espaciado se confunde ocasionalmente; por ejemplo, un guion puede reconocerse como coma.
+- `transcribe_page` segmenta por bandas horizontales y no maneja diseños multicolumna, notas al margen ni texto no rectilíneo; requiere presegmentación para esos casos.
+- Fuera de alcance: documentos manuscritos.
+- Evaluación realizada sobre líneas renderizadas sintéticamente; el rendimiento en escaneos históricos reales con papel envejecido y tinta degradada no está medido y probablemente será peor.
+- Riesgo de alucinación bajo en un modelo CTC (no genera texto libre), pero puede producir sustituciones de caracteres plausibles en glifos degradados.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados; conviene reproducirlos antes de decisiones de producción.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; auditar antes de desplegar en entornos sensibles.
+- Licencia Apache 2.0 permite uso comercial, pero la cobertura limitada al cabilio restringe su aplicabilidad fuera de ese idioma.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/agbalu/Feraoun-Pro
-- Modelo predecesor (Feraoun-36M): https://huggingface.co/agbalu/Feraoun-36M
-- Perfil de la organización agbalu en Hugging Face: https://huggingface.co/agbalu/models
-- Repositorio de GitHub de la organización agbalu: https://github.com/abderahmane-ai/agbalu
-- README de la organización en GitHub: https://github.com/abderahmane-ai/agbalu/blob/main/README.md
-- Búsqueda de modelos relacionados en Hugging Face: https://huggingface.co/models?other=feraoun
+- Modelo en Hugging Face: https://huggingface.co/agbalu/Feraoun-Pro
+- Dataset de evaluación citado: https://huggingface.co/datasets/agbalu/KabTifinagh
+- Repositorio del autor en Hugging Face: https://huggingface.co/agbalu
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

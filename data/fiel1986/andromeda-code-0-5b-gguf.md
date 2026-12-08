@@ -2,95 +2,83 @@
 
 ## Resumen
 
-Andromeda-Code-0.5B-GGUF es la version cuantizada en formato GGUF del modelo Andromeda-Code-0.5B, un modelo de lenguaje de aproximadamente 494 millones de parametros (0,5B) especializado en generacion de codigo Python. Lo desarrolla el autor independiente fiel1986 y se distribuye bajo licencia Apache 2.0. El modelo se ha obtenido mediante destilacion de respuestas (response distillation) desde `deepseek-ai/deepseek-coder-1.3b-instruct` (profesor) hacia `Qwen/Qwen2.5-0.5B-Instruct` (estudiante), lo que le permite heredar parte de las capacidades de generacion de codigo del profesor manteniendo un tamano muy reducido.
+Andromeda-Code-0.5B-GGUF es la versión cuantizada en formato GGUF del modelo Andromeda-Code-0.5B, un modelo de lenguaje de 494 millones de parámetros especializado en generación de código Python. Lo desarrolla el usuario fiel1986 y se obtiene mediante destilación de respuestas desde deepseek-ai/deepseek-coder-1.3b-instruct (profesor) hacia Qwen/Qwen2.5-0.5B-Instruct (estudiante). El resultado es un modelo compacto pensado para ejecutarse en local, incluso en hardware sin GPU.
 
-Su principal valor es la eficiencia: el archivo cuantizado en Q4_K_M ocupa aproximadamente 374 MB, lo que permite ejecutarlo de forma completamente offline en un ordenador de sobremesa, un portatil o incluso una Raspberry Pi sin necesidad de GPU. Esta orientado a entornos con recursos limitados donde no es viable desplegar un modelo mayor.
+La relevancia de esta ficha radica en su orientación a entornos con recursos limitados: el archivo Q4_K_M ocupa aproximadamente 374 MB y está pensado para correr offline en PC convencionales, portátiles o Raspberry Pi. La licencia Apache 2.0 facilita su integración en proyectos comerciales y de investigación sin restricciones de uso adicionales.
 
-Es relevante ahora porque cubre el nicho de asistentes de codigo embebidos y ejecucion en el borde (edge), donde el coste de inferencia y el consumo de memoria son las restricciones dominantes. Al estar en formato GGUF, es compatible con llama.cpp, Ollama y LM Studio, lo que facilita su adopcion sin infraestructura especializada. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y esta etiquetado para los idiomas espanol e ingles.
+El modelo cubre los idiomas castellano e inglés, emplea una arquitectura transformer derivada de Qwen2.5 y se distribuye en formato GGUF para su uso con llama.cpp, Ollama y LM Studio. No se trata de un modelo de propósito general, sino de una herramienta acotada a la generación y asistencia en código Python.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (arquitectura Qwen2, segun el modelo estudiante Qwen2.5-0.5B-Instruct) |
-| Parametros totales | 494.032.768 (~0,5B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Transformer (derivada de Qwen2.5-0.5B-Instruct) |
+| Parametros totales | 494.032.768 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (6,35 BPW); otras cuantizaciones no disponibles |
-| Idiomas soportados | Espanol (es) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q4_K_M (6.35 BPW) |
+| Idiomas soportados | es, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo es un transformer decoder-only derivado de `Qwen/Qwen2.5-0.5B-Instruct`, que actua como modelo estudiante. El modelo profesor es `deepseek-ai/deepseek-coder-1.3b-instruct`, un modelo especializado en codigo de 1,3B parametros. El proceso de entrenamiento combina destilacion de respuestas (response distillation) con ajuste supervisado (SFT), ejecutado durante 3 epocas con una tasa de aprendizaje de 2e-5. El dataset utilizado esta compuesto por HumanEval (164 ejemplos) y MBPP (1000 ejemplos), dos conjuntos de referencia para evaluacion de generacion de codigo.
+El modelo parte de Qwen2.5-0.5B-Instruct como estudiante y se entrena mediante destilación de respuestas (response distillation) más ajuste supervisado (SFT) durante 3 épocas con una tasa de aprendizaje de 2e-5. El profesor es deepseek-coder-1.3b-instruct, un modelo especializado en código. El dataset de destilación combina HumanEval (164 ejemplos) y MBPP (1000 ejemplos), lo que orienta el entrenamiento hacia tareas de generación y completado de funciones Python.
 
-La innovacion principal no reside en la arquitectura, sino en la estrategia de compresion de conocimiento: transferir la capacidad de generacion de codigo de un modelo profesor de 1,3B a un estudiante de 0,5B, y posteriormente cuantizar el resultado a Q4_K_M (6,35 bits por peso) para reducir el peso del archivo hasta aproximadamente 374 MB. El resultado es un modelo que prioriza el despliegue ligero sobre el rendimiento maximo. Nota: la model card enlaza el modelo base como `Andromeda-Code-0.5B-v2`, mientras que el metadato de Hugging Face lo referencia como `fiel1986/Andromeda-Code-0.5B`; existe una discrepancia no aclarada por el autor. No se dispone de informacion sobre el numero total de tokens de entrenamiento ni sobre la composicion completa del dataset mas alla de HumanEval y MBPP.
+La arquitectura subyacente es la de Qwen2.5, un transformer decoder-only con atención causal estándar. No se documentan innovaciones adicionales como decodificación especulativa, atención lineal o mecanismos híbridos. La cuantización Q4_K_M aplicada en esta versión reduce el peso a unos 374 MB manteniendo 6.35 bits por peso, un compromiso habitual entre tamaño y calidad para modelos pequeños.
 
 ## Capacidades
 
-- Generacion de texto y de codigo, con especializacion declarada en programacion en Python.
-- Generacion de codigo a partir de instrucciones (formato instruct, heredado de Qwen2.5-0.5B-Instruct).
-- Soporte de conversacion multi-turno (el repositorio esta etiquetado como `conversational`).
-- Capacidades multilingues limitadas a espanol e ingles.
-- Inferencia offline sin GPU, apta para dispositivos de bajos recursos.
-- Compatibilidad con llama.cpp, Ollama y LM Studio a traves del formato GGUF.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades de vision, audio o modo de razonamiento explicito (thinking mode): no disponibles.
+- Generación de texto y código, con especialización en Python.
+- Completado y generación de funciones a partir de descripciones en lenguaje natural.
+- Conversación multi-turno (etiqueta conversational en el repo).
+- Soporte de los idiomas castellano e inglés.
+- Ejecución offline en CPU mediante llama.cpp, Ollama o LM Studio.
+- Compatible con endpoints (etiqueta endpoints_compatible).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de codigo embebido en el editor: el modelo puede completar funciones y generar fragmentos de Python dentro de un IDE o plugin, ejecutandose en local sin conexion a internet y sin GPU, gracias a su tamano de 0,5B y al archivo Q4_K_M de 374 MB.
-- Autocompletado en Raspberry Pi y dispositivos de borde: permite ofrecer sugerencias de codigo en entornos con memoria limitada, donde no cabe un modelo de mayor tamano y no se dispone de acelerador grafico.
-- Generacion de fragmentos de Python en pipelines de CI/CD: puede utilizarse para producir borradores de scripts o funciones de utilidad que luego se revisan, manteniendo toda la inferencia dentro de la red local y sin coste de API.
-- Educacion y aprendizaje de programacion: sirve como tutor offline que explica o genera ejemplos de codigo, funcionando en ordenadores de estudiantes sin hardware dedicado.
-- Prototipado rapido de ideas de codigo: util para generar un primer esqueleto de una funcion o clase que el desarrollador completa y corrige despues.
-- Aplicaciones de escritorio distribuidas a usuarios finales: al pesar pocos cientos de MB y funcionar en CPU, puede integrarse dentro de un programa de escritorio para ofrecer ayuda de codigo sin depender de servicios en la nube.
-- Traduccion y generacion de texto bilingue es/en en contextos tecnicos: aprovecha las dos lenguas soportadas para generar documentacion o comentarios de codigo en espanol e ingles.
+- Asistencia de código en local sin conexión: el modelo puede generar fragmentos de Python y completar funciones en un portátil o Raspberry Pi, sin depender de servicios en la nube, gracias a su tamaño reducido y formato GGUF.
+- Autocompletado en editores ligeros: integrado mediante llama.cpp u Ollama, sirve para sugerir líneas o bloques de código en entornos con recursos limitados donde no cabe un modelo mayor.
+- Enseñanza de programación: permite a estudiantes practicar con un asistente de código que corre en su propio equipo, con coste cero y sin enviar datos a terceros.
+- Prototipado rápido de scripts: útil para generar esqueletos de funciones Python y pequeños utilitarios durante fases iniciales de desarrollo.
+- Pruebas de pipelines de inferencia local: sirve como modelo de referencia para validar despliegues con llama.cpp, Ollama o LM Studio antes de escalar a modelos mayores.
+- Filtrado y generación de ejemplos sintéticos: puede producir variantes de ejercicios de programación en castellano e inglés para conjuntos de datos de entrenamiento o evaluación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el entrenamiento uso HumanEval y MBPP como datos, pero no reporta las puntuaciones obtenidas por el modelo resultante en esas u otras pruebas, ni ofrece comparaciones numericas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la cuantizacion Q4_K_M ocupa aproximadamente 374 MB, por lo que el modelo puede ejecutarse integramente en CPU y en memoria RAM, sin requerir VRAM. Para ejecucion en GPU, un modelo de este tamano cabe holgadamente en tarjetas con 2-4 GB de VRAM.
-- GPU recomendadas: no se especifican en la informacion disponible; dado el tamano, cualquier GPU de consumo moderna (por ejemplo, series RTX) seria mas que suficiente, si bien el modelo esta disenado para funcionar sin GPU.
-- Compatibilidad con GPU de consumo: si, cabe en practicamente cualquier GPU de consumo, e incluso prescinde de ella.
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio. La model card incluye instrucciones para Ollama (`ollama pull fiel1986/Andromeda-Code-0.5B-GGUF` y `ollama run fiel1986/Andromeda-Code-0.5B-GGUF`).
-- Latencia y throughput estimados: no disponibles. Al ejecutarse en CPU sobre un modelo de 0,5B en Q4_K_M, se espera una latencia baja, pero no se proporcionan cifras concretas.
+- VRAM estimada para inferencia: inferior a 1 GB en Q4_K_M; el archivo pesa aproximadamente 374 MB.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer con al menos 1-2 GB de VRAM libre es suficiente.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090, etc.) y en equipos sin GPU dedicada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye resultados de benchmarks ni comparativas directas con otros modelos, por lo que no es posible establecer una comparacion cuantitativa fiable. A continuacion se presenta una comparacion estructural basada unicamente en los datos disponibles.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Andromeda-Code-0.5B-GGUF | ~0,5B | no disponible | Apache 2.0 | GGUF (Q4_K_M) | Destilado de deepseek-coder-1.3b-instruct |
-| Qwen2.5-0.5B-Instruct (modelo estudiante de partida) | ~0,5B | no disponible en esta informacion | Apache 2.0 | safetensors | Modelo generalista, no especializado en Python |
-| deepseek-coder-1.3b-instruct (modelo profesor) | ~1,3B | no disponible en esta informacion | no disponible en esta informacion | safetensors | Especializado en codigo, mayor tamano |
-
-Rendimiento (HumanEval, MBPP, MMLU): no disponible para ninguno de los modelos en la informacion proporcionada.
+| Andromeda-Code-0.5B-GGUF | 494 M | no disponible | apache-2.0 | GGUF | Destilado de deepseek-coder-1.3b sobre Qwen2.5-0.5B |
+| Qwen2.5-0.5B-Instruct | 494 M | no disponible | apache-2.0 | safetensors, GGUF | Modelo base del estudiante, propósito general |
+| deepseek-coder-1.3b-instruct | 1.3 B | no disponible | no disponible | safetensors | Profesor del proceso de destilación |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: como todo modelo de lenguaje de tamano reducido, puede generar codigo sintacticamente plausible pero incorrecto o funciones inexistentes; se recomienda verificacion manual del codigo generado.
-- Sesgos conocidos: no documentados por el autor. Al derivar de Qwen2.5 y deepseek-coder, puede heredar los sesgos presentes en sus datos de entrenamiento, no especificados.
-- Limitaciones de contexto: no se ha publicado la longitud de contexto soportada, lo que dificulta planificar tareas que requieran ventanas amplias.
-- Limitaciones de idioma: solo se declaran espanol e ingles; no hay soporte documentado para otros idiomas.
-- Capacidades no confirmadas: no hay evidencia de soporte de tool calling, function calling, agentes o razonamiento multi-paso.
-- Ambito restringido: el modelo esta especializado declaradamente en Python; su rendimiento en otros lenguajes de programacion no esta documentado.
-- Datos de entrenamiento reducidos: el ajuste se realizo sobre 164 ejemplos de HumanEval y 1000 de MBPP, un volumen limitado que puede restringir la generalizacion.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserven los avisos de licencia correspondientes. Conviene verificar las condiciones de los modelos de origen (Qwen2.5-0.5B-Instruct y deepseek-coder-1.3b-instruct) al redistribuir.
-- Madurez del proyecto: el repositorio registra 0 descargas y 0 likes, y no cuenta con validacion externa ni benchmarks publicados; se recomienda tratarlo como un modelo experimental.
-- Caveat de produccion: la ausencia de cifras de latencia, throughput y contexto obliga a realizar una evaluacion propia antes de desplegarlo en un sistema en produccion.
+- Modelo muy pequeño (494 M de parámetros): la calidad del código generado será inferior a la de modelos de mayor tamaño, especialmente en tareas complejas o de razonamiento prolongado.
+- Riesgo elevado de alucinación en APIs, librerías y sintaxis poco frecuentes.
+- Entrenado principalmente sobre HumanEval y MBPP, ambos centrados en Python; su rendimiento en otros lenguajes de programación probablemente sea limitado.
+- No se documenta la longitud de contexto soportada; conviene asumir ventanas cortas y evitar prompts largos.
+- Idiomas limitados a castellano e inglés; el soporte multilingüe más allá de estos dos no está garantizado.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base y el profesor pueden tener condiciones propias que conviene revisar antes de un despliegue en producción.
+- No dispone de tool calling ni capacidades de agente; no es adecuado para flujos automatizados que requieran invocar funciones externas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fiel1986/Andromeda-Code-0.5B-GGUF
-- Modelo base (metadato): https://huggingface.co/fiel1986/Andromeda-Code-0.5B
-- Modelo base enlazado en la model card (v2): https://huggingface.co/fiel1986/Andromeda-Code-0.5B-v2
+- Modelo GGUF: https://huggingface.co/fiel1986/Andromeda-Code-0.5B-GGUF
+- Modelo base: https://huggingface.co/fiel1986/Andromeda-Code-0.5B
 - Modelo profesor: https://huggingface.co/deepseek-ai/deepseek-coder-1.3b-instruct
 - Modelo estudiante: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset HumanEval y MBPP: no se proporcionan enlaces especificos en la informacion disponible.

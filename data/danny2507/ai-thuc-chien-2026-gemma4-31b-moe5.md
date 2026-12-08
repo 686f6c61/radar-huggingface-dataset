@@ -2,84 +2,114 @@
 
 ## Resumen
 
-Gemma 4 31B MoE5 es un checkpoint derivado de google/gemma-4-31B-it publicado por el usuario danny2507. No se trata de un modelo entrenado desde cero, sino de una combinacion de los pesos originales de Gemma 4 31B con cinco adaptadores LoRA (r=32) mas una compuerta de enrutamiento por token, empaquetados conjuntamente en un unico repositorio de aproximadamente 65 GB. El conjunto suma 32.497.415.538 parametros segun los safetensors reales del repo.
+Gemma 4 31B MoE5 es un checkpoint derivado de google/gemma-4-31B-it publicado por el usuario danny2507 en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un ensamblaje que combina los pesos completos de Gemma 4 31B con cinco adaptadores LoRA de rango 32 (denominados M1 a M5) y una compuerta de enrutamiento por token. La arquitectura resultante, registrada como `Gemma4MoLoRAForConditionalGeneration`, se integra en vLLM mediante `vllm.general_plugins` sin parchear el código de la librería.
 
-La innovacion que propone el autor es una arquitectura denominada `Gemma4MoLoRAForConditionalGeneration`, registrada en vLLM mediante `vllm.general_plugins` sin parchear el codigo de vLLM. Las capas 0 a 5 son Gemma original; a partir de la capa 6, una compuerta decide para cada token si pasa por el modelo base o por uno de los cinco expertos M1-M5, cada uno asociado a un conjunto de tareas identificadas por codigos numericos.
+El modelo está especializado en tareas en vietnamita, aparentemente vinculadas a un contexto de oposición o concurso ("ai-thuc-chien" sugiere "inteligencia de combate real"), con módulos que cubren extracción de información de documentos, OCR, VQA sobre tablas y señales, reconocimiento de entidades legales y generación de argumentos de herramientas. Las capas 0 a 5 corresponden al Gemma original; a partir de la capa 6, la compuerta decide para cada token si pasa por el modelo base o por uno de los cinco expertos LoRA.
 
-El modelo esta orientado a vietnamita (idioma `vi`) y su relevancia es principalmente experimental: demuestra un patron de mezcla de expertos sobre LoRA con enrutamiento por token sobre un modelo denso ya entrenado. El propio autor reconoce que la compuerta acierta el modulo en el 83,5% de los tokens medidos y que los tokens generados por M5 solo son correctos en torno al 52%, y que no se han realizado mediciones en GPU.
+El checkpoint tiene 32.497.415.538 parámetros totales y un tamaño de repositorio de 67,5 GB. Es relevante porque demuestra una técnica de composición modular sobre un modelo multimodal existente, con evaluación cuantitativa por tarea y una compuerta entrenada que alcanza un 91,1 % de acierto en la selección de experto sobre las muestras de test de M2 a M5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4) con 5 expertos LoRA r=32 y compuerta de enrutamiento por token desde la capa 6 |
+| Arquitectura | Transformer multimodal (base Gemma 4 31B) con 5 adaptadores LoRA r=32 y compuerta de enrutamiento por token (`Gemma4MoLoRAForConditionalGeneration`) |
 | Parametros totales | 32.497.415.538 |
-| Parametros activos | no disponible (no se especifica cuantos expertos se activan por token) |
-| Longitud de contexto | 12.288 tokens (segun el ejemplo de configuracion de vLLM) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | No aplica en el sentido clasico de MoE disperso: la compuerta selecciona un experto LoRA por token, pero los pesos base de Gemma se ejecutan siempre; no se especifica el numero de parametros activos por token |
+| Longitud de contexto | 12.288 tokens (valor de `max_model_len` en el ejemplo de ejecucion; no se documenta el maximo nativo) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
 | Idiomas soportados | vietnamita (vi) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (incluye `model-0000*.safetensors` y `model-experts.safetensors`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model-0000*.safetensors` + `model-experts.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los pesos de google/gemma-4-31B-it, un transformer denso. Sobre el se anaden cinco adaptadores LoRA de rango 32 mas una compuerta que, a partir de la capa 6, selecciona por token uno de los cinco expertos o el camino base. Cada experto esta asociado a un conjunto de tareas codificadas numericamente: M1 cubre 1.2, 2.1, 2.2, 2.3, 2.4, 3.1, 3.3 y 3.4; M2 cubre 5.3, 6.2, 6.3 y 6.4; M3 cubre 1.3, 1.4, 1.5, 1.6, 3.5, 4.2 y 6.1; M4 cubre 1.7, 3.2 y 4.1; M5 cubre 1.1, 5.1 y 7; y el camino base se reserva para 5.2.
+La arquitectura parte de Gemma 4 31B, un transformer multimodal con capacidad de procesamiento de imagen y texto. Sobre él se añaden cinco adaptadores LoRA de rango 32, cada uno asociado a un conjunto de tareas (M1 a M5) y un estado "base" que corresponde al modelo sin adaptador. La compuerta de enrutamiento opera a nivel de token: para cada token a partir de la capa 6, decide si se procesa con el Gemma original o con uno de los cinco expertos. Las capas 0 a 5 son siempre el Gemma base.
 
-La compuerta se entrena sobre los estados ocultos de Gemma original, segun indica el autor, y alcanza un 83,5% de acierto en la seleccion del modulo sobre el conjunto de evaluacion (`gate_report.txt`). No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La integracion con vLLM se realiza mediante un plugin instalable (`plugin/`) que registra la arquitectura sin modificar el codigo de vLLM. El autor indica que `enforce_eager=True` es obligatorio y que no es necesario pasar LoRA en el momento de la generacion.
+No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card indica que la compuerta (versión 3) se entrenó sobre datos de cada experto en el mismo formato que se usa en ejecución, y que alcanza un 91,1 % de acierto en la selección de experto sobre las muestras de test de M2 a M5, frente al 77,2 % de la versión anterior. El checkpoint incluye un plugin de Python que registra la arquitectura en vLLM; no se requiere pasar LoRA en el momento de la generación. La ejecución exige `enforce_eager=True` y desactivar el prefix caching.
 
 ## Capacidades
 
-- Generacion de texto condicionada por tareas: el enrutamiento por token asocia cada experto a un conjunto de tareas numericas, de modo que el comportamiento varia segun el codigo de tarea activo.
-- Procesamiento multimodal de imagenes: la configuracion de vLLM incluye `limit_mm_per_prompt={"image": 7}` y `mm_processor_kwargs={"max_soft_tokens": 1120}`, lo que indica soporte de entrada de imagenes heredado de Gemma 4.
-- Control del numero de tokens de imagen por peticion: 560 para tareas de M3, 1120 para tareas de M4 y 280 para el resto.
-- Modo thinking: el autor indica que debe activarse para las tareas de M1, M2 y 5.1, con etiquetas think gestionadas por el codigo llamante.
-- Idioma: vietnamita como idioma declarado.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso mas alla del modo thinking.
+- Generación de texto y razonamiento en vietnamita, con modo "thinking" activable por tarea (recomendado para tareas de M1, M2 y 5.1).
+- Procesamiento de imagen y documentos: OCR, extracción de campos estructurados, VQA sobre tablas y señales de tráfico, detección de bounding boxes.
+- Extracción de información estructurada en JSON con validación exacta (`json_exact`), incluyendo documentos legales y administrativos.
+- Reconocimiento de entidades nombradas (NER) en textos legales.
+- Generación de argumentos de herramientas (`json_tool_arguments`) para llamadas a funciones.
+- Enrutamiento por token entre cinco expertos especializados y el modelo base, sin necesidad de indicar el experto en la llamada.
+- Configuración del número de tokens de imagen por petición: 560 para tareas de M3, 1120 para M4 y 280 para el resto.
+- Capacidad multimodal heredada de Gemma 4 31B (imagen y texto), limitada por el ajuste fino a dominios concretos.
 
 ## Casos de uso
 
-- Clasificacion y enrutamiento de tareas en vietnamita: dado que la compuerta selecciona experto por token segun codigos de tarea, el modelo puede emplearse para experimentar con enrutamiento dinamico sobre un modelo denso ya entrenado, midiendo el acierto de la compuerta frente al camino base.
-- Investigacion sobre MoE aplicado a LoRA: sirve como banco de pruebas para estudiar si el enrutamiento por token sobre adaptadores de bajo rango aporta ventajas frente a un modelo denso, con un coste de almacenamiento de unos 65 GB.
-- Procesamiento de documentos con imagenes en vietnamita: la configuracion admite hasta 7 imagenes por peticion y un presupuesto de tokens visuales ajustable, adecuado para extraccion de informacion de capturas o formularios.
-- Generacion de texto con control de esfuerzo: el modo thinking activable por tarea permite alternar entre respuestas rapidas y razonamiento extendido segun el codigo de tarea, util para prototipos de asistentes.
-- Despliegue experimental en vLLM: el plugin permite cargar el modelo en un servidor vLLM existente sin parchear la libreria, lo que facilita integrarlo en infraestructura ya basada en vLLM para pruebas internas.
-- Evaluacion comparativa de variantes: al conservar los pesos base junto con los expertos en el mismo checkpoint, permite comparar el comportamiento del camino base frente a cada experto sobre las mismas entradas.
+- Extracción de datos de documentos administrativos: el experto M3 procesa formularios y documentos escaneados para devolver JSON con campos exactos, con resultados del 98,8 % en `test_congvan` y 100 % en varias pruebas de `json_exact`.
+- Digitalización de tablas y OCR: M3 obtiene un 52,4 % en `test_tablevqa` (frente al 31,9 % del Gemma base) y un 80 % en `test_mcocr`, adecuado para pipelines de captura de datos tabulares.
+- Detección y localización de regiones en imágenes: M3 alcanza un 100 % de IoU en `test` y `test_congvan` para tareas de bounding boxes, útil en sistemas de verificación documental.
+- Análisis de señales de tráfico y normativa vial: M4 responde preguntas de opción múltiple sobre señales con un 92,5 % en `test_bienbao_moi` y un 95,7 % en `test_vlsp`, aplicable a herramientas de formación o consulta normativa.
+- Procesamiento de textos legales y jurisprudencia: M5 logra un 83,3 % en NER sobre `test_anle` y un 75 % en MCQ legal (`test_vlegal`), útil para sistemas de búsqueda y clasificación jurídica.
+- Generación de llamadas a herramientas en asistentes: M5 obtiene un 92,5 % en `test_vnfc` y un 100 % en `test` para `json_tool_arguments`, lo que permite integrar el modelo como planificador de acciones en agentes.
+- Asistencia en tareas de oposición o concurso: los módulos M1 y M2 cubren tareas de razonamiento y respuesta a preguntas con resultados entre el 77,5 % y el 100 % en varias pruebas, adecuados para simuladores de examen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ha medido en GPU y que solo se ha verificado en CPU que el indice contiene todas las claves y que los expertos leidos del checkpoint coinciden con los adaptadores originales. Los unicos datos numericos publicados son el acierto de la compuerta (83,5% de tokens con modulo correcto) y la tasa de tokens correctos de M5 (aproximadamente 52%).
+Los datos publicados corresponden a evaluaciones internas por tarea, no a benchmarks estándar como MMLU o HumanEval. Se comparan tres configuraciones: Gemma original (`goc`), el adaptador específico de cada módulo (`rieng`) y el checkpoint MoE (`moe`). Se muestran los promedios por módulo y el promedio global de los cinco módulos.
+
+| Modulo | Gemma original (%) | Adaptador propio (%) | MoE (%) |
+|---|---|---|---|
+| M1 | 70,1 | 78,3 | 78,6 |
+| M2 | 74,7 | 75,5 | 80,2 |
+| M3 | 53,6 | 89,3 | 86,8 |
+| M4 | 79,1 | 83,7 | 84,0 |
+| M5 | 73,4 | 93,8 | 91,5 |
+| Promedio 5 modulos | 70,2 | 84,1 | 84,2 |
+
+Resultados destacados por tarea:
+
+| Tarea | Prueba | Gemma original | Adaptador propio | MoE |
+|---|---|---|---|---|
+| M1 3.3 | cũ v3.3 | 0,0 | 90,9 | 90,7 |
+| M2 6.3 | judge | 72,5 | 87,5 | 92,5 |
+| M3 1.6 | bbox_iou | 30,0 | 100,0 | 100,0 |
+| M3 6.1 | bbox_iou_by_type | 5,0 | 100,0 | 85,0 |
+| M4 3.2 | test_signvqa (text) | 24,0 | 55,6 | 56,0 |
+| M5 1.1 | test_anle (ner) | 71,2 | 83,9 | 83,3 |
+| M5 7 | test_vnfc (json_tool_arguments) | 82,5 | 95,0 | 92,5 |
+
+El checkpoint MoE iguala o supera ligeramente al promedio de adaptadores individuales (84,2 frente a 84,1) y mejora claramente al Gemma original (70,2). La compuerta acierta el 91,1 % de los tokens en las muestras de test de M2 a M5.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 32.500 millones de parametros en safetensors sin cuantizar, el peso completo ronda los 65 GB, por lo que en precision completa se necesita al menos una GPU de 80 GB.
-- GPU recomendadas: no disponible. Por tamano, una A100 80 GB o H100 80 GB serian el minimo razonable en precision completa; no se documenta soporte de cuantizacion que permita reducir el requisito.
-- GPU de consumo: no disponible. El repo no incluye pesos GGUF ni cuantizaciones, y el autor no reporta ejecucion en GPU de consumo.
-- Opciones de despliegue: vLLM con el plugin del autor (`pip install ./moe5/plugin`), con `enforce_eager=True`, `enable_prefix_caching=False`, `max_model_len=12288` y `limit_mm_per_prompt={"image": 7}`. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor senala que no ha medido velocidad ni el arranque mediante `vllm serve`.
+- VRAM estimada para inferencia: el repositorio ocupa 67,5 GB en safetensors; en precisión completa (fp16/bf16) se necesitan al menos 65 GB solo para pesos, más memoria para KV cache y activaciones. Con cuantización no se publican versiones, pero una cuantización a 8 bits reduciría el peso a unos 32 GB y a 4 bits a unos 16 GB.
+- GPU recomendadas: A100 80 GB o H100 80 GB para ejecución en fp16 sin cuantizar. Para cuantización a 8 bits, una RTX 4090 de 24 GB podría ser insuficiente por el overhead de activaciones y KV cache; se requeriría cuantización a 4 bits o GPUs con 32 GB o más.
+- Cabe en GPU de consumo: solo con cuantización agresiva (4 bits) y posiblemente con reducción de contexto; no se documenta una receta probada.
+- Opciones de despliegue: vLLM con el plugin incluido (`pip install ./moe5/plugin`), obligatoriamente con `enforce_eager=True` y `enable_prefix_caching=False`. No se documenta soporte para llama.cpp, Ollama o TGI.
+- Latencia y throughput: no medidos según la model card; el autor indica explícitamente que no se ha comparado la velocidad con el Gemma original ni se ha probado `vllm serve` ni la descarga desde Hugging Face.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Gemma 4 31B MoE5 (este) | 32,5 B | 12.288 | apache-2.0 | Hugging Face, 0 descargas | 5 expertos LoRA con compuerta por token; solo vietnamita |
-| google/gemma-4-31B-it | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | modelo base referenciado | Modelo denso original sobre el que se construye este checkpoint |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Gemma 4 31B MoE5 (este) | 32,5 B | 12.288 (configurado) | Apache 2.0 | Hugging Face, 66 descargas | Especializado en vietnamita, requiere plugin vLLM |
+| google/gemma-4-31B-it | 31 B (aprox.) | no disponible en la informacion | Apache 2.0 (heredada) | Hugging Face oficial | Modelo base multimodal; el MoE5 mejora sus promedios por tarea (70,2 a 84,2 en promedio) |
+| Adaptadores LoRA individuales (M1-M5) | 31 B + LoRA r=32 | no disponible | Apache 2.0 | No publicados por separado en la informacion | El MoE5 iguala su promedio (84,2 frente a 84,1) con una sola carga |
+
+No se dispone de datos de otros modelos comparables de la misma categoría (especializados en vietnamita con arquitectura MoE sobre Gemma) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El acierto de la compuerta es del 83,5% de tokens, por lo que aproximadamente uno de cada seis tokens se enruta a un experto distinto del previsto.
-- La tasa de tokens correctos de M5 es de aproximadamente el 52%, lo que indica un rendimiento bajo en las tareas asignadas a ese experto.
-- No se ha medido en GPU: no hay datos de latencia, throughput ni estabilidad bajo carga, y el arranque mediante `vllm serve` no esta verificado.
-- La carga desde Hugging Face y la ejecucion posterior no han sido probadas por el autor.
-- El modelo solo declara vietnamita; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Requiere `enforce_eager=True` y desactivar el cache de prefijos, lo que limita el rendimiento en produccion.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion por parte de la comunidad.
-- Riesgo de alucinacion y sesgos: no documentados por el autor; al derivar de Gemma 4, hereda los sesgos del modelo base, que no se detallan.
-- La licencia apache-2.0 se declara en el repo, pero conviene verificar las condiciones del modelo base google/gemma-4-31B-it antes de un uso comercial.
-- El significado de los codigos de tarea (1.1, 2.1, etc.) no se describe en la model card, lo que dificulta su uso sin documentacion adicional.
+- El modelo está entrenado y evaluado exclusivamente en vietnamita; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
+- La compuerta de enrutamiento tiene un 91,1 % de acierto en tokens sobre las muestras de M2 a M5, lo que implica que aproximadamente un 9 % de los tokens pueden ir a un experto no óptimo.
+- El punto más débil es la tarea 6.1 en el conjunto de formularios sintéticos: el MoE baja al 52,5 % frente al 82,5 % del adaptador propio, lo que indica degradación en dominios poco representados.
+- En preguntas cotidianas fuera de las tareas cubiertas, el autor recomienda desactivar el modo thinking; con él activado, el modelo tiende a copiar textos legales hasta agotar la longitud máxima.
+- El conocimiento puede estar desactualizado; no se documenta la fecha de corte de los datos de entrenamiento.
+- La ejecución requiere `enforce_eager=True` y desactivar el prefix caching, lo que limita el rendimiento en producción.
+- No se han medido latencia, throughput ni comportamiento con `vllm serve`; el autor lo indica explícitamente.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 31B tiene sus propias condiciones que deben verificarse.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones específicas de factualidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/danny2507/ai-thuc-chien-2026-gemma4-31b-moe5
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Resultado de busqueda web no relacionado con el modelo: https://www.ofzenandcomputing.com/fix-nintendo-switch-joy-con-drift/
+- Benchmark por fuente: benchmark/BY_SOURCE.md (dentro del repositorio)
+- Tablas completas de benchmark: benchmark/TABLES.md (dentro del repositorio)
+- Informe de la compuerta: gate_report.txt (dentro del repositorio)
+- Plugin de vLLM: directorio plugin/ (dentro del repositorio)

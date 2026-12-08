@@ -2,97 +2,92 @@
 
 ## Resumen
 
-Outlier-Max-32B-GGUF es una cuantización en formato GGUF del modelo Qwen2.5-32B-Instruct, publicada por Outlier-Ai. Se trata de un artefacto de investigación que la propia model card describe como obsoleto ("superseded") y que no forma parte de la línea de productos actual del autor. El modelo base, Qwen2.5-32B-Instruct, es un transformer denso de 32.763.876.352 parámetros (aproximadamente 32,8 mil millones) desarrollado por Alibaba Qwen, orientado a generación de texto, conversación y function calling.
+Outlier-Max-32B-GGUF es una cuantización en formato GGUF del modelo Qwen2.5-32B-Instruct, publicada por Outlier-Ai. Se trata de un artefacto de investigación que la propia model card describe como obsoleto ("superseded") y no recomendado para producción: el autor indica explícitamente que este repositorio precede a la línea Outlier v1.8 y se conserva únicamente por reproducibilidad e interés histórico. No es un modelo entrenado desde cero, sino una conversión a GGUF del checkpoint instruct de Qwen2.5, orientada a inferencia local en CPU y GPU de consumo mediante llama.cpp, Ollama, LM Studio o Jan.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una variante cuantizada de un modelo denso de 32B pensada para inferencia local en CPU y GPU de consumo mediante llama.cpp, Ollama, LM Studio o Jan. Por otro, sirve como advertencia: el repositorio se conserva únicamente por reproducibilidad histórica, el autor recomienda descargar sus tiers actuales (Nano 4B, Lite 9B, Quick 26B, Core 27B) y las cifras que aparecían en revisiones anteriores de la model card deben considerarse provisionales.
+El modelo hereda la arquitectura y las capacidades del Qwen2.5-32B-Instruct original: un transformer denso de aproximadamente 32.700 millones de parámetros, con soporte multilingüe (15 idiomas declarados), capacidad de function calling y una ventana de contexto amplia. La contribución de Outlier-Ai se limita a la cuantización y empaquetado en variantes de 4, 5 y 8 bits, con un tamaño de repositorio de 43,1 GB que sugiere la inclusión de varios niveles de cuantización.
 
-El modelo hereda del base la licencia Apache 2.0, una ventana de contexto de 32.768 tokens (característica de la familia Qwen2.5) y soporte para 29 idiomas, de los cuales la model card lista 15: inglés, chino, francés, español, portugués, alemán, italiano, ruso, japonés, coreano, árabe, vietnamita, tailandés, neerlandés y polaco.
+Su relevancia actual es limitada: la model card recomienda migrar a los modelos de la línea v1.8 (Nano 4B, Core 27B, Vision 35B-A3B), y el propio autor advierte que los números publicados provienen de experimentos internos y no de pruebas de release. Resulta útil como referencia para quienes necesiten reproducir resultados antiguos o comparar cuantizaciones de Qwen2.5-32B en entornos locales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (decoder-only), basado en Qwen2.5-32B-Instruct |
-| Parametros totales | 32.763.876.352 (~32,8 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (heredado de Qwen2.5-32B-Instruct; no confirmado en la model card de esta cuantización) |
-| Tipos de cuantizacion | 4-bit, 5-bit y 8-bit (según tags del repositorio); variantes GGUF concretas no detalladas |
-| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl (15 listados; el base declara 29) |
+| Arquitectura | Transformer denso (heredada de Qwen2.5-32B-Instruct) |
+| Parámetros totales | 32.763.876.352 (~32,7 B) |
+| Parámetros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base Qwen2.5-32B-Instruct soporta 32.768 tokens nativos, ampliables; no confirmado en esta ficha) |
+| Tipos de cuantización | 4-bit, 5-bit, 8-bit (GGUF) |
+| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repositorio de 43,1 GB |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-32B-Instruct, un transformer decoder-only denso con atención por grupos (GQA, Grouped Query Attention) y RoPE, entrenado por Alibaba Qwen sobre un corpus multilingüe de varios billones de tokens y posteriormente ajustado con instrucciones y preferencias (SFT y optimización de preferencias). La model card de esta cuantización no aporta detalles adicionales sobre el dataset, el número exacto de tokens de entrenamiento ni las etapas de alineación; esos datos deben consultarse en la documentación oficial de Qwen2.5.
+Este repositorio no incluye entrenamiento propio: es una cuantización del checkpoint Qwen2.5-32B-Instruct, un transformer denso de tipo decoder-only con atención causal estándar. Outlier-Ai aplica cuantización post-entrenamiento a 4, 5 y 8 bits en formato GGUF, lo que permite ejecutar el modelo con llama.cpp y herramientas compatibles (Ollama, LM Studio, Jan) tanto en CPU como en GPU. No se documentan en la información disponible detalles sobre el dataset de calibración, el método exacto de cuantización (por ejemplo, si se empleó imatrix o cuantización selectiva por capas) ni los parámetros de conversión.
 
-La contribución de Outlier-Ai se limita al proceso de cuantización a GGUF para su uso con llama.cpp y derivados. La model card advierte explícitamente que el artefacto puede contener "adaptadores, overlays o variantes de cuantización experimentales que no llegaron al producto final", por lo que no debe asumirse equivalencia exacta de comportamiento con el Qwen2.5-32B-Instruct original. No se documentan innovaciones técnicas propias (decodificación especulativa, atención lineal ni modos de razonamiento extendido).
+La model card advierte que el artefacto puede contener "adaptadores, superposiciones o variantes de cuantización experimentales" que no llegaron al producto final, y que cualquier afirmación técnica de revisiones anteriores debe considerarse provisional. Los detalles de entrenamiento del modelo base (composición del corpus, número de tokens, fases de RLHF/DPO) corresponden a Qwen2.5-32B-Instruct y no se reproducen en esta información.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en formato chat/instruct.
-- Razonamiento general y respuesta a preguntas de conocimiento.
-- Generación y explicación de código, aunque sin especialización explícita en programación.
-- Matemáticas de nivel medio, limitadas por el modelo base y la pérdida de precisión de la cuantización.
-- Function calling y tool calling, según los tags del repositorio (heredado de Qwen2.5-Instruct).
-- Soporte multilingüe en los 15 idiomas listados, con especial solidez en inglés y chino.
-- Inferencia totalmente local y offline en CPU, GPU de consumo y Apple Silicon mediante llama.cpp, Ollama, LM Studio o Jan.
-- No dispone de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generación de texto conversacional e instructiva, heredada de Qwen2.5-32B-Instruct.
+- Razonamiento y conocimiento general en 15 idiomas declarados (incluido el español).
+- Soporte de function calling / tool calling, según los tags del repositorio.
+- Capacidad de seguir instrucciones multi-turno en formato chat.
+- Ejecución local offline en CPU y GPU de consumo gracias al formato GGUF.
+- Compatibilidad con endpoints y herramientas de inferencia local (llama.cpp, Ollama, LM Studio, Jan).
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local y privado: desplegado con Ollama o LM Studio en un equipo de sobremesa, permite mantener conversaciones multi-turno sin enviar datos a la nube, gracias a la ventana de 32.768 tokens del modelo base.
-- Procesamiento de documentos en lotes offline: resumen y extracción de información de contratos, informes o actas en entornos sin conectividad, usando la cuantización de 4 bits para reducir requisitos de memoria.
-- Generación de código en entornos air-gapped: el modelo puede autocompletar funciones y explicar fragmentos dentro de un IDE con integración llama.cpp, sin exponer el código a servicios externos.
-- Automatización de soporte interno: con function calling, puede conectarse a herramientas internas (consulta de tickets, bases de conocimiento) en un pipeline de agentes simple.
-- Traducción y localización entre los idiomas soportados: útil para pre-traducir documentación técnica de inglés a español, francés o portugués antes de revisión humana.
-- Prototipado e investigación de cuantizaciones: al ser un artefacto de investigación, sirve para comparar la degradación de calidad entre 4, 5 y 8 bits frente al modelo original en tareas controladas.
-- Educación y experimentación: permite a estudiantes ejecutar un modelo de 32B en hardware de consumo para estudiar comportamiento, sesgos y alineación sin coste de API.
+- Reproducción de resultados históricos: investigadores que necesiten replicar experimentos realizados con esta versión concreta de la cuantización pueden descargar el repositorio y ejecutarlo con la misma configuración de llama.cpp.
+- Inferencia local en estaciones de trabajo sin GPU dedicada: las variantes de 4 bits permiten ejecutar un modelo de ~32 B en CPU con RAM suficiente, útil para prototipos y pruebas offline.
+- Asistente de chat privado en escritorio: integrado en LM Studio o Jan, el modelo puede gestionar conversaciones multi-turno sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la degradación de calidad entre 4, 5 y 8 bits sobre el mismo checkpoint base.
+- Generación de texto y resumen en varios idiomas: al cubrir 15 idiomas, puede emplearse en tareas de resumen o redacción multilingüe en entornos locales.
+- Automatización con function calling en pipelines internos: los tags indican soporte de tool calling, lo que permite integrarlo en flujos de agentes sencillos ejecutados en local.
+- Docencia y formación: útil para demostrar el funcionamiento de la cuantización GGUF y el despliegue de LLM en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las cifras de revisiones anteriores eran "de experimentos internos, no de nuestras pruebas de release" y deben tratarse como provisionales. No se inventan números.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que los números de sus experimentos internos no corresponden a pruebas de release y no los reproduce en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos + overhead de contexto): aproximadamente 18-20 GB en 4 bits, 22-24 GB en 5 bits y 34-36 GB en 8 bits.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para 8 bits; RTX 4090 (24 GB) o RTX 3090 para 4 y 5 bits con contexto moderado.
-- GPU de consumo: cabe en RTX 4090/3090 en 4 bits; en GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) solo con contexto reducido y offload parcial a RAM.
-- CPU y Apple Silicon: viable en CPU con suficiente RAM del sistema (32-64 GB) a velocidades bajas; en Mac con memoria unificada de 32 GB o más mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y cualquier runtime compatible con GGUF. No se documenta soporte de vLLM o TGI para este artefacto.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada: una cuantización de 4 bits de un modelo de ~32,7 B ocupa aproximadamente 18-20 GB de pesos; la de 5 bits, en torno a 22-24 GB; la de 8 bits, alrededor de 34-36 GB. Estas cifras son estimaciones por tamaño de parámetros y no están confirmadas en la información proporcionada.
+- GPU recomendadas: para 8 bits, GPU con 40-48 GB (A100 40 GB, A6000, L40S); para 4-5 bits, GPU de 24 GB (RTX 3090, RTX 4090) pueden ser suficientes para los pesos, con margen para contexto limitado.
+- GPU de consumo: sí, las variantes de 4 bits caben en RTX 4090/3090 (24 GB) y, con offload parcial a CPU, en GPUs de 16 GB. La ejecución íntegra en CPU requiere del orden de 32 GB de RAM o más para 4 bits.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y cualquier runtime compatible con GGUF. No se declara soporte de vLLM o TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| Outlier-Max-32B-GGUF | ~32,8 B denso | 32.768 (heredado) | GGUF 4/5/8-bit | Apache 2.0 | Artefacto de investigación, obsoleto |
-| Qwen2.5-32B-Instruct | ~32,8 B denso | 32.768 | safetensors | Apache 2.0 | Modelo base oficial, mantenido |
-| Outlier-Core-27B-MLX-4bit | no disponible | no disponible | MLX 4-bit | no disponible | Tier actual recomendado por el autor |
-| Outlier-Quick-26B-MLX-4bit | no disponible | no disponible | MLX 4-bit | no disponible | Tier actual del autor |
-
-La comparación directa más relevante es con el propio Qwen2.5-32B-Instruct en safetensors: misma arquitectura y licencia, pero sin pérdida de cuantización y con soporte nativo en vLLM y TGI. Para usuarios de Mac, los tiers actuales de Outlier en formato MLX sustituyen a este GGUF según el propio autor.
+| Outlier-Max-32B-GGUF | ~32,7 B | no disponible | GGUF (4/5/8 bits) | Apache 2.0 | Artefacto obsoleto según el autor |
+| Qwen2.5-32B-Instruct (base) | ~32,7 B | 32.768 tokens nativos (no confirmado aquí) | safetensors | Apache 2.0 | Modelo original, mantenido |
+| Outlier Core 27B (MLX 4-bit) | no disponible | no disponible | MLX 4-bit | no disponible | Tier por defecto actual de Outlier v1.8 |
+| Outlier Vision 35B-A3B (MLX 4-bit) | ~35 B (MoE, ~3 B activos) | no disponible | MLX 4-bit | no disponible | Tier multimodal actual de Outlier v1.8 |
 
 ## Limitaciones y advertencias
 
-- Repositorio marcado como obsoleto y de investigación: el autor no lo recomienda para producción y remite a sus tiers actuales.
-- Posible inclusión de adaptadores u overlays experimentales no graduados, según advierte la model card; el comportamiento puede diferir del Qwen2.5-32B-Instruct original.
-- Degradación de calidad inherente a la cuantización de 4 y 5 bits, especialmente en matemáticas, código y razonamiento de varios pasos.
-- Riesgo de alucinación propio de los modelos de 32B sin verificación externa; no debe usarse como fuente única en dominios críticos.
-- Sesgos heredados del corpus de entrenamiento de Qwen2.5, con posible infrarrepresentación de variedades del español distintas de la estándar.
-- Ventana de contexto de 32.768 tokens: insuficiente para análisis de repositorios completos o libros extensos sin estrategias de troceado.
-- Idiomas: aunque se listan 15, el rendimiento en tailandés, vietnamita o árabe suele ser inferior al de inglés y chino.
-- Licencia Apache 2.0 permite uso comercial, pero el estado de investigación del artefacto desaconseja su despliegue en producción sin evaluación propia.
-- Sin benchmarks publicados que respalden afirmaciones de rendimiento.
+- El autor declara el repositorio como obsoleto y no recomendado para producción; recomienda migrar a la línea v1.8.
+- Es un artefacto de investigación que puede contener adaptadores o variantes experimentales no validadas.
+- Los números de rendimiento citados por el autor provienen de experimentos internos, no de pruebas de release.
+- La cuantización a 4 bits introduce degradación de calidad respecto al checkpoint original en tareas de razonamiento y código.
+- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas.
+- No se detallan sesgos conocidos en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el estado obsoleto del artefacto desaconseja su empleo en entornos productivos.
+- El contexto máximo efectivo en las variantes GGUF puede verse reducido según la configuración de llama.cpp y la memoria disponible; no se especifica en la información.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-Max-32B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
 - Sitio del autor: https://outlier.host/
-- Tier actual Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- Tier actual Lite 9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
-- Tier actual Quick 26B: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
-- Tier actual Core 27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Tier multimodal Vision 35B-A3B: https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
-- DeepSeek-R1-Distill-Qwen-7B (MLX): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Qwen3-Coder-30B-A3B (MLX): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+- Outlier Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- Outlier Lite 9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
+- Outlier Quick 26B: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
+- Outlier Core 27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Outlier Vision 35B-A3B: https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
+- DeepSeek-R1-Distill-Qwen-7B (Outlier): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
+- Qwen3-Coder-30B-A3B (Outlier): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit

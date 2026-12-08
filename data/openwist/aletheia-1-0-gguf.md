@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Aletheia 1.0 es un modelo de generacion de texto de tipo asistente general desarrollado por Openwist. Se distribuye aqui como una build cuantizada en formato GGUF (Q8_0) a partir del modelo base Openwist/Aletheia-1.0. Con 1.170.340.608 parametros totales (aproximadamente 1,17 mil millones), se situa en la categoria de modelos pequenos, disenados para inferencia local y despliegues con recursos limitados.
+Aletheia 1.0 es un modelo de lenguaje de propósito general de 1.170 millones de parámetros (aproximadamente 1,2B) desarrollado por Openwist. Está orientado a respuesta de preguntas, razonamiento, asistencia de escritura y seguimiento de instrucciones. Este repositorio concreto contiene la compilación GGUF en cuantización Q8_0 del modelo base Openwist/Aletheia-1.0, pensada para su ejecución local mediante llama.cpp y Ollama.
 
-La relevancia de esta publicacion radica en su formato: al tratarse de un GGUF, el modelo puede ejecutarse en CPU o GPU de consumo mediante herramientas como llama.cpp u Ollama, lo que lo hace accesible para prototipado rapido, asistentes embebidos y entornos sin infraestructura dedicada. La model card remite al repositorio principal para detalles sobre arquitectura, entrenamiento, evaluacion y limitaciones, por lo que buena parte de las especificaciones tecnicas no estan documentadas en esta ficha de cuantizacion.
+El modelo deriva de LiquidAI/LFM2.5-1.2B-Instruct de Liquid AI, lo que sitúa su arquitectura en la familia LFM2.5. Su relevancia actual radica en que ofrece un modelo compacto (1,2B) con capacidad declarada de razonamiento multi-paso, seguimiento de instrucciones bajo restricciones de formato y longitud, y decisiones de function calling, todo ello ejecutable en hardware de consumo.
 
-La licencia es la LFM Open License v1.0, una licencia con condiciones especificas que conviene revisar antes de un uso comercial. El modelo esta etiquetado como conversacional y orientado a generacion de texto en ingles.
+La licencia es la LFM Open License v1.0, que permite uso comercial a organizaciones con ingresos anuales inferiores a 10 millones de dólares. El autor reporta una precisión media de 76,7 en las nueve tareas de Openwist Models Benchmark v1, frente a 72,8 del modelo base en pesos Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Openwist/Aletheia-1.0) |
-| Parametros totales | 1.170.340.608 (aprox. 1,17 B) |
+| Arquitectura | no disponible (derivado de LiquidAI/LFM2.5-1.2B-Instruct) |
+| Parametros totales | 1.170.340.608 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF) |
+| Tipos de cuantizacion | Q8_0 (unica publicada en este repositorio) |
 | Idiomas soportados | en (ingles) |
 | Licencia | LFM Open License v1.0 (lfm1.0) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base en la informacion proporcionada. La model card de esta build GGUF no detalla si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida, ni especifica el numero de capas, dimensiones ocultas o mecanismo de atencion. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna en la informacion proporcionada. El modelo es un derivado de LiquidAI/LFM2.5-1.2B-Instruct, por lo que hereda la arquitectura de la familia LFM2.5, pero la model card no especifica si se trata de un transformer denso, un modelo hibrido o una arquitectura SSM, ni detalla el numero de capas, dimensiones ocultas o mecanismo de atencion.
 
-Lo unico verificable es el proceso de cuantizacion: esta publicacion corresponde a una conversion a GGUF en precision Q8_0 (8 bits) del modelo original, con un peso de repositorio de 2,5 GB. La build incluye un `Modelfile` para Ollama que define la plantilla de chat, el token de parada y el system prompt por defecto, lo que sugiere que el modelo base fue entrenado con un formato conversacional concreto. Para conocer la arquitectura y el entrenamiento reales es necesario consultar el repositorio Openwist/Aletheia-1.0.
+Tampoco se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. La model card menciona un comportamiento de "safe-completion" (rechazo de solicitudes que causarian dano grave y oferta de alternativas) y la capacidad de identificarse como IA cuando se le pregunta, lo que sugiere algun tipo de ajuste de alineamiento, pero sin detalles tecnicos publicados. La evaluacion reportada compara el modelo afinado (76,7 de media) con el modelo base en pesos Transformers (72,8), lo que indica una mejora por afinamiento, si bien no se describe el proceso.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` y la pipeline `text-generation`.
-- Uso como asistente general, tal y como describe la model card del modelo base.
-- Integracion con Ollama mediante el `Modelfile` incluido, que configura plantilla de chat, token de parada y system prompt.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia estandar.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo se declara ingles; el resto de idiomas no esta confirmado.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Generacion de texto general: respuesta de preguntas, resumen y asistencia de escritura.
+- Razonamiento multi-paso en problemas aritmeticos y de enunciado verbal.
+- Seguimiento de instrucciones bajo restricciones de formato y longitud.
+- Decisiones de function calling: invoca una herramienta proporcionada cuando es necesaria y no la invoca cuando no lo es.
+- Comportamiento de finalizacion segura: rechaza solicitudes que causarian dano grave y ofrece alternativas cuando existen.
+- Autoidentificacion como IA cuando se le pregunta.
+- Capacidades multilingues: solo se declara ingles (en).
+- No se declaran capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede ejecutarse en un portatil o estacion de trabajo mediante Ollama, gestionando dialogos multi-turno con la plantilla de chat ya configurada en el `Modelfile`. Su tamano de 1,17 B parametros lo hace viable en CPU.
-- Prototipado rapido de chatbots: gracias al formato GGUF y a la compatibilidad con endpoints, sirve para validar flujos conversacionales antes de migrar a un modelo mayor, reduciendo costes de infraestructura.
-- Generacion de texto en aplicaciones de escritorio: integrable en herramientas ofimaticas o editores que necesiten autocompletado o redaccion asistida sin conexion a la nube.
-- Filtrado y clasificacion de texto: con 1,17 B parametros y cuantizacion Q8_0, puede procesar lotes de documentos en entornos con GPU de gama media o incluso solo CPU, por ejemplo para etiquetado preliminar de correos o tickets.
-- Educacion y experimentacion: adecuado para investigadores que quieran estudiar el comportamiento de modelos pequenos alineados sin disponer de grandes clústeres, dado su bajo requisito de VRAM.
-- Despliegue en dispositivos con recursos limitados: al caber en memoria de GPUs de consumo e incluso en RAM de sistemas modestos, permite asistentes embebidos en entornos edge o kioscos interactivos.
-- Base para fine-tuning ligero: su tamano compacto facilita ajustes posteriores con LoRA o QLoRA sobre el modelo base, aunque esta build GGUF concreta no es la adecuada para entrenamiento.
+- Asistente de respuesta de preguntas en local: el modelo puede desplegarse con Ollama o llama.cpp en una maquina de consumo y responder consultas de conocimiento general y resumen de documentos cortos, gracias a su tamano de 1,2B y a la cuantizacion Q8_0.
+- Automatizacion de escritura y resumen: adecuado para generar borradores, resumir textos y reescribir contenido bajo restricciones de formato y longitud, una de las capacidades declaradas explicitamente.
+- Razonamiento aritmetico y problemas de enunciado: puede emplearse en pipelines educativos o de validacion que requieran resolucion de problemas matematicos sencillos paso a paso.
+- Integracion en agentes con tool calling: el modelo decide cuando llamar a una herramienta y cuando no, lo que permite integrarlo en flujos de automatizacion donde se expongan funciones externas (APIs, calculadoras, busquedas) y se necesite una politica de invocacion conservadora.
+- Filtrado y moderacion con finalizacion segura: su comportamiento de rechazo ante solicitudes daninas permite usarlo como primera capa de moderacion en aplicaciones de chat, ofreciendo alternativas cuando sea posible.
+- Prototipado y experimentacion en local: al estar disponible en GGUF Q8_0 con Modelfile para Ollama, es util para pruebas rapidas de integracion, evaluacion de prompts y desarrollo de aplicaciones antes de escalar a modelos mayores.
+- Despliegue en entornos con recursos limitados: su tamano reducido permite ejecutarlo en CPU o en GPU de gama de entrada, lo que lo hace apto para demos, entornos de desarrollo y aplicaciones de borde donde no cabe un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta build GGUF remite al repositorio principal para la evaluacion, pero no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba.
+| Benchmark | Aletheia 1.0 (GGUF Q8_0) | Modelo base (Transformers) |
+|---|---|---|
+| Openwist Models Benchmark v1 (media de 9 tareas) | 76,7 | 72,8 |
+
+Los resultados por tarea, graficas y limitaciones se remiten a la model card del modelo base (Openwist/Aletheia-1.0), no incluidos en la informacion proporcionada. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en Q8_0, los pesos ocupan aproximadamente 1,2 GB; con overhead de contexto y cache KV, se puede estimar un uso de 1,5 a 2,5 GB segun la longitud de contexto configurada (estimacion propia, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q8_0 en GPU completa; tambien puede ejecutarse en CPU.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas (GTX 1650, RTX 3050, RTX 4060, RTX 4090, etc.), asi como en Apple Silicon mediante Metal.
-- Opciones de despliegue: Ollama (soporte oficial via `Modelfile`), llama.cpp, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con cuantizacion Q8_0 y 1,17B parametros, los pesos ocupan aproximadamente 1,2-1,3 GB; sumando overhead de contexto y runtime, el consumo tipico se situa en torno a 2-3 GB.
+- GPU recomendadas: cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 y similares; tambien puede ejecutarse en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM; tambien en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp (con `--jinja -cnv`), Ollama (`ollama run Openwist/aletheia`), y cualquier runtime compatible con GGUF. No se confirma soporte de vLLM o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas objetivas. Se comparan alternativas de tamano similar en la categoria de modelos pequenos para asistencia local.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Aletheia 1.0 (GGUF Q8_0) | 1,17B | no disponible | LFM Open License v1.0 | GGUF | Derivado de LFM2.5-1.2B-Instruct; media 76,7 en Openwist Benchmark v1 |
+| LiquidAI/LFM2.5-1.2B-Instruct | 1,2B (aproximado) | no disponible | no disponible en esta ficha | safetensors (presumible) | Modelo base del que deriva Aletheia; media 72,8 en el mismo benchmark |
+| Otros modelos de ~1B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Aletheia 1.0 (GGUF Q8_0) | 1,17 B | no disponible | LFM Open License v1.0 | GGUF |
-| TinyLlama 1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-1.5B | 1,5 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF |
-| SmolLM2-1.7B | 1,7 B | 8.192 tokens | Apache 2.0 | safetensors, GGUF |
-
-Los datos de los modelos comparables corresponden a sus especificaciones publicas conocidas; los de Aletheia 1.0 se limitan a lo indicado en la informacion proporcionada. No es posible comparar rendimiento al no haber benchmarks publicados para Aletheia.
+La comparativa se limita al modelo base por falta de datos de terceros en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; al ser un modelo entrenado predominantemente en ingles, es probable que presente sesgos culturales y linguisticos de ese dominio.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no se han publicado evaluaciones de fidelidad factual.
-- Limitaciones de contexto e idioma: solo se declara soporte de ingles y no se especifica la longitud de contexto, lo que impide planificar aplicaciones con ventanas largas.
-- Restricciones de licencia: la LFM Open License v1.0 incluye condiciones especificas (incluido un fichero `NOTICE`); es imprescindible revisarla antes de cualquier uso comercial o redistribucion.
-- Caveat de cuantizacion: esta build Q8_0 puede presentar diferencias menores de calidad respecto al modelo base en safetensors; para produccion critica conviene validar contra el original.
-- Documentacion escasa: la model card de esta build remite al repositorio principal y no detalla arquitectura, entrenamiento ni evaluacion, lo que dificulta una evaluacion tecnica completa.
-- Madurez: el repositorio registra 237 descargas y 0 likes en el momento de la consulta, lo que sugiere una adopcion limitada y poca validacion por parte de la comunidad.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea limitado.
+- La longitud de contexto no se especifica, lo que impide planificar aplicaciones con ventanas largas.
+- Riesgo de alucinacion inherente a modelos de este tamano; no se documentan tasas de error ni evaluaciones de factualidad.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia LFM Open License v1.0: el uso comercial solo esta permitido para organizaciones con ingresos anuales inferiores a 10 millones de USD; por encima de ese umbral se requiere licencia adicional. Es imprescindible revisar LICENSE y NOTICE.
+- El repositorio solo ofrece cuantizacion Q8_0; no hay variantes Q4, Q5 u otras que reduzcan aun mas el consumo.
+- El comportamiento de "safe-completion" puede provocar rechazos en solicitudes legitimas segun el contexto; conviene evaluarlo en produccion.
+- No se documentan requisitos de sistema prompt ni formato de chat mas alla del Modelfile de Ollama y el flag `--jinja` en llama.cpp.
+- La fecha de creacion del repositorio (2026-11-22) y el bajo numero de descargas (438) y likes (0) sugieren un modelo reciente y con poca validacion comunitaria.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Openwist/Aletheia-1.0-GGUF
 - Modelo base: https://huggingface.co/Openwist/Aletheia-1.0
-- Perfil del autor: https://huggingface.co/Openwist
-- Licencia LFM Open License v1.0: incluida en el repositorio como `LICENSE` y `NOTICE`
+- Dataset de benchmark: https://huggingface.co/datasets/Openwist/openwist-models-benchmark
+- Web del autor: https://openwist.com
+- Plataforma: https://platform.openwist.com
+- Ollama: https://ollama.com/Openwist/aletheia
+- Perfil del autor en Hugging Face: https://huggingface.co/Openwist

@@ -2,52 +2,49 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-1B-Signature es un ajuste fino (fine-tuning) del modelo multimodal openbmb/MiniCPM-V-4.7-1B, publicado por el usuario Vishva007 en Hugging Face. Se trata de un modelo de 1.554.476.272 parametros (aproximadamente 1,55 mil millones) orientado a tareas de imagen-texto-a-texto (image-text-to-text) y generacion de texto, distribuido en formato safetensors de 16 bits (FP16) con un tamano de repositorio de 3,1 GB.
+MiniCPM-V-4.7-1B-Signature es un ajuste fino (fine-tuning) del modelo multimodal MiniCPM-V-4.7-1B desarrollado por OpenBMB, publicado por el usuario Vishva007 bajo el paraguas de OpenTensorLab. Se trata de un modelo de vision-lenguaje (image-text-to-text) de aproximadamente 1.550 millones de parametros, orientado a tareas de conversacion multimodal en ingles. El ajuste se ha realizado con la libreria Unsloth y TRL de Hugging Face, lo que segun la model card acelera el entrenamiento hasta 2 veces.
 
-El modelo hereda la arquitectura y capacidades del MiniCPM-V-4.7-1B original de OpenBMB, un modelo multimodal compacto disenado para inferencia eficiente en hardware modesto. El ajuste fino fue realizado con Unsloth y la libreria TRL de Hugging Face, lo que permite un entrenamiento aproximadamente 2 veces mas rapido que un pipeline convencional. La model card no documenta el dataset de ajuste ni el objetivo concreto del fine-tuning, mas alla de la etiqueta "Signature" en el nombre.
+El modelo hereda la arquitectura del MiniCPM-V-4.7-1B original, disenada para ofrecer capacidades de comprension de imagenes y generacion de texto en un tamano compacto que pueda ejecutarse en hardware de consumo. Su relevancia radica en que permite desplegar un asistente multimodal en entornos con recursos limitados, manteniendo la licencia permisiva Apache 2.0 del modelo base.
 
-Es relevante ahora porque representa un ejemplo de adaptacion ligera de un modelo multimodal pequeno bajo licencia Apache 2.0, lo que facilita su experimentacion y despliegue en entornos con recursos limitados. No obstante, la informacion publicada es muy escasa: cero descargas y cero likes en el momento de la consulta, sin benchmarks ni detalles de entrenamiento.
+La informacion publicada sobre este ajuste concreto es escasa: no se detallan el dataset de entrenamiento, los hiperparametros ni los resultados de evaluacion. La model card se limita a indicar que es un modelo de 16 bits (FP16) subido a Hugging Face y que deriva del MiniCPM-V-4.7-1B de OpenBMB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base MiniCPM-V-4.7; arquitectura multimodal imagen-texto, detalles no especificados en la model card) |
-| Parametros totales | 1.554.476.272 (dato real de safetensors) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (basada en MiniCPM-V-4.7-1B, multimodal image-text-to-text) |
+| Parametros totales | 1.554.476.272 (~1,55 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16; el tag `unsloth` sugiere compatibilidad con cuantizaciones de Unsloth, pero no se documenta) |
-| Idiomas soportados | en (segun metadatos) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (16-bit / FP16) |
+| Tipos de cuantizacion | no disponible (el repositorio contiene pesos en FP16/safetensors; admite cuantizacion posterior con herramientas estandar) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo. Por herencia del modelo base openbmb/MiniCPM-V-4.7-1B, se trata de un modelo multimodal que procesa entradas de imagen y texto y genera texto, con un total de 1,55 mil millones de parametros. El identificador de arquitectura en los tags es `minicpmv4_7`. No se especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones del modelo base.
+El modelo es un ajuste fino del MiniCPM-V-4.7-1B de OpenBMB, un modelo multimodal de tipo vision-lenguaje que combina un codificador visual con un modelo de lenguaje para tareas image-text-to-text. La informacion disponible no detalla la composicion exacta de la arquitectura interna (tipo de encoder visual, numero de capas, mecanismo de atencion) ni la longitud de contexto del modelo base.
 
-El proceso de entrenamiento consistio en un ajuste fino supervisado del modelo base MiniCPM-V-4.7-1B, realizado con Unsloth y TRL, segun declara el autor. No se publican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El resultado se distribuye en FP16, sin informacion sobre fusion de adaptadores ni hiperparametros.
+En cuanto al entrenamiento, la model card indica unicamente que se ha utilizado Unsloth junto con TRL de Hugging Face para el ajuste fino, lo que permite un entrenamiento aproximadamente 2 veces mas rapido. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales introducidas en este ajuste concreto respecto al modelo base.
 
 ## Capacidades
 
-- Generacion de texto a partir de entradas multimodales (imagen y texto), segun el pipeline `image-text-to-text`.
-- Generacion de texto conversacional (tag `conversational`).
-- Procesamiento de imagenes combinadas con instrucciones textuales (heredado del modelo base multimodal).
-- Compatibilidad con text-generation-inference (tag `text-generation-inference`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo se declara ingles (`en`).
-- Capacidades especiales (modo thinking, vision, audio): vision implicita por el pipeline imagen-texto; no se documentan otras.
+- Generacion de texto a partir de imagenes y conversacion multimodal (image-text-to-text).
+- Comprension de imagenes y respuesta a preguntas visuales en ingles.
+- Conversacion multi-turno (etiqueta "conversational").
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- Capacidades de generacion de texto general heredadas del modelo base.
+- No se documentan capacidades especificas de tool calling, agentes, audio o modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes: el modelo puede recibir una imagen y generar una descripcion textual en ingles, util para etiquetado de contenido o accesibilidad en pipelines ligeros.
-- Respuesta a preguntas visuales (VQA) en prototipos: integrado via transformers, permite construir demos de pregunta-respuesta sobre imagenes con un modelo de 1,55 mil millones de parametros que cabe en GPUs de consumo.
-- Extraccion de informacion de capturas o documentos escaneados: al ser multimodal, puede transcribir o resumir texto presente en imagenes, aunque sin garantias documentadas de precision.
-- Asistentes conversacionales multimodales: el tag `conversational` permite desplegarlo en interfaces de chat donde el usuario adjunta imagenes junto a sus mensajes.
-- Experimentacion e investigacion en ajuste fino: sirve como punto de partida para estudiar el efecto de fine-tunings con Unsloth sobre modelos multimodales pequenos, dado que el autor documenta el pipeline de entrenamiento.
-- Despliegue en entornos con recursos limitados: con 1,55 mil millones de parametros en FP16 (unos 3,1 GB de pesos), es viable en GPUs consumer para inferencia de baja concurrencia.
-- Evaluacion comparativa de modelos multimodales pequenos: util como baseline en estudios que comparan adaptaciones de MiniCPM-V frente a otros modelos compactos.
+- Descripcion automatica de imagenes: el modelo puede generar descripciones textuales de fotografias o capturas, util para accesibilidad o catalogacion de contenido visual.
+- Asistente de atencion al cliente con soporte visual: permite responder consultas de usuarios que adjuntan imagenes (por ejemplo, capturas de errores o productos), en un despliegue de bajo coste por su tamano compacto.
+- Extraccion de informacion de documentos escaneados: puede procesar imagenes de facturas, tickets o formularios y devolver texto estructurado en ingles.
+- Moderacion de contenido visual asistida: combinado con reglas posteriores, puede clasificar o describir imagenes para revision humana.
+- Prototipado rapido de aplicaciones multimodales: su tamano de ~1,55 mil millones de parametros permite iterar en GPUs de consumo durante el desarrollo.
+- Educacion y tutoria con imagenes: responder preguntas sobre diagramas, graficos o ejercicios fotografiados por el estudiante.
+- Integracion en pipelines de TGI: al ser compatible con text-generation-inference, puede desplegarse como servicio HTTP para aplicaciones web.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para los pesos, mas memoria para activaciones y KV cache; en la practica se recomienda al menos 6-8 GB de VRAM para entradas de imagen.
-- Cuantizacion a 8 bits: reduce los pesos a aproximadamente 1,6 GB; a 4 bits, a aproximadamente 0,8 GB (estimaciones teoricas, no verificadas para este modelo).
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, GPUs consumer como RTX 3060 (12 GB), RTX 4070 o RTX 4090 deberian poder alojar el modelo en FP16.
-- Cabe en GPU consumer: si, segun el tamano de pesos (3,1 GB), en GPUs con 8 GB o mas de VRAM.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag), endpoints compatibles. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI mas alla del tag de TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para los pesos, mas overhead de activaciones y del codificador visual; en la practica se recomienda al menos 6-8 GB de VRAM.
+- En cuantizacion de 8 bits: alrededor de 1,6 GB de pesos; en 4 bits: alrededor de 0,8 GB, lo que permite ejecucion en GPUs de consumo modestas.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues con mayor concurrencia.
+- Cabe en GPUs de consumo: si, especialmente con cuantizacion (RTX 3060, RTX 4060, RTX 4070).
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM (si el modelo base lo soporta), llama.cpp/Ollama mediante conversion a GGUF, y Unsloth para reentrenamiento.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Vishva007/MiniCPM-V-4.7-1B-Signature | 1,55 B | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| openbmb/MiniCPM-V-4.7-1B (modelo base) | no disponible en esta ficha | no disponible | no disponible en esta ficha | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| MiniCPM-V-4.7-1B-Signature (este modelo) | ~1,55 B | no disponible | Apache 2.0 | Hugging Face |
+| openbmb/MiniCPM-V-4.7-1B (base) | ~1,55 B | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas multimodales de ~1-2 B (p. ej. variantes ligeras de Qwen-VL o SmolVLM) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de otras alternativas comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Informacion de entrenamiento ausente: no se documenta el dataset, el numero de tokens ni el objetivo del fine-tuning, lo que impide evaluar que comportamiento se ha modificado respecto al modelo base.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin benchmarks ni evaluaciones publicadas no se puede cuantificar.
-- Sesgos conocidos: no documentados; el ajuste fino puede haber introducido sesgos especificos del dataset no publicado.
-- Limitacion de idioma: solo se declara ingles (`en`); el rendimiento en castellano no esta garantizado ni documentado.
-- Longitud de contexto no disponible: limita la planificacion de casos de uso con documentos o conversaciones largas.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar tambien la licencia del modelo base openbmb/MiniCPM-V-4.7-1B.
-- Senales de adopcion nulas: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
-- Uso en produccion: no recomendado sin una evaluacion propia previa, dado que no existen benchmarks, evaluaciones de seguridad ni documentacion de calidad.
+- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Al ser un ajuste fino de un modelo de 1,55 B, su capacidad de razonamiento complejo y conocimiento factual es limitada en comparacion con modelos de mayor tamano.
+- Riesgo de alucinacion en la descripcion de imagenes y en la generacion de texto, especialmente con contenido visual ambiguo o de baja calidad.
+- No se documentan los datos de entrenamiento del ajuste, por lo que no es posible evaluar sesgos introducidos ni la calidad del dataset.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base y de los datos utilizados en el ajuste.
+- Ausencia de benchmarks publicados: no hay evidencia cuantitativa del rendimiento de este ajuste concreto frente al modelo base.
+- El repositorio tiene pocas descargas y likes, lo que sugiere un modelo poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vishva007/MiniCPM-V-4.7-1B-Signature
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- Paper, blog o demo del modelo: no disponible en la informacion proporcionada.
+- Unsloth: https://github.com/unslothai/unsloth
+- TRL de Hugging Face: https://github.com/huggingface/trl

@@ -5,7 +5,7 @@
   "author": "NovaeonStudio",
   "url": "https://huggingface.co/NovaeonStudio/Qwen3.8-Flash-Next-GSQ-RCO-Q2-mlx",
   "created_at": "2026-10-01T17:35:22.000Z",
-  "updated_at": "2026-10-01T17:41:42.000Z",
+  "updated_at": "2026-12-07T22:10:57.000Z",
   "license": "qwen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 721,
+  "downloads_30d": 707,
   "trending_score": 0,
   "parameters": 179999981459,
   "parameters_human": "180.00B",
@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen3.8 Flash Next Gsq Rco - GGUF Model (2 parts)",
-      "url": "https://local-ai-zone.github.io/models/qwen3-8-flash-next-gsq-rco.html",
-      "snippet": "Download Qwen3.8 Flash Next Gsq Rco GGUF model. 8.27 GB, 80,659 downloads, 257 likes. Split into 2 parts."
-    },
-    {
-      "title": "Qwen3.8-Flash-Next-GSQ-RCO-GGUF - Hugging Face",
-      "url": "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen3.8-Flash-Next: Qwen3.8-Flash-Next is the ...",
-      "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/",
-      "snippet": "Qwen3.8-Flash-Next upgrades the model systematically along four aspects — attention, residual, embedding and optimization — improving model capability while further optimizing computational efficiency, model capacity and training stability: Attention A GDN + QSA hybrid architecture."
-    },
-    {
-      "title": "Qwen/Qwen3.8-Flash-Next · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
-      "snippet": "Input a message to start chatting with Qwen/Qwen3.8-Flash-Next."
-    },
-    {
-      "title": "Latest model: Qwen3.8-Flash - QwenCloud",
-      "url": "https://docs.qwencloud.com/developer-guides/getting-started/latest-model",
-      "snippet": "Learn about the Qwen3.8-Flash model — its next-gen architecture, capabilities, specs, and how to get started"
-    }
-  ]
+  "sources": []
 }

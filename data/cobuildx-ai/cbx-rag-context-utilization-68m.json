@@ -5,7 +5,7 @@
   "author": "CobuildX-AI",
   "url": "https://huggingface.co/CobuildX-AI/cbx-rag-context-utilization-68M",
   "created_at": "2026-11-16T08:52:35.000Z",
-  "updated_at": "2026-11-16T09:13:54.000Z",
+  "updated_at": "2026-12-07T11:21:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 52,
+  "downloads_30d": 56,
   "trending_score": 0,
   "parameters": 68145666,
   "parameters_human": "68.1M",

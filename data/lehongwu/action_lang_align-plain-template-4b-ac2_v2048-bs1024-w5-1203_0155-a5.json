@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": 5174964736,
   "parameters_human": "5.17B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "LehongWu/action_lang_align-plain-template-4B-AC2_v2048-bs1024-w5-1203_0155-a5.step2400",
+  "renamed_at": "2026-12-08T04:11:27.971Z",
   "benchmarks": [],
   "sources": []
 }

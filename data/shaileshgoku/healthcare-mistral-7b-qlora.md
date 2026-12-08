@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`SHAILESHGOKU/healthcare-mistral-7b-qlora` es un repositorio de Hugging Face publicado por el usuario SHAILESHGOKU que, por su nombre, corresponde a un ajuste fino (fine-tuning) del modelo base Mistral-7B mediante la tecnica QLoRA, orientado al dominio sanitario (healthcare). El nombre del repositorio indica la combinacion de un modelo base de 7.000 millones de parametros con cuantizacion de 4 bits durante el entrenamiento y adaptadores de bajo rango, un patron habitual para adaptar modelos abiertos a dominios especializados con recursos de GPU limitados.
+healthcare-mistral-7b-qlora es un adaptador LoRA (PEFT) publicado por el usuario SHAILESHGOKU sobre el modelo base mistralai/Mistral-7B-Instruct-v0.3. El repositorio contiene unicamente los pesos del adaptador (0,2 GB en safetensors), no el modelo completo, y esta etiquetado como un ajuste fino supervisado (SFT) orientado al dominio sanitario, segun se deduce del identificador del repositorio. La model card no aporta informacion sustantiva: es la plantilla por defecto de Hugging Face con todos los campos marcados como "More Information Needed".
 
-Sin embargo, la model card publicada es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0 y ningun detalle sobre datos de entrenamiento, hiperparametros, evaluacion o uso previsto. El repositorio ocupa 0,2 GB, un tamano coherente con un conjunto de adaptadores LoRA (no con los pesos completos de un modelo de 7B, que en safetensors en fp16 rondarian los 14 GB), lo que sugiere que el artefacto publicado son los adaptadores y no el modelo fusionado.
+El modelo hereda la arquitectura transformer decoder-only de Mistral-7B-Instruct-v0.3, con 7.248 millones de parametros en el modelo base y una ventana de contexto de 32.768 tokens. El adaptador se entrena con QLoRA, lo que implica que el modelo base se cuantiza a 4 bits durante el entrenamiento y los pesos del adaptador se almacenan en precision reducida. El pipeline declarado es text-generation y la licencia es Apache 2.0.
 
-Por tanto, se trata de un modelo de proposito experimental o de portafolio, sin validacion publica conocida, sin descargas ni interacciones en el momento de la consulta y sin documentacion tecnica verificable. Es relevante unicamente como ejemplo de adaptacion QLoRA de Mistral-7B a un dominio vertical, pero no deberia considerarse un artefacto listo para produccion sin una evaluacion independiente.
+La relevancia de esta ficha es limitada: se trata de un experimento de ajuste fino con 52 descargas, sin documentacion tecnica, sin datos de entrenamiento publicados y sin evaluacion. Resulta util unicamente como ejemplo de adaptador LoRA sobre Mistral para dominio sanitario, pero no debe considerarse un modelo listo para produccion sin una validacion exhaustiva por parte del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Mistral-7B, segun el nombre del repositorio; no confirmado en la model card) |
-| Parametros totales | 7.000 millones (inferido del nombre del repositorio; no confirmado) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (Mistral-7B base soporta 32.768 tokens, pero no se confirma en este repositorio) |
-| Tipos de cuantizacion | no disponible (el nombre indica QLoRA en entrenamiento; no se documentan cuantizaciones de inferencia publicadas) |
+| Arquitectura | Transformer decoder-only (modelo base Mistral-7B-Instruct-v0.3) + adaptador LoRA |
+| Parametros totales | 7.248 millones (modelo base); tamano del adaptador no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | QLoRA (4 bits) durante el entrenamiento; cuantizaciones del modelo base no especificadas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no documenta la arquitectura ni el proceso de entrenamiento. Por el nombre del repositorio se infiere que se parte de Mistral-7B, un transformer decoder-only con atencion de ventana deslizante y GQA, y que se aplica QLoRA: cuantizacion del modelo base a 4 bits (tipicamente NF4 con doble cuantizacion) y entrenamiento de adaptadores LoRA de bajo rango sobre las capas lineales. El tamano del repositorio (0,2 GB) es consistente con adaptadores LoRA y no con pesos completos.
+El adaptador se aplica sobre Mistral-7B-Instruct-v0.3, un transformer decoder-only con atencion de ventana deslizante (sliding window attention), RoPE y SwiGLU, disenado para generacion de texto e instrucciones. El adaptador LoRA introduce matrices de bajo rango en las capas del modelo base, lo que permite ajustar el modelo con un coste de memoria muy reducido. El entrenamiento se realizo con QLoRA, es decir, el modelo base se cuantiza a 4 bits y solo se actualizan los parametros del adaptador, segun indican las etiquetas del repositorio (lora, sft, peft, trl).
 
-No se especifican el numero de tokens de entrenamiento, la composicion del dataset sanitario, si hubo RLHF, DPO o SFT supervisado, ni innovaciones tecnicas adicionales. La model card no incluye ningun detalle al respecto.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos, el uso de RLHF/DPO ni los hiperparametros concretos (rango LoRA, alpha, dropout, learning rate, numero de epocas). La model card no documenta ningun detalle del procedimiento. La unica referencia tecnica es la version de PEFT (0.21.2) y el enlace al paper de Lacoste et al. (2019) sobre impacto ambiental, que aparece en la plantilla por defecto y no aporta informacion sobre este modelo.
 
 ## Capacidades
 
-- Generacion de texto en el dominio sanitario: por el nombre del repositorio, el ajuste esta orientado a contenido medico o clinico, aunque no hay evidencia publicada de su calidad en esa tarea.
-- Razonamiento y respuesta a preguntas: capacidades heredadas del modelo base Mistral-7B, no verificadas tras el ajuste.
-- Generacion de codigo y matematicas: capacidades del modelo base, sin datos de evaluacion especificos.
-- Tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generacion de texto conversacional en el dominio sanitario, presumiblemente orientada a preguntas y respuestas medicas, aunque no hay evidencia documentada.
+- Razonamiento basico y respuesta a instrucciones heredadas del modelo base Mistral-7B-Instruct-v0.3.
+- Soporte de tool calling y function calling: no confirmado en el adaptador; el modelo base lo soporta parcialmente.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para el adaptador.
+- Capacidades multilingues: no documentadas; el modelo base soporta principalmente ingles, con soporte limitado de otros idiomas.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Prototipado de asistentes clinicos: el modelo podria usarse como base para un chatbot de orientacion sanitaria en entornos de investigacion, siempre que se valide su comportamiento con un conjunto de evaluacion propio, dado que no hay benchmarks publicados.
-- Experimentacion academica con QLoRA: sirve como ejemplo de adaptacion de Mistral-7B a un dominio vertical mediante cuantizacion de 4 bits y adaptadores de bajo rango, util para reproducir el flujo de trabajo en laboratorios con GPUs de gama media.
-- Generacion de resumenes de historiales clinicos: en un pipeline supervisado por profesionales, podria emplearse para condensar notas medicas, aunque requiere auditoria humana por el riesgo de alucinacion en un dominio critico.
-- Extraccion de entidades medicas: como componente de un sistema de NLP clinico (sintomas, medicamentos, diagnosticos), condicionado a una evaluacion especifica sobre datos anotados.
-- Educacion y formacion sanitaria: generacion de material divulgativo o preguntas de repaso para estudiantes, con revision experta obligatoria.
-- Investigacion sobre sesgos en modelos de dominio sanitario: el repositorio puede servir para estudiar como un ajuste QLoRA sobre datos medicos afecta a la factualidad y a los sesgos del modelo base.
-- Base para un segundo ajuste: los adaptadores podrian combinarse con otros adaptadores o fusionarse con Mistral-7B para experimentar con especializacion adicional.
+- Prototipado de asistentes de triaje sanitario: el adaptador puede emplearse para generar respuestas iniciales a consultas de pacientes en un entorno controlado, gracias a la ventana de 32.768 tokens del modelo base que permite incluir historiales clinicos extensos en el prompt.
+- Generacion de resumenes de informes medicos: el modelo puede condensar documentos clinicos largos en un parrafo estructurado, aprovechando el contexto extendido, aunque requiere validacion humana obligatoria.
+- Extraccion de entidades clinicas en pipelines de procesamiento de lenguaje natural: el adaptador podria integrarse en un sistema de extraccion de sintomas, medicamentos y diagnosticos a partir de notas clinicas, siempre que se valide su precision con un conjunto de test etiquetado.
+- Educacion sanitaria para pacientes: generacion de explicaciones divulgativas sobre enfermedades y tratamientos, con un filtro de seguridad y derivacion a profesionales en casos graves.
+- Chatbot de soporte para personal sanitario: respuestas a preguntas frecuentes sobre protocolos, guias clinicas o codificacion, integrado en una intranet hospitalaria.
+- Investigacion academica sobre ajuste fino en dominio sanitario: el adaptador sirve como punto de partida para experimentos de QLoRA con Mistral-7B, replicando el pipeline con datasets propios y comparando resultados.
+- Generacion de borradores de notas clinicas: el modelo puede redactar borradores a partir de una lista de observaciones, que el facultativo revisa y firma, reduciendo el tiempo de documentacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, el modelo base Mistral-7B en fp16 requiere aproximadamente 14-15 GB de VRAM; en cuantizacion de 4 bits, unos 4-5 GB, y en 8 bits, unos 8 GB.
-- GPU recomendadas: no disponibles para este repositorio concreto. Para el modelo base, una RTX 4090 (24 GB) permite fp16; una RTX 3090 o 4090 permite 4 y 8 bits; A100 o H100 se emplearian para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: probablemente si, en cuantizaciones de 4 u 8 bits, en tarjetas con 8 GB o mas, aunque no hay confirmacion del autor.
-- Opciones de despliegue: no documentadas. Para el modelo base serian aplicables vLLM, llama.cpp, Ollama o TGI, pero el repositorio solo publica safetensors de 0,2 GB, lo que sugiere adaptadores que deben fusionarse o cargarse con PEFT.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador LoRA requiere cargar el modelo base Mistral-7B-Instruct-v0.3. En precision bf16, aproximadamente 14-15 GB de VRAM; en cuantizacion 4 bits (GPTQ/AWQ), aproximadamente 4-5 GB; en 8 bits, aproximadamente 8 GB.
+- GPU recomendadas: A100 40 GB, H100 80 GB, L40S, RTX 4090 (24 GB) para bf16; RTX 3090, RTX 4080, RTX 4070 Ti para cuantizacion 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizacion 4 bits o 8 bits; en RTX 3060 12 GB solo con cuantizacion 4 bits y contexto reducido.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (requiere convertir el adaptador a GGUF), Ollama (mediante conversion), transformers + PEFT para cargar el adaptador sobre el modelo base.
+- Latencia y throughput estimados: no disponibles para este adaptador; el modelo base Mistral-7B-Instruct-v0.3 ofrece decenas de tokens por segundo en A100 y decenas en RTX 4090 con cuantizacion, pero no hay mediciones publicadas para esta variante.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SHAILESHGOKU/healthcare-mistral-7b-qlora | 7.000 M (inferido) | no disponible | Apache 2.0 | Repositorio Hugging Face, 0 descargas |
-| Mistral-7B (base) | 7.000 M | 32.768 tokens | Apache 2.0 | Ampliamente disponible |
-| BioMistral-7B | 7.000 M | 32.768 tokens (segun model card publica) | Apache 2.0 | Hugging Face, ampliamente descargado |
-| Meditron-7B | 7.000 M | no disponible | Licencia especifica del proyecto | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| healthcare-mistral-7b-qlora (este) | 7.248 M (base) + adaptador | 32.768 | Apache 2.0 | Hugging Face, 52 descargas | Sin documentacion ni evaluacion |
+| mistralai/Mistral-7B-Instruct-v0.3 | 7.248 M | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base, evaluado y documentado |
+| Adaptadores LoRA sanitarios publicos (p. ej., sobre Llama-3-8B) | 8.000 M (base) | 8.192 | variable (Llama 3) | Hugging Face | Requieren validacion, documentacion variable |
+| BioMistral-7B | 7.248 M | 32.768 | Apache 2.0 | Hugging Face | Ajuste continuo sobre Mistral en dominio biomedico, con paper y evaluacion |
 
-La comparativa se limita a parametros y licencia, ya que no hay datos de rendimiento publicados para este repositorio. Frente a alternativas como BioMistral-7B o Meditron-7B, que documentan datos de entrenamiento y evaluacion, este modelo carece de cualquier validacion publica.
+La comparativa es limitada porque no existen datos publicados de rendimiento para este adaptador. BioMistral-7B es la alternativa mas cercana en dominio y tamano, con documentacion y evaluacion publicadas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia; no hay informacion sobre datos, entrenamiento ni evaluacion.
-- Riesgo elevado de alucinacion en dominio sanitario: un modelo de 7B ajustado sin validacion publicada no es adecuado para decisiones clinicas sin supervision experta.
-- Sesgos desconocidos: al no documentarse el dataset de ajuste, no es posible evaluar sesgos demograficos, geograficos o de otro tipo.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni asume responsabilidad sobre el comportamiento del modelo.
-- Idiomas no declarados: no se puede confirmar el rendimiento en castellano ni en otros idiomas distintos del ingles.
-- Artefacto incompleto o ambiguo: el tamano de 0,2 GB sugiere adaptadores LoRA, no pesos completos; el usuario debe verificar como cargarlo (PEFT) o si requiere fusion con el modelo base.
-- Cero descargas y cero interacciones: no hay evidencia de uso real ni de retroalimentacion de la comunidad.
-- Fecha de creacion futura en los metadatos (2026-11-24): inconsistencia que sugiere que los metadatos pueden no ser fiables.
+- La model card no documenta el dataset de entrenamiento, los hiperparametros ni el procedimiento, lo que impide auditar el ajuste fino y evaluar sesgos.
+- No se han publicado evaluaciones de calidad, seguridad ni sesgos; el uso en produccion sanitaria sin validacion externa es desaconsejable.
+- Riesgo elevado de alucinacion en contenido medico: el modelo puede generar afirmaciones clinicas plausibles pero incorrectas.
+- Sesgos potenciales heredados del modelo base y del dataset de ajuste, no caracterizados.
+- El adaptador no incluye el modelo base; es necesario descargar Mistral-7B-Instruct-v0.3 por separado y cargar el adaptador con PEFT.
+- La licencia Apache 2.0 del adaptador no exime de cumplir la licencia del modelo base ni la normativa aplicable en materia de datos sanitarios (RGPD, AI Act).
+- No apto para diagnostico, prescripcion ni decision clinica automatica sin supervision de un profesional sanitario.
+- Idiomas soportados no confirmados; el modelo base esta orientado principalmente al ingles.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/SHAILESHGOKU/healthcare-mistral-7b-qlora
-- Modelo base Mistral-7B (referencia): https://huggingface.co/mistralai/Mistral-7B-v0.1
-- Paper de QLoRA (referencia): https://arxiv.org/abs/2305.14314
-- Paper de LoRA (referencia): https://arxiv.org/abs/2106.09685
+- Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
+- Paper de PEFT/LoRA: https://arxiv.org/abs/2106.09685
+- Paper de QLoRA: https://arxiv.org/abs/2305.14314
+- Paper de impacto ambiental citado en la plantilla: https://arxiv.org/abs/1910.09700
+- Calculadora ML Impact: https://mlco2.github.io/impact
+- Libreria PEFT: https://github.com/huggingface/peft
+- Libreria TRL: https://github.com/huggingface/trl

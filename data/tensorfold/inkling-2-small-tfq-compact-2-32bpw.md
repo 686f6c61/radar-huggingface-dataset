@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Inkling-2-Small-TFQ-Compact-2.32bpw es una cuantización del modelo thinkingmachines/Inkling-2-Small, un transformer MoE de 587B parámetros (según la model card del autor) desarrollado por Thinking Machines. Esta versión, publicada por TensorFold, aplica el formato propietario TFQ (TensorFold Quantization) en su variante Compact a 2,32 bits por peso, reduciendo el checkpoint desde unos 366 GiB en MXFP8 hasta 175,32 GiB en disco. El objetivo es hacer desplegable un modelo de escala 587B en hardware mucho más modesto: dos GPUs de 96 GB, una AMD MI300X de 192 GB o un Mac Studio con 192 GB o más de memoria unificada.
+Inkling-2-Small-TFQ-Compact-2.32bpw es una cuantizacion de precision ultra-baja del modelo thinkingmachines/Inkling-2-Small, un transformer de mezcla de expertos (MoE) de 587.000 millones de parametros desarrollado por Thinking Machines. La version original emplea 48 capas, 384 expertos enrutados por capa y una cabeza de decodificacion especulativa MTP opcional. El checkpoint que nos ocupa, publicado por TensorFold, aplica su formato propietario TFQ (TFP6 con decodificacion nativa a int8 sin tablas de consulta) para comprimir el modelo hasta 2,32 bits por peso de media, reduciendo el peso en disco de los aproximadamente 366 GiB del checkpoint MXFP8 original a 175,32 GiB.
 
-La cuantización solo afecta a las matrices MoE enrutadas (55.296 matrices en 48 capas con 384 expertos por capa), mientras que todos los tensores no-MoE (13,01 GiB) y la cabeza MTP de decodificación especulativa (3,19 GiB) se mantienen intactos. El formato TFP6 decodifica directamente a int8 con cero tablas de búsqueda (zero-LUT) y soporta ejecución con activaciones int8 vía Hadamard (tfp6_a8) o con activaciones BF16 (tfp6_a16).
+El interes de esta ficha radica en que demuestra que un modelo de casi 600.000 millones de parametros puede ejecutarse en hardware de gama alta pero no excesivamente especializado: dos GPUs de 96 GB, una AMD MI300X de 192 GB o un Mac Studio con memoria unificada de 192 GB o superior. La cuantizacion solo afecta a las matrices MoE (55.296 tensores), manteniendo intactos los tensores no-MoE (13,01 GiB) y la cabeza MTP (3,19 GiB).
 
-La relevancia de esta ficha radica en que permite evaluar si una cuantización agresiva a 2,32 bpw preserva la fidelidad del modelo base: el autor reporta una KL de 0,008909 sobre tokens de asistente y un Top-1 de acuerdo del 97,49% frente al checkpoint MXFP8 de referencia, con cero paradas prematuras en 46.262 tokens generados. Es un caso de estudio sobre los límites prácticos de la cuantización extrema en modelos MoE de gran escala.
+La relevancia actual es doble: por un lado, valida tecnicas de cuantizacion post-entrenamiento basadas en Hessian y asignacion de tasas por programacion entera (MCKP) con resultados de fidelidad medidos en KL de cola completa; por otro, abre la puerta a desplegar modelos de escala frontera en entornos con VRAM limitada, algo historicamente reservado a clusters de 8 GPUs. La licencia Apache-2.0 facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE (48 capas, 384 expertos enrutados por capa, H = 4608, I = 2304) |
-| Parametros totales | 587B (según model card); 6.982.299.648 en safetensors del repo (tensores no-MoE y metadatos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TFQ Compact TFP6, 2,32 bpw promedio (rango 2,0-4,5 bpw), floor estricto de 2,0 bpw |
-| Idiomas soportados | no disponible |
+| Parametros totales | 6.982.299.648.000 (6,98 B) segun safetensors; el autor declara 587B en la model card |
+| Parametros activos | No disponible (MoE, numero de expertos activos por token no especificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | TFQ TFP6 (2,32 bpw medio, rango 2,0-4,5 bpw; suelo estricto 2,0 bpw) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (no-MoE y MTP) + TFP6 propietario (.tffp6) para shards MoE |
+| Formato de pesos | safetensors (shards MoE en `.tffp6` + shards no-MoE en safetensors + `mtp.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 48 capas, 384 expertos enrutados por capa, dimensión oculta H = 4608, dimensión intermedia I = 2304 y un vocabulario activo de 200.058 tokens con final_logit_softcapping = 30,0. Incluye una cabeza MTP opcional para decodificación especulativa. Esta versión cuantizada no entrena el modelo desde cero: parte del checkpoint MXFP8 nativo de Thinking Machines y aplica una calibración secuencial en dos etapas sobre las 55.296 matrices MoE (gate, up, down por experto).
+El modelo base es un transformer de mezcla de expertos con 48 capas, 384 expertos enrutados por capa, dimension oculta H = 4608, dimension intermedia I = 2304 y un vocabulario activo de 200.058 tokens. Incorpora un softcapping de logits final de 30,0 y una cabeza opcional de decodificacion especulativa MTP (Multi-Token Prediction) de 3,19 GiB. La arquitectura exacta del enrutador y el numero de expertos activos por token no se detallan en la informacion disponible.
 
-La metodología de cuantización combina asignación de tasas MCKP con Jacobiano SwiGLU temperado (power = 0,75, floor mediano del 10%, floor duro de 2,0 bpw, máximo de 4,5 bpw), calibración secuencial de 384 × 2048 (786.432 tokens) con H_up ponderado por w² en etapa 1 y H_down post-cuantización en etapa 2, más un pulido de coordenadas en dos pasadas. La asignación por capas es L00 = 3,5 bpw, L01-L05 = 2,5 bpw, L06-L39 = 2,25 bpw y L40-L47 = 2,35 bpw. El formato TFP6 decodifica a int8 firmado sin tablas de búsqueda y soporta ejecución con activaciones int8 vía Hadamard o BF16.
+La cuantizacion aplicada por TensorFold es un proceso secuencial en dos etapas con calibracion. Se usan 384 x 2048 = 786.432 tokens de calibracion y se calculan matrices Hessian ponderadas por w²: una etapa 1 sobre H_up y una etapa 2 tras la cuantizacion sobre H_down, con dos pasadas de pulido de coordenadas (`--polish --polish-su --polish-sv --share-su-groups`). La asignacion de tasas de bits por experto se realiza mediante MCKP con jacobiano SwiGLU atemperado (power = 0,75, mediana del 10 %, suelo estricto de 2,0 bpw y techo de 4,5 bpw), resultando en una media de 2,3187 bpw. El reparto por capas es: L00 a 3,5 bpw, L01-L05 a 2,5 bpw, L06-L39 a 2,25 bpw y L40-L47 a 2,35 bpw. El formato TFP6 decodifica directamente a int8 sin tablas de consulta (zero-LUT) y soporta ejecucion con activaciones int8 mediante Hadamard 128x128 (`tfp6_a8`) o con activaciones BF16 (`tfp6_a16`).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Generación y razonamiento sobre código (tag coding).
-- Razonamiento matemático (evaluado en el conjunto de dominios de la evaluación del autor).
-- Procesamiento image-text-to-text (pipeline declarado en Hugging Face).
-- Soporte de tool calling y llamadas a funciones (dominio tool calls incluido en la evaluación).
-- Capacidades de agente y razonamiento multi-paso (no documentadas explícitamente, pero el modelo base y el pipeline lo sugieren).
-- Decodificación especulativa mediante cabeza MTP opcional.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto conversacional multi-turno.
+- Generacion y razonamiento sobre codigo (tag `coding` en el modelo).
+- Razonamiento matematico.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), lo que implica capacidad multimodal de entrada.
+- Soporte de tool calling y function calling (la evaluacion incluye un dominio especifico de tool calls).
+- Razonamiento multi-paso y uso como agente (la evaluacion cubre dominios de chat, codigo, matematicas, prosa y tool calls).
+- Decodificacion especulativa mediante cabeza MTP opcional.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un modelo de escala 587B en dos GPUs de 96 GB: el footprint de 172,11 GiB (sin MTP) deja entre 16,7 y 19,9 GiB de margen para KV cache, lo que permite servir conversaciones multi-turno en hardware de gama alta pero no de centro de datos masivo.
-- Inferencia en Mac Studio de 192 GB o más: el checkpoint completo cabe residente en memoria unificada, habilitando desarrollo local y prototipado de agentes sin infraestructura cloud.
-- Evaluación de fidelidad de cuantización: investigadores pueden comparar la KL de 0,008909 y el Top-1 del 97,49% frente al modelo MXFP8 para estudiar el impacto de 2,32 bpw en tareas de código, matemáticas y tool calls.
-- Generación de código asistida: el modelo conserva el 97,49% de acuerdo Top-1 en tokens de asistente, adecuado para autocompletado y revisión de código en pipelines internos.
-- Atención al cliente automatizada: la ventana de contexto no está documentada, pero el modelo base y la cabeza MTP permiten conversaciones multi-turno; conviene validar la longitud efectiva antes de producción.
-- Experimentación con decodificación especulativa: la cabeza MTP intacta (3,19 GiB) permite medir aceleraciones de latencia sin recuantizar.
-- Investigación sobre formatos zero-LUT: el formato TFP6 con ejecución int8 nativa sirve como banco de pruebas para comparar activaciones int8 (Hadamard) frente a BF16 en términos de KL y throughput.
+- Asistente conversacional de largo recorrido: el modelo puede mantener dialogos multi-turno con contexto amplio y tool calling, adecuado para atencion al cliente automatizada donde se requiere consultar sistemas externos y mantener coherencia entre turnos.
+- Generacion de codigo en produccion: con soporte de function calling y un dominio de evaluacion especifico de codigo, puede integrarse en pipelines de CI/CD para autocompletado, revision de parches o generacion de tests, siempre que el presupuesto de VRAM permita el despliegue en 2x96 GB.
+- Agentes autonomos multi-paso: la combinacion de tool calling, razonamiento y contexto largo permite orquestar tareas que requieren varias llamadas a APIs y verificacion intermedia de resultados.
+- Analisis de documentos con imagen y texto: al ser un modelo image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto con instrucciones textuales para extraccion de datos estructurados.
+- Razonamiento matematico asistido: util para tutoria, verificacion de calculos o generacion de explicaciones paso a paso en entornos educativos o de investigacion.
+- Despliegue en estaciones de trabajo Apple Silicon: con 192 GB o mas de memoria unificada, un Mac Studio puede servir el modelo completamente residente para prototipado, demos internas o inferencia de baja concurrencia sin depender de GPUs dedicadas.
+- Investigacion sobre cuantizacion extrema: el checkpoint sirve como referencia reproducible para estudiar el impacto de 2,32 bpw en la fidelidad de un MoE de gran escala, con metricas KL y de acuerdo top-1/top-5 publicadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | tfp6_a8 (normativo) | tfp6_a16 (BF16 act) |
-|---|---|---|
-| KL (gold || cand), model text | 0,008909 | 0,009006 |
-| Rev-KL | 0,009550 | 0,009837 |
-| Top-1 agree | 97,49% | 97,50% |
-| Top-5 agree | 99,987% | 99,983% |
-| PPL gold → cand (Δ%) | 1,8512 → 1,8581 (+0,373%) | 1,8512 → 1,8582 (+0,380%) |
-| Paradas prematuras | 0 / 46.262 (0,000%) | no disponible |
+La model card no reporta benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.), sino metricas de fidelidad de la cuantizacion frente al checkpoint MXFP8 original, calculadas sobre 50 secuencias de 2048 tokens (102.350 predicciones next-token, incluyendo 46.262 tokens de asistente) en cinco dominios retenidos (chat, codigo, matematicas, prosa y tool calls).
 
-Evaluación sobre 50 × 2048 (102.350 predicciones next-token, incluyendo 46.262 tokens de asistente) en cinco dominios held-out: chat, código, matemáticas, prosa y tool calls, comparando log-probabilidades FP64 sobre el vocabulario completo de 200.058 tokens frente al checkpoint MXFP8 de referencia. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Ruta de ejecucion | Rebanada | KL (gold || cand) | Rev-KL | Top-1 | Top-5 | PPL gold -> cand (delta) |
+|---|---|---:|---:|---:|---:|---:|
+| tfp6_a8 (normativa) | Model text (46.262 tok) | 0,008909 | 0,009550 | 97,49 % | 99,987 % | 1,8512 -> 1,8581 (+0,373 %) |
+| tfp6_a16 (act. BF16) | Model text (46.262 tok) | 0,009006 | 0,009837 | 97,50 % | 99,983 % | 1,8512 -> 1,8582 (+0,380 %) |
+| tfp6_a8 (normativa) | Todos los tokens (102.350 tok) | 0,031075 | 0,035630 | 95,67 % | No disponible | No disponible |
+
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 172,11 GiB para el núcleo sin MTP; 175,32 GiB con la cabeza MTP.
-- GPUs compatibles: 2× 96 GB (RTX PRO 6000, H100 94GB, B200), 1× AMD MI300X de 192 GB, 4× 48 GB, 8× 24 GB.
-- Apple Silicon: Mac Studio de 192 GB, 256 GB o 512 GB, con el modelo 100% residente en memoria unificada.
-- Cabe en consumer GPU: no en GPUs de 24 GB individuales; sí en configuraciones de 8× 24 GB.
-- Opciones de despliegue: el autor no documenta soporte explícito de vLLM, llama.cpp, Ollama o TGI; el formato TFP6 es propietario y requiere el runtime TFQ (github.com/ashhart/TFQ). La model card marca inference: false.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 172,11 GiB para el nucleo del modelo (159,10 GiB de MoE en TFP6 + 13,01 GiB de tensores no-MoE sin tocar); 175,32 GiB si se incluye la cabeza MTP de 3,19 GiB.
+- GPUs compatibles: 2x 96 GB (RTX PRO 6000, H100 94 GB, B200) con 16,7-19,9 GiB de margen para KV cache; 1x AMD MI300X de 192 GB; 4x 48 GB; 8x 24 GB.
+- Apple Silicon: Mac Studio con 192 GB, 256 GB o 512 GB de memoria unificada, con el modelo 100 % residente y entre 16 y 336 GiB de margen para KV cache.
+- No cabe en GPUs de consumo individuales (RTX 4090 de 24 GB, etc.) salvo en configuraciones multi-GPU de 8x 24 GB.
+- Opciones de despliegue: el formato TFP6 requiere el runtime TFQ (repositorio github.com/ashhart/TFQ); la model card no menciona soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Integridad: los 48 shards fueron verificados 48/48 con XXH64 mediante `tfq3-inspect`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Small-TFQ-Compact-2.32bpw | 587B (MoE) | no disponible | TFP6 2,32 bpw + safetensors | Apache-2.0 | Hugging Face (0 descargas) |
-| thinkingmachines/Inkling-2-Small (MXFP8) | 587B (MoE) | no disponible | MXFP8 (~366 GiB) | no disponible | Hugging Face |
-| Inkling-2-Small BF16 | 587B (MoE) | no disponible | BF16 | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada (parametros, contexto, rendimiento y licencia de alternativas de la misma categoria no estan disponibles). La comparacion natural seria contra el checkpoint base thinkingmachines/Inkling-2-Small en MXFP8 (~366 GiB) y frente a una hipotetica version BF16 (587B, ~1,17 TB), pero no se aportan metricas de tareas que permitan una comparativa de rendimiento cualitativa.
 
-No se dispone de datos de benchmarks estándar ni de otros modelos comparables de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Peso en disco | Formato |
+|---|---|---|---|---|---|
+| Inkling-2-Small-TFQ-2.32 | 587B (MoE) | No disponible | Apache-2.0 | 175,32 GiB | TFQ TFP6 |
+| Inkling-2-Small (base) | 587B (MoE) | No disponible | No disponible | ~366 GiB | MXFP8 |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2,32 bpw introduce una degradación medible: KL de 0,008909 y caída de perplejidad del +0,373% en tokens de asistente; en dominios fuera de la calibración el impacto puede ser mayor.
-- El formato TFP6 es propietario y requiere el runtime TFQ; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad.
-- La model card marca inference: false, lo que sugiere que el autor no garantiza inferencia lista para producción con este checkpoint.
-- El repositorio tiene 0 descargas y 0 likes, sin validación comunitaria independiente.
-- Los idiomas soportados no están documentados; no se puede asumir cobertura multilingüe.
-- La longitud de contexto no está documentada; validar antes de usos con contexto largo.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
-- Sesgos conocidos del modelo base no documentados.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base de Thinking Machines, no incluida en la información.
-- El tamaño del repo (188,2 GB) y la necesidad de 172+ GiB de memoria limitan el despliegue a infraestructura especializada.
+- La cuantizacion a 2,32 bpw introduce una degradacion medible: KL de 0,008909 y 97,49 % de acuerdo top-1 en tokens de asistente, con mayor desviacion en el conjunto completo (KL 0,031075, top-1 95,67 %). Para tareas sensibles a la fidelidad exacta de distribucion, conviene validar contra el modelo base.
+- El formato TFP6 es propietario de TensorFold y requiere su runtime especifico; no hay evidencia de soporte en los frameworks de inferencia habituales (vLLM, llama.cpp, TGI, Ollama).
+- El requisito de 172 GiB de VRAM limita el despliegue a hardware de gama muy alta; no es apto para GPUs de consumo individuales.
+- No se especifican sesgos conocidos, idiomas soportados ni longitud de contexto en la informacion disponible; estos datos son criticos para evaluar el ajuste a un caso de produccion concreto.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo de gran escala, debe acompanarse de verificacion externa en dominios factuales.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base (thinkingmachines/Inkling-2-Small) debe verificarse de forma independiente por si impone restricciones adicionales.
+- El reducido numero de descargas (59) y likes (2) indica poca validacion comunitaria; conviene tratar el checkpoint como experimental.
+- La etiqueta `inference: false` en la model card sugiere que el autor no garantiza inferencia directa a traves de la infraestructura de Hugging Face.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TensorFold/Inkling-2-Small-TFQ-Compact-2.32bpw
+- Modelo en Hugging Face: https://huggingface.co/TensorFold/Inkling-2-Small-TFQ-Compact-2.32bpw
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Small
 - Repositorio TensorFold: https://github.com/ashhart/TensorFold
-- Runtime TFQ: https://github.com/ashhart/TFQ
-- Licencia: https://huggingface.co/TensorFold/Inkling-2-Small-TFQ-Compact-2.32bpw/blob/main/LICENSE
+- Repositorio TFQ: https://github.com/ashhart/TFQ
+- Licencia Apache-2.0: https://huggingface.co/TensorFold/Inkling-2-Small-TFQ-Compact-2.32bpw/blob/main/LICENSE
+- Perfil del autor en Hugging Face: https://huggingface.co/thinkingmachines

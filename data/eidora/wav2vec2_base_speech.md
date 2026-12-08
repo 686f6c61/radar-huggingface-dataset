@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Wav2Vec2 Base — Speech Embeddings es un paquete de inferencia publicado por EIDORA que expone el codificador auto-supervisado `facebook/wav2vec2-base` de Meta AI como extractor de embeddings de audio en formato ONNX. El modelo original, presentado en el paper "wav2vec 2.0: A Framework for Self-Supervised Learning of Speech Representations" (Baevski et al., 2020), aprende representaciones del habla sin transcripciones mediante un objetivo de enmascaramiento contrastivo sobre el espectrograma. EIDORA no reentrena el modelo: envuelve el checkpoint original (revisión fijada `0b5b8e868dd84f03fd87d01f9c4ff0f080fecfe8`) en un grafo ONNX con preprocesado y posprocesado estandarizados.
+EIDORA/Wav2Vec2_Base_Speech es un paquete ONNX publicado por EIDORA que adapta el checkpoint `facebook/wav2vec2-base` para extraccion de embeddings de audio. El modelo original, desarrollado por Meta AI (FAIR), es un codificador Wav2Vec2 entrenado de forma auto-supervisada sobre 960 horas de audio en ingles (LibriSpeech) sin transcripciones. Esta version concreta no realiza reconocimiento de voz: toma una senal de audio, extrae caracteristicas acusticas y las agrega en un unico vector de 768 dimensiones normalizado con L2.
 
-El paquete produce un vector de 768 dimensiones, normalizado en L2, por cada fragmento de audio seleccionado, pensado para comparaciones por similitud coseno. La arquitectura subyacente es un transformer convolucional con 12 capas y aproximadamente 95 millones de parámetros, aunque la model card no desglosa el recuento exacto. El contexto de audio está limitado a fragmentos de hasta 2 segundos a 16 kHz (32.000 muestras), lo que restringe su uso a comparaciones de segmentos cortos.
+La relevancia practica del paquete es que empaqueta el encoder en un grafo ONNX (opset 17) ejecutable con onnxruntime en CUDA, CoreML o CPU, con un contrato de entrada y salida fijo y sencillo de integrar en pipelines. Resulta util para tareas de comparacion y agrupamiento de fragmentos cortos de habla, no para transcripcion, diarizacion ni deteccion de emociones.
 
-Su relevancia práctica reside en la portabilidad: al declarar `CPUExecutionProvider` y un único `model.onnx` de unos 0,4 GB, permite ejecutar extracción de embeddings de voz en entornos sin GPU dentro del ecosistema EIDORA Desktop. No es un modelo generativo ni un sistema de reconocimiento de habla; su función es exclusivamente la extracción de características.
+El modelo tiene aproximadamente 95 millones de parametros (arquitectura base de Wav2Vec2), procesa hasta 2 segundos de audio por elemento (32.000 muestras a 16 kHz) y se distribuye bajo licencia Apache-2.0. Su limitacion principal es que solo representa el tramo inicial por defecto y que el audio musical o ambiental no produce similitudes de habla significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 Base (encoder convolucional + transformer auto-supervisado) |
-| Parametros totales | no disponible (el modelo base wav2vec2-base ronda los 95 M, no confirmado en la model card) |
+| Arquitectura | Wav2Vec2 Base (encoder convolucional + transformer, auto-supervisado) |
+| Parametros totales | aproximadamente 95 millones (checkpoint base de Wav2Vec2) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32.000 muestras de audio a 16 kHz (2 segundos) |
-| Tipos de cuantizacion | no disponible (el tag indica `base_model:quantized:facebook/wav2vec2-base`, pero no se detalla el esquema) |
-| Idiomas soportados | no disponible (modelo acústico multilingüe por naturaleza, sin lista declarada) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`), con `config.yaml` como contrato de runtime |
+| Longitud de contexto | hasta 32.000 muestras de audio (2 segundos a 16 kHz) |
+| Tipos de cuantizacion | no disponible (el paquete se publica como ONNX float32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (entrenado sobre ingles de LibriSpeech; la model card no declara lista de idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (opset 17), ejecutable con onnxruntime |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es wav2vec 2.0 Base: un extractor de características convolucional que procesa la forma de onda cruda a 16 kHz, seguido de un transformer de 12 capas que opera sobre representaciones latentes enmascaradas. El preentrenamiento es auto-supervisado: se enmascaran tramos del audio latente y el modelo debe identificar la representación cuantizada correcta entre distractores, combinando una pérdida contrastiva con una de diversidad de código. No se emplean transcripciones ni etiquetas en esta fase.
+El modelo subyacente es Wav2Vec2 Base: un extractor de caracteristicas convolucional que opera directamente sobre la forma de onda cruda, seguido de un transformer que produce representaciones contextuales. El preentrenamiento fue auto-supervisado sobre 960 horas de LibriSpeech (audio de audiolibros de LibriVox en ingles), sin supervision de transcripciones, segun el paper wav2vec 2.0 de Baevski et al. (NeurIPS 2020). El checkpoint fijado es la revision `0b5b8e868dd84f03fd87d01f9c4ff0f080fecfe8` de `facebook/wav2vec2-base`, identificado como el modelo Base sin fine-tuning de reconocimiento de voz.
 
-EIDORA añade una capa de adaptación propia: el audio se decodifica a mono a 16 kHz, se toma el fragmento inicial de hasta 32.000 muestras, se rellena si es más corto y se pasa un contador `valid_samples` (int64) para que el padding no contamine las estadísticas. El pooling temporal se realiza por media sobre las características del encoder y el vector resultante se normaliza en L2. El grafo ONNX recibe `waveform` float32 de forma `[1, 32000]` y devuelve un tensor float32 `[1, 768]`. El preprocesado de audio ocurre fuera del grafo y el modelo procesa una grabación por vez.
-
-La model card no especifica el volumen de tokens de audio, la composición del corpus de preentrenamiento ni si hubo ajuste fino posterior con RLHF o DPO; indica explícitamente que el checkpoint enlazado no identifica una lista exhaustiva de corpus.
+La adaptacion de EIDORA anade pooling y normalizacion sobre el checkpoint original: el grafo ONNX recibe el tensor `waveform` (float32, `[1, 32000]`) y `valid_samples` (int64, `[1]`), calcula la media temporal de los estados ocultos finales usando la longitud valida y aplica normalizacion L2 para producir `embedding` (float32, `[1, 768]`). El preprocesado (mezcla a mono, remuestreo a 16 kHz, relleno con ceros de entradas cortas) lo realiza la propia plataforma EIDORA. No se describe ningun fine-tuning supervisado adicional ni entrenamiento con RLHF/DPO.
 
 ## Capacidades
 
-- Extracción de embeddings de audio: genera un vector de 768 dimensiones, L2-normalizado, por fragmento de habla.
-- Comparación por similitud coseno entre grabaciones o fragmentos.
-- Agrupamiento (clustering) de extractos de voz según representaciones aprendidas.
-- Exploración de similitud en colecciones de audio para investigación.
-- Inferencia en CPU mediante ONNX Runtime con `CPUExecutionProvider`.
-- Procesamiento de una grabación por invocación, con fragmento máximo de 2 segundos.
-- No soporta tool calling, agentes, generación de texto, transcripción ni razonamiento multi-paso.
-- No realiza identificación de hablante, reconocimiento de emociones ni clasificación musical.
+- Extraccion de embeddings de audio: genera un vector de 768 dimensiones por fragmento de habla.
+- Comparacion de similitud mediante coseno sobre embeddings normalizados L2.
+- Agrupamiento y proyeccion de grabaciones cortas de voz para exploracion de datasets.
+- Procesamiento de multiples formatos de audio de entrada (WAV, FLAC, MP3, M4A, AAC, Ogg, Opus, WMA, AIFF) a traves del preprocesado de EIDORA.
+- Soporte de seleccion de canal de audio (mezcla mono o canal concreto) y de posicion del extracto (inicio, centro, final o tiempo de inicio personalizado).
+- Ejecucion en onnxruntime con proveedores CUDA, CoreML y CPU.
+- No realiza transcripcion, identificacion de hablante ni deteccion de emociones.
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo generativo).
 
 ## Casos de uso
 
-- Búsqueda por similitud de voz en archivos de investigación: indexar fragmentos de 2 segundos y recuperar los más próximos por coseno, útil para explorar corpus de entrevistas o grabaciones de campo sin transcripción previa.
-- Deduplicación de audio: detectar segmentos repetidos o casi idénticos en una colección comparando embeddings normalizados, con umbral ajustable sobre la similitud coseno.
-- Clustering no supervisado de habla: agrupar extractos por proximidad en el espacio de embeddings para descubrir estructuras en datasets sin etiquetas, como base para análisis exploratorio.
-- Control de calidad de datasets de voz: medir la coherencia interna de un corpus comparando la distribución de embeddings y detectar segmentos anómalos o ruidosos.
-- Prototipado en entornos sin GPU: al ejecutarse con `CPUExecutionProvider`, permite validar pipelines de audio en portátiles o servidores ligeros antes de escalar a infraestructura mayor.
-- Enriquecimiento de pipelines de datos: usar el embedding como característica de entrada para clasificadores posteriores (detección de actividad vocal, segmentación, filtrado) entrenados aguas abajo.
-- Integración en EIDORA Desktop: incorporar extracción de embeddings de voz en flujos de trabajo de la plataforma sin gestionar dependencias de PyTorch ni pesos separados.
+- Agrupamiento de entrevistas de historia oral: extraer embeddings de fragmentos de 2 segundos y agrupar grabaciones por similitud acustica para organizar archivos orales antes de una revision manual.
+- Deduplicacion de clips de narracion: comparar embeddings de fragmentos de audiolibros o locuciones para detectar tomas repetidas o casi identicas en un catalogo.
+- Exploracion de datasets de voz: proyectar embeddings en 2D para inspeccionar la diversidad de un corpus de habla y detectar segmentos anomalos (silencio, ruido, clipping).
+- Recuperacion por similitud de audio: indexar embeddings de fragmentos cortos y recuperar los mas parecidos a una consulta de referencia dentro de una biblioteca de grabaciones.
+- Control de calidad de grabaciones: comparar la representacion de un fragmento con la de una referencia limpia para detectar degradaciones por ruido de fondo o condiciones de grabacion distintas.
+- Preprocesado para pipelines de clasificacion downstream: usar el vector de 768 dimensiones como caracteristica de entrada para un clasificador ligero entrenado por el equipo (por ejemplo, genero, tipo de contenido o canal).
+- Segmentacion previa a transcripcion: dividir grabaciones largas en extractos de 2 segundos, generar embeddings y detectar cambios de condiciones acusticas antes de enviar el audio a un ASR separado.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en la configuración declarada; el paquete usa `CPUExecutionProvider` y no requiere GPU.
-- GPU recomendadas: no disponible; el paquete no declara proveedores CUDA, TensorRT ni ROCm.
-- GPU de consumo: irrelevante para el proveedor declarado; el modelo base wav2vec2-base cabría holgadamente en cualquier GPU de consumo, pero EIDORA no documenta esa ruta.
-- Tamaño en disco: aproximadamente 0,4 GB para el repositorio completo, incluido `model.onnx`.
-- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider` dentro de EIDORA Desktop; `config.yaml` es la fuente autoritativa de entradas, preprocesado, proveedor y dimensiones.
-- Latencia y throughput: no disponibles; el modelo procesa un audio por invocación y no se publican cifras.
+- VRAM estimada para inferencia: muy baja; el modelo base ronda los 95 millones de parametros y el paquete ocupa 0,4 GB, por lo que la inferencia en float32 cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con soporte CUDA (por ejemplo, RTX 3060 en adelante) es suficiente; tambien puede ejecutarse en CPU para cargas por lotes pequenas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con al menos 2-4 GB de VRAM disponible.
+- Opciones de despliegue: onnxruntime con proveedores CUDA, CoreML o CPU; la plataforma EIDORA como entorno de ejecucion del paquete.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Salida | Licencia | Formato |
+| Modelo | Parametros | Contexto de audio | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EIDORA/Wav2Vec2_Base_Speech | no disponible (base ~95 M) | 2 s a 16 kHz (32.000 muestras) | Embedding 768-d L2 | Apache 2.0 | ONNX |
-| facebook/wav2vec2-base | ~95 M (no confirmado en la card) | Variable según tokenizador | Estados ocultos por frame | Apache 2.0 | PyTorch / safetensors |
-| facebook/wav2vec2-large | no disponible | Variable | Estados ocultos por frame | Apache 2.0 | PyTorch |
-| HuBERT Base | no disponible | Variable | Estados ocultos por frame | no disponible | PyTorch |
+| EIDORA/Wav2Vec2_Base_Speech | aproximadamente 95 M | 2 s (32.000 muestras) | Embeddings de habla | Apache-2.0 | ONNX en Hugging Face |
+| facebook/wav2vec2-base | aproximadamente 95 M | variable (forma de onda completa) | Representaciones de habla | Apache-2.0 | PyTorch en Hugging Face |
+| facebook/wav2vec2-base-960h | aproximadamente 95 M | variable | Reconocimiento de voz (ASR) | Apache-2.0 | PyTorch en Hugging Face |
+| openai/whisper-base | aproximadamente 74 M | 30 s | Transcripcion multilingue | MIT | PyTorch en Hugging Face |
 
-La diferencia principal frente al checkpoint original es el contrato de E/S: EIDORA fija una ventana de 2 segundos, añade pooling por media y normalización L2, y entrega un único vector por audio en lugar de una secuencia de estados por frame. Esa simplificación facilita la indexación y la comparación, pero elimina la resolución temporal que ofrecen los checkpoints originales.
+La comparativa se limita a modelos de la misma familia o categoria; no se dispone de datos de rendimiento comparativo para este paquete concreto.
 
 ## Limitaciones y advertencias
 
-- No es un sistema de reconocimiento de habla: no transcribe, no identifica hablantes, no detecta emociones ni clasifica música.
-- Ventana máxima de 2 segundos a 16 kHz; grabaciones más largas se recortan al inicio, lo que puede descartar información relevante.
-- Mínimo técnico de 400 muestras válidas en el encoder ONNX; no es una duración recomendada, sino un umbral de funcionamiento.
-- El preprocesado ocurre fuera del grafo ONNX: cualquier desviación en la decodificación, el muestreo o el contador `valid_samples` altera los embeddings.
-- El padding debe excluirse mediante `valid_samples`; de lo contrario, las estadísticas de pooling se contaminan.
-- Solo se declara `CPUExecutionProvider`; la disponibilidad real depende de la versión instalada de ONNX Runtime y del entorno EIDORA Desktop.
-- Sesgos: no documentados en la model card; el preentrenamiento auto-supervisado puede heredar sesgos acústicos del corpus original, que tampoco se detalla.
-- Riesgo de alucinación: no aplica en sentido generativo, pero la similitud coseno puede producir falsos positivos en audios cortos o ruidosos.
-- Licencia Apache 2.0 permite uso comercial, pero se exige conservar la atribución a Meta AI y a los autores de wav2vec 2.0; el paquete incluye `LICENSE`.
-- El tag `base_model:quantized` sugiere algún tipo de cuantización, pero la card no especifica el esquema ni el impacto en precisión.
-- Resultados deben validarse contra los datos y preguntas de investigación concretos antes de usarse en producción.
+- Solo procesa hasta 2 segundos por elemento, tomados del inicio por defecto; el resto de la grabacion se descarta salvo que se divida en extractos.
+- Longitud minima de 400 muestras validas tras remuestrear a 16 kHz; extractos mas cortos pueden fallar en inferencia.
+- El audio musical o ambiental puede no producir similitudes de habla significativas.
+- No transcribe, no identifica hablantes y no detecta emociones.
+- Entrenado sobre ingles de LibriSpeech; el comportamiento sobre otros idiomas no esta documentado y puede degradarse.
+- Las similitudes pueden verse afectadas por silencio, ruido de fondo, clipping y cambios en las condiciones de grabacion.
+- Los grupos obtenidos en una proyeccion no implican un evento, hablante o significado compartido.
+- La licencia Apache-2.0 permite uso comercial, pero exige preservar la atribucion y el aviso de licencia al redistribuir los pesos ONNX adaptados.
+- Los proveedores de ejecucion declarados (CUDA, CoreML, CPU) dependen del runtime, sistema operativo y hardware instalados; no se garantiza que todos hayan sido probados.
+- Riesgo de alucinacion no aplica por no ser un modelo generativo; el riesgo equivalente es interpretar similitudes acusticas como equivalencia semantica.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/EIDORA/Wav2Vec2_Base_Speech
-- Modelo base: https://huggingface.co/facebook/wav2vec2-base
+- Modelo en Hugging Face: https://huggingface.co/EIDORA/Wav2Vec2_Base_Speech
+- Checkpoint original: https://huggingface.co/facebook/wav2vec2-base
+- Revision fijada: https://huggingface.co/facebook/wav2vec2-base/blob/0b5b8e868dd84f03fd87d01f9c4ff0f080fecfe8/README.md
 - Paper wav2vec 2.0: https://arxiv.org/abs/2006.11477
-- Revisión fijada del checkpoint: `0b5b8e868dd84f03fd87d01f9c4ff0f080fecfe8`
+- Repositorio fairseq (ejemplos wav2vec): https://github.com/facebookresearch/fairseq/tree/main/examples/wav2vec#wav2vec-20
+- Corpus LibriSpeech en OpenSLR: https://www.openslr.org/12/

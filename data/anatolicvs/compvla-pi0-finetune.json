@@ -1,0 +1,106 @@
+{
+  "schema": 2,
+  "id": "anatolicvs/compvla-pi0-finetune",
+  "slug": "anatolicvs-compvla-pi0-finetune",
+  "author": "anatolicvs",
+  "url": "https://huggingface.co/anatolicvs/compvla-pi0-finetune",
+  "created_at": "2026-12-08T03:18:59.000Z",
+  "updated_at": "2026-12-08T03:24:45.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "vision-language-action",
+    "imitation-learning",
+    "compliance-control",
+    "contact-rich-manipulation",
+    "flow-matching",
+    "compvla",
+    "pi0",
+    "franka",
+    "en",
+    "base_model:lerobot/pi0_base",
+    "base_model:finetune:lerobot/pi0_base",
+    "license:gemma",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32732307378,
+  "storage_human": "32.7 GB",
+  "context_length": null,
+  "base_model": "lerobot/pi0_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Open-loop action prediction",
+      "dataset": "CompVLA held-out episodes (Dispense)",
+      "metric": "Held-out force error (N)",
+      "value": 1.378
+    },
+    {
+      "task": "Open-loop action prediction",
+      "dataset": "CompVLA held-out episodes (Dispense)",
+      "metric": "Held-out linear velocity error (mm/s)",
+      "value": 30.3
+    },
+    {
+      "task": "Open-loop action prediction",
+      "dataset": "CompVLA held-out episodes (Erase)",
+      "metric": "Held-out force error (N)",
+      "value": 2.211
+    },
+    {
+      "task": "Open-loop action prediction",
+      "dataset": "CompVLA held-out episodes (Erase)",
+      "metric": "Held-out linear velocity error (mm/s)",
+      "value": 46.7
+    },
+    {
+      "task": "Open-loop action prediction",
+      "dataset": "CompVLA held-out episodes (Pivot)",
+      "metric": "Held-out force error (N)",
+      "value": 0.658
+    },
+    {
+      "task": "Open-loop action prediction",
+      "dataset": "CompVLA held-out episodes (Pivot)",
+      "metric": "Held-out linear velocity error (mm/s)",
+      "value": 51.4
+    },
+    {
+      "task": "Open-loop action prediction",
+      "dataset": "CompVLA held-out episodes (PnP)",
+      "metric": "Held-out force error (N)",
+      "value": 0.056
+    },
+    {
+      "task": "Open-loop action prediction",
+      "dataset": "CompVLA held-out episodes (PnP)",
+      "metric": "Held-out linear velocity error (mm/s)",
+      "value": 31.9
+    }
+  ],
+  "sources": []
+}

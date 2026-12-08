@@ -2,113 +2,118 @@
 
 ## Resumen
 
-Silqing V2 (`ahrazzle/Silqing`) es un motor de inferencia bare-metal y una distribución cuantizada del modelo `thinkingmachines/Inkling-2-Mini`, publicado por Moissanite Labs / Foundation-0 bajo el identificador de Hugging Face `ahrazzle`. No se trata de un modelo entrenado desde cero, sino de una reimplementación de inferencia en CUDA `sm_86` e Intel `AVX-512` que ejecuta los pesos originales de Inkling-2-Mini mediante un esquema de cuantización propio denominado SiliQuant, con formato de archivo `.slqi`.
+Silqing (publicado también como SilInkling 1.0) es un motor de inferencia bare-metal y una distribución cuantizada del modelo `thinkingmachines/Inkling-2-Mini`, desarrollado por Moissanite Labs / Foundation-0 bajo el identificador `ahrazzle`. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue: un binario `.slqi` de 12,07 GB junto con kernels CUDA compilados para `sm_86` y rutas híbridas AVX-512, empaquetados en un repositorio de 12,1 GB con licencia Apache 2.0 heredada del modelo base.
 
-El modelo base es un transformer disperso (MoE) de 26,39 mil millones de parámetros totales, de los cuales 26,07B corresponden a la torre de texto y 5,35B son parámetros activos con `K=3`. La arquitectura consta de 24 capas físicas con un núcleo recurrente de 12 capas (`L6..17`) y 128 expertos enrutados por capa con top-8. Silqing V2 comprime estos pesos a un binario de 12,07 GB (3,125 bits por peso en los expertos `L0..19`, 4,5 bpw en los expertos de salida `L20..23`, atención y `lm_head`, y 168 tensores del núcleo recurrente en BF16 sin cuantizar).
+El modelo subyacente es un transformer MoE de 26,39B parámetros totales (26,07B en la torre de texto) con 5,35B parámetros activos bajo `K=3`, 24 capas físicas con un núcleo recurrente de 12 capas (L6..17) y 128 expertos enrutados por capa con top-8. La propuesta de Silqing es ejecutar ese modelo en hardware de consumo (una RTX 3080 Laptop de 8 GB junto a un Intel Core i9-11900H) dentro de 6,179 GiB de VRAM estática y sin asignación dinámica, aplicando cuantización de retícula (`lattice-quantization`) a 3,125 bpw y 4,5 bpw según el bloque de capas.
 
-La relevancia del proyecto reside en su enfoque de ingeniería de sistemas: inferencia con paridad FP32 verificada (error máximo de logits de `9,06e-6` en `B=1`), cero spill de registros en los kernels, un sistema de caché de expertos con reducción del 96,22% en swaps y un rendimiento declarado de 46,38 tok/s en una RTX 3080 Laptop con solo 6,179 GiB de VRAM estática. Todo el código y los pesos heredan la licencia Apache 2.0 del modelo base.
+Su relevancia actual reside en la ingeniería de sistemas: paridad numérica FP32 verificada, compilación sin spill de registros, deduplicación SECDED y una política de evicción ClassLRU con prefetch que reduce los swaps un 96,22 % frente a una LRU filtrada. Es material de interés para quienes investigan inferencia de MoE en el borde, no para quienes buscan un modelo con benchmarks de calidad publicados.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con núcleo recurrente (12 capas `L6..17`), 24 capas físicas, 128 expertos enrutados por capa, top-8 |
+| Arquitectura | Transformer MoE con núcleo recurrente de 12 capas (L6..17), 24 capas físicas, 128 expertos enrutados por capa con top-8 |
 | Parámetros totales | 26,39B (26,07B en la torre de texto) |
 | Parámetros activos | 5,35B con `K=3` |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 3,125 bpw (SoA `g=128`) en expertos `L0..19`; 4,5 bpw (`g=32`) en expertos de salida `L20..23`, 132 lineales de atención y `lm_head`; 168 tensores del núcleo recurrente en BF16 sin cuantizar |
-| Idiomas soportados | inglés (`en`) |
+| Longitud de contexto | no disponible (la model card no declara la ventana del modelo base) |
+| Tipos de cuantización | Retícula A16 (`a16-lattice`), 3,125 bpw con grupo `g=128` en L0..19, 4,5 bpw con `g=32` en L20..23 y `lm_head`, 168 tensores del núcleo recurrente en BF16 sin cuantizar; formato propietario `.slqi` |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 (heredada de `thinkingmachines/Inkling-2-Mini`) |
-| Formato de pesos | `.slqi` (binario propietario SiliQuant, 12,07 GB / 11,239 GiB), con motores CUDA `sm_86` y `AVX-512` |
+| Formato de pesos | `.slqi` (binario empaquetado propio), más kernels CUDA `.so`; no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea una arquitectura MoE con 24 capas físicas, de las cuales las capas `L6` a `L17` forman un núcleo recurrente de 12 capas que se ejecuta en bucle. Cada capa dispone de 128 expertos enrutados con activación top-8, y el modelo activa 5,35B parámetros con `K=3`. Silqing V2 no entrena el modelo: redistribuye y cuantiza los pesos originales mediante SiliQuant, un esquema de cuantización de retícula (`lattice-quantization`, `a16-lattice`) con transformadas de Hadamard por bloques (`block-hadamard`) y codificación extendida de Hamming (`extended-hamming`).
+El modelo base es un MoE disperso con enrutamiento top-8 sobre 128 expertos por capa y una estructura poco habitual: de las 24 capas físicas, las capas L6 a L17 forman un núcleo recurrente que se reejecuta en bucle, de modo que la profundidad efectiva de cómputo excede la profundidad física. Silqing no modifica los pesos en su semántica, pero sí su representación: aplica cuantización de retícula con escalado Hadamard por bloques (`block-hadamard`) y decodificación entera exacta post-MMA con escalado FP32, lo que permite GEMMs cuantizados que preservan la paridad numérica con el modelo en BF16/FP32.
 
-La innovación técnica del release es fundamentalmente de sistemas. El motor compila 39 kernels principales, 135 de benchmark y 135 compartidos en `.so` con `nvcc -arch=sm_86 -O3 --Werror all-warnings`, todos con un máximo de 48 registros, cero bytes de pila y cero spill (`0` instrucciones SASS `LDL`/`STL`). Incluye decodificación entera post-MMA con escalado FP32, Split-K dual-split BF16 en `wo_ud` (`mma.sync.aligned.m16n8k16`), protección SECDED con `VPOPCNTDQ`, trampas de runtime fail-closed (`3/3` en DED de GPU, canario IRIS y DED de cold-batch AVX-512) y ejecución escalar `B=1` preservando frecuencia con diferencia cero entre ISA sobre INT8 con signo. El sistema de caché de expertos combina `ClassLRU` con `CRF(half_life=128)`, filtro de host `cpu_share` de 128 bits y bypass por ráfagas `max_batch`, logrando una reducción del 96,22% en swaps frente a LRU filtrado (720 frente a 19.030), una tasa de acierto del 95,07% y un 31,65% de cold stall.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de la mezcla ni las etapas de alineación (RLHF/DPO) del modelo base. La contribución técnica documentada es enteramente de inferencia: kernels CUDA `sm_86` compilados con `nvcc -O3 --Werror all-warnings` que caben en 48 registros con 0 bytes de spill y 0 instrucciones `LDL`/`STL` en SASS; MMA `mma.sync.aligned.m16n8k16` con Split-K dual sobre pares BF16 para `wo_ud`; reducción canónica `tree_reduce_128` con 0 ULP; protección SECDED con `VPOPCNTDQ` en AVX-512; y un mecanismo `collapse_kv_1pass` con arnés A/B en vivo. Se documentan también rutas de ejecución en frío escalar para `B=1` con diferencia cross-ISA de 0.0 sobre INT8 con signo completo.
 
 ## Capacidades
 
-- Generación de texto en inglés mediante decodificación autoregresiva sobre los pesos de Inkling-2-Mini.
-- Razonamiento y matemáticas heredados del modelo base (el release reporta evaluación NLL sobre GSM8K con `K=4`).
-- Ejecución MoE con enrutamiento top-8 y activación selectiva de 5,35B parámetros por token.
-- Inferencia por lotes: `B=1`, `B=2` (con Split-KV hasta `seq_pos=0..259`) y `B=16` (hasta `seq_pos=0..7`).
-- Modo adaptativo con `K` variable (`mean_k = 2,011` en la evaluación held-out reportada).
-- Paridad numérica FP32 verificada frente a la referencia, con top-1 del 16/16 en `B=16 seq_pos=0..7`.
-- Ejecución híbrida GPU + CPU con reparto de expertos (`cpu_share`) y ejecución escalar en `AVX-512`.
-- No se documenta soporte de tool calling, function calling, visión, audio ni modo thinking en la información disponible.
+- Generación de texto en inglés, heredada de la torre de texto de Inkling-2-Mini.
+- Razonamiento multi-paso mediante el núcleo recurrente de 12 capas y el enrutamiento top-8 sobre 128 expertos.
+- Ejecución con lote dinámico: `B=1`, `B=2` (con Split-KV hasta `seq_pos=0..259`) y `B=16` (hasta `seq_pos=0..7` verificado).
+- Modos de decodificación con distinto número de expertos activos: `K=1`, `K=3` y modo Adaptive (media `K=2,011` en la prueba held-out).
+- Ejecución híbrida GPU + CPU con reparto configurable (`cpu_share`) y offload de expertos fríos.
+- Prefetch y evicción de expertos con ClassLRU `CRF(128)` e histéresis `HYST_2`, con 95,07 % de tasa de acierto y 89,67 % de recall de prefetch.
+- Detección y contención de fallos: traps en runtime para DED de GPU, canario IRIS y DED de lote frío en AVX-512.
+- No se documenta soporte de tool calling, function calling, visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 26B en hardware de consumo: el motor cabe en 6,179 GiB de VRAM estática, lo que permite ejecutar el modelo en una RTX 3080 Laptop o GPUs con 8 GB o más, algo inviable con los pesos BF16 originales.
-- Servicio de generación de texto en inglés con latencia interactiva: los 46,38 tok/s en `B=1 K=3` y los 85,60 tok/s en `B=1 K=1` permiten respuestas en tiempo real para asistentes y chatbots de un solo usuario.
-- Procesamiento por lotes de alto rendimiento: los 144,13 tok/s en `B=16 K=3` con 0,514 J/tok lo hacen adecuado para tareas de generación masiva donde prima el throughput y la eficiencia energética.
-- Investigación en cuantización extrema: el esquema de 3,125 bpw con paridad FP32 verificada sirve como banco de pruebas para estudiar el impacto de la cuantización de retícula en modelos MoE.
-- Inferencia en entornos con restricciones de memoria estricta: la asignación estática de 6,179 GiB sin asignación dinámica evita fragmentación y permite planificar el uso de memoria en servidores compartidos.
-- Validación de motores de inferencia alternativos: los harnesses de paridad (`collapse_kv_1pass`, Split-KV, SECDED) permiten comparar implementaciones propias contra una referencia con métricas de divergencia publicadas.
-- Experimentación con decodificación adaptativa: el modo Adaptive con `K` variable permite explorar el compromiso entre calidad y coste computacional en cargas de trabajo variables.
+- Inferencia de un MoE de 26B en una GPU de portátil: el caso de diseño explícito. Con 6,179 GiB de VRAM estática y offload a CPU vía AVX-512, permite servir Inkling-2-Mini en una RTX 3080 Laptop sin swapping del asignador y con latencias de 46,38 tok/s (`B=1 K=3`).
+- Servicio por lotes en un único nodo: con `B=16 K=3` alcanza 144,13 tok/s y 1,947 tok/J, adecuado para generación por lotes de documentación o resúmenes donde la eficiencia energética importa.
+- Investigación en cuantización de retícula: el binario `.slqi` con 3,125 bpw y 4,5 bpw y su arnés de paridad FP32 sirven como banco de pruebas reproducible para comparar esquemas de cuantización post-entrenamiento sobre un MoE real.
+- Validación de kernels CUDA `sm_86`: los 39 kernels principales y 135 compartidos, con 0 spill y 0 `LDL`/`STL`, son un artefacto de referencia para verificar compiladores y comprobar límites de registros.
+- Estudio de políticas de caché de expertos: la comparación documentada entre ClassLRU `CRF(128)`, LRU filtrada y LRU de 1 hit (720 swaps frente a 19.030 y 23.972) permite evaluar estrategias de prefetch en modelos dispersos con memoria limitada.
+- Auditoría de tolerancia a fallos en inferencia: los traps SECDED/IRIS y el watchdog de `step()` con propagación de lote frío permiten probar el comportamiento fail-closed de un motor ante errores de bit en GPU y CPU.
+- Despliegue en entornos con requisitos de reproducibilidad numérica: la paridad de 9,06e-6 en `B=1` y la divergencia acotada de `collapse_kv_1pass` (1,61e-4 por paso) hacen viable usar el motor en pruebas de regresión numérica de modelos cuantizados.
 
 ## Benchmarks y rendimiento
 
+Los datos publicados son de rendimiento de sistema e integridad numérica, no de calidad de modelo. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible; la única referencia a GSM8K es una métrica de NLL (`K=4` GSM8K NLL 1,3874 frente a 1,2832 de la línea base Form A), no una puntuación de exactitud.
+
 | Métrica | Resultado | Condiciones |
 |---|---|---|
-| Throughput | 46,38 tok/s | `B=1 K=3`, 1,653 J/tok |
-| Throughput | 60,93 tok/s | `B=1` Adaptive (2,02x sobre V1) |
-| Throughput | 85,60 tok/s | `B=1 K=1` |
-| Throughput | 144,13 tok/s | `B=16 K=3`, 0,514 J/tok |
-| Aceleración vs Form A | 12,85x | `B=1 K=3` frente a 3,608 tok/s |
-| Aceleración vs V1 | 2,17x (`B=1 K=3`), 2,02x (Adaptive), 3,33x (`B=16`) | — |
-| Paridad FP32 (error máx. logits) | 9,06e-6 | `B=1` |
-| Paridad FP32 (error máx. logits) | 2,35e-4 | `B=16 seq_pos=0` (59,1% mejor que V1) |
-| Paridad FP32 (error máx. logits) | 3,81e-5 | `B=16 seq_pos=0..7`, top-1 16/16 |
-| Split-KV `B=2` | 1,06e-3, `cos_min = 0,99999994` | `seq_pos=0..259` |
-| Reducción de swaps | 96,22% | 720 frente a 19.030 LRU filtrado |
-| Tasa de acierto de caché | 95,07% | — |
-| Recall de prefetch | 89,67% | — |
-| Cold stall | 31,65% | Umbral `<= 35%` |
-| GSM8K NLL (`K=4`) | 1,3874 | Frente a 1,2832 de la línea base Form A |
-| Deriva adaptativa held-out WT2 | +0,7237 | `mean_k = 2,011` |
+| Throughput | 46,38 tok/s | `B=1`, `K=3`, 1,653 J/tok |
+| Throughput | 60,93 tok/s | `B=1`, modo Adaptive (2,024x sobre V1) |
+| Throughput | 85,60 tok/s | `B=1`, `K=1` |
+| Throughput | 144,13 tok/s | `B=16`, `K=3`, 0,514 J/tok, 1,947 tok/J |
+| Aceleración frente a Form A | 12,85x | `B=1 K=3` frente a 3,608 tok/s |
+| Paridad FP32 | 9,06e-6 | `B=1` |
+| Paridad FP32 | 2,35e-4 | `B=16`, `seq_pos=0` (mejora del 59,1 % frente a V1) |
+| Paridad FP32 | 3,81e-5 | `B=16`, `seq_pos=0..7`, 16/16 top-1 |
+| Split-KV | 1,06e-3, `cos_min=0,99999994` | `B=2`, `seq_pos=0..259` |
+| Divergencia `collapse_kv_1pass` | 1,61e-4 por paso / 4,44 en secuencia de 4 tokens | Umbral declarado 1e-5 |
+| Reducción de swaps | 96,22 % | 720 frente a 19.030 de LRU filtrada |
+| Tasa de acierto de caché | 95,07 % | ClassLRU `CRF(128)` |
+| Recall de prefetch | 89,67 % | — |
+| Cold stall | 31,65 % | Objetivo <= 35 % |
+| Deriva Adaptive en held-out | +0,7237 con `mean_k=2,011` | WT2 |
 
-Hardware de referencia: RTX 3080 Laptop GPU + Intel Core i9-11900H. El autor declara explícitamente que algunas métricas no alcanzan los objetivos fijados (collapse_kv_1pass, Split-KV `B=2`, GSM8K NLL, deriva adaptativa y techos de ancho de banda/TDP del portátil).
+Hardware de medida: RTX 3080 Laptop GPU + Intel Core i9-11900H.
 
 ## Requisitos de hardware
 
-- VRAM estática: 6,179 GiB, sin asignación dinámica.
-- GPU validadas: RTX 3080 Laptop (sm_86). El motor compila para `sm_86`, por lo que requiere GPUs Ampere o superiores compatibles con ese target.
-- Cabe en GPUs de consumo con 8 GB o más de VRAM; no se documenta funcionamiento en GPUs de 4 o 6 GB.
-- CPU: se valida con Intel Core i9-11900H con soporte `AVX-512`; la ruta híbrida depende de instrucciones `AVX-512` y `VPOPCNTDQ`.
-- Despliegue: motor propio `custom-cuda` con kernels `.so`; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Throughput observado: 46,38 tok/s (`B=1 K=3`), 85,60 tok/s (`B=1 K=1`), 144,13 tok/s (`B=16 K=3`).
-- Eficiencia energética: 1,653 J/tok en `B=1 K=3` y 0,514 J/tok en `B=16 K=3`.
-- El autor reporta techos físicos del portátil de 220 tok/s (`B=16 K=3`), 100 tok/s (`B=1 K=1`) y 65 tok/s (Adaptive), no alcanzados en las mediciones.
+- VRAM: 6,179 GiB estáticos, con 0 bytes de asignación dinámica. El repositorio completo ocupa 12,1 GB en disco.
+- GPU recomendadas: el motor está compilado exclusivamente para `sm_86`, es decir, Ampere de consumo (RTX 3060, 3070, 3080, 3090) y A10/A40. No se documentan binarios para `sm_80` (A100), `sm_90` (H100) ni arquitecturas anteriores.
+- CPU: se requiere soporte AVX-512 para la ruta híbrida, lo que limita la elección a Intel de 11ª generación en adelante (el i9-11900H es la referencia) y servidores Xeon escalables; no se contempla ruta ARM ni AVX2.
+- Cabe en GPU de consumo: sí, con la salvedad de que necesita el offload a CPU AVX-512 para los expertos fríos; no se documenta una ruta solo-GPU.
+- Despliegue: exclusivamente mediante el motor propio del repositorio (librería `custom-cuda`). No hay soporte de vLLM, llama.cpp, Ollama ni TGI, dado que el formato `.slqi` es propietario.
+- Latencias y límites: los topes declarados de la plataforma son 220 tok/s para `B=16 K=3` (alcanzados 144,13) y 100 tok/s para `B=1 K=1` (alcanzados 85,60), lo que indica que el motor opera al 65-86 % del techo físico de banda y TDP del portátil de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Silqing V2 (este) | 26,39B | 5,35B (`K=3`) | no disponible | Apache 2.0 | `.slqi` + motor CUDA/AVX-512 | 6,179 GiB VRAM, 46,38 tok/s en RTX 3080 Laptop |
-| Inkling-2-Mini (base) | 26,39B | 5,35B (`K=3`) | no disponible | Apache 2.0 | safetensors (BF16) | Pesos originales sin cuantizar; referencia de paridad |
-| Silqing V1 | 26,39B | 5,35B (`K=3`) | no disponible | Apache 2.0 | `.slqi` | 30,11 tok/s en Adaptive; V2 lo supera 2,02x |
+No se dispone de datos de benchmarks de calidad que permitan comparar a Silqing con alternativas de la misma categoría. La comparación viable es de formato y despliegue:
 
-No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada; la comparativa se limita a las variantes del propio proyecto y su modelo base.
+| Aspecto | Silqing (SilInkling 1.0) | Inkling-2-Mini (base) | Cuantizaciones GGUF/AWQ típicas |
+|---|---|---|---|
+| Naturaleza | Motor + pesos cuantizados | Modelo original | Pesos cuantizados |
+| Parámetros | 26,39B totales / 5,35B activos | 26,39B totales / 5,35B activos | Depende del modelo |
+| Formato | `.slqi` propietario + kernels `.so` | safetensors (presumible) | GGUF, safetensors |
+| Hardware objetivo | `sm_86` + AVX-512 | Amplio | Amplio |
+| VRAM en el caso documentado | 6,179 GiB | no disponible | Variable |
+| Licencia | Apache 2.0 | Apache 2.0 | Variable |
+| Rendimiento de calidad | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documenta cobertura multilingüe.
-- La longitud de contexto no se especifica en la información disponible.
-- El autor reconoce desviaciones en varias métricas: `collapse_kv_1pass` (1,61e-4 frente al umbral 1e-5), Split-KV `B=2` (1,06e-3 frente a 1e-3), GSM8K NLL `K=4` (1,3874 frente a 1,2832 de la línea base) y deriva adaptativa WT2 (+0,7237).
-- La paridad FP32 es aproximada, no exacta: el error máximo de logits llega a 2,35e-4 en `B=16 seq_pos=0`, lo que puede acumular divergencia en secuencias largas.
-- El motor está acoplado a hardware específico: requiere GPU `sm_86` y CPU con `AVX-512` y `VPOPCNTDQ`; no es portable a otras arquitecturas sin recompilación.
-- El formato `.slqi` es propietario y solo se consume con el motor `custom-cuda` del autor; no hay integración con ecosistemas estándar de inferencia.
-- El binario de pesos (12,07 GB) está verificado como inmutable, pero el proyecto tiene un solo like y 203 descargas, lo que indica validación comunitaria muy limitada.
-- Riesgo de alucinación y sesgos heredado del modelo base; no se documentan evaluaciones de seguridad ni de sesgo en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar los términos del repositorio original de Thinking Machines.
-- El rendimiento medido corresponde a una GPU de portátil; los techos de ancho de banda y TDP no se alcanzan, por lo que las cifras en hardware de escritorio pueden diferir.
+- No hay benchmarks de calidad publicados: no es posible afirmar nada sobre la precisión del modelo en tareas downstream, y la única métrica de NLL disponible (GSM8K `K=4`) empeora frente a la línea base Form A (1,3874 frente a 1,2832).
+- La licencia Apache 2.0 se hereda del modelo base; conviene verificar el fichero LICENSE original antes de uso comercial, ya que la model card enlaza al repositorio de Thinking Machines.
+- Idioma: solo inglés declarado. No hay evidencia de capacidades multilingües y el castellano no está soportado de forma verificada.
+- Formato cerrado: `.slqi` no es compatible con el ecosistema estándar (safetensors, GGUF). Migrar los pesos a otro runtime requiere trabajo de conversión no documentado.
+- Dependencia dura de hardware: `sm_86` y AVX-512. En A100, H100, GPUs AMD o CPUs sin AVX-512 el motor no es ejecutable según la documentación.
+- Riesgo de alucinación: no evaluado ni documentado; al ser un modelo de 26B sin datos de alineación publicados, debe asumirse el riesgo habitual y aplicar verificación externa en producción.
+- Sesgos: no documentados. No hay evaluación de sesgos demográficos, toxicidad ni robustez adversarial.
+- Deriva en modo Adaptive: la prueba held-out WT2 reporta +0,7237 con `mean_k=2,011`, lo que indica que el modo adaptativo se desvía del comportamiento de referencia; el autor lo declara explícitamente como no conforme al umbral.
+- Divergencia de `collapse_kv_1pass`: 1,61e-4 por paso supera el umbral declarado de 1e-5, y en secuencias de 4 tokens la divergencia acumulada es de 4,44. No es apto para escenarios que exijan determinismo estricto paso a paso.
+- Madurez: 374 descargas y 1 like en el momento de la consulta; el proyecto se apoya en un stack propio (`custom-cuda`) con superficie de mantenimiento reducida y sin comunidad amplia.
+- Las cifras de rendimiento proceden de un único portátil (RTX 3080 Laptop + i9-11900H) y no deben extrapolarse sin medición propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahrazzle/Silqing
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Licencia del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/LICENSE
+- Versión previa SilInkling 1.0: https://huggingface.co/ahrazzle/SilInkling-1.0
+- Colección "Best in Class (Custom Stack)": https://huggingface.co/collections/ahrazzle/best-in-class-custom-stack-6b09fd348ec8b911eb469008
 - Repositorio GitHub: https://github.com/Moissanite-Labs/silqing
-- Colección SiliQuant Flagships: https://huggingface.co/collections/ahrazzle/siliquant-flagships-6b09fd348ec8b911eb469008
+- Modelo base Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Licencia del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/LICENSE

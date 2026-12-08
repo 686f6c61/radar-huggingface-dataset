@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Qwen3-Coder-30B-A3B-Instruct-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo Qwen/Qwen3-Coder-30B-A3B-Instruct, publicada por Outlier-Ai para su ejecución en Apple Silicon. El modelo original lo desarrolla el equipo Qwen de Alibaba y está especializado en generación de código, completado de código, uso de herramientas (function calling) y flujos agénticos. Esta conversión no modifica los pesos originales: solo cambia el formato en disco (safetensors MLX 4-bit, group size 64, simétrico) y el empaquetado del tokenizer y la plantilla de chat.
+Qwen3-Coder-30B-A3B-Instruct-MLX-4bit es una conversion cuantizada a 4 bits en formato MLX del modelo Qwen3-Coder-30B-A3B-Instruct, desarrollado originalmente por el equipo Qwen de Alibaba. La conversion la publica Outlier-Ai, un equipo que empaqueta modelos para su ejecucion local en Apple Silicon a traves de su aplicacion Outlier para macOS. El objetivo es permitir que un modelo de codigo de 30.500 millones de parametros totales se ejecute en un Mac con memoria unificada, sin GPU dedicada ni conexion a la nube.
 
-Arquitectura Qwen3 MoE (qwen3_moe) con 30.532.122.624 parámetros totales y aproximadamente 3.300 millones de parámetros activos por token, lo que permite un rendimiento de decodificación cercano al de un modelo denso de 3B pese a tener 30B de capacidad. La cuantización a 4 bits reduce el repositorio a 17,2 GB, un tamaño manejable en Macs con 24-32 GB de memoria unificada.
+El modelo base es un transformer de tipo mixture-of-experts (MoE) con 30.532.122.624 parametros totales y activacion dispersa: la variante A3B indica que se activan aproximadamente 3.000 millones de parametros por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. Esta especializado en generacion de codigo, completado de codigo, uso de herramientas (function calling) y flujos agenticos, y soporta 15 idiomas segun los metadatos del repositorio.
 
-Es relevante porque permite ejecutar un modelo de código de clase 30B MoE de forma totalmente local y offline en hardware de consumo Apple (M1 a M4), sin claves de API ni dependencia de la nube, manteniendo la licencia Apache 2.0 del modelo base. La ficha cubre tanto el modelo original como las particularidades de esta conversión MLX.
+La relevancia de esta ficha concreta es practica: el repositorio ocupa 17,2 GB en disco y se distribuye como safetensors MLX de 4 bits con grupo de cuantizacion de tamano 64 y simetria, compatible con mlx-lm 0.31.x. Esto lo convierte en una opcion viable para desarrolladores que quieren un asistente de codigo privado y offline en un MacBook Pro, Mac Studio o Mac mini con suficiente memoria unificada. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_moe) |
+| Arquitectura | Transformer MoE (qwen3_moe), conversion MLX 4-bit |
 | Parametros totales | 30.532.122.624 |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos; no confirmado en la informacion proporcionada) |
+| Parametros activos | Aproximadamente 3.000 millones por token (designacion A3B) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4-bit MLX (group size 64, simetrica); solo esta variante disponible en este repo |
-| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX 4-bit), shards multiples, con config.json, tokenizer y chat_template.jinja |
+| Tipos de cuantizacion | 4-bit MLX, grupo de tamano 64, simetrica |
+| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl (15 idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX 4-bit), con config.json, tokenizer y chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-Coder-30B-A3B-Instruct emplea una arquitectura transformer con mezcla de expertos (MoE), identificada en la configuracion como `qwen3_moe`. Con 30.532 millones de parametros totales y un subconjunto activo por token (la nomenclatura A3B apunta a unos 3000 millones activos), el modelo busca combinar la capacidad de un modelo grande con el coste de inferencia de uno pequeno. Esta conversión concreta no aporta informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo original de Qwen, no incluida en la informacion proporcionada.
+La arquitectura subyacente es un transformer con mezcla de expertos (MoE) identificado en los metadatos como qwen3_moe. El modelo base Qwen3-Coder-30B-A3B-Instruct emplea enrutamiento disperso: de los 30.500 millones de parametros totales solo se activan alrededor de 3.000 millones por token, lo que permite un throughput alto con un coste de computo por token mucho menor que un modelo denso equivalente. Esta conversion no modifica la arquitectura ni los pesos originales, solo el formato en disco: los pesos se almacenan como safetensors MLX de 4 bits con grupo de cuantizacion de 64 y esquema simetrico, y se incluye la plantilla de chat propia del modelo base.
 
-La innovacion tecnica de este repositorio es el repackaging: cuantizacion a 4 bits con `mlx-lm` 0.31.x, group size 64 y cuantizacion simetrica, manteniendo los pesos originales sin reentrenamiento. Se incluyen `chat_template.jinja` y tokenizer compatibles con `mlx-lm`, lo que permite cargar el modelo directamente con `mlx_lm.load` y ejecutarlo sobre el framework Metal de Apple. No se documentan en la informacion disponible tecnicas adicionales como decodificacion especulativa o atencion lineal especifica de esta conversion.
+No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si el modelo base paso por fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas del entrenamiento en esta ficha. Lo que si es relevante a nivel de ingenieria es el proceso de cuantizacion: la conversion a 4 bits reduce el peso en disco hasta los 17,2 GB del repositorio, lo que hace manejable el modelo en equipos con memoria unificada de 24 GB o superior, a costa de una perdida de precision que el autor no cuantifica en la model card.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes, con soporte declarado para code-completion y code-generation.
-- Razonamiento y conversacion multi-turno en modo chat (pipeline text-generation, tag conversational).
-- Tool calling y function calling, con tags explicitos `tool-use` y `function-calling`.
-- Flujos agenticos y razonamiento multi-paso (tag `agentic`).
-- Capacidades multilingues en 15 idiomas: ingles, chino, frances, espanol, portugues, aleman, italiano, ruso, japones, coreano, arabe, vietnamita, tailandes, neerlandes y polaco.
-- Ejecucion local y offline en Apple Silicon (tags `on-device`, `no-cloud`, `offline`, `private`).
-- No se documenta en la informacion disponible soporte de vision, audio ni un modo de razonamiento extendido (thinking mode) especifico.
+- Generacion de codigo en multiples lenguajes, con soporte explicito para completado de codigo y generacion a partir de instrucciones.
+- Razonamiento sobre codigo: refactorizacion, deteccion de errores y explicacion de fragmentos, segun los ejemplos de la model card (comprobacion de primos en Python, consulta SQL con joins y agregaciones, refactorizacion con identificacion de un bug).
+- Uso de herramientas y function calling, etiquetado en el repositorio como tool-use y function-calling.
+- Flujos agenticos y razonamiento multi-paso, etiquetado como agentic.
+- Capacidades conversacionales multi-turno mediante chat_template.jinja.
+- Soporte multilingue en 15 idiomas, incluido el castellano.
+- Ejecucion completamente local y offline en Apple Silicon, sin API keys ni limites de uso.
+- No se documentan capacidades de vision ni de audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores en Mac: cargar el modelo con `mlx-lm` y usarlo como completador y generador de funciones en el editor, sin enviar codigo propietario a la nube, gracias a los 17,2 GB del repo que caben en memoria unificada de 24-32 GB.
-- Automatizacion de refactorizaciones y depuracion: la model card incluye ejemplos de refactorizacion con deteccion de bugs y de generacion de tests con casos limite, tareas que el modelo aborda en modo chat multi-turno.
-- Generacion de consultas SQL y analisis de datos: el ejemplo de la model card (top 10 usuarios por valor de compra en 90 dias) muestra su uso para traducir requisitos en lenguaje natural a SQL en entornos de analitica internos.
-- Agentes de codigo con tool calling: integrar el modelo en pipelines agénticos que invocan herramientas (ejecucion de tests, linters, busqueda en repositorio) aprovechando el soporte declarado de function calling y razonamiento multi-paso.
-- Desarrollo en entornos con requisitos de privacidad: empresas que no pueden usar APIs en la nube pueden desplegar esta conversion en Macs corporativos para tareas de generacion de codigo sobre repositorios confidenciales.
-- Prototipado rapido en MacBook Air o Mac mini: al ser una conversion MLX 4-bit orientada a edge-ai, permite probar flujos de generacion de codigo en hardware de consumo sin GPU dedicada.
-- Soporte multilingue de documentacion tecnica: generar y traducir documentacion de codigo en los 15 idiomas soportados, con especial utilidad para equipos distribuidos.
+- Asistente de codigo privado en el portatil: un desarrollador puede cargar el modelo con mlx-lm o con la app Outlier y trabajar sin conexion, de modo que el codigo propietario nunca sale del equipo. Es adecuado por su licencia Apache 2.0 y por el tamano de 17,2 GB, que cabe en un MacBook Pro con memoria unificada alta.
+- Completado de codigo en el editor: el modelo puede integrarse en un flujo local tipo plugin que envie el contexto del fichero y reciba la continuacion. La naturaleza MoE con 3.000 millones de parametros activos reduce la latencia por token frente a un denso de 30B.
+- Generacion de consultas SQL y transformacion de datos: los ejemplos de la model card incluyen consultas con joins y agregaciones sobre ventanas temporales, un caso tipico de analistas que trabajan con datos sensibles y prefieren no enviarlos a una API externa.
+- Refactorizacion y revision de codigo: el modelo puede recibir un fragmento y devolver una version reescrita con un bug identificado, util en revisiones previas a un pull request o en tareas de limpieza de deuda tecnica.
+- Automatizacion agentica con herramientas: gracias al soporte de function calling, puede encadenarse en un bucle de agente que llame a funciones locales (lectura de ficheros, ejecucion de tests, consultas a una base de datos) sin salir del Mac.
+- Prototipado rapido de scripts en multiples lenguajes: con 15 idiomas de interfaz y un modelo afinado para codigo, sirve para generar utilidades de linea de comandos, scripts de automatizacion o tests unitarios en un entorno de desarrollo local.
+- Docencia y aprendizaje de programacion: al ejecutarse offline y sin coste por token, permite a estudiantes experimentar con un modelo de codigo de gran tamano en su propio equipo sin depender de creditos de API.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `outlier.host/benchmarks` para cifras de MMLU, HumanEval y tokens por segundo en Macs de la serie M, pero no incluye los numeros en el texto proporcionado; el autor indica ademas que las cifras de sus experimentos internos no son tests de release. No se inventan valores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la etiqueta humaneval y remite a outlier.host/benchmarks para cifras con procedencia completa, pero no incluye numeros concretos en el repositorio. No se inventan valores.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repo ocupa 17,2 GB en disco; en inferencia se necesita memoria unificada suficiente para pesos mas cache KV y contexto, por lo que se recomienda un minimo de 24 GB y, para contextos largos, 32 GB o mas.
-- Hardware objetivo: Apple Silicon exclusivamente (M1, M2, M3, M4), segun los tags `apple-silicon`, `mac`, `macbook-air`, `macbook-pro`, `mac-mini`, `mac-studio`.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicables a este formato MLX; el modelo no esta pensado para CUDA en esta conversion.
-- Opciones de despliegue: `mlx-lm` 0.31.x (CLI `python -m mlx_lm.generate` o API Python `mlx_lm.load`/`generate`); la app Outlier para macOS puede cargar conversiones MLX compatibles. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este repo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM o memoria unificada estimada: el repositorio ocupa 17,2 GB, por lo que se recomienda un minimo de 24 GB de memoria unificada para dejar margen al contexto y a la cache KV; 32 GB o mas es lo aconsejable para contextos largos.
+- GPU compatibles: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max y Ultra). No esta pensado para GPU NVIDIA ni AMD.
+- Equipos objetivo segun las etiquetas del repositorio: MacBook Air, MacBook Pro, Mac mini y Mac Studio con chip de la serie M.
+- Cabe en GPU de consumo: si, en el sentido de que cabe en Macs de consumo con memoria unificada suficiente; no aplica a GPU discretas de consumo.
+- Opciones de despliegue: mlx-lm 0.31.x (linea de comandos y API de Python), la aplicacion Outlier para macOS (cask disponible via Homebrew) y cualquier herramienta compatible con MLX que cargue safetensors MLX 4-bit.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card remite a outlier.host/benchmarks para medidas de tokens por segundo en Macs de la serie M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3-Coder-30B-A3B-Instruct-MLX-4bit (este) | 30.532 M totales, ~3B activos (segun nombre) | no disponible | MLX 4-bit safetensors | apache-2.0 | Conversion para Apple Silicon, 17,2 GB |
-| Qwen/Qwen3-Coder-30B-A3B-Instruct | 30.532 M totales | no disponible | safetensors originales | apache-2.0 | Modelo base sin cuantizar; requiere mas memoria |
-| Outlier-Quick-26B-MLX-4bit | no disponible | no disponible | MLX 4-bit | no disponible en la informacion | Otra conversion del mismo autor, orientada a uso general |
-| Outlier-Core-27B-MLX-4bit | no disponible | no disponible | MLX 4-bit | no disponible en la informacion | Otra conversion del mismo autor; no especializada en codigo segun los tags |
+| Modelo | Parametros | Contexto | Licencia | Formato y disponibilidad |
+|---|---|---|---|---|
+| Qwen3-Coder-30B-A3B-Instruct-MLX-4bit (esta ficha) | 30,5B totales, ~3B activos | no disponible | Apache 2.0 | MLX 4-bit safetensors, 17,2 GB, solo Apple Silicon |
+| Qwen/Qwen3-Coder-30B-A3B-Instruct (base) | 30,5B totales, ~3B activos | no disponible | Apache 2.0 | Pesos originales en safetensors, multiplataforma |
+| Outlier-Quick-26B-MLX-4bit | no disponible | no disponible | no disponible | MLX 4-bit, Apple Silicon |
+| Outlier-Core-27B-MLX-4bit | no disponible | no disponible | no disponible | MLX 4-bit, Apple Silicon |
 
-No se dispone de datos de benchmarks para establecer una comparacion cuantitativa de rendimiento entre estas opciones.
+La comparativa mas directa es con el modelo base sin cuantizar: misma arquitectura, mismos parametros y misma licencia, pero con pesos en mayor precision y mayor requisito de memoria, lo que lo hace menos practico en equipos Apple Silicon de gama media. Frente a las otras conversiones de Outlier (Quick 26B y Core 27B), esta ficha se distingue por estar especializada en codigo y uso de herramientas, mientras que las otras no declaran esa especializacion en la informacion disponible. No se dispone de datos de rendimiento comparado para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Al ser una cuantizacion a 4 bits, puede producirse una degradacion de calidad respecto a los pesos originales en tareas de codigo complejas; el autor no publica metricas de perdida por cuantizacion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en APIs, librerias o firmas de funciones poco comunes; el codigo generado debe revisarse y testearse antes de produccion.
-- Sesgos no documentados en la informacion proporcionada; el modelo base de Qwen puede reflejar sesgos de sus datos de entrenamiento.
-- La longitud de contexto no esta confirmada en la informacion disponible, lo que impide garantizar el comportamiento en repositorios o conversaciones muy largas.
-- Restriccion de plataforma: esta conversion solo funciona en Apple Silicon con MLX; no es desplegable en CUDA, ROCm ni CPU x86 sin reconversion.
-- Licencia Apache 2.0 heredada del modelo base, que permite uso comercial; conviene consultar la model card original de Qwen para condiciones adicionales.
-- La model card advierte de que las cifras de rendimiento citadas por el autor provienen de experimentos internos y no de tests de release; no deben tomarse como referencia de produccion.
-- El modelo no se distribuye dentro de la app Outlier; es una conversion publicada de forma independiente por el equipo.
+- La cuantizacion a 4 bits introduce perdida de precision respecto al modelo base; el autor no documenta la degradacion en benchmarks ni en tareas de codigo.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en APIs, librerias y funciones poco comunes; conviene validar el codigo generado con tests.
+- No se documenta la longitud de contexto soportada en esta ficha, lo que impide garantizar el comportamiento en contextos largos.
+- El modelo esta empaquetado exclusivamente para Apple Silicon con MLX; no es utilizable en GPU NVIDIA, AMD ni en servidores x86 convencionales.
+- Aunque la licencia es Apache 2.0, se recomienda consultar la model card del modelo base Qwen/Qwen3-Coder-30B-A3B-Instruct para conocer los terminos canonicos y cualquier restriccion adicional de uso.
+- El soporte de 15 idiomas no implica calidad uniforme; no hay evaluaciones publicadas por idioma en la informacion disponible.
+- La model card indica que las cifras mencionadas provienen de experimentos internos y no de las pruebas de release del equipo, por lo que deben tratarse con cautela.
+- La aplicacion Outlier se distribuye como software de macOS arm64; el modelo puede cargarse tambien con mlx-lm sin depender de la app, pero el ecosistema de herramientas es mas reducido que el de llama.cpp o vLLM.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
-- Benchmarks del autor: https://outlier.host/benchmarks
-- App Outlier para macOS: https://outlier.host/
+- Aplicacion Outlier: https://outlier.host/
+- Benchmarks de Outlier: https://outlier.host/benchmarks
 - Outlier-Nano-4B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
 - Outlier-Lite-9B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
 - Outlier-Quick-26B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit

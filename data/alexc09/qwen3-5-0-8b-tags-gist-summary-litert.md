@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT es una version cuantizada y empaquetada en formato LiteRT-LM del modelo alexc09/Qwen3.5-0.8B-Tags-Gist-Summary, un ajuste fino del modelo base Qwen3.5 0.8B orientado a una tarea muy concreta: el etiquetado (tagging) y la generacion de resumenes de transcripciones de grabaciones de voz. Lo desarrolla el usuario alexc09 y esta pensado para ejecutarse en telefonos moviles mediante el runtime LiteRT-LM de Google, con un peso de 881 MB en int8 y una ventana de contexto recortada a 4.096 tokens (frente a los 262k del modelo base). El modelo no es un asistente conversacional general: solo esta entrenado para cuatro tipos de peticion relacionados con tags, gists y resumenes.
+Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT es una adaptación cuantizada y empaquetada para ejecución en dispositivo (on-device) del modelo alexc09/Qwen3.5-0.8B-Tags-Gist-Summary, desarrollado por el usuario alexc09. Se trata de un modelo pequeño de 0,8 mil millones de parámetros derivado de la familia Qwen3.5, especializado en una tarea muy concreta: extraer etiquetas temáticas (tags), generar un resumen de una línea (gist) y producir resúmenes por puntos clave a partir de transcripciones de grabaciones de voz. El formato de distribución es LiteRT-LM, el runtime de Google para modelos en Android, con pesos cuantizados a int8.
 
-La relevancia de esta ficha radica en que ejemplifica el patron de despliegue on-device de modelos pequenos especializados: cuantizacion int8 canal a canal, ventana de contexto reducida por restricciones de memoria (2,5 GB en el telefono con 4k frente a 5 GB con 32k), y una interfaz de salida estructurada (JSON para tags, texto plano para resumenes) disenada para integrarse en una app movil. El modelo base Qwen3.5 0.8B aporta la arquitectura subyacente, que incluye capas GatedDeltaNet segun la model card.
+El modelo resuelve un problema acotado pero real: procesar transcripciones largas de audio (de 1 a 5 horas) en un teléfono móvil, troceándolas en fragmentos de unos 15 minutos para etiquetar y resumir cada parte, y luego fusionar los resultados en un conjunto único de etiquetas y un gist global. La ventana de contexto se ha recortado deliberadamente a 4096 tokens (frente a los 262k del Qwen3.5 0.8B base) para mantener el consumo de memoria y la latencia dentro de los límites de un dispositivo móvil.
 
-El modelo esta entrenado para seis idiomas (ingles, chino simplificado, espanol, frances, japones y coreano) y tambien para leer grabaciones mixtas chino-ingles. Su licencia es Apache 2.0. La model card advierte explicitamente de que no es un modelo de chat general y de que sus resumenes aun no son completamente fiables, con mezcla ocasional de hechos.
+Es relevante ahora porque ejemplifica una tendencia creciente: modelos base pequeños, afinados para tareas muy específicas y empaquetados para inferencia local en hardware de consumo, evitando la dependencia de la nube. El repositorio ocupa 3,5 GB, aunque el archivo de pesos int8 concreto pesa unos 890 MB. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas GatedDeltaNet (segun model card); modelo base Qwen3.5 0.8B |
-| Parametros totales | 0,8B (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens (recortado desde 262k del base) |
-| Tipos de cuantizacion | int8 canal a canal en capas fully-connected y embedding; capas GatedDeltaNet `in_proj_a`/`in_proj_b` en float |
-| Idiomas soportados | en, zh, es, fr, ja, ko; entrenado tambien para chino-ingles mixto |
+| Arquitectura | Transformer derivado de Qwen3.5 (incluye capas GatedDeltaNet) |
+| Parámetros totales | 0,8 mil millones (aproximado, según nombre del modelo) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (recortada desde 262k del base) |
+| Tipos de cuantización | int8 channel-wise en capas fully-connected y embedding; capas GatedDeltaNet in_proj_a/in_proj_b en float |
+| Idiomas soportados | en, zh, es, fr, ja, ko (incluye lectura de grabaciones mixtas chino-inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM), fichero int8 de 881.710.304 bytes |
-| Runtime | LiteRT-LM 0.19.1 (Android `com.google.ai.edge.litertlm:litertlm-android:0.19.1`), CPU |
-| Tamano del repo | 2,7 GB |
-| Descargas | 221 |
-| Fecha de creacion | 2026-11-26 |
-| Fecha de actualizacion | 2026-11-30 |
+| Formato de pesos | LiteRT-LM (.litertlm), archivo int8 de 890.245.584 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen3.5 0.8B, que la model card describe con capas GatedDeltaNet (las capas `in_proj_a` e `in_proj_b` se mantienen en float durante la cuantizacion). El ajuste fino se realizo sobre el dataset `alexc09/voice-recording-transcripts-tags-summaries`, con cuatro plantillas de peticion distintas que combinan un mensaje de sistema fijo y un mensaje de usuario con campos dinamicos ({tag_list}, {text}, etc.). El runtime envuelve cada peticion en la plantilla de chat de Qwen3.5 con el modo de razonamiento desactivado (bloque think vacio). Cada peticion es un chat nuevo: el modelo nunca ve peticiones anteriores.
+El modelo parte de Qwen3.5 0.8B, un transformer de la familia Qwen con capas GatedDeltaNet (un mecanismo de atención lineal híbrido). Sobre esa base, el autor realizó un ajuste fino supervisado específico para cuatro tipos de petición: etiquetado con gist por fragmento, fusión de etiquetas y gists entre fragmentos, puntos clave por fragmento y generación de resumen global con gist. El dataset de entrenamiento es alexc09/voice-recording-transcripts-tags-summaries, compuesto por transcripciones de grabaciones de voz con sus etiquetas y resúmenes asociados. No se especifica en la información disponible el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO.
 
-La conversion a LiteRT-LM se hizo con `--cache_length 4096`, lo que fija la ventana de contexto en 4k. El autor probo ventanas mayores: con 32k la latencia por peticion sube de 7 s a 19 s y la memoria de 2,5 GB a 5 GB; con 8k la velocidad es similar pero consume 0,4 GB mas sin mejorar la calidad de los tags. Por eso se quedo con 4k. El fichero incluye 11 tamanos de prefill (1024, 512, ..., 2, 1) y los tokens de parada `<|endoftext|>` (248044) y `<|im_end|>` (248046). El codigo completo del pipeline (datos, entrenamiento, conversion y evaluacion) esta en la carpeta `pipeline/` del repo del checkpoint base. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni si hubo RLHF/DPO.
+La innovación técnica principal es la conversión a LiteRT-LM con cuantización int8 selectiva y la inclusión de 11 tamaños de prefill (1024, 512, ..., 2, 1) para optimizar la latencia en Android. El modelo se entrena para emitir JSON en las respuestas de etiquetas y gist, pero texto plano en los resúmenes, decisión tomada porque el JSON se rompía aproximadamente un tercio de las veces en modelos pequeños de teléfono. Cada petición es un chat nuevo con un mensaje de sistema fijo y la plantilla de chat de Qwen3.5 con el bloque de razonamiento desactivado (etiquetas think vacías).
 
 ## Capacidades
 
-- Generacion de tags: dado un transcript (o su resumen) y una lista de tags existentes, selecciona entre 0 y 5 tags de tema y puede sugerir nuevos. Salida en JSON.
-- Generacion de gist: escribe un resumen de una sola frase de como maximo 45 caracteres (unos 22 caracteres en chino, japones o coreano).
-- Fusion de tags y gists para grabaciones largas: para grabaciones de 1 a 5 horas, etiqueta cada parte de unos 15 minutos y luego lee todas las notas parciales para producir un unico conjunto de tags y un unico gist.
-- Resumenes por partes y overview: escribe puntos clave para cada parte de la grabacion y luego un overview con su propio gist.
-- Salida estructurada: JSON para tags+gist; texto plano para resumenes (el autor comprobo que el JSON rompia en torno a 1/3 de las veces con resumenes en modelos pequenos).
-- Multilingue: entrenado para ingles, chino simplificado, coreano, japones, espanol y frances; tambien para grabaciones mixtas chino-ingles.
-- Modo "tag list only": puede restringirse a usar solo tags de la lista del usuario, exactamente como estan escritos. En las pruebas del autor en espanol, japones, coreano y frances, el 97,5% de los tags devueltos en esas peticiones estaban en la lista; 2 de 132 peticiones anadieron un tag que no estaba (la app descarta cualquier tag fuera de la lista).
-- No soporta tool calling ni function calling generico, ni agentes multi-paso, ni vision ni audio: solo las cuatro plantillas de peticion para las que fue entrenado.
+- Generación de etiquetas temáticas (0 a 5) a partir de una transcripción y una lista de etiquetas existentes, con posibilidad de sugerir etiquetas nuevas.
+- Generación de un gist: resumen de una sola frase de como máximo 45 caracteres (unas 22 en chino, japonés o coreano).
+- Fusión de etiquetas y gists de múltiples fragmentos en un resultado único para grabaciones largas (1 a 5 horas).
+- Generación de puntos clave por fragmento de unos 12 minutos.
+- Generación de un resumen global (overview) con su propio gist a partir de los puntos clave de todos los fragmentos.
+- Salida en JSON para etiquetas y gist; salida en texto plano para resúmenes.
+- Modo "tag list only" para restringir las etiquetas a la lista proporcionada por el usuario.
+- Capacidades multilingües en inglés, chino simplificado, coreano, japonés, español y francés, incluyendo transcripciones mixtas chino-inglés.
+- No es un modelo de chat general: solo está entrenado para los cuatro tipos de petición descritos.
 
 ## Casos de uso
 
-- Etiquetado automatico de grabaciones de voz en una app movil: el modelo recibe el transcript de una grabacion y una lista de tags existentes, y devuelve hasta 5 tags de tema y un gist en JSON. Es adecuado porque el fichero int8 de 881 MB y el contexto de 4k caben en la memoria de un telefono (unos 2,5 GB en pruebas del autor).
-- Resumen de reuniones largas por partes: para grabaciones de 1 a 5 horas, el modelo procesa cada bloque de unos 15 minutos (unos 3k tokens de transcript) y luego fusiona los resultados en un unico conjunto de tags y gist.
-- Generacion de puntos clave para notas de voz: con la plantilla de key points (hasta 2.400 tokens de transcript por peticion, unos 12 minutos a 150 palabras por minuto), el modelo produce los puntos clave de cada parte y un overview final.
-- Organizacion de archivos de audio personales: la app puede usar los tags devueltos para clasificar y buscar grabaciones dentro de la biblioteca del usuario, con la garantia de que el modo "tag list only" mantiene el vocabulario controlado (97,5% de acierto en las pruebas del autor).
-- Procesamiento offline en el dispositivo: al ejecutarse con LiteRT-LM en CPU de Android, permite etiquetar y resumir grabaciones sin enviar el audio ni el transcript a un servidor, lo que reduce el riesgo de privacidad.
-- Soporte multilingue en una app de notas: el modelo cubre ingles, chino simplificado, espanol, frances, japones y coreano, y lee grabaciones mixtas chino-ingles, lo que permite una unica app para usuarios de esos idiomas.
-- Generacion de gists cortos para previsualizaciones: el gist de maximo 45 caracteres sirve como titulo o subtitulo de una grabacion en la interfaz de la app, sin necesidad de un segundo modelo.
+- Etiquetado automático de grabaciones de voz en aplicaciones móviles: el modelo recibe la transcripción y una lista de etiquetas existentes, y devuelve entre 0 y 5 etiquetas más un gist, todo en JSON, lo que facilita su integración directa en la interfaz de la app.
+- Resumen de reuniones largas en el teléfono: para una grabación de una hora, la app trocea la transcripción en fragmentos de unos 15 minutos (3.000 tokens), obtiene etiquetas y gists por fragmento, y luego invoca la petición de fusión para producir un resultado único sin salir del dispositivo.
+- Generación de notas de voz con puntos clave: el modelo produce puntos clave por fragmento de unos 12 minutos (2.400 tokens de entrada, hasta 384 tokens de salida) y un overview final, útil para apps de notas o diarios personales.
+- Procesamiento de audio sin conexión ni envío a la nube: al ejecutarse con LiteRT-LM en Android (GPU o CPU), permite aplicaciones de privacidad estricta donde las transcripciones no pueden salir del teléfono.
+- Organización de archivos de audio en bibliotecas personales: las etiquetas y gists generados permiten indexar y buscar grabaciones por tema sin intervención manual.
+- Soporte multilingüe en apps de productividad: con cobertura de inglés, chino, coreano, japonés, español y francés, puede desplegarse en aplicaciones internacionales que gestionen grabaciones en varios idiomas, incluidas mezclas chino-inglés.
+- Filtrado y clasificación previa de contenido: el modo "tag list only" permite usar el modelo como clasificador restringido a un vocabulario controlado de etiquetas, descartando en la app cualquier etiqueta que no esté en la lista.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta datos de latencia y memoria medidos por el autor:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Medicion | Valor |
-|---|---|
-| Contexto 4k (configuracion final) | ~7 s por peticion corta; ~2,5 GB de memoria |
-| Contexto 8k | velocidad similar; ~0,4 GB mas de memoria; sin mejora en calidad de tags |
-| Contexto 32k | ~19 s por peticion corta; ~5 GB de memoria |
-| Precision de tags en modo "tag list only" (es, ja, ko, fr) | 97,5% de tags en lista; 2 de 132 peticiones anadieron un tag fuera de lista |
+La model card sí incluye datos de latencia y memoria medidos en CPU: con contexto de 32k, las peticiones cortas pasaron de 7 s a 19 s y la memoria de unos 2,5 GB a unos 5 GB; con contexto de 8k, la velocidad por petición fue similar, con 0,4 GB más de memoria y sin mejora en la calidad de las etiquetas. Por eso se mantuvo la ventana de 4k. En las pruebas del autor en español, japonés, coreano y francés, el 97,5 % de las etiquetas devueltas en modo "tag list only" estaban en la lista, y 2 de 132 peticiones añadieron una etiqueta que no estaba.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: unos 2,5 GB con contexto de 4k; unos 5 GB con contexto de 32k (mediciones del autor en telefono).
-- GPU recomendadas: no aplica; el runtime es LiteRT-LM 0.19.1 en CPU de Android (`com.google.ai.edge.litertlm:litertlm-android:0.19.1`).
-- Cabe en consumer GPU: no es el objetivo; esta disenado para ejecutarse en telefonos moviles en CPU.
-- Opciones de despliegue: LiteRT-LM en Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: ~7 s por peticion corta con 4k de contexto; ~19 s con 32k. No se detalla throughput agregado.
+- VRAM/memoria estimada: el archivo int8 ocupa unos 890 MB; en CPU con contexto de 4k el consumo ronda los 2,5 GB según las mediciones del autor (contexto de 32k elevaba el uso a unos 5 GB).
+- GPU recomendadas: no se especifican modelos de GPU de escritorio; el runtime objetivo es Android con LiteRT-LM 0.19.1 (paquete com.google.ai.edge.litertlm:litertlm-android:0.19.1), con ejecución en GPU o CPU del dispositivo.
+- Cabe en hardware de consumo: sí, está diseñado para teléfonos móviles; no se detallan requisitos mínimos de GPU móvil.
+- Opciones de despliegue: LiteRT-LM en Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: en CPU, peticiones cortas con contexto de 4k alrededor de 7 s; con contexto de 32k, unos 19 s. No se proporcionan cifras de throughput en GPU móvil.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT (este) | 0,8B | 4.096 | Apache 2.0 | Hugging Face, LiteRT-LM | Especializado en tags/gists/resumenes de voz; on-device |
-| Qwen3.5 0.8B (base) | 0,8B | 262k | no disponible en la informacion | Hugging Face | Modelo general; contexto mucho mayor; no especializado |
-| LFM2.5 1.2B | 1,2B | no disponible | no disponible | no disponible | Otro modelo de telefono usado por la misma app; el autor senala que su salida JSON para resumenes rompia ~1/3 de las veces |
+| Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT | 0,8B | 4096 | Etiquetado y resumen de transcripciones, on-device | Apache 2.0 | Hugging Face (LiteRT-LM) |
+| LFM2.5 1.2B | 1,2B | no disponible | Modelo de teléfono usado por la misma app para resúmenes | no disponible | no disponible |
+| Qwen3.5 0.8B (base) | 0,8B | 262k | Modelo generalista | no disponible | no disponible |
+
+La model card menciona LFM2.5 1.2B como el otro modelo de teléfono que usa la app del autor, y señala que los resúmenes en JSON de ese modelo se rompían aproximadamente un tercio de las veces, motivo por el que este modelo usa texto plano para resúmenes. No se dispone de más datos comparativos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat general: solo esta entrenado en las cuatro plantillas de peticion de la app (tags+gist, fusion de tags+gists, key points, overview+gist). Fuera de ellas no cabe esperar un comportamiento fiable.
-- Los resumenes no son completamente fiables: la model card advierte de que a veces mezclan hechos.
-- Contexto limitado a 4.096 tokens: las transcripciones deben trocearse (unos 3k tokens para tags, unos 2,4k para key points); ampliar el contexto degrada latencia y memoria sin mejorar la calidad.
-- Riesgo de anadir tags fuera de la lista en modo "tag list only": 2 de 132 peticiones en las pruebas del autor; la app debe descartar los tags no presentes en la lista.
-- El modelo nunca ve peticiones anteriores: cada peticion es un chat nuevo, sin memoria conversacional.
-- Sesgos conocidos: no se detallan en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5 0.8B, cuyo detalle de licencia no se incluye en la informacion disponible.
-- Dependencia del runtime LiteRT-LM 0.19.1 en Android; no hay soporte documentado para otros runtimes en la informacion disponible.
+- No es un modelo de chat general: solo está entrenado para los cuatro tipos de petición de la app; usarlo fuera de ese ámbito producirá resultados poco fiables.
+- Los resúmenes no son del todo fiables: según el autor, a veces mezclan hechos.
+- Ventana de contexto reducida a 4096 tokens, lo que obliga a trocear las transcripciones (unos 3.000 tokens para etiquetas, unos 2.400 para puntos clave) y a gestionar la fusión en la aplicación.
+- En modo "tag list only", aunque el 97,5 % de las etiquetas estaban en la lista, algunas peticiones añadieron etiquetas no listadas; la app del autor descarta cualquier etiqueta que no esté en la lista, por lo que se recomienda replicar ese filtrado.
+- El gist está limitado a 45 caracteres (unas 22 en chino, japonés o coreano), lo que restringe la cantidad de información que puede contener.
+- Dependencia de un runtime específico (LiteRT-LM 0.19.1 en Android), lo que limita su uso a ese ecosistema.
+- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, por lo que no es posible comparar su calidad de forma objetiva con otros modelos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5 del que deriva.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT
 - Modelo base (checkpoint): https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary
-- Carpeta del pipeline (datos, entrenamiento, conversion y evaluacion): https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary/tree/main/pipeline
+- Carpeta pipeline (datos, entrenamiento, conversión y evaluaciones): https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary/tree/main/pipeline
 - Dataset: https://huggingface.co/datasets/alexc09/voice-recording-transcripts-tags-summaries

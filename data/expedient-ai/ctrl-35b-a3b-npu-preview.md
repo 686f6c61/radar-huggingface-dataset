@@ -2,102 +2,104 @@
 
 ## Resumen
 
-CTRL-35B-A3B es un modelo de lenguaje y visión de tipo mezcla de expertos (MoE) desarrollado por expedient-ai, obtenido mediante post-entrenamiento de Qwen4-35B-A3B para responder preguntas sobre historia documentada a partir del registro fechado. Cuenta con 35B parámetros totales, 3B activos por token y una ventana de contexto de 1M tokens, lo que lo sitúa en la categoría de modelos de largo contexto con capacidad multimodal de entrada imagen-texto.
+CTRL-35B-A3B es un modelo de lenguaje y vision con arquitectura de mezcla de expertos (MoE) desarrollado por expedient-ai. Se trata de un post-entrenamiento de Qwen4-35B-A3B orientado a responder preguntas sobre historia documentada a partir de registros fechados. El modelo cuenta con 35.000 millones de parametros totales, de los cuales activa aproximadamente 3.000 millones por token, y ofrece una ventana de contexto de hasta 1 millon de tokens. La variante aqui descrita es una cuantizacion GGUF especifica para la NPU Hexagon de Qualcomm, pensada para ejecutarse en dispositivos Snapdragon X.
 
-La ficha que nos ocupa corresponde a la variante **NPU-Preview**, una cuantización GGUF empaquetada específicamente para la NPU Qualcomm Hexagon de los sistemas Snapdragon X. Se trata de un preview de época 1 (epoch 1) conservado como referencia; la versión de release se publicará bajo el identificador `expedient-ai/CTRL-35B-A3B`. El archivo principal es `CTRL-35B-A3B-Q4_0.gguf` (36,2 GB) acompañado de un proyector multimodal `mmproj-CTRL-35B-A3B-F16.gguf` para entrada de imagen.
+La ficha corresponde a la version NPU-Preview, una compilacion en formato GGUF optimizada para el backend `ggml-hexagon` de llama.cpp. Emplea un layout mixto de cuantizacion (Q4_0 para la mayor parte de los pesos y Q8_0 para tensores sensibles como atencion y expertos compartidos), ademas de una tabla de n-gramas de 20.000 millones de parametros (denominada "engram") cuantizada en IQ4_NL que se ejecuta en CPU. El archivo principal pesa 36,2 GB y requiere un sistema Snapdragon X con al menos 48 GB de memoria.
 
-Su relevancia actual radica en que demuestra la viabilidad de ejecutar un MoE de 35B parámetros con contexto largo y entrada visual sobre hardware de consumo ARM con NPU dedicada, empleando el backend `ggml-hexagon` de llama.cpp y una mezcla de cuantizaciones Q4_0/Q8_0 optimizada para los kernels HTP. La licencia es Apache-2.0, heredada del modelo base.
+Este modelo es relevante porque ejemplifica la tendencia de llevar modelos MoE de gran tamano a hardware de consumo con NPU integrada, manteniendo una fidelidad razonable respecto a los pesos BF16 originales. No obstante, se trata de una preview de la epoca 1 y, segun la propia model card, aun no se ha ejecutado en hardware Snapdragon real, por lo que las cifras de rendimiento y consumo energetico no estan disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer con capacidad vision-language; incluye tabla de n-gramas ("engram") de 20B parámetros |
-| Parametros totales | 56.376.690.560 (según safetensors); denominación comercial 35B-A3B |
-| Parametros activos | 3B por token |
-| Longitud de contexto | 1.000.000 tokens (1M); el quickstart usa 32.768 |
-| Tipos de cuantizacion | GGUF: Q4_0 (mayoría de pesos) + Q8_0 (tensores sensibles: atención, expertos compartidos); engram en IQ4_NL; proyector multimodal en F16 |
+| Arquitectura | Mezcla de expertos (MoE) transformer, vision-lenguaje, con tabla de n-gramas ("engram") |
+| Parametros totales | 56.376.690.560 (incluye la tabla engram de 20B); 35B en el modelo base |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | Q4_0 (mayoria de pesos), Q8_0 (tensores sensibles), IQ4_NL (engram), F16 (mmproj para vision) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivo principal `CTRL-35B-A3B-Q4_0.gguf`, 36,2 GB) + `mmproj-CTRL-35B-A3B-F16.gguf` |
+| Formato de pesos | GGUF (archivo principal `CTRL-35B-A3B-Q4_0.gguf` de 36,2 GB + `mmproj-CTRL-35B-A3B-F16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-CTRL-35B-A3B es un modelo de mezcla de expertos derivado de Qwen4-35B-A3B mediante post-entrenamiento. La arquitectura combina un transformer MoE con 35B parámetros totales y 3B activos por token, e incorpora una tabla de n-gramas de 20B parámetros (denominada "engram") que funciona como búsqueda de tabla, no como multiplicación de matrices, y por ello se ejecuta en CPU independientemente del backend. El modelo es multimodal de entrada imagen-texto gracias a un proyector `mmproj` separado.
+CTRL-35B-A3B parte de Qwen4-35B-A3B, un modelo MoE vision-lenguaje con 35.000 millones de parametros totales y unos 3.000 millones activos por token. Sobre esa base, expedient-ai realizo un post-entrenamiento orientado a responder preguntas sobre historia documentada a partir de registros fechados. La model card menciona el uso de datos de Arete y Propaganda_Eval de Nous Research, aunque no se detalla el volumen total de tokens de entrenamiento ni la composicion exacta del dataset. Tampoco se especifica si se emplearon tecnicas de RLHF o DPO.
 
-El post-entrenamiento se orienta a responder preguntas sobre historia documentada a partir del registro fechado. La model card cita como fuentes de datos y evaluación Arete data y Propaganda_Eval de Nous Research, aunque no se detalla el número de tokens de entrenamiento ni la composición completa del dataset. La cuantización NPU se construyó midiendo primero un archivo íntegramente Q4_0, que resultó demasiado lossy (divergencia KL de 0,40 frente a BF16 en texto mixto sobre el modelo base), por lo que se adoptó un layout mixto: Q4_0 para el grueso de los pesos y Q8_0 para todo tensor que el layout Q4_K_XL de Unsloth mantiene a 6 bits o más. La fidelidad del archivo frente a los pesos BF16 del modelo se midió con 16 secuencias de 2.048 tokens: divergencia KL de 0,095 en texto mixto y 0,013 en WikiText; el siguiente token más probable coincide con BF16 el 95,0% y el 94,9% de las veces respectivamente.
+Una innovacion destacable es la incorporacion de una "engram": una tabla de n-gramas de 20.000 millones de parametros que actua como busqueda de tabla en lugar de multiplicacion de matrices. Esta tabla se cuantiza en IQ4_NL y se ejecuta en CPU con independencia del backend, con filas de 128 valores de ancho que solo encajan en formatos de bloque de 32 valores. La cuantizacion GGUF de esta variante usa Q4_0 para la mayor parte de los pesos y Q8_0 para los tensores que Unsloth mantiene a 6 bits o mas en su layout Q4_K_XL (atencion, expertos compartidos y otros tensores sensibles). Un archivo todo-Q4_0 se descarto por perdida excesiva (divergencia KL de 0,40 frente a BF16 en texto mixto). La fidelidad de esta version mixta frente a los pesos BF16 del modelo es de divergencia KL 0,095 en texto mixto y 0,013 en WikiText, con una coincidencia del token mas probable del 95,0% y 94,9% respectivamente.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta a preguntas sobre historia documentada a partir del registro fechado.
-- Entrada multimodal imagen-texto mediante el proyector `mmproj-CTRL-35B-A3B-F16.gguf`.
-- Razonamiento de múltiples pasos y conversaciones multi-turno gracias a la ventana de contexto de hasta 1M tokens (el quickstart configura 32.768).
-- Mezcla de expertos con 3B parámetros activos por token, lo que reduce el coste computacional por token frente a un modelo denso de tamaño equivalente.
-- Ejecución sobre NPU Qualcomm Hexagon (HTP) con fallback automático a CPU para las operaciones no implementadas por el backend.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo thinking explícito, audio u otras capacidades especiales: no disponible.
+- Generacion de texto y razonamiento sobre dominios historicos documentados.
+- Procesamiento de imagenes (pipeline image-text-to-text) mediante el proyector multimodal `mmproj-CTRL-35B-A3B-F16.gguf`.
+- Comprension de contexto largo: ventana de hasta 1M tokens en el modelo base, aunque la configuracion de ejemplo limita a 32.768 tokens.
+- Conversacion multi-turno (tag `conversational`).
+- Ejecucion en NPU Hexagon de Qualcomm mediante el backend `ggml-hexagon` de llama.cpp, con fallback automatico a CPU para operaciones no implementadas.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Consulta histórica asistida: el modelo puede responder preguntas sobre hechos documentados y fechados, usando su contexto de 1M tokens para incorporar cronologías o corpus extensos como material de referencia en una sola pasada.
-- Análisis de documentos históricos con imágenes: gracias al proyector multimodal, puede procesar facsímiles, mapas o fotografías de archivo junto con texto para extraer y contrastar información.
-- Asistente conversacional de largo aliento: la ventana de 1M tokens permite mantener sesiones prolongadas con memoria de contexto amplia sin truncar el historial.
-- Procesamiento de corpus extensos en local: con 36,2 GB de pesos y ejecución en Snapdragon X con 48 GB o más de memoria, permite desplegar un MoE de 35B en un portátil ARM sin GPU dedicada.
-- Investigación sobre inferencia en NPU: sirve como banco de pruebas para el backend `ggml-hexagon` de llama.cpp y para evaluar el rendimiento de kernels HTP en modelos MoE multimodales.
-- Verificación y contraste de fuentes: su orientación a historia documentada lo hace adecuado para tareas de extracción y resumen de registros fechados, siempre con revisión humana por el riesgo de alucinación.
-- Despliegue edge con requisitos de privacidad: al ejecutarse íntegramente en un sistema Snapdragon X local, permite procesar datos sensibles sin enviarlos a la nube.
+- Consulta historica asistida en dispositivo: el modelo puede responder preguntas sobre hechos historicos documentados y fechados ejecutandose localmente en un portatil Snapdragon X, sin necesidad de conexion a la nube, gracias a su post-entrenamiento especifico y a su ventana de contexto amplia.
+- Analisis de documentos historicos con imagenes: al aceptar entrada de imagen y texto, permite procesar facsimiles, fotografias de archivo o mapas junto a preguntas textuales, usando el proyector multimodal F16.
+- Asistente de investigacion con contexto largo: con hasta 1M tokens de contexto en el modelo base, puede ingerir corpus documentales extensos (transcripciones, articulos, registros) y responder preguntas que requieran cruzar informacion de multiples fuentes.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse integramente en hardware local (Snapdragon X con 48 GB o mas), es adecuado para organizaciones que no pueden enviar datos a servicios externos.
+- Prototipado de aplicaciones de vision-lenguaje en NPU: util para desarrolladores que quieran evaluar el rendimiento del backend Hexagon de llama.cpp con un modelo MoE grande antes de comprometerse con hardware especifico.
+- Chat conversacional multi-turno en dispositivo: el tag `conversational` y los parametros de muestreo recomendados (temperatura 0,7, top-p 0,8, top-k 20, presence penalty 1,5) sugieren su uso en asistentes de conversacion locales.
+- Evaluacion de tecnicas de cuantizacion mixta: el layout Q4_0/Q8_0 con engram IQ4_NL sirve como referencia para investigadores que estudien el equilibrio entre tamano, fidelidad y compatibilidad con kernels de NPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas de fidelidad de la cuantización frente a BF16:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente proporciona metricas de fidelidad de la cuantizacion frente a BF16:
 
 | Metrica | Texto mixto | WikiText |
 |---|---|---|
 | Divergencia KL frente a BF16 | 0,095 | 0,013 |
-| Coincidencia del siguiente token con BF16 | 95,0% | 94,9% |
+| Coincidencia del token mas probable | 95,0% | 94,9% |
 
-Además, se indica que un archivo íntegramente Q4_0 presentó una divergencia KL de 0,40 frente a BF16 en texto mixto sobre el modelo base, motivo por el que se descartó. La model card señala que este build aún no se ha ejecutado sobre hardware Snapdragon, por lo que las cifras de velocidad y consumo se añadirán más adelante.
+Ademas, se indica que un archivo todo-Q4_0 presento una divergencia KL de 0,40 en texto mixto, motivo por el que se descarto. No hay datos de MMLU, HumanEval, GSM8K ni de velocidad o consumo energetico, ya que el build no se ha ejecutado aun en hardware Snapdragon.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el archivo pesa 36,2 GB, por lo que requiere un sistema Snapdragon X con 48 GB de memoria o más; 64 GB deja margen para contexto largo.
-- GPU recomendadas: no aplica de forma nativa; el destino es la NPU Qualcomm Hexagon (HTP) de Snapdragon X. No se documentan requisitos para A100, H100 o RTX 4090.
-- GPU de consumo: no se indica compatibilidad con GPU de consumo; el despliegue previsto es en NPU ARM.
-- Opciones de despliegue: llama.cpp con el backend `ggml-hexagon` (comando de ejemplo en la model card con `--device HTP0 -ngl 99 -ot per_layer_token_embd=CPU`). El engram debe mantenerse en memoria de sistema (`-ot per_layer_token_embd=CPU`) y el resto se descarga a la NPU. Las operaciones no implementadas por el backend caen automáticamente a CPU.
-- Latencia y throughput: no disponible; la model card indica que este build aún no se ha ejecutado en hardware Snapdragon y que las cifras se publicarán después.
+- VRAM/memoria estimada: el archivo principal pesa 36,2 GB; se requiere un sistema Snapdragon X con 48 GB de memoria o mas, y 64 GB para dejar espacio a contexto largo.
+- GPU/NPU recomendadas: NPU Hexagon de Qualcomm en plataformas Snapdragon X; el backend `ggml-hexagon` de llama.cpp usa el dispositivo HTP0.
+- Cabe en GPU de consumo: no aplica directamente, ya que el objetivo es NPU integrada; no se dispone de datos para GPUs convencionales.
+- Opciones de despliegue: llama.cpp con backend Hexagon (`llama-server`); el engram debe mantenerse en memoria de sistema con `-ot per_layer_token_embd=CPU` y el resto se descarga a la NPU con `-ngl 99`.
+- Latencia y throughput: no disponibles; la model card indica que las cifras de velocidad y consumo se anadiran tras ejecutarlo en hardware real.
+- Configuracion de ejemplo: `-c 32768`, `--temp 0.7 --top-p 0.8 --top-k 20 --presence-penalty 1.5`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|
-| CTRL-35B-A3B (esta ficha, NPU Q4_0) | 56,4B / 3B | 1M | Apache-2.0 | GGUF para NPU Hexagon |
-| Qwen4-35B-A3B (modelo base) | 35B / 3B (denominación) | 1M (según model card) | no disponible en esta ficha | Pesos BF16 y otros formatos |
-| CTRL-35B-A3B-Preview (BF16) | 56,4B / 3B | 1M | Apache-2.0 | Pesos BF16 completos |
-| CTRL-35B-A3B-GGUF-Preview | 56,4B / 3B | 1M | Apache-2.0 | GGUF de BF16 a 1-bit |
+| CTRL-35B-A3B-NPU-Preview | 56,4B (incl. engram 20B) / ~3B | 1M | Apache-2.0 | GGUF para NPU Hexagon |
+| Qwen4-35B-A3B (modelo base) | 35B / ~3B | 1M | Apache-2.0 | Pesos originales (BF16, etc.) |
+| CTRL-35B-A3B (version de release) | 35B / ~3B | 1M | Apache-2.0 | Multiples formatos (BF16, GGUF, MLX) |
+| CTRL-35B-A3B-GGUF-Preview | 35B / ~3B | 1M | Apache-2.0 | GGUF de BF16 a 1-bit |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) entre estas variantes en la información proporcionada.
+La comparativa se limita a variantes del mismo modelo y a su base, ya que no se dispone de datos de rendimiento que permitan contrastarlo con alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Es un preview de época 1 (epoch 1) conservado como referencia; no es la versión de release y puede presentar calidad inferior a la publicación final.
-- La model card advierte explícitamente de que este build aún no se ha ejecutado sobre hardware Snapdragon; el rendimiento y el consumo reales no están verificados.
-- Riesgo de alucinación relevante en tareas históricas: aunque el modelo se orienta a historia documentada, no se garantiza la veracidad de las respuestas y se recomienda verificación humana de las fuentes.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingüe.
-- Aunque la ventana nominal es de 1M tokens, el quickstart configura 32.768 tokens; el uso real de contextos muy largos depende de la memoria disponible (64 GB recomendados).
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B.
-- Dependencia de un backend específico (`ggml-hexagon`): las operaciones no implementadas caen a CPU, lo que puede degradar el rendimiento de forma impredecible.
-- El engram (20B parámetros en IQ4_NL) debe residir en CPU, lo que condiciona el reparto de memoria y el rendimiento global.
+- Es una preview de la epoca 1; la version de release se publica por separado como `expedient-ai/CTRL-35B-A3B`.
+- El build no se ha ejecutado aun en hardware Snapdragon real, por lo que no hay garantias de velocidad, estabilidad ni consumo energetico.
+- Las operaciones no implementadas por el backend Hexagon caen automaticamente a CPU, lo que puede degradar el rendimiento.
+- La cuantizacion introduce perdida respecto a BF16: divergencia KL de 0,095 en texto mixto y coincidencia del token mas probable del 95,0%.
+- El modelo esta especializado en historia documentada y fechada; su rendimiento en otros dominios puede ser limitado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en dominios historicos donde la precision factual es critica.
+- Idiomas soportados no disponibles; no se puede confirmar el soporte multilingue.
+- Requiere hardware especifico (Snapdragon X con 48 GB o mas), lo que restringe su despliegue.
+- Licencia Apache-2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
+- La tabla engram de 20B debe residir en memoria de sistema, lo que incrementa los requisitos de RAM total.
 
 ## Enlaces
 
-- Hugging Face (esta ficha): https://huggingface.co/expedient-ai/CTRL-35B-A3B-NPU-Preview
-- Pesos BF16 completos: https://huggingface.co/expedient-ai/CTRL-35B-A3B-Preview
-- GGUF de BF16 a 1-bit: https://huggingface.co/expedient-ai/CTRL-35B-A3B-GGUF-Preview
+- Hugging Face (esta variante): https://huggingface.co/expedient-ai/CTRL-35B-A3B-NPU-Preview
+- Modelo base (BF16): https://huggingface.co/expedient-ai/CTRL-35B-A3B-Preview
+- Version de release: https://huggingface.co/expedient-ai/CTRL-35B-A3B
+- GGUF (BF16 a 1-bit): https://huggingface.co/expedient-ai/CTRL-35B-A3B-GGUF-Preview
 - MLX 4-bit mix: https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX-Preview
 - MLX 8-bit: https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX-8bit-Preview
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Colección CTRL de expedient-ai: https://huggingface.co/expedient-ai
-- Backend `ggml-hexagon` de llama.cpp: no disponible como enlace directo en la información proporcionada
-- Paper, blog o demo adicionales: no disponible
+- Coleccion CTRL: https://huggingface.co/expedient-ai
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B

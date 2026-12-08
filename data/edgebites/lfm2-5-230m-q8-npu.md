@@ -2,106 +2,96 @@
 
 ## Resumen
 
-LFM2.5-230M-Q8-NPU es un paquete de pesos cuantizados y compilados por el usuario edgebites a partir del checkpoint oficial LiquidAI/LFM2.5-230M, un modelo de lenguaje de 230 millones de parametros con arquitectura hibrida de convoluciones cortas y atencion (short-conv + attention) disenado por LiquidAI para despliegue en el borde. La particularidad de esta publicacion no es el modelo en si, sino su empaquetado: los ficheros estan compilados especificamente para ejecutarse sobre la NPU Hexagon (HTP v73) del SoC Qualcomm Snapdragon 8 Gen 2 (SM8550), usando el runtime LiteRT-LM.
+LFM2.5-230M-Q8-NPU es un paquete de pesos optimizado para la unidad de procesamiento neuronal (NPU) del Qualcomm Snapdragon 8 Gen 2 (SM8550, HTP v73), derivado del modelo base LiquidAI/LFM2.5-230M de Liquid AI. Lo publica el usuario edgebites bajo el pipeline de exportacion litert-torch `npu_export` y se distribuye en formato LiteRT-LM (`.litertlm`), no en safetensors ni GGUF. El interes es practico: permite ejecutar un modelo de lenguaje de 230 millones de parametros directamente en la NPU de un telefono movil con latencias y tasas de decodificacion muy superiores a las de una ejecucion en CPU.
 
-El modelo resuelve el problema de ejecutar inferencia de un LLM en movil sin depender de la CPU ni de la GPU, aprovechando el acelerador neuronal del telefono. Para ello se han generado variantes con pesos int8, activaciones int16, embeddings int8 y una cabeza LM en int8 o int4, con un peso final de entre 279 y 313 MB por paquete. Se ofrecen dos fuentes: una version QAD (quantization-aware distilled, orientada a despliegue Q4_0) y la base publica sin QAT en bf16.
+El modelo hereda la arquitectura hibrida de la familia LFM2.5, que combina convoluciones cortas con atencion, y se ofrece en tres variantes de cuantizacion: cabecera LM en int4 o int8, y pesos procedentes del checkpoint QAD (quantization-aware distilled) o del checkpoint base sin QAT. Los tamanos van de 279 a 313 MB, lo que lo hace apto para despliegue en dispositivos con memoria limitada.
 
-Es relevante ahora porque demuestra la viabilidad de LLMs de 230M completamente on-device con velocidades de prefill superiores a 1100 tokens/s y decodificacion en torno a 70 tokens/s en hardware movil de 2022-2023, con un consumo de memoria pico de apenas 583-623 MB.
+Su relevancia actual reside en que demuestra que un LLM pequeno puede compilarse y ejecutarse en el acelerador NPU de un SoC comercial con un rendimiento medido (hasta 1243 tokens/s en prefill y 71 tokens/s en decodificacion) y una calidad de perplejidad razonable (PPL de 11.89 a 13.28 segun variante). Es, por tanto, una pieza util para quienes investigan inferencia en el borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con convoluciones cortas y atencion (LFM2.5, short-conv + attention) |
-| Parametros totales | 230 millones |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer hibrido con convoluciones cortas y atencion (LFM2.5) |
+| Parametros totales | 230 M (segun nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos int8, activaciones int16, embeddings int8, cabeza LM int8 o int4 |
+| Tipos de cuantizacion | int8 pesos, int16 activaciones, embedding int8, cabecera LM int8 o int4 |
 | Idiomas soportados | no disponible |
-| Licencia | other (LFM 1.0 license, LiquidAI) |
-| Formato de pesos | .litertlm (bundles de LiteRT-LM) |
+| Licencia | other (LFM 1.0 de Liquid AI) |
+| Formato de pesos | LiteRT-LM (`.litertlm`), compilado para SM8550/HTP v73 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM2.5-230M emplea una arquitectura hibrida que combina capas de convolucion corta con capas de atencion, un diseno habitual en la familia LFM2 de LiquidAI para reducir el coste de inferencia manteniendo calidad. Esta publicacion no reentrena el modelo: parte de dos checkpoints, el QAD FP32 de LiquidAI (quantization-aware distilled, pensado para despliegue en Q4_0) y el checkpoint base FP16 no-QAT, y los transforma mediante el pipeline `npu_export` de litert-torch, que encadena exportacion, calibracion, SRQ (static range quantization) y compilacion QNN.
+El modelo base LiquidAI/LFM2.5-230M emplea una arquitectura hibrida que intercala bloques de convolucion corta con bloques de atencion, un diseno habitual en la familia LFM2 de Liquid AI para reducir el coste computacional en secuencias largas manteniendo capacidad de modelado. El paquete publicado no entrena el modelo desde cero: parte de dos checkpoints de Liquid AI, el QAD en FP32 (destilado con reconocimiento de cuantizacion para despliegue Q4_0) y el base publico en FP16 sin QAT, y los somete a un pipeline de exportacion propio.
 
-No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original. La innovacion tecnica de esta ficha es el proceso de cuantizacion y compilacion para NPU: la receta, segun el autor, no exige una fuente QAT, ya que la base no-QAT sufre una degradacion similar (+4.0% de perplejidad) con mejor PPL absoluto. Se documenta un quirk de estado de convolucion en el grafo de prefill que puede provocar la emision de tokens eos en prompts muy cortos o vacios.
+Ese pipeline (`npu_export` de litert-torch) consta de cuatro etapas: exportacion, calibracion, SRQ (static range quantization) y compilacion QNN. El autor indica que uso un builder personalizado para adaptar la arquitectura hibrida conv/atencion al compilador de Qualcomm. Un dato relevante es que la receta no exige una fuente QAT: segun las mediciones del autor, el checkpoint base sufre la misma penalizacion de calidad (+4.0% de perplejidad) que el QAD, aunque con mejor perplejidad absoluta.
 
 ## Capacidades
 
-- Generacion de texto: el autor reporta baterias de pruebas limpias con prompts como "Paris" y poemas coherentes sobre lluvia.
-- Razonamiento aritmetico basico: "17+25" devuelve 42 correctamente.
-- Seguimiento de instrucciones simples: prueba de "scattering" y de listado de colores del arcoiris, incluidos Indigo y Violet.
-- Inferencia on-device en NPU: ejecucion completa sobre Hexagon HTP v73 sin CPU ni GPU.
-- Chat: soportado mediante ruta cruda (`--raw`) porque el motor de plantillas jinja del runtime rechaza la plantilla de chat de LFM2.5; el prompt debe renderizarse en el host.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible.
-- Vision o audio: no disponible (modelo de texto).
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generacion de texto autoregresiva en el dispositivo, con calidad coherente segun las pruebas del autor (respuestas correctas a "17+25" = 42, poemas coherentes sobre la lluvia, listas de colores que incluyen Indigo y Violet).
+- Razonamiento aritmetico basico y tareas de conocimiento general sencillas.
+- Ejecucion en la NPU del Snapdragon 8 Gen 2 mediante LiteRT-LM, con prefill y decodificacion acelerados por hardware.
+- Soporte de chat mediante ruta raw: el motor de plantillas jinja del runtime rechaza la plantilla de chat de LFM2.5, por lo que el prompt debe renderizarse en el host y pasarse con `--raw`.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible; el paquete es solo de texto.
 
 ## Casos de uso
 
-- Asistentes de voz o texto totalmente offline en movil: al ejecutarse sobre la NPU del Snapdragon 8 Gen 2 con un pico de memoria de ~583-623 MB, el modelo puede alimentar asistentes on-device sin enviar datos a la nube, util para privacidad y para escenarios sin conectividad.
-- Autocompletado y sugerencias de texto en teclados moviles: la decodificacion de ~70 tokens/s permite generar sugerencias en tiempo real dentro de una app de teclado sin salir del dispositivo.
-- Clasificacion y etiquetado de texto corto en el borde: tareas como categorizar notas, correos o mensajes directamente en el telefono, con coste energetico bajo al usar el acelerador neuronal.
-- Razonamiento aritmetico y respuestas factuales basicas en apps educativas: el modelo resuelve operaciones simples como "17+25" de forma fiable, adecuado para asistentes de aprendizaje sin conexion.
-- Filtrado previo y formateo de prompts en pipelines on-device: el modelo puede actuar como etapa ligera (reescritura, resumen, normalizacion) antes de enviar consultas a un modelo mayor en la nube, reduciendo el trafico.
-- Prototipado de aplicaciones edge con LiteRT-LM: desarrolladores que quieran medir latencia, throughput y consumo reales de un LLM en NPU movil pueden usar estas variantes como referencia, con comandos de benchmark reproducibles (`bench-npu`).
-- Generacion creativa local de texto corto: poemas, eslóganes o respuestas conversacionales generadas en el dispositivo, mencionadas en las pruebas del autor (poema coherente sobre lluvia).
+- Asistentes de texto embebidos en aplicaciones moviles: el modelo se ejecuta en la NPU del SM8550 con 71 tokens/s de decodificacion, suficiente para respuestas conversacionales fluidas sin salir del dispositivo y sin coste de API.
+- Autocompletado y sugerencias en teclados o editores moviles: con 279 MB de pesos y un consumo de memoria de pico de unos 583-623 MB, cabe en telefonos de gama alta sin desplazar otras aplicaciones.
+- Clasificacion y etiquetado de texto en el borde: resumen de notas, extraccion de entidades o categorizacion de mensajes sin enviar datos a la nube, lo que ayuda con requisitos de privacidad.
+- Pruebas de inferencia en NPU para investigacion: el paquete sirve como referencia reproducible (con checksums SHA-256) para medir prefill, decodificacion y consumo de memoria en HTP v73.
+- Generacion de respuestas cortas en asistentes de voz o domotica local: la latencia baja de decodificacion permite integrarlo en flujos de turno corto donde la respuesta debe llegar en menos de un segundo.
+- Prototipado de pipelines LiteRT-LM: util para validar la cadena exportacion-calibracion-SRQ-QNN antes de portar modelos mayores de la familia LFM2 a otros SoC Qualcomm.
 
 ## Benchmarks y rendimiento
 
-Resultados proporcionados por el autor en SM8550 / HTP v73 sobre NPU, con `bench-npu -p 128 -d 256 --runs 3`:
+Mediciones del autor en SM8550/HTP v73 con `bench-npu -p 128 -d 256 --runs 3`:
 
-| Paquete | Fuente | Tamano | Prefill (t/s) | Decode (t/s) | PPL host (delta vs fuente) | Drain |
+| Bundle | Fuente | Tamano | Prefill (t/s) | Decode (t/s) | PPL host (delta vs fuente) | Memoria pico |
 |---|---|---|---|---|---|---|
 | QAD_Q8_out4 | QAD fp32 | 279.5 MB | 1243.3 | 71.1 | 13.28 (+4.1%) | ~583 MB |
 | base_Q8_out4 | base bf16 | 279 MB | 1129 | 69.9 | 11.92 (+4.0%) | ~596 MB |
 | base_Q8 | base bf16 | 313 MB | 1131 | 65.4 | 11.89 (+3.7%) | ~623 MB |
 
-El sufijo `_out4` indica cabeza LM en int4; la variante sin el, cabeza en int8 (de ahi los -34 MB y +4.5 t/s de decodificacion). "Drain" es la caida pico de `MemAvailable` durante la prueba, liberada por completo al salir. La version base puntua mejor tambien en fp32 (11.46 frente a 12.76 del QAD, cuyos pesos apuntan a despliegue Q4_0 GGUF). Los grafos de la fuente base corren un ~9% mas lentos en prefill por partir de bf16.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+En FP32, el modelo base obtiene mejor perplejidad que el QAD (11.46 frente a 12.76). Los grafos derivados de la fuente base son aproximadamente un 9% mas lentos en prefill por partir de bf16. La variante con cabecera int4 ahorra 34 MB y gana 4.5 t/s de decodificacion frente a la de cabecera int8.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: exclusivamente SoC Qualcomm Snapdragon 8 Gen 2 (SM8550) con NPU Hexagon HTP v73. Los paquetes estan compilados para ese objetivo y no son portables a otros chips.
-- Memoria pico durante inferencia: entre 583 y 623 MB segun la variante (cabe holgadamente en la RAM de un telefono moderno).
-- VRAM: no aplica en el sentido de GPU de escritorio; el modelo se ejecuta sobre la NPU del SoC movil.
-- GPU recomendadas: no aplica. El modelo no esta pensado para A100, H100 ni RTX 4090; requiere el backend NPU de Qualcomm.
-- Cabe en consumer GPU: no aplica (esta orientado a NPU movil). No se proporcionan instrucciones para ejecucion en GPU.
-- Opciones de despliegue: runtime LiteRT-LM 0.19.0.dev junto con QAIRT 2.50; el backend NPU necesita las bibliotecas de dispatch y compilacion de Qualcomm. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: prefill de 1129-1243 tokens/s y decodificacion de 65.4-71.1 tokens/s medidos con `bench-npu -p 128 -d 256 --runs 3`.
+- NPU Qualcomm Snapdragon 8 Gen 2 (SM8550, HTP v73). El paquete esta compilado exclusivamente para esta plataforma.
+- Runtime LiteRT-LM 0.19.0.dev y QAIRT 2.50, con las librerias de despacho y compilacion de Qualcomm instaladas.
+- Memoria: pico de `MemAvailable` de aproximadamente 583-623 MB durante la ejecucion, liberada al salir.
+- No es ejecutable en GPU de escritorio (A100, H100, RTX 4090) ni en CPU convencional mediante llama.cpp, Ollama, vLLM o TGI: el formato `.litertlm` esta ligado al backend NPU de Qualcomm.
+- Throughput medido: hasta 1243 t/s de prefill y 71 t/s de decodificacion en la variante QAD con cabecera int4.
 
 ## Comparativa con modelos similares
 
-Comparativa entre las tres variantes empaquetadas y la fuente base, unica informacion disponible:
+| Modelo | Parametros | Contexto | Formato | Plataforma | Licencia |
+|---|---|---|---|---|---|
+| LFM2.5-230M-Q8-NPU (este) | 230 M | no disponible | LiteRT-LM | NPU SM8550 | LFM 1.0 |
+| LiquidAI/LFM2.5-230M (base) | 230 M | no disponible | safetensors (FP16/FP32) | CPU/GPU generica | LFM 1.0 |
+| Otros modelos de 200-300 M en LiteRT-LM para NPU | no disponible | no disponible | LiteRT-LM | NPU Qualcomm | no disponible |
 
-| Variante | Parametros | Tamano | Prefill (t/s) | Decode (t/s) | PPL | Fuente |
-|---|---|---|---|---|---|---|
-| QAD_Q8_out4 | 230M | 279.5 MB | 1243.3 | 71.1 | 13.28 | QAD fp32 |
-| base_Q8_out4 | 230M | 279 MB | 1129 | 69.9 | 11.92 | base bf16 |
-| base_Q8 | 230M | 313 MB | 1131 | 65.4 | 11.89 | base bf16 |
-| LFM2.5-230M original | 230M | no disponible | no disponible | no disponible | 11.46 (base fp32) | LiquidAI |
-
-No se dispone de datos de comparacion con otros modelos de la misma categoria (por ejemplo otras familias de 200-500M optimizadas para NPU) en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Portabilidad nula: el binario esta compilado exclusivamente para SM8550 / HTP v73. No funciona en otros Snapdragon ni en otras plataformas sin recompilar.
-- Dependencia de runtime: requiere LiteRT-LM 0.19.0.dev y QAIRT 2.50, ademas de las bibliotecas propietarias de dispatch y compilacion de Qualcomm.
-- Quirk de prefill: el grafo de prefill toma el estado de convolucion de las ultimas posiciones de ventana sin canal de mascara de validez, por lo que prompts cortos o vacios pueden emitir eos. Se recomienda usar prompts sembrados.
-- Chat limitado: el motor de plantillas jinja del runtime rechaza la plantilla de chat de LFM2.5, obligando a renderizar el prompt en el host y usar la ruta cruda (`--raw`).
-- Riesgo de alucinacion: con 230M de parametros y sin datos publicados de evaluacion factual, la fiabilidad en conocimiento factual es limitada; adecuado para tareas acotadas, no como fuente de verdad.
-- Sesgos: no disponible; no se han publicado analisis de sesgo para esta variante.
-- Idiomas: no disponible; no se especifican los idiomas soportados.
-- Licencia: LFM 1.0 license (LiquidAI). El uso esta sujeto a sus terminos; conviene revisar las condiciones de uso comercial antes de integrarlo en producto.
-- Contexto: la longitud de contexto no esta documentada en la informacion disponible.
-- Madurez: el repo tiene 0 descargas y 0 likes en el momento de la ficha, y usa una version de runtime en desarrollo (.dev), lo que implica menor rodaje en produccion.
+- El paquete esta compilado solo para SM8550/HTP v73; no funciona en otros SoC Qualcomm ni en hardware de escritorio.
+- El motor jinja del runtime rechaza la plantilla de chat de LFM2.5, por lo que el chat exige renderizar el prompt en el host y usar la ruta raw.
+- Existe un fallo conocido en el grafo de prefill: el estado de convolucion se toma de las ultimas posiciones de la ventana (posiciones fijas, sin canal de mascara valida), de modo que prompts de turno corto o vacio pueden emitir eos. Los prompts con semilla son mas robustos.
+- La licencia es "other" (LFM 1.0 de Liquid AI); el uso comercial esta sujeto a los terminos de dicha licencia, que no se detallan en la informacion disponible.
+- Riesgo de alucinacion y sesgos: no hay evaluaciones publicadas en la informacion proporcionada; con 230 M de parametros es esperable una fiabilidad limitada en conocimiento factual.
+- Idiomas soportados: no disponible; no se garantiza cobertura multilingue.
+- Longitud de contexto: no disponible.
+- La perplejidad aumenta entre un 3.7% y un 4.1% respecto a la fuente tras la cuantizacion.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/edgebites/LFM2.5-230M-Q8-NPU
+- Hugging Face: https://huggingface.co/edgebites/LFM2.5-230M-Q8-NPU
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-230M
-- Build source y comandos exactos: incluidos en el repo (`build/BUILD.md`)
-- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada
+- LiteRT-LM: no disponible en la informacion proporcionada
+- QAIRT 2.50: no disponible en la informacion proporcionada
+- Paper o blog de LFM2.5: no disponible en la informacion proporcionada

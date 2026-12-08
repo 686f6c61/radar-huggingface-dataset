@@ -2,110 +2,130 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ4h-hc8-mtp es una cuantización de 4 bits del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario tc3oliver mediante el cuantizador oMLX oQ. El modelo base es un transformer con arquitectura MoE (mezcla de expertos) de 35B parámetros totales y 3B activos por token, con capacidad image-text-to-text, es decir, procesa tanto texto como imágenes. Esta versión concreta está pensada para ejecutarse en Apple Silicon mediante la librería MLX.
+Qwen4-35B-A3B-oQ4h-hc8-mtp es una cuantizacion de 4 bits del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario tc3oliver para su uso con oMLX sobre Apple Silicon. El modelo base es un transformer MoE (mezcla de expertos) multimodal con capacidad image-text-to-text, disenado para generacion de texto, razonamiento, codigo, matematicas y vision. Esta version concreta aplica una rotacion de Hadamard antes de la cuantizacion para reducir la deriva respecto al modelo BF16 de referencia, e incorpora una cabeza MTP (multi-token prediction) para decodificacion especulativa.
 
-La relevancia de esta ficha radica en que se trata de una cuantización alternativa a oQ4e-mtp del mismo autor, con idéntico tamaño en disco (35,2 GB) pero con un compromiso distinto: prioriza la fidelidad al modelo BF16 sobre la velocidad de decodificación. Según las mediciones del autor, decodifica entre un 12 % y un 14 % más lento que oQ4e, pero se aproxima más al BF16 en la mayoría del corpus KL, especialmente en JSON de llamadas a herramientas. Es una opción para entornos donde la calidad de la salida estructurada importa más que el throughput.
+La relevancia de esta ficha radica en que es una de las pocas builds cuantizadas de Qwen4 disponibles para el ecosistema MLX, con mediciones publicadas de calidad (KL frente a BF16), velocidad y memoria. El autor reporta que el modelo cabe en un Mac de 48 GB (emulado) con la opcion de offload de la tabla de embeddings n-gram a SSD, con un pico de 23,1 GB en prompts de 32K tokens, y que con MTP activado alcanza 132 tok/s en codigo, un 1,3x mas rapido que sin MTP.
 
-El modelo conserva el encoder de visión, el cabezal de predicción multi-token (MTP) y el embedding n-gram, y requiere Trust Remote Code por sus ficheros de tokenización y procesamiento personalizados. La licencia es Apache-2.0, heredada del modelo base.
+El checkpoint pesa 35,2 GB en disco y declara 29.384.309.395 parametros totales en los safetensors. La licencia es Apache 2.0, heredada del modelo base, y la libreria de referencia es MLX, por lo que su despliegue esta orientado a hardware Apple y no a GPUs NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con encoder de visión y cabezal MTP; cuantización oQh con rotación de Hadamard |
-| Parametros totales | 29.384.309.395 (según safetensors); 56,823B lógicos según la tabla de formatos de almacenamiento del autor |
-| Parametros activos | 3B (A3B en el nombre del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits efectivos (4,953 bits/peso); mezcla de affine 4/6/8 bits, oQh Hadamard 4 y 5 bits, BF16 e I64 |
+| Arquitectura | Transformer MoE (qwen4_moe) con vision y cabeza MTP |
+| Parametros totales | 29.384.309.395 (segun safetensors) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se han probado prompts de 33.460 tokens) |
+| Tipos de cuantizacion | 4-bit (oQ4h, con rotacion Hadamard, grupo de 8 canales) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 35B parámetros totales con 3B activos por token, lo que reduce el coste computacional de inferencia manteniendo la capacidad del modelo completo. Incorpora un encoder de visión que habilita la pipeline image-text-to-text, un cabezal de predicción multi-token (MTP) para decodificación especulativa y un embedding n-gram que actúa como tabla de recuperación. Esta cuantización conserva todas esas componentes.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidad multimodal image-text-to-text; la model card del checkpoint cuantizado no detalla el numero de expertos, la proporcion de parametros activos ni la composicion del dataset de entrenamiento original. Si se indica que el modelo piensa por defecto (modo thinking activable y desactivable mediante `enable_thinking` en el chat template) y que incluye una cabeza MTP (multi-token prediction) que actua como mecanismo de decodificacion especulativa, con `mtp_fixed_depth: 1` como ajuste recomendado.
 
-El proceso de cuantización lo realiza el cuantizador oMLX oQ en la variante oQ4h-hc8-mtp, que aplica rotación de Hadamard a los códigos (oQh) en bloques de 256 con grupos de 128. La distribución de formatos de almacenamiento es heterogénea: el 42,99 % de los pesos lógicos usa oQh Hadamard 4 bits, el 36,04 % usa affine 4 bits del embedding n-gram, el 13,70 % oQh Hadamard 5 bits, y el resto se reparte entre affine 6 y 8 bits y BF16. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si se aplicaron RLHF o DPO.
+La innovacion tecnica de esta build es la cuantizacion oQ4h: se aplica una rotacion de Hadamard a los pesos antes del redondeo a 4 bits para reducir la varianza del error, y se compara contra la build oQ4e del mismo autor. Ademas, incorpora una tabla de embeddings n-gram que puede residir en memoria o leerse desde SSD (`qwen4_ple_ssd_offload`), lo que reduce el pico de memoria de 32,2 GB a 23,1 GB a costa de un 6-8% de velocidad de decodificacion sin MTP y un 2,5-3,4% con MTP. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: procesa entradas de imagen y texto conjuntamente (pipeline image-text-to-text).
-- Razonamiento matemático: puntuación de 0,970 en GSM8K según las evaluaciones del autor.
-- Generación de código: puntuación de 0,915 en HumanEval+ según las evaluaciones del autor.
-- Llamadas a herramientas (tool calling): puntuación de 0,950 en la evaluación de herramientas del autor, con especial buena fidelidad en JSON de llamadas.
-- Decodificación multi-token (MTP): el cabezal MTP se conserva en esta cuantización, lo que permite decodificación especulativa.
-- Embedding n-gram: tabla de recuperación n-gram incluida, con opción de offload a SSD.
-- Capacidades multilingües: no disponible.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento con modo thinking activable o desactivable.
+- Generacion de codigo: HumanEval+ de 0,915 en la version cuantizada.
+- Matematicas: GSM8K de 0,970.
+- Vision: pipeline image-text-to-text, con 44 de 60 aciertos en un test sintetico de vision.
+- Tool calling / function calling: puntuacion de 0,950 en el conjunto de evaluacion del autor.
+- Decodificacion especulativa mediante cabeza MTP integrada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la model card.
 
 ## Casos de uso
 
-- Agentes con llamadas a herramientas en producción: la baja KL en JSON de tool-call (0,0120 frente a BF16) lo hace adecuado para pipelines donde la salida estructurada debe ser válida y fiel, como orquestación de APIs o automatización de flujos.
-- Asistencia multimodal en local: al conservar el encoder de visión, puede procesar capturas de pantalla, diagramas o documentos escaneados junto con instrucciones de texto en un Mac, sin enviar datos a la nube.
-- Generación de código asistida: con 0,915 en HumanEval+, es utilizable para autocompletado y revisión de código en entornos de desarrollo sobre Apple Silicon, integrado mediante oMLX.
-- Resolución de problemas matemáticos: la puntuación de 0,970 en GSM8K permite usarlo en herramientas educativas o de verificación de cálculos paso a paso.
-- Prototipado de investigación en cuantización: al publicar métricas detalladas de KL, perplejidad y acuerdo top-1 frente a BF16, sirve como referencia para estudiar el impacto de la cuantización oQh con Hadamard en modelos MoE.
-- Despliegue en estaciones de trabajo Mac de 64 GB: con 35,2 GB de pesos residentes, cabe en un M4 Max de 64 GB y permite servir un modelo de 35B MoE con capacidades multimodales en hardware de sobremesa.
-- Evaluación comparativa de cuantizaciones: útil para equipos que necesitan decidir entre oQ4h y oQ4e según el equilibrio fidelidad/velocidad en sus cargas de trabajo.
+- Asistente de codigo en local sobre Mac: con 132 tok/s en codigo con MTP activado y HumanEval+ de 0,915, es adecuado para autocompletado y generacion de funciones en un flujo de trabajo individual sobre Apple Silicon, sin depender de la nube.
+- Razonamiento matematico asistido: el GSM8K de 0,970 permite usarlo para resolver problemas aritmeticos y algebraicos paso a paso, con el modo thinking activado para tareas que requieran cadena de razonamiento.
+- Automatizacion con tool calling: la puntuacion de 0,950 en tool calling y la API compatible con OpenAI permiten integrarlo en pipelines que invoquen funciones externas, como consultas a bases de datos o APIs REST.
+- Procesamiento de documentos con vision: al ser image-text-to-text, puede extraer informacion de capturas, diagramas o formularios, aunque el autor solo reporta un test sintetico de 60 casos, por lo que conviene validar en el dominio concreto.
+- Procesamiento de prompts largos en local: el modelo completo peticiones de 32K tokens con un pico de 23,1 GB usando offload a SSD, lo que habilita resumir o analizar documentos extensos en un Mac de 48 GB.
+- Despliegue de API compatible con OpenAI en una estacion de trabajo: mediante `omlx serve` en el puerto 8000, se puede exponer el modelo a herramientas internas que ya hablen el protocolo de OpenAI, con la ventaja de mantener los datos en local.
+- Prototipado de agentes con decodificacion rapida: la cabeza MTP reduce la latencia de generacion, lo que resulta util en bucles de agente donde se encadenan muchas llamadas cortas.
 
 ## Benchmarks y rendimiento
 
-Métricas de calidad frente a BF16 y a oQ4e-mtp, según el autor:
+Calidad frente al modelo BF16 de referencia y frente a la build oQ4e (datos del autor):
 
-| Métrica | oQ4h-hc8-mtp | oQ4e-mtp | BF16 |
+| Metrica | oQ4h-hc8-mtp (este) | oQ4e-mtp | BF16 |
 |---|---|---|---|
 | KL media vs BF16 | 0,02820 | 0,03075 | referencia |
 | KL p99 vs BF16 | 0,3693 | 0,3693 | referencia |
 | Acuerdo top-1 con BF16 | 0,8749 | 0,8785 | referencia |
 | Perplejidad | 6,927 | 6,945 | 6,923 |
-| GSM8K | 0,970 [0,936; 0,986] n=200 | 0,970 [0,936; 0,986] n=200 | no ejecutado |
-| HumanEval | 0,915 [0,862; 0,948] n=164 | 0,921 [0,869; 0,953] n=164 | no ejecutado |
-| Herramientas (tools) | 0,950 [0,910; 0,973] n=200 | 0,955 [0,917; 0,976] n=200 | no ejecutado |
+| GSM8K (n=200) | 0,970 [0,936; 0,986] | 0,970 [0,936; 0,986] | no ejecutado |
+| HumanEval+ (n=164) | 0,915 [0,862; 0,948] | 0,921 [0,869; 0,953] | no ejecutado |
+| Tool calling (n=200) | 0,950 [0,910; 0,973] | 0,955 [0,917; 0,976] | no ejecutado |
 
-Velocidad en Apple M4 Max de 64 GB, sin offload:
+KL por categoria (32.704 posiciones, referencia BF16):
 
-| Tokens de prompt | TTFT mediana (s) | TPOT mediana (ms) | Decodificación (tok/s) |
+| Categoria | Este | oQ4e |
+|---|---|---|
+| Codigo | 0,0073 | 0,0070 |
+| Prosa | 0,0207 | 0,0227 |
+| JSON de tool-call | 0,0120 | 0,0155 |
+| Wikitext | 0,0728 | 0,0778 |
+| Total | 0,0282 | 0,0308 |
+
+Velocidad y memoria en Apple M4 Max de 64 GB, una peticion a la vez, 128 tokens de salida:
+
+| Offload | Tokens de prompt | Primer token (s) | Decodificacion (tok/s) |
 |---|---|---|---|
-| 1.133 | 0,71 | 9,9 | 101,2 |
-| 8.475 | 5,00 | 10,8 | 92,9 |
-| 33.460 | 20,08 | 10,9 | 91,4 |
+| off | 1.133 | 0,72 | 100,5 |
+| off | 8.475 | 5,00 | 94,4 |
+| off | 33.460 | 20,09 | 90,0 |
+| on | 1.133 | 0,71 | 93,1 |
+| on | 8.475 | 5,02 | 86,5 |
+| on | 33.460 | 20,10 | 83,6 |
+
+Comparativa de velocidad frente a oQ4e (MTP off, tabla residente, 256 tokens de salida, mediana de tres):
+
+| Tokens de prompt | TTFT este (s) | TTFT oQ4e (s) | Decodif. este (tok/s) | Decodif. oQ4e (tok/s) |
+|---|---|---|---|---|
+| 1.133 | 0,71 | 0,70 | 101,2 | 117,7 |
+| 8.475 | 5,00 | 4,97 | 92,9 | 105,9 |
+| 33.460 | 20,08 | 20,0 | 91,0 (dato truncado en la model card) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 35,2 GB de pesos con la tabla n-gram residente; 22,4 GB con `qwen4_ple_ssd_offload` activado. El RSS medido del proceso servidor fue de 32,5 GB con offload desactivado.
-- Mac de 64 GB: cabe con la tabla residente (32,8 GiB de pesos).
-- Mac de 48 GB: requiere SSD N-gram Offload; 22,4 GB residentes quedan por debajo del 75 % de 48 GB (36 GB).
-- Mac de 32 GB: no recomendado; el autor sugiere usar oQ3.5h-hc8-mtp (19,0 GB residentes) en su lugar.
-- GPU NVIDIA: no disponible; el modelo está empaquetado para MLX y no se han publicado mediciones en CUDA.
-- Opciones de despliegue: oMLX (commit `46a31ded` o posterior) mediante `omlx serve`; requiere Trust Remote Code activado.
-- Latencia y throughput: TTFT de 0,71 s para 1.133 tokens de prompt y 20,08 s para 33.460 tokens; decodificación de 91-101 tok/s en M4 Max de 64 GB.
+- VRAM/memoria unificada estimada: 35,2 GB de pesos en disco; 32,2 GB de pico de proceso con la tabla n-gram residente y 23,1 GB con offload a SSD en prompts de 32K tokens. La memoria de contexto se suma aparte.
+- GPU recomendadas: Apple Silicon; el autor mide sobre un M4 Max de 64 GB. No se reportan pruebas en A100, H100 ni RTX 4090, y al ser un formato MLX no es compatible con CUDA.
+- Encaje en hardware de consumo: si, en Mac de 48 GB o 64 GB; el autor indica que esta build no carga bajo el limite de un Mac de 32 GB y recomienda la variante oQ3.5h-hc8-mtp para ese caso.
+- Opciones de despliegue: oMLX (`omlx serve`, API compatible con OpenAI en el puerto 8000), con commits probados 46a31ded y 020e17c5. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT de 0,71 s a 1.133 tokens de prompt y 20,08 s a 33.460 tokens; decodificacion de 101,2 tok/s (1K) a 91 tok/s (33K) sin offload. Con MTP activado en codigo: 132 tok/s frente a 101 tok/s sin MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ4h-hc8-mtp | 35B totales / 3B activos | no disponible | Apache-2.0 | MLX safetensors, 4,953 bits/peso | Mayor fidelidad, 12-14 % más lento que oQ4e |
-| Qwen4-35B-A3B-oQ4e-mtp | 35B totales / 3B activos | no disponible | Apache-2.0 | MLX safetensors, 4,958 bits/peso | Más rápido, KL media ligeramente superior |
-| Qwen4-35B-A3B-oQ3.5h-hc8-mtp | 35B totales / 3B activos | no disponible | Apache-2.0 | MLX safetensors, ~3,5 bits/peso | 19,0 GB residentes, para Mac de 32 GB |
-| Qwen4-35B-A3B-BF16 | 35B totales / 3B activos | no disponible | Apache-2.0 | safetensors BF16 | Referencia de calidad; no cabe en el equipo de prueba |
+| Qwen4-35B-A3B-oQ4h-hc8-mtp (este) | 29,38 B | no disponible | KL 0,0282; GSM8K 0,970; HumanEval+ 0,915 | Apache 2.0 | Hugging Face, MLX |
+| Qwen4-35B-A3B-oQ4e-mtp | mismo base | no disponible | KL 0,0308; GSM8K 0,970; HumanEval+ 0,921 | Apache 2.0 | Hugging Face, MLX |
+| Qwen4-35B-A3B-oQ3.5h-hc8-mtp | mismo base, 3,5 bits | no disponible | no disponible | Apache 2.0 | Hugging Face, MLX |
+| Qwen4-35B-A3B-BF16 | mismo base | no disponible | referencia | Apache 2.0 | Hugging Face |
+
+La comparativa se limita a variantes del mismo modelo base porque la model card no aporta comparaciones con modelos de otros desarrolladores. Frente a oQ4e, esta build ofrece menor deriva en prosa, JSON de tool-call y wikitext a costa de un 12-14% menos de velocidad de decodificacion y de un rendimiento ligeramente inferior en codigo.
 
 ## Limitaciones y advertencias
 
-- Requiere Trust Remote Code: la tokenización y el renderizado de chat ejecutan ficheros Python incluidos en el repositorio (`tokenization_qwen4.py`, `processing_qwen4.py`, `encoding_qwen4.py`, `qwen4_detector.py`), lo que implica revisar el código antes de cargarlo en entornos sensibles.
-- Dependencia de oMLX: los códigos oQh con rotación de Hadamard son específicos de oMLX; no es portable a llama.cpp, vLLM ni otras herramientas sin conversión.
-- Sólo medido en Apple Silicon: todas las cifras de velocidad y memoria provienen de un M4 Max de 64 GB; los niveles de 48 y 32 GB no se probaron.
-- No es más fiel en todo: el KL en código es ligeramente superior al de oQ4e (0,0073 frente a 0,0070) y el acuerdo top-1 es inferior (0,8749 frente a 0,8785).
-- Diferencias dentro del ruido: las puntuaciones de tarea (GSM8K, HumanEval, herramientas) no se distinguen estadísticamente de oQ4e con los tamaños de muestra empleados (n=164-200).
-- Idiomas soportados no documentados: no hay información sobre cobertura multilingüe en la model card.
-- Longitud de contexto no disponible: no se especifica en la información proporcionada.
-- Riesgo de alucinación: inherente al modelo base; no se han publicado evaluaciones específicas de factualidad.
-- Sesgos: no documentados en la información disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base y los ficheros de código remoto deben cumplir también sus propias condiciones.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al heredar el modelo base, arrastra los sesgos de este, que tampoco se detallan.
+- Riesgo de alucinacion: no cuantificado por el autor; como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de vision donde solo se reportan 44 aciertos de 60 en un test sintetico.
+- Limitaciones de contexto o idioma: la longitud de contexto no se declara; las pruebas llegan a 33.460 tokens de prompt. Los idiomas soportados no estan disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B y las condiciones de la build cuantizada.
+- Dependencia de hardware: formato MLX, solo para Apple Silicon; no se puede desplegar en GPUs NVIDIA sin reconvertir los pesos.
+- Requiere `trust_remote_code: true`, ya que el tokenizer y el chat template son archivos Python del modelo base incluidos en el repositorio, lo que implica ejecutar codigo del autor.
+- El modo thinking esta activado por defecto; todas las cifras de la model card se midieron con thinking desactivado, por lo que el rendimiento en produccion con thinking puede diferir.
+- El offload a SSD reduce la velocidad de decodificacion entre un 6% y un 8% sin MTP y entre un 2,5% y un 3,4% con MTP.
+- Las puntuaciones de tareas son subconjuntos muestreados con intervalos del 95%, no ejecuciones de leaderboard, por lo que la incertidumbre es apreciable (por ejemplo, HumanEval+ con n=164).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tc3oliver/Qwen4-35B-A3B-oQ4h-hc8-mtp
+- Hugging Face: https://huggingface.co/tc3oliver/Qwen4-35B-A3B-oQ4h-hc8-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante oQ4e: https://huggingface.co/tc3oliver/Qwen4-35B-A3B-oQ4e-mtp
-- Variante oQ3.5h: https://huggingface.co/tc3oliver/Qwen4-35B-A3B-oQ3.5h-hc8-mtp
-- Repositorio de evaluaciones y herramientas: no disponible como URL directa en la información proporcionada (el autor menciona `tools/quant_kl` y `evals/` en el repositorio vinculado)
+- Variante oQ3.5h-hc8-mtp: https://huggingface.co/tc3oliver/Qwen4-35B-A3B-oQ3.5h-hc8-mtp
+- Variante oQ4e-mtp: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+- Repositorio oMLX: https://github.com/jundot/omlx

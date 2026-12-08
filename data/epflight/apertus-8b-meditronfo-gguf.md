@@ -2,100 +2,111 @@
 
 ## Resumen
 
-Apertus-8B-MeditronFO-GGUF es la version cuantizada a 4 bits del modelo medico Apertus-8B-MeditronFO, desarrollado por el laboratorio LiGHT de la EPFL dentro del proyecto MeditronFO. Se trata de un modelo de lenguaje especializado en dominio clinico y sanitario, construido sobre una base Apertus de 8.053.338.176 parametros y distribuido en formato GGUF para su ejecucion en llama.cpp sobre portatiles, CPUs y GPUs de gama baja. La relevancia actual del proyecto radica en su caracter "fully open": pesos, datos de entrenamiento y pipeline de construccion se publican de forma auditable, algo poco comun en el ambito de los LLM medicos.
+Apertus-8B-MeditronFO-GGUF es la version cuantizada a 4 bits del modelo medico Apertus-8B-MeditronFO, desarrollado por el laboratorio LiGHT de la EPFL dentro del proyecto MeditronFO. Se trata de un modelo de lenguaje especializado en medicina y salud, construido sobre la arquitectura Apertus de 8.000 millones de parametros y afinado sobre el corpus Fully Open Meditron, un conjunto de datos clinicos auditables y de acceso abierto.
 
-El modelo base se entrena sobre el corpus fully-open-meditron, que combina QA curada, QA sintetica y viñetas clinicas sinteticas. Esta version GGUF aplica cuantizacion Q4_K_M guiada por una importance matrix calculada sobre 300 conversaciones (408k tokens) del propio corpus, con el objetivo de preservar la fidelidad respecto al modelo en bf16 en el dominio medico.
+El modelo resuelve el problema de desplegar un LLM medico de calidad en hardware modesto: la cuantizacion Q4_K_M con importance matrix reduce el peso a 5,1 GB, lo que permite ejecutarlo en portatiles, CPUs y GPUs de consumo mediante llama.cpp. Segun la model card, el rendimiento en benchmarks medicos de opcion multiple practicamente iguala al modelo bf16 original, con una caida de unos 2 puntos en HealthBench.
 
-La ficha tecnica se centra en la version cuantizada de 5,1 GB, pensada para despliegues locales con recursos limitados. La licencia Apache 2.0 permite uso comercial, si bien el autor advierte explicitamente que el modelo debe emplearse como herramienta de asistencia y no como fuente definitiva de informacion clinica.
+Su relevancia actual reside en la combinacion de licencia Apache 2.0, apertura total del pipeline de datos y entrenamiento, y un formato GGUF listo para produccion con llama-server. Esto lo convierte en una alternativa auditable y desplegable localmente frente a modelos medicos propietarios o de mayor tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Apertus-8B); no se detalla la variante exacta en la informacion disponible |
+| Arquitectura | Transformer (base Apertus-8B), no disponible el detalle exacto de capas y atencion |
 | Parametros totales | 8.053.338.176 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M con importance matrix; se incluye imatrix.gguf para generar otras cuantizaciones |
+| Tipos de cuantizacion | Q4_K_M con importance matrix (unico archivo publicado); se incluye imatrix.gguf para generar otras cuantizaciones |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (archivo Q4_K_M de 5,1 GB e imatrix.gguf de 11 MB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que el modelo deriva de Apertus-8B, un transformer de 8.053 millones de parametros, y que ha sido especializado en medicina mediante el pipeline MeditronFO descrito en el preprint "MeditronFO: An Auditable Pipeline for Clinical LLMs" (arXiv:2605.16215). El corpus de entrenamiento, fully-open-meditron, incluye QA curada, QA sintetica curada y viñetas clinicas sinteticas. No se detallan en la informacion proporcionada el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base es Apertus-8B-MeditronFO, un transformer de 8.000 millones de parametros afinado por LiGHT (EPFL) sobre el corpus Fully Open Meditron. La model card no detalla el numero exacto de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion se remite al modelo de precision completa y al preprint asociado.
 
-La version GGUF se genero con llama.cpp (commit 08dc1ce) mediante `convert_hf_to_gguf.py`, `llama-imatrix` y `llama-quantize`. La importance matrix se calculo sobre 300 conversaciones (408k tokens) renderizadas con la plantilla de chat, lo que orienta la cuantizacion hacia el dominio clinico conversacional. La plantilla de chat utilizada es la de Apertus de llama.cpp (`models/templates/Apertus-8B-Instruct.jinja`), que reproduce el formato original y es compatible con `llama-server`, que no acepta la plantilla original del modelo.
+La innovacion principal de esta publicacion es el proceso de cuantizacion: la importance matrix se calculo sobre 300 conversaciones (408.000 tokens) del corpus MeditronFO (Curated QA, Synthetic Curated QA y viñetas sinteticas), renderizadas con la plantilla de chat. La conversion y cuantizacion se realizaron con `convert_hf_to_gguf.py`, `llama-imatrix` y `llama-quantize` de llama.cpp (commit 08dc1ce). La plantilla de chat utilizada es la de Apertus en llama.cpp, que renderiza las conversaciones igual que la plantilla original del modelo, ya que llama-server no acepta esta ultima directamente.
 
 ## Capacidades
 
-- Generacion de texto en dominio medico y clinico: respuestas a preguntas, explicaciones y viñetas clinicas.
-- Razonamiento sobre casos clinicos sinteticos y QA curada del corpus MeditronFO.
-- Conversacion multi-turno mediante plantilla de chat compatible con llama.cpp (`--jinja`).
-- Inferencia local en CPU y GPUs pequenas gracias a la cuantizacion Q4_K_M.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto especializada en dominios medico y clinico.
+- Respuesta a preguntas de opcion multiple sobre conocimiento medico (MedQA, MedMCQA, PubMedQA, MedXpertQA).
+- Razonamiento clinico y respuesta a preguntas de salud abiertas (evaluado con HealthBench).
+- Seguimiento de instrucciones en formato estricto (evaluado con IFEval).
+- Conversacion multi-turno mediante plantilla de chat compatible con llama.cpp.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia a la formacion medica: el modelo puede generar explicaciones y responder preguntas de QA clinica del corpus, sirviendo como herramienta de estudio en entornos con recursos limitados gracias a su tamano de 5,1 GB.
-- Triaje conversacional de bajo riesgo: integrado en un chatbot local con llama-server, puede mantener conversaciones multi-turno para recoger sintomas y orientar, siempre con supervision humana y verificacion posterior.
-- Prototipado de aplicaciones sanitarias en portatiles: al ejecutarse en CPU con llama.cpp, permite a desarrolladores probar flujos clinicos sin infraestructura GPU dedicada.
-- Generacion de viñetas clinicas sinteticas: util para aumentar datasets de entrenamiento o pruebas en pipelines de investigacion, dado que el modelo fue entrenado con viñetas sinteticas del mismo corpus.
-- Evaluacion de modelos medicos: el proyecto se presenta como pipeline auditable, por lo que el modelo sirve como referencia reproducible en experimentos de evaluacion clinica.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente, los datos de pacientes no salen del dispositivo, lo que facilita cumplimiento en escenarios sensibles.
-- Educacion y divulgacion sanitaria: generacion de material explicativo en ingles para pacientes o estudiantes, con revision profesional obligatoria.
+- Asistencia clinica local en entornos con recursos limitados: el archivo Q4_K_M de 5,1 GB se ejecuta en portatiles y CPUs mediante llama.cpp, lo que permite desplegar un asistente medico sin conexion ni GPU dedicada.
+- Triaje y respuesta a preguntas medicas de opcion multiple: el modelo mantiene precision cercana al bf16 en MedQA (60,3 frente a 60,7) y MedMCQA (51,5 frente a 52,0), adecuado para sistemas de formacion y evaluacion medica.
+- Investigacion sobre LLMs medicos auditables: al estar entrenado sobre un corpus abierto y documentado, sirve para reproducir experimentos y estudiar sesgos en pipelines clinicos.
+- Generacion de resumenes y respuestas sobre literatura biomedica: su rendimiento en PubMedQA (73,3 en Q4_K_M, superior al bf16 en esta metrica) lo hace util para tareas de preguntas sobre articulos cientificos.
+- Prototipado rapido de aplicaciones de salud: con `llama-server -hf EPFLiGHT/Apertus-8B-MeditronFO-GGUF:Q4_K_M --jinja` se levanta un endpoint compatible con la API de chat en minutos.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye la importance matrix y datos de divergencia KL, util para equipos que quieran generar sus propias cuantizaciones y medir la perdida de calidad.
+- Educacion medica y simulacion de casos: las viñetas sinteticas del corpus de entrenamiento y la plantilla de chat permiten construir escenarios conversacionales de practica clinica.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de la cuantizacion frente al modelo en bf16, no benchmarks de tareas clinicas. Se reproducen a continuacion:
+Resultados de precision (%) del modelo bf16 (vLLM) y del Q4_K_M (llama-server) en el mismo harness (lm-eval, plantilla de chat, hasta 4.096 tokens nuevos):
 
-| Metrica (Q4_K_M vs bf16) | Valor |
+| Benchmark | bf16 greedy | Q4_K_M greedy | bf16 mean@4 | Q4_K_M mean@4 |
+|---|---:|---:|---:|---:|
+| MedQA | 60,7 | 60,3 | 57,8 ± 1,5 | 57,9 ± 1,1 |
+| MedMCQA | 52,0 | 51,5 | 50,3 ± 0,2 | 49,8 ± 0,7 |
+| PubMedQA | 71,4 | 73,3 | 68,9 ± 0,6 | 69,3 ± 1,5 |
+| MedXpertQA | 15,1 | 14,2 | 13,6 ± 0,5 | 13,5 ± 0,7 |
+| MMLU-Pro health | 48,3 | 45,5 | 44,8 ± 2,1 | 44,6 ± 2,4 |
+| IFEval (prompt, strict) | 38,6 | 42,5 | 39,2 ± 1,9 | 41,9 ± 1,3 |
+| HealthBench (grader Gemma-4-31B) | no disponible | no disponible | 42,6 ± 0,3 | 40,8 ± 0,3 |
+
+Metricas de calidad de la cuantizacion frente al bf16 sobre 100 conversaciones retenidas (116.000 tokens), con `llama-perplexity --kl-divergence`:
+
+| Metrica | Q4_K_M vs bf16 |
 |---|---:|
 | Divergencia KL media | 0,051 |
-| Mismo token top-1 | 91,1% |
+| Mismo token top-1 | 91,1 % |
 | Ratio de perplejidad | 1,055 |
-
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible para esta version GGUF; el autor remite al modelo base y al preprint para la evaluacion completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,1 GB para el archivo Q4_K_M, mas overhead de contexto; con ventanas de contexto amplias puede requerir 6-8 GB.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090); tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM; en CPUs modernas funciona con llama.cpp.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), con soporte de Apertus requerido; Ollama y otros runners basados en llama.cpp son compatibles si incorporan dicha version.
+- VRAM estimada: aproximadamente 5,5-6 GB para el archivo Q4_K_M de 5,1 GB, incluyendo overhead de contexto y cache KV.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090); tambien funciona en A100 y H100 aunque el modelo es pequeno para ellas.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas; tambien en CPU pura y en portatiles, segun la model card.
+- Opciones de despliegue: llama.cpp mediante `llama-server` o `llama-cli` con `--jinja`; requiere una build de llama.cpp con soporte Apertus.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Apertus-8B-MeditronFO-GGUF (este) | 8,05B | no disponible | Apache 2.0 | GGUF Q4_K_M | Medico, fully open, cuantizado |
-| Apertus-8B-MeditronFO (base) | 8,05B | no disponible | Apache 2.0 | safetensors | Version completa en bf16 |
-| Otros LLM medicos de ~8B | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la informacion proporcionada |
+| Apertus-8B-MeditronFO-GGUF (este) | 8,05 B | no disponible | Apache 2.0 | GGUF Q4_K_M | Version 4-bit del modelo medico abierto de EPFL |
+| Apertus-8B-MeditronFO | 8,05 B | no disponible | Apache 2.0 | safetensors (bf16) | Modelo de referencia; mejor HealthBench, mas pesado |
+| Apertus-8B-MeditronFO-FP8 | 8,05 B | no disponible | Apache 2.0 | no disponible | Cuantizacion FP8; perdida en HealthBench similar al Q4_K_M |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de otros modelos medicos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El contenido generado puede no ser factualmente exacto, logicamente consistente o estar libre de sesgos presentes en los datos de entrenamiento.
-- El modelo esta especializado en medicina y debe usarse como herramienta de asistencia, no como fuente definitiva; toda informacion importante debe verificarse.
-- Solo soporta ingles; no se garantiza calidad en castellano ni en otros idiomas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias clinicas y desaconseja el uso como sustituto de juicio medico.
-- La cuantizacion Q4_K_M introduce una divergencia media de KL de 0,051 y un 8,9% de discrepancias en el token top-1 respecto a bf16, lo que puede afectar a tareas sensibles.
-- Requiere una build de llama.cpp con soporte de Apertus; versiones antiguas no cargaran el modelo.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su disponibilidad en produccion.
+- Puede generar contenido no verificado factualmente, logicamente inconsistente o con sesgos presentes en los datos de entrenamiento.
+- Esta especializado en medicina y pensado para evaluacion de tareas medicas; debe usarse como herramienta de asistencia, nunca como fuente definitiva de informacion.
+- Solo declara soporte de ingles; el rendimiento en castellano no esta documentado.
+- La cuantizacion Q4_K_M pierde aproximadamente 1,9 puntos en HealthBench respecto al bf16, aunque las diferencias en benchmarks de opcion multiple estan dentro de la variabilidad entre ejecuciones.
+- Requiere una build de llama.cpp con soporte Apertus y la plantilla de chat especifica; llama-server no acepta la plantilla original del modelo.
+- Licencia Apache 2.0 permite uso comercial, pero el uso clinico real exige validacion, supervision humana y cumplimiento normativo adicional.
+- Riesgo de alucinacion relevante en un dominio de alto impacto como la salud.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EPFLiGHT/Apertus-8B-MeditronFO-GGUF
 - Modelo base: https://huggingface.co/EPFLiGHT/Apertus-8B-MeditronFO
+- Version FP8: https://huggingface.co/EPFLiGHT/Apertus-8B-MeditronFO-FP8
 - Coleccion MeditronFO: https://huggingface.co/collections/EPFLiGHT/meditronfo
-- Dataset: https://huggingface.co/datasets/EPFLiGHT/fully-open-meditron
-- Preprint: https://arxiv.org/abs/2605.16215
-- GitHub: https://github.com/EPFLiGHT/FullyOpenMeditron
+- Dataset Fully Open Meditron: https://huggingface.co/datasets/EPFLiGHT/fully-open-meditron
+- Preprint (arXiv): https://arxiv.org/abs/2605.16215
+- Repositorio GitHub: https://github.com/EPFLiGHT/FullyOpenMeditron
 - Web del proyecto: https://meditron.light-laboratory.org/
-- Laboratorio LiGHT: https://www.light-laboratory.org/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0.txt

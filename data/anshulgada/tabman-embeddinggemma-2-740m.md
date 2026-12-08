@@ -2,105 +2,113 @@
 
 ## Resumen
 
-Tabman EmbeddingGemma 2 (740M) es un modelo de embeddings de frases y documentos ajustado (fine-tuned) por el desarrollador Anshulgada a partir de google/embeddinggemma-2, un modelo de Google de aproximadamente 740 millones de parámetros. Está especializado en organización de pestañas del navegador, búsqueda semántica, agrupamiento jerárquico de URLs y descubrimiento en el historial web, y constituye el motor de embeddings de Tabman, un gestor de pestañas para el navegador Brave.
+Tabman EmbeddingGemma 2 (740M) es un modelo de embeddings de frases y documentos derivado de `google/embeddinggemma-2`, afinado por Anshulgada para la organizacion semantica de pestanas de navegador, busqueda semantica e historial web dentro de la extension Tabman (Brave Tab Manager). Resuelve un problema muy concreto: agrupar y recuperar pestanas abiertas por significado en lugar de por coincidencia literal de titulo o URL, con un coste de memoria lo bastante bajo como para ejecutarse dentro del propio navegador.
 
-El problema que resuelve es la clasificación semántica de pestañas en tiempo real dentro del navegador: dado un título de pestaña, URL o fragmento de contenido, el modelo genera embeddings que permiten agrupar pestañas por temática (documentación de APIs, streaming, e-commerce, etc.) sin depender de servicios remotos. Su ajuste se realizó con 18.000 triplets contrastivos estratificados en 18 verticales web, empleando Matryoshka Representation Learning (MRL) con penalizaciones de pérdida simultáneas a 768, 512, 256 y 128 dimensiones.
+El modelo mantiene la arquitectura transformer del checkpoint base (~744 millones de parametros, 768 dimensiones nativas, ventana de 8.192 tokens) y anade un entrenamiento contrastivo con Matryoshka Representation Learning (MRL), de modo que las representaciones pueden truncarse a 512, 256 o 128 dimensiones conservando practicamente la misma geometria semantica. El autor reporta que el truncado a 128 dimensiones no degrada la precision en su suite de evaluacion y reduce el almacenamiento y el coste de calculo de distancias en un 83,3%.
 
-Su relevancia actual radica en la combinación de tres factores: un tamaño contenido (~740M de parámetros) que permite ejecución local, soporte de ONNX con WebGPU mediante Transformers.js para inferencia directamente en el navegador (8-15 ms por pestaña), y embeddings truncables a 128 dimensiones sin pérdida de precisión medida (98,67 %), lo que reduce la memoria de índice un 83,3 % respecto al vector nativo de 768d.
+Es relevante ahora por dos motivos: la posibilidad de ejecutar inferencia en el navegador mediante ONNX INT8 y WebGPU con Transformers.js, y la existencia de una version cuantizada del modelo base. La licencia Apache 2.0 facilita su integracion en productos comerciales, aunque el alcance real del afinado es estrecho (dominio de gestion de pestanas y verticales web) y el modelo solo declara soporte de ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + visión + audio) derivado de google/embeddinggemma-2, usado como codificador de texto |
-| Parametros totales | 744.371.512 (~740M) |
-| Parametros activos | no disponible (no se indica si es MoE; todo apunta a modelo denso) |
-| Longitud de contexto | 8.192 tokens (probado con 512 tokens para títulos de pestañas y URLs) |
-| Tipos de cuantizacion | bfloat16 (entrenamiento), INT8 ONNX (inferencia en navegador y CPU) |
-| Idiomas soportados | Inglés (según model card; el modelo base EmbeddingGemma soporta más idiomas, pero no se documenta para este ajuste) |
+| Arquitectura | Transformer encoder (derivado de google/embeddinggemma-2), con Matryoshka Representation Learning |
+| Parametros totales | 744.371.512 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (el autor indica 512 tokens probados para titulos y URLs) |
+| Tipos de cuantizacion | INT8 ONNX (WebGPU y CPU); pesos PyTorch en bfloat16 para servidor |
+| Idiomas soportados | Ingles (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX (tamaño del repositorio: 2,1 GB) |
+| Formato de pesos | safetensors, ONNX |
+
+Dimensiones de salida: 768 nativas, con truncado MRL a 512, 256 y 128 (recomendada en tiempo de ejecucion). Funcion de perdida: `MultipleNegativesRankingLoss` envuelta en `MatryoshkaLoss`. Tamano del repositorio: 2,4 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/embeddinggemma-2, un backbone transformer multimodal de unos 740M de parámetros con ventana de contexto nativa de 8.192 tokens. Para este ajuste se empleó como modelo intermedio el checkpoint Anshulgada/embeddinggemma-2-740m y se realizó un fine-tuning orientado a similitud de frases con la librería sentence-transformers, con precisión pura bfloat16 sobre una NVIDIA RTX A6000 de 48 GB de VRAM.
+El modelo parte del checkpoint `google/embeddinggemma-2` y conserva su backbone transformer de ~740M parametros con salida de 768 dimensiones. Sobre esa base se aplico un afinado contrastivo con 18.000 tripletas estratificadas en 18 verticales web distintas, usando `MultipleNegativesRankingLoss` combinada con `MatryoshkaLoss` para calcular penalizaciones de forma simultanea en 768, 512, 256 y 128 dimensiones. El entrenamiento se realizo en precision bfloat16 sobre una NVIDIA RTX A6000 de 48 GB de VRAM.
 
-El entrenamiento utilizó 18.000 triplets contrastivos estratificados en 18 verticales web (documentación de APIs, cloud y DevOps, frontend, backend y bases de datos, ML e IA, productividad, localhost, foros, empleo, diseño, finanzas, streaming de vídeo, audio y podcasts, e-commerce, noticias, viajes y gaming). La función de pérdida fue MultipleNegativesRankingLoss envuelta en MatryoshkaLoss, calculando penalizaciones simultáneamente a 768d, 512d, 256d y 128d. Esta técnica de Matryoshka Representation Learning (arXiv:2205.13147) permite truncar el embedding por la izquierda conservando la geometría semántica del clustering, lo que habilita vectores de 128d (6 veces más pequeños) con precisión igual o superior a la nativa en el conjunto de prueba.
+La innovacion tecnica principal es la combinacion de MRL con un dominio de entrenamiento muy segmentado por tipo de sitio (documentacion de API, DevOps, frontend, bases de datos, productividad, foros, finanzas, streaming, comercio electronico, investigacion academica, etc.). Esto produce un espacio de embeddings en el que las representaciones truncadas mantienen la geometria de agrupacion, lo que permite almacenar vectores de 128 dimensiones en el navegador sin reentrenar ni recalcular indices. La model card menciona un backbone multimodal (texto, vision y audio) heredado del modelo base, pero no se documenta ningun uso efectivo de vision o audio en este afinado.
 
 ## Capacidades
 
-- Extracción de embeddings de texto (feature extraction) para frases, títulos de pestañas, URLs y documentos.
-- Similitud semántica entre frases y documentos (pipeline sentence-similarity).
-- Agrupamiento semántico (clustering) de pestañas y URLs de forma jerárquica.
-- Búsqueda semántica sobre historial web e índices de pestañas.
-- Clasificación zero-shot aprovechando la similitud de embeddings.
-- Embeddings Matryoshka truncables a 768, 512, 256 y 128 dimensiones sin re-entrenamiento.
-- Inferencia en navegador vía Transformers.js con backend WebGPU (ONNX INT8).
-- Fallback a CPU con onnxruntime y despliegue remoto con PyTorch CUDA en bfloat16.
-- Idioma principal: inglés (según la model card).
+- Generacion de embeddings de frases y documentos para similitud semantica y recuperacion (pipeline `sentence-similarity`, tarea `feature-extraction`).
+- Truncado Matryoshka a 768, 512, 256 y 128 dimensiones sin reentrenamiento.
+- Agrupacion semantica de pestanas de navegador y URLs por vertical y por tema.
+- Busqueda semantica sobre historial web y marcadores.
+- Clasificacion zero-shot (etiqueta declarada en el repositorio).
+- Ejecucion en navegador mediante Transformers.js con WebGPU y fallback a CPU con ONNX Runtime.
+- Inferencia en servidor con PyTorch CUDA en bfloat16 para indexacion centralizada.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de embeddings, no generativo.
+- Capacidad multilingue: no disponible; solo se declara ingles.
 
 ## Casos de uso
 
-- Agrupación automática de pestañas en el navegador: el modelo genera embeddings de títulos y URLs en tiempo real (8-15 ms por pestaña con WebGPU) y agrupa pestañas por temática sin enviar datos a servidores externos, preservando la privacidad.
-- Gestor de pestañas para Brave (Tabman): es el motor de embeddings del proyecto brave-tab-manager, clasificando pestañas en 18 verticales web con una precisión medida del 98,5-98,67 %.
-- Búsqueda semántica en el historial del navegador: permite recuperar pestañas visitadas por significado ("aquella documentación de React sobre memory leaks") en lugar de por coincidencia literal de texto.
-- Indexación centralizada multi-navegador: desplegado en un servidor local con PyTorch CUDA (bf16), indexa más de 1.500 pestañas por segundo con latencia inferior a 2 ms, adecuado para instalar en LAN.
-- Sistemas de deduplicación y limpieza de sesiones: los embeddings a 128d (~5,1 MB de RAM por 10.000 pestañas) permiten detectar pestañas duplicadas o redundantes con un coste de memoria mínimo.
-- Clasificación zero-shot de contenido web: dado un conjunto de etiquetas descriptivas, el modelo puede asignar categorías a URLs o fragmentos de texto sin entrenamiento adicional.
-- Búsqueda semántica en aplicaciones RAG ligeras: al ser un modelo de embeddings estándar compatible con sentence-transformers, puede integrarse en pipelines de recuperación de documentos en inglés.
+- Agrupacion automatica de pestanas en el navegador: la extension calcula el embedding de titulo y URL de cada pestana, lo trunca a 128 dimensiones y agrupa por similitud coseno. Con 8-15 ms por pestana en WebGPU INT8, el agrupado se percibe como instantaneo al abrir o cerrar pestanas.
+- Busqueda semantica en el historial: el usuario escribe una consulta en lenguaje natural y el modelo recupera paginas visitadas por significado, no por coincidencia de palabras clave, gracias a la ventana de 8.192 tokens y al indice de vectores de 128 dimensiones.
+- Deduplicacion de pestanas: detecta pestanas que apuntan al mismo contenido (por ejemplo, distintas URLs de un mismo issue de GitHub o de una misma pregunta de StackOverflow) comparando distancias coseno sobre los embeddings truncados.
+- Clasificacion zero-shot de URLs por categoria: asigna cada pestana a un vertical (finanzas, DevOps, investigacion, comercio electronico) comparando su embedding con el de descripciones de categoria, util para reglas de agrupado o para etiquetado automatico.
+- Indexacion centralizada multi-navegador: desplegando la version PyTorch CUDA bfloat16 en un servidor local (mas de 1.500 pestanas por segundo, menos de 2 ms por pestana) se puede mantener un indice unico para varios navegadores o perfiles.
+- Sistemas sin GPU: el fallback INT8 en CPU con onnxruntime (30-45 ms por pestana, unas 25 pestanas por segundo) permite ofrecer la funcionalidad en equipos sin WebGPU ni GPU dedicada.
+- Filtrado y recomendacion de contenido dentro de una extension: ordenar enlaces sugeridos o resultados de un panel lateral por similitud semantica con la pestana activa.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados propios sobre 1.800 triplets de prueba estratificados en 18 dominios web:
+El autor publica resultados sobre 1.800 tripletas de test estratificadas en 18 dominios web. No se comparan con otros modelos en la informacion disponible.
 
-| Dimension de salida | Precision (%) | Margen coseno medio | Tamano relativo del vector | RAM por 10.000 pestañas |
+| Dimension de salida | Precision (%) | Margen coseno medio | Ratio de tamano | RAM de vectores / 10.000 pestanas |
 |---|---|---|---|---|
-| 768d (nativo) | 98,50 | +0,6074 | 1,00x | ~30,7 MB |
-| 512d | 98,50 | +0,6077 | 0,67x | ~20,5 MB |
-| 256d | 98,44 | +0,6051 | 0,33x | ~10,2 MB |
-| 128d (recomendado) | 98,67 | +0,6427 | 0,17x | ~5,1 MB |
+| 768 (nativa) | 98,50 | +0,6074 | 1,00x | ~30,7 MB |
+| 512 | 98,50 | +0,6077 | 0,67x | ~20,5 MB |
+| 256 | 98,44 | +0,6051 | 0,33x | ~10,2 MB |
+| 128 (recomendada) | 98,67 | +0,6427 | 0,17x | ~5,1 MB |
 
-Resultados por dominio: 100,0 % de precisión en 17 de los 18 dominios (APIs, cloud/DevOps, frontend, backend/bases de datos, ML/IA, productividad, localhost, foros, empleo, diseño, finanzas, vídeo, audio, e-commerce, noticias, viajes y gaming). En investigación académica densa (papers de ArXiv de CS/Matemáticas con terminología solapada) la precisión baja al 72,7-75,8 %.
+Rendimiento por dominio: 100,0 % de precision en 17 de los 18 dominios evaluados (documentacion de API, cloud y DevOps, frontend, backend y bases de datos, machine learning, productividad, localhost y desarrollo interno, foros, empleo, diseno, finanzas, streaming de video, audio y podcasts, comercio electronico, noticias, viajes y gaming). En investigacion academica densa (ArXiv de informatica y matematicas con terminologia solapada) la precision cae al 72,7-75,8 %.
 
-No se han publicado resultados de benchmarks estandarizados (MTEB, MMLU, etc.) en la informacion disponible.
+Rendimiento de despliegue segun la model card:
+
+| Entorno | Formato / motor | Memoria / VRAM | Latencia por pestana | Throughput |
+|---|---|---|---|---|
+| Extension de navegador | WebGPU INT8 ONNX (Transformers.js) | ~270 MB | 8-15 ms | ~80 pestanas/s |
+| CPU local | INT8 ONNX (onnxruntime) | ~280 MB | 30-45 ms | ~25 pestanas/s |
+| Servidor remoto / LAN | PyTorch CUDA BF16 | ~600 MB | < 2 ms | >1.500 pestanas/s |
 
 ## Requisitos de hardware
 
-- Extensión de navegador (WebGPU, ONNX INT8): ~270 MB de memoria, 8-15 ms por pestaña, ~80 pestañas/segundo. No requiere GPU dedicada más allá de la integrada compatible con WebGPU.
-- CPU local (ONNX INT8 con onnxruntime): ~280 MB de RAM, 30-45 ms por pestaña, ~25 pestañas/segundo. Viable en cualquier equipo moderno sin GPU.
-- Servidor remoto o LAN (PyTorch CUDA, bf16): ~600 MB de VRAM, latencia < 2 ms por pestaña, > 1.500 pestañas/segundo. Suficiente cualquier GPU moderna con CUDA (el entrenamiento original se hizo en una RTX A6000 de 48 GB, pero para inferencia no se necesita esa capacidad).
-- Cabe con holgura en GPUs de consumo: una RTX 3060 o superior cubre el modo servidor; también funciona sin GPU en CPU.
-- Opciones de despliegue: Transformers.js (WebGPU) en navegador, onnxruntime en CPU, sentence-transformers en Python, y script propio serve_embeddings.py para servir embeddings por red.
-- Descargas y uso comunitario aún muy bajos (0 descargas registradas), por lo que no hay datos de latencia aportados por terceros.
+- VRAM para inferencia: ~600 MB en bfloat16 sobre GPU; ~270-280 MB en INT8 ONNX (WebGPU o CPU).
+- GPU recomendadas: NVIDIA RTX A6000 (usada en el entrenamiento), A100 o H100 para indexacion a gran escala; cualquier GPU consumer con soporte CUDA sirve para la version PyTorch.
+- GPU consumer: si, cabe holgadamente en tarjetas con 4 GB o mas (RTX 3060, RTX 4060, RTX 4090) e incluso en GPUs integradas con WebGPU.
+- Despliegue: Transformers.js con WebGPU en el navegador, onnxruntime en CPU, vLLM no aplica (no es un modelo generativo), sentence-transformers y PyTorch CUDA en servidor. El autor menciona un script `serve_embeddings.py` para el modo servidor.
+- Latencia y throughput: 8-15 ms por pestana en WebGPU, 30-45 ms en CPU y menos de 2 ms en servidor CUDA, con mas de 1.500 pestanas por segundo en este ultimo caso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimensiones | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Anshulgada/tabman-embeddinggemma-2-740m | ~740M | 768 (MRL hasta 128d) | 8.192 tokens | Apache 2.0 | Ajuste especifico para pestañas/URLs, ONNX + WebGPU |
-| google/embeddinggemma-2 (base) | ~740M | no disponible | 8.192 tokens | no disponible | Modelo base generalista sin ajuste de dominio web |
-| all-MiniLM-L6-v2 (sentence-transformers) | ~22M | 384 | 256 tokens | Apache 2.0 | Mucho mas ligero y rapido, pero menos preciso en similitud semantica fina |
-| bge-base-en-v1.5 (BAAI) | ~109M | 768 | 512 tokens | MIT | Alternativa intermedia muy usada en RAG, sin soporte MRL documentado |
+No se han publicado comparativas con otros modelos de embeddings en la informacion disponible. Como referencia estructural, el modelo hereda la arquitectura y el tamano de `google/embeddinggemma-2` (~740M parametros, 768 dimensiones, 8.192 tokens de contexto), pero no se dispone de datos de rendimiento de ese checkpoint base ni de alternativas como para establecer una comparacion rigurosa.
 
-Comparado con alternativas ligeras como all-MiniLM-L6-v2, este modelo es considerablemente más pesado (~740M frente a ~22M) y más lento en CPU, pero ofrece mayor capacidad de discriminación semántica y contexto de 8.192 tokens. Su ventaja diferencial es el ajuste específico en verticales web y el soporte Matryoshka, que en la práctica compensa el tamaño al permitir vectores de 128d.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tabman EmbeddingGemma 2 740M | 744M | 8.192 tokens | Apache 2.0 | Hugging Face |
+| google/embeddinggemma-2 (base) | ~740M | no disponible | no disponible en la informacion | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ajustado y documentado para inglés; el rendimiento en castellano u otros idiomas no está evaluado en la model card.
-- Rendimiento degradado en texto académico denso (72,7-75,8 % de precisión en papers de ArXiv con terminología solapada), su punto débil medido.
-- Los benchmarks publicados son propios del autor sobre un conjunto de test privado (1.800 triplets); no hay validación independiente ni resultados en benchmarks estandarizados como MTEB.
-- Proyecto con tracción comunitaria nula en el momento de la ficha (0 descargas, 0 likes), lo que implica riesgo de abandono y ausencia de revisión por pares.
-- La model card describe el backbone como multimodal (texto + visión + audio), pero el uso documentado es exclusivamente textual; las capacidades de visión y audio no están verificadas para este ajuste.
-- Licencia Apache 2.0: sin restricciones relevantes para uso comercial, aunque conviene revisar también los términos del modelo base de Google.
-- En producción en navegador, el consumo de ~270 MB de memoria para el modelo puede ser significativo para usuarios con muchas extensiones o equipos modestos.
-- Riesgo de alucinación no aplicable directamente al ser un modelo de embeddings, pero errores de clustering sí afectarían a la agrupación de pestañas; se recomienda el umbral de similitud adecuado por dominio.
+- El afinado esta especializado en gestion de pestanas y verticales web; su comportamiento en otros dominios (texto juridico, biomedico, conversacional) no esta documentado.
+- Solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no se ha evaluado.
+- La precision cae al 72,7-75,8 % en investigacion academica densa con terminologia solapada, el punto debil declarado por el propio autor.
+- Los resultados de benchmarks proceden del autor y de su propia suite de 1.800 tripletas; no hay evaluacion independiente ni comparacion con MTEB u otros estandares publicos.
+- La model card afirma que el backbone es multimodal (texto, vision y audio), pero no se documenta ningun uso ni evaluacion de vision o audio en este checkpoint.
+- El repositorio tiene 46 descargas y 0 likes en el momento de la consulta, lo que indica una validacion externa muy limitada.
+- Al ser un modelo de embeddings, no genera texto: no debe usarse para tareas generativas, razonamiento o agentes.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del checkpoint base `google/embeddinggemma-2` del que deriva.
+- En produccion, el truncado a 128 dimensiones esta validado solo sobre la suite del autor; para dominios fuera de esa distribucion conviene revalidar la precision antes de fijar la dimension de salida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Anshulgada/tabman-embeddinggemma-2-740m
-- Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Checkpoint intermedio del autor: https://huggingface.co/Anshulgada/embeddinggemma-2-740m
-- Proyecto Tabman (brave-tab-manager): https://github.com/Anshulgada/brave-tab-manager
+- Checkpoint base citado en la model card: https://huggingface.co/Anshulgada/embeddinggemma-2-740m
+- Modelo base original: https://huggingface.co/google/embeddinggemma-2
+- Repositorio de la extension Tabman (Brave Tab Manager): https://github.com/Anshulgada/brave-tab-manager
 - Paper de Matryoshka Representation Learning: https://arxiv.org/abs/2205.13147
-- Documentación de Transformers.js: https://huggingface.co/docs/transformers.js
-- Documentación de sentence-transformers: https://sbert.net/
+- Documentacion de Transformers.js: https://huggingface.co/docs/transformers.js
+- Sentence Transformers: https://sbert.net/
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

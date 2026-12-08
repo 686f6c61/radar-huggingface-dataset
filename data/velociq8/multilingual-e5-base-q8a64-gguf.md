@@ -2,103 +2,102 @@
 
 ## Resumen
 
-VelociQ8/multilingual-e5-base-Q8A64-GGUF es una conversión del modelo de embeddings intfloat/multilingual-e5-base al formato Q8A64, la cuantización de 8 bits del runtime VelociQ8, pensada para inferencia en CPU sobre Arm (aarch64) y x86-64. No es un modelo nuevo: conserva los pesos y el comportamiento del E5 multilingüe de intfloat (Liang Wang et al.), que transforma texto en vectores de 768 dimensiones para recuperación, similitud semántica, clasificación y clustering, con prefijos cortos en consultas y pasajes.
+El modelo `VelociQ8/multilingual-e5-base-Q8A64-GGUF` es una conversión del modelo de embeddings `intfloat/multilingual-e5-base` al formato propietario Q8A64 de VelociQ8, un runtime derivado de llama.cpp orientado a inferencia eficiente en CPU sobre arquitecturas Arm (aarch64) y x86-64. El modelo original, desarrollado por intfloat (Liang Wang y colaboradores), es un encoder transformer de aproximadamente 280 millones de parámetros que genera vectores densos de 768 dimensiones y está diseñado para tareas de recuperación, similitud semántica, clasificación y clustering multilingüe en alrededor de 100 idiomas.
 
-Su interés práctico está en el empaquetado: permite ejecutar un modelo de embeddings multilingüe de ~0,5 GB en servidores sin GPU, con API HTTP compatible con OpenAI a través de `llama-server`, y con variantes para Arm con dotprod (Graviton2 en adelante, Neoverse N1, Ampere Altra), x86-64 con AVX2/FMA, Windows, Ollama portable y contenedor Docker. El contexto es de 512 tokens, suficiente para pasajes y fragmentos, no para documentos completos.
+La relevancia de esta conversión radica en que permite ejecutar el modelo de embeddings en CPU sin GPU, con pesos cuantizados a 8 bits, lo que reduce el consumo de memoria y facilita el despliegue de pipelines RAG y búsqueda semántica en servidores sin acelerador dedicado. El modelo base emplea la convención de prefijos `query:` y `passage:` para las entradas, un detalle crítico para obtener resultados correctos en recuperación.
 
-La contrapartida es la dependencia del runtime: los ficheros Q8A64 no cargan en llama.cpp estándar ni en Ollama convencional, y los fragmentos de código que Hugging Face muestra automáticamente no funcionan con este repositorio. Además, el autor no publica ninguna medición propia del modelo (solo confirma que carga y se ejecuta), y el repo tiene 137 descargas y 0 likes en el momento de redactar esta ficha.
+Un aspecto fundamental a tener en cuenta es que el archivo solo carga en VelociQ8 1.1 o superior; las herramientas GGUF estándar, incluido llama.cpp convencional, no pueden leer el formato Q8A64. Los fragmentos de código que Hugging Face muestra automáticamente para llama.cpp u Ollama no funcionan con estos pesos. La licencia de los pesos es MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder para embeddings de texto; salida de 768 dimensiones (número de capas y cabezas no disponible en la información proporcionada) |
-| Parámetros totales | 480.486.112 según los metadatos safetensors; la model card del autor indica "unos 280 M" (discrepancia no resuelta en la información disponible) |
-| Parámetros activos | No aplica: modelo denso, no es MoE |
+| Arquitectura | Transformer encoder (modelo de embeddings de frases) |
+| Parametros totales | 480.486.112 (safetensors); la model card cita ~280M, discrepancia no aclarada |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens en el modelo original |
-| Tipos de cuantización | Q8A64 (8 bits por peso, formato propio de VelociQ8); este repositorio no ofrece otras cuantizaciones |
-| Idiomas soportados | Multilingüe, en torno a 100 idiomas según el autor |
-| Licencia | MIT para los pesos; el runtime VelociQ8 es software propietario de uso gratuito |
-| Formato de pesos | GGUF con cuantización Q8A64; solo carga en VelociQ8 1.1 o superior |
+| Tipos de cuantizacion | Q8A64 (8 bits, formato propietario VelociQ8) |
+| Idiomas soportados | Multilingüe (~100 idiomas) |
+| Licencia | MIT |
+| Formato de pesos | GGUF con cuantización Q8A64 |
+| Dimension de los embeddings | 768 |
+| Pipeline | feature-extraction |
+| Tamano del repositorio | 1,8 GB |
+| Modelo base | intfloat/multilingual-e5-base |
+| Runtime requerido | VelociQ8 1.1 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer encoder de tipo BERT/XLM-R orientado a representaciones densas: recibe texto y devuelve un único vector de 768 dimensiones por secuencia, con un máximo de 512 tokens de entrada. La conversión Q8A64 no altera la arquitectura ni el tokenizador; únicamente reduce los pesos a 8 bits en un formato propietario del runtime VelociQ8. El autor no detalla en la información disponible la estructura interna de bloques del formato ni el proceso exacto de cuantización.
+El modelo base `multilingual-e5-base` es un transformer encoder derivado de la familia E5, entrenada con objetivos de aprendizaje contrastivo sobre pares de texto para producir embeddings de frase comparables mediante similitud coseno. La model card de esta conversión no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden a la documentación del modelo original de intfloat, no a esta ficha.
 
-Sobre el entrenamiento, esta ficha solo puede remitirse al modelo original de intfloat y al informe técnico de embeddings E5 multilingües referenciado en las etiquetas del repositorio (arXiv:2402.05672). El autor de la conversión no aporta información sobre datos de entrenamiento, número de tokens, composición del corpus ni si hubo ajuste con RLHF o DPO; tampoco documenta ninguna innovación técnica propia más allá del formato de cuantización. La model card sí especifica el uso previsto: prefijos cortos en consultas y en pasajes antes de calcular los vectores.
+La innovación técnica de esta versión no reside en el entrenamiento, sino en el formato de pesos: Q8A64 es una cuantización a 8 bits diseñada para el runtime VelociQ8, que incluye kernels optimizados para Arm con dotprod (Ampere Altra, AWS Graviton2 y posteriores, Neoverse N1 y posteriores) y para x86-64 con AVX2 y FMA (Intel Haswell, AMD Zen y posteriores). El runtime expone las herramientas habituales de llama.cpp (`llama-server`, `llama-cli`, `llama-embedding`, `llama-bench`, `llama-quantize`) con API HTTP compatible con OpenAI, y distribuye archivos portables de Ollama 0.40.13, incluidos binarios con soporte CUDA y Vulkan para GPU.
 
 ## Capacidades
 
 - Generación de embeddings de texto de 768 dimensiones para similitud semántica y recuperación densa.
-- Recuperación de información (retrieval) en pipelines RAG, con convención de prefijos para consulta y pasaje.
-- Búsqueda semántica multilingüe en torno a 100 idiomas, incluyendo consultas y documentos en idiomas distintos.
-- Clasificación de texto por similitud con prototipos o etiquetas, sin entrenamiento adicional.
-- Clustering y deduplicación de textos a partir de distancias vectoriales.
-- Extracción de características (`feature-extraction`), que es el pipeline declarado en el repositorio.
-- Ejecución en CPU sin GPU, con API HTTP compatible con OpenAI a través de `llama-server`.
-- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio: es exclusivamente un modelo de embeddings.
+- Recuperación de información multilingüe en aproximadamente 100 idiomas con un único modelo.
+- Búsqueda semántica sobre pasajes y consultas mediante los prefijos `query:` y `passage:`.
+- Clasificación de texto y clustering por similitud de vectores.
+- Extracción de características (`feature-extraction`) para pipelines RAG.
+- Ejecución en CPU sin GPU, con soporte de Arm y x86-64.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- RAG sobre documentación interna multilingüe: se dividen los documentos en fragmentos por debajo de 512 tokens, se indexan con el prefijo de pasaje y se consulta con el prefijo de consulta; el modelo devuelve vectores que alimentan un índice (FAISS, Qdrant, pgvector) y permiten recuperar contexto para un LLM generador.
-- Búsqueda semántica en catálogos de comercio electrónico: descripciones de producto y consultas de usuario en varios idiomas se proyectan al mismo espacio vectorial, de modo que una búsqueda en castellano recupera productos descritos en inglés o alemán sin traducción intermedia.
-- Deduplicación y agrupación de tickets de soporte: al calcular embeddings de cada incidencia y agrupar por similitud se detectan duplicados y se identifican temas recurrentes, lo que reduce el volumen de colas de atención.
-- Clasificación zero-shot de correo o formularios: se definen prototipos por categoría (una o varias frases por etiqueta), se vectorizan y se asigna a cada entrada la categoría con mayor similitud, sin reentrenar el modelo.
-- Filtrado y reranking ligero en motores de búsqueda híbridos: tras una recuperación léxica (BM25) se recalcula similitud semántica con este modelo para reordenar los candidatos, con un coste por consulta muy inferior al de un cross-encoder grande.
-- Despliegue en servidores Arm sin GPU: sobre AWS Graviton2 o posteriores o Ampere Altra, el modelo corre en CPU con los binarios `velociq8-1.4-linux-arm64`, lo que evita el coste de instancias con acelerador para volúmenes moderados de indexación.
-- Caché semántico de respuestas de LLM: se indexan pares pregunta-respuesta previos y, ante una consulta nueva, se busca una coincidencia por encima de un umbral antes de invocar al modelo generador, reduciendo llamadas repetidas.
-- Procesamiento on-premise de datos sensibles: al ser un modelo de ~0,5 GB que se ejecuta en CPU local, encaja en entornos con requisitos de residencia de datos donde no se permite enviar texto a APIs externas.
+- Búsqueda semántica en bases documentales: indexar pasajes con el prefijo `passage:` y consultar con `query:` para recuperar los fragmentos más relevantes por similitud coseno, sin necesidad de GPU.
+- Pipelines RAG en producción: como recuperador en un sistema de generación aumentada, el modelo convierte documentos y preguntas en vectores de 768 dimensiones que alimentan una base vectorial; su ejecución en CPU abarata el componente de recuperación.
+- Atención al cliente multilingüe: enrutar tickets hacia el departamento correcto comparando el embedding del mensaje con embeddings de referencia de cada categoría, con cobertura de decenas de idiomas sin modelos separados.
+- Deduplicación y clustering de contenido: agrupar noticias, reseñas o incidencias similares calculando distancias entre embeddings, útil para moderación y análisis de corpus.
+- Búsqueda interna en intranets corporativas: desplegar un motor de búsqueda semántica sobre documentación interna en servidores Arm (por ejemplo, AWS Graviton) sin aceleradores.
+- Sistemas de recomendación por contenido: representar ítems y preferencias de usuario como vectores y ordenar candidatos por similitud semántica.
+- Filtrado previo en pipelines de moderación: clasificar textos por proximidad a prototipos de categorías sensibles antes de un análisis más costoso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del autor indica explícitamente que el modelo no tiene mediciones propias y que solo se ha verificado que carga y se ejecuta.
-
-Como contexto del runtime, y no de este modelo en concreto, las notas de la versión de VelociQ8 citadas en la búsqueda mencionan que, en modelos MoE (granite-3.1-1b-a400m y OLMoE-1B-7B), el procesamiento de prompt resulta entre 1,8 y 2,1 veces más rápido que llama.cpp v0.7.0 con Q8_0 en la máquina Arm de prueba, y 1,5 veces más rápido en un Ryzen 9 5950X. No hay cifras equivalentes publicadas para esta conversión de e5-base.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el archivo no incluye mediciones propias más allá de la verificación de que carga y se ejecuta correctamente.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: con 480,5 M de parámetros a 8 bits, los pesos ocupan aproximadamente 480 MB; en la práctica conviene reservar entre 0,6 y 1 GB de memoria para el proceso completo. El repositorio ocupa 1,6 GB porque incluye los binarios del runtime además de los pesos.
-- GPU: no es necesaria. El modelo está diseñado para CPU. Las variantes Ollama para x86-64 pueden usar GPU NVIDIA, AMD o Intel mediante Vulkan, y existen archivos CUDA para GPU NVIDIA Turing (RTX 20) o posteriores, pero el caso de uso natural es CPU.
-- CPU x86-64: requiere AVX2 y FMA (Intel Haswell, AMD Zen o posteriores) para el binario `linux-x64`.
-- CPU Arm: los binarios `linux-arm64` requieren soporte dotprod (Ampere Altra, AWS Graviton2 y posteriores, Neoverse N1 y posteriores); existe una variante `arm64-multi` que selecciona los kernels óptimos al arrancar para cualquier CPU Arm de 64 bits.
-- Cabe en hardware de consumo: sí, en cualquier portátil o mini-PC x86-64 con AVX2, y en placas Arm64 compatibles. El requisito real es el sistema operativo (glibc 2.28 o superior en Linux) y el runtime correcto.
-- Opciones de despliegue: runtime VelociQ8 (`llama-server`, `llama-cli`, `llama-embedding`, `llama-bench`, `llama-quantize`) con API HTTP compatible con OpenAI; Ollama 0.40.11 portable incluido en los archivos del proyecto; imagen Docker `ghcr.io/dhaern/velociq8`. No es compatible con llama.cpp estándar, Ollama convencional, vLLM ni TGI.
-- Latencia y throughput: no disponibles para este modelo en la información proporcionada. Como referencia de orden de magnitud, un encoder de 480 M de parámetros con 512 tokens de entrada se procesa en CPU moderna en decenas de milisegundos por lote pequeño, pero no hay cifras publicadas que lo confirmen para esta conversión.
+- VRAM estimada: no aplica en el caso principal, ya que el modelo está pensado para CPU; con pesos de 8 bits el consumo de memoria ronda los cientos de MB, aunque la model card no publica cifras exactas.
+- CPU recomendadas: Arm con dotprod (Ampere Altra, AWS Graviton2 y posteriores, Neoverse N1 y posteriores) o x86-64 con AVX2 y FMA (Intel Haswell, AMD Zen y posteriores).
+- GPU opcionales: los archivos portables de Ollama para x86-64 usan GPU NVIDIA, AMD o Intel mediante Vulkan; los binarios CUDA requieren GPU NVIDIA Turing o posterior (GeForce RTX 20 en adelante).
+- Cabe en hardware de consumo: sí, al ejecutarse en CPU; en Windows se ha probado sobre Windows 11.
+- Opciones de despliegue: exclusivamente el runtime VelociQ8 (versión 1.1 o superior), con `llama-server`, `llama-cli`, `llama-embedding`, `llama-bench` y `llama-quantize`; también hay imagen Docker `ghcr.io/dhaern/velociq8` y archivos portables de Ollama 0.40.13. No es compatible con llama.cpp estándar, Ollama convencional ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Requisito de sistema: los archivos Linux necesitan glibc 2.28 o superior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dimensión | Formato y runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| VelociQ8/multilingual-e5-base-Q8A64-GGUF (este) | 480.486.112 según metadatos; ~280 M según la model card | 512 tokens | 768 | GGUF Q8A64; solo VelociQ8 ≥ 1.1 | MIT (pesos); runtime propietario | 137 descargas, 0 likes |
-| intfloat/multilingual-e5-base (original) | ~280 M según la model card | 512 tokens | 768 | safetensors/PyTorch; transformers, sentence-transformers | MIT | Repositorio de referencia de intfloat |
-| Otras alternativas multilingües de embeddings (por ejemplo, variantes large de la familia E5 o modelos tipo BGE-M3) | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Dimension | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|---|
+| VelociQ8/multilingual-e5-base-Q8A64-GGUF | ~480M (safetensors) / ~280M según model card | 512 tokens | 768 | MIT | GGUF Q8A64, solo runtime VelociQ8 |
+| intfloat/multilingual-e5-base | ~280M según model card | 512 tokens | 768 | MIT | safetensors/PyTorch, ecosistema Hugging Face estándar |
+| Otros modelos de embeddings multilingües de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia relevante frente al original no es de calidad, sino de empaquetado: el original se ejecuta con PyTorch o sentence-transformers en GPU o CPU, mientras que esta conversión exige VelociQ8 y a cambio ofrece binarios nativos para Arm y x86 sin dependencias de Python. No hay datos públicos que permitan cuantificar la pérdida de calidad respecto a los pesos originales.
+La comparación con alternativas adicionales no está disponible en la información proporcionada. El principal diferenciador frente al modelo base es el formato cuantizado para CPU; el principal inconveniente es la dependencia de un runtime propietario.
 
 ## Limitaciones y advertencias
 
-- Contexto de 512 tokens: cualquier documento más largo debe trocearse; un chunking descuidado degrada la recuperación más que la cuantización.
-- Dependencia de un runtime propietario: los ficheros Q8A64 no cargan en llama.cpp ni en Ollama estándar, lo que crea dependencia de un único proveedor y complica la portabilidad y la reproducibilidad a largo plazo.
-- Licencia mixta: los pesos son MIT, pero el runtime VelociQ8 es software propietario de uso gratuito; conviene revisar sus términos antes de redistribuirlo o integrarlo en un producto comercial.
-- Ausencia total de evaluaciones: el autor no publica métricas de recuperación (nDCG, Recall@k) ni comparación con los pesos originales, así que no hay evidencia cuantitativa de la pérdida por cuantización.
-- Validación comunitaria mínima: 137 descargas y 0 likes; no hay informes de terceros sobre su comportamiento en producción.
-- Riesgo de similitudes espurias: como todo modelo de embeddings, puede puntuar alto pares léxicamente parecidos pero semánticamente distintos; se recomienda umbral de corte y, en dominios críticos, un reranker posterior.
-- Sesgos: no documentados por el autor. Al heredarse del E5 multilingüe original, es esperable un sesgo hacia el inglés y hacia el dominio de los corpus web de entrenamiento, sin cuantificación disponible.
-- Cobertura idiomática desigual: los ~100 idiomas no implican calidad homogénea; no se aportan evaluaciones por idioma, tampoco para el castellano.
-- Sin API de inferencia: la model card declara `inference: false`, por lo que el modelo no se puede probar desde el widget de Hugging Face.
-- Las herramientas de VelociQ8 no descargan modelos: hay que bajar el fichero manualmente y pasarlo con `-m`, lo que afecta a pipelines automatizados.
-- El repositorio incluye binarios ejecutables del runtime: conviene verificar su integridad con `SHA256SUMS` antes de desplegarlos.
+- El archivo solo carga en VelociQ8 1.1 o superior; llama.cpp estándar y otras herramientas GGUF no pueden leerlo.
+- Los fragmentos de uso automáticos de Hugging Face para llama.cpp, Ollama y similares no funcionan con este archivo.
+- VelociQ8 es software propietario de uso gratuito construido sobre llama.cpp; conviene revisar sus términos antes de integrarlo en producción.
+- El contexto está limitado a 512 tokens, insuficiente para documentos largos sin troceado previo.
+- Es un modelo de embeddings, no generativo: no responde preguntas ni produce texto.
+- Omitir los prefijos `query:` y `passage:` degrada la calidad de la recuperación.
+- Existe una discrepancia entre el número de parámetros del safetensors (480M) y el de la model card (~280M) que no está aclarada.
+- No se han publicado benchmarks propios, por lo que el impacto de la cuantización Q8A64 en la calidad de los embeddings no está cuantificado.
+- Riesgo de sesgos y alucinaciones semánticas heredado del modelo base, no evaluado en esta conversión.
+- El modelo tiene 47 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/VelociQ8/multilingual-e5-base-Q8A64-GGUF
-- Organización VelociQ8 en Hugging Face: https://huggingface.co/VelociQ8
-- Repositorio del runtime en GitHub: https://github.com/dhaern/VelociQ8
+- Repositorio Hugging Face: https://huggingface.co/VelociQ8/multilingual-e5-base-Q8A64-GGUF
+- Modelo base: https://huggingface.co/intfloat/multilingual-e5-base
+- Runtime VelociQ8: https://github.com/dhaern/VelociQ8
 - Releases del runtime: https://github.com/dhaern/VelociQ8/releases
 - Documentación de uso: https://github.com/dhaern/VelociQ8/blob/main/docs/usage.md
 - Imagen Docker: https://github.com/dhaern/VelociQ8/pkgs/container/velociq8
-- Modelo base intfloat/multilingual-e5-base: https://huggingface.co/intfloat/multilingual-e5-base
-- Informe técnico de embeddings E5 multilingües (etiqueta arXiv del repositorio): https://arxiv.org/abs/2402.05672
-- Foro de la comunidad del repositorio: https://huggingface.co/VelociQ8/multilingual-e5-base-Q8A64-GGUF/discussions
-- Guía de despliegue de multilingual-e5-base (fuente secundaria): https://llmapi.ai/models/intfloat-multilingual-e5-base/
-- Ficha en free2aitools (fuente secundaria): https://free2aitools.com/model/velociq8/multilingual-e5-base-q8a64-gguf
+- Organización VelociQ8 en Hugging Face: https://huggingface.co/VelociQ8
+- Foro de la comunidad del modelo: https://huggingface.co/VelociQ8/multilingual-e5-base-Q8A64-GGUF/discussions
+- Paper de referencia (arXiv:2402.05672): https://arxiv.org/abs/2402.05672

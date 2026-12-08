@@ -2,94 +2,114 @@
 
 ## Resumen
 
-GLiDE-0.4B-entry-classifier-GGUF es la versión cuantizada en formato GGUF del clasificador `f3nc3r/GLiDE-0.4B-entry-classifier`, un modelo de decisión derivado de `fastino/GLiDE-0.4B`. No es un modelo generativo: es un clasificador de entrada multitarea pensado para la fase "System One" (rápida y barata) de la pipeline de curación de datasets Kothar. Resuelve cuatro tareas simultáneas sobre un texto de entrada: clasificación de dominio en 15 clases, clasificación de formato en 22 clases, una puntuación calibrada de calidad de respuesta en el rango 0-99 y detección de rechazo (refusal).
+GLiDE-0.4B-entry-classifier-GGUF es la distribucion cuantizada en formato GGUF del clasificador `f3nc3r/GLiDE-0.4B-entry-classifier`, un modelo de decision de tipo "System One" derivado de `fastino/GLiDE-0.4B`. No es un modelo generativo: es un clasificador multi-tarea disenado para analizar entradas de datasets de entrenamiento y asignarles etiquetas estructuradas. Concretamente, resuelve cuatro tareas simultaneas: clasificacion de dominio en 15 clases, clasificacion de formato en 22 clases, una puntuacion calibrada de calidad de respuesta en el rango 0-99 y deteccion de rechazo (refusal detection).
 
-El modelo parte de una arquitectura `modern-bert` con 395.042.816 parámetros totales (aproximadamente 0,4B) y 171 tensores, incluyendo una cabeza de lectura (`readout`) congelada de 255 vías. Esta versión GGUF ha sido convertida a BF16 y cuantizada con una herramienta derivada de llama.cpp (`fencerJP/llama.cpp-glide`) aplicando una matriz de importancia de activaciones obtenida por forward hooks de PyTorch sobre 113 tensores y 128 prompts de `val_dev`.
+El modelo emplea una arquitectura `modern-bert` con 171 tensores, incluyendo una cabeza `readout` congelada de 255 vias, y cuenta con 395.042.816 parametros totales (aproximadamente 0,4B). Su proposito es actuar como etapa de filtrado rapida y barata en pipelines de curación de datos y en cascadas de dos niveles, donde precede a un modelo mayor (`f3nc3r/GLiDE-9B-entry-classifier-GGUF`) que solo se invoca para los casos ambiguos.
 
-Su relevancia práctica radica en que permite ejecutar una etapa de clasificación y filtrado de alta frecuencia con un coste computacional mínimo, actuando como Tier 1 en una cascada junto al modelo mayor `GLiDE-9B-entry-classifier`. El repositorio ofrece diez niveles de cuantización desde IQ2_XXS (147,94 MiB) hasta BF16 (755,30 MiB), lo que facilita el despliegue en hardware muy modesto.
+La relevancia de esta publicacion reside en la calidad del proceso de cuantizacion: se ha calibrado con una matriz de importancia de activaciones (`imatrix.gguf`, 113 tensores) generada mediante hooks de PyTorch sobre 128 prompts de validacion. Esto permite ofrecer variantes desde IQ2_XXS (147,94 MiB) hasta BF16 (755,30 MiB) con metricas de acuerdo documentadas frente al modelo de referencia en BF16, algo poco habitual en cuantizaciones de clasificadores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | modern-bert (171 tensores, cabeza `readout` congelada de 255 vías) |
+| Arquitectura | modern-bert (171 tensores, cabeza `readout` congelada de 255 vias) |
 | Parametros totales | 395.042.816 (aproximadamente 0,4B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XS, IQ3_S, IQ4_XS, Q4_K_M, Q6_K, Q8_0, BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | fastino-community (license_name: fastino-community, license: other) |
-| Formato de pesos | GGUF |
+| Licencia | fastino-community (licencia `other`) |
+| Formato de pesos | GGUF (BF16 y cuantizados) |
+| Tamano del repo | 2,9 GB |
+| Pipeline | text-classification |
+| Calibracion | imatrix con 113 tensores sobre 128 prompts de `val_dev` |
+| Herramienta de conversion | `fencerJP/llama.cpp-glide` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `modern-bert`, un transformer encoder con 171 tensores y una cabeza de clasificación `readout` de 255 vías que permanece congelada. El modelo está diseñado como clasificador multitarea, no como generador: produce etiquetas de dominio (15 clases), formato (22 clases), una puntuación de calidad calibrada en el rango 0-99 y una señal de detección de rechazo. La versión GGUF se generó convirtiendo primero a BF16 y aplicando después cuantización con matriz de importancia (imatrix) calculada mediante forward hooks de PyTorch sobre 113 tensores y 128 prompts de `val_dev`, lo que preserva mejor la precisión en las capas más sensibles.
+La arquitectura es `modern-bert`, una variante de BERT con mejoras propias de los transformers modernos (normalizacion y activaciones actualizadas). El modelo incorpora una cabeza `readout` congelada de 255 vias que se emplea para producir las salidas multi-tarea: las 15 clases de dominio, las 22 clases de formato, la puntuacion de calidad calibrada 0-99 y la deteccion de rechazo. La cuantizacion se realizo convirtiendo primero a GGUF en BF16 y aplicando despues cuantizacion con `llama.cpp-glide`, usando una matriz de importancia de activaciones calculada por hooks de PyTorch.
 
-El entrenamiento se realizó sobre 209.303 registros deduplicados y auditados contra fuga de datos, complementados con trayectorias SFT de ciberseguridad y programación de Kothar / Manus. Las fuentes incluyen WebOrganizer/Corpus-200B, nvidia/Nemotron-Post-Training-Dataset-v2, glaiveai/glaive-function-calling-v2, nvidia/HelpSteer2, nvidia/HelpSteer3, ToxicityPrompts/wildguard-train, Human-CentricAI/chatbot-arena-llm-refusal, LibrAI/do-not-answer y bench-llm/or-bench. El conjunto jailbreakbench/JBB-Behaviors se mantuvo estrictamente fuera del entrenamiento, reservado en `test_hidden`. Los prompts finales se obtuvieron mediante evolución RRSI, y las taxonomías completas, esquemas de clases y umbrales de cascada se documentan en `TAXONOMY_PROMPTS_DATA.txt`.
+El entrenamiento se realizo sobre 209.303 registros deduplicados y auditados contra fuga de datos, mas trayectorias SFT de codigo de tipo cyber. Las fuentes incluyen `WebOrganizer/Corpus-200B`, `nvidia/Nemotron-Post-Training-Dataset-v2`, `glaiveai/glaive-function-calling-v2`, `nvidia/HelpSteer2`, `nvidia/HelpSteer3`, `ToxicityPrompts/wildguard-train`, `Human-CentricAI/chatbot-arena-llm-refusal`, `LibrAI/do-not-answer` y `bench-llm/or-bench`. El conjunto `jailbreakbench/JBB-Behaviors` se mantuvo estrictamente fuera como `test_hidden`. La model card menciona prompts "evolucionados por RRSI", aunque no detalla el procedimiento de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de dominio en 15 clases sobre texto de entrada.
-- Clasificación de formato en 22 clases.
-- Puntuación calibrada de calidad de respuesta en escala 0-99.
-- Detección de rechazo (refusal detection).
-- Clasificación de texto orientada a curación y filtrado de datasets.
-- Extracción de features (tag `feature-extraction` en el repositorio).
-- Integración como etapa Tier 1 rápida en una cascada con el modelo GLiDE-9B.
-- Servicio mediante el endpoint `/v1/systemone` de `llama.cpp-glide`, compatible con endpoints estándar.
-- No soporta generación de texto libre, tool calling generativo ni razonamiento multi-paso: su función es clasificar, no conversar.
+- Clasificacion de dominio en 15 clases sobre entradas de datasets de entrenamiento.
+- Clasificacion de formato en 22 clases.
+- Puntuacion calibrada de calidad de respuesta en escala 0-99.
+- Deteccion de rechazo (refusal detection), entrenada con datos de `wildguard-train`, `do-not-answer` y `chatbot-arena-llm-refusal`.
+- Analisis multi-tarea en una sola pasada, con salidas estructuradas por tarea.
+- Servicio mediante el endpoint `/v1/systemone` de `llama.cpp-glide`.
+- Integracion como etapa Tier 1 en cascadas de dos niveles junto al modelo de 9B.
+- No es un modelo generativo: no produce texto libre ni razonamiento en multiples pasos.
+- No dispone de tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Curación de datasets a gran escala: el modelo etiqueta cada registro con dominio, formato y calidad en una sola pasada, lo que permite filtrar y organizar corpus de cientos de miles de ejemplos con un coste mínimo por registro.
-- Detección de rechazos en corpus de instrucciones: identifica respuestas de tipo refusal para separarlas de respuestas útiles antes del entrenamiento o la evaluación, usando la cabeza específica de refusal detection.
-- Filtrado de toxicidad y contenido no deseado: combinado con las etiquetas de calidad y dominio, permite descartar entradas problemáticas en pipelines de preprocesamiento.
-- Etapa Tier 1 de una cascada de clasificación: al ser un modelo de 0,4B, procesa el volumen bruto de entradas y solo deriva los casos ambiguos al GLiDE-9B, reduciendo el coste total de inferencia.
-- Enrutamiento de consultas en producción: la clasificación de dominio y formato permite dirigir cada petición al modelo o pipeline especializado correspondiente dentro de un sistema mayor.
-- Evaluación de calidad de respuestas generadas: la puntuación 0-99 sirve como señal automática para comparar candidatos, filtrar salidas de baja calidad o priorizar revisiones humanas.
-- Despliegue en entornos con recursos limitados: las cuantizaciones IQ2 e IQ3 (147-192 MiB) permiten ejecutar el clasificador en CPU o en GPUs de gama baja dentro de servicios de ingesta continua.
+- Curacion de datasets de entrenamiento: el modelo etiqueta cada registro con dominio y formato, permitiendo filtrar y balancear corpus antes del entrenamiento de modelos generativos. Su tamano inferior a 0,5B permite procesar millones de entradas con coste minimo.
+- Filtrado de calidad en pipelines de datos: la puntuacion calibrada 0-99 permite descartar respuestas de baja calidad sin intervencion humana, usando la variante Q4_K_M (MAE de 0,977 frente a BF16) para mantener precision con 259,74 MiB.
+- Deteccion de rechazos y contenido sensible: identifica respuestas de refusal y entradas problematicas, util para auditar conjuntos de datos o moderar salidas de otros modelos en produccion.
+- Etapa Tier 1 en cascada de clasificacion: procesa la mayoria de entradas rapidamente y solo deriva al modelo de 9B los casos ambiguos, reduciendo el coste computacional del pipeline completo.
+- Clasificacion de dominios web: derivado de `WebOrganizer/Corpus-200B`, permite etiquetar paginas y documentos por dominio tematico para tareas de organizacion y enrutamiento.
+- Despliegue en entornos con recursos limitados: las variantes IQ2 e IQ3 (desde 147,94 MiB) caben en cualquier maquina y permiten clasificacion en CPU o en GPUs de gama baja, util para prototipado y pruebas locales.
+- Analisis de trazas de function calling: entrenado con `glaive-function-calling-v2`, puede clasificar el formato de interacciones con herramientas en registros de agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K). Si documenta el acuerdo de cada cuantizacion frente al modelo BF16 sobre 300 prompts estratificados de `test_public` (100 de dominio, 100 de formato, 50 de calidad, 50 de rechazo):
+
+| Cuantizacion | Tamano (MiB) | Top-1 vs BF16 | Top-2 vs BF16 | Top-3 vs BF16 | KL media | MAE calidad vs BF16 |
+|---|---:|---:|---:|---:|---:|---:|
+| IQ2_XXS | 147,94 | 82,00% | 95,33% | 98,33% | 0,11961 | 6,590 |
+| IQ2_XS | 153,31 | 84,67% | 97,00% | 98,67% | 0,08624 | 4,796 |
+| IQ2_S | 165,78 | 90,00% | 98,67% | 100,00% | 0,02781 | 3,838 |
+| IQ3_XS | 187,48 | 95,33% | 99,33% | 99,67% | 0,01316 | 1,799 |
+| IQ3_S | 192,53 | 95,33% | 99,00% | 99,67% | 0,01357 | 1,992 |
+| IQ4_XS | 218,50 | 97,67% | 99,67% | 99,67% | 0,00463 | 1,577 |
+| Q4_K_M | 259,74 | 97,67% | 100,00% | 100,00% | 0,00198 | 0,977 |
+| Q6_K | 328,30 | 98,33% | 100,00% | 100,00% | 0,00034 | 0,273 |
+| Q8_0 | 402,15 | 99,33% | 100,00% | 100,00% | 0,00012 | 0,201 |
+| BF16 | 755,30 | 100,00% | 100,00% | 100,00% | 0,00000 | 0,000 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde aproximadamente 150 MiB (IQ2_XXS) hasta aproximadamente 755 MiB (BF16), según el archivo de cuantización elegido.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 o incluso en iGPU con memoria compartida. Para despliegues de alto throughput, A100 o H100 no son necesarias pero permiten mayor paralelismo.
-- Cabe en GPU consumer: sí, en todas las cuantizaciones, incluidas las de gama de entrada.
-- Opciones de despliegue: `llama.cpp-glide` (fork específico con endpoint `/v1/systemone`), servidores compatibles con GGUF y, potencialmente, cualquier runtime que soporte el formato GGUF y la arquitectura modern-bert.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada: entre aproximadamente 150 MiB (IQ2_XXS) y 800 MiB (BF16), incluyendo margen de contexto y buffers.
+- Cabe en cualquier GPU consumer, incluidas GTX 1050, RTX 3050 y superiores; tambien es viable en CPU.
+- GPU recomendadas para alto throughput: RTX 4090, L40S o A100 si se procesan lotes grandes en paralelo; para uso individual basta cualquier GPU con 1 GB de VRAM.
+- Despliegue mediante `llama.cpp-glide` con el endpoint `/v1/systemone`; el repositorio indica compatibilidad con endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Para la cascada de dos niveles, el modelo de 9B requiere hardware considerablemente mayor; esta ficha cubre solo la etapa de 0,4B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| GLiDE-0.4B-entry-classifier-GGUF (este) | 395M | no disponible | Clasificación multitarea (dominio, formato, calidad, refusal) | fastino-community | GGUF, 10 cuantizaciones |
-| f3nc3r/GLiDE-0.4B-entry-classifier | 395M | no disponible | Igual, pesos originales | fastino-community | Pesos sin cuantizar |
-| f3nc3r/GLiDE-9B-entry-classifier-GGUF | aproximadamente 9B | no disponible | Igual, etapa Tier 2 de la cascada | fastino-community | GGUF |
-| fastino/GLiDE-0.4B | 395M | no disponible | Modelo base del que deriva | fastino-community | Pesos originales |
+| GLiDE-0.4B-entry-classifier-GGUF | 395M | no disponible | Clasificacion multi-tarea (dominio, formato, calidad, refusal) | fastino-community | GGUF |
+| GLiDE-0.4B-entry-classifier (base) | 395M | no disponible | Clasificacion multi-tarea | fastino-community | safetensors |
+| GLiDE-9B-entry-classifier-GGUF | no disponible | no disponible | Clasificacion multi-tarea (etapa Tier 2) | fastino-community | GGUF |
+| Clasificadores BERT genericos (p. ej. bert-base) | 110M | 512 tokens | Clasificacion de texto de una sola tarea | Apache 2.0 / MIT | safetensors, GGUF |
+
+La comparativa con clasificadores BERT genericos es aproximada: GLiDE anade multiples cabezas de tarea y calibracion de calidad, mientras que un BERT base requiere fine-tuning especifico por tarea. No se dispone de datos de rendimiento comparativo entre ambos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador, no un modelo generativo: no produce texto libre ni mantiene conversaciones.
-- La longitud de contexto no está documentada en la información disponible; conviene verificarla antes de usarlo con entradas largas.
-- Los idiomas soportados no están especificados; el entrenamiento se basa en datasets mayoritariamente en inglés, por lo que el rendimiento en castellano u otros idiomas es incierto.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de clasificaciones erróneas o mal calibradas en dominios alejados de la distribución de entrenamiento.
-- Las cuantizaciones agresivas (IQ2_XXS, IQ2_XS) pueden degradar la precisión de las puntuaciones calibradas 0-99; para producción sensible conviene Q6_K o Q8_0.
-- La licencia `fastino-community` es de tipo "other": es imprescindible revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial o redistribución.
-- El modelo depende de un fork específico de llama.cpp (`fencerJP/llama.cpp-glide`) para el endpoint `/v1/systemone`; la compatibilidad con runtimes estándar puede ser parcial.
-- Los umbrales de cascada y esquemas de clases están en `TAXONOMY_PROMPTS_DATA.txt`; usarlo sin respetar esos esquemas puede producir etiquetas inconsistentes.
+- No es un modelo generativo: no puede usarse para producir texto, codigo ni razonamiento; su unica salida son etiquetas y puntuaciones.
+- Las cuantizaciones agresivas (IQ2_XXS, IQ2_XS) degradan notablemente el acuerdo: Top-1 del 82,00% y 84,67% y MAE de calidad de 6,590 y 4,796. Para produccion se recomienda Q4_K_M o superior.
+- La longitud de contexto no esta documentada; no se debe asumir una ventana amplia para entradas largas.
+- Los idiomas soportados no estan declarados; los datasets de entrenamiento son predominantemente en ingles, por lo que el rendimiento en castellano es incierto.
+- Riesgo de sesgo heredado de los corpus de entrenamiento (HelpSteer, WildGuard, do-not-answer), que pueden sobrerrepresentar ciertos dominios y formatos.
+- Riesgo de alucinacion de etiquetas en entradas fuera de distribucion: al ser un clasificador, puede asignar clases con alta confianza a textos atipicos.
+- La licencia `fastino-community` es de tipo `other`; es imprescindible revisar `LICENSE` y `NOTICE` antes de uso comercial.
+- El modelo depende de `llama.cpp-glide`, un fork especifico de llama.cpp; la integracion con otras herramientas (vLLM, TGI, Ollama) no esta documentada.
+- La fecha de creacion del repositorio (2026-12-05) es posterior a la fecha actual de referencia habitual; conviene verificar la vigencia de los artefactos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/f3nc3r/GLiDE-0.4B-entry-classifier-GGUF
-- Modelo base (pesos originales): https://huggingface.co/f3nc3r/GLiDE-0.4B-entry-classifier
-- Modelo del que deriva: https://huggingface.co/fastino/GLiDE-0.4B
-- Modelo mayor de la cascada: https://huggingface.co/f3nc3r/GLiDE-9B-entry-classifier-GGUF
-- Fork de llama.cpp utilizado: https://github.com/fencerJP/llama.cpp-glide
+- Modelo base (clasificador sin cuantizar): https://huggingface.co/f3nc3r/GLiDE-0.4B-entry-classifier
+- Modelo original de Fastino: https://huggingface.co/fastino/GLiDE-0.4B
 - Licencia: https://huggingface.co/fastino/GLiDE-0.4B/blob/main/LICENSE
-- Taxonomías y prompts: `TAXONOMY_PROMPTS_DATA.txt` (incluido en el repositorio)
+- Herramienta de conversion y servido: https://github.com/fencerJP/llama.cpp-glide
+- Modelo Tier 2 de la cascada: https://huggingface.co/f3nc3r/GLiDE-9B-entry-classifier-GGUF
 - Dataset WebOrganizer/Corpus-200B: https://huggingface.co/datasets/WebOrganizer/Corpus-200B
 - Dataset nvidia/Nemotron-Post-Training-Dataset-v2: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
 - Dataset glaiveai/glaive-function-calling-v2: https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2
@@ -99,4 +119,4 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 - Dataset Human-CentricAI/chatbot-arena-llm-refusal: https://huggingface.co/datasets/Human-CentricAI/chatbot-arena-llm-refusal
 - Dataset LibrAI/do-not-answer: https://huggingface.co/datasets/LibrAI/do-not-answer
 - Dataset bench-llm/or-bench: https://huggingface.co/datasets/bench-llm/or-bench
-- Dataset jailbreakbench/JBB-Behaviors (held out): https://huggingface.co/datasets/jailbreakbench/JBB-Behaviors
+- Dataset jailbreakbench/JBB-Behaviors: https://huggingface.co/datasets/jailbreakbench/JBB-Behaviors

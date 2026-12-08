@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Meguru-1.54B-A0.1B-GGUF es la distribucion en formato GGUF de un modelo de lenguaje conversacional desarrollado por el usuario kishida. El nombre del repositorio indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 1.540 millones de parametros totales y unos 100 millones de parametros activos por token (el sufijo A0.1B), lo que lo situa en la categoria de modelos ultraligeros disenados para inferencia eficiente en CPU y GPUs de gama baja.
+Meguru-1.54B-A0.1B es un modelo de lenguaje conversacional publicado por el desarrollador kishida, distribuido exclusivamente en formato GGUF y con licencia MIT. El nombre indica una arquitectura de tipo mezcla de expertos (MoE) con aproximadamente 1.540 millones de parametros totales y unos 100 millones de parametros activos por token, lo que lo situa en la categoria de modelos ultraligeros con activacion muy reducida. El repositorio ocupa 1,6 GB, coherente con la cuantizacion de un modelo de ese tamano.
 
-El modelo se publica bajo licencia MIT, lo que permite uso comercial sin restricciones practicas, y el repositorio ocupa 1,6 GB, coherente con una cuantizacion de pocos bits sobre los 1.536.606.720 parametros reales confirmados en los safetensors del modelo base. La model card publicada es practicamente vacia: solo declara la licencia, sin informacion sobre datos de entrenamiento, idiomas o evaluaciones.
+La model card es extremadamente escasa: solo declara la licencia y remite a una rama especifica del repositorio de llama.cpp del autor (rama meguru) que debe compilarse para poder ejecutar el modelo. No se documentan datos de entrenamiento, idiomas, contexto ni resultados de evaluacion. Esto convierte al modelo en un artefacto experimental mas que en una opcion lista para produccion.
 
-Su relevancia actual es limitada pero concreta: los modelos MoE con muy pocos parametros activos permiten ejecutar inferencia a velocidades altas con un coste computacional bajo, lo que resulta atractivo para despliegues en dispositivos, entornos embebidos o servicios con requisitos estrictos de latencia y presupuesto. No obstante, la ausencia de documentacion tecnica y de benchmarks obliga a tratar cualquier afirmacion sobre su calidad con cautela.
+Su relevancia actual es limitada pero ilustrativa: muestra el interes por arquitecturas MoE con muy pocos parametros activos, pensadas para inferencia en CPU o hardware modesto mediante llama.cpp. Cualquier evaluacion seria requiere compilar la rama indicada y realizar pruebas propias, ya que no existe informacion publica verificable sobre su comportamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), segun el nombre del modelo; detalles no disponibles |
-| Parametros totales | 1.536.606.720 (1,54B) |
-| Parametros activos | 0,1B (aproximadamente 100 millones, segun el nombre) |
+| Arquitectura | Mezcla de expertos (MoE) segun el nombre del modelo; detalles no disponibles |
+| Parametros totales | 1.536.606.720 (~1,54 B) |
+| Parametros activos | ~0,1 B (A0.1B, segun el nombre; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repo de 1,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion fiable sobre la arquitectura proviene del nombre del repositorio: Meguru-1.54B-A0.1B, que sugiere un transformer con capas de mezcla de expertos en el que solo se activan alrededor de 100 millones de parametros por token de los 1.540 millones totales. Este diseno reduce el coste de computo por token en comparacion con un modelo denso del mismo tamano, a cambio de un mayor uso de memoria para almacenar todos los expertos.
+El nombre del modelo sugiere una arquitectura transformer con capas de mezcla de expertos, con 1,54 mil millones de parametros totales y aproximadamente 100 millones activos por token. Sin embargo, la model card no detalla el numero de expertos, la estrategia de enrutamiento, la dimension oculta ni el numero de capas. Tampoco se especifica si emplea atencion completa o alguna variante eficiente.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, la funcion de activacion del router, el numero de expertos ni la estrategia de enrutamiento. Tampoco se documenta si el modelo base fue entrenado desde cero o derivado de otro modelo, ni si incorpora innovaciones como decodificacion especulativa o atencion lineal. La model card no aporta ningun detalle adicional mas alla de la licencia MIT.
+No hay informacion publica sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica indicacion tecnica relevante es que el modelo requiere una rama especifica de llama.cpp (rama meguru del repositorio del autor), lo que implica que su arquitectura no esta integrada en la version principal de llama.cpp y que la implementacion de inferencia es custom.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la unica etiqueta funcional del repositorio es "conversational", lo que indica que el modelo esta orientado a dialogos multi-turno.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse a traves de infraestructura de inferencia estandar compatible con la API de Hugging Face.
-- Razonamiento, codigo y matematicas: no disponible; no hay evidencia publicada de estas capacidades.
+- Generacion de texto conversacional: la etiqueta conversational del repositorio indica un ajuste orientado a dialogo, aunque no hay ejemplos ni evaluaciones publicadas.
+- Mezcla de expertos con activacion reducida: al activar solo ~0,1 B de parametros por token, el coste computacional por token es bajo, adecuado para entornos con CPU.
+- Compatibilidad con endpoints: la etiqueta endpoints_compatible sugiere que puede servirse a traves de infraestructura compatible con la API de Hugging Face, aunque no se detalla el soporte real.
 - Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; la model card no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Razonamiento multi-paso y agentes: no disponible.
+- Capacidades multilingues: no disponible; la model card esta redactada en japones, pero no se declara el idioma de entrenamiento.
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales ligeros en dispositivos: con unos 100 millones de parametros activos, el modelo puede ejecutarse en CPU o en GPUs integradas manteniendo una latencia baja, adecuado para chatbots embebidos en aplicaciones de escritorio o moviles.
-- Prototipado rapido de interfaces de chat: al estar en GGUF y bajo licencia MIT, permite integrarse en demos y pruebas de concepto sin coste de licencia ni infraestructura dedicada.
-- Servicios de respuesta con presupuesto de computo muy ajustado: el bajo numero de parametros activos reduce el coste por token en despliegues con muchas peticiones concurrentes de baja complejidad.
-- Filtrado y clasificacion de conversaciones: puede emplearse como primer nivel en pipelines de atencion al cliente para tareas de enrutamiento o respuestas simples antes de derivar a un modelo mayor.
-- Educacion y experimentacion con arquitecturas MoE: su tamano reducido y su formato GGUF lo hacen util para estudiar el comportamiento de modelos con enrutamiento disperso en hardware modesto.
-- Generacion de texto offline en entornos sin conectividad: al caber en 1,6 GB, puede distribuirse junto con una aplicacion para funcionar localmente sin depender de APIs externas.
+- Prototipado de chatbots ligeros en local: al ser un GGUF de 1,6 GB con licencia MIT, puede ejecutarse en un portatil para experimentar con un pipeline conversacional basico sin depender de servicios en la nube, siempre que se compile la rama meguru de llama.cpp.
+- Experimentacion con arquitecturas MoE de baja activacion: util para investigadores que quieran estudiar el comportamiento de un MoE con ~0,1 B de parametros activos en tareas de generacion, comparandolo con modelos densos de tamano similar.
+- Educacion y docencia: sirve como ejemplo practico de despliegue de un modelo GGUF con una implementacion de inferencia no estandar, ilustrando el flujo de compilacion, carga y generacion.
+- Pruebas de integracion en pipelines de llama.cpp: permite validar herramientas y wrappers que consumen GGUF antes de migrar a modelos mas grandes y documentados.
+- Generacion de texto offline en dispositivos con recursos limitados: su reducido numero de parametros activos lo hace candidato para entornos sin GPU, aunque el rendimiento real no esta medido.
+- Base para fine-tuning experimental: la licencia MIT facilita adaptaciones internas, si bien la falta de documentacion sobre el tokenizador y la arquitectura encarece el proceso.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio GGUF ocupa 1,6 GB, por lo que la inferencia requiere del orden de 2 GB de memoria, dependiendo del nivel de cuantizacion y del contexto utilizado.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente; tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU dedicada moderna e incluso en GPUs integradas con memoria compartida suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput estimados: no disponibles; dependerian del hardware y de la cuantizacion concreta.
+- VRAM estimada: al tratarse de un GGUF de 1,6 GB, la inferencia con cuantizaciones de 4-5 bits deberia caber en menos de 2 GB de memoria, aunque el nivel exacto de cuantizacion del repositorio no se especifica.
+- GPU recomendadas: no hay datos oficiales; por tamano, cualquier GPU consumer con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060) deberia ser suficiente en teoria.
+- CPU: el bajo numero de parametros activos sugiere viabilidad en CPU, pero no se han publicado cifras de latencia ni throughput.
+- Opciones de despliegue: llama.cpp es el unico soportado de forma explicita, y requiere la rama meguru del repositorio del autor (https://github.com/kishida/llama.cpp/tree/meguru). No hay confirmacion de soporte en vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Meguru-1.54B-A0.1B | 1,54B | 0,1B | no disponible | MIT | GGUF |
-| Qwen1.5-MoE-A2.7B | 14,3B | 2,7B | 32K | Apache 2.0 | safetensors, GGUF |
-| Phi-2 | 2,7B | denso | 2K | MIT | safetensors, GGUF |
-| TinyLlama-1.1B | 1,1B | denso | 2K | Apache 2.0 | safetensors, GGUF |
+| Meguru-1.54B-A0.1B | 1,54 B totales / ~0,1 B activos | no disponible | MIT | GGUF | Requiere rama custom de llama.cpp; sin benchmarks |
+| Qwen2.5-1.5B | 1,5 B densos | 32 K | Apache 2.0 | safetensors, GGUF | Documentado, benchmarks publicos, soporte amplio |
+| SmolLM2-1.7B | 1,7 B densos | 8 K | Apache 2.0 | safetensors, GGUF | Entrenado con datos publicos, evaluaciones disponibles |
+| TinyLlama-1.1B | 1,1 B densos | 2 K | Apache 2.0 | safetensors, GGUF | Ampliamente usado como base de experimentacion |
 
-La comparativa es orientativa: Meguru destaca por su numero de parametros activos extremadamente bajo, pero la falta de benchmarks impide establecer una comparacion de rendimiento real con estas alternativas.
+La comparacion es orientativa: los tres alternativos son modelos densos con documentacion y evaluaciones publicas, mientras que Meguru carece de ambas. Su unica ventaja diferencial seria el bajo numero de parametros activos, no cuantificado en ningun benchmark.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia, sin informacion sobre entrenamiento, idiomas o evaluaciones, lo que dificulta evaluar su idoneidad para produccion.
-- Riesgo de alucinacion: con solo 0,1B de parametros activos, la capacidad de razonamiento y el conocimiento factual son previsiblemente limitados, aunque no hay datos que lo cuantifiquen.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Limitaciones de contexto e idioma: se desconocen la ventana de contexto y los idiomas soportados; no debe asumirse un buen rendimiento en castellano.
-- Licencia: MIT permite uso comercial y modificacion sin restricciones, pero no exime de responsabilidad sobre el contenido generado.
-- Madurez: el repositorio tiene cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- Documentacion practicamente inexistente: no hay informacion sobre datos de entrenamiento, idiomas, contexto ni alineacion, lo que impide evaluar sesgos o calidad.
+- Requiere una rama no estandar de llama.cpp: la integracion en produccion exige compilar y mantener un fork, con el riesgo de quedarse sin actualizaciones.
+- Riesgo de alucinacion desconocido: sin evaluaciones publicadas no es posible estimar la fiabilidad factual del modelo.
+- Idiomas no declarados: la model card esta en japones, pero no se confirma que el modelo este entrenado en ese idioma ni en otros.
+- Sin soporte confirmado de tool calling ni agentes: no apto para pipelines que dependan de function calling.
+- Licencia MIT: permisiva para uso comercial, pero sin garantias del autor; la ausencia de documentacion traslada todo el riesgo de evaluacion al integrador.
+- Adopcion muy baja (122 descargas, 0 likes en el momento de la consulta): sin comunidad que reporte errores ni casos de uso validados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kishida/Meguru-1.54B-A0.1B-GGUF
+- Rama de llama.cpp requerida: https://github.com/kishida/llama.cpp/tree/meguru
+- Repositorio principal de llama.cpp: https://github.com/ggml-org/llama.cpp

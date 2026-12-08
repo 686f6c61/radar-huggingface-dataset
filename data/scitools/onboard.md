@@ -2,119 +2,123 @@
 
 ## Resumen
 
-SciTools/OnBoard es un repositorio de Hugging Face mantenido por Scientific Toolworks, Inc. que actúa como espejo estable de los modelos GGUF recomendados para la herramienta OnBoard, el módulo de inteligencia artificial local integrado en Understand, el analizador estático de código de SciTools. El repositorio no contiene un modelo único, sino siete cuantizaciones de 4 bits de distintos modelos base (OpenAI gpt-oss-120b, Alibaba Qwen3.6-35B-A3B, Qwen3.5 9B, Qwen3.5 2B, y Google Gemma 4 12B, E4B y E2B), todos bajo licencia Apache-2.0 y preparados para servirse con llama.cpp mediante el binario `ullama` que se distribuye con OnBoard.
+SciTools/OnBoard no es un modelo entrenado por SciTools, sino un repositorio espejo que aloja las cuantizaciones GGUF de 4 bits que el instalador de OnBoard y su herramienta Understand ofrecen para servir con llama.cpp (distribuido como `ullama`). El repositorio agrupa siete modelos de terceros de distintos tamanos y familias —gpt-oss-120b de OpenAI, Qwen3.6-35B-A3B, Qwen3.5 9B y 2B de Alibaba, y Gemma 4 12B, E4B y E2B de Google—, todos bajo licencia Apache-2.0 y espejados sin modificaciones desde los repositorios originales de Unsloth.
 
-La relevancia de este repositorio radica en que ofrece una selección curada y probada por SciTools sobre datos reales de proyectos de Understand: cada modelo se sometió a una prueba de chat (capacidad de responder preguntas sobre una base de código usando las herramientas de análisis de OnBoard) y a un benchmark de resúmenes de código que califica la precisión de las descripciones generadas frente al código fuente. Los modelos que no superaron estas pruebas (Qwen3.5 4B, Apriel 1.6, Gemma 4 31B y Phi-4 Mini) fueron eliminados del repositorio en agosto de 2026. El tamaño total del repositorio es de 140,1 GB, con un peso combinado de los archivos GGUF que suma aproximadamente 107,6 GB.
+El proposito es practico: dar alojamiento estable a los pesos que el instalador descarga automaticamente y ofrecer una guia de seleccion basada en pruebas propias de cualificacion sobre datos reales de proyectos de Understand, con un test de chat que mide la calidad de respuesta sobre un codigo base y un benchmark de resumenes de codigo que evalua la precision de las visiones generales generadas frente al fuente.
 
-## Especificaciones técnicas
+La relevancia es doble. Por un lado, documenta una politica de cuantizacion coherente (Q4_K_M para modelos de 12B o menos, Unsloth Dynamic UD-Q4_K_XL para el MoE grande, y QAT para Gemma 4 E4B). Por otro, el dato de parametros de safetensors del repositorio (11.907.350.576) no corresponde a ningun modelo individual, sino al agregado de los pesos alojados, por lo que no debe interpretarse como el tamano de un unico modelo.
 
-El repositorio contiene siete modelos independientes, cada uno con sus propias especificaciones. La siguiente tabla resume las características principales de cada archivo GGUF:
+## Especificaciones tecnicas
 
-| Parámetro | gpt-oss-120b | Qwen3.6-35B-A3B | Gemma 4 12B | Qwen3.5 9B | Gemma 4 E4B | Gemma 4 E2B | Qwen3.5 2B |
-|---|---|---|---|---|---|---|---|
-| Arquitectura | MoE (no disponible) | MoE | Transformer denso | Transformer denso | Transformer denso | Transformer denso | Transformer denso |
-| Parámetros totales | ~120 mil millones | ~35 mil millones (A3B activos) | ~12 mil millones | ~9 mil millones | ~4 mil millones | ~2 mil millones | ~2 mil millones |
-| Parámetros activos | no disponible | 3 mil millones | — | — | — | — | — |
-| Longitud de contexto | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Cuantización | Q4_K_M (2 partes) | UD-Q4_K_XL | Q4_K_M | Q4_K_M | Q4_K_M | Q4_K_M | Q4_K_M |
-| Idiomas soportados | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 |
-| Formato de pesos | GGUF | GGUF | GGUF | GGUF | GGUF | GGUF | GGUF |
-| Tamaño del archivo | 63 GB (2 partes) | 22,4 GB | 7,1 GB | 5,7 GB | 5,0 GB | 3,1 GB | 1,3 GB |
+| Parametro | Valor |
+|---|---|
+| Arquitectura | no disponible (repositorio espejo; agrupa modelos transformer y MoE de terceros) |
+| Parametros totales | 11.907.350.576 (agregado de safetensors del repositorio, no de un modelo unico) |
+| Parametros activos | no disponible (Qwen3.6-35B-A3B es MoE; el resto no consta) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF 4 bits: Q4_K_M, UD-Q4_K_XL (Unsloth Dynamic) y QAT UD-Q4_K_XL |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (para llama.cpp) |
 
-Nota: el dato de 11.907.350.576 parámetros indicado en la ficha de Hugging Face corresponde probablemente al Gemma 4 12B, pero no se puede confirmar con la información disponible.
+Relacion de ficheros alojados:
+
+| Fichero | Modelo | Empresa (pais) | Licencia | Origen |
+|---|---|---|---|---|
+| gpt-oss-120b-Q4_K_M-0000?-of-00002.gguf | gpt-oss-120b | OpenAI (EE. UU.) | Apache-2.0 | unsloth/gpt-oss-120b-GGUF |
+| Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf | Qwen3.6-35B-A3B | Alibaba (China) | Apache-2.0 | unsloth/Qwen3.6-35B-A3B-GGUF |
+| gemma-4-12b-it-Q4_K_M.gguf | Gemma 4 12B | Google (EE. UU.) | Apache-2.0 | unsloth/gemma-4-12b-it-GGUF |
+| Qwen3.5-9B-Q4_K_M.gguf | Qwen3.5 9B | Alibaba (China) | Apache-2.0 | unsloth/Qwen3.5-9B-GGUF |
+| gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf | Gemma 4 E4B | Google (EE. UU.) | Apache-2.0 | unsloth/gemma-4-E4B-it-qat-GGUF |
+| gemma-4-E2B-it-Q4_K_M.gguf | Gemma 4 E2B | Google (EE. UU.) | Apache-2.0 | unsloth/gemma-4-E2B-it-GGUF |
+| Qwen3.5-2B-Q4_K_M.gguf | Qwen3.5 2B | Alibaba (China) | Apache-2.0 | unsloth/Qwen3.5-2B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa modelos de tres arquitecturas distintas. Los modelos de Google (Gemma 4 12B, E4B y E2B) son transformadores densos con atención completa, entrenados con técnicas de destilación y alineación por refuerzo de Google, con un enfoque en capacidades de chat y razonamiento. Los modelos de Alibaba (Qwen3.6-35B-A3B y Qwen3.5 9B/2B) usan la familia de arquitecturas Qwen, donde el modelo de 35 mil millones es una Mixture of Experts (MoE) con 3 mil millones de parámetros activos, mientras que los de 9 y 2 mil millones son densos. El modelo de OpenAI (gpt-oss-120b) es un MoE de gran escala de 120 mil millones de parámetros con un diseño de atención dispersa.
+El repositorio no entrena ningun modelo ni documenta arquitecturas propias: es un espejo de ficheros GGUF ya cuantizados por Unsloth a partir de los pesos originales de OpenAI, Alibaba y Google. No se publican datos sobre numero de tokens de entrenamiento, composicion del dataset ni procesos de RLHF o DPO para ningun miembro del conjunto, y esa informacion debe consultarse en las model cards de los repositorios de origen.
 
-Todos los archivos han sido cuantizados a 4 bits: Q4_K_M para los modelos de hasta 12 mil millones de parámetros y la cuantización dinámica UD-Q4_K_XL de Unsloth para el modelo MoE grande, donde la calidad del cuantizado dinámico importa más. SciTools no modificó los pesos originales; se limitó a espejar los archivos GGUF de los repositorios de Unsloth. La política de cuantización y los ajustes de muestreo por modelo se documentan en el repositorio `stinb/ullama` (archivos `model_info.md` y `launcher/ullama-models.conf`).
-
-El proceso de selección incluyó pruebas de calificación sobre datos reales de proyectos de Understand: una prueba de chat que mide la capacidad del modelo para responder preguntas sobre un código usando las herramientas de análisis de OnBoard, y un benchmark de resumen de código que evalúa la precisión de las descripciones generadas. Los modelos que no superaron estas pruebas fueron eliminados del repositorio.
+La unica innovacion tecnica documentada es la politica de cuantizacion. Se usa Q4_K_M para modelos de hasta 12B por su equilibrio entre tamano y fidelidad; para el MoE grande (Qwen3.6-35B-A3B) se emplea Unsloth Dynamic UD-Q4_K_XL, donde la ventaja de calidad de la cuantizacion dinamica es mas determinante; y Gemma 4 E4B es la excepcion, con la build QAT de Google en UD-Q4_K_XL, que supero el test de chat en 3 de 3 ejecuciones y ocupa menos que el Q4_K_M equivalente. El fichero anterior `gemma-4-E4B-it-Q4_K_M.gguf` se mantiene por compatibilidad con instalaciones existentes. gpt-oss-120b se distribuye en dos partes que deben descargarse en el mismo directorio, apuntando el servidor a la parte 1, ya que llama.cpp localiza la segunda automaticamente.
 
 ## Capacidades
 
-- **Análisis de código local**: todos los modelos están diseñados para ejecutarse en el entorno del cliente, sin depender de servicios externos de IA, lo que garantiza privacidad y control de los datos.
-- **Chat sobre bases de código**: los modelos responden preguntas sobre un proyecto de software usando las herramientas de análisis de OnBoard (grafo de dependencias, métricas, estructura, etc.).
-- **Generación de resúmenes de código**: producen descripciones de alto nivel de módulos, funciones o clases, evaluadas por precisión frente al código fuente.
-- **Tool calling**: los modelos se integran con las herramientas de análisis de OnBoard mediante llamadas a funciones, lo que les permite consultar información estructural del código antes de responder.
-- **Capacidades multilingües**: no se han publicado datos sobre los idiomas soportados en la información disponible, aunque los modelos base (Gemma, Qwen, gpt-oss) son multilingües por diseño.
-- **Razonamiento de múltiples pasos**: los modelos de mayor tamaño (gpt-oss-120b, Qwen3.6-35B-A3B) muestran capacidad de razonamiento profundo al analizar código, según las pruebas de SciTools.
-- **Chat general**: el modelo Gemma 4 12B destacó en las pruebas de chat, mostrando buenas capacidades conversacionales más allá del análisis de código.
+- Generacion de texto conversacional en espanol y otros idiomas (los idiomas concretos no estan documentados en el repositorio).
+- Comprension y analisis de codigo base: respuesta a preguntas sobre un proyecto usando las herramientas de analisis de OnBoard.
+- Generacion de resumenes de codigo (overviews) evaluados por precision frente al fuente.
+- Razonamiento multi-paso orientado a tareas de ingenieria de software, en la medida en que lo permitan los modelos subyacentes.
+- Soporte de tool calling y function calling: no documentado explicitamente en este repositorio; depende del modelo subyacente y de la plantilla de chat configurada en llama.cpp.
+- Ejecucion local sin conexion mediante llama.cpp y el binario `ullama` incluido en OnBoard y Understand.
+- Seleccion automatica de modelo segun la memoria de la maquina mediante `ullama-recommend`.
+- Capacidades multimodales, de audio o modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Análisis de código legado**: un desarrollador puede preguntar a OnBoard "¿qué hace esta función?" o "¿dónde se usa esta variable?" y obtener respuestas contextualizadas basadas en el análisis estático del proyecto, gracias a la integración con las herramientas de Understand.
-- **Generación de documentación automática**: los modelos producen resúmenes precisos de módulos y funciones, que pueden usarse para documentar proyectos con poco mantenimiento de documentación manual.
-- **Onboarding de nuevos desarrolladores**: como sugiere la propia página de Onboarding de SciTools, los modelos ayudan a los nuevos ingenieros a entender la estructura de un código base grande, respondiendo preguntas sobre arquitectura y flujo de datos.
-- **Revisión de código asistida**: los desarrolladores pueden pedir al modelo que identifique posibles problemas de diseño o dependencias no deseadas, usando las herramientas de análisis de OnBoard para fundamentar la respuesta.
-- **Chat técnico en entornos aislados**: para empresas con políticas estrictas de privacidad, el modelo local permite consultas técnicas sobre código sin enviar datos a servidores externos, cumpliendo requisitos de cumplimiento normativo.
-- **Resúmenes de cambios y commits**: los modelos pueden generar descripciones de los cambios realizados en un commit o rama, ayudando a mantener historiales de versiones legibles.
+- Asistencia al desarrollador sobre un codigo base concreto: el modelo responde preguntas sobre clases, dependencias y flujos de control usando las herramientas de analisis de OnBoard, lo que resulta adecuado porque el instalador ya integra el modelo y el contexto del proyecto sin salir de la maquina.
+- Generacion de documentacion de arquitectura: a partir del analisis de Understand, el modelo produce resumenes de alto nivel del codigo, tarea en la que gpt-oss-120b y Qwen3.6-35B-A3B obtuvieron los mejores resultados segun las pruebas del autor.
+- Revision de codigo en local para entornos con requisitos de confidencialidad: al ejecutarse con llama.cpp y pesos Apache-2.0, el codigo no abandona la maquina, lo que encaja en auditorias internas y proyectos bajo NDA.
+- Incorporacion de nuevos miembros al equipo: un modelo de 12B o menos sirve para conversaciones multi-turno sobre el codigo, explicando modulos y respondiendo dudas de onboarding sin coste por token.
+- Despliegue en estaciones de trabajo modestas: Gemma 4 E2B (3,1 GB) y Qwen3.5 2B (1,3 GB) permiten disponer de asistencia de codigo en equipos con poca memoria, con la contrapartida de menor calidad en chat.
+- Servicio de chat tecnico en equipos pequenos: Gemma 4 12B (7,1 GB) fue el modelo con mejores respuestas de chat en las pruebas del autor, adecuado para un uso diario en portatiles con GPU consumer.
+- Evaluacion comparativa de modelos locales: el repositorio y sus notas de cualificacion permiten reproducir el test de chat y el benchmark de resumenes sobre datos propios antes de fijar un modelo en produccion.
 
 ## Benchmarks y rendimiento
 
-SciTools realizó pruebas de calificación propias sobre datos reales de proyectos de Understand, pero no publicó resultados numéricos detallados en la información disponible. La tabla siguiente resume las conclusiones cualitativas de esas pruebas:
+No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo aporta resultados cualitativos de sus propias pruebas de cualificacion:
 
-| Modelo | Resultado de la prueba de chat | Resultado del benchmark de resúmenes | Nota adicional |
-|---|---|---|---|
-| gpt-oss-120b | No destacado | Más preciso en resúmenes de código | Rápido para su tamaño |
-| Qwen3.6-35B-A3B | No destacado | Muy preciso | Mucho más rápido que otros modelos de su tamaño |
-| Gemma 4 12B | Mejor resultado de todos los probados | No destacado | Mejor chat de la selección |
-| Qwen3.5 9B | Buen resultado | No destacado | Profundiza más en el código antes de responder |
-| Gemma 4 E4B | Buen resultado | No destacado | — |
-| Gemma 4 E2B | Buen resultado | Buen resultado | Modelo predeterminado de OnBoard |
-| Qwen3.5 2B | Resultado deficiente | Resultado muy bueno | Escribe resúmenes rápidos pero falla en chat |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Modelo | Tamano de descarga | Resultado en pruebas del autor |
+|---|---|---|
+| gpt-oss-120b | 63 GB (2 partes) | Resumenes de codigo mas precisos y rapido para su tamano; requiere unos 128 GB de maquina |
+| Qwen3.6-35B-A3B | 22,4 GB | Resumenes de codigo muy precisos y mucho mas rapido que otros modelos de su talla |
+| Gemma 4 12B | 7,1 GB | Mejores respuestas de chat de todos los modelos probados |
+| Qwen3.5 9B | 5,7 GB | Buen resultado en chat y analisis algo mas profundo del codigo antes de responder |
+| Gemma 4 E4B | 4,2 GB | Buen resultado en el test de chat; 3 de 3 ejecuciones superadas con la build QAT |
+| Gemma 4 E2B | 3,1 GB | Modelo por defecto de OnBoard; bueno en chat y en resumenes de codigo |
+| Qwen3.5 2B | 1,3 GB | Resumenes de codigo buenos y muy rapidos, pero con dificultades en el test de chat |
 
 ## Requisitos de hardware
 
-- **gpt-oss-120b**: requiere aproximadamente 128 GB de RAM para ejecutarse cómodamente con la cuantización Q4_K_M (63 GB de archivo). No cabe en GPUs de consumo estándar; se recomienda un servidor con varias A100/H100 o una máquina con RAM grande.
-- **Qwen3.6-35B-A3B**: 22,4 GB de archivo, necesita aproximadamente 32-48 GB de RAM. Cabe en GPUs de 48 GB (A6000, RTX 6000 Ada) o en configuraciones de doble GPU.
-- **Gemma 4 12B**: 7,1 GB de archivo, puede ejecutarse en GPUs de consumo como RTX 3090/4090 (24 GB) o en sistemas con 16 GB de RAM con cuantización adicional.
-- **Qwen3.5 9B**: 5,7 GB de archivo, funciona en GPUs de consumo de 8-12 GB de VRAM (RTX 3070/4060) y en Macs con 16 GB de RAM.
-- **Gemma 4 E4B**: 5,0 GB, similar al Qwen3.5 9B, compatible con GPUs de 8 GB.
-- **Gemma 4 E2B**: 3,1 GB, el modelo predeterminado de OnBoard, se ejecuta en cualquier GPU con 6 GB de VRAM o en sistemas con 8 GB de RAM.
-- **Qwen3.5 2B**: 1,3 GB, puede ejecutarse en CPU sin GPU, con buena velocidad para resúmenes de código.
-
-Todos los modelos se sirven con llama.cpp mediante el binario `ullia` incluido en OnBoard y Understand. También son compatibles con cualquier runtime que soporte GGUF (vLLM, Ollama, TGI, llama.cpp).
+- VRAM y memoria estimadas por tamano de descarga: Qwen3.5 2B unos 1,3 GB; Gemma 4 E2B unos 3,1 GB; Gemma 4 E4B unos 4,2 GB; Qwen3.5 9B unos 5,7 GB; Gemma 4 12B unos 7,1 GB; Qwen3.6-35B-A3B unos 22,4 GB; gpt-oss-120b unos 63 GB repartidos en dos ficheros.
+- gpt-oss-120b requiere aproximadamente una maquina de 128 GB de memoria segun el autor; el resto cabe en equipos de consumo con suficiente RAM o VRAM.
+- GPU recomendadas: no disponibles de forma explicita. Por tamano, los modelos de 1,3 a 7,1 GB caben en GPUs consumer tipo RTX 3060, 4060 o 4090; Qwen3.6-35B-A3B y gpt-oss-120b requieren configuraciones de mayor memoria (A100, H100 o descompresion parcial en CPU).
+- Despliegue: llama.cpp a traves del binario `ullama` incluido en OnBoard y Understand; tambien es posible servir los GGUF con llama.cpp estandar u Ollama, aunque esto ultimo no esta documentado por el autor.
+- Latencia y throughput: no disponibles como cifras. El autor solo indica comparaciones relativas (Qwen3.6-35B-A3B "mucho mas rapido" que otros modelos de su talla y Qwen3.5 2B "muy rapido" generando resumenes).
 
 ## Comparativa con modelos similares
 
-Los modelos de este repositorio se comparan entre sí en las pruebas de SciTools. La siguiente tabla resume las diferencias clave:
+La comparativa natural es entre los propios miembros del repositorio, ya que todos comparten licencia Apache-2.0 y formato GGUF:
 
-| Modelo | Parámetros | Contexto | Rendimiento en código | Licencia | Uso recomendado |
+| Modelo | Tamano | Tipo | Contexto | Calidad chat (autor) | Calidad resumen (autor) |
 |---|---|---|---|---|---|
-| gpt-oss-120b | ~120B | no disponible | Mejor en resúmenes | Apache-2.0 | Máquinas de 128 GB |
-| Qwen3.6-35B-A3B | 35B (3B activos) | no disponible | Muy bueno, rápido | Apache-2.0 | Máquinas de 32-48 GB |
-| Gemma 4 12B | ~12B | no disponible | Bueno en chat | Apache-2.0 | GPUs de 24 GB |
-| Qwen3.5 9B | ~9B | no disponible | Bueno en chat y resúmenes | Apache-2.0 | GPUs de 8-16 GB |
-| Gemma 4 E2B | ~2B | no disponible | Bueno en ambos | Apache-2.0 | Default de OnBoard |
-| Qwen3.5 2B | ~2B | no disponible | Rápido en resúmenes | Apache-2.0 | CPU o GPUs de 4 GB |
+| gpt-oss-120b | 63 GB | no disponible | no disponible | no evaluado | La mas alta |
+| Qwen3.6-35B-A3B | 22,4 GB | MoE | no disponible | no evaluado | Muy alta, muy rapido |
+| Gemma 4 12B | 7,1 GB | no disponible | no disponible | La mas alta | no evaluado |
+| Qwen3.5 9B | 5,7 GB | no disponible | no disponible | Buena | no evaluado |
+| Gemma 4 E4B | 4,2 GB | no disponible | no disponible | Buena | no evaluado |
+| Gemma 4 E2B | 3,1 GB | no disponible | no disponible | Buena | Buena |
+| Qwen3.5 2B | 1,3 GB | no disponible | no disponible | Baja | Buena y muy rapida |
 
-La selección de SciTools se basa en el equilibrio entre calidad de respuesta y recursos necesarios. Los modelos de 2-4 mil millones son adecuados para equipos modestos, mientras que los de 35 y 120 mil millones requieren infraestructura dedicada.
+Frente a alternativas externas de la misma categoria (asistentes de codigo locales empaquetados con su herramienta), no hay datos comparativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- **Riesgo de alucinación**: la propia model card de SciTools advierte que "AI is AI — every model gets things wrong" y recomienda tratar cualquier respuesta como un punto de partida, no como un hecho verificado.
-- **Sesgos potenciales**: los modelos base (Gemma, Qwen, gpt-oss) pueden tener sesgos heredados de sus datos de entrenamiento, especialmente en idiomas distintos del inglés y en contextos culturales específicos.
-- **Limitaciones de contexto**: no se han publicado datos sobre la longitud de contexto de los modelos, pero los archivos GGUF de 4-bit suelen admitir ventanas de 8K a 128K tokens según el modelo base.
-- **Restricciones de licencia**: todos los modelos están bajo Apache-2.0, lo que permite uso comercial, modificación y redistribución, siempre que se mantenga el aviso de licencia y se indiquen los cambios realizados.
-- **Dependencia de llama.cpp**: los archivos están preparados específicamente para llama.cpp; aunque son compatibles con otros servidores GGUF, no se garantiza el comportamiento con otros backends.
-- **Modelos eliminados**: los modelos que no superaron las pruebas de calificación (Qwen3.5 4B, Apriel 1.6, Gemma 4 31B, Phi-4 Mini) fueron eliminados del repositorio, lo que indica que la selección es dinámica y puede cambiar.
-- **Rendimiento variable según el tamaño**: los modelos más pequeños (2B) muestran un rendimiento deficiente en chat, por lo que no son adecuados para tareas de conversación complejas.
+- El repositorio no contiene un modelo propio: es un espejo. Cualquier limitacion de sesgo, alucinacion o idioma depende del modelo subyacente y debe consultarse en su model card original.
+- El autor advierte explicitamente de que todos los modelos se equivocan y que cualquier respuesta debe tratarse como punto de partida, no como verdad establecida.
+- Las cuantizaciones de 4 bits introducen perdida de calidad respecto a los pesos originales; la eleccion de Q4_K_M, UD-Q4_K_XL y QAT responde a minimizarla, pero no la elimina.
+- El dato de parametros de safetensors (11.907.350.576) es un agregado del repositorio y no describe ningun modelo individual; usarlo como referencia de tamano seria un error.
+- La longitud de contexto y los idiomas soportados no estan documentados; no deben asumirse valores concretos sin consultar los repositorios de origen.
+- gpt-oss-120b necesita descargar las dos partes en el mismo directorio y apuntar el servidor a la parte 1; un manejo incorrecto provoca fallo de carga.
+- El fichero `gemma-4-E4B-it-Q4_K_M.gguf` se mantiene solo por compatibilidad; las instalaciones nuevas deberian usar la build QAT UD-Q4_K_XL.
+- Licencia Apache-2.0 en todos los ficheros, sin modificaciones respecto al origen, lo que permite uso comercial; conviene verificar igualmente las condiciones de los repositorios originales de cada modelo.
+- El rendimiento medido por el autor corresponde a sus pruebas de cualificacion sobre datos de Understand, no a benchmarks academicos estandar, por lo que no es directamente comparable con resultados publicados de MMLU o HumanEval.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SciTools/OnBoard
-- Página de OnBoard de SciTools: https://scitools.com/onboard
-- Página de onboarding de Understand: https://scitools.com/onboarding
-- Documentación de Understand AI Rebooted: https://support.scitools.com/support/solutions/articles/70000679777-understand-ai-rebooted
-- Repositorio de la herramienta `ullama`: https://github.com/stinb/ullama
-- Modelo gpt-oss-120b GGUF (fuente): https://huggingface.co/unsloth/gpt-oss-120b-GGUF
-- Modelo Qwen3.6-35B-A3B GGUF (fuente): https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
-- Modelo Gemma 4 12B GGUF (fuente): https://huggingface.co/unsloth/gemma-4-12b-it-GGUF
-- Modelo Qwen3.5 9B GGUF (fuente): https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
-- Modelo Gemma 4 E4B GGUF (fuente): https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF
-- Modelo Gemma 4 E2B GGUF (fuente): https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
-- Modelo Qwen3.5 2B GGUF (fuente): https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/SciTools/OnBoard
+- Documentacion de Understand sobre eleccion de modelo local: https://docs.scitools.com/help/ai/choose-a-local-llm.html
+- Repositorio espejo de gpt-oss-20b: https://huggingface.co/SciTools/gpt-oss
+- Origen gpt-oss-120b GGUF: https://huggingface.co/unsloth/gpt-oss-120b-GGUF
+- Origen Qwen3.6-35B-A3B GGUF: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
+- Origen Gemma 4 12B GGUF: https://huggingface.co/unsloth/gemma-4-12b-it-GGUF
+- Origen Qwen3.5 9B GGUF: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+- Origen Gemma 4 E4B QAT GGUF: https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF
+- Origen Gemma 4 E2B GGUF: https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
+- Origen Qwen3.5 2B GGUF: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF

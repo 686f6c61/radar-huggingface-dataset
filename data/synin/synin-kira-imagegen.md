@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Synin-Kira-ImageGen es un modelo de generación de imágenes texto-a-imagen publicado por el usuario Synin en Hugging Face. El repositorio contiene pesos en formato safetensors con un total de 20.430.401.088 parámetros (aproximadamente 20,4 mil millones) y un tamaño de repositorio de 57,7 GB. La model card del autor está construida sobre la documentación de Qwen-Image-2512, la actualización de diciembre del modelo fundacional de generación de imágenes de Alibaba Qwen, e incluye referencias explícitas a los pipelines `QwenImagePipeline` de la librería diffusers.
+Synin-Kira-ImageGen es un checkpoint de generación de imágenes texto-a-imagen publicado por el usuario Synin en Hugging Face. Se trata de un derivado (fine-tune o reempaquetado) del modelo Qwen-Image-2512 de Alibaba Qwen, la actualización de diciembre de 2025 del modelo fundacional de imagen de la familia Qwen. El repositorio se distribuye con la librería diffusers y se carga mediante la clase `QwenImagePipeline`, lo que lo hace inmediatamente utilizable en pipelines estándar de Python.
 
-El modelo se presenta como un sistema de difusión para síntesis de imágenes fotorrealistas, con mejoras declaradas en realismo humano, detalle de elementos naturales y renderizado de texto dentro de la imagen. La información disponible vincula el modelo con la familia Qwen-Image y con el identificador arXiv 2508.02324, aunque no se detalla en la información proporcionada qué modificaciones concretas ha introducido Synin respecto al modelo base de Qwen.
+El modelo resuelve el problema de la generación fotorrealista de imágenes a partir de descripciones textuales, con mejoras específicas en realismo humano, detalle de elementos naturales y renderizado de texto dentro de la imagen. Con aproximadamente 20.400 millones de parámetros (20,43 B), se sitúa en la gama alta de los modelos de difusión open source, y su licencia Apache 2.0 permite uso comercial sin restricciones de atribución.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo de difusión de gran tamaño (20,4 mil millones de parámetros) con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales; por otro, advierte de que el repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que se trata de una publicación reciente y sin validación comunitaria. El soporte declarado de idiomas se limita a inglés y chino.
+Es relevante ahora porque la model card original de Qwen afirma que, tras más de 10.000 rondas de evaluación ciega en AI Arena, Qwen-Image-2512 es el modelo open source más fuerte de su categoría y competitivo frente a modelos cerrados. Este checkpoint concreto, sin embargo, cuenta con muy poca tracción (27 descargas, 0 likes) y no aporta documentación propia, por lo que debe tratarse con cautela en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión texto-a-imagen (pipeline `QwenImagePipeline` de diffusers); arquitectura interna no detallada en la información disponible |
-| Parametros totales | 20.430.401.088 (20,4 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en safetensors, presumiblemente en bfloat16/float32 |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Modelo de difusión texto-a-imagen (pipeline `QwenImagePipeline` de diffusers); arquitectura interna exacta no disponible en la información proporcionada |
+| Parametros totales | 20.430.401.088 (~20,43 B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible en la información proporcionada (pesos en safetensors, presumiblemente bfloat16) |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible identifica el modelo como un pipeline de difusión texto-a-imagen integrado en diffusers bajo la clase `QwenImagePipeline`, coherente con la familia Qwen-Image de Alibaba. El recuento de parámetros (20,4 mil millones) y el tamaño del repositorio (57,7 GB) son compatibles con un modelo de difusión de gran escala, pero no se especifica en la información proporcionada la arquitectura interna (tipo de backbone, número de bloques, mecanismo de atención, uso de VAE o de un codificador de texto concreto).
+La información disponible no detalla la arquitectura interna más allá de que se ejecuta mediante `QwenImagePipeline` de diffusers y de que el modelo base es Qwen-Image-2512. No se especifican el tipo de backbone (por ejemplo, transformer de difusión con atención completa o linear), el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se documenta el proceso de fine-tune que Synin haya podido aplicar sobre el modelo base.
 
-Respecto al entrenamiento, la model card hace referencia a Qwen-Image-2512 como actualización de diciembre del modelo base lanzado en agosto, e indica mejoras en realismo humano, detalle de elementos naturales y renderizado de texto. No se detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se especifica si Synin ha realizado un ajuste fino sobre el modelo base de Qwen o si el repositorio es una redistribución. La información disponible no permite confirmar innovaciones técnicas como decodificación especulativa o atención lineal.
+Lo que sí se documenta, en la model card heredada de Qwen-Image-2512, son las mejoras de la versión de diciembre frente a la de agosto: mayor realismo en sujetos humanos (reducción del aspecto "generado por IA"), renderizado más fino de paisajes y pelaje animal, y mejor precisión y maquetación del texto incrustado en la imagen. El código de ejemplo emplea `true_cfg_scale=4.0`, `num_inference_steps=50` y resoluciones por relación de aspecto entre 928×1664 y 1664×928, con soporte de prompt negativo.
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales (text-to-image) mediante prompts en inglés y chino.
-- Soporte de prompts negativos para controlar la generación y evitar artefactos indeseados.
-- Generación con múltiples relaciones de aspecto predefinidas: 1:1 (1328x1328), 16:9 (1664x928), 9:16 (928x1664), 4:3 (1472x1104), 3:4 (1104x1472), 3:2 (1584x1056) y 2:3 (1056x1584).
-- Control del número de pasos de inferencia (el ejemplo de la model card usa 50 pasos) y de la escala de guiado (`true_cfg_scale`, con valor 4.0 en el ejemplo).
-- Reproducibilidad mediante semilla manual (`torch.Generator`).
-- Renderizado de texto dentro de la imagen con mejoras declaradas de precisión y composición multimodal (texto e imagen).
-- Realismo humano mejorado según la documentación del modelo base Qwen-Image-2512.
-- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso, por tratarse de un modelo de generación de imágenes.
+- Generación de imágenes texto-a-imagen de alta resolución con relaciones de aspecto predefinidas (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3).
+- Fotorrealismo humano mejorado: rasgos faciales detallados y contexto ambiental coherente.
+- Renderizado de texto dentro de la imagen con mejor maquetación y fidelidad.
+- Composición multimodal texto + imagen (escenas con carteles, banners, objetos rotulados).
+- Soporte de prompt negativo para suprimir artefactos (baja resolución, deformidades anatómicas, saturación, aspecto de cera).
+- Control de semilla para reproducibilidad (`torch.Generator` con semilla manual).
+- Capacidades multilingües de prompt limitadas a inglés y chino.
+- No se documenta soporte de tool calling, agentes, visión de entrada ni audio: es un modelo puramente generativo de imagen.
 
 ## Casos de uso
 
-- Generación de imágenes para redes sociales y marketing: el modelo permite producir ilustraciones y fotografías sintéticas en relaciones de aspecto adaptadas a cada plataforma (16:9 para web, 9:16 para historias verticales) con un solo pipeline de diffusers.
-- Creación de retratos fotorrealistas para prototipado de producto: la mejora declarada en realismo humano y detalle facial permite generar avatares y figuras humanas con mayor naturalidad, útil en maquetas de aplicaciones y demos.
-- Generación de material gráfico con texto integrado: la mejora en renderizado de texto facilita crear carteles, banners y composiciones donde el texto debe ser legible y estar bien compuesto.
-- Ilustración de escenarios naturales y paisajes: el detalle declarado en elementos naturales (vegetación, pelaje de animales) lo hace adecuado para fondos y escenas de ambientación.
-- Generación por lotes en pipelines de contenido: al integrarse en diffusers, puede ejecutarse de forma programática con semillas fijas y distintos prompts, lo que permite automatizar la producción de variantes de una misma imagen.
-- Investigación en síntesis de imágenes: su licencia Apache 2.0 y su formato safetensors facilitan su uso como base para experimentos académicos y comparativas de modelos de difusión.
-- Creación de datasets sintéticos de imagen: la posibilidad de controlar prompts negativos y relaciones de aspecto permite generar conjuntos de imágenes etiquetadas para entrenamiento de otros sistemas.
+- Generación de ilustraciones para marketing y redes sociales: el modelo produce imágenes en múltiples relaciones de aspecto con una sola llamada, lo que permite generar variantes para distintos formatos (historia vertical, banner horizontal) sin recortes.
+- Creación de avatares y retratos fotorrealistas: la mejora en realismo humano y detalle facial lo hace adecuado para generar retratos de personas con iluminación y composición naturalistas.
+- Maquetación de carteles y material promocional con texto: la mejora en renderizado de texto permite generar piezas donde el texto incrustado sea legible y esté bien compuesto.
+- Prototipado rápido de conceptos visuales en estudios de diseño: con 50 pasos de inferencia y control de semilla, los equipos pueden iterar sobre prompts y fijar resultados reproducibles para revisión.
+- Generación de fondos y escenarios para videojuegos o animación: el detalle en paisajes y elementos naturales resulta útil para producir assets de fondo con coherencia ambiental.
+- Contenido editorial y blogs: generación de imágenes de acompañamiento en inglés o chino, con licencia Apache 2.0 que permite uso comercial sin obligación de atribución.
+- Investigación en difusión: al ser un checkpoint de 20 B parámetros cargable con diffusers, sirve como base para experimentos de fine-tune y evaluación comparativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona más de 10.000 rondas de evaluaciones ciegas en AI Arena para el modelo base Qwen-Image-2512, pero no se incluyen cifras numéricas en la información proporcionada, por lo que no se presentan datos cuantitativos.
+La model card heredada menciona más de 10.000 rondas de evaluación ciega en AI Arena (Alibaba) y afirma que Qwen-Image-2512 es el modelo open source más fuerte de su categoría, pero no se proporcionan cifras numéricas de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 20,4 mil millones de parámetros y pesos en bfloat16, el modelo requiere del orden de 40 GB solo para los pesos, más memoria adicional para activaciones y el VAE; en float32 la demanda sería aproximadamente el doble.
-- GPU recomendadas: no especificadas en la información disponible. Por el tamaño del modelo, se requiere una GPU de centro de datos (A100, H100) o varias GPU consumer con suficiente VRAM; no se confirma compatibilidad con RTX 4090 de 24 GB en precisión completa.
-- ¿Cabe en GPU consumer? No se dispone de datos que lo confirmen para el conjunto del pipeline en bfloat16; sería necesario cuantizar o usar técnicas de offload, no documentadas en la información proporcionada.
-- Opciones de despliegue: diffusers (versión de desarrollo instalada desde el repositorio de GitHub) con `DiffusionPipeline`; el ejemplo de la model card usa `torch.bfloat16` en CUDA y `torch.float32` en CPU. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de difusión de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con pesos de ~20,43 B en bfloat16, se requieren aproximadamente 40 GB solo para los pesos; sumando activaciones y buffers del pipeline, se recomienda un mínimo de 48 GB de VRAM para inferencia sin cuantizar.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU. Una RTX 4090 (24 GB) no es suficiente para cargar el modelo completo en bf16.
+- GPU de consumo: no cabe en GPU de consumo de 24 GB sin cuantización agresiva; no se documentan variantes GGUF ni cuantizadas en el repositorio.
+- Opciones de despliegue: diffusers (`DiffusionPipeline.from_pretrained`) con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a difusión).
+- Latencia y throughput: no disponibles en la información proporcionada. El ejemplo usa 50 pasos de inferencia, lo que en una A100 implica tiempos del orden de decenas de segundos por imagen, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / resolución | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Synin-Kira-ImageGen | 20,4 mil millones | Relaciones de aspecto hasta 1664x928; contexto de texto no disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen-Image-2512 (modelo base de referencia) | No disponible en la información | No disponible | No disponible en la información | Hugging Face, ModelScope, Qwen Chat |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
+| Synin-Kira-ImageGen (este) | ~20,43 B | en, zh | Apache 2.0 | Hugging Face, diffusers |
+| Qwen-Image-2512 (base) | no disponible | en, zh | Apache 2.0 | Hugging Face, ModelScope, Qwen Chat |
+| Qwen-Image (agosto) | no disponible | en, zh | Apache 2.0 | Hugging Face, Qwen Chat |
 
-La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos comparables, por lo que la comparativa cuantitativa no está disponible.
+La información disponible no permite comparar con alternativas de otros fabricantes (por ejemplo, FLUX o Stable Diffusion) en parámetros, contexto o rendimiento, ya que no se aportan datos de esos modelos en la búsqueda.
 
 ## Limitaciones y advertencias
 
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad y riesgo de que los pesos no hayan sido probados de forma independiente.
-- La model card está basada en la documentación de Qwen-Image-2512 y no detalla qué cambios ha introducido Synin respecto al modelo base; no se puede confirmar la procedencia exacta de los pesos ni el proceso de ajuste.
-- Riesgo de alucinación visual: como todo modelo generativo de imágenes, puede producir detalles inexistentes, anatomías incorrectas o texto distorsionado, especialmente en composiciones complejas.
-- Idiomas limitados a inglés y chino; no se documenta soporte de castellano, lo que puede degradar la calidad con prompts en español.
-- Sesgos conocidos: no documentados en la información disponible; los modelos de difusión entrenados con datos web suelen reproducir sesgos demográficos y culturales, pero no se aportan datos específicos.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar que los pesos redistribuidos cumplan las condiciones de la licencia del modelo base de Qwen, no detalladas en la información proporcionada.
-- No se documentan limitaciones de contexto de texto ni restricciones de resolución máxima más allá de las relaciones de aspecto del ejemplo.
-- El tamaño del repositorio (57,7 GB) y del modelo (20,4 mil millones de parámetros) implican requisitos de almacenamiento y memoria considerables para producción.
+- El checkpoint tiene muy poca tracción (27 descargas, 0 likes) y no aporta model card propia: no hay evidencia de validación independiente del fine-tune de Synin.
+- La model card está heredada casi íntegramente de Qwen-Image-2512, por lo que las afirmaciones de rendimiento se refieren al modelo base, no necesariamente a este derivado.
+- Riesgo de alucinación visual: generación de anatomía incorrecta, texto distorsionado o elementos incoherentes, mitigable parcialmente con prompt negativo.
+- Sesgos conocidos: no documentados en la información disponible; los modelos de imagen suelen reproducir sesgos demográficos y culturales del dataset de entrenamiento.
+- Limitaciones de idioma: solo se declaran inglés y chino; el rendimiento con prompts en castellano no está garantizado.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar que el derivado no imponga restricciones adicionales no documentadas.
+- No se documentan cuantizaciones ni formatos ligeros, lo que limita el despliegue en hardware modesto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Synin/Synin-Kira-ImageGen
-- Modelo base de referencia en Hugging Face: https://huggingface.co/Qwen/Qwen-Image-2512
-- Modelo base en ModelScope: https://modelscope.cn/models/Qwen/Qwen-Image-2512
-- Tech report: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-Image/Qwen_Image.pdf
+- Modelo base Qwen-Image-2512: https://huggingface.co/Qwen/Qwen-Image-2512
+- Qwen Chat: https://chat.qwen.ai/
+- ModelScope: https://modelscope.cn/models/Qwen/Qwen-Image-2512
+- Tech Report (PDF): https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-Image/Qwen_Image.pdf
 - Blog: https://qwen.ai/blog?id=qwen-image-2512
 - Demo: https://huggingface.co/spaces/Qwen/Qwen-Image-2512
-- Repositorio GitHub: https://github.com/QwenLM/Qwen-Image
+- GitHub: https://github.com/QwenLM/Qwen-Image
 - Discord: https://discord.gg/CV4E9rpNSD
-- Qwen Chat: https://chat.qwen.ai/
-- Referencia arXiv: arxiv:2508.02324
+- arXiv: 2508.02324

@@ -2,108 +2,101 @@
 
 ## Resumen
 
-AX8860-Demucs es un paquete de despliegue (delivery package) publicado por AXERA-TECH que contiene el modelo HTDemucs compilado y cuantizado para ejecutarse en la NPU del SoC AX8860 de Axera Semiconductor. No se trata de un modelo de pesos en formato convencional, sino de un artefacto AXMODEL de aproximadamente 105,4 MB, acompañado de binarios C++ verificados, ejemplos en Python, un servicio web sin dependencias y los informes de validación en placa real. Su función es la separación de fuentes musicales en cuatro pistas: batería, bajo, otros y voz.
+AX8860-Demucs es un paquete de despliegue del modelo HTDemucs (Hybrid Transformer Demucs) adaptado para ejecutarse en la NPU del SoC AX8860 de AXERA. El modelo original, desarrollado por Meta AI Research, realiza separación de fuentes musicales: toma una mezcla estéreo y la divide en cuatro pistas independientes (batería, bajo, otros instrumentos y voz). Este repositorio no contiene los pesos originales en PyTorch, sino un artefacto `.axmodel` ya compilado y cuantizado para el hardware objetivo.
 
-El modelo resuelve un problema concreto de despliegue en el borde: llevar un separador de audio de calidad (la familia Demucs) a un chip de inferencia de bajo consumo, con cuantización BF16 y planificación en los dos núcleos de la NPU del AX8860. La relevancia actual está en que permite separación de pistas en tiempo casi real sobre hardware embebido, sin GPU dedicada: el autor reporta 5,8 segundos de extremo a extremo para un audio de 15 segundos y unos 104 ms de inferencia NPU por fragmento de 5 segundos.
+El paquete lo publica AXERA-TECH, el fabricante del silicio, y está pensado para desarrolladores que quieran integrar separación de pistas en dispositivos de borde (edge) sin depender de una GPU. El modelo compilado ocupa aproximadamente 105,4 MB, usa cuantización BF16 y explota el doble núcleo de la NPU AX8860 en modo NPU4. La licencia es MIT.
 
-La ficha se basa exclusivamente en la model card y en los datos públicos del repositorio. No hay información sobre el proceso de entrenamiento original de Demucs, sobre el dataset empleado ni sobre resultados de benchmarks de calidad de separación (SDR, SIR, SAR); el autor solo publica métricas de fidelidad de la conversión y de latencia en placa.
+La relevancia práctica está en el rendimiento medido: 5,8 segundos de extremo a extremo para 15 segundos de audio, con unos 104 ms de inferencia por fragmento de 5 segundos. Es una ficha de despliegue embedded, no un modelo de lenguaje, por lo que las métricas de benchmarks de texto no aplican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HTDemucs (Demucs híbrido transformer) compilado a AXMODEL para NPU AX8860 |
+| Arquitectura | HTDemucs (Hybrid Transformer Demucs), compilado a AXMODEL para NPU AX8860 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada de audio `mix[1,2,220500]` y `mag[1,4,2048,216]` |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de audio `mix[1,2,220500]` (5 s a 44,1 kHz) y `mag[1,4,2048,216]` |
 | Tipos de cuantizacion | BF16 |
-| Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
+| Idiomas soportados | no disponible (tarea de audio, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | AXMODEL (artefacto compilado para NPU AX8860); no se distribuyen safetensors ni GGUF |
-| Tamano del artefacto | ~105,4 MB (AXMODEL); repositorio de 0,1 GB |
-| Hardware objetivo | AX8860, modo NPU2, chip verificado AX8860P_CHIP |
-| Entradas | `mix[1,2,220500]`, `mag[1,4,2048,216]` |
-| Salidas | `x[1,4,4,2048,216]`, `xt[1,8,2205,100]` |
-| Pistas separadas | drums, bass, other, vocals |
-| Frecuencia de muestreo | 44,1 kHz, estéreo |
-| Pipeline | audio-to-audio |
+| Formato de pesos | AXMODEL (`.axmodel`, ~105,4 MB); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es HTDemucs, la variante híbrida de la familia Demucs que combina un codificador-decodificador convolucional en el dominio de la forma de onda con un componente de atención tipo transformer sobre representaciones espectrales. El paquete incluye dos tensores de entrada: la mezcla estéreo en el dominio temporal (`mix`) y una representación de magnitud (`mag`), lo que confirma el enfoque híbrido tiempo-frecuencia. La salida `x` codifica las cuatro pistas y `xt` una representación auxiliar de la rama temporal.
+El modelo base es HTDemucs, una arquitectura híbrida que combina un codificador/decodificador convolucional sobre la forma de onda con un transformer que opera sobre el espectrograma, y que fusiona ambas ramas para estimar las cuatro fuentes. El repositorio no documenta el proceso de entrenamiento del modelo original ni el dataset empleado; esa información corresponde a la publicación original de Demucs y no se reproduce aquí.
 
-No se dispone de información sobre el dataset de entrenamiento original, el número de tokens o horas de audio, ni sobre si hubo ajuste fino con RLHF o preferencias; esos datos corresponden al modelo Demucs original y no se documentan en esta entrega. La innovación técnica relevante aquí es de despliegue: compilación del grafo a AXMODEL, cuantización BF16 y reparto del cómputo entre los dos núcleos de la NPU del AX8860. El autor indica que la variante NPU4 compila y ejecuta, pero no alcanza la precisión requerida, por lo que la entrega usa NPU2, validada en silicio real.
+La aportación de este paquete es la cadena de compilación y cuantización a AXMODEL para la NPU AX8860. Según la model card, el modo NPU4 compila y ejecuta pero no alcanza la precisión requerida, por lo que la entrega usa el modelo NPU4 validado en silicio real (`AX8860P_CHIP`). Los informes de precisión indican correlación de 1,000000 frente a ONNX/PyTorch y de 0,996962 (`x`) y 0,999123 (`xt`) tras la cuantización BF16. El paquete incluye binarios C++ verificados, ejemplos de Python, servicio web sin dependencias y el proyecto de compilación reproducible (este último solo en la distribución de GitHub, no en Hugging Face).
 
 ## Capacidades
 
-- Separación de audio estéreo en cuatro pistas independientes: batería, bajo, otros y voz.
-- Procesamiento por fragmentos (chunks) de audio con solapamiento gestionado por el pipeline de inferencia.
-- Conversión automática de formatos de entrada (MP3, M4A, WAV) a WAV estéreo de 44,1 kHz en el navegador, dentro del flujo web incluido.
-- Servicio web integrado con cola secuencial de tareas, visualización de progreso y descarga individual o en ZIP de las pistas.
-- Interfaz de línea de comandos (`run.sh`) y API en Python para integración en scripts.
-- SDK en C++ con CMake para incorporar la inferencia en aplicaciones propias.
-- No soporta tool calling, function calling, agentes, visión, audio-texto ni generación de lenguaje; es un modelo puramente audio-a-audio.
+- Separación de audio estéreo en cuatro pistas: `drums`, `bass`, `other` y `vocals`.
+- Procesamiento por fragmentos (chunks) de 5 segundos con inferencia en NPU.
+- Entrada en WAV estéreo a 44,1 kHz; el servicio web convierte MP3, M4A y WAV a ese formato en el navegador antes del envío.
+- Servicio web integrado con cola de tareas, visualización de progreso y descarga individual o en ZIP de las pistas.
+- Interfaz de línea de comandos (`run.sh`) y API de Python de ejemplo.
+- SDK en C++ con CMake para integración en aplicaciones propias.
+- No soporta tool calling, agentes, visión ni texto; es exclusivamente audio-to-audio.
 
 ## Casos de uso
 
-- Producción musical y remezclas: separar una mezcla en stems para editar niveles, aplicar efectos por pista o construir versiones instrumentales y a capela sin acceso a las pistas originales.
-- Karaoke y entretenimiento en dispositivos: extraer la voz de una canción en una placa AX8860 integrada en un equipo de audio doméstico, con latencia de ~104 ms por fragmento de 5 segundos.
-- Análisis musical y musicología computacional: obtener pistas aisladas de batería y bajo para transcripción rítmica o análisis armónico automatizado en entornos sin GPU.
-- Postproducción de vídeo en el borde: separar diálogo y música de una banda sonora para sustituir o atenuar la música manteniendo la voz, ejecutado localmente en un dispositivo de captura.
-- Archivística y restauración de audio: aislar la voz de grabaciones con acompañamiento musical para tareas de limpieza o transcripción posterior.
-- Educación y práctica instrumental: generar pistas de acompañamiento sin el instrumento del estudiante (por ejemplo, quitar el bajo o la batería) en un dispositivo de bajo coste.
-- Prototipado de productos de audio embebidos: usar el paquete como referencia reproducible (binarios verificados, informes de precisión y proyecto de compilación) para evaluar el AX8860 antes de diseñar un producto.
+- Karaoke y eliminación de voz: el modelo aísla la pista `vocals` y permite generar versiones instrumentales o extraer la voz para remezclas, ejecutándose en la propia placa sin subir el audio a la nube.
+- Producción musical en estudio: separar una mezcla para remezclar, aplicar procesado independiente a batería o bajo, o samplear stems concretos, con latencia de ~104 ms por fragmento.
+- Edición de podcast y vídeo: aislar la voz del habla para reducir ruido de fondo o aplicar ecualización y compresión solo a la locución.
+- Herramientas de aprendizaje musical: extraer la pista de batería o bajo para practicar sobre ella, en un dispositivo de bajo coste y consumo.
+- Restauración y archivo: recuperar stems de grabaciones antiguas o de material del que solo se conserva la mezcla estéreo.
+- Procesamiento en el borde con privacidad: al ejecutarse en la NPU local, el audio no sale del dispositivo, lo que encaja en entornos con requisitos de confidencialidad.
+- Integración en pipelines automatizados: el binario C++ y la API de Python permiten encadenar la separación con etapas posteriores de transcripción o análisis musical.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de separación (SDR, SIR, SAR) en la información disponible. El autor solo documenta métricas de fidelidad de conversión y de latencia en placa real:
+No se han publicado resultados de benchmarks en la informacion disponible. Los únicos datos cuantitativos son de validación de precisión y velocidad en hardware:
 
 | Metrica | Resultado |
 |---|---|
-| Fidelidad ONNX frente a PyTorch (`x`) | 1,000000 |
-| Fidelidad ONNX frente a PyTorch (`xt`) | 1,000000 |
-| Fidelidad tras cuantización BF16 (`x`) | 0,996962 |
-| Fidelidad tras cuantización BF16 (`xt`) | 0,999123 |
-| Chip de validación | AX8860P_CHIP |
-| Salida en placa real | 4 WAV estéreo de 44,1 kHz, no vacíos, 15 s |
+| Correlacion ONNX/PyTorch (`x`) | 1,000000 |
+| Correlacion ONNX/PyTorch (`xt`) | 1,000000 |
+| Correlacion tras cuantizacion BF16 (`x`) | 0,996962 |
+| Correlacion tras cuantizacion BF16 (`xt`) | 0,999123 |
+| Inferencia NPU por chunk de 5 s | ~104 ms |
 | Tiempo extremo a extremo (audio de 15 s) | 5,835 s |
-| Inferencia NPU por fragmento de 5 s | ~104 ms |
+| Chip de validacion | AX8860P_CHIP |
+| Salida verificada | 4 WAV estereo de 44,1 kHz, 15 s, no vacios |
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: SoC AX8860 de Axera con NPU en modo NPU2; el artefacto AXMODEL no es portable a otras NPU ni ejecutable en CPU/GPU convencionales.
-- VRAM: no aplica; el modelo se ejecuta sobre la memoria del SoC, no sobre memoria de GPU.
-- GPU recomendadas: ninguna; no hay ruta de ejecución en GPU para este paquete.
-- Cabe en GPU de consumo: no, el formato es específico de la NPU AX8860.
-- Despliegue: binarios C++ incluidos en `bin/`, servicio web en `web/` (Python sin dependencias), ejemplos en `python/` y SDK C++ en `cpp/` con CMake. No se ofrece soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~104 ms por fragmento de 5 s en NPU2; 5,835 s de extremo a extremo para 15 s de audio, incluyendo conversión, troceado, inferencia, codificación y empaquetado. Las tareas del servicio web se procesan en cola secuencial, sin paralelismo.
+- Hardware objetivo: SoC AXERA AX8860 con NPU en modo NPU4 (doble núcleo). No está pensado para GPU de escritorio.
+- VRAM: no aplica; el modelo se ejecuta en la NPU del SoC. El artefacto AXMODEL ocupa ~105,4 MB.
+- GPU recomendadas: no aplica. Para ejecutar el modelo original de Demucs fuera de la NPU haría falta una GPU convencional, pero este paquete no la soporta.
+- Consumer GPU: no procede; el despliegue es en placa AX8860.
+- Opciones de despliegue: binario C++ incluido (`bin/`), servicio web (`web.sh`), script de línea de comandos (`run.sh`) y ejemplo de Python (`python/`).
+- Latencia y throughput: ~104 ms por fragmento de 5 s en NPU; ~5,8 s para 15 s de audio de extremo a extremo (incluye conversión, segmentación, inferencia, codificación y empaquetado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Formato | Hardware |
+| Modelo | Tipo | Salida | Contexto/entrada | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| AX8860-Demucs | no disponible | audio estéreo 44,1 kHz, fragmentos de 5 s | MIT | AXMODEL | NPU AX8860 |
-| Demucs / HTDemucs original (Meta) | no disponible en la información | audio estéreo | MIT | PyTorch | CPU/GPU |
-| Otras variantes Demucs compiladas para NPU | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AX8860-Demucs (este) | HTDemucs compilado | 4 pistas | chunks de 5 s, 44,1 kHz estéreo | MIT | NPU AX8860 |
+| Demucs / HTDemucs original (Meta) | PyTorch | 4 pistas (v4) | variable, 44,1 kHz | MIT | GPU/CPU |
+| Spleeter (Deezer) | U-Net | 2 o 4 pistas | variable | MIT | TensorFlow, CPU/GPU |
+| Open-Unmix (UMX) | LSTM | 4 pistas | variable | MIT | PyTorch, CPU/GPU |
 
-La comparación directa con el Demucs original no puede cuantificarse porque esta ficha no dispone de sus parámetros ni de sus métricas de separación. La diferencia esencial es el formato: el paquete de AXERA-TECH es un artefacto de despliegue cerrado a una NPU concreta, mientras que el modelo original se distribuye como pesos PyTorch ejecutables en CPU y GPU.
+La comparación es cualitativa: no se dispone de métricas SDR publicadas en este repositorio para contrastar con las alternativas. La diferencia clave de este paquete frente a los anteriores es el despliegue en NPU embedded con BF16, no la calidad de separación en sí.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware: el AXMODEL solo se ejecuta en la NPU del AX8860 en modo NPU2; no hay versión para CPU, GPU ni otras NPU.
-- La variante NPU4 compila y arranca, pero el autor confirma que su precisión no cumple, por lo que no debe usarse en producción.
-- No se publican métricas de calidad de separación (SDR, SIR, SAR); la validación se limita a fidelidad numérica frente a PyTorch y a la existencia de salidas no vacías en placa.
-- Entrada restringida a WAV estéreo de 44,1 kHz; el flujo web convierte otros formatos en el navegador, pero la API y la CLI esperan ese formato.
-- El procesamiento web es secuencial, sin paralelismo; la latencia crece de forma lineal con la duración del audio y con la cola de tareas.
-- El servicio web no configura el arranque automático; hay que lanzarlo manualmente y detener el proceso `web/server.py` para pararlo.
-- El paquete de Hugging Face no incluye el proyecto de compilación (`model_convert/`), que solo está en el paquete completo de GitHub, lo que limita la reproducibilidad desde este repositorio.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar los términos de los componentes de terceros incluidos en los binarios.
-- Riesgo de artefactos y alucinaciones auditivas (separación imperfecta, sangrado entre pistas) no cuantificado en la documentación disponible.
+- Solo se ejecuta en la NPU AX8860; no es portable a otros aceleradores ni a GPU de consumo sin recompilar.
+- El modo NPU4 no alcanza la precisión requerida según la model card; se entrega el modelo validado en silicio, con la correlación BF16 indicada (no es una igualdad exacta con el modelo original).
+- La entrada debe ser WAV estéreo a 44,1 kHz; el servicio web hace la conversión, pero el uso por CLI exige ese formato.
+- El procesamiento es por fragmentos de 5 s, lo que puede introducir artefactos en las uniones si el audio es largo.
+- No hay información sobre sesgos, robustez ante géneros musicales concretos ni rendimiento en idiomas, porque la tarea no es lingüística.
+- El proyecto de compilación reproducible (`model_convert/`) no está incluido en el paquete de Hugging Face, solo en el de GitHub.
+- El servicio web no configura arranque automático; hay que lanzarlo manualmente y detener el proceso `web/server.py`.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del modelo Demucs original de Meta si se redistribuye.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/AX8860-Demucs
-- Axera Semiconductor (sitio corporativo): https://axera-tech.com/en
-- Producto M57 de Axera: https://www.axera-tech.com/en/product/2826.html
-- Origen declarado del modelo: `ml-inory/demucs.axera` (referenciado en la model card; no se proporciona URL directa)
-- Paquete completo con el proyecto de compilación: referenciado como paquete de GitHub en la model card; URL no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/AXERA-TECH/AX8860-Demucs
+- Repositorio de origen citado en la model card: `ml-inory/demucs.axera` (no se proporciona URL verificable en la información disponible)
+- Demucs original (Meta AI Research): https://github.com/facebookresearch/demucs
+- AXERA (fabricante): https://www.axera-tech.com
+- No se han encontrado en la información disponible papers, blogs ni demos adicionales específicos de este paquete.

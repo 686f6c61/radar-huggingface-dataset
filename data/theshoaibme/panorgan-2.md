@@ -2,93 +2,98 @@
 
 ## Resumen
 
-PanOrgan-2 es un modelo fundacional de imagen médica desarrollado por MD. Shoaib Khan y Asmita Rahman en el Departamento de Ciencia de la Computación e Ingeniería de la Daffodil International University (Bangladesh), como proyecto de fin de grado (CSE499 FYDP, primavera de 2026) bajo la supervisión de Dr. Md. Ali Hossain. Se presenta como el primer release unificado multicohorte de la familia PanOrganNetV2, un modelo que aborda conjuntamente segmentación y clasificación sobre tres modalidades de imagen médica: resonancia magnética (MRI), tomografía computarizada (CT) y ecografía (US).
+PanOrgan-2 es un checkpoint de un modelo fundacional de imagen médica desarrollado por el usuario theshoaibme, publicado bajo el paraguas del proyecto Pan-Organ Net. Se presenta como la primera release unificada multi-cohorte del backbone PanOrganNetV2, entrenada con preentrenamiento auto-supervisado MA-UGM, calibración de temperatura y predicción conformal MC2. Cubre tres modalidades de imagen (MRI, CT y ecografía) y tres cohortes de entrenamiento: `prostatex_mri`, `kidney_ct_mri` y `ultrasound_nerve`.
 
-El modelo se distribuye como un checkpoint de PyTorch (`best.pt`) acompañado de la definición arquitectónica en `modeling_panorgan.py` y un informe de evaluación (`thesis_report.json`). Según la model card, se entrenó en hardware Apple M4 mediante MPS con un esquema de preentrenamiento autosupervisado denominado MA-UGM, calibración de temperatura y predicción conformal MC2 con abstención. Las cohortes de entrenamiento declaradas son `prostatex_mri`, `kidney_ct_mri` y `ultrasound_nerve`.
+El modelo aborda dos tareas simultáneas: segmentación de estructuras anatómicas y clasificación diagnóstica, incorporando además mecanismos de cuantificación de incertidumbre (calibración y conformal prediction con abstención). Es relevante por su enfoque en la fiabilidad de las predicciones en un dominio crítico como el diagnóstico por imagen, aunque la información publicada sobre arquitectura interna, datos de entrenamiento y resultados de segmentación es incompleta.
 
-La relevancia del release es limitada pero concreta: propone un enfoque unificado para segmentación y clasificación multimodal en imagen médica con cuantificación de incertidumbre (conformal prediction) integrada, un aspecto poco frecuente en modelos fundacionales médicos publicados en Hugging Face. No obstante, los resultados cuantitativos publicados son parciales y la información sobre arquitectura, tamaño y datos de entrenamiento es escasa.
+El repositorio (0,8 GB) contiene el checkpoint `best.pt`, la definición del modelo en `modeling_panorgan.py`, un `config.json`, un informe de evaluación `thesis_report.json` y siete figuras de diagnóstico. No se especifican parámetros totales, longitud de contexto ni idiomas, dado que no es un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PanOrganNetV2 (definida en `modeling_panorgan.py`; no se detalla en la model card) |
+| Arquitectura | PanOrganNetV2 (definida en `modeling_panorgan.py`); detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo multimodal de imagen médica, sin capacidades de texto declaradas) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch `best.pt` en precision original) |
+| Idiomas soportados | no disponible (no aplica; modelo multimodal de imagen médica) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`best.pt`); tamano del repo 0.8 GB |
+| Formato de pesos | PyTorch (`best.pt`), cargado con `torch.load` |
+| Modalidades | MRI, CT, ecografía (US) |
+| Cohortes de entrenamiento | `prostatex_mri`, `kidney_ct_mri`, `ultrasound_nerve` |
+| Tareas | Segmentación, clasificación, predicción conformal con abstención |
+| Hardware de entrenamiento | Apple M4 (MPS) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el backbone como `PanOrganNetV2`, definido en el fichero `modeling_panorgan.py` incluido en el repositorio, pero no especifica el tipo de arquitectura (transformer, CNN, híbrida), el número de parámetros ni la composición detallada de las capas. El entrenamiento se realizó sobre Apple M4 con el backend MPS, lo que sugiere un modelo de escala moderada compatible con memoria unificada de un equipo de consumo.
+La model card indica que el backbone es PanOrganNetV2, definido en el fichero `modeling_panorgan.py` incluido en el repositorio, pero no se detalla su topología interna (número de capas, tipo de bloques, mecanismos de atención, resolución de entrada, etc.). El entrenamiento se realizó en hardware Apple M4 mediante el backend MPS, lo que sugiere un modelo de tamaño moderado, coherente con un repositorio de 0,8 GB.
 
-El esquema de entrenamiento combina tres elementos declarados: preentrenamiento autosupervisado MA-UGM (sin más detalle en la información disponible), calibración de temperatura sobre las salidas de clasificación y predicción conformal MC2 con tasa de abstención. Las cohortes de entrenamiento son tres (`prostatex_mri`, `kidney_ct_mri`, `ultrasound_nerve`), mientras que la evaluación de segmentación se reporta sobre `busi` y `tcga_lgg`, que no aparecen como cohortes de entrenamiento. No se indica el número de tokens, imágenes ni el volumen del dataset, ni si hubo ajuste por RLHF o DPO (poco probable en un modelo de imagen médica).
+El preentrenamiento emplea una estrategia auto-supervisada denominada MA-UGM (sin más detalle en la documentación disponible). Sobre esa base se aplican dos componentes de fiabilidad: temperature scaling para calibración de las probabilidades de clasificación y predicción conformal MC2 (con alpha = 0,10) para generar conjuntos de predicción con cobertura marginal controlada y tasa de abstención. Las tres cohortes cubren próstata en MRI, riñón en CT/MRI y nervios en ecografía, lo que configura un entrenamiento conjunto multi-cohorte y multimodal.
 
 ## Capacidades
 
-- Segmentación de estructuras anatómicas en MRI, CT y ecografía.
-- Clasificación diagnóstica multiclase sobre las mismas modalidades.
-- Predicción conformal (MC2) con cobertura calibrada y tasa de abstención, orientada a cuantificar incertidumbre.
-- Calibración de probabilidades mediante temperature scaling.
-- Procesamiento conjunto de tres modalidades de imagen médica en un único modelo.
-- Robustez evaluada frente a missingness MNAR (figura `v2_mnar_stress.png`).
-- No se declaran capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso.
+- Segmentación de estructuras anatómicas en imágenes de MRI, CT y ecografía.
+- Clasificación diagnóstica a nivel de cohorte con probabilidades calibradas.
+- Cuantificación de incertidumbre mediante predicción conformal MC2 con opción de abstención.
+- Procesamiento conjunto de tres modalidades de imagen médica en un único backbone.
+- Evaluación bajo estrés de missingness MNAR (figura `v2_mnar_stress.png`).
+- No se documentan capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Segmentación asistida en radiología: el modelo puede delimitar órganos y lesiones en estudios de próstata (MRI), riñón (CT/MRI) y nervios periféricos (ecografía), sirviendo como preprocesado para pipelines de planificación quirúrgica o radioterapia.
-- Triaje con abstención: gracias a la predicción conformal MC2, el sistema puede derivar casos de baja confianza a revisión humana, lo que resulta adecuado en entornos clínicos donde un falso negativo tiene coste elevado.
-- Investigación en imagen médica multimodal: al unificar tres modalidades en un solo checkpoint, facilita experimentos de transferencia entre cohortes y comparación de calibración entre dominios.
-- Docencia y reproducción académica: el repositorio incluye la definición del modelo y el informe de evaluación, lo que permite reproducir los experimentos del TFG en un entorno controlado.
-- Prototipado de sistemas de cribado: como base para construir clasificadores con umbrales de abstención ajustables según la prevalencia de cada cohorte.
-- Evaluación de robustez ante datos faltantes: la figura de estrés MNAR permite estudiar el comportamiento del modelo en escenarios de missingness no aleatoria, relevante en datos clínicos reales.
-- Benchmarking de calibración: útil como referencia para comparar técnicas de calibración y conformal prediction en modelos de imagen médica.
+- Triaje de estudios de próstata en MRI: el modelo segmenta la glándula y clasifica el estudio, y la capa conformal permite derivar a revisión humana los casos con conjuntos de predicción grandes o abstención.
+- Segmentación renal en CT y MRI: útil para volumetría automática y planificación quirúrgica, aprovechando el entrenamiento específico en la cohorte `kidney_ct_mri`.
+- Identificación de estructuras nerviosas en ecografía: apoyo a procedimientos guiados por imagen donde la localización del nervio es crítica.
+- Control de calidad con abstención: en pipelines de producción, descartar automáticamente predicciones de baja confianza usando la tasa de abstención conformal antes de enviar resultados al clínico.
+- Investigación en calibración de modelos médicos: el par de métricas ECE y Brier antes y después de calibración sirve como referencia para comparar estrategias de temperature scaling.
+- Estudio de robustez ante datos faltantes: la evaluación MNAR permite analizar el comportamiento del modelo cuando faltan modalidades o secuencias, escenario habitual en datos clínicos reales.
 
 ## Benchmarks y rendimiento
 
-Resultados de clasificación y calibración publicados en la model card (procedentes de `thesis_report.json`):
+Resultados de clasificación y calibración publicados en `thesis_report.json`:
 
 | Metrica | Sin calibrar | Calibrado |
 |---|---:|---:|
-| macro_f1 | 0.6011 | 0.6011 |
-| accuracy | 0.6982 | 0.6982 |
-| ece | 0.1296 | 0.1609 |
-| brier | 0.4304 | 0.4208 |
+| macro_f1 | 0,6011 | 0,6011 |
+| accuracy | 0,6982 | 0,6982 |
+| ece | 0,1296 | 0,1609 |
+| brier | 0,4304 | 0,4208 |
 
-Resultados de segmentación (held-out test): las filas para `busi`, `tcga_lgg` y `overall` aparecen con valores `None` (sin datos). La cobertura conformal MC2 (alpha = 0.10) para `per_group` también aparece sin valores. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con modelos de referencia en imagen médica.
+Segmentación (test held-out): los valores de Dice, IoU y HD95 para `busi`, `tcga_lgg` y `overall` figuran como `None` en el informe, por lo que no hay resultados de segmentación disponibles. La cobertura conformal MC2 (`per_group`) también aparece como `None`. No se han publicado resultados de benchmarks en la informacion disponible más allá de los anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el tamaño del repositorio (0.8 GB) sugiere un checkpoint del orden de cientos de millones de parámetros como máximo, pero no se confirma.
-- GPU recomendadas: no disponibles. El entrenamiento se realizó en Apple M4 vía MPS, lo que indica compatibilidad con memoria unificada de un equipo de consumo.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del checkpoint, aunque no se confirma en la documentación.
-- Opciones de despliegue: PyTorch nativo (carga mediante `torch.load` y `hf_hub_download`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
+- VRAM estimada: no disponible; el tamaño del checkpoint (0,8 GB de repositorio) sugiere que la inferencia puede caber en GPUs de consumo, pero no se confirma.
+- GPU recomendadas: no disponibles; el entrenamiento se realizó en Apple M4 con MPS, no en GPU NVIDIA.
+- Compatibilidad con GPU de consumo: probable por el tamaño del checkpoint, pero no verificada en la documentación.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` sobre `best.pt`) e importación de `PanOrganNetV2` desde `modeling_panorgan.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con otros modelos fundacionales de imagen médica (por ejemplo, MONAI, MedSAM o modelos de segmentación panorgánica), ya que la model card no incluye comparaciones ni especifica parámetros, contexto o rendimiento en benchmarks estándar. Se indica "no disponible".
+No se dispone de datos suficientes para establecer una comparativa rigurosa: la model card no incluye parámetros, contexto ni comparaciones con otros modelos de imagen médica. Como referencia cualitativa de la categoría (modelos fundacionales de imagen médica multimodal), podrían considerarse alternativas como MedSAM, MONAI Generative Models o BiomedCLIP, pero no se han publicado en la información disponible métricas comparables de PanOrgan-2 frente a ellos.
+
+| Modelo | Parametros | Modalidades | Tareas | Licencia | Datos comparativos |
+|---|---|---|---|---|---|
+| PanOrgan-2 | no disponible | MRI, CT, US | Segmentación, clasificación, conformal | MIT | accuracy 0,6982; macro_f1 0,6011 |
+| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Resultados de segmentación no publicados: las métricas Dice, IoU y HD95 aparecen como `None` en el informe, por lo que no es posible verificar la calidad de la segmentación.
-- Cobertura conformal no reportada: la tabla MC2 no contiene valores, lo que impide validar la calibración empírica del mecanismo de abstención.
-- Calibración cuestionable: el ECE empeora tras la calibración (0.1296 → 0.1609), lo que sugiere que el temperature scaling no está bien ajustado o que el conjunto de calibración no es representativo.
-- Rendimiento de clasificación moderado: accuracy de 0.6982 y macro F1 de 0.6011, con Brier score de 0.4304, indican un modelo con margen de mejora sustancial antes de uso clínico.
-- Arquitectura y tamaño no documentados: la ausencia de detalles sobre parámetros, capas y datos de entrenamiento dificulta la reproducibilidad y la evaluación independiente.
-- Cohorte de evaluación distinta de la de entrenamiento: la segmentación se evalúa en `busi` y `tcga_lgg`, no incluidas entre las cohortes de entrenamiento, sin que se explique el protocolo de transferencia.
-- Riesgo de alucinación y sesgo: no evaluado en la documentación; en imagen médica, los sesgos por cohorte (edad, etnia, equipo de adquisición) son un riesgo relevante no cuantificado aquí.
-- Licencia MIT: permite uso comercial, pero al tratarse de un modelo médico sin validación regulatoria, no debe emplearse en decisiones clínicas sin supervisión facultativa.
-- Modelo de nicho con 0 descargas y 0 likes en el momento de la ficha: no hay evidencia de uso comunitario ni de validación externa.
+- Modelo de investigación: no se documenta validación clínica externa ni aprobación regulatoria; no debe usarse para diagnóstico autónomo.
+- Resultados de segmentación ausentes en el informe (`None`), por lo que no puede evaluarse su calidad en esa tarea.
+- La calibración empeora el ECE (de 0,1296 a 0,1609) aunque mejora ligeramente el Brier (de 0,4304 a 0,4208); el beneficio de la calibración no está demostrado de forma consistente.
+- Rendimiento de clasificación moderado (accuracy 0,6982, macro_f1 0,6011) sobre cohortes limitadas; riesgo de sobreajuste a las tres cohortes de entrenamiento.
+- Entrenado en Apple M4 (MPS), lo que puede implicar un tamaño reducido y menor capacidad que modelos entrenados a mayor escala.
+- No se documentan sesgos demográficos ni composición de los datasets; riesgo de sesgo por cohorte desconocido.
+- Licencia MIT permite uso comercial, pero la ausencia de garantías y de validación clínica desaconseja su uso en producción sanitaria sin auditoría.
+- No es un modelo de lenguaje: no soporta texto, tool calling ni agentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/theshoaibme/PanOrgan-2
-- Repositorio de pesos: `best.pt` (incluido en el repo de Hugging Face)
-- Definición del modelo: `modeling_panorgan.py` (incluido en el repo)
-- Informe de evaluación: `thesis_report.json` (incluido en el repo)
-- Figuras de evaluación: carpeta `figures/` (7 PNG) en el repo de Hugging Face
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la búsqueda web.
+- Checkpoint: https://huggingface.co/theshoaibme/PanOrgan-2/blob/main/best.pt
+- Definición del modelo: https://huggingface.co/theshoaibme/PanOrgan-2/blob/main/modeling_panorgan.py
+- Informe de evaluación: https://huggingface.co/theshoaibme/PanOrgan-2/blob/main/thesis_report.json
+- Configuración: https://huggingface.co/theshoaibme/PanOrgan-2/blob/main/config.json

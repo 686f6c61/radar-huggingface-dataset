@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Phi-4-mini-instruct-Tenstorrent-Tensix es una cuantizacion del modelo microsoft/Phi-4-mini-instruct realizada por Xylolabs, optimizada especificamente para su ejecucion en aceleradores NPU de Tenstorrent basados en la arquitectura Tensix. El modelo conserva la arquitectura y capacidades del Phi-4-mini original de Microsoft (un transformer decoder-only de aproximadamente 3.800 millones de parametros con ventana de contexto de 128.000 tokens), pero redistribuye los pesos en formatos de coma flotante por bloques (block floating point) que el hardware Tensix puede procesar de forma nativa: bfloat4_b para las capas MLP y bfloat8_b para las capas de atencion.
+Phi-4-mini-instruct-Tenstorrent-Tensix es una versión cuantizada del modelo microsoft/Phi-4-mini-instruct, adaptada específicamente para su ejecución sobre aceleradores Tenstorrent Tensix mediante la pila de software tt-metal/ttnn. El trabajo lo publica Xylolabs, que aplica su herramienta tensix-bfp-gptq para generar pesos en formatos de bloque de coma flotante (block floating point, BFP) compatibles con el hardware de Tenstorrent. El resultado se distribuye en un único directorio `bfp4/` con una mezcla de precisión: las capas MLP en bfloat4_b, las capas de atención en bfloat8_b y el resto en bf16.
 
-La relevancia de esta ficha no reside en un nuevo modelo de lenguaje, sino en el proceso de cuantizacion y empaquetado para un backend de hardware concreto. La model card reporta una divergencia KL media de 0,050 respecto al modelo BF16 original, inferior a la de una cuantizacion Q4_K_M comparable (0,067), lo que sugiere que el esquema BFP4/BFP8 preserva mejor la distribucion de salida que una cuantizacion de 4 bits convencional.
+El modelo base es un transformer decoder-only de Microsoft, de aproximadamente 3.800 millones de parámetros, con una ventana de contexto de 128.000 tokens y entrenado con un enfoque de datos sintéticos y curriculares orientado a razonamiento, matemáticas y código. Esta versión no reentrena ni modifica el comportamiento del modelo; únicamente reduce el tamaño de los pesos (3,44 GB empaquetados frente a los ~7,7 GB en bf16 del original) y los formatea para que ttnn pueda cargarlos directamente en DRAM de las NPU Tensix.
 
-El repositorio ocupa 8,9 GB e incluye los pesos empaquetados en la carpeta `bfp4/` (3,444 GB), utilidades de empaquetado y verificacion (`pack_tensix.py`, `verify_grid.py`) y un adaptador (`phi3_longrope_generation`) que reconstruye el prefijo de cache cuando la generacion supera los 4.096 tokens. La licencia es MIT tanto para los pesos como para el codigo auxiliar (Apache 2.0 para el adaptador y las herramientas).
+La relevancia de esta ficha es doble: por un lado, documenta una de las pocas conversiones públicas de un modelo Phi-4-mini a hardware Tenstorrent; por otro, sirve como referencia práctica para quien quiera desplegar modelos pequeños en aceleradores no-GPU con pérdida de calidad controlada (KL medio de 0,0503 frente a bf16 en la referencia indicada por el autor).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (base: Phi-4-mini-instruct) |
-| Parametros totales | no disponible en la informacion proporcionada (el modelo base Phi-4-mini-instruct ronda los 3.800 millones) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens en el modelo base; el adaptador reconstruye el prefijo al superar 4.096 tokens |
-| Tipos de cuantizacion | MLP en bfloat4_b; atencion en bfloat8_b; resto en bf16 (esquema BFP propietario de Tensix) |
-| Idiomas soportados | en (segun metadatos del repo; la referencia KL incluye texto en ingles y coreano) |
-| Licencia | MIT (pesos); Apache 2.0 (adaptador y herramientas) |
-| Formato de pesos | safetensors (empaquetados en `bfp4/`), con index `model.safetensors.index.json` y metadatos `quant4.json` |
+| Parametros totales | ~3.800 millones (heredados del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128.000 tokens (heredada; el adaptador reconstruye el prefijo al superar 4.096 tokens) |
+| Tipos de cuantizacion | BFP4 (bfloat4_b en MLP), BFP8 (bfloat8_b en atencion), bf16 en el resto |
+| Idiomas soportados | Ingles (la model card declara `en`; el modelo base soporta varios idiomas, pero esta version no lo declara) |
+| Licencia | MIT (pesos); adaptador y herramientas bajo Apache 2.0 |
+| Formato de pesos | safetensors (con metadatos `quant4.json` y `model.safetensors.index.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Phi-4-mini-instruct de Microsoft, un transformer decoder-only denso entrenado por Microsoft con datos sinteticos y filtrados de alta calidad, seguido de un proceso de alineacion (SFT y preferencias) para instrucciones. Esta version no reentrena el modelo: aplica un proceso de cuantizacion post-entrenamiento (GPTQ con esquema de coma flotante por bloques, segun el repositorio `tensix-bfp-gptq` v0.1.0) que convierte las matrices lineales a formatos bfloat4_b y bfloat8_b compatibles con las unidades matriciales Tensix.
+La arquitectura subyacente es la de Phi-4-mini-instruct: un transformer decoder-only con atención de múltiples cabezas, normalización RMSNorm, activación SwiGLU y embeddings de tipo rotary (RoPE). El modelo base fue entrenado por Microsoft sobre una mezcla de datos web filtrados, datos sintéticos generados por modelos mayores y datasets centrados en razonamiento matemático y código, con fases posteriores de ajuste supervisado y optimización por preferencias (DPO) para alineamiento. La ventana de contexto nativa es de 128.000 tokens.
 
-La innovacion tecnica principal es el uso de block floating point (BFP), un formato en el que un bloque de valores comparte un exponente comun y cada elemento conserva una mantisa reducida. Esto permite que el hardware Tensix opere directamente sobre los pesos cuantizados sin descomprimir a bf16, reduciendo el ancho de banda de memoria y el coste energetico. El repositorio incluye utilidades para empaquetar una matriz en `ttnn.bfloat4_b`/`ttnn.bfloat8_b` y verificar el round-trip contra la representacion en torch, ademas de un adaptador `install_prefix_rebuild` que gestiona la reconstruccion del KV cache en generaciones largas.
+Sobre esa base, Xylolabs aplica una cuantización de tipo block floating point (BFP) mediante su pipeline tensix-bfp-gptq. Los pesos MLP se reempaquetan en bfloat4_b (bloques de 4 bits con exponente compartido) y los pesos de atención en bfloat8_b. El resto de tensores (embeddings, normas, sesgos y capas no cuantizadas) se mantienen en bf16. El autor reporta una divergencia media de KL de 0,05027 frente a bf16, medida sobre 16.312 posiciones en una referencia bilingüe inglés/coreano. Además, la model card incluye un adaptador `install_prefix_rebuild` que reconstruye el prefijo de caché cuando la generación supera los 4.096 tokens, necesario para mantener la coherencia en generaciones largas con caché.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en ingles, heredadas del modelo base Phi-4-mini-instruct.
-- Razonamiento de varios pasos y resolucion de problemas matematicos basicos (capacidades del base, no verificadas de forma independiente en esta cuantizacion).
-- Generacion de codigo y comprension de lenguajes de programacion (capacidad del base).
-- Soporte de plantilla de chat (`apply_chat_template`) con roles user/assistant.
-- Generacion con cache de clave-valor de largo alcance gracias al adaptador de reconstruccion de prefijo a partir de 4.096 tokens.
-- Ejecucion en NPU Tenstorrent Tensix mediante `ttnn`, con verificacion de empaquetado incluida.
-- No se documentan capacidades de vision, audio, tool calling ni modo thinking en la informacion disponible para esta cuantizacion.
+- Generación de texto condicionada por chat template (formato de mensajes `user`/`assistant`).
+- Razonamiento de varios pasos y matemáticas básicas, heredado del entrenamiento del modelo base.
+- Generación y explicación de código en lenguajes habituales (Python, JavaScript, etc.).
+- Soporte de tool calling / function calling según el formato del modelo base.
+- Capacidad de razonamiento multi-turno y agentes simples con contexto largo (hasta 128.000 tokens en teoría; en la práctica limitado por la memoria de la NPU).
+- Capacidades multilingües parciales heredadas del modelo base, aunque la model card solo declara inglés.
+- Ejecución nativa en hardware Tenstorrent Tensix mediante ttnn, con empaquetado directo de matrices en DRAM.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: el caso principal es ejecutar un LLM de ~3.800 millones de parametros en aceleradores Tensix (por ejemplo, tarjetas Grayskull o Wormhole) aprovechando los formatos BFP4/BFP8 para reducir el footprint de memoria a 3,444 GB empaquetados, lo que permite servir el modelo en un unico dispositivo con DRAM limitada.
-- Inferencia de borde en entornos con restricciones energeticas: al operar sobre formatos de coma flotante por bloques, el modelo evita la descompresion a bf16 en cada multiplicacion matricial, lo que reduce el consumo energetico por token en comparacion con una carga BF16 completa.
-- Asistentes conversacionales de contexto largo: con la ventana de 128.000 tokens del base y el adaptador de reconstruccion de prefijo, es adecuado para resumir documentos extensos o mantener conversaciones multi-turno con historial amplio, siempre que se instale `install_prefix_rebuild` antes de generar.
-- Generacion de codigo en pipelines internos: el modelo base soporta generacion de codigo; esta cuantizacion puede integrarse en flujos de autocompletado o revision de parches en entornos donde el hardware disponible sea Tensix y no GPU.
-- Prototipado de cuantizacion para investigacion: el repositorio incluye scripts de empaquetado y verificacion (`pack_tensix.py`, `verify_grid.py`) que sirven como referencia para estudiar el impacto de BFP4/BFP8 en la calidad de salida, con la metrica KL reportada frente a BF16 y Q4_K_M.
-- Evaluacion comparativa de backends de hardware: util para equipos que comparan el rendimiento de un mismo modelo en GPU (vLLM, llama.cpp) frente a NPU Tensix, usando la divergencia KL como medida objetiva de degradacion.
+- Despliegue en aceleradores Tenstorrent: el caso principal. Permite ejecutar un modelo de 3.800 millones de parámetros en NPU Tensix sin GPU, usando los pesos ya empaquetados en BFP4/BFP8 y la API ttnn para cargar tensores en DRAM.
+- Asistente conversacional de bajo consumo: al reducir el peso a 3,44 GB empaquetados, el modelo cabe en tarjetas Tenstorrent de gama de entrada y permite servir chat multi-turno con latencia moderada.
+- Generación de código en entornos embebidos: el modelo puede integrarse en pipelines de CI/CD o en herramientas de desarrollo que corran sobre hardware Tenstorrent, aprovechando su capacidad de razonamiento y su contexto largo.
+- Procesamiento de documentos largos: con 128.000 tokens de contexto y el adaptador de reconstrucción de prefijo, es viable resumir o extraer información de contratos, informes o código fuente extenso.
+- Investigación en cuantización: sirve como referencia para estudiar el impacto de BFP4/BFP8 en la calidad de un modelo pequeño, comparando la KL reportada con otras técnicas (GPTQ, AWQ, etc.).
+- Prototipado de agentes con tool calling: el modelo soporta function calling y puede orquestar llamadas a APIs en flujos de automatización, siempre que el backend de inferencia respete el chat template.
+- Evaluación comparativa de hardware: útil para medir throughput y latencia de Phi-4-mini en Tensix frente a GPU, con una pérdida de calidad cuantificada.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica una metrica de fidelidad de cuantizacion, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
-
 | Metrica | Valor |
 |---|---|
-| KL media vs BF16 (16.312 posiciones, referencia EN/KO) | 0,0502733368136 |
-| KL media de Q4_K_M comparable | 0,067000 |
-| Tamano empaquetado `bfp4/` | 3,444 GB |
-| Tamano del repo | 8,9 GB |
+| Tamano empaquetado (bfp4/) | 3,444 GB |
+| KL medio frente a bf16 | 0,0502733368136 |
+| Posiciones evaluadas en KL | 16.312 (16 secuencias, referencia ingles/coreano) |
+| Precisión MLP | bfloat4_b |
+| Precisión atencion | bfloat8_b |
+| Resto de tensores | bf16 |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor remite a BENCHMARKS.md para la comparación completa con modelos rivales, pero los datos no se incluyen en la model card proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/DRAM: los pesos empaquetados ocupan 3,444 GB; se necesita memoria adicional para el KV cache (que crece con la longitud de contexto) y para activaciones.
-- Hardware objetivo: NPU Tenstorrent con arquitectura Tensix (soporte `ttnn` y `tt-metal`), no GPU convencional.
-- GPU consumer: no aplica como destino principal; el modelo esta empaquetado en formatos BFP propietarios de Tensix. Para ejecucion en GPU habria que usar el modelo base o una cuantizacion GGUF/AWQ equivalente.
-- Despliegue: `ttnn` (Tenstorrent) para inferencia nativa; Transformers 5.23.0 para carga en bf16 con el adaptador `phi3_longrope_generation`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/NPU: el paquete `bfp4/` ocupa 3,44 GB, por lo que se necesita al menos esa cantidad de DRAM en la NPU Tensix, más overhead de caché KV y activaciones (dependiente de la longitud de contexto).
+- GPU recomendadas: no aplica de forma nativa; el modelo está pensado para Tenstorrent Tensix. Para ejecutarlo en GPU habría que reconvertir los pesos a un formato estándar (bf16 o GGUF), lo que no está soportado por esta publicación.
+- Consumer GPU: no es el objetivo; el modelo no se distribuye en GGUF ni en formatos compatibles con llama.cpp u Ollama.
+- Opciones de despliegue: ttnn (tt-metal) para Tensix; Transformers 5.23.0 con el adaptador `phi3_longrope_generation` para inspección o conversión en CPU/GPU.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / destino | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Phi-4-mini-instruct-Tenstorrent-Tensix (este) | ~3,8 B (base) | 128.000 | BFP4/BFP8 para Tensix | MIT | Hugging Face |
-| microsoft/Phi-4-mini-instruct | ~3,8 B | 128.000 | BF16, safetensors | MIT | Hugging Face |
-| Cuantizacion Q4_K_M de Phi-4-mini | ~3,8 B | 128.000 | GGUF 4 bits | MIT (heredada) | Hugging Face / llama.cpp |
-| Otros modelos ~3-4 B (p. ej. Llama-3.2-3B-Instruct) | ~3,2 B | 128.000 | BF16, GGUF, etc. | Llama 3.2 Community | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato / hardware |
+|---|---|---|---|---|
+| Phi-4-mini-instruct-Tenstorrent-Tensix (este) | ~3.800 M | 128.000 | MIT | safetensors BFP4/BFP8 para Tensix |
+| microsoft/Phi-4-mini-instruct | ~3.800 M | 128.000 | MIT | safetensors bf16, GPU/CPU |
+| Qwen2.5-3B-Instruct | ~3.100 M | 32.768 | Apache 2.0 | safetensors, GGUF, múltiples backends |
+| Llama-3.2-3B-Instruct | ~3.200 M | 128.000 | Llama 3.2 Community License | safetensors, GGUF |
 
-La comparativa de rendimiento en tareas no esta disponible; la unica metrica objetiva publicada es la KL frente a BF16, donde este modelo (0,050) supera a Q4_K_M (0,067).
+La comparación con Qwen2.5-3B y Llama-3.2-3B es pertinente por tamaño y categoría, pero no se dispone de datos de benchmarks de esta versión cuantizada que permitan una comparación numérica directa. El modelo base Phi-4-mini-instruct sí cuenta con evaluaciones públicas de Microsoft, pero no se reproducen aquí por no estar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo documenta soporte de ingles (`language: en`), aunque la referencia KL incluye texto en coreano; el rendimiento multilingue no esta garantizado.
-- La cuantizacion introduce degradacion respecto a BF16 (KL 0,050); no es equivalente al modelo original en tareas sensibles a precision.
-- Los formatos BFP4/BFP8 son especificos de Tenstorrent Tensix; no son portables a GPU ni a CPU sin conversion previa.
-- Requiere Transformers 5.23.0 y el adaptador `install_prefix_rebuild` para generaciones que superen 4.096 tokens; sin el, el KV cache puede quedar inconsistente.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones de seguridad especificas para esta cuantizacion.
-- La licencia MIT permite uso comercial, pero el adaptador y las herramientas (`pack_tensix.py`, `verify_grid.py`) estan bajo Apache 2.0 y deben citarse segun `NOTICE`.
-- El repositorio se renombro el 2026-11-27 desde `Phi-4-mini-instruct-Tenstorrent-Tensix-BFP4`; enlaces antiguos pueden redirigir.
-- No se documentan capacidades de tool calling, agentes ni vision para esta version.
+- La cuantización BFP4/BFP8 introduce degradación medible (KL medio 0,0503 frente a bf16); no es apta para tareas que exijan máxima fidelidad numérica.
+- El adaptador `install_prefix_rebuild` es necesario para generaciones que superen los 4.096 tokens; sin él, la caché puede quedar inconsistente.
+- La model card solo declara inglés; el rendimiento en otros idiomas puede degradarse respecto al modelo base.
+- Riesgo de alucinación inherente al modelo base, especialmente en dominios especializados.
+- El modelo está atado al hardware Tenstorrent Tensix y a la versión de ttnn/tt-metal; no es portable directamente a GPU sin reconversión.
+- La licencia MIT de los pesos no cubre el adaptador ni las herramientas, que están bajo Apache 2.0; conviene revisar NOTICE y CODE_LICENSE antes de uso comercial.
+- No se han publicado benchmarks de tareas en la información disponible, por lo que las afirmaciones sobre calidad deben tomarse con cautela.
+- El repositorio tiene pocas descargas (173) y ningún "like", lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-instruct-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-instruct-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Herramientas de empaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Licencia MIT del modelo: https://huggingface.co/Xylolabs/Phi-4-mini-instruct-Tenstorrent-Tensix/blob/main/LICENSE
+- Repositorio de código tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Documentación de Tenstorrent: https://docs.tenstorrent.com
+- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/Phi-4-mini-instruct-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Licencia de pesos: https://huggingface.co/Xylolabs/Phi-4-mini-instruct-Tenstorrent-Tensix/blob/main/LICENSE

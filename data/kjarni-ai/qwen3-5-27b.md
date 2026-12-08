@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Qwen3.5-27B es un modelo de lenguaje publicado en Hugging Face por el usuario kjarni-ai bajo el identificador `kjarni-ai/Qwen3.5-27B`. Por el nombre y la etiqueta de arquitectura `qwen3_5`, se trata de una variante o derivado de la familia Qwen3.5 de Alibaba, con 27.781.427.952 parametros totales confirmados en los pesos safetensors. El repositorio incluye pesos en safetensors y GGUF, lo que sugiere que esta pensado tanto para inferencia en GPU como para despliegue en CPU o entornos con llama.cpp.
+Qwen3.5-27B es un modelo de lenguaje de 27.781.427.952 parámetros (aproximadamente 27,8 mil millones) desarrollado por Qwen (Alibaba Cloud), orientado a chat, razonamiento, generación de código y uso de herramientas. Esta ficha corresponde al repositorio kjarni-ai/Qwen3.5-27B, un espejo de los pesos originales publicado por kjarni-ai para su ejecución local mediante la librería nativa Kjarni, sin runtime de Python, servidor ni servicio en la nube. Los pesos safetensors, la configuración, el tokenizer y la plantilla de chat son idénticos byte a byte a los del repositorio original Qwen/Qwen3.5-27B en la revisión 81a287ca484a5e71148f5beb7f367bb5286d70f9.
 
-La model card es practicamente inexistente: solo contiene la licencia Apache 2.0 y la frase "Card in progress". No hay informacion publicada sobre datos de entrenamiento, longitud de contexto, idiomas soportados, benchmarks ni innovaciones tecnicas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 4 de diciembre de 2026, lo que indica que es una publicacion muy reciente y sin validacion comunitaria.
+El modelo emplea una arquitectura híbrida que combina atención lineal Gated DeltaNet con atención completa en una proporción de tres a uno, lo que abarata el coste computacional de contextos largos. Soporta una longitud de contexto de hasta 262.144 tokens y Qwen declara soporte para 201 idiomas y dialectos. Es el mayor modelo denso de la familia Qwen3.5, pensado para preguntas complejas, redacción y código.
 
-Su relevancia es, por tanto, limitada y debe tratarse con cautela: un modelo de 27.800 millones de parametros con licencia Apache 2.0 y pesos en GGUF es atractivo para despliegues self-hosted, pero la ausencia de documentacion y de evaluaciones publicadas impide recomendarlo para produccion sin una validacion propia exhaustiva.
+La relevancia de este repositorio concreto reside en su empaquetado: incluye tanto los pesos completos en safetensors (55,6 GB) como una cuantización de 4 bits en formato GGUF (16,7 GB, Q4_K_M de Unsloth), lo que permite ejecutar un modelo de casi 28 mil millones de parámetros en hardware de consumo con memoria suficiente. La licencia es Apache 2.0, igual que la del modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `qwen3_5` en Hugging Face, presumiblemente transformer de la familia Qwen3.5) |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo incluye pesos GGUF, lo que implica cuantizaciones tipo GGUF, pero no se detallan los niveles) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido: atención lineal Gated DeltaNet y atención completa en proporción 3:1 |
+| Parámetros totales | 27.781.427.952 (aproximadamente 27,8 mil millones) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantización | Pesos completos en safetensors y cuantización Q4_K_M en GGUF (16,7 GB) |
+| Idiomas soportados | 201 idiomas y dialectos (según Qwen) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors (55,6 GB) y GGUF (Qwen3.5-27B-Q4_K_M.gguf, 16,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna del modelo. La etiqueta `qwen3_5` sugiere que se basa en la familia Qwen3.5, pero no se confirma si es un transformer denso, un modelo MoE o una variante hibrida. El numero de parametros totales (27.781 millones) es el unico dato estructural confirmado, extraido directamente de los tensores safetensors.
+La arquitectura es un transformer que intercala capas de atención lineal Gated DeltaNet con capas de atención completa en una ratio de tres a uno. Este diseño reduce el coste de atención en secuencias largas, lo que permite sostener una ventana de contexto de 262.144 tokens sin el crecimiento cuadrático típico de la atención completa. El modelo es denso, no de mezcla de expertos, por lo que todos los parámetros se activan en cada paso de inferencia.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporción de codigo o multilingue), ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. La presencia de la etiqueta `imatrix` en el repositorio indica que se han generado matrices de importancia para cuantizacion GGUF, una practica habitual para mejorar la calidad de las cuantizaciones de baja precision, pero no aporta informacion sobre el entrenamiento original.
+No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF, DPO u otras). La model card de este repositorio remite a la model card original de Qwen para obtener información sobre entrenamiento, benchmarks y ajustes recomendados. Tampoco se documentan innovaciones adicionales como decodificación especulativa más allá del esquema de atención híbrida. El modelo soporta un modo de razonamiento paso a paso (etiquetas think), que Kjarni desactiva por defecto y activa con la opción `--think`.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` sugiere un ajuste orientado a dialogo, aunque no se detalla el formato de prompt ni las plantillas de chat.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que el modelo puede servirse a traves de la infraestructura de Inference Endpoints de Hugging Face.
-- Soporte de cuantizacion GGUF: los pesos en GGUF permiten ejecucion en llama.cpp y herramientas derivadas (Ollama, LM Studio, etc.).
-- Capacidades de razonamiento, codigo, matematicas, vision, tool calling, agentes o modo thinking: no disponible.
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional multi-turno con plantilla de chat propia.
+- Razonamiento paso a paso mediante etiquetas think, activable o desactivable.
+- Generación de código y asistencia en programación.
+- Uso de herramientas y llamada a funciones (tool use), según la descripción del modelo original.
+- Procesamiento de contextos largos de hasta 262.144 tokens.
+- Capacidades multilingües amplias: 201 idiomas y dialectos declarados por Qwen.
+- Capacidad multimodal de imagen y vídeo en el modelo original; Kjarni ejecuta únicamente la parte de texto y no soporta todavía imagen ni vídeo.
+- Ejecución local mediante librería nativa con bindings en Python, Rust, C#, C++ (C++23) y Go, además de interfaz de línea de comandos.
 
 ## Casos de uso
 
-- Despliegue self-hosted en infraestructura propia: al publicarse bajo Apache 2.0 con pesos safetensors y GGUF, el modelo puede ejecutarse en servidores propios sin restricciones de licencia comercial, lo que encaja en entornos con requisitos de soberania de datos.
-- Experimentacion e investigacion: un modelo de 27.800 millones de parametros con licencia permisiva es util como base para fine-tuning o para estudios comparativos, siempre que se validen sus capacidades de forma independiente.
-- Inferencia en CPU o hardware modesto mediante GGUF: la disponibilidad de pesos GGUF permite probar el modelo en equipos sin GPU dedicada, aunque con latencias elevadas dado el tamano.
-- Prototipado de asistentes conversacionales: la etiqueta `conversational` sugiere uso en dialogos multi-turno, previa validacion de la plantilla de chat y del comportamiento real.
-- Integracion en pipelines de Hugging Face Inference Endpoints: la etiqueta `endpoints_compatible` facilita el despliegue gestionado sin infraestructura propia.
-- Base para fine-tuning especifico de dominio: con licencia Apache 2.0 y pesos abiertos, puede adaptarse a dominios verticales (legal, sanitario, financiero) mediante ajuste supervisado, siempre que se disponga de datos etiquetados y capacidad de computo.
+- Asistencia conversacional de largo alcance: el modelo puede mantener conversaciones multi-turno con documentos extensos en contexto gracias a su ventana de 262.144 tokens, útil para análisis de contratos o informes completos sin trocear.
+- Generación de código en flujos locales: al ejecutarse con la librería Kjarni sin runtime de Python, se integra en herramientas de escritorio o pipelines nativos para autocompletado y revisión de código.
+- Razonamiento sobre bases de código grandes: la ventana de contexto permite cargar varios ficheros y trazar dependencias entre módulos en una sola pasada.
+- Despliegue en estaciones de trabajo con GPU de consumo: la cuantización Q4_K_M de 16,7 GB permite ejecutar el modelo en máquinas con memoria suficiente (por ejemplo, GPUs de 24 GB) sin infraestructura de servidor.
+- Aplicaciones de escritorio multiplataforma: los bindings en C#, C++, Rust y Go permiten incrustar el modelo en aplicaciones nativas sin depender de servicios en la nube.
+- Procesamiento multilingüe: traducción, redacción y atención al cliente en cualquiera de los 201 idiomas declarados, con una sola instancia local.
+- Prototipado de agentes con tool calling: el soporte de uso de herramientas permite construir agentes que consulten APIs o ejecuten acciones en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card de este repositorio remite explícitamente a la model card de Qwen/Qwen3.5-27B para consultar los benchmarks del modelo original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 55,6 GB solo para pesos (27.781 millones de parametros x 2 bytes), mas overhead de activaciones y cache KV, por lo que se recomienda un minimo de 64-80 GB de VRAM.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 28 GB para pesos, viable en una A100 40 GB o H100.
-- VRAM estimada en cuantizacion de 4 bits (GGUF Q4): en torno a 14-16 GB para pesos, lo que permite ejecucion en GPUs consumer de gama alta como RTX 4090 (24 GB) o RTX 3090.
-- GPUs recomendadas: A100 80 GB o H100 para precision completa; A100 40 GB o L40S para 8 bits; RTX 4090, RTX 3090 o RTX 4080 para cuantizaciones de 4-5 bits.
-- Despliegue: vLLM o TGI para safetensors en GPU; llama.cpp, Ollama o LM Studio para GGUF; Hugging Face Inference Endpoints por la etiqueta `endpoints_compatible`.
-- Latencia y throughput: no disponible.
+- Pesos completos en safetensors: 55,6 GB, requieren memoria muy superior a la de una GPU de consumo; aptos para GPUs de centro de datos (A100 de 80 GB, H100) o ejecución en CPU con RAM abundante.
+- Cuantización Q4_K_M en GGUF: 16,7 GB de pesos; la model card indica que se necesita una máquina con memoria holgada por encima de esos 16,7 GB.
+- GPU de consumo: viable con la cuantización de 4 bits en GPUs de 24 GB (por ejemplo, RTX 3090 o RTX 4090) dejando margen para el contexto y el runtime; en GPUs de 16 GB no cabe con holgura.
+- Despliegue: la vía documentada es la librería Kjarni (CLI y bindings en Python, Rust, C#, C++ y Go), con soporte de GPU mediante `--gpu` o `device="gpu"`. No se documentan en la información disponible integraciones con vLLM, llama.cpp, Ollama o TGI para este repositorio concreto, aunque el formato GGUF es compatible con el ecosistema llama.cpp.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| kjarni-ai/Qwen3.5-27B | 27,8 B | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-32B | 32,5 B | 128 K (segun model card oficial) | Apache 2.0 (variante base) | Hugging Face, ampliamente validado |
-| Gemma 2 27B | 27 B | 8 K | Gemma license | Hugging Face, Google |
-| Mistral Small 3 (24B) | 24 B | 32 K | Apache 2.0 | Hugging Face, Mistral AI |
+| Qwen3.5-27B (este repositorio, espejo Kjarni) | 27,8 mil millones (denso) | 262.144 tokens | Apache 2.0 | Pesos safetensors y GGUF Q4_K_M |
+| Qwen/Qwen3.5-27B (original) | 27,8 mil millones (denso) | 262.144 tokens | Apache 2.0 | Pesos originales en Hugging Face |
+| unsloth/Qwen3.5-27B-GGUF | 27,8 mil millones (denso) | 262.144 tokens | Apache 2.0 | Cuantizaciones GGUF (origen del Q4_K_M aquí incluido) |
 
-La comparativa se limita a parametros, contexto y licencia; no hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa. Los modelos alternativos citados cuentan con model cards completas y evaluaciones publicadas, a diferencia de este repositorio.
+Las tres entradas corresponden al mismo modelo base; la diferencia estriba en el empaquetado y el host. No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia ("Card in progress"): no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni comportamiento esperado.
-- Sin benchmarks publicados: no es posible verificar la calidad del modelo frente a alternativas de la misma familia o tamano.
-- Sin validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso real ni reportes de terceros.
-- Riesgo de alucinacion: desconocido, pero inherente a cualquier modelo de lenguaje sin evaluacion publicada.
-- Sesgos: no documentados; al no conocerse la composicion del corpus, no se pueden anticipar sesgos de genero, idioma o dominio.
-- Longitud de contexto desconocida: limita el diseno de aplicaciones que dependan de ventanas largas.
-- Idiomas soportados desconocidos: no se puede asumir un buen rendimiento en castellano sin pruebas propias.
-- Licencia Apache 2.0: permisiva para uso comercial, pero conviene verificar que los pesos derivados de Qwen3.5 respeten las condiciones de la familia original si las hubiera.
-- Procedencia dudosa: al ser un repositorio de un usuario no verificado y sin card, conviene auditar los pesos antes de usarlos en produccion.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al ser un modelo entrenado por Qwen, hereda los sesgos de sus datos de entrenamiento, no detallados aquí.
+- Alucinación: no se aportan métricas de fiabilidad ni de tasa de alucinación; conviene validar las salidas en producción.
+- Multimodalidad incompleta en este entorno: el modelo original procesa imagen y vídeo, pero Kjarni solo ejecuta la parte de texto, por lo que las capacidades de visión no están disponibles en esta vía de despliegue.
+- Modo de razonamiento desactivado por defecto: en Kjarni hay que activarlo explícitamente con `--think`; sin él, las respuestas pueden ser menos elaboradas en tareas de razonamiento complejo.
+- Contexto largo: aunque la ventana es de 262.144 tokens, no se documenta el rendimiento efectivo en el extremo de esa ventana ni el coste de memoria asociado.
+- Licencia: Apache 2.0 permite uso comercial, pero el repositorio aclara que Kjarni y este alojamiento no están afiliados ni respaldados por Qwen ni por Alibaba Cloud; para el modelo base rige la licencia del repositorio original.
+- Requisitos de memoria: la cuantización de 4 bits ocupa 16,7 GB, por lo que máquinas con menos memoria no podrán ejecutarlo; los pesos completos exigen hardware de centro de datos.
+- Idiomas: se declaran 201 idiomas, pero no se aportan evaluaciones por idioma; la calidad puede variar notablemente entre ellos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/Qwen3.5-27B
-- Repositorio de la familia Qwen (referencia, no confirmado como origen directo): https://huggingface.co/Qwen
-- Documentacion de llama.cpp para GGUF: https://github.com/ggerganov/llama.cpp
-- Documentacion de vLLM: https://docs.vllm.ai
-- Hugging Face Inference Endpoints: https://huggingface.co/inference-endpoints
+- Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/Qwen3.5-27B
+- Modelo original: https://huggingface.co/Qwen/Qwen3.5-27B
+- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/Qwen3.5-27B-GGUF
+- Sitio de Kjarni: https://kjarni.ai
+- Instalador de Kjarni: https://kjarni.ai/install.sh
+- Repositorio de Kjarni en GitHub: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- Bindings de Go: https://github.com/kjarni-ai/kjarni-go

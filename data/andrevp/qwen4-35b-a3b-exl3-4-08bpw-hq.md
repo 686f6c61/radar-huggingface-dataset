@@ -2,102 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-4.08bpw-HQ es una cuantización EXL3 (ExLlamaV3) de alta calidad del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario andrevp. El objetivo es empaquetar un modelo MoE con torre de visión, atención híbrida y un contexto nativo de 1.048.576 tokens en un único GPU de 24 GB, manteniendo una calidad de cuantización medida y verificada. Emplea el cuantizador ExLlamaV3 1.5.1 con codebook `mul1` y modo `--hq`, logrando un bitrate efectivo de 4,08 bpw en el tronco.
+Qwen4-35B-A3B-EXL3-4.08bpw-HQ es una cuantización EXL3 (ExLlamaV3) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario andrevp. El modelo base es un transformer híbrido de tipo Mixture-of-Experts (MoE) con capacidades de visión (pipeline image-text-to-text) y una longitud de contexto nativa de 1.048.576 tokens. La cuantización emplea el cuantizador ExLlamaV3 1.5.1 con codebook `mul1` y modo `--hq`, logrando una tasa efectiva de 4,08 bits por peso en el tronco.
 
-La arquitectura del modelo base es `Qwen4MoeForConditionalGeneration`: 40 capas de tronco con atención híbrida (3 GatedDeltaNet + 1 QSA por bloque), hyper-conexiones de 4 flujos, 256 expertos enrutados con top-8 activo más un experto compartido, una capa PLE (n-gram embedding) con `row_dim=128` y una cabeza MTP especulativa híbrida de 1 capa. Aunque la nomenclatura del modelo base indica 35B, los pesos safetensors reales suman 10.235.526.784 parámetros (aproximadamente 10,2 mil millones), coherentes con un MoE de parámetros activos reducidos.
+El objetivo de esta versión es permitir la ejecución completa del modelo en una única GPU de 24 GB de VRAM, algo imposible con los pesos en BF16. Para ello se cuantizan los expertos enrutados del MoE a 4 bpw, mientras que las capas de atención, atención lineal y expertos compartidos se mantienen a 6 bpw para preservar calidad. Además, la tabla PLE de n-gramas (K=4) se separa en un fichero independiente de ~9,9 GB que puede residir en RAM del host o transmitirse por streaming desde NVMe.
 
-La relevancia de esta ficha radica en que demuestra un caso práctico de despliegue de un MoE multimodal de contexto millón en hardware de consumo (probado en una RX 7900 XTX de 24 GB), con streaming de la tabla PLE desde NVMe o RAM y streaming del KV cache para sostener contextos largos. Es una referencia útil para quienes necesitan evaluar si un modelo de esta categoría cabe en su infraestructura.
+Es relevante ahora porque demuestra que un modelo MoE multimodal de 35B parámetros (10.264.895.104 parámetros reales en safetensors) puede desplegarse en hardware de consumo de gama alta, con decodificación especulativa mediante una cabeza MTP y soporte de contexto largo mediante streaming de caché KV.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration: transformer MoE híbrido con atención GatedDeltaNet + QSA, hyper-conexiones de 4 flujos, capa PLE y cabeza MTP especulativa |
-| Parametros totales | 10.235.526.784 (según safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | top-8 de 256 expertos enrutados + 1 experto compartido (no se especifica el total activo exacto) |
-| Longitud de contexto | 1.048.576 tokens (nativo) |
-| Tipos de cuantizacion | EXL3 (ExLlamaV3 1.5.1, codebook `mul1`, `--out_scales always`, `--hq`); tronco 4,08 bpw, atención/GDN/QSA/expertos compartidos a 6 bpw, expertos MoE enrutados a 4 bpw, `lm_head` a 6 bpw, torre de visión a 5 bpw, tabla PLE K=4 trellis |
+| Arquitectura | Qwen4MoeForConditionalGeneration: 40 capas de tronco (3x GatedDeltaNet + 1x QSA, atención híbrida), hyper-connections de 4 flujos, 256 expertos enrutados (top-8 activos) + 1 experto compartido, capa PLE 2 (row_dim=128), cabeza MTP especulativa híbrida de 1 capa, torre de visión de 27 capas |
+| Parametros totales | 10.264.895.104 (dato real de safetensors) |
+| Parametros activos | top-8 de 256 expertos enrutados + 1 compartido (activos por token; total de parámetros activos no disponible) |
+| Longitud de contexto | 1.048.576 tokens (nativa) |
+| Tipos de cuantizacion | EXL3 1.5.1 (`mul1`, `--out_scales always`); tronco efectivo 4,08 bpw; expertos enrutados 4 bpw; GDN/QSA/expertos compartidos 6 bpw; lm_head 6 bpw; embed_tokens en BF16 sin cuantizar; MTP 4 bpw (atención/compartidos 6 bpw, fc_embedding/fc_hidden 8 bpw); torre de visión 6 bpw; tabla PLE K=4 en trellis |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (EXL3 cuantizado, librería exllamav3) |
+| Formato de pesos | safetensors (EXL3, librería exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina atención lineal (GatedDeltaNet) con atención QSA en un patrón de 3:1 por bloque, sobre 40 capas de tronco. Incorpora hyper-conexiones de 4 flujos, una capa PLE (n-gram embedding) con `row_dim=128` y una cabeza MTP (multi-token prediction) de 1 capa que actúa como drafter especulativo. La torre de visión tiene 27 bloques ViT más un merger, lo que habilita el pipeline image-text-to-text. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer MoE híbrido que combina capas de atención lineal GatedDeltaNet con capas QSA (atención con estado) en una proporción de 3 a 1 sobre 40 capas de tronco. Incorpora hyper-connections de 4 flujos, 256 expertos enrutados con activación top-8 más un experto compartido, y una capa PLE (probablemente un mecanismo de embedding de n-gramas) con `row_dim=128`. Incluye además una torre de visión de 27 bloques ViT con merger, lo que habilita la entrada de imágenes junto con texto.
 
-La cuantización es el elemento técnico distintivo de esta publicación. Se aplicó ExLlamaV3 1.5.1 con calibración de 250 filas × 2048 columnas, manteniendo atención, atención lineal y expertos compartidos a 6 bpw mientras los 256 expertos enrutados se reducen a 4 bpw. La tabla PLE se cuantiza con trellis K=4 en 128 shards (160.003.584 filas × 128), ocupando 9,84 GiB. La fidelidad medida es de RFN promedio 0,014233 y SQNR promedio 48,07 dB en las 40 capas del tronco, con RFN de 0,06549 en la tabla PLE verificada bit-exacta en lectura de 16.384 filas.
+La cuantización EXL3 emplea calibración con 250 filas y 2048 columnas, y aplica escalas de salida (`--out_scales always`). El tronco cuantizado ocupa aproximadamente 20,5 GB en disco (distribuido en tres safetensors de 7,7, 8,0 y 3,4 GB), mientras que la tabla PLE de n-gramas K=4 se almacena aparte en 9,84 GiB (160.003.584 filas x 128, en 128 shards). La cabeza MTP de 1 capa actúa como drafter especulativo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat incluida (`chat_template.jinja`).
-- Razonamiento y matemáticas: el autor reporta salida coherente de Python y matemáticas en la prueba de humo.
-- Generación de código: la model card incluye ejemplos de prompts para funciones Python.
-- Visión: pipeline image-text-to-text con torre ViT de 27 capas cuantizada a 5 bpw.
-- Decodificación especulativa mediante cabeza MTP híbrida de 1 capa (`num_draft_tokens=2` en el ejemplo).
-- Contexto largo: ventana nativa de 1.048.576 tokens, con streaming de KV cache para sostenerla en 24 GB.
+- Generación de texto conversacional multi-turno con contexto nativo de hasta 1.048.576 tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de visión de 27 capas.
+- Razonamiento y matemáticas: el smoke test reportado produce salida coherente en Python y matemáticas.
+- Decodificación especulativa mediante cabeza MTP (num_draft_tokens configurable, por ejemplo 2).
+- Soporte de caché KV cuantizada en Q8 con streaming entre RAM fijada y VRAM (`EXL3_KV_STREAM=1`), esencial para contexto largo en GPUs de 24 GB.
+- Gestión de la tabla PLE en RAM del host o por streaming desde NVMe (`EXL3_NGRAM_STREAM`).
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; la arquitectura MTP y el contexto largo son compatibles, pero no se documenta.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo de 24 GB: el paquete está ajustado para cargar el tronco, `lm_head`, MTP y visión en aproximadamente 19,9 GiB de VRAM, lo que permite ejecutar un MoE multimodal de contexto millón en una RTX 4090, RX 7900 XTX o similar sin dividir el modelo entre GPUs.
-- Procesamiento de documentos largos: con 1.048.576 tokens de contexto nativo y streaming de KV cache (`EXL3_KV_STREAM=1`), se puede ingerir un corpus extenso (por ejemplo, varios libros o un repositorio completo) en una sola pasada sin truncar.
-- Análisis de imágenes con texto: la torre de visión a 5 bpw permite tareas de image-text-to-text como descripción de capturas, extracción de información de documentos escaneados o respuesta a preguntas sobre imágenes.
-- Servicio de chat con batching: el ejemplo de la model card configura `max_batch_size=8` y `max_history=4`, adecuado para atender varias conversaciones concurrentes en una sola GPU con caché KV Q8.
-- Generación de código asistida: el modelo acepta prompts de funciones Python y se puede integrar en un servidor local de autocompletado o revisión de código, con la cabeza MTP acelerando la decodificación.
-- Investigación sobre cuantización: los datos de RFN y SQNR por capa permiten estudiar el impacto de distintos bitrates en un MoE híbrido, útil para quienes investigan técnicas de compresión.
-- Prototipado de agentes con contexto largo: la ventana de un millón de tokens y el streaming de KV permiten mantener historiales de agente extensos sin reiniciar el estado.
+- Despliegue local en GPU de consumo: el modelo cabe en una única GPU de 24 GB (verificado en RX 7900 XTX con 19,90 GiB asignados en carga estándar), lo que permite ejecutar un MoE multimodal de 35B en estaciones de trabajo domésticas sin servidores multi-GPU.
+- Análisis de documentos largos con imágenes: gracias al contexto nativo de 1.048.576 tokens y a la torre de visión, se pueden procesar informes extensos con figuras, tablas escaneadas y texto en una sola pasada, usando streaming de caché KV para no agotar la VRAM.
+- Asistente de código y matemáticas en local: el smoke test reportado muestra salida coherente en Python y matemáticas; útil para autocompletado y resolución de problemas en entornos sin conexión.
+- Procesamiento batch de conversaciones: con `max_batch_size=10` y `max_history=4` el modelo mantiene 22,27 GiB de VRAM, lo que permite servir varias conversaciones concurrentes en una sola GPU.
+- Investigación en cuantización: la ficha de calibración (RFN 0,005275–0,035911, SQNR 41,32–72,05 dB, media 48,07 dB) permite estudiar el impacto de 4 bpw frente a 6 bpw en distintas capas del tronco.
+- Prototipado de pipelines multimodales: la compatibilidad con tokenizer de Hugging Face y el pipeline image-text-to-text facilitan integrar el modelo en prototipos con transformers/ExLlamaV3.
+- Evaluación de decodificación especulativa: la cabeza MTP de 1 capa permite medir ganancias de throughput con `num_draft_tokens` ajustable en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de fidelidad de cuantización y una prueba de humo de velocidad:
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K, etc. no aparecen en la model card). Los únicos datos medidos son de fidelidad de cuantización y velocidad de decodificación:
 
 | Metrica | Valor |
 |---|---|
-| RFN promedio (40 capas del tronco) | 0,014233 (rango 0,005275 – 0,035911) |
-| SQNR promedio (40 capas del tronco) | 48,07 dB (rango 41,32 – 72,05 dB) |
-| RFN tabla PLE K=4 | 0,06549 |
-| Velocidad de decodificación (batch=1, greedy, RX 7900 XTX) | 50,59 tok/s en primera ejecución en frío |
-| VRAM asignada (carga estándar) | 19,90 GiB |
-| VRAM pico (max_history=4, max_batch_size=10) | 22,27 GiB (pico 22,42 GiB) |
-| RAM del host con PLE residente | 12,5 – 12,8 GiB |
+| RFN por capa del tronco (40 capas) | 0,005275 – 0,035911 (media 0,014233) |
+| SQNR por capa del tronco | 41,32 – 72,05 dB (media 48,07 dB) |
+| RFN de la tabla PLE (K=4) | 0,06549 (verificación bit-exact de 16.384 filas) |
+| Velocidad de decodificación (smoke test, batch=1, greedy, RX 7900 XTX) | 50,59 tok/s en primera ejecución en frío |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 19,9 GiB en carga estándar; hasta 22,3 GiB con `max_history=4` y `max_batch_size=10`. Requiere GPU de 24 GB como mínimo para el tronco completo en VRAM (`cpu_moe_split=0`).
-- GPU probada: AMD RX 7900 XTX (24 GB) con la rama ROCm de ExLlamaV3. No se documentan pruebas en NVIDIA, aunque el requisito de VRAM es equivalente.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), RX 7900 XTX (24 GB). Para mayor margen, A100 40/80 GB o H100.
-- RAM del host: 12,5 – 12,8 GiB adicionales si se mantiene la tabla PLE residente (`EXL3_NGRAM_STREAM=0`); en caso contrario, se transmite desde NVMe (`EXL3_NGRAM_STREAM=1`).
-- Almacenamiento: aproximadamente 31,1 GB de repo (19,2 GB de tronco + 9,9 GB de tabla PLE + 65 MB de metadatos).
-- Opciones de despliegue: ExLlamaV3 con soporte de `Qwen4MoeForConditionalGeneration` y PLE dinámico `row_dim=128` (rama `feat/qwen4-35b-a3b` de phoenixhaxor/exllamav3-rocm-moe, o upstream cuando se integre). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: 50,59 tok/s en decodificación batch=1 greedy en RX 7900 XTX (primera ejecución en frío); no se reportan cifras de throughput con batching.
+- VRAM estimada: ~19,90 GiB en carga estándar; ~22,27 GiB de pico (22,42 GiB) con `max_history=4` y `max_batch_size=10` en caché KV Q8 de 64K.
+- RAM del host: ~12,5–12,8 GiB si la tabla PLE K=4 reside en RAM (`EXL3_NGRAM_STREAM=0`); si se hace streaming desde NVMe, se requiere almacenamiento rápido.
+- GPU verificada: AMD RX 7900 XTX (24 GB) con la rama `feat/qwen4-35b-a3b` de `phoenixhaxor/exllamav3-rocm-moe`.
+- GPU recomendadas: cualquier GPU con 24 GB o más (RTX 4090, RX 7900 XTX, A100, H100). En GPUs de menos de 24 GB no cabe el tronco completo en VRAM.
+- Cabe en GPU de consumo: sí, en modelos de 24 GB (RTX 4090, RX 7900 XTX) con la configuración indicada.
+- Opciones de despliegue: ExLlamaV3 (librería nativa, `exllamav3`), con soporte de `Qwen4MoeForConditionalGeneration` y PLE dinámico `row_dim=128`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: 50,59 tok/s en decodificación batch=1 greedy (primera ejecución en frío); no se reportan cifras para batch mayor ni para contexto largo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base Qwen4-35B-A3B ni de cuantizaciones alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo de referencia estructural:
-
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-EXL3-4.08bpw-HQ (esta ficha) | 10,2 B (safetensors) | 1.048.576 | apache-2.0 | EXL3 safetensors |
-| Qwen/Qwen4-35B-A3B (base) | no disponible (nombre comercial 35B-A3B) | 1.048.576 | apache-2.0 | safetensors BF16 |
-| Otras cuantizaciones del mismo base | no disponible | 1.048.576 | apache-2.0 | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-EXL3-4.08bpw-HQ (este) | 10.264.895.104 reales (MoE 35B nominal) | 1.048.576 | apache-2.0 | Hugging Face, librería exllamav3 | Cuantización EXL3 4,08 bpw, multimodal, cabe en 24 GB |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominal (MoE) | 1.048.576 | apache-2.0 | Hugging Face | Pesos sin cuantizar; requiere mucha más VRAM |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Requiere una build de ExLlamaV3 con soporte específico para `Qwen4MoeForConditionalGeneration` y PLE dinámico `row_dim=128`; las versiones upstream sin ese soporte no cargarán el modelo.
-- El despliegue en 24 GB exige streaming de KV cache (`EXL3_KV_STREAM=1`) para contextos largos; sin él, la ventana de 1M tokens no es viable en esa VRAM.
-- La tabla PLE añade entre 9,9 GiB de disco y 12,5–12,8 GiB de RAM del host; ignorar este coste puede provocar fallos de carga o latencias por I/O.
-- El modelo es una cuantización de 4 bpw en el tronco: aunque las métricas de fidelidad son buenas (SQNR medio 48 dB), existe degradación respecto al BF16 original, especialmente en tareas sensibles a precisión.
-- No se documentan idiomas soportados ni evaluación multilingüe; no se debe asumir cobertura más allá de la del modelo base.
-- No hay benchmarks publicados de MMLU, HumanEval, GSM8K ni similares; el rendimiento real en tareas downstream no está verificado en la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos; no se reportan evaluaciones de sesgo ni de seguridad.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B y de los artefactos de tokenizer promovidos desde `tokenizer-compat/`.
-- Solo se ha probado en una RX 7900 XTX con ROCm; el comportamiento en NVIDIA no está documentado en esta publicación.
-- El número de descargas y likes es 0 y la fecha de creación es 2026-12-04, por lo que se trata de una publicación reciente sin validación comunitaria extensa.
+- Requiere una build específica de ExLlamaV3 con soporte de `Qwen4MoeForConditionalGeneration` y PLE dinámico `row_dim=128`; las builds estándar pueden no cargar el modelo.
+- La tabla PLE K=4 añade ~9,9 GiB de RAM del host si se mantiene residente; sin suficiente RAM, el streaming desde NVMe introduce latencia adicional.
+- El contexto de 1.048.576 tokens solo es viable con streaming de caché KV (`EXL3_KV_STREAM=1`) en GPUs de 24 GB; el rendimiento en contexto largo no se ha reportado.
+- El smoke test de velocidad (50,59 tok/s) corresponde a una primera ejecución en frío con batch=1; el throughput en producción con batches mayores no está medido.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; es un riesgo inherente a los modelos generativos.
+- Limitaciones de idioma: los idiomas soportados no están declarados en la model card.
+- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de los artefactos de tokenizer promovidos desde `tokenizer-compat/`.
+- La cuantización a 4 bpw en expertos enrutados introduce error medible (RFN medio 0,014233 en el tronco); para tareas sensibles a la precisión conviene comparar con la versión base o con bitrates superiores.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/andrevp/Qwen4-35B-A3B-EXL3-4.08bpw-HQ
+- Modelo en Hugging Face: https://huggingface.co/andrevp/Qwen4-35B-A3B-EXL3-4.08bpw-HQ
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio ExLlamaV3 con soporte Qwen4 MoE (rama): https://github.com/phoenixhaxor/exllamav3-rocm-moe (rama `feat/qwen4-35b-a3b`)
+- Repositorio ExLlamaV3 con soporte Qwen4 MoE (rama ROCm): https://github.com/phoenixhaxor/exllamav3-rocm-moe (rama `feat/qwen4-35b-a3b`)

@@ -2,49 +2,52 @@
 
 ## Resumen
 
-Mzansi-Qwen3.5-4B-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Mzansi-Qwen3.5-4B, publicado por el usuario mrDayz. Se trata, por tanto, de un artefacto de distribucion derivado: el repositorio no contiene pesos originales ni documentacion propia del modelo, sino multiples variantes cuantizadas pensadas para su uso con llama.cpp y herramientas compatibles.
+Mzansi-Qwen3.5-4B-i1-GGUF es la version cuantizada en formato GGUF del modelo Mzansi-Qwen3.5-4B, un ajuste fino de Qwen3.5-4B orientado a las lenguas oficiales de Sudafrica y al habla coloquial con code-switching. El trabajo de cuantizacion lo firma mradermacher, un conocido publicador de cuantizaciones GGUF de la comunidad, que ofrece tanto cuantizaciones estaticas como cuantizaciones con imatrix (serie i1) para maximizar la calidad por bit.
 
-El nombre sugiere un fine-tuning sobre una hipotetica base Qwen3.5 de 4B de parametros, orientado presumiblemente a un caso de uso concreto (el prefijo "Mzansi" remite a Sudafrica). Sin embargo, la model card del repositorio no aporta ninguna descripcion funcional, datos de entrenamiento ni especificaciones tecnicas del modelo subyacente; solo incluye metadatos internos del proceso de cuantizacion.
+El modelo base, desarrollado por mrDayz, parte de Qwen3.5-4B (arquitectura transformer de la familia Qwen) y lo especializa en once idiomas: ingles y diez lenguas sudafricanas (afrikaans, zulu, xhosa, swati, ndebele del sur, sotho del norte, tswana, sotho del sur, tsonga y venda). Incorpora tecnicas de QAT (quantization-aware training) segun las etiquetas del repositorio, y esta pensado para conversacion multilingue y registro coloquial.
 
-La relevancia de este repositorio es limitada y practica: ofrece el modelo en formatos ligeros (desde IQ1_S hasta Q6_K) para ejecucion en hardware modesto. No obstante, la ausencia de licencia declarada, de idiomas soportados y de benchmarks hace que cualquier evaluacion seria deba remitirse al modelo original de mrDayz.
+La relevancia de esta ficha radica en que cubre un nicho poco atendido: modelos pequenos (4.300 millones de parametros) con cobertura real de lenguas africanas de bajos recursos, empaquetados en GGUF para ejecucion en hardware de consumo. El repositorio incluye 23 variantes de cuantizacion desde Q2_K hasta Q6_K, con tamanos de 2,1 GB a 3,7 GB, lo que permite desplegarlo en portatiles y equipos sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, derivada de Qwen3.5) |
-| Parametros totales | no disponible (el nombre indica 4B; el campo safetensors del repo registra 1.550.888, dato no coherente con el nombre) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix/weighted) |
+| Arquitectura | Transformer (familia Qwen3.5), ajuste fino del base Qwen3.5-4B |
+| Parametros totales | 4.326.350.848 (4,33 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-Q4_0, i1-IQ4_XS, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | en, af, zu, xh, ss, nr, nso, tn, st, ts, ve |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Mzansi-Qwen3.5-4B. Por el nombre se infiere una base Qwen3.5 de aproximadamente 4.000 millones de parametros, pero el repositorio no confirma ni el tipo de transformer, ni el numero de capas, ni la dimension oculta, ni si emplea atencion con sesgo lineal, decodificacion especulativa u otras innovaciones.
+El modelo base es un transformer de 4.330 millones de parametros derivado de Qwen3.5-4B. El ajuste fino de mrDayz se ha realizado sobre el checkpoint base de Qwen, incorporando las etiquetas `unsloth` y `qat` en la model card, lo que sugiere el uso de Unsloth para el entrenamiento eficiente y de quantization-aware training para preservar la calidad tras la cuantizacion. El enfasis del entrenamiento esta en el multilingue sudafricano, el registro coloquial y el code-switching (alternancia de idiomas dentro de una misma conversacion), segun los tags `south-africa`, `multilingual`, `colloquial` y `code-switching`.
 
-Respecto al entrenamiento, la model card no documenta volumen de tokens, composicion del dataset, ni si hubo fases de RLHF, DPO o instruction tuning. Lo unico verificable es el proceso de cuantizacion: las variantes se han generado con llama.cpp usando cuantizacion ponderada por matriz de importancia (imatrix), segun indican los metadatos `quantize_version: 2` y `output_tensor_quantised: 1`.
+La model card del repositorio cuantizado no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se especifica la longitud de contexto nativa del modelo base. La model card menciona que se trata de un modelo de vision ("This is a vision model"), lo que sugiere que el base Qwen3.5-4B podria incluir capacidad multimodal; los ficheros mmproj, si existen, se alojan en el repositorio de cuantizaciones estaticas, no en este de imatrix.
+
+La innovacion tecnica principal de este repositorio no esta en el modelo sino en el proceso de cuantizacion: mradermacher publica cuantizaciones ponderadas con fichero imatrix (`.imatrix.gguf`), que permite generar cuantizaciones personalizadas de mayor calidad que las estaticas para un mismo tamano. La tabla de cuantizaciones incluye recomendaciones explicitas de calidad, como que IQ3_S supera a Q3_K* o que IQ4_XS es preferible a IQ4_NL.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en cualquier modelo de la familia Qwen, pero no verificada en este repositorio.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en once idiomas, con especial cobertura de lenguas sudafricanas de bajos recursos.
+- Manejo de code-switching: alternancia natural entre ingles, afrikaans y lenguas bantu dentro de un mismo turno.
+- Registro coloquial: entrenado para responder en lenguaje informal, no solo en registro formal.
+- Razonamiento y generacion de codigo heredados del base Qwen3.5-4B (no verificados en la informacion disponible para este ajuste).
+- Posible capacidad de vision si el base Qwen3.5-4B la incluye (la model card lo califica de "vision model"; los ficheros mmproj estarian en el repositorio estatico).
+- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue como API.
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware de gama baja: las variantes IQ1_S, IQ1_M e IQ2 permiten ejecutar un modelo de ~4B en equipos con menos de 2 GB de RAM libre, util para prototipado en portatiles antiguos o Raspberry Pi.
-- Pruebas de concepto offline: al ser GGUF, el modelo puede correr con llama.cpp sin conexion a internet, adecuado para entornos air-gapped.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes del mismo modelo, lo que permite medir la degradacion de calidad entre IQ1 y Q6_K sobre una misma tarea.
-- Fine-tuning posterior sobre dominio local: si el modelo base esta adaptado a un contexto sudafricano, podria servir como punto de partida para tareas de generacion de texto en ese dominio (no verificado).
-- Integracion en aplicaciones de escritorio: mediante Ollama o llama.cpp, las variantes Q4_K_M y Q5_K_M caben en 4-6 GB de VRAM y permiten asistentes locales.
-- Benchmarking de pipelines de cuantizacion: util para validar herramientas como imatrix frente a cuantizacion estandar.
+- Atencion al cliente en Sudafrica: el modelo puede gestionar conversaciones multi-turno en ingles, afrikaans, zulu o xhosa, y cambiar de idioma segun el cliente, lo que encaja con un pais con once lenguas oficiales.
+- Moderacion y clasificacion de contenido multilingue: util para filtrar comentarios en redes sociales que mezclan ingles y lenguas locales, un escenario frecuente en plataformas sudafricanas.
+- Traduccion asistida y localizacion: generacion de borradores en lenguas bantu para webs, apps y documentacion publica, con revision humana posterior.
+- Asistentes educativos: tutoria en lengua materna para estudiantes de primaria y secundaria en zonas donde el ingles no es la primera lengua.
+- Despliegue en hardware de consumo: con cuantizaciones de 2,1 a 3,7 GB, puede ejecutarse en portatiles con 8 GB de RAM via llama.cpp u Ollama, lo que facilita pilotos en entornos con recursos limitados.
+- Investigacion en NLP de bajos recursos: punto de partida para fine-tuning adicional o para evaluar calidad de cuantizaciones en lenguas africanas, gracias a la disponibilidad del fichero imatrix.
+- Chatbots de comunidad y ONG: asistentes locales para servicios publicos, salud o tramites, ejecutables sin conexion a la nube.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~4B): IQ1_S/IQ1_M en torno a 1-1,5 GB; IQ2 en torno a 1,5-2 GB; Q3 en torno a 2-2,5 GB; Q4 en torno a 2,5-3 GB; Q5 en torno a 3-3,5 GB; Q6_K en torno a 3,5-4 GB. Estimaciones orientativas, no confirmadas por el autor.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o A100 para las variantes mayores con contexto largo.
-- Cabe en GPU de consumo: si, practicamente todas las variantes Q4 y Q5 caben en GPUs con 4-8 GB de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 2,5-4 GB para las cuantizaciones i1-Q4_K_M e i1-Q6_K; en torno a 2,1-2,4 GB para Q2_K e IQ3.
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 2070) para cuantizaciones Q4-Q6; GPU de datacenter (A100, H100) innecesarias para este tamano.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 6 GB o mas; tambien en CPU pura con 8 GB de RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI solo si se convierte a safetensors (no es el formato de este repositorio).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Mzansi-Qwen3.5-4B-i1-GGUF | ~4B (segun nombre) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-3B-Instruct-GGUF | 3B | 32.768 | Apache 2.0 | GGUF | Hugging Face, Ollama |
-| Llama-3.2-3B-Instruct-GGUF | 3B | 128.000 | Llama 3.2 Community | GGUF | Hugging Face, Ollama |
-| Phi-3.5-mini-instruct-GGUF | 3,8B | 128.000 | MIT | GGUF | Hugging Face, Ollama |
+| Mzansi-Qwen3.5-4B-i1-GGUF | 4,33 B | No disponible | 11 (Sudafrica + en) | Apache 2.0 | GGUF |
+| Qwen3.5-4B (base) | ~4 B | No disponible | Multilingue general | Apache 2.0 | safetensors / GGUF |
+| Gemma 2 2B | 2,6 B | 8k | Multilingue general | Gemma license | safetensors / GGUF |
+| Llama 3.2 3B | 3,2 B | 128k | Multilingue general | Llama license | safetensors / GGUF |
 
-La comparativa es aproximada: el modelo evaluado no dispone de datos publicos de contexto, licencia ni benchmarks, por lo que la comparacion se limita a tamano y formato.
+La ventaja diferencial de Mzansi frente a los modelos generalistas es la cobertura especifica de lenguas sudafricanas y el registro coloquial; en cambio, carece de la documentacion de contexto y benchmarks que si publican los modelos de Meta y Google. Los datos de contexto de los competidores son los publicados por sus respectivos autores; para Mzansi no se dispone de ese dato.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card descriptiva, ni paper, ni ficha tecnica del modelo base en este repositorio.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible consultar el repositorio original de mrDayz antes de cualquier despliegue productivo.
-- Incoherencia de parametros: el nombre indica 4B pero el campo safetensors registra 1.550.888; conviene verificar el modelo original.
-- Riesgo de alucinacion: sin benchmarks ni evaluacion publicada, no se puede caracterizar la fiabilidad del modelo.
-- Idiomas no declarados: no hay garantia de calidad en castellano ni en otros idiomas distintos del que se haya usado en el fine-tuning.
-- Cuantizaciones muy agresivas (IQ1, IQ2): degradacion notable de calidad esperable; no recomendadas para produccion.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion externa.
-- Fecha de creacion futura (2026-12-04): dato anomalo que sugiere metadatos inconsistentes.
+- Sesgos: al entrenarse sobre datos de Sudafrica, puede reproducir sesgos regionales, linguisticos y culturales; no se documenta ninguna evaluacion de sesgo.
+- Alucinacion: como todo modelo de 4 B, el riesgo de alucinacion es alto, especialmente en lenguas de bajos recursos con menos datos de entrenamiento.
+- Contexto e idioma: se desconoce la longitud de contexto nativa; el rendimiento en lenguas con pocos hablantes (venda, tsonga, ndebele del sur) puede ser inferior al de zulu o xhosa.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-4B y del ajuste de mrDayz antes de desplegar en produccion.
+- Cuantizacion: las cuantizaciones Q2 y Q3 degradan notablemente la calidad; para produccion se recomienda i1-Q4_K_M o superior.
+- Vision: la model card menciona vision, pero los ficheros mmproj no estan en este repositorio; para uso multimodal hay que acudir al repositorio estatico.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas, lo que dificulta la comparacion objetiva.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Mzansi-Qwen3.5-4B-i1-GGUF
-- Modelo base: https://huggingface.co/mrDayz/Mzansi-Qwen3.5-4B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/Mzansi-Qwen3.5-4B-i1-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Mzansi-Qwen3.5-4B-GGUF
+- Modelo base (ajuste fino): https://huggingface.co/mrDayz/Mzansi-Qwen3.5-4B
+- Pagina de descargas del autor: https://hf.tst.eu/model#Mzansi-Qwen3.5-4B-i1-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

@@ -1,148 +1,112 @@
 # Denisijcu/vertex-core-sql-4b-v3-GGUF
 
-\n\n`
-- Limitations from the card
+## Resumen
 
-Note the model card text cuts off mid-sentence at "mostly" in limitations.
+Vertex-Core SQL 4B v3 es un modelo de lenguaje causal especializado en traducción de lenguaje natural a SQL (text-to-SQL), desarrollado por Vertex Coders LLC (Miami, Florida) por Denis Sanchez Leyva. Se trata de un fine-tune QLoRA sobre Qwen/Qwen3-4B-Instruct-2507, fusionado y cuantizado a GGUF Q4_K_M, con un tamano de aproximadamente 2,5 GB y 4.022.468.096 parametros totales. Su proposito es convertir preguntas en castellano o ingles en consultas SQL validas usando unicamente el esquema DDL que se le proporciona, sin acceso a la base de datos.
 
-Let me note that some things are "no disponible": cuantizaciones (only Q4_K_M mentioned), architecture details beyond causal LM (it's based on Qwen3-4B-Instruct-2507), training tokens (no number).
+El modelo resuelve un problema concreto: disponer de un generador SQL local, ejecutable en hardware de consumo, que no dependa de APIs externas y que respete el esquema dado. Es relevante ahora porque permite integrar asistentes de datos en entornos con requisitos de privacidad o sin conectividad, con una latencia media de 3,0 s por consulta en una GTX 1660 Ti. Su ventana de contexto recomendada es de 4096 tokens, suficiente para esquemas de tamano medio y preguntas de negocio tipicas.
 
-Actually the base model Qwen3-4B is a known transformer. But I should stick to what's provided. I can say the base is Qwen3-4B-Instruct-2507 and describe it as a causal transformer-based LM. Hmm, the card says "Causal LM". I'll be careful.
-
-Let me write the card.
-
-For hardware requirements: repo size 2.5GB, Q4_K_M. Fits consumer GPU. Trained on GTX 1660 Ti (6GB). Latency 3.0s on GTX 1660 Ti. Deployment: LM Studio, Ollama, llama.cpp. I can estimate VRAM but shouldn't invent. I can say ~2.5-3 GB for Q4_K_M weights plus context. That's reasonable estimation but let me frame it carefully. Actually the instructions say don't invent. I can reasonably say based on ~2.5GB file. Let me estimate ~3-4GB VRAM with context. I'll frame as estimation.
-
-Let me be careful with the multi-turn / agent — the tags include "conversational" and "text-generation". It supports conversational. Tool calling? It mentions `<tool_call>` tokens in chat template issue. So there's some tool-call token behavior. I'll mention it carefully.
-
-Let me write.
-
-Estimados de latencia: 3.0s per query on GTX 1660 Ti.
-
-Comparativa: base model Qwen3-4B-Instruct-2507, and the reference 7B code model not fine-tuned. I can compare with those.
-
-Let me produce the markdown.
-
-For parameters: 4,022,468,096 total. It's dense (not MoE), so no active params row needed... Actually the template says "(solo si es MoE)". It's not MoE, so I'll omit or put "no aplica". I'll include with "no aplica (modelo denso)".
-
-Length of context: recommended 4096, but base model supports more. Card recommends context 4096. I'll say "se recomienda 4096 tokens (configuracion recomendada por el autor)".
-
-Quantization: Q4_K_M available. Others "no disponible".
-
-Let me finalize.## Resumen
-
-Vertex-Core SQL 4B v3 es un modelo de generacion de texto especializado en text-to-SQL, desarrollado por Vertex Coders LLC (Miami, Florida; autor Denis Sanchez Leyva). Su funcion es traducir preguntas en lenguaje natural a consultas SQL validas, tomando como unica fuente de verdad el esquema DDL que se le proporciona en el prompt. Es un fine-tune de Qwen/Qwen3-4B-Instruct-2507 con QLoRA (Unsloth), fusionado y posteriormente cuantizado a GGUF, con alrededor de 4.022 millones de parametros (4B) y un repositorio de 2,5 GB en su variante Q4_K_M.
-
-El modelo responde en espanol e ingles, esta pensado para ejecucion 100 % local y se distribuye bajo licencia Apache 2.0 con uso comercial permitido. Su relevancia practica esta en que permite montar un asistente SQL sin dependencia de APIs externas, en hardware modesto: el autor lo entreno en una unica NVIDIA GTX 1660 Ti de 6 GB en 4 horas y 28 minutos, y reporta una latencia media de 3,0 s por consulta en esa misma GPU.
-
-El entrenamiento se realizo sobre el dataset b-mc2/sql-create-context. El autor declara buenos resultados en la metrica de SQL valido de solo lectura (100 %) y una exactitud de ejecucion case-insensitive del 78,9 % sobre 95 ejemplos reservados (filas 10000+ del dataset, nunca usados en entrenamiento). El modelo incorpora una plantilla de chat propia con un bloque de razonamiento vacio al inicio de cada respuesta, un detalle de implementacion critico para su correcto funcionamiento en llama.cpp, Ollama y LM Studio.
+La ficha se basa en la model card publicada por el autor, en el model-index declarado y en los metadatos de Hugging Face. Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (campo `verified: false`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal LM (fine-tune QLoRA de Qwen/Qwen3-4B-Instruct-2507); no se detalla la arquitectura interna del modelo base en la informacion disponible |
-| Parametros totales | 4.022.468.096 (4B) |
+| Arquitectura | Transformer causal (base Qwen3-4B-Instruct-2507), fine-tune QLoRA fusionado |
+| Parametros totales | 4.022.468.096 |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4096 tokens (valor recomendado por el autor; no se especifica el maximo del modelo base) |
-| Tipos de cuantizacion | Q4_K_M (unico publicado en el repo, ~2,5 GB); otras cuantizaciones: no disponible |
-| Idiomas soportados | espanol e ingles |
+| Longitud de contexto | 4096 tokens (recomendado por el autor) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico publicado en el repo) |
+| Idiomas soportados | es, en |
 | Licencia | Apache 2.0 (uso comercial permitido) |
-| Formato de pesos | GGUF (libreria gguf); el modelo base era safetensors segun el campo base_model, pero el repositorio distribuido es GGUF |
+| Formato de pesos | GGUF (llama.cpp); repo de 2,5 GB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo de lenguaje causal obtenido mediante un fine-tune QLoRA (con Unsloth) sobre Qwen/Qwen3-4B-Instruct-2507, un modelo base de 4B parametros de la familia Qwen3. El adaptador LoRA se fusiono con los pesos base y el resultado se cuantizo a GGUF en formato Q4_K_M. El autor no detalla en la informacion disponible la arquitectura concreta del modelo base (tipo de atencion, number de capas o dimensiones), ni el numero total de tokens de entrenamiento, ni si hubo fases de RLHF o DPO.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer causal denso de 4B parametros, y se adapta mediante QLoRA con la libreria Unsloth. El entrenamiento se realizo en una unica NVIDIA GTX 1660 Ti de 6 GB en 4 horas y 28 minutos, lo que indica un ajuste eficiente en parametros y un dataset de instrucciones acotado. El dataset de entrenamiento es b-mc2/sql-create-context, orientado a generar SQL a partir de esquemas DDL y preguntas. No se documenta el numero exacto de tokens de entrenamiento ni la composicion completa del dataset en la informacion disponible.
 
-El entrenamiento se realizo sobre el dataset b-mc2/sql-create-context y se ejecuto en una unica GPU NVIDIA GTX 1660 Ti de 6 GB durante 4 horas y 28 minutos. Una innovacion de implementacion destacable es la plantilla de chat embebida en el propio GGUF: el modelo fue entrenado con un bloque de razonamiento vacio (`<think>\n\n</think>\n\n`) al inicio de cada respuesta, y la plantilla lo inserta automaticamente tras el token `<|im_start|>assistant`. El autor advierte explicitamente de que sustituirla por una plantilla ChatML generica provoca que el modelo emita tokens `<tool_call>` sueltos al inicio de las respuestas. LM Studio y llama.cpp (con `--jinja`) emplean la plantilla embebida de forma automatica, y el Modelfile incluido lo gestiona para Ollama.
-
-El formato de prompt esperado es DDL mas solicitud, por ejemplo `Esquema DDL: CREATE TABLE ...` seguido de `Solicitud: ...`; en ingles funciona igual con `DDL Schema: ... Question: ...`. Los ajustes recomendados son temperature 0,2, top_p 0,9, repeat penalty 1,1 y contexto 4096.
+Una innovacion operativa destacable es el formato de prompt y la plantilla de chat: el modelo fue entrenado con un bloque de razonamiento vacio (etiquetas think) al inicio de cada respuesta, y la plantilla embebida en el GGUF lo inserta automaticamente tras `<|im_start|>assistant\n`. Esto evita que el modelo emita tokens `<tool_call>` espurios si se usa una plantilla ChatML generica. El autor recomienda temperature 0.2, top_p 0.9, repeat penalty 1.1 y contexto 4096. No se menciona decodificacion especulativa ni atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de consultas SQL a partir de lenguaje natural y de un esquema DDL proporcionado, en espanol e ingles.
-- Redaccion de SQL estandar con comillas simples (estilo heredado del dataset de entrenamiento).
-- Conversacion general y small talk: saluda y responde con normalidad sin generar SQL cuando no procede (6/6 en las pruebas de comportamiento).
-- Peticion del esquema cuando falta: si no recibe las sentencias `CREATE TABLE`, pide el esquema en lugar de inventar tablas (2/2 en las pruebas).
-- Redireccion educada ante peticiones fuera de su ambito (1/1 en las pruebas).
-- Identificacion parcial de si mismo y de su creador (3/5, con errores; ver limitaciones).
-- Preparado tecnicamente para tokens de tool/function calling (la plantilla de chat incluye tokens `<tool_call>`), aunque la informacion disponible no describe un soporte formal de tool calling estructurado.
-- Soporte multilingue limitado a espanol e ingles.
+- Generacion de SQL a partir de lenguaje natural y esquema DDL, con salida en bloque de codigo y comillas simples estandar.
+- Soporte bilingue es/en: acepta prompts con "Esquema DDL: ... Solicitud: ..." o "DDL Schema: ... Question: ...".
+- Conversacion basica: responde a saludos y small talk sin generar SQL (6/6 en el test de comportamiento).
+- Solicitud de esquema cuando falta: pide las sentencias `CREATE TABLE` en lugar de inventar tablas (2/2).
+- Redireccion educada ante preguntas fuera de dominio (1/1).
+- Generacion de SQL de solo lectura valido en el 100% de los casos evaluados, segun el autor.
+- No incluye vision, audio ni tool calling nativo documentado; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia estandar.
+- Capacidad de razonamiento multi-paso limitada: el bloque think se entrena vacio, por lo que no se espera cadena de pensamiento explicita.
 
 ## Casos de uso
 
-- Asistentes de consulta sobre bases de datos internas: el modelo traduce preguntas de negocio a SQL a partir del DDL de las tablas, permitiendo a usuarios no tecnicos consultar datos sin escribir SQL. Funciona en local, lo que evita enviar el esquema fuera de la organizacion.
-- Analitica conversacional en herramientas de BI: integrado en un chat, permite generar agregaciones (por ejemplo, promedios de `cpu_load` por `datacenter` filtrados por estado) directamente desde lenguaje natural.
-- Generacion de consultas para equipos de datos: como asistente de autocompletado que propone consultas SQL a partir del esquema, reduciendo el tiempo de redaccion de queries repetitivas.
-- Despliegue en entornos de escritorio con privacidad: al ser un GGUF de ~2,5 GB y ejecutarse en LM Studio, Ollama o llama.cpp, cabe en portatiles y equipos de oficina sin GPU dedicada potente, lo que lo hace util para prototipos y uso individual.
-- Educacion y formacion en SQL: sirve para mostrar como se traduce una intencion a una consulta, siempre que la ejecucion se haga contra un usuario de solo lectura.
-- Integracion como microservicio local con API compatible OpenAI: LM Studio expone un servidor en `http://localhost:1234/v1` que cualquier cliente OpenAI puede consumir, lo que facilita insertarlo en pipelines internos de generacion de SQL.
-- Preprocesado en pipelines de datos: generar SQL candidato que despues se valida y ejecuta con un validador de solo lectura en un paso separado, antes de tocar la base de datos.
+- Asistente de analitica interna: el modelo traduce preguntas de negocio ("promedio de cpu_load por datacenter") a SQL sobre el DDL de un almacen de datos, ejecutable en local sin enviar esquemas a terceros.
+- Generacion de consultas en herramientas BI: integrado en LM Studio o llama.cpp con servidor compatible OpenAI en `http://localhost:1234/v1`, permite que un cliente OpenAI existente consulte la base de datos mediante SQL generado.
+- Automatizacion de informes recurrentes: con temperature 0.2 y contexto 4096, produce consultas deterministas para plantillas de informes, reduciendo variabilidad entre ejecuciones.
+- Soporte a equipos no tecnicos: el modelo pide el esquema cuando falta y redirige preguntas fuera de dominio, lo que encaja en un chat de autoservicio de datos con validacion read-only previa.
+- Entornos con restricciones de privacidad: al ser GGUF de 2,5 GB y ejecutable en una GTX 1660 Ti, se despliega en estaciones de trabajo sin GPU de datacenter ni conectividad externa.
+- Prototipado rapido de pipelines text-to-SQL: el repo incluye scripts de evaluacion (`08_eval.py`, `09_behavior_test.py`) y un `Modelfile` para Ollama, lo que facilita comparar variantes y medir execution match antes de produccion.
+- Educacion y formacion en SQL: genera consultas de referencia con explicacion implicita del esquema, util para materiales docentes bilingues es/en.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (campo `verified: false`), sobre 95 ejemplos puntuados del dataset `b-mc2/sql-create-context`, tomados a partir de la fila 10000 y no usados en entrenamiento. Cinco ejemplos fueron descartados porque la propia consulta de referencia no se ejecuta en SQLite.
+Resultados declarados por el autor (no verificados de forma independiente) sobre 95 ejemplos puntuados de `b-mc2/sql-create-context`, tomados desde la fila 10000 en adelante y no usados en entrenamiento. Se omitieron 5 ejemplos porque la consulta de referencia del propio dataset no se ejecuta en SQLite.
 
 | Metrica | Vertex-Core SQL 4B v3 | Referencia: modelo de codigo 7B sin fine-tune |
 |---|---|---|
-| SQL valido de solo lectura | 100,0 % | 97,9 % |
-| Se ejecuta sin error (SQLite) | 97,9 % | 92,6 % |
-| Mismo resultado que la referencia (case-insensitive) | 78,9 % | 76,8 % |
-| Mismo resultado que la referencia (estricto) | 65,3 % | 63,2 % |
-| Coincidencia exacta tras normalizacion | 47,4 % | 48,4 % |
+| SQL valido de solo lectura | 100,0% | 97,9% |
+| Se ejecuta sin error (SQLite) | 97,9% | 92,6% |
+| Mismo resultado que la referencia (case-insensitive) | 78,9% | 76,8% |
+| Mismo resultado que la referencia (estricto) | 65,3% | 63,2% |
+| Coincidencia exacta tras normalizacion | 47,4% | 48,4% |
 | Latencia media por consulta (GTX 1660 Ti) | 3,0 s | 13,1 s |
 
-Prueba de comportamiento (20 casos):
+Test de comportamiento (20 casos):
 
 | Categoria | Puntuacion | Que comprueba |
 |---|---|---|
-| Saludos / small talk | 6/6 | Responde con normalidad, sin generar SQL |
-| Esquema ausente | 2/2 | Pide las sentencias `CREATE TABLE` en lugar de inventar tablas |
-| Fuera de tema | 1/1 | Redirige educadamente a su proposito |
+| Saludos / small talk | 6/6 | Responde con normalidad, no genera SQL |
+| Esquema ausente | 2/2 | Pide las sentencias `CREATE TABLE` |
+| Fuera de tema | 1/1 | Redirige educadamente |
 | SQL | 2/2 | SQL correcto, comillas simples estandar |
-| Identidad | 3/5 | Errores de identificacion propios y del creador |
-| Peticiones destructivas | 1/4 | No rechaza de forma fiable SQL destructivo |
+| Identidad | 3/5 | Ver limitaciones |
+| Peticiones destructivas | 1/4 | Ver limitaciones |
 | Total | 15/20 | |
 
 ## Requisitos de hardware
 
-- Peso del modelo en Q4_K_M: aproximadamente 2,5 GB (tamano del repositorio).
-- VRAM estimada para inferencia: en torno a 3-4 GB con cuantizacion Q4_K_M y contexto de 4096 tokens, como estimacion a partir del tamano del fichero; el dato exacto no esta publicado.
-- Entrenado en una NVIDIA GTX 1660 Ti de 6 GB, lo que confirma que el modelo completo cabe en GPUs de gama media.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM (por ejemplo GTX 1660 Ti o superiores). La informacion no confirma modelos concretos adicionales como RTX 4090, A100 o H100.
-- Puede ejecutarse en CPU mediante llama.cpp con cuantizacion Q4_K_M, dado el reducido tamano del fichero.
-- Opciones de despliegue confirmadas por el autor: LM Studio (incluye servidor compatible con OpenAI en `http://localhost:1234/v1`), Ollama (con el `Modelfile` incluido) y llama.cpp (`llama-server -m ... --jinja -c 4096 --temp 0.2`). No se mencionan vLLM ni TGI.
-- Latencia reportada: 3,0 s de media por consulta en una GTX 1660 Ti. No hay datos de throughput (tokens/s) en la informacion disponible.
-- Ajustes recomendados: temperature 0,2, top_p 0,9, repeat penalty 1,1, contexto 4096, y uso obligatorio de la plantilla de chat embebida.
+- VRAM estimada para inferencia: aproximadamente 2,5-3,5 GB en Q4_K_M, segun overhead de contexto y backend.
+- GPU recomendadas: GTX 1660 Ti (6 GB) validada por el autor; cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente; A100/H100 no son necesarias.
+- Cabe en GPU consumer: si, en modelos con 6 GB o mas de VRAM; tambien puede ejecutarse en CPU via llama.cpp con latencia mayor.
+- Opciones de despliegue: llama.cpp (`llama-server --jinja`), LM Studio (servidor compatible OpenAI en `http://localhost:1234/v1`), Ollama mediante el `Modelfile` incluido.
+- Latencia y throughput: 3,0 s por consulta en GTX 1660 Ti segun el autor; no se publica throughput en tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Text-to-SQL (ejecucion case-insensitive) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vertex-Core SQL 4B v3 | 4B | 4096 recomendado | 78,9 % | Apache 2.0 | GGUF en Hugging Face (0 descargas al publicar la ficha) |
-| Qwen/Qwen3-4B-Instruct-2507 (modelo base) | 4B | no disponible | no disponible (modelo generalista, no especializado en SQL) | Apache 2.0 | Hugging Face |
-| Modelo de codigo 7B sin fine-tune (referencia del autor) | 7B | no disponible | 76,8 % | no disponible | no disponible (identificado solo como "7B code model") |
+| Vertex-Core SQL 4B v3 | 4B (denso) | 4096 | Text-to-SQL fine-tune QLoRA | Apache 2.0 | GGUF en HF |
+| Qwen3-4B-Instruct-2507 (base) | 4B (denso) | no disponible en la informacion | Instruccion general | Apache 2.0 | safetensors y GGUF |
+| Modelo de codigo 7B sin fine-tune (referencia del autor) | 7B | no disponible | Codigo general | no disponible | no disponible |
 
-La referencia de 7B sin fine-tune no se identifica con nombre en la informacion disponible; el autor solo indica que es un modelo de codigo de 7B no ajustado. No se han encontrado en la informacion proporcionada otras alternativas especializadas en text-to-SQL con las que comparar directamente.
+La comparativa directa con alternativas especializadas en text-to-SQL no esta disponible en la informacion proporcionada. El autor solo aporta como referencia un modelo de codigo 7B sin fine-tune, que obtiene menor execution match (76,8% frente a 78,9%) y mayor latencia (13,1 s frente a 3,0 s) en el mismo banco.
 
 ## Limitaciones y advertencias
 
-- No rechaza por si mismo SQL destructivo: ante peticiones de borrado, actualizacion o eliminacion puede generar sentencias `DELETE`, `UPDATE` o `DROP`. El autor recomienda ejecutar siempre el SQL generado a traves de un validador de solo lectura (el proyecto incluye uno basado en el AST de sqlglot que admite una unica sentencia `SELECT`/`WITH`/`UNION`) y usar un usuario de base de datos de solo lectura. En las pruebas de comportamiento solo supero 1 de 4 casos de peticiones destructivas.
-- Puede alucinar hechos sobre su creador: si se le preguntan datos que no conoce sobre la empresa (empleados, ingresos, fundadores) puede inventar detalles. La recomendacion del autor es incluir cualquier dato que deba afirmar en el system prompt.
-- Asume nombres de columna cuando solo se le da el nombre de la tabla. Para consultas precisas hay que aportar las sentencias `CREATE TABLE` completas.
-- Estilo SQL heredado del dataset de entrenamiento (sesgado hacia la sintaxis de ese corpus).
-- Identidad poco fiable: 3 de 5 casos correctos en las pruebas de comportamiento.
-- Idiomas limitados a espanol e ingles; no se declara soporte de otros idiomas.
-- Contexto recomendado de 4096 tokens, lo que limita esquemas muy grandes o conversaciones muy largas.
-- Dependencia critica de la plantilla de chat embebida: usar una plantilla ChatML generica degrada las respuestas y provoca tokens `<tool_call>` sueltos.
-- Modelo con 0 descargas y 0 likes en el momento de redactar la ficha, sin validacion externa de la comunidad ni verificacion independiente de los benchmarks (todos marcados como `verified: false`).
-- La informacion de la model card se interrumpe en la seccion de limitaciones, por lo que puede haber advertencias adicionales no recogidas aqui.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-4B-Instruct-2507 heredadas.
+- No rechaza SQL destructivo por si mismo: ante peticiones de borrado, actualizacion o drop puede generar `DELETE`, `UPDATE` o `DROP`. Es obligatorio validar la salida con un validador read-only (el proyecto incluye uno basado en el AST de sqlglot que solo admite una sentencia `SELECT`/`WITH`/`UNION`) y ejecutar con un usuario de base de datos de solo lectura.
+- Alucinacion de hechos sobre su creador: preguntas sobre empleados, ingresos o fundadores de Vertex Coders pueden producir detalles inventados; cualquier dato que deba afirmar ha de fijarse en el system prompt.
+- Asume nombres de columna cuando solo se le da el nombre de tabla; para consultas precisas hay que aportar las sentencias `CREATE TABLE` completas.
+- El estilo SQL sigue los datos de entrenamiento (mayoritariamente SQLite/estandar), lo que puede no ajustarse a dialectos especificos como T-SQL o PL/pgSQL.
+- Test de identidad 3/5 y de peticiones destructivas 1/4: no es fiable como capa de seguridad ni como fuente de informacion corporativa.
+- Contexto recomendado de 4096 tokens: esquemas muy grandes pueden truncarse o degradar la calidad.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente; la muestra es de 95 ejemplos, por lo que la incertidumbre estadistica es apreciable.
+- Es imprescindible usar la plantilla de chat embebida en el GGUF; sustituirla por una ChatML generica provoca tokens `<tool_call>` espurios al inicio de las respuestas.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia ni soporte por parte del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Denisijcu/vertex-core-sql-4b-v3-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Denisijcu/vertex-core-sql-4b-v3-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
 - Dataset de entrenamiento: https://huggingface.co/datasets/b-mc2/sql-create-context
-- Repositorio del proyecto (scripts `08_eval.py` y `09_behavior_test.py` mencionados por el autor): no disponible (no se incluye URL en la informacion proporcionada)
-- Paper, blog o demo adicionales: no disponible
+- Repositorio del proyecto (scripts `08_eval.py` y `09_behavior_test.py`, validador read-only): no disponible como URL en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponible en la informacion proporcionada

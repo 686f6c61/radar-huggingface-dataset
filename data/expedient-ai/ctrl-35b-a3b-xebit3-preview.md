@@ -2,102 +2,109 @@
 
 ## Resumen
 
-CTRL-35B-A3B-XeBit3-Preview es una cuantización de 3 bits (aproximadamente 3,3 bits por peso) del modelo CTRL-35B-A3B, un mixture of experts derivado de Qwen4-35B-A3B mediante post-entrenamiento orientado a responder preguntas sobre historia documentada a partir de registros fechados. Lo publica el usuario expedient-ai y está empaquetado específicamente para GPUs Intel Arc Pro de arquitectura Xe2 (modelos B50, B60, B65 y B70) mediante el motor xe-serve de Sergio Barrientos y su formato XeBit, que aplica rotación de Hadamard con escalas de grupo 16 y des-empaquetado en registros.
+CTRL-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Expedient, derivado del Qwen4-35B-A3B mediante post-entrenamiento orientado a responder preguntas sobre historia documentada a partir de registros fechados. La arquitectura declara 35.000 millones de parámetros totales con 3.000 millones activos por token y una ventana de contexto de 1 millón de tokens. La versión aquí descrita, CTRL-35B-A3B-XeBit3-Preview, es una cuantización de 3 bits (aproximadamente 3,3 bits por peso) empaquetada en el formato XeBit de Sergio Barrientos para GPUs Intel Arc de arquitectura Xe2.
 
-El modelo base declara 35B de parámetros totales con 3B activos por token y una ventana de contexto de 1M de tokens, además de capacidades de visión y lenguaje. Esta revisión concreta es un preview de la época 1 (epoch 1) del checkpoint CTRL, conservado como referencia; la versión final se publicará por separado. Es relevante para quienes despliegan modelos grandes en hardware Intel Arc y necesitan una huella de memoria reducida sin salir del ecosistema de pesos safetensors.
+El checkpoint corresponde a la época 1 del entrenamiento y se conserva como referencia: la versión final se publica por separado como expedient-ai/CTRL-35B-A3B. El interés técnico de esta build reside en el motor xe-serve, que descomprime los pesos en registros y aprovecha los motores matriciales de Xe2, junto con decodificación especulativa nativa mediante la cabeza MTP. Es, por tanto, una pieza relevante para quien quiera evaluar modelos MoE grandes sobre hardware Intel Arc en lugar de NVIDIA.
 
-La build incluye el decodificador XeBit, la cabeza MTP (multi-token prediction) para decodificación especulativa nativa y una cabeza draft, junto con una tabla n-gram PLE en INT8 de 20,8 GB. El repositorio ocupa 38,2 GB en total, aunque los pesos safetensors del modelo suman 5.343.028.387 parámetros almacenados según los metadatos.
+Cabe advertir una discrepancia entre la model card y los metadatos del repositorio: el autor declara 35B de parámetros totales, mientras que el recuento real de safetensors suma 5.343.028.387 parámetros, y el tamaño del repo (38,2 GB) se reparte entre 17,4 GB de decodificador y 20,8 GB de tabla n-gram. Además, la model card indica que la build todavía no se ha ejecutado en hardware Intel por parte de Expedient, por lo que las cifras de velocidad y calidad en Arc están pendientes de validación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) tipo transformer con atención lineal y atención completa, hyper-connections y cabeza MTP; derivada de Qwen4-35B-A3B |
-| Parametros totales | 35B (modelo base); 5.343.028.387 parámetros almacenados en safetensors de esta build |
+| Arquitectura | Transformer MoE con atención lineal y atención completa, hiper-conexiones, cabeza MTP y cabeza draft; derivado de Qwen4-35B-A3B |
+| Parametros totales | 35B declarados en la model card; 5.343.028.387 según safetensors |
 | Parametros activos | 3B por token |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | XeBit3 (3 bits, ~3,3 bits por peso), rotación de Hadamard con escalas de grupo 16; variantes hermanas XeBit4 y XeBit3.6m; también existen GGUF, MLX 4-bit, MLX 8-bit y NPU Q4_0 |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | XeBit3 (3 bits, ~3,3 bits por peso), rotación Hadamard, escalas de grupo 16; tabla n-gram en INT8; variantes XeBit4 y XeBit3.6m disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (decodificador XeBit, cabeza MTP y cabeza draft) más tabla n-gram `ngram_int8_row128.bin` en INT8 |
+| Formato de pesos | safetensors (XeBit empaquetado para Intel Xe2) más tabla n-gram `ngram_int8_row128.bin` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un mixture of experts con 35B de parámetros totales y 3B activos por token, construido sobre Qwen4-35B-A3B. Combina capas de atención lineal (30 capas con `in_proj_qkv`, `in_proj_z` y `out_proj`) con capas de atención completa (10 capas con `q/k/v/o_proj`), emplea hyper-connections y un experto compartido con proyecciones `gate/up/down_proj` en 40 capas. Incluye una cabeza MTP para decodificación especulativa y una cabeza draft, además de una tabla n-gram PLE que en el modelo base ocupa 20,8 GB en INT8.
+El modelo parte de Qwen4-35B-A3B, un MoE con 35B de parámetros y 3B activos por token que combina capas de atención lineal y capas de atención completa, hiper-conexiones, un experto compartido y una cabeza MTP (multi-token prediction) empleada para decodificación especulativa. El post-entrenamiento de Expedient se aplica sobre ese sustrato para especializarlo en preguntas sobre historia documentada, con datos y método detallados en la model card del checkpoint base. La model card menciona el uso de datos Arete y Propaganda_Eval de Nous Research en el proceso.
 
-El post-entrenamiento CTRL convierte el modelo en un asistente para preguntas sobre historia documentada a partir de registros fechados; los datos, método y resultados se detallan en la model card del modelo base. Esta build concreta no reentrena: parte del checkpoint XeBit3 publicado por Sergio Barrientos para Qwen4-35B-A3B y re-cuantiza 250 proyecciones densas (las de atención lineal, atención completa y experto compartido) a partir de los pesos CTRL, manteniendo el mismo ancho de bits, bloque Hadamard de 128 y semilla de signo 101. El resto de tensores (expertos enrutados, router, hyper-connections, cabeza MTP, cabeza draft y tabla n-gram) se copia byte a byte. Las 250 proyecciones re-cuantizadas usan la búsqueda de escalas propia del formato sin calibración, a diferencia de las originales de Sergio que se resolvieron con GPTQ sobre texto de calibración; el coste de esa diferencia no está medido.
+La build XeBit3 no reentrena el modelo: es una re-cuantización. Sergio Barrientos publicó Qwen4-35B-A3B-XeBit3 y Expedient re-cuantizó 250 proyecciones densas (las `in_proj_qkv`, `in_proj_z` y `out_proj` de la atención lineal en 30 capas, las `q/k/v/o_proj` de la atención completa en 10 capas y las `gate/up/down_proj` del experto compartido en 40 capas) a partir de los pesos de CTRL, manteniendo el mismo ancho de bits, bloque Hadamard de 128 y semilla de signo 101. El resto de tensores (expertos enrutados, router, hiper-conexiones, cabezas MTP y draft, tabla n-gram) se copian byte a byte del checkpoint de Barrientos. La diferencia principal es que las 250 proyecciones re-cuantizadas usan la búsqueda de escalas propia del formato sin calibración, en lugar de GPTQ sobre texto de calibración, y el coste de esa decisión no está medido.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con contexto de hasta 1M tokens.
-- Razonamiento y respuesta sobre historia documentada a partir de registros fechados (objetivo principal del post-entrenamiento CTRL).
-- Capacidades de visión y lenguaje, según la model card del modelo base.
-- Decodificación especulativa nativa mediante cabeza MTP (`--mtp-k`), que acelera la generación.
-- Soporte de servidor compatible con la API de OpenAI a través de xe-serve (`serve --port 8000`).
-- Ejecución multi-GPU con tensor parallelism (`--tp 2`).
-- Idiomas soportados: no disponible.
+- Generación de texto conversacional y respuesta a preguntas sobre historia documentada a partir de registros fechados.
+- Razonamiento multi-paso y decodificación especulativa nativa mediante la cabeza MTP (`--mtp-k`).
+- Capacidades de visión y lenguaje declaradas en la model card del modelo base (vision-language MoE), aunque no se detallan en esta build.
+- Procesamiento de contexto muy largo: hasta 1M de tokens, adecuado para corpus documentales extensos.
+- Servidor compatible con la API de OpenAI a través de xe-serve, con soporte de concurrencia (`--max-concurrent`).
+- Ejecución multi-GPU con paralelismo tensorial (`--tp 2`).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente histórico documental: responder preguntas sobre eventos fechados apoyándose en la ventana de 1M tokens para incorporar cronologías y fuentes extensas en el contexto y reducir respuestas sin respaldo.
-- Despliegue en estaciones con GPU Intel Arc Pro: ejecutar un MoE de 35B en hardware Xe2 con la cuantización XeBit3, usando xe-serve como servidor compatible con OpenAI para integrarlo en aplicaciones existentes.
-- Servicio conversacional multi-turno: atender conversaciones largas con contexto amplio y decodificación especulativa MTP para mejorar el throughput en dos Arc Pro B70 (referencia de 182,8 tok/s con MTP-1 en el modelo base).
-- Investigación sobre cuantización extrema: evaluar el impacto de 3 bits por peso con rotación de Hadamard y escalas de grupo 16 comparando esta build con las variantes XeBit4, XeBit3.6m, GGUF y MLX del mismo modelo.
-- Procesamiento de documentos largos con imagen: combinar las capacidades de visión y la ventana de 1M tokens para analizar archivos históricos escaneados y texto asociado en una sola pasada.
-- Entornos con RAM limitada: desplegar en hosts de 8-16 GB de RAM usando `--ngram-residency auto` para transmitir la tabla n-gram desde NVMe, o sustituirla por la tabla de 4 bits de 9,5 GB de SergiioB.
-- Base para ajuste fino o evaluación comparativa: partir de pesos safetensors con manifiesto SHA-256 por tensor para reproducibilidad en pipelines de investigación.
+- Consulta sobre archivo histórico: el modelo responde preguntas sobre eventos fechados apoyándose en su ventana de 1M tokens para ingerir cronologías o dossiers completos sin trocear.
+- Asistente de investigación documental: se le pasa un conjunto de fuentes primarias y se le piden síntesis con referencias temporales, aprovechando el post-entrenamiento específico en registros fechados.
+- Despliegue en estaciones Intel Arc: con xe-serve y una o dos Arc Pro B70 se puede servir el modelo en local para equipos que ya tienen hardware Intel y no quieren adquirir GPUs NVIDIA.
+- Servicio interno compatible con OpenAI: el modo `serve` expone un endpoint que se integra con clientes existentes (SDK de OpenAI, LangChain) sin cambios de código.
+- Evaluación de cuantización extrema: útil como banco de pruebas para medir la degradación de un MoE de 35B a 3 bits frente a BF16, con la referencia de divergencia KL publicada por Barrientos.
+- Prototipado de agentes con contexto largo: la ventana de 1M tokens y la decodificación especulativa permiten iteraciones multi-paso sobre documentos extensos con latencia reducida.
+- Investigación sobre formatos XeBit: sirve para validar el pipeline de empaquetado y descompresión en registros de Xe2 y comparar con las variantes XeBit4 y XeBit3.6m.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para esta build. La model card cita, para el modelo base en el mismo motor y configuración, una divergencia KL en WikiText-2 de 0,1525 frente a BF16 y un throughput de 182,8 tok/s en dos Arc Pro B70 con MTP-1 (xe-serve v0.1.0). No se ha medido aún la velocidad ni la calidad en hardware Intel Arc para esta revisión concreta.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible para este checkpoint. Los únicos datos numéricos aportados son de eficiencia y fidelidad de cuantización, medidos por Sergio Barrientos sobre el modelo base:
+
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Divergencia KL WikiText-2 vs BF16 | 0,1525 | Modelo base, tier XeBit |
+| Throughput | 182,8 tok/s | Dos Arc Pro B70 con MTP-1, xe-serve v0.1.0 |
+| Similitud coseno de reconstrucción | 0,996 | Tensores empaquetados decodificados vs pesos Qwen4 base |
+
+No hay mediciones propias de esta build en hardware Intel: la model card indica explícitamente que Expedient aún no la ha ejecutado en Arc.
 
 ## Requisitos de hardware
 
-- GPU objetivo: Intel Arc Pro B50, B60, B65 y B70 (arquitectura Xe2). No está pensado para GPUs NVIDIA ni AMD en este formato.
-- Pesos del decodificador, cabeza MTP y cabeza draft: 17,4 GB en safetensors.
-- Tabla n-gram PLE INT8: 20,8 GB; alternativa de 4 bits de 9,5 GB (`SergiioB/Qwen4-35B-A3B-PLE-Table`) mediante `--ngram-path`.
-- RAM del host: 8-16 GB permite transmitir la tabla n-gram desde NVMe con `--ngram-residency auto`.
-- Despliegue: motor xe-serve v0.3.1 o superior; servidor compatible con OpenAI; tensor parallelism con `--tp 2`.
-- Throughput de referencia (modelo base, dos Arc Pro B70, MTP-1): 182,8 tok/s.
-- No cabe en GPUs de consumo convencionales por el formato XeBit y la dependencia de xe-serve; no disponible para CUDA.
+- VRAM estimada: el decodificador XeBit3 ocupa 17,4 GB; la tabla n-gram INT8 ocupa 20,8 GB adicionales, aunque puede sustituirse por la tabla de 4 bits de Barrientos (9,5 GB) o transmitirse desde NVMe.
+- GPU compatibles: Intel Arc Pro B50, B60, B65 y B70 (arquitectura Xe2). No está pensado para GPUs NVIDIA ni AMD en este formato.
+- Configuración mínima: una GPU para inferencia básica; dos GPUs con `--tp 2` para servidor concurrente.
+- RAM de sistema: hosts con 8-16 GB pueden transmitir la tabla n-gram desde NVMe con `--ngram-residency auto`.
+- Despliegue: exclusivamente mediante xe-serve v0.3.1 o superior. No hay soporte para vLLM, llama.cpp, Ollama ni TGI en este formato; para esos motores habría que usar las variantes GGUF o BF16 del mismo modelo.
+- Latencia y throughput: 182,8 tok/s en dos Arc Pro B70 con MTP-1 según la medición del modelo base; sin cifras verificadas para esta build.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Cuantización | Licencia | Hardware |
-|---|---|---|---|---|---|---|
-| CTRL-35B-A3B-XeBit3-Preview | 35B | 3B | 1M | XeBit3 (~3,3 bits) | Apache-2.0 | Intel Arc Xe2 |
-| CTRL-35B-A3B-XeBit4-Preview | 35B | 3B | 1M | XeBit4 | Apache-2.0 | Intel Arc Xe2 |
-| CTRL-35B-A3B-GGUF-Preview | 35B | 3B | 1M | GGUF (varias) | Apache-2.0 | CPU/GPU genérica |
-| CTRL-35B-A3B-MLX-Preview | 35B | 3B | 1M | MLX 4-bit mix | Apache-2.0 | Apple Silicon |
-| Qwen4-35B-A3B (base) | 35B | 3B | 1M | BF16 y otras | Apache-2.0 | Genérica |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CTRL-35B-A3B-XeBit3 | 35B declarados / 5,34B en safetensors | 3B | 1M | Apache-2.0 | Hugging Face, solo xe-serve |
+| Qwen4-35B-A3B-XeBit3 (Barrientos) | 35B | 3B | 1M | Apache-2.0 | Hugging Face, xe-serve |
+| CTRL-35B-A3B-Preview (BF16) | 35B | 3B | 1M | Apache-2.0 | Hugging Face, vLLM/TGI estándar |
+| CTRL-35B-A3B-GGUF-Preview | 35B | 3B | 1M | Apache-2.0 | Hugging Face, llama.cpp/Ollama |
 
-Las alternativas de la misma familia comparten arquitectura y contexto; difieren en formato de cuantización y hardware objetivo. No se dispone de datos de rendimiento comparativo entre ellas en la información proporcionada.
+La comparación con modelos de otros fabricantes (por ejemplo, MoE de tamaño similar de Mistral o DeepSeek) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un preview de la época 1 del checkpoint CTRL; la versión final lo sustituirá y este quedará como revisión etiquetada.
-- Expedient no ha ejecutado aún esta build en hardware Intel: velocidad y calidad en Arc están pendientes de verificación.
-- Las 250 proyecciones re-cuantizadas usan búsqueda de escalas sin calibración, a diferencia de las originales con GPTQ; el impacto en calidad no está medido.
-- Riesgo de alucinación inherente a modelos de lenguaje, especialmente en dominios históricos donde la precisión factual es crítica.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
-- Dependencia del motor xe-serve y del formato XeBit: no es portable a vLLM, llama.cpp, Ollama o TGI en su forma actual.
-- Requiere hardware Intel Arc Xe2; no funciona en GPUs NVIDIA o AMD con este formato.
-- La tabla n-gram de 20,8 GB exige gestión de memoria o streaming desde NVMe en hosts con poca RAM.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de los checkpoints XeBit de terceros.
+- Checkpoint de época 1: no es la versión final; el autor lo conserva como revisión etiquetada y será reemplazado por el checkpoint definitivo.
+- Sin validación en hardware Intel por parte de Expedient: velocidad y calidad en Arc están pendientes de medición.
+- Discrepancia de parámetros: la model card declara 35B, pero los safetensors suman 5,34B; conviene verificar la estructura real antes de dimensionar infraestructura.
+- Cuantización sin calibración en 250 proyecciones densas: el impacto en calidad frente al checkpoint de Barrientos (que usó GPTQ) no está medido.
+- Riesgo de alucinación en contenido histórico: aunque el modelo está especializado en registros fechados, no se documentan mecanismos de verificación ni citación de fuentes.
+- Idiomas soportados no documentados: no se puede garantizar calidad fuera del inglés sin evaluación previa.
+- Dependencia de un único motor (xe-serve) y de un formato propietario (XeBit): no hay portabilidad a vLLM, llama.cpp u Ollama sin cambiar de checkpoint.
+- La tabla n-gram INT8 de 20,8 GB puede dominar los requisitos de memoria; en hosts pequeños obliga a streaming desde NVMe, con impacto en latencia.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo hereda las limitaciones y sesgos del Qwen4-35B-A3B subyacente, no documentados en esta ficha.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit3-Preview
-- Modelo base CTRL-35B-A3B (BF16): https://huggingface.co/expedient-ai/CTRL-35B-A3B-Preview
+- Modelo en Hugging Face: https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit3-Preview
+- Modelo base (BF16): https://huggingface.co/expedient-ai/CTRL-35B-A3B-Preview
+- Versión final: https://huggingface.co/expedient-ai/CTRL-35B-A3B
 - Variante GGUF: https://huggingface.co/expedient-ai/CTRL-35B-A3B-GGUF-Preview
 - Variante MLX 4-bit: https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX-Preview
 - Variante MLX 8-bit: https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX-8bit-Preview
 - Variante NPU Q4_0: https://huggingface.co/expedient-ai/CTRL-35B-A3B-NPU-Preview
 - Variante XeBit4: https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit4-Preview
 - Variante XeBit3.6m: https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit3.6m-Preview
-- Colección CTRL: https://huggingface.co/expedient-ai
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint XeBit3 de Sergio Barrientos: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3
-- Tabla PLE 4-bit: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE-Table
+- Checkpoint XeBit3 de Barrientos: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3
+- Tabla n-gram 4-bit: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE-Table
 - Motor xe-serve: https://github.com/SergiioB/xe-serve
-- Código de empaquetado XeBit: https://github.com/SergiioB/vllm-hf-int4-g16-xpu
+- Código de empaquetado: https://github.com/SergiioB/vllm-hf-int4-g16-xpu
+- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Colección CTRL: https://huggingface.co/expedient-ai

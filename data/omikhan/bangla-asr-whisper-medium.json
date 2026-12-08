@@ -5,7 +5,7 @@
   "author": "OmiKhan",
   "url": "https://huggingface.co/OmiKhan/bangla-asr-whisper-medium",
   "created_at": "2026-10-26T20:35:17.000Z",
-  "updated_at": "2026-10-26T20:43:05.000Z",
+  "updated_at": "2026-12-07T18:04:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 450,
+  "downloads_30d": 465,
   "trending_score": 0,
   "parameters": 763857920,
   "parameters_human": "763.9M",

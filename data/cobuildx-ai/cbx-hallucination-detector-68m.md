@@ -2,98 +2,109 @@
 
 ## Resumen
 
-cbx-hallucination-detector-68M es un modelo de clasificación de tokens (token-classification) especializado en detectar alucinaciones en respuestas generadas por modelos de lenguaje. Lo desarrolla CobuildX-AI y se publica bajo licencia Apache 2.0. Su función es identificar los fragmentos concretos de una respuesta que el contexto proporcionado no respalda, devolviendo cada span con un tipo (`factual` o `soft`) y una puntuación de confianza.
+cbx-hallucination-detector-68M es un modelo de clasificación de tokens especializado en detectar alucinaciones en respuestas generadas por modelos de lenguaje. Lo desarrolla CobuildX-AI y se construye como un fine-tune del encoder jhu-clsp/ettin-encoder-68m, con 68,1 millones de parámetros. Su función es identificar los fragmentos concretos de una respuesta que el contexto proporcionado no respalda, devolviendo cada span con un tipo (factual o soft) y una puntuación de confianza.
 
-El modelo parte de jhu-clsp/ettin-encoder-68m, un encoder ModernBERT de 68 millones de parámetros, y se ha afinado para tres tipos de entrada: question answering sobre pasajes, resúmenes y descripciones generadas a partir de registros estructurados (data-to-text). Con 68,1 millones de parámetros y un repositorio de 0,3 GB, está pensado como un verificador ligero que se puede ejecutar en producción junto a un generador, con una latencia declarada de unos 14 ms por cada 1.000 tokens en GPU y 230 ms en CPU.
+El modelo aborda un problema central en sistemas RAG y de generación aumentada por recuperación: distinguir entre paráfrasis correctas y afirmaciones inventadas o contradictorias respecto al contexto. A diferencia de un clasificador a nivel de respuesta, opera a nivel de span, lo que permite señalar exactamente qué parte del texto es problemática. Soporta tres tipos de entrada: question answering sobre pasajes, resúmenes y descripciones generadas a partir de registros estructurados (data-to-text).
 
-Su relevancia actual radica en que ataca un problema central de los sistemas RAG: comprobar si la respuesta está fundamentada en el contexto recuperado (grounding y faithfulness). A diferencia de un clasificador de respuesta completa, devuelve los spans exactos no soportados, lo que permite interfaces de resaltado, filtrado selectivo o regeneración parcial. La versión actual es v0.1 y existe también una variante de 32M del mismo autor.
+Es relevante por su tamaño reducido y su latencia: aproximadamente 14 ms por cada 1.000 tokens en GPU y 230 ms en CPU, lo que lo hace viable como capa de verificación en pipelines de producción. La versión actual es v0.2, con licencia Apache 2.0 y pesos en safetensors. Está disponible también en una variante de 32M.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT encoder (fine-tune de jhu-clsp/ettin-encoder-68m) |
-| Parametros totales | 68.146.179 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/ettin-encoder-68m) |
+| Parámetros totales | 68.146.179 |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | 4.096 tokens (contexto + pregunta + respuesta) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, concretamente un fine-tune del checkpoint jhu-clsp/ettin-encoder-68m de 68M parámetros. La tarea es de token classification: el encoder procesa conjuntamente contexto, pregunta y respuesta, y emite etiquetas por token que el wrapper `HallucinationDetector` agrupa en spans con tipo y score. El contexto puede ser texto libre o un registro JSON, que se serializa a texto plano (una línea por campo, claves anidadas como rutas, booleanos y null convertidos a yes/no/not given, y horas en formato de 12 horas) para replicar el formato de entrenamiento.
+El modelo se construye sobre jhu-clsp/ettin-encoder-68m, un encoder de la familia ModernBERT, y se especializa mediante fine-tuning para token-classification orientada a detección de alucinaciones. La salida es a nivel de token, agrupada posteriormente en spans con tipo y score. El contexto puede ser texto libre o un registro JSON (string, dict o lista); en este último caso se convierte a texto plano, una línea por campo, con claves anidadas transformadas en rutas y valores booleanos o nulos normalizados a yes/no/not given.
 
-La model card indica que el modelo se entrenó cubriendo QA sobre pasajes, resúmenes y data-to-text, y que no se entrenó con RAGTruth ni con los benchmarks que reporta, por lo que estas evaluaciones son held-out. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor describe dos modos de inferencia derivados del mismo modelo: `lenient` (por defecto, solo spans factuales) y `strict` (factuales y soft). El umbral de decisión es 0,5 y es ajustable.
+El modelo se entrena con tres tipos de entrada (QA sobre pasajes, resúmenes y data-to-text) y distingue dos categorías de span: factual (conflicto o hecho inventado) y soft (tono, elogio o interpretación no respaldada). Ofrece dos modos derivados del mismo modelo: lenient (solo spans factuales, por defecto) y strict (factuales y soft). El umbral de decisión es 0,5 y es ajustable. Según la model card, el modelo no se entrenó con RAGTruth ni con ninguno de los benchmarks reportados. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Detección de spans no soportados por el contexto en respuestas generadas, con posición (`start`, `end`), texto, tipo y score.
-- Distinción entre spans `factual` (conflicto con el contexto o hecho inventado) y `soft` (tono, elogio o interpretación no respaldada, como "a hidden gem").
-- Dos modos de operación: `lenient` (solo factuales) y `strict` (factuales y soft).
-- Soporte de tres tipos de entrada: question answering sobre pasajes, resúmenes y descripciones data-to-text.
-- Aceptación de contexto como texto libre o como registro JSON (string, dict o lista), con normalización automática de campos.
-- Procesamiento por lotes mediante `detect_batch`.
-- Gestión de contextos largos: hasta 4.096 tokens conjuntos; si se excede, se recorta el final del contexto (nunca la respuesta) y se informa del número de tokens descartados en `context_cut`.
-- No marca paráfrasis correctas, resúmenes fieles, lecturas razonables del contexto, matizadores (hedges) ni afirmaciones sobre lo que el contexto no menciona.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido: es un clasificador, no un generador.
+- Detección de spans no respaldados por el contexto en respuestas generadas, con tipo y score por span.
+- Identificación de conflictos factuales: números, fechas, nombres, lugares, atributos o causas incorrectas, o significado alterado.
+- Identificación de adiciones inventadas: detalles, eventos, citas o cifras que el contexto no contiene, aunque sean verdaderas en el mundo.
+- Detección de spans soft: tono, elogio o interpretación no respaldada por el contexto (modo strict).
+- Soporte de tres formatos de entrada: QA sobre pasajes, resúmenes y data-to-text desde registros estructurados (JSON).
+- Procesamiento por lotes mediante detect_batch.
+- Manejo de contextos largos con truncado controlado: si supera 4.096 tokens se recorta el final del contexto, nunca la respuesta, e informa del número de tokens descartados.
+- No marca paráfrasis correctas, resúmenes razonables, matizaciones (hedges) ni afirmaciones sobre lo que el contexto no menciona.
+- No soporta tool calling, agentes, visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Verificación en pipelines RAG: tras la generación, se pasa el contexto recuperado, la pregunta y la respuesta al detector; los spans marcados se resaltan en la interfaz o se filtran antes de mostrarlos al usuario. Es adecuado por su latencia baja (14 ms/1.000 tokens en GPU) y porque devuelve posiciones exactas.
-- Moderación de resúmenes automáticos: en resúmenes de documentos largos, el modo `strict` permite señalar tanto datos erróneos como valoraciones no presentes en el original, útil en entornos editoriales o legales.
-- Validación de descripciones data-to-text: para respuestas generadas a partir de registros estructurados (fichas de producto, informes financieros, datos de pacientes), el modelo convierte el JSON a texto y comprueba que cada cifra y atributo citado aparece en el registro.
-- Control de calidad en atención al cliente automatizada: con respuestas construidas sobre una base de conocimiento, el detector identifica números, fechas u horas inventadas (por ejemplo, horarios de apertura) antes de enviar la respuesta.
-- Regeneración selectiva: cuando se detectan spans, el sistema puede pedir al generador que reescriba solo el fragmento marcado, usando el span como señal de reparación en lugar de descartar toda la respuesta.
-- Evaluación offline de modelos generativos: como etiquetador de spans, sirve para medir faithfulness en conjuntos de prueba propios y comparar versiones de un generador o de un recuperador en un pipeline RAG.
-- Enriquecimiento de revisiones humanas: en flujos de anotación, el detector pre-marca los fragmentos sospechosos para que el revisor se centre en ellos, reduciendo el coste de auditoría.
+- Verificación en pipelines RAG: tras generar una respuesta a partir de pasajes recuperados, el detector señala qué fragmentos no están respaldados por el contexto, permitiendo bloquear o marcar la respuesta antes de mostrarla al usuario.
+- Moderación de resúmenes automáticos: en la generación de resúmenes de documentos (por ejemplo, artículos de noticias o informes), el modelo identifica detalles, cifras o citas añadidas que no aparecen en el texto fuente.
+- Generación de descripciones desde datos estructurados: en sistemas data-to-text que redactan descripciones a partir de registros JSON (fichas de producto, perfiles, horarios), detecta atributos o valores inventados respecto al registro original.
+- Control de calidad en atención al cliente automatizada: se verifica que las respuestas del asistente sobre preguntas frecuentes (horarios, políticas, precios) se ciñan a la documentación de referencia y no inventen datos.
+- Evaluación offline de modelos generativos: como métrica de faithfulness a nivel de span en conjuntos de prueba, complementando métricas a nivel de respuesta.
+- Filtrado previo en sistemas de anotación humana: los spans marcados se envían a revisores, reduciendo el volumen de texto a inspeccionar manualmente.
+- Integración en CI/CD de prompts y bases de conocimiento: ejecutar el detector sobre respuestas de regresión para detectar degradaciones de grounding tras cambios en el sistema de recuperación o en el prompt.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card. F1 de la clase alucinada en HaluEval y HaluBench (nivel de respuesta); Span F1 sobre caracteres, Answer F1 y tasa de falsas alarmas en RAGTruth test (spans anotados por humanos). El modelo no se entrenó con RAGTruth ni con estos benchmarks.
+Resultados reportados en la model card. F1 de la clase alucinada a nivel de respuesta en HaluEval y HaluBench:
 
-| Modelo | Modo | HaluEval QA | HaluEval resúmenes | HaluBench | RAGTruth Span F1 | RAGTruth QA/sum/data-to-text | RAGTruth Answer F1 | Falsas alarmas | Falsas alarmas data-to-text |
-|---|---|---|---|---|---|---|---|---|---|
-| cbx-hallucination-detector-68M | lenient | 0,686 | 0,590 | 0,621 | 0,315 | 0,357 / 0,221 / 0,323 | 0,616 | 52% | 74% |
-| cbx-hallucination-detector-68M | strict | 0,685 | 0,644 | 0,626 | 0,243 | 0,352 / 0,210 / 0,206 | 0,612 | 59% | 95% |
-| cbx-hallucination-detector-32M | lenient | 0,735 | 0,617 | 0,521 | 0,280 | 0,363 / 0,236 / 0,224 | 0,597 | 52% | 74% |
-| cbx-hallucination-detector-32M | strict | 0,746 | 0,650 | 0,522 | 0,208 | 0,347 / 0,218 / 0,144 | 0,607 | 60% | 95% |
-| TinyLettuce 17M | – | 0,502 | 0,419 | 0,419 | 0,446 | 0,551 / 0,235 / 0,438 | 0,685 | 19% | 31% |
-| TinyLettuce 32M | – | 0,668 | 0,456 | 0,521 | 0,400 | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Modo | HaluEval QA | HaluEval resúmenes | HaluBench |
+|---|---|---|---|---|
+| cbx-hallucination-detector-68M | lenient | 0,686 | 0,590 | 0,621 |
+| cbx-hallucination-detector-68M | strict | 0,685 | 0,644 | 0,626 |
+| cbx-hallucination-detector-32M | lenient | 0,735 | 0,617 | 0,521 |
+| cbx-hallucination-detector-32M | strict | 0,746 | 0,650 | 0,522 |
+| TinyLettuce 17M | – | 0,502 | 0,419 | 0,419 |
+| TinyLettuce 32M | – | 0,668 | 0,456 | 0,521 |
 
-Notas: los modelos TinyLettuce están marcados en la model card como entrenados con RAGTruth, por lo que su resultado en RAGTruth no es una comparación held-out. Los spans dentro de frases de rechazo ("los pasajes no dicen") no se puntúan como spans para ningún modelo.
+Resultados en RAGTruth test (spans anotados por humanos; F1 de span sobre caracteres):
+
+| Modelo | Modo | Span F1 | QA / resumen / data-to-text | Answer F1 | Falsas alarmas | Falsas alarmas data-to-text |
+|---|---|---|---|---|---|---|
+| cbx-hallucination-detector-68M | lenient | 0,315 | 0,357 / 0,221 / 0,323 | 0,616 | 52% | 74% |
+| cbx-hallucination-detector-68M | strict | 0,243 | 0,352 / 0,210 / 0,206 | 0,612 | 59% | 95% |
+| cbx-hallucination-detector-32M | lenient | 0,280 | 0,363 / 0,236 / 0,224 | 0,597 | 52% | 74% |
+| cbx-hallucination-detector-32M | strict | 0,208 | 0,347 / 0,218 / 0,144 | 0,607 | 60% | 95% |
+
+Según la model card, el modelo no fue entrenado con RAGTruth ni con ninguno de los benchmarks anteriores. Los modelos TinyLettuce marcados con aviso fueron entrenados con RAGTruth, por lo que su comparación en ese benchmark no es estrictamente fuera de muestra.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 0,15 GB de pesos (68M parámetros), más overhead de activaciones y del runtime; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el autor reporta unos 14 ms por 1.000 tokens en GPU. Para lotes grandes, una RTX 4090 o una A100/H100 ofrecen margen de sobra, aunque el cuello de botella será el resto del pipeline.
-- CPU: funciona sin GPU, con unos 230 ms por 1.000 tokens según la model card.
-- Despliegue: el repositorio incluye `cbx_hallucination.py` con la clase `HallucinationDetector`, que carga el modelo una vez y usa GPU si está disponible; también `example.py` para validar la instalación. No se documentan integraciones específicas con vLLM, TGI, llama.cpp u Ollama en la información disponible.
-- Latencia y throughput: 14 ms/1.000 tokens en GPU y 230 ms/1.000 tokens en CPU (datos del autor); el throughput exacto en tokens por segundo no está disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (68M parámetros, aproximadamente 0,27 GB de pesos); el repositorio ocupa 0,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona en A100, H100, RTX 4090 y GPUs de gama media.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna; también se ejecuta en CPU con latencia de aproximadamente 230 ms por 1.000 tokens.
+- Latencia: aproximadamente 14 ms por 1.000 tokens en GPU; 230 ms por 1.000 tokens en CPU.
+- Opciones de despliegue: el paquete incluye HallucinationDetector en cbx_hallucination.py; la model card no menciona integración explícita con vLLM, llama.cpp, Ollama o TGI. El repositorio incluye requirements.txt y un script example.py para comprobar la instalación.
+- El modelo se inicializa en meta y los pesos se asignan en CPU antes de moverlo al dispositivo seleccionado (v0.2).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | HaluBench (lenient) | RAGTruth Span F1 (lenient) | Licencia |
 |---|---|---|---|---|---|
-| cbx-hallucination-detector-68M | 68M | 4.096 tokens | Apache 2.0 | Token classification, spans factual/soft | Hugging Face, v0.1 |
-| cbx-hallucination-detector-32M | 32M (no confirmado en la información) | no disponible | Apache 2.0 | Token classification, spans factual/soft | Hugging Face |
-| TinyLettuce 17M (KRLabsOrg) | 17M | no disponible | no disponible | Detección de alucinaciones; entrenado con RAGTruth | Hugging Face |
-| TinyLettuce 32M (KRLabsOrg) | 32M | no disponible | no disponible | Detección de alucinaciones; entrenado con RAGTruth | Hugging Face |
+| cbx-hallucination-detector-68M | 68M | 4.096 | 0,621 | 0,315 | Apache 2.0 |
+| cbx-hallucination-detector-32M | 32M | no disponible | 0,521 | 0,280 | Apache 2.0 |
+| TinyLettuce 32M (Ettin) | 32M | no disponible | 0,521 | no disponible en la información | no disponible |
+| TinyLettuce 17M (Ettin) | 17M | no disponible | 0,419 | no disponible en la información | no disponible |
 
-En HaluEval y HaluBench el modelo de 68M supera a los TinyLettuce y, en HaluBench, al de 32M del mismo autor; en RAGTruth held-out, los TinyLettuce obtienen mejor Span F1 (0,446 y 0,400 frente a 0,315) y muchas menos falsas alarmas (19% y 31% frente a 52%), aunque su entrenamiento con RAGTruth invalida la comparación directa en ese benchmark.
+La variante de 68M obtiene mejores resultados que la de 32M en HaluBench y en RAGTruth, aunque la de 32M supera ligeramente a la de 68M en HaluEval QA. Frente a TinyLettuce, el modelo de 68M supera a ambas variantes en HaluBench y en las métricas de HaluEval resúmenes. No se dispone de datos de otros detectores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo está entrenado y evaluado en `en`; no hay evidencia de comportamiento en castellano u otros idiomas.
-- Tasa de falsas alarmas elevada en RAGTruth: un 52% de respuestas correctas reciben al menos un span en modo `lenient`, y un 74% en el subconjunto data-to-text; en modo `strict` sube al 59% y 95% respectivamente. En producción conviene ajustar el umbral (por defecto 0,5).
-- Span F1 moderado en RAGTruth (0,315 en `lenient`), especialmente bajo en resúmenes (0,221); no debe tratarse como un verificador de precisión alta sin revisión humana.
-- Riesgo de alucinación del propio detector: puede marcar paráfrasis correctas o lecturas razonables como no soportadas, y no detecta alucinaciones que no aparezcan como spans textuales.
-- Limitación de contexto: 4.096 tokens conjuntos; si se excede, se recorta el final del contexto, lo que puede provocar que información relevante desaparezca y aumenten los falsos positivos.
-- El contexto JSON se normaliza a un formato concreto (una línea por campo, rutas anidadas, yes/no/not given); contextos con otra estructura pueden degradar el rendimiento.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y no se ofrece garantía; el modelo base jhu-clsp/ettin-encoder-68m tiene su propia licencia que conviene revisar.
-- Versión v0.1: el autor recomienda fijar la revisión (`--revision v0.1`) porque el comportamiento puede cambiar en versiones futuras.
-- Sin datos publicados sobre sesgos demográficos o de dominio; no se han publicado resultados de benchmarks adicionales fuera de los reportados.
+- Solo soporta inglés; no se ha validado su comportamiento en otros idiomas.
+- Tasa de falsas alarmas elevada: el 52% de las respuestas correctas reciben al menos un span en modo lenient (59% en strict), y en data-to-text alcanza el 74% en lenient y el 95% en strict.
+- El Span F1 en RAGTruth es moderado (0,315 en lenient), lo que indica margen de mejora en la localización precisa de spans.
+- El modo strict degrada notablemente el rendimiento en data-to-text (Span F1 0,206 y falsas alarmas del 95%).
+- El contexto se trunca a 4.096 tokens recortando el final del contexto, lo que puede eliminar información relevante en documentos largos.
+- El umbral por defecto es 0,5; ajustarlo implica un compromiso entre sensibilidad y falsos positivos que debe calibrarse por caso de uso.
+- No detecta matizaciones, paráfrasis correctas ni afirmaciones sobre lo que el contexto no menciona, lo que puede generar falsos negativos en respuestas evasivas.
+- Licencia Apache 2.0: permite uso comercial, pero no se especifican garantías ni condiciones adicionales en la información disponible.
+- Riesgo de alucinación del propio detector: al ser un modelo pequeño, puede marcar spans incorrectamente o pasar por alto alucinaciones sutiles.
+- No se dispone de información sobre sesgos demográficos o culturales del modelo base ni del fine-tune.
 
 ## Enlaces
 

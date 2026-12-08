@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Chelone 1.0 es un modelo de lenguaje causal de aproximadamente 1.200 millones de parámetros desarrollado por Openwist, obtenido mediante fine-tuning con LoRA sobre LiquidAI/LFM2.5-1.2B-Instruct. Está orientado a tareas de ingeniería y matemáticas avanzadas, con un enfoque explícito en mostrar el desarrollo de los cálculos y en delegar la aritmética y las simulaciones en herramientas externas (`calculator`, `convert_units`, `python_exec`) en lugar de calcular por estimación.
+Chelone 1.0 es un modelo de lenguaje causal de aproximadamente 1.200 millones de parametros (1.170.340.608 segun los pesos en safetensors) desarrollado por Openwist y especializado en ingenieria y matematicas avanzadas. Se obtiene mediante un ajuste fino con LoRA (r=16, alpha=32) sobre LiquidAI/LFM2.5-1.2B-Instruct, cuyos pesos se fusionan en un unico modelo publicado. El objetivo es ofrecer razonamiento paso a paso con llamadas a herramientas de calculo (calculadora, conversion de unidades y ejecucion de Python) en entornos donde un modelo pequeno se ejecuta localmente.
 
-El modelo se distribuye como un único modelo fusionado (LoRA integrado en los pesos base) y está pensado para ejecución local en dispositivos ("on-device"), dado su tamaño reducido. Cubre dominios concretos como el dimensionado de trenes de potencia y baterías de vehículos eléctricos, la actuación y el consumo energético de robots humanoides, y código de ingeniería general.
+El modelo hereda la arquitectura LFM2 del modelo base de LiquidAI, con una ventana de contexto declarada de 128K tokens, aunque el ajuste fino se realizo sobre secuencias de hasta 2.048 tokens y el comportamiento en contexto largo no fue evaluado. Su idioma principal es el ingles y se distribuye bajo la LFM Open License v1.0, con pesos en formato Transformers y una variante GGUF Q8_0 en un repositorio separado.
 
-Es relevante ahora por su combinación de tamaño contenido (1,17 mil millones de parámetros), soporte nativo de tool calling con un formato de plantilla específico y una licencia LFM Open License v1.0 que permite su uso fuera de entornos de laboratorio, aunque con condiciones. La longitud de secuencia de entrenamiento es de 4.096 tokens y el idioma principal es el inglés.
+Su relevancia practica reside en el nicho: calculos de diseno preliminar en ingenieria (dimensionado de baterias y trenes de potencia de vehiculos electricos, actuacion y energia de robots humanoides) con trazabilidad de unidades y supuestos, manteniendo el formato de tool calling del modelo base. En la comparativa publicada por el propio autor queda en cuarta posicion entre los modelos de la clase 1.2B evaluados, por detras de Glaux 1.0, Aletheia 1.0 y Logistes 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (LFM2, heredada de LiquidAI/LFM2.5-1.2B-Instruct) |
+| Arquitectura | Modelo de lenguaje causal basado en LFM2 (modelo base LiquidAI/LFM2.5-1.2B-Instruct) |
 | Parametros totales | 1.170.340.608 (~1,2B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantizacion | GGUF Q8_0 disponible en repositorio separado; pesos Transformers en safetensors (fp16) |
-| Idiomas soportados | Inglés (principal) |
-| Licencia | LFM Open License v1.0 (license_name: lfm1.0, license: other) |
-| Formato de pesos | safetensors (Transformers) y GGUF Q8_0 |
+| Longitud de contexto | 128K tokens en el modelo base; ajuste fino sobre secuencias de hasta 2.048 tokens; comportamiento en contexto largo no evaluado |
+| Tipos de cuantizacion | GGUF Q8_0 publicado; otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles (principal) |
+| Licencia | LFM Open License v1.0 (license_name: lfm1.0) |
+| Formato de pesos | safetensors (Transformers); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-Chelone 1.0 parte de la arquitectura LFM2 de LiquidAI, un transformer causal de unos 1,2 mil millones de parámetros. El ajuste se realizó mediante supervised fine-tuning con LoRA de rango 16 y alpha 32 en precisión fp16, durante 2 épocas, aplicando la pérdida únicamente sobre los tokens del asistente. Posteriormente, el adaptador LoRA se fusionó en los pesos base, de modo que el repositorio contiene un modelo único listo para inferencia sin necesidad de cargar adaptadores adicionales.
+Chelone 1.0 parte de LiquidAI/LFM2.5-1.2B-Instruct, un modelo causal de la familia LFM2, y se ajusta mediante LoRA con rango 16 y alpha 32, fusionando despues los adaptadores en los pesos base para publicar un unico checkpoint. El entrenamiento se centra en tareas de ingenieria y matematicas con razonamiento explicito: reformulacion del problema, eleccion de metodo, calculo paso a paso y verificacion del resultado (unidades, orden de magnitud, sustitucion). El modelo aprende a delegar calculos en tres herramientas: `python_exec`, `calculator` y `convert_units`, en lugar de estimar resultados largos a mano.
 
-Los datos de entrenamiento provienen del dataset Openwist/Theo, compuesto por registros de uso de herramientas para tareas de ingeniería (vehículos eléctricos, robots humanoides y código de ingeniería). Un detalle técnico destacable es que las salidas de código del dataset fueron re-ejecutadas para garantizar que cada resultado impreso en el texto de entrenamiento es real, lo que reduce la probabilidad de que el modelo aprenda a alucinar resultados numéricos. Además, cada turno del asistente se filtró para detectar afirmaciones de ser humano y filtraciones de identidad de terceros. No se menciona en la información disponible el uso de RLHF o DPO.
+No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO adicionales sobre el modelo base. El ajuste se realizo sobre secuencias de hasta 2.048 tokens, muy por debajo de la ventana de 128K del modelo base, y no se evaluo el comportamiento en contexto largo. Se conserva el formato de tool calling nativo del modelo base, con llamadas delimitadas por etiquetas especiales de herramienta.
 
 ## Capacidades
 
-- Razonamiento paso a paso en problemas de ingeniería y matemáticas avanzadas, con exposición explícita de supuestos y unidades.
-- Uso de herramientas mediante un formato de plantilla propio: el modelo emite llamadas entre etiquetas tool_call_start y tool_call_end, y la aplicación las ejecuta y devuelve el resultado en un turno `tool`.
-- Herramientas soportadas de forma nativa: `calculator`, `convert_units` y `python_exec`.
-- Dimensionado de trenes de potencia y baterías de vehículos eléctricos.
-- Cálculo de actuación y consumo energético en robots humanoides.
-- Generación de código de ingeniería general.
-- Soluciones trabajadas de longitud extensa (hasta 4.096 tokens de secuencia).
-- Conversación multi-turno con plantilla de chat y prompt de sistema definido.
-- Capacidades multilingües: limitadas al inglés como idioma principal.
+- Razonamiento paso a paso en problemas de ingenieria y matematicas, con supuestos y unidades explicitos.
+- Llamada a herramientas `calculator`, `convert_units` y `python_exec` para calculos y simulaciones.
+- Cobertura de dominios concretos: tren de potencia y dimensionado de baterias de vehiculos electricos, actuacion y energia de robots humanoides, y codigo de ingenieria general.
+- Conserva la capacidad de seguir instrucciones y el formato de tool calling del modelo base.
+- Generacion de codigo orientada a calculo y simulacion mediante ejecucion de Python.
+- Conversacion multi-turno con rol de sistema definido por el desarrollador.
+- Capacidades multilingues limitadas: el modelo esta entrenado y orientado principalmente al ingles.
 
 ## Casos de uso
 
-- Asistencia en diseño preliminar de baterías de vehículos eléctricos: el modelo recibe parámetros de tensión, capacidad y química, y devuelve un cálculo paso a paso con unidades, delegando la aritmética en `calculator` y `convert_units` para evitar errores de estimación.
-- Dimensionado de actuadores en robótica humanoide: a partir de requisitos de par, velocidad y ciclo de trabajo, el modelo calcula la potencia necesaria y el consumo energético estimado, mostrando supuestos y advertencias.
-- Verificación de cálculos de ingeniería en pipelines de CI: integrado vía `python_exec`, puede ejecutar fragmentos de código de simulación y comprobar resultados numéricos antes de fusionar cambios.
-- Tutoría técnica para estudiantes de ingeniería: al mostrar el desarrollo completo con supuestos y comprobación de unidades, resulta adecuado como apoyo en la resolución guiada de problemas.
-- Prototipado local en portátiles o dispositivos de borde: con 1,2B de parámetros y una build GGUF Q8_0, puede ejecutarse con Ollama o llama.cpp sin GPU dedicada de gran tamaño.
-- Automatización de conversiones de unidades en documentación técnica: el modelo llama a `convert_units` de forma sistemática, lo que reduce errores en la normalización de magnitudes en informes.
-- Generación de código de ingeniería con validación: el modelo escribe scripts de cálculo y los ejecuta mediante `python_exec`, devolviendo la salida real del intérprete en lugar de resultados inventados.
+- Dimensionado preliminar de baterias y trenes de potencia de vehiculos electricos: el modelo plantea el problema, aplica formulas y usa `calculator` o `python_exec` para obtener cifras con unidades, lo que permite iterar rapidamente sobre escenarios de diseno sin salir de un portatil.
+- Calculo de actuacion y energia en robots humanoides: estimacion de pares, velocidades y consumo energetico por articulacion, con verificacion de orden de magnitud mediante herramientas.
+- Asistente de ingenieria en local para equipos con requisitos de privacidad: al ser un modelo de 1,2B, puede desplegarse en estaciones de trabajo sin enviar datos de diseno a la nube.
+- Conversion y comprobacion de unidades en pipelines de calculo: el uso de `convert_units` reduce errores dimensionales en cadenas de calculo repetitivas.
+- Generacion y ejecucion de scripts de calculo en Python: el modelo produce codigo y lo ejecuta mediante `python_exec` para validar resultados numericos antes de incorporarlos a un informe.
+- Apoyo a la docencia tecnica: explicaciones paso a paso de problemas de ingenieria con supuestos visibles, utiles como material de estudio o para revision de ejercicios.
+- Preprocesado en pipelines de documentacion tecnica: redaccion de memorias de calculo preliminares que despues revisa un ingeniero cualificado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor en Openwist Models Benchmark v1 (nueve tareas):
+
+| Tarea | Chelone 1.0 | Modelo base (LFM2.5-1.2B-Instruct) | Referencia |
+|---|---|---|---|
+| Calculos de ingenieria | 72,5% | Igual dentro del error de muestreo | Qwen3-1.7B: 85,0% |
+| Resto de tareas (conjunto de nueve) | Mejora en 6, empata en 1, ligeramente inferior en 2 | Referencia | No disponible por tarea |
+| Media global | Sexta de nueve modelos evaluados; cuarta entre los de clase 1.2B | No disponible | Glaux 1.0, Aletheia 1.0 y Logistes 1.0 por delante en la clase 1.2B |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 2,3-2,5 GB solo para pesos, más overhead de activaciones y caché KV; con 4.096 tokens de contexto el consumo adicional es moderado.
-- VRAM estimada en GGUF Q8_0: aproximadamente 1,3-1,5 GB para los pesos.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (RTX 3050, RTX 4060, RTX 4090); en entornos de servidor, A100 o H100 no son necesarias pero funcionan.
-- Cabe en GPU consumer: sí, en la práctica totalidad de tarjetas actuales con 4 GB o más; también puede ejecutarse en CPU.
-- Opciones de despliegue: Transformers (con `device_map="auto"`), llama.cpp y Ollama mediante la build GGUF Q8_0 y el `Modelfile` incluido en Chelone-1.0-GGUF. No se menciona soporte explícito de vLLM o TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 3-4 GB.
+- VRAM estimada en GGUF Q8_0: aproximadamente 1,3 GB para pesos, con margen adicional para contexto.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas (por ejemplo, RTX 3050, RTX 4060, RTX 4090); tambien es viable en CPU mediante llama.cpp u Ollama.
+- GPU recomendadas para mayor throughput: A100, H100 o L40S para servir en lote; RTX 4090 para uso individual de baja latencia.
+- Opciones de despliegue: Transformers (repositorio principal), llama.cpp u Ollama con la variante GGUF Q8_0, y servidores compatibles con la API de endpoints (tag `endpoints_compatible`). vLLM y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea de ingenieria | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chelone 1.0 | ~1,2B | 4.096 | LFM Open License v1.0 | safetensors, GGUF Q8_0 | Fine-tune especializado en ingeniería y tool use |
-| LiquidAI/LFM2.5-1.2B-Instruct | ~1,2B | no disponible | LFM Open License v1.0 | safetensors | Modelo base; propósito general, sin especialización en ingeniería |
-| Alternativas de ~1B-2B para uso local | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Chelone 1.0 | ~1,2B | 128K (base); ajuste a 2.048 tokens | 72,5% | LFM Open License v1.0 | Hugging Face, GGUF, Ollama |
+| LFM2.5-1.2B-Instruct (base) | ~1,2B | 128K | Igual dentro del error de muestreo | LFM Open License v1.0 | Hugging Face |
+| Qwen3-1.7B | ~1,7B | No disponible | 85,0% | No disponible en la informacion | Hugging Face |
+| Glaux 1.0, Aletheia 1.0, Logistes 1.0 | Clase 1.2B | No disponible | Por delante de Chelone en la media del benchmark | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado principalmente en inglés; su rendimiento en castellano u otros idiomas no está garantizado.
-- La ventana de contexto de 4.096 tokens limita la longitud de los documentos o conversaciones que puede procesar de una vez.
-- Riesgo de alucinación en dominios fuera de su especialización (ingeniería y matemáticas); el prompt de sistema recomienda pedir los datos faltantes en lugar de suponerlos.
-- Los resultados se presentan explícitamente como estimaciones de diseño preliminar, no como validación apta para certificación.
-- Uso fuera de alcance declarado: decisiones de ingeniería críticas para la seguridad sin revisión cualificada, y presentaciones regulatorias o de certificación.
-- La licencia LFM Open License v1.0 impone condiciones; debe revisarse el archivo LICENSE antes de cualquier uso comercial.
-- El modelo fue filtrado para evitar afirmaciones de ser humano y filtraciones de identidad, pero no se documentan evaluaciones de sesgo adicionales.
-- No se han publicado benchmarks, por lo que no es posible cuantificar su rendimiento frente a alternativas.
+- El ajuste fino se realizo sobre secuencias de hasta 2.048 tokens; el comportamiento en contexto largo no fue evaluado y no debe asumirse el rendimiento a 128K del modelo base.
+- El modelo es ligeramente inferior a su base en dos tareas del benchmark (calculos de ingenieria y tool calling), aunque las diferencias son pequenas respecto al error de muestreo.
+- Idioma principal ingles; el rendimiento en castellano no esta evaluado ni declarado.
+- Riesgo de alucinacion en calculos y supuestos: el modelo puede omitir verificaciones o asumir datos de entrada no proporcionados; el prompt de sistema recomienda pedir los datos faltantes, pero no lo garantiza.
+- Uso fuera de alcance declarado: decisiones de ingenieria criticas para la seguridad sin revision cualificada, y presentaciones para certificacion o cumplimiento normativo.
+- Los resultados son estimaciones de diseno preliminar, no aprobaciones tecnicas.
+- Licencia LFM Open License v1.0: revisar las condiciones antes de uso comercial; no es una licencia de codigo abierto estandar.
+- No se han publicado datos sobre sesgos, composicion del dataset de ajuste ni evaluaciones de robustez.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Openwist/Chelone-1.0
-- Build GGUF Q8_0: https://huggingface.co/Openwist/Chelone-1.0-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/Openwist/Theo
-- Organización Openwist: https://huggingface.co/Openwist
+- Variante GGUF: https://huggingface.co/Openwist/Chelone-1.0-GGUF
+- Dataset de benchmarks: https://huggingface.co/datasets/Openwist/openwist-models-benchmark
+- Web del desarrollador: https://openwist.com
+- Plataforma: https://platform.openwist.com
+- Ollama: https://ollama.com/Openwist/chelone
+- Perfil del autor: https://huggingface.co/Openwist

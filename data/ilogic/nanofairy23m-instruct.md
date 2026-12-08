@@ -2,11 +2,11 @@
 
 ## Resumen
 
-NanoFairy23M-Instruct es un modelo de lenguaje de 23 millones de parámetros desarrollado por el usuario ilogic y publicado en Hugging Face. Se trata de un proyecto educativo y de aficionado cuyo objetivo es demostrar el ciclo completo de preentrenamiento y ajuste conversacional sobre una arquitectura minima: un transformer decoder-only con el diseno clasico de GPT-2 (`GPT2LMHeadModel`). El modelo no aspira a ser un asistente de proposito general, sino un experimento reproducible y barato de entrenar.
+NanoFairy23M-Instruct es un modelo de lenguaje de 23 millones de parametros entrenado desde cero por el desarrollador independiente ilogic. Se trata de un transformer decoder-only con el diseno clasico de GPT-2 (`GPT2LMHeadModel`), pensado para mantener conversaciones cortas interpretando un personaje definido por el usuario mediante un mensaje de sistema con frases en primera persona. No es un asistente de proposito general: el sufijo "Instruct" hace referencia a un ajuste fino sobre dialogo de personajes, no a seguir instrucciones generales.
 
-El modelo se ha preentrenado desde cero sobre aproximadamente 300 millones de tokens del subconjunto `sample-10BT` de FineWeb y despues se ha ajustado en PersonaChat para mantener conversaciones cortas y en personaje. El usuario proporciona una persona (unas pocas frases en primera persona) y el modelo responde como ese personaje en un estilo coloquial. Su ventana de contexto es de solo 256 tokens, lo que limita severamente la longitud de las conversaciones.
+El modelo resuelve un problema muy acotado: demostrar de forma barata y reproducible el ciclo completo de preentrenamiento y ajuste conversacional en una unica GPU T4, en aproximadamente una hora para la fase de preentrenamiento. Su interes es formativo y experimental, ya que cabe en CPU y su checkpoint en float32 ocupa unos 92 MB. La ventana de contexto es de solo 256 tokens, compartida entre persona, historial y respuesta.
 
-Su relevancia radica en su valor didactico: es un ejemplo completo, pequeno y legible de preentrenamiento y ajuste de chat que cabe en una unica GPU T4 y se ejecuta en CPU. No obstante, sus capacidades son muy limitadas y no debe confundirse con un modelo instructivo general: el termino "Instruct" aqui significa unicamente "ajustado para dialogo con persona", no "capaz de seguir instrucciones arbitrarias".
+La relevancia de esta ficha es acotada: sirve como referencia de lo que un modelo de este tamano puede y no puede hacer, y como ejemplo didactico de pipeline de entrenamiento. No debe confundirse con un modelo de chat general ni evaluarse con los mismos criterios que modelos de miles de millones de parametros.
 
 ## Especificaciones tecnicas
 
@@ -14,83 +14,85 @@ Su relevancia radica en su valor didactico: es un ejemplo completo, pequeno y le
 |---|---|
 | Arquitectura | Transformer decoder-only, diseno GPT-2 (`GPT2LMHeadModel`) |
 | Parametros totales | 23.033.856 (unos 12,3 M corresponden a la tabla de embeddings) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 256 tokens (compartidos entre persona, historial y respuesta) |
-| Tipos de cuantizacion | no disponible de forma oficial; los pesos son compatibles con conversion a GGUF para llama.cpp |
-| Idiomas soportados | Ingles |
+| Tipos de cuantizacion | no disponible de forma oficial; al ser un checkpoint GPT-2 estandar es convertible a GGUF para llama.cpp |
+| Idiomas soportados | ingles |
 | Licencia | MIT |
-| Formato de pesos | `model.safetensors` en float32 (unos 92 MB); conversion a GGUF posible |
+| Formato de pesos | `model.safetensors` en float32 (unos 92 MB); tag de repo `gguf` |
 | Capas / cabezas / anchura | 6 / 6 / 384 (tamano de cabeza 64, anchura MLP 1.536) |
-| Vocabulario | 32.000 tokens, BPE a nivel de byte |
-| Codificacion posicional | Posiciones absolutas aprendidas |
-| Otros | Pre-LayerNorm, GELU exacta, embeddings de entrada y salida atados |
+| Vocabulario | 32.000 tokens, BPE byte-level, entrenado sobre el texto de preentrenamiento |
+| Codificacion posicional | posiciones absolutas aprendidas |
+| Otros detalles | Pre-LayerNorm, GELU exacta, embeddings de entrada y salida compartidos (tied) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con el diseno de GPT-2, con 6 capas, 6 cabezas de atencion, una anchura de 384 y una MLP de 1.536. Usa Pre-LayerNorm, activacion GELU exacta y embeddings de entrada y salida atados. La codificacion posicional es absoluta y aprendida, con un maximo de 256 posiciones. El vocabulario es un BPE a nivel de byte de 32.000 tokens entrenado sobre el propio texto de preentrenamiento.
+La arquitectura es un transformer decoder-only de 6 capas con 6 cabezas de atencion, anchura 384 y MLP de 1.536, con Pre-LayerNorm y activacion GELU exacta. Usa embeddings de entrada y salida compartidos y posiciones absolutas aprendidas, sin atencion lineal ni decodificacion especulativa. El tokenizador es un BPE byte-level de 32.000 tokens entrenado especificamente sobre el corpus de preentrenamiento.
 
-El entrenamiento se realizo en dos etapas. En la primera, el modelo se preentreno desde cero sobre aproximadamente 300 millones de tokens del subconjunto `sample-10BT` de FineWeb, con una unica pasada de 36.758 pasos de 32 secuencias de 256 tokens, optimizador AdamW con tasa de aprendizaje maxima de 6e-4 y decaimiento coseno hasta 6e-5, y clipping de gradiente de 1.0. Todo ello en una unica NVIDIA T4 con precision mixta float16 durante aproximadamente una hora. En la segunda etapa se ajusto sobre PersonaChat en su version `bavard/personachat_truecased`, generando unos 131.000 ejemplos de respuesta, con enmascaramiento de perdida para entrenar solo sobre la respuesta del personaje y no sobre la persona ni los mensajes del usuario, durante 2 epocas con tasa de aprendizaje de 1e-4. No se menciona uso de RLHF ni DPO.
+El entrenamiento se divide en dos fases. La primera es un preentrenamiento sobre los primeros aproximadamente 300 millones de tokens del subconjunto `sample-10BT` de FineWeb, con `<|endoftext|>` entre documentos, una sola pasada de 36.758 pasos con 32 secuencias de 256 tokens, optimizador AdamW (beta 0,9 y 0,95), weight decay 0,1 solo en matrices de pesos, clipping de gradiente 1,0, learning rate pico de 6e-4 con decaimiento coseno hasta 6e-5, 500 pasos de warmup, sin dropout y en una NVIDIA T4 con precision mixta float16 durante aproximadamente una hora. La segunda fase es un ajuste fino conversacional sobre PersonaChat en su version true-cased (`bavard/personachat_truecased`), con unas 131.000 conversaciones de ejemplo, 2 epocas, learning rate 1e-4 decayendo a 1e-5, 100 pasos de warmup y dropout 0,1. La perdida se enmascara para entrenar solo sobre la respuesta del personaje y el token de fin, de modo que el modelo aprende a responder y no a escribir el turno del usuario. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional corto en ingles, limitado a respuestas en personaje.
-- Mantenimiento de una persona definida por el usuario mediante un mensaje de sistema con frases en primera persona.
-- Dialogo multi-turno muy breve, limitado por la ventana de 256 tokens compartida entre persona, historial y respuesta.
-- Estilo coloquial e informal, orientado a charla trivial y roleplay ligero.
-- Soporte de plantilla de chat propia (`apply_chat_template`) con roles de sistema, usuario y asistente.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No tiene modo de razonamiento (thinking), vision ni audio.
-- No esta entrenado para responder preguntas factuales, escribir codigo ni resolver matematicas.
+- Generacion de texto conversacional breve en ingles, en estilo casual y en personaje.
+- Interpretacion de persona mediante mensaje de sistema con 3 a 5 frases en primera persona.
+- Conversaciones multi-turno cortas, limitadas por la ventana de 256 tokens.
+- Capacidad de mencionar hechos sobre el usuario incluidos en la persona.
+- Soporte de plantilla de chat integrada (`apply_chat_template`) y del formato `Persona: / User: / Assistant:`.
+- No entrena ni declara soporte de tool calling ni function calling.
+- No entrena ni declara capacidades de agente ni razonamiento multi-paso.
+- No dispone de modo thinking ni de etiquetas think.
+- No tiene vision ni audio.
+- No esta entrenado para responder preguntas factuales, escribir codigo, resolver matematicas ni dar consejos.
 
 ## Casos de uso
 
-- Prototipado de personajes para videojuegos o narrativa interactiva: el modelo puede encarnar un personaje definido por unas pocas frases de persona y responder en estilo coherente en conversaciones muy cortas, lo que permite iterar rapidamente sobre el diseno del personaje sin coste de inferencia significativo.
-- Educacion y aprendizaje: sirve como ejemplo completo y legible de un pipeline de preentrenamiento y ajuste de chat, util para cursos o talleres donde se quiera mostrar el ciclo completo con recursos minimos (una T4 y una hora de entrenamiento).
-- Base para ajuste fino en un dominio conversacional estrecho: al ser un checkpoint GPT-2 estandar con licencia MIT, se puede reentrenar sobre un corpus pequeno y especializado (por ejemplo, dialogos de un juego concreto) para obtener un modelo de personaje a medida.
-- Demos y pruebas de infraestructura: su tamano (92 MB en float32) permite desplegarlo en CPU o en GPUs de gama baja para validar pipelines de inferencia, plantillas de chat o conversiones a GGUF antes de escalar a modelos mayores.
-- Experimentacion con tecnicas de enmascaramiento de perdida: el modelo documenta el enmascaramiento de perdida sobre la respuesta del asistente, lo que lo convierte en un caso de estudio practico para quienes quieran entender como se entrena un modelo para no escribir el turno del usuario.
-- Chatbot de acompanamiento muy ligero en entornos sin GPU: gracias a sus 23 M de parametros y a la posibilidad de ejecutarlo con llama.cpp u Ollama, puede servir como chatbot de charla trivial en dispositivos con recursos muy limitados, siempre que se acepten sus severas limitaciones de contexto y coherencia.
+- Prototipado de personajes conversacionales: definir una persona con unas pocas frases y obtener respuestas coherentes con ella en ingles, util para validar guiones o flujos antes de invertir en modelos mayores.
+- Docencia y aprendizaje de pipelines de LLM: el modelo permite recorrer tokenizacion, preentrenamiento, ajuste con enmascarado de perdida y despliegue en una sola GPU T4 en tiempos de laboratorio.
+- Demos locales en CPU: al ocupar unos 92 MB en float32 y ser convertible a GGUF, puede ejecutarse en portatiles sin GPU para talleres o charlas.
+- Generacion de dialogos de relleno en videojuegos o prototipos narrativos: conversaciones de small talk con NPCs donde la latencia y el coste importan mas que la precision factual.
+- Pruebas de integracion de plantillas de chat: validar el formato `Persona/User/Assistant` y el manejo de historial truncado en frameworks propios.
+- Experimentos de investigacion sobre olvido de contexto: su ventana de 256 tokens permite estudiar como degrada la coherencia al descartar turnos antiguos, con coste computacional minimo.
+- Benchmark educativo de cuantizacion: comparar calidad de salida entre float32 y variantes GGUF en un modelo pequeno y rapido de evaluar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye un campo `[TODO: fill in]` para la perdida de validacion final del preentrenamiento, por lo que no se dispone de ninguna metrica cuantitativa publicada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card deja ademas la perdida de validacion final del preentrenamiento como campo pendiente (`[TODO: fill in]`), por lo que no hay cifras de calidad comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (unos 92 MB de pesos mas activaciones y cache KV); en la practica cabe en cualquier GPU consumer moderna e incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; el entrenamiento original se realizo en una unica NVIDIA T4.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.) y tambien en CPU.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM`, conversion a GGUF para llama.cpp con `--jinja` y `--ctx-size 256`, y potencialmente Ollama a partir del GGUF. La model card advierte que el tokenizador personalizado requiere un pequeno ajuste en el conversor de llama.cpp porque no reconoce el hash del pre-tokenizador del vocabulario.
-- Latencia y throughput estimados: no disponibles de forma oficial; por el tamano del modelo, la inferencia en CPU deberia ser de decenas de milisegundos por token, aunque no se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 (checkpoint de unos 92 MB mas activaciones y cache KV); en la practica cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; el entrenamiento documentado se hizo en una NVIDIA T4.
+- Cabe en GPU consumer: si, incluidas GTX 1050, RTX 3050 y superiores; tambien en CPU.
+- Opciones de despliegue: `transformers` (referencia oficial), llama.cpp con GGUF y `--ctx-size 256`, y servidores compatibles con endpoints (tag `endpoints_compatible`). El conversor de llama.cpp requiere un ajuste manual porque no reconoce el hash del pre-tokenizer del vocabulario, y debe usarse la configuracion GPT-2.
+- Latencia y throughput: no disponibles de forma medida; por tamano y contexto, la generacion es del orden de milisegundos por token en GPU moderna y viable en CPU, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NanoFairy23M-Instruct | 23 M | 256 | Ingles | MIT | GPT-2 pequeno, ajustado a PersonaChat, solo charla en personaje |
-| GPT-2 small | 124 M | 1.024 | Ingles | MIT | Modelo base de referencia; no ajustado a dialogo, pero mucho mas capaz en generacion general |
-| DistilGPT-2 | 82 M | 1.024 | Ingles | MIT | Version destilada de GPT-2; mayor contexto y capacidades generales que NanoFairy |
-| Modelos de personaje tipo DialoGPT-small | 117 M | 1.024 | Ingles | MIT | Ajustado a dialogo, con contexto cuatro veces mayor y mas parametros |
+| NanoFairy23M-Instruct | 23 M | 256 | Dialogo de personaje en ingles | MIT | Hugging Face |
+| GPT-2 small | 124 M | 1.024 | Modelo base de lenguaje | MIT | Hugging Face |
+| DistilGPT-2 | 82 M | 1.024 | Modelo base destilado | Apache 2.0 | Hugging Face |
+| Modelos tipo TinyStories (no verificado) | decenas de M | variable | Generacion de cuentos infantiles | variable | no disponible |
 
-La comparativa se limita a modelos de la misma familia y escala, ya que no existen muchos modelos publicos de 23 M de parametros orientados a dialogo. En todos los casos, los modelos alternativos superan a NanoFairy en contexto y capacidades generales, aunque NanoFairy destaca por su minima huella y su valor didactico.
+La comparativa es orientativa: NanoFairy23M-Instruct es aproximadamente cinco veces menor que GPT-2 small y esta especializado en dialogo de personaje con una ventana muy reducida, mientras que los modelos base citados no estan ajustados para conversacion. No se dispone de datos de rendimiento comparables entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un asistente de proposito general: no responde preguntas factuales, no da consejos (medicos, legales, financieros) y no escribe codigo ni razona.
-- Ventana de contexto de solo 256 tokens compartida entre persona, historial y respuesta, lo que provoca que el modelo olvide los turnos mas antiguos tras unas pocas interacciones.
-- Entrenado unicamente en ingles; no soporta castellano ni otros idiomas.
-- Riesgo elevado de alucinacion y de respuestas incoherentes, especialmente con temperaturas altas o conversaciones largas.
-- Sesgos heredados de FineWeb y PersonaChat: el preentrenamiento con texto web y el ajuste con dialogos de crowdworkers pueden introducir sesgos de genero, culturales y de estilo.
-- No apto para uso en produccion ni en entornos de seguridad critica, tal como advierte el propio autor.
-- La licencia MIT permite uso comercial, pero las capacidades del modelo hacen inviable un uso comercial serio mas alla de demos o experimentos.
-- El tokenizador personalizado requiere un ajuste manual en el conversor de llama.cpp, lo que anade friccion al despliegue.
-- La model card contiene campos sin completar (perdida de validacion final), lo que impide evaluar la calidad del preentrenamiento de forma cuantitativa.
+- No es un asistente general: no responde preguntas factuales, no da consejos medicos, legales ni financieros, no escribe codigo y no razona.
+- Ventana de contexto de solo 256 tokens: tras pocos turnos se descartan los mensajes mas antiguos y el modelo olvida el historial.
+- Solo ingles; no hay soporte multilingue declarado.
+- Riesgo alto de alucinacion y de respuestas incoherentes, especialmente con temperaturas altas o personas fuera del estilo de entrenamiento.
+- Sesgos heredados de FineWeb y PersonaChat, sin filtrado ni mitigacion documentada.
+- No apto para usos criticos para la seguridad ni para produccion donde un error cause dano.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- El tokenizador personalizado requiere un workaround en el conversor de llama.cpp, lo que puede complicar despliegues automatizados.
+- La perdida de validacion del preentrenamiento no esta publicada, lo que impide verificar la calidad base del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ilogic/NanoFairy23M-Instruct
+- Hugging Face: https://huggingface.co/ilogic/NanoFairy23M-Instruct
 - Dataset de preentrenamiento FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Dataset de ajuste PersonaChat (version truecased): https://huggingface.co/datasets/bavard/personachat_truecased
+- Dataset de ajuste PersonaChat true-cased: https://huggingface.co/datasets/bavard/personachat_truecased
 - Paper de PersonaChat (Zhang et al., 2018): https://arxiv.org/abs/1801.07243
-- Referencia adicional citada en los tags (arxiv:2406.17557): https://arxiv.org/abs/2406.17557
+- Referencia arXiv 2406.17557 citada en los tags del repo: https://arxiv.org/abs/2406.17557

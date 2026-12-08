@@ -2,112 +2,111 @@
 
 ## Resumen
 
-SwiftSQL-3B es un modelo especializado en text-to-SQL (nl2sql) construido por el desarrollador independiente xiain mediante ajuste fino del modelo base Qwen2.5-Coder-3B-Instruct. Su proposito es convertir lenguaje natural, junto con un esquema DDL estandar, en consultas SQL ejecutables para PostgreSQL, MySQL y SQLite, tanto en ingles como en chino. Con 3.085.938.688 parametros, se posiciona como una alternativa ligera que puede ejecutarse en portatiles de 8 GB de RAM o GPU de consumo, sin necesidad de infraestructura dedicada.
+SwiftSQL-3B es un modelo especializado en traducción de lenguaje natural a SQL (text-to-SQL) construido sobre Qwen2.5-Coder-3B-Instruct mediante ajuste fino con DPO. Lo desarrolla el autor independiente xiain y está diseñado para integrarse directamente en bases de datos empresariales reales y flujos de automatización, con soporte para PostgreSQL, MySQL y SQLite en inglés y chino. Su propuesta diferencial es la honestidad ante esquemas incompletos: en lugar de inventar columnas inexistentes, el modelo devuelve `"answerable": false` y enumera los campos que faltan.
 
-La innovacion principal del modelo es su comportamiento de rechazo ante columnas inexistentes: en lugar de alucinar campos que no existen en el esquema, devuelve un objeto JSON con `"answerable": false` y lista los campos faltantes. Segun la model card, esto le otorga un Refusal F1 del 98,77% en una prueba de estres de columnas ausentes, frente al 67,69% del modelo base, el 9,52% de XiYanSQL-3B y el 0,00% de Arctic-R1-7B. Esta caracteristica lo hace especialmente util en entornos de produccion donde una consulta SQL incorrecta puede tener consecuencias reales.
+Con 3.085.938.688 parámetros, el modelo se distribuye en formato GGUF cuantizado (desde 1,80 GB en Q4_K_M hasta 3,06 GB en Q8_0), lo que permite ejecutarlo en portátiles de 8-16 GB de RAM, GPUs de consumo con 4 GB o incluso solo CPU. Esta eficiencia, junto con su salida JSON estricta y su capacidad de auto-reparación de errores SQL en un disparo, lo sitúan como una opción práctica para pipelines de automatización locales y despliegues en Dify o n8n.
 
-El modelo se distribuye en formato GGUF cuantizado (Q4_K_M de 1,80 GB y Q8_0 de 3,06 GB) y como adaptador LoRA de 228 MB. Se entreno con DPO sobre tres datasets publicos de text-to-SQL (gretelai/synthetic_text_to_sql, trl-lab/SQaLe-text-to-SQL-dataset y jtjt520j/CSpider_and_DUSQL_sql_create_context) y esta disenado para integrarse en flujos de automatizacion como Dify o n8n, o en gateways FastAPI con guardrails de solo lectura.
+La relevancia actual del modelo radica en su enfoque en el fallo seguro (refusal) frente a la alucinación de esquemas, un problema crítico en producción, y en su rendimiento medido en benchmarks propios: 70,15 % de precisión de ejecución con reparación de un disparo y un F1 de rechazo anti-alucinación del 98,77 % en la evaluación pública.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-3B-Instruct) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-Coder-3B-Instruct) |
 | Parametros totales | 3.085.938.688 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; los ejemplos de despliegue usan `--ctx-size 4096` |
-| Tipos de cuantizacion | Q4_K_M (1,80 GB), Q8_0 (3,06 GB); adaptador LoRA en safetensors (228 MB) |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (1,80 GB), Q8_0 (3,06 GB); adaptador LoRA en safetensors |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado), safetensors (adaptador LoRA) |
+| Formato de pesos | GGUF, safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-SwiftSQL-3B parte de Qwen2.5-Coder-3B-Instruct, un transformer decoder-only de 3.085.938.688 parametros. Sobre esa base se aplico un ajuste fino con DPO (Direct Preference Optimization) cuyo objetivo era doble: mejorar la precision de ejecucion de las consultas generadas y ensenar al modelo a rechazar peticiones que referencian columnas inexistentes en el esquema proporcionado. El adaptador LoRA resultante tiene rango 64 y ocupa 228 MB en safetensors.
+El modelo parte de Qwen2.5-Coder-3B-Instruct, un transformer decoder-only denso de 3.085.938.688 parámetros, y se ajusta mediante DPO (Direct Preference Optimization) para especializarlo en text-to-SQL. El entrenamiento utiliza tres conjuntos de datos: `gretelai/synthetic_text_to_sql`, `trl-lab/SQaLe-text-to-SQL-dataset` y `jtjt520j/CSpider_and_DUSQL_sql_create_context`, lo que aporta cobertura multilingüe (inglés y chino) y multi-dialecto (PostgreSQL, MySQL, SQLite).
 
-Los datos de entrenamiento provienen de tres fuentes publicas: gretelai/synthetic_text_to_sql, trl-lab/SQaLe-text-to-SQL-dataset y jtjt520j/CSpider_and_DUSQL_sql_create_context. No se especifica en la model card el numero total de tokens de entrenamiento ni la composicion exacta del dataset. El modelo acepta DDL estandar de `CREATE TABLE` como entrada, sin necesidad de un conversor de esquema personalizado, y produce SQL para PostgreSQL, MySQL o SQLite. Una innovacion destacable es la tarea `repair_sql`, que permite al modelo corregir una consulta SQL fallida en un solo paso (1-shot self-repair) a partir del error devuelto por el motor de base de datos.
+La innovación técnica principal es el entrenamiento orientado al rechazo seguro: el modelo aprende a devolver `"answerable": false` con la lista de campos faltantes cuando la consulta solicita columnas ausentes del esquema, en lugar de generar SQL inválido o alucinado. Además, incorpora una tarea nativa de reparación de SQL (`Task: repair_sql`) que permite corregir errores de ejecución en un solo disparo, y garantiza una salida JSON estricta sin texto conversacional adicional. El adaptador LoRA se publica por separado con rango 64.
 
 ## Capacidades
 
-- Generacion de SQL a partir de lenguaje natural y un esquema DDL, con salida estricta en JSON (100% de cumplimiento segun la model card, sin texto conversacional adicional).
-- Soporte de multiples dialectos: PostgreSQL, MySQL y SQLite.
-- Rechazo controlado ante columnas o tablas inexistentes: devuelve `"answerable": false` y enumera los campos faltantes en lugar de inventarlos.
-- Auto-reparacion de SQL en un solo intento mediante la tarea `repair_sql`, usando el mensaje de error del motor.
-- Bilinguismo ingles-chino en la formulacion de la pregunta y en la respuesta.
-- Integracion con tool calling a nivel de infraestructura: el modelo se expone como endpoint compatible con OpenAI a traves de llama.cpp (`llama-server`) y Ollama.
-- Capacidad de ejecucion en CPU pura, sin GPU, gracias a las cuantizaciones GGUF.
-- No dispone de vision, audio ni modo de razonamiento extendido (thinking mode).
+- Generación de consultas SQL a partir de lenguaje natural en inglés y chino, con salida JSON estricta y parseable directamente.
+- Soporte multi-dialecto: PostgreSQL, MySQL y SQLite a partir de DDL estándar `CREATE TABLE`.
+- Rechazo seguro ante esquemas incompletos: devuelve `"answerable": false` y enumera los campos faltantes en lugar de inventar columnas.
+- Auto-reparación de SQL en un disparo mediante la tarea `repair_sql`, que corrige errores de ejecución a partir del mensaje de error.
+- Cumplimiento estricto de JSON (100 % en las evaluaciones declaradas) sin relleno conversacional.
+- Capacidad de ejecución local offline en CPU, GPU de consumo y portátiles, con cuantizaciones ligeras.
+- Integración con Ollama y llama.cpp para despliegue directo.
+- No se declaran capacidades de tool calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Asistentes de consulta para bases de datos internas: el modelo recibe el DDL de las tablas y la pregunta del usuario en lenguaje natural y devuelve una consulta SQL lista para ejecutar; su comportamiento de rechazo evita que se generen consultas contra columnas inexistentes cuando el usuario desconoce el esquema.
-- Automatizacion de informes en Dify o n8n: al ejecutarse en formato GGUF sobre llama.cpp u Ollama, puede integrarse como nodo de generacion de SQL dentro de flujos de trabajo que alimentan dashboards o envian resultados por correo, sin depender de APIs externas.
-- Gateway de autoservicio para analistas: el repositorio del autor incluye un gateway FastAPI con autenticacion por API key, limitacion de tasa y bloqueo de solo lectura mediante sqlglot, adecuado para desplegar un endpoint de text-to-SQL seguro sobre una base de datos de produccion.
-- Correccion automatica de consultas fallidas en pipelines de CI/CD: la tarea `repair_sql` permite tomar el error devuelto por PostgreSQL o MySQL y regenerar la consulta corregida, reduciendo la intervencion manual en tareas de migracion o testing de consultas.
-- Prototipado rapido en portatiles: con Q4_K_M (1,80 GB) el modelo cabe en equipos de 8 GB de RAM o GPU de 4 GB, lo que permite a desarrolladores iterar sobre esquemas reales sin aprovisionar servidores.
-- Traduccion de esquemas entre dialectos: dado un DDL y una consulta en un dialecto, el modelo puede generar la version equivalente para MySQL o SQLite, util en migraciones de bases de datos.
-- Educacion y formacion en SQL: el modelo explica implicitamente la relacion entre pregunta y consulta mediante la estructura JSON de salida, y su rechazo de columnas inexistentes sirve como ejemplo de buenas practicas en el diseno de esquemas.
+- Asistente de consultas para bases de datos empresariales: el modelo recibe el DDL del esquema y la pregunta del usuario en lenguaje natural, y devuelve SQL listo para ejecutar en PostgreSQL, MySQL o SQLite. Su rechazo seguro evita que se generen consultas sobre columnas inexistentes, reduciendo errores en producción.
+- Automatización en Dify o n8n: se integra como nodo de generación SQL dentro de flujos de trabajo de automatización, donde la salida JSON estricta permite encadenar la consulta directamente a un ejecutor de base de datos sin post-procesado.
+- Auto-reparación en pipelines de CI/CD: ante un fallo de ejecución SQL, se invoca la tarea `repair_sql` con el mensaje de error para obtener una versión corregida, reduciendo la intervención manual en pipelines de datos.
+- Analítica de autoservicio para usuarios no técnicos: empleados sin conocimiento de SQL formulan preguntas en inglés o chino y obtienen consultas ejecutables, con la garantía de que el modelo indicará qué campos faltan si la pregunta no es respondible con el esquema disponible.
+- Despliegue en entornos con hardware limitado: gracias a su cuantización Q4_K_M de 1,80 GB, puede ejecutarse en portátiles de 8 GB de RAM o CPU-only, lo que lo hace adecuado para oficinas sin infraestructura GPU dedicada.
+- Generación de SQL multi-dialecto en herramientas de migración: a partir de un mismo DDL estándar, el modelo produce variantes para PostgreSQL, MySQL y SQLite, facilitando la portabilidad de consultas entre motores.
+- Prototipado rápido de interfaces de consulta: con `ollama run hf.co/xiain/SwiftSQL-3B-GGUF:Q4_K_M` se puede levantar un servicio local en un solo comando para validar la viabilidad de un producto de consulta en lenguaje natural antes de invertir en infraestructura mayor.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (evaluacion retenida de 300 muestras, multi-dialecto):
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Metrica | Base-3B | SwiftSQL-3B | SwiftSQL-3B + 1-shot repair |
+| Métrica | Base-3B | SwiftSQL-3B | SwiftSQL-3B + 1-Shot Repair |
 |---|---|---|---|
-| Execution Accuracy (EX) | 59,42% | 69,15% | 70,15% |
-| Refusal F1 (anti-alucinacion) | 0,00% | 90,41% | 90,41% |
-| Cumplimiento JSON estricto | 100,0% | 100,0% | 100,0% |
-| Sintaxis multi-dialecto valida | 99,63% | 97,38% | 97,38% |
+| Execution Accuracy (EX) | 59,42 % | 69,15 % | 70,15 % |
+| Refusal F1 (anti-alucinación) | 0,00 % | 90,41 % | 90,41 % |
+| Strict JSON Compliance | 100,0 % | 100,0 % | 100,0 % |
+| Multi-Dialect Syntax Valid | 99,63 % | 97,38 % | 97,38 % |
 
-Comparativa publica (BIRD Mini-Dev 2026, con truncado de esquema a 5.500 caracteres):
+Comparativa pública head-to-head (BIRD Mini-Dev 2026 + prueba de rechazo por columna faltante):
 
-| Metrica | SwiftSQL-3B | Base-3B | XiYanSQL-3B | Arctic-R1-7B |
+| Métrica | SwiftSQL-3B | Base-3B | XiYanSQL-3B | Arctic-R1-7B |
 |---|---|---|---|---|
-| Refusal F1 (estres de columna ausente) | 98,77% | 67,69% | 9,52% | 0,00% |
-| BIRD Truncated-Schema SQLite EX | 4,32% | 3,09% | 3,70% | 8,02% |
-| Tokens de salida medios | 98,9 | 81,5 | 74,0 | 566,3 |
-| Latencia por peticion (ms, L4) | 2.981,7 | 2.364,5 | 2.068,4 | 13.694,1 |
+| Refusal F1 (missing-column) | 98,77 % | 67,69 % | 9,52 % | 0,00 % |
+| BIRD Truncated-Schema SQLite EX | 4,32 % | 3,09 % | 3,70 % | 8,02 % |
+| Avg Output Tokens | 98,9 | 81,5 | 74,0 | 566,3 |
+| Latencia por petición (ms, L4) | 2.981,7 | 2.364,5 | 2.068,4 | 13.694,1 |
 | Throughput por lotes (QPS, L4) | 1,10 | 1,48 | 1,53 | 0,08 |
 
-Nota del autor: el truncado de esquemas a 5.500 caracteres reduce la EX absoluta de todos los modelos, incluido Arctic-R1-7B, porque los esquemas empresariales de BIRD superan con frecuencia los 15.000-35.000 caracteres.
+Nota del autor: la evaluación BIRD se realizó con límites de contexto corto (`MAX_SCHEMA_CHARS=5500`, `max_length=2560`), lo que trunca esquemas empresariales grandes y comprime la precisión absoluta de todos los modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2 GB para Q4_K_M y 3,5 GB para Q8_0, incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU de consumo con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060); para mayor concurrencia, NVIDIA L4, A10 o superiores. Los benchmarks del autor se ejecutaron en una L4.
-- Cabe en GPU de consumo: si, en modelos con 4 GB o mas de VRAM. Tambien funciona en CPU pura y en portatiles de 8 GB de RAM.
-- Opciones de despliegue: Ollama (`ollama run hf.co/xiain/SwiftSQL-3B-GGUF:Q8_0`), llama.cpp (`llama-server` con `--parallel 4 --flash-attn`), y gateway FastAPI propio del autor. Compatible con endpoints estilo OpenAI.
-- Latencia y throughput: segun la model card, 2.981,7 ms por peticion y 1,10 QPS en una L4 con la configuracion de evaluacion; 4,6 veces mas rapido y 5,7 veces menos tokens que Arctic-R1-7B, y 13,8 veces mas throughput por lotes que este ultimo.
+- VRAM estimada para inferencia: aproximadamente 2 GB con Q4_K_M y 3,5 GB con Q8_0, según los tamaños de archivo publicados (1,80 GB y 3,06 GB).
+- GPU recomendadas: cualquier GPU de consumo con 4 GB o más de VRAM (por ejemplo, RTX 3050, RTX 4060); en el benchmark se utilizó una NVIDIA L4.
+- Cabe en GPU de consumo: sí, en modelos con 4 GB o más de VRAM; también funciona en CPU-only y en portátiles de 8-16 GB de RAM.
+- Opciones de despliegue: Ollama (`ollama run hf.co/xiain/SwiftSQL-3B-GGUF:Q4_K_M`), llama.cpp, y el gateway FastAPI con guardrails publicado en el repositorio de GitHub del autor.
+- Latencia y throughput: 2.981,7 ms por petición y 1,10 QPS por lotes en una L4, según los datos declarados por el autor; el modelo base es más rápido (2.364,5 ms, 1,48 QPS) pero con mucha menor precisión y sin capacidad de rechazo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | EX (BIRD truncado) | Refusal F1 | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Refusal F1 | BIRD EX | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| SwiftSQL-3B | 3,09B | no disponible (ejemplos con 4.096) | 4,32% | 98,77% | Apache 2.0 | GGUF, LoRA |
-| Qwen2.5-Coder-3B-Instruct (base) | 3,09B | 32.768 (modelo base) | 3,09% | 67,69% | Apache 2.0 | safetensors, GGUF |
-| XiYanSQL-3B | ~3B | no disponible | 3,70% | 9,52% | no disponible | no disponible |
-| Arctic-R1-7B | ~7B | no disponible | 8,02% | 0,00% | no disponible | no disponible |
+| SwiftSQL-3B | 3,09 B | No disponible | 98,77 % | 4,32 % | Apache 2.0 | GGUF y LoRA en HF |
+| Base Qwen2.5-Coder-3B-Instruct | 3,09 B | No disponible | 67,69 % | 3,09 % | Apache 2.0 | HF |
+| XiYanSQL-3B | ~3 B | No disponible | 9,52 % | 3,70 % | No disponible | HF |
+| Arctic-R1-7B | 7 B | No disponible | 0,00 % | 8,02 % | No disponible | HF |
 
-SwiftSQL-3B destaca en rechazo de columnas ausentes y eficiencia de tokens frente a Arctic-R1-7B, aunque este ultimo obtiene mayor EX absoluta en el benchmark truncado a costa de 5,7 veces mas tokens y 4,6 veces mas latencia.
+SwiftSQL-3B destaca frente a sus alternativas en la métrica de rechazo anti-alucinación (98,77 % frente a 67,69 % del base, 9,52 % de XiYanSQL-3B y 0,00 % de Arctic-R1-7B) y en eficiencia (98,9 tokens de salida frente a 566,3 de Arctic-R1-7B). En precisión de ejecución BIRD queda por debajo de Arctic-R1-7B (4,32 % frente a 8,02 %), aunque este último es un modelo de 7 B con mayor coste computacional. En latencia y throughput, el modelo base y XiYanSQL-3B son más rápidos, pero con menor calidad de rechazo.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- La ventana de contexto no se documenta en la model card; los ejemplos de despliegue usan 4.096 tokens, lo que puede ser insuficiente para esquemas empresariales grandes (BIRD contiene esquemas de 15.000-35.000 caracteres).
-- La Execution Accuracy absoluta en BIRD truncado es baja (4,32%), aunque el autor atribuye parte de ello al truncado del esquema; no debe interpretarse como un modelo adecuado para esquemas muy extensos sin estrategias de recuperacion de tablas relevantes.
-- Riesgo de alucinacion reducido pero no eliminado: el Refusal F1 es alto en la prueba de estres, pero la metrica de sintaxis multi-dialecto valida baja del 99,63% (base) al 97,38%, lo que implica que aproximadamente 1 de cada 40 consultas puede tener errores de sintaxis.
-- No se especifican sesgos conocidos ni evaluaciones de sesgo en la model card.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-3B-Instruct tiene sus propios terminos que deben verificarse.
-- En produccion es imprescindible aplicar guardrails de solo lectura (el autor incluye uno basado en sqlglot) y validar las consultas antes de ejecutarlas contra bases de datos reales.
-- El modelo no genera explicaciones ni texto conversacional: la salida es exclusivamente JSON, lo que limita su uso en interfaces conversacionales sin una capa adicional.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
+- La precisión de ejecución en BIRD es baja en términos absolutos (4,32 %) debido al truncado de esquemas; en esquemas empresariales reales de 15.000-35.000 caracteres el rendimiento puede degradarse.
+- El modelo solo soporta inglés y chino; no se declara soporte para castellano ni otros idiomas.
+- La longitud de contexto no está documentada, lo que dificulta planificar despliegues con esquemas extensos.
+- Riesgo de alucinación residual: aunque el F1 de rechazo es alto, no es del 100 %, por lo que pueden generarse consultas sobre columnas inexistentes en casos límite.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y el autor no ofrece soporte empresarial declarado.
+- El adaptador LoRA se publica por separado; para ajustes adicionales es necesario combinar el adaptador con el modelo base.
+- No se declaran capacidades de tool calling, agentes multi-paso ni otras tareas fuera del text-to-SQL.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/xiain/SwiftSQL-3B-GGUF
-- Adaptador LoRA: https://huggingface.co/xiain/SwiftSQL-3B-LoRA
-- Repositorio GitHub (codigo, benchmarks y gateway FastAPI): https://github.com/2422725977/swift-sql
-- Notebook de benchmark publico: https://github.com/2422725977/swift-sql/blob/main/notebooks/05_public_benchmark.ipynb
+- Hugging Face (LoRA): https://huggingface.co/xiain/SwiftSQL-3B-LoRA
+- GitHub (código, benchmarks y gateway FastAPI): https://github.com/2422725977/swift-sql
+- Notebook de benchmark público: https://github.com/2422725977/swift-sql/blob/main/notebooks/05_public_benchmark.ipynb
+- Demo interactiva (playground 4-en-1): https://huggingface.co/spaces/xiain/targeted-slms-playground
+- Benchmarks SLM Suite: https://huggingface.co/spaces/xiain/targeted-slm-benchmarks
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
-- Dataset gretelai/synthetic_text_to_sql: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
-- Dataset trl-lab/SQaLe-text-to-SQL-dataset: https://huggingface.co/datasets/trl-lab/SQaLe-text-to-SQL-dataset
-- Dataset jtjt520j/CSpider_and_DUSQL_sql_create_context: https://huggingface.co/datasets/jtjt520j/CSpider_and_DUSQL_sql_create_context

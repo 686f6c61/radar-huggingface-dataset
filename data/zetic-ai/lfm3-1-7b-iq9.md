@@ -2,91 +2,100 @@
 
 ## Resumen
 
-ZETIC-ai/LFM3-1.7B-IQ9 es un paquete de despliegue del modelo de lenguaje LiquidAI/LFM3-1.7B, empaquetado por ZETIC para ejecutarse en la NPU Hexagon del Qualcomm Dragonwing IQ9 (QCS9075). No se trata de un modelo nuevo ni de un ajuste fino: es una derivacion cuantizada del checkpoint original de Liquid AI, convertida y optimizada para el runtime propietario Ixian Hexagon de ZETIC, accesible a traves del ZeticMLange Hexagon SDK para el Dragonwing IQ9. El modelo base es un transformer de 1,7 mil millones de parametros orientado a chat e instrucciones, y este paquete lo lleva a inferencia local en un SoC de borde.
+LFM3-1.7B-IQ9 es un paquete de inferencia del modelo de lenguaje LFM3-1.7B de Liquid AI, preparado por ZETIC para ejecutarse sobre la NPU Hexagon del SoC Qualcomm Dragonwing IQ9 (QCS9075). No es un modelo nuevo: es una derivada cuantizada del checkpoint original de Liquid AI, empaquetada en el formato propietario `.ztc` y distribuida junto con el SDK ixian Hexagon de ZETIC, que actua como runtime. El objetivo es claro: llevar un modelo de chat de 1.700 millones de parametros a un dispositivo de borde con aceleracion NPU, sin depender de llama.cpp.
 
-La relevancia de este artefacto es de infraestructura: demuestra como un modelo de 1,7B puede ejecutarse en una NPU dedicada de un chip de borde, con un contexto por defecto de 2.048 posiciones ampliable hasta 131.072 en el target `v73` (ambos NSP) y hasta 4.096 en `v73-1nsp` (un solo NSP). El paquete incluye dos carpetas de destino segun se quiera ocupar una o las dos unidades de procesamiento neuronal del chip.
+La relevancia practica esta en el rendimiento medido: segun la model card, sobre la misma placa Dragonwing IQ9 el paquete de ZETIC alcanza 74 tok/s en generacion frente a 41 tok/s de la configuracion mas rapida de llama.cpp probada sobre las NPU Hexagon, y reduce el tiempo hasta el primer token con un prompt de 2.000 tokens de 1,00 s a 0,66 s. Son cifras de un unico dispositivo y una unica medicion, pero ilustran el tipo de ganancia que se busca al compilar el modelo especificamente para el acelerador.
 
-El repositorio ocupa 3,5 GB y contiene dos paquetes: `v73/` (2,73 GB, 15 ficheros) y `v73-1nsp/` (1,99 GB, 14 ficheros), con un total declarado de 4,71 GB. Los pesos son una cuantizacion por bloques de 4 bits, pese a la etiqueta "IQ9" del nombre del repositorio, que hace referencia al chip y no al esquema de cuantizacion.
+El paquete es cerrado en cuanto a portabilidad: solo funciona en el Dragonwing IQ9 con Linux de Qualcomm (linux-arm64), requiere el SDK ixian Hexagon 0.4.0 o superior y los ficheros `.ztc` no se pueden leer con versiones anteriores. Para cualquier otro hardware, el punto de partida debe ser el modelo base de Liquid AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base LiquidAI/LFM3-1.7B); empaquetado para NPU Hexagon del Qualcomm Dragonwing IQ9 |
-| Parametros totales | 1,7 mil millones (modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 posiciones por defecto; hasta 131.072 en `v73` y hasta 4.096 en `v73-1nsp` mediante `LLMOptions::max_context` (CLI `--ctx`) |
-| Tipos de cuantizacion | Pesos cuantizados por bloques a 4 bits (derivado convertido del checkpoint original) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo base LFM3 de Liquid AI; la model card del paquete no detalla la arquitectura interna) |
+| Parametros totales | 1.700 millones (1,7B, heredados del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 2.048 posiciones por defecto; hasta 131.072 con `LFM3-1.7B.ztc` (ambas NSP) y hasta 4.096 con `LFM3-1.7B-1nsp.ztc` (una NSP), configurable via `LLMOptions::max_context` / `--ctx` |
+| Tipos de cuantizacion | pesos de generacion cuantizados en bloques a 4 bits; pesos de la ruta de prompt (prefill) a 8 bits |
+| Idiomas soportados | no disponible (la model card no enumera idiomas) |
 | Licencia | LFM Open License v1.0 (Liquid AI); el SDK se distribuye aparte con su propia licencia |
-| Formato de pesos | Paquete propietario de ZETIC (manifest.json, SHA256SUMS, tokenizer, configs y pesos); no safetensors ni GGUF |
+| Formato de pesos | `.ztc` (paquete propietario de ZETIC que incluye pesos, tokenizador, configuracion y sumas de verificacion); no se distribuyen safetensors ni GGUF en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es LiquidAI/LFM3-1.7B, un transformer de 1,7B parametros de Liquid AI orientado a chat e instrucciones. La informacion disponible no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esos datos corresponden a la model card del modelo base, no incluida en la informacion proporcionada.
+La model card del paquete no describe la arquitectura del modelo subyacente ni los datos de entrenamiento: se limita a indicar que LFM3-1.7B es el modelo de texto de 1,7B parametros de Liquid AI para chat y seguimiento de instrucciones, y que el paquete es una "derivada convertida" del checkpoint original, no los pesos originales. Cualquier detalle sobre atencion, composicion del dataset, numero de tokens o fases de alineacion (RLHF/DPO) debe consultarse en la model card del modelo base.
 
-La innovacion tecnica de este artefacto no esta en el entrenamiento sino en el empaquetado: ZETIC convierte el checkpoint original a pesos cuantizados por bloques de 4 bits y los adapta al runtime Ixian Hexagon, que explota la NPU Hexagon del QCS9075. El paquete se ofrece en dos variantes: `v73`, que usa ambas NSP del chip y es la opcion por defecto del SDK, y `v73-1nsp`, que ejecuta el mismo modelo en una sola NSP y deja la otra libre. Segun la validacion del autor, `v73` alcanza una perplejidad dentro del 0,5% de la referencia y soporta chat multi-turno con cache de prefijo; `v73-1nsp` produce logits de prefill identicos para un prompt de 1.024 tokens y los mismos token ids en una respuesta greedy que el paquete de dos NSP.
+Lo que si documenta el paquete es la estrategia de cuantizacion y despliegue: los pesos usados en la generacion token a token se cuantizan a 4 bits en bloques, mientras que la ruta de prefill (procesamiento del prompt) mantiene pesos de 8 bits, un reparto habitual para preservar calidad en la fase que mas condiciona la salida. El artefacto `.ztc` es autocontenido (pesos, tokenizador, configuraciones y checksums) y el SDK lo lee en su sitio, sin descompresion previa. Hay dos variantes segun el uso de las dos NSP del SoC: la version de ambas NSP permite contextos mucho mayores a costa de memoria (aproximadamente 0,4 GB adicionales a 32.768 posiciones), mientras que la version de una sola NSP libera la otra para otras cargas.
 
 ## Capacidades
 
-- Generacion de texto conversacional y seguimiento de instrucciones (chat).
-- Conversacion multi-turno con cache de prefijo, validada en el target `v73`.
-- Ejecucion local en NPU de borde, sin dependencia de servicios en la nube.
-- Contexto ampliable hasta 131.072 posiciones en `v73` (con coste de memoria, aproximadamente 0,4 GB adicionales a 32.768).
-- Seleccion de destino en tiempo de ejecucion: ambos NSP (`v73`) o un solo NSP (`v73-1nsp`) mediante `LLMOptions::target`.
-- Verificacion de integridad de los pesos mediante SHA256SUMS.
-- Interfaz C++ (`zetic_llm.h`) y herramienta de linea de comandos `zetic_lfm3_cli`.
-- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de texto y conversacion multi-turno: la model card valida chat con turnos encadenados y reutilizacion de cache del primer turno.
+- Seguimiento de instrucciones y formato de chat, heredado del modelo base de Liquid AI.
+- Contexto largo configurable, hasta 131.072 posiciones en la variante de dos NSP y hasta 4.096 en la de una NSP.
+- Ejecucion completamente en dispositivo sobre la NPU Hexagon, sin llamadas a servicios externos.
+- API C++ (`zetic_llm.h`) con objetos `LLM` y `Message`, y CLI (`zetic_lfm3_cli`) con subcomandos `info`, `chat` e `-i` para modo interactivo.
+- Verificacion de integridad del paquete mediante `info --verify`, que comprueba cada fichero contra su sha256, el target y la version del SDK.
+- Tool calling, function calling, agentes, vision, audio o modo de razonamiento explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivo: el modelo gestiona dialogos multi-turno con cache de prefijo dentro de un SoC de borde, lo que permite asistentes de voz o texto sin enviar datos a la nube.
-- Procesamiento de lenguaje natural en equipos industriales o de campo: sobre el Dragonwing IQ9, el paquete permite resumir, clasificar o extraer informacion de textos locales en entornos sin conectividad.
-- Chatbot embebido en kioscos o terminales de atencion: con 2.048 posiciones de contexto por defecto y hasta 131.072 en `v73`, puede manejar conversaciones largas y documentos de referencia extensos.
-- Analisis de documentos en el borde: la ventana ampliada permite procesar contratos, informes o manuales tecnicos localmente, manteniendo la confidencialidad del contenido.
-- Prototipado de aplicaciones de IA en hardware Qualcomm: el SDK y la CLI permiten validar rapidamente el rendimiento de un LLM de 1,7B en la NPU antes de integrarlo en un producto.
-- Reparto de cargas en el chip: con `v73-1nsp` se puede reservar una NSP para el LLM y dejar la otra para otras tareas de vision o senal, util en dispositivos con multiples flujos de inferencia.
-- Generacion de respuestas en asistentes de atencion al cliente en tiendas o puntos de venta, con latencia local y sin coste por token de API.
+- Asistente conversacional en dispositivo de borde: el paquete permite mantener un chat multi-turno local en el Dragonwing IQ9 con 74 tok/s de generacion, adecuado para interfaces de voz o texto en equipos sin conectividad garantizada.
+- Procesamiento de documentos con contexto medio: con la variante de dos NSP se pueden cargar prompts de decenas de miles de tokens (hasta 131.072) para resumir o extraer datos de manuales tecnicos en campo, pagando el coste de memoria adicional documentado.
+- Clasificacion y enrutado de texto en tiempo real: la latencia de primer token de 0,66 s con prompts de 2.000 tokens encaja en flujos de atencion donde la respuesta debe empezar casi de inmediato.
+- Preprocesado y normalizacion de datos en el propio dispositivo: por ejemplo, limpiar y estructurar registros de sensores o formularios antes de enviarlos a un backend, reduciendo ancho de banda.
+- Asistencia embebida en equipos industriales o sanitarios: al ejecutarse sobre la NPU con una API C++, se integra en aplicaciones nativas del dispositivo sin pila Python.
+- Reparto de recursos entre dos cargas: la variante de una NSP ocupa una sola unidad de computo y deja la otra libre para otro modelo o tarea, util en equipos que deben atender varios flujos simultaneos.
+- Prototipado y validacion de despliegues en borde: el comando `info --verify` y las comprobaciones de checksum facilitan la validacion de paquetes antes de flashear un dispositivo en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es la perplejidad del paquete `v73`, que se situa dentro del 0,5% de la referencia, y la equivalencia exacta de logits y tokens entre `v73-1nsp` y `v73` en las pruebas de validacion descritas.
+Rendimiento publicado en la model card, medido en la misma placa Dragonwing IQ9 frente a la configuracion mas rapida de llama.cpp probada sobre sus NPU Hexagon:
+
+| Carga de trabajo | llama.cpp | ZETIC | Aceleracion |
+|---|---:|---:|---:|
+| Generacion | 41 tok/s | 74 tok/s | 1,8x |
+| Primer token, prompt de 2K tokens | 1,00 s | 0,66 s | 1,5x |
+| Generacion con contexto de 64K | 20,9 tok/s | 26,6 tok/s | 1,3x |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo exclusivo: Qualcomm Dragonwing IQ9 (QCS9075), con Qualcomm Linux sobre linux-arm64. No se ejecuta en otras plataformas.
-- Memoria: el paquete `v73` ocupa 2,73 GB y `v73-1nsp` 1,99 GB; el contexto ampliado anade aproximadamente 0,4 GB a 32.768 posiciones.
-- NPU: `v73` usa ambas NSP del chip; `v73-1nsp` usa una sola y libera la otra.
-- GPU: no aplica; el modelo no esta pensado para GPU de escritorio ni centro de datos.
-- Despliegue: ZeticMLange Hexagon SDK para el Dragonwing IQ9 (libreria, cabeceras, herramientas de linea de comandos y libreria DSP Hexagon), distribuido en GitHub. No se soportan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Hardware obligatorio: Qualcomm Dragonwing IQ9 (QCS9075) con NPU Hexagon, sobre Qualcomm Linux (linux-arm64). No hay soporte para otras plataformas.
+- Software obligatorio: SDK ixian Hexagon 0.4.0 o superior, distribuido por separado en GitHub; versiones anteriores no pueden leer los ficheros `.ztc`.
+- Almacenamiento: 2,73 GB para `LFM3-1.7B.ztc` (ambas NSP) y 1,99 GB para `LFM3-1.7B-1nsp.ztc` (una NSP); el repositorio completo ocupa 8,2 GB.
+- Memoria: el contexto por defecto es de 2.048 posiciones; ampliarlo a 32.768 supone aproximadamente 0,4 GB adicionales.
+- GPU de escritorio (A100, H100, RTX 4090) o GPU de consumo: no aplicable, el paquete no se ejecuta en CUDA ni en CPU convencional.
+- Opciones de despliegue: exclusivamente el runtime de ZETIC (CLI `zetic_lfm3_cli` o API C++ `zetic_llm.h`). No hay soporte para vLLM, llama.cpp, Ollama ni TGI con estos ficheros.
+- Rendimiento observado: 74 tok/s de generacion, 0,66 s hasta el primer token con 2.000 tokens de prompt y 26,6 tok/s con contexto de 64K, segun la medicion de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Plataforma |
-|---|---|---|---|---|
-| ZETIC-ai/LFM3-1.7B-IQ9 | 1,7B | 2.048 por defecto; hasta 131.072 (`v73`) / 4.096 (`v73-1nsp`) | LFM Open License v1.0 | NPU Hexagon del Dragonwing IQ9 |
-| LiquidAI/LFM3-1.7B | 1,7B | No disponible en la informacion proporcionada | LFM Open License v1.0 | GPU/CPU genericas (safetensors) |
-| Otros empaquetados de borde para NPU Hexagon | No disponible | No disponible | No disponible | NPU Hexagon |
+| Modelo | Parametros | Contexto | Formato y runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ZETIC-ai/LFM3-1.7B-IQ9 (este) | 1,7B | 2.048 por defecto; hasta 131.072 | `.ztc` sobre SDK ixian Hexagon; solo Dragonwing IQ9 | LFM Open License v1.0 | Hugging Face, requiere SDK aparte |
+| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible en la informacion proporcionada | Pesos originales; runtime generico | LFM Open License v1.0 | Hugging Face |
+| llama.cpp sobre NPU Hexagon del IQ9 (referencia de la propia model card) | 1,7B (mismo modelo) | no disponible | Runtime generico | segun el modelo cargado | Publico |
 
-La comparativa con alternativas de la misma categoria (modelos de 1,7B para borde) no puede completarse con los datos disponibles: no se dispone de informacion sobre otros paquetes comparables ni sobre sus especificaciones.
+La comparacion con modelos de otros fabricantes y mismo tamano no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware: solo funciona en el Qualcomm Dragonwing IQ9 (QCS9075) con Qualcomm Linux; no es portable a otras plataformas.
-- Dependencia del SDK propietario de ZETIC, distribuido por separado en GitHub y con su propia licencia.
-- Los pesos no son los originales: son una derivacion convertida y cuantizada por bloques de 4 bits, por lo que puede haber diferencias de calidad respecto al checkpoint de Liquid AI.
-- El contexto por defecto es de solo 2.048 posiciones; ampliarlo consume memoria adicional y la ampliacion maxima varia segun el target (131.072 en `v73`, 4.096 en `v73-1nsp`).
-- Idiomas soportados no documentados; no se puede garantizar un rendimiento multilingue sin validacion propia.
-- Riesgo de alucinacion inherente a un modelo de 1,7B, agravado por la cuantizacion a 4 bits; no se recomienda para tareas de alta precision sin verificacion.
-- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial o a la redistribucion; es necesario leer el texto completo antes de desplegar en produccion.
-- El repositorio no incluye el SDK, por lo que no es autosuficiente: sin el SDK no se puede ejecutar el modelo.
-- No se documentan capacidades de tool calling, agentes ni vision, lo que limita su uso en pipelines agenticos.
+- Portabilidad nula: el paquete solo funciona en el Dragonwing IQ9 con el SDK ixian Hexagon 0.4.0 o superior; no es utilizable en servidores, GPU de consumo ni otras NPU.
+- Dependencia de un SDK propietario distribuido fuera del repositorio, con su propia licencia y su propio ciclo de versiones; una actualizacion incompatible puede invalidar los ficheros `.ztc`.
+- Los pesos son una derivada cuantizada (4 bits en generacion, 8 bits en prefill), no el checkpoint original; puede haber degradacion de calidad respecto al modelo base, aunque la model card no publica comparativas de calidad.
+- La model card no enumera idiomas soportados ni sesgos conocidos; no hay datos sobre alucinacion ni evaluaciones de seguridad.
+- El contexto por defecto es de solo 2.048 posiciones; ampliarlo exige configuracion explicita y consume memoria adicional.
+- La licencia LFM Open License v1.0 impone condiciones que deben revisarse antes de uso comercial o redistribucion; no es una licencia permisiva tipo Apache o MIT.
+- Las cifras de rendimiento provienen de una unica medicion en un unico dispositivo y una unica configuracion de llama.cpp; no deben extrapolarse a otras placas ni cargas.
+- El repositorio tiene muy poca traccion (52 descargas, 0 likes) y la validacion documentada se limita a comprobaciones de integridad y a un par de turnos de chat.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ZETIC-ai/LFM3-1.7B-IQ9
+- Modelo en Hugging Face: https://huggingface.co/ZETIC-ai/LFM3-1.7B-IQ9
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Revision del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/tree/40ebe0aa6662c9d40389c2f5d565b6a2c6aebacd
-- SDK (GitHub): https://github.com/zetic-ai/IxianHexagon
-- Licencia: fichero LICENSE incluido en el repositorio
+- Revision concreta del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/tree/40ebe0aa6662c9d40389c2f5d565b6a2c6aebacd
+- SDK ixian Hexagon para Dragonwing IQ9: https://github.com/zetic-ai/IxianHexagon
+- Sitio de ZETIC: https://zetic.ai
+- Benchmarks de ixian: https://ixian.zetic.ai
+- Contacto: contact@zetic.ai

@@ -2,91 +2,102 @@
 
 ## Resumen
 
-AX-Nemotron-3-Embed-8B-MLX-AXQ-MXFP4 es un punto de control cuantizado en formato MLX del modelo de embeddings nvidia/Nemotron-3-Embed-8B-BF16, publicado por AutomatosX. Se trata de una conversión de precisión mixta realizada con la herramienta AXQuant 1.9.0, orientada a ejecución sobre Apple Silicon mediante la librería MLX-LM. El modelo está pensado para tareas de extracción de características y similitud entre frases (pipeline `feature-extraction`), no como modelo generativo de propósito general.
+AX-Nemotron-3-Embed-8B-MLX-AXQ-MXFP4 es una cuantizacion de precision mixta del modelo de embeddings nvidia/Nemotron-3-Embed-8B-BF16, publicada por AutomatosX para su ejecucion en Apple Silicon mediante MLX. El checkpoint conserva la ruta de texto del modelo original (arquitectura Ministral3Model, densa, 7.950 millones de parametros logicos) y la comprime a 4,5374 bits por peso (BPW) medidos, con un peso de safetensors de 4,51 GB. Resuelve el problema de desplegar un modelo de embeddings de 8.000 millones de parametros en equipos con memoria unificada limitada, manteniendo en mayor precision las capas protegidas (embeddings y normalizaciones).
 
-El modelo base es una arquitectura densa `Ministral3Model` (familia `mistral3`) con 7.950 millones de parámetros lógicos y una ventana de contexto configurada de 262.144 tokens. La conversión aplica cuantización de precisión mixta con un presupuesto de almacenamiento de clase MXFP4, alcanzando 4,5374 bits por peso (BPW) medidos. El tamaño del repositorio es de 4,5 GB y la descarga completa ronda los 4,53 GB, lo que permite desplegarlo en equipos con memoria unificada modesta.
+La relevancia de esta ficha es doble: por un lado, documenta una tecnica de cuantizacion (AXQuant, version 1.9.0) que combina asignaciones afines, mxfp4 y bf16 con tamanos de grupo de 32 y 64; por otro, advierte explicitamente de que se trata de evidencia de desarrollo y no de un lanzamiento certificado. El autor no publica mediciones de calidad, de contexto largo ni de velocidad de kernel, y el paquete no incluye un manifiesto nativo validado para AX Engine. La licencia del modelo base es Apache 2.0.
 
-La relevancia de esta ficha radica en que se trata de evidencia de desarrollo, no de un lanzamiento certificado. El autor declara explícitamente que no publica métricas de calidad, de contexto largo, de velocidad de kernels ni de MTP. La licencia es Apache 2.0. Existe poca tracción en el Hub (23 descargas, 0 likes en la fecha de actualización indicada), lo que conviene tener en cuenta al evaluar su madurez.
+El modelo esta pensado para tareas de feature extraction y similitud semantica (pipeline feature-extraction), no para generacion de texto en produccion, aunque el ejemplo de la model card use `mlx_lm.generate`. Su ventana de contexto configurada es de 262.144 tokens, sujeta a los limites practicos de la memoria unificada del equipo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, `Ministral3Model` (familia `mistral3`), ruta de texto optimizada |
-| Parametros totales | 7.952.683.008 (7,95B lógicos) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens configurados; el limite practico depende de la memoria unificada |
-| Tipos de cuantizacion | Precisión mixta AXQuant: `4bit` (7,42B, 93,25%), `8bit` (536,87M, 6,75%), `bf16` (282.624 param.); métodos `affine`, `bf16`, `mxfp4`; tamanos de grupo 32 y 64 |
+| Arquitectura | Ministral3Model (dense), familia mistral3; ruta de texto optimizada |
+| Parametros totales | 7.952.683.008 (7,95B logicos) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens configurados; limite practico segun memoria unificada |
+| Tipos de cuantizacion | AXQuant 1.9.0: 4bit (93,25% de parametros), 8bit (6,75%), bf16 (0,00%); metodos affine, bf16 y mxfp4; grupos de 32 y 64 |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | MLX Safetensors (no incluye pesos PyTorch ni GGUF) |
+| Formato de pesos | safetensors MLX (no incluye PyTorch ni GGUF) |
+| BPW medido (modelo principal) | 4,5374 |
+| BPW medido (total) | 4,5374 |
+| BPW planificado ajustado a almacenamiento | 5,2367 |
+| Tamano de pesos safetensors | 4,51 GB |
+| Descarga completa aproximada | 4,53 GB |
+| Runtime principal | MLX-LM (MLX 0.32.1, MLX-LM 0.31.3 registrados en la conversion) |
+| MTP presente | False |
+| Vision presente | False |
+| Audio presente | False |
+| Modelo base | nvidia/Nemotron-3-Embed-8B-BF16 (revision d1f2f25730bbd775b99b29185134bc86653bf2d1) |
+| Clase de presupuesto en el Hub | MXFP4 |
+| Clase de precision base AXQuant | 8bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo base nvidia/Nemotron-3-Embed-8B-BF16 es un transformer denso de la familia `mistral3` con arquitectura `Ministral3Model`, adaptado como modelo de embeddings. Esta ficha corresponde a una conversión cuantizada del mismo, no a un entrenamiento nuevo: AutomatosX parte del modelo BF16 original (revisión `d1f2f25730bbd775b99b29185134bc86653bf2d1`) y aplica cuantización AXQuant 1.9.0. No se aporta información sobre el número de tokens de entrenamiento, composición del dataset ni sobre si hubo fases de RLHF o DPO para el modelo base.
+El modelo base es un transformer denso de la familia Mistral 3 (Ministral3Model) con 7,95B parametros, orientado a embeddings y similitud de frases. Esta publicacion no reentrena el modelo: convierte directamente los pesos BF16 del original a un checkpoint MLX con cuantizacion de precision mixta. La distribucion de precision es 4bit para el 93,25% de los parametros (7,42B), 8bit para 536,87M y bf16 para 282.624 parametros; el resto de tensores protegidos (embeddings, normalizaciones y otros) se mantiene en mayor precision segun los suelos de proteccion de AXQuant. Los tamanos de grupo empleados son 32 y 64.
 
-La innovación técnica reside en la estrategia de cuantización de precisión mixta. Los tensores protegidos (embeddings, normas y otros) se mantienen en mayor precisión, mientras que el resto se cuantiza con un presupuesto de clase MXFP4. El resultado es un total medido de 4,5374 BPW frente a los 5,2367 BPW planificados inicialmente. Se registraron 239/239 conversiones de módulo correctas y 0 fallbacks. La calibración fue inexistente: la asignación se basó en priors de arquitectura (`architecture_prior`). No hay sidecars de MTP ni de visión, y el paquete no incluye un `model-manifest.json` validado para el motor AX Engine nativo.
+La innovacion tecnica del paquete es el propio esquema AXQuant: el nombre de la etiqueta (MXFP4) describe una clase de presupuesto de almacenamiento, no una precision uniforme, y el BPW medido es el dato autoritativo. El autor documenta que un plan etiquetado como 6bit puede retener 4bit como base y subir selectivamente otros tensores a 6, 8 o bf16 para acercarse al presupuesto de 6 BPW. No se aportan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, porque corresponden al modelo base y no se detallan en la informacion disponible. La auditoria de formato de runtime del 6 de octubre de 2026 no requirio correcciones del contenedor de cuantizacion y confirma que esta familia no tiene tensores n-gram.
 
 ## Capacidades
 
-- Extracción de características (feature-extraction): genera representaciones vectoriales a partir de texto, aptables para indexación y búsqueda.
-- Similitud semántica entre frases (sentence-similarity): permite calcular distancias y afinidades entre textos.
-- Ventana de contexto larga de 262.144 tokens configurados, útil para documentos extensos, sujeto a la memoria disponible.
-- Ejecución sobre Apple Silicon mediante MLX-LM, con soporte de inferencia de texto/backbone estándar.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento explícito (thinking), visión o audio: no disponibles (MTP, visión y audio marcados como ausentes).
+- Extraccion de caracteristicas (feature-extraction) y generacion de embeddings de frases para similitud semantica.
+- Busqueda semantica y recuperacion densa sobre corpus de documentacion, gracias al pipeline sentence-similarity declarado.
+- Procesamiento de contexto largo: hasta 262.144 tokens configurados, condicionado a la memoria unificada disponible en el Mac.
+- Inferencia de texto estandar mediante MLX-LM (backbone de texto); el ejemplo de la model card usa generacion de texto con temperatura 0.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales: sin vision, sin audio y sin MTP (decodificacion especulativa multi-token) en este paquete.
 
 ## Casos de uso
 
-- Búsqueda semántica sobre documentación técnica: generar embeddings de fragmentos y consultas para un motor de recuperación vectorial, aprovechando el contexto largo para indexar secciones extensas sin trocear en exceso.
-- Clasificación y agrupamiento de textos: calcular embeddings y aplicar clustering o clasificación por similitud para organizar tickets, artículos o correos.
-- Sistema RAG local sobre Apple Silicon: usar el modelo como codificador de recuperación en un equipo Mac, con un tamaño de descarga de 4,53 GB que cabe en memoria unificada modesta.
-- Deduplicación de contenido: detectar documentos o párrafos casi idénticos mediante similitud coseno sobre las representaciones generadas.
-- Recomendación por contenido: representar ítems textuales y usuarios o consultas para sugerir elementos afines por proximidad vectorial.
-- Detección de similitud y parafraseo: comparar pares de frases para tareas de evaluación de equivalencia semántica o control de plagio a pequeña escala.
-- Filtrado de seguridad o moderación de contenido: usar embeddings para agrupar y comparar mensajes contra patrones de referencia.
+- Busqueda semantica en documentacion interna: indexar manuales y articulos tecnicos con los embeddings del modelo y recuperar fragmentos por similitud vectorial; la ventana de 262.144 tokens permite indexar documentos muy largos sin troceado agresivo.
+- Sistemas RAG sobre corpus extensos: usar el checkpoint como encoder de recuperacion en un pipeline de generacion aumentada, ejecutandolo en un Mac con memoria unificada suficiente para evitar depender de GPU dedicada.
+- Deduplicacion y agrupamiento de contenido: calcular similitudes entre pares de textos (soporte, tickets, articulos) para detectar duplicados o clusters tematicos en lotes.
+- Clasificacion zero-shot por similitud: comparar embeddings de consultas con descripciones de categorias para enrutar tickets o correos sin entrenar un clasificador especifico.
+- Prototipado en Apple Silicon: validar pipelines de embeddings en un portatil o Mac Studio antes de escalar a infraestructura con GPU, aprovechando el tamano reducido del checkpoint (4,53 GB de descarga).
+- Evaluacion de tecnicas de cuantizacion: servir como evidencia de desarrollo para comparar el comportamiento de AXQuant frente a los hermanos 4bit y 8bit del mismo modelo base en tareas de recuperacion.
+- Filtrado de candidatos en motores de recomendacion: generar embeddings de items y usuarios para recuperacion inicial por vecindad, con latencia dependiente del hardware Apple empleado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara de forma explícita que este paquete no publica evidencias de calidad medidas, de contexto largo, de velocidad de kernels ni de velocidad de MTP, y advierte que la etiqueta AXQ no debe interpretarse como una afirmación de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el paquete no publica evidencia medida de calidad, contexto largo, velocidad de kernel ni velocidad MTP, y que la etiqueta AXQ no debe interpretarse como una afirmacion de benchmark.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: alrededor de 4,5 GB para los pesos en MLX Safetensors; la memoria adicional depende del contexto de entrada y del tamaño de lote. Con 262.144 tokens de contexto, el consumo crecerá de forma notable y el limite práctico dependerá de la memoria unificada.
-- Hardware objetivo: Apple Silicon (chips de la familia M). Es el requisito de runtime implícito del formato MLX.
-- GPU dedicadas (A100, H100, RTX 4090): no disponibles para este formato; el repositorio no incluye pesos PyTorch ni GGUF, por lo que no se puede ejecutar directamente en CUDA.
-- Encaje en hardware de consumo: sí, cabe con holgura en equipos Apple Silicon con memoria unificada de 8 GB o más para contextos cortos.
-- Opciones de despliegue: MLX-LM (ruta de runtime principal indicada). El motor AX Engine nativo no está establecido por este release al no incluir un manifiesto validado.
-- Latencia y throughput: no disponibles (no se publican métricas de velocidad de kernels ni de MTP).
+- VRAM/memoria estimada: al menos 4,53 GB para los pesos; el contexto de 262.144 tokens requiere memoria unificada adicional considerable y el limite practico depende del equipo.
+- Hardware objetivo: Apple Silicon con MLX (series M1, M2, M3, M4 y variantes Pro, Max y Ultra). No se documentan requisitos para GPU NVIDIA o AMD en esta publicacion.
+- GPU consumer: el checkpoint esta disenado para memoria unificada de Mac, no para GPU dedicadas; no hay datos de ejecucion en RTX 4090 u otras tarjetas.
+- Despliegue: MLX-LM como runtime principal (`mlx_lm.generate`); AX Engine nativo no esta establecido porque no se incluye un `model-manifest.json` validado.
+- Latencia y throughput: no disponibles; no se publican mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| AX-Nemotron-3-Embed-8B-MLX-AXQ-MXFP4 | 7,95B (BPW medido 4,5374) | 262.144 tokens | MLX Safetensors | apache-2.0 | Hugging Face (23 descargas) |
-| nvidia/Nemotron-3-Embed-8B-BF16 (modelo base) | 7,95B en BF16 | 262.144 tokens | Safetensors BF16 | no disponible en la informacion | Hugging Face (NVIDIA) |
-| AutomatosX/AX-Nemotron-3-Embed-8B-MLX-AXQ-4bit (sibling) | 7,95B (presupuesto 4bit) | 262.144 tokens | MLX Safetensors | apache-2.0 | Hugging Face |
-| AutomatosX/AX-Nemotron-3-Embed-8B-MLX-AXQ-8bit (sibling) | 7,95B (presupuesto cercano a 8 BPW) | 262.144 tokens | MLX Safetensors | apache-2.0 | Hugging Face |
-
-No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas externas de la misma categoría; la comparativa se limita a las variantes del mismo modelo base. Para alternativas externas: no disponible.
+| AX-Nemotron-3-Embed-8B-MLX-AXQ-MXFP4 | 7,95B | 262.144 | safetensors MLX, 4,5374 BPW | Apache 2.0 | Evidencia de desarrollo; sin benchmarks publicados |
+| AX-Nemotron-3-Embed-8B-MLX-AXQ-4bit (hermano) | 7,95B | 262.144 | safetensors MLX | Apache 2.0 | Presupuesto de almacenamiento menor; consultar su BPW exacto |
+| AX-Nemotron-3-Embed-8B-MLX-AXQ-8bit (hermano) | 7,95B | 262.144 | safetensors MLX | Apache 2.0 | Precision media cercana al presupuesto de 8 BPW |
+| nvidia/Nemotron-3-Embed-8B-BF16 (base) | 7,95B | 262.144 | safetensors BF16 | Apache 2.0 | Referencia sin cuantizar; mayor huella de almacenamiento |
 
 ## Limitaciones y advertencias
 
-- Evidencia de desarrollo: el propio autor indica que no es un lanzamiento AXQuant certificado y que no publica métricas de calidad, de contexto largo, de velocidad de kernels ni de MTP.
-- Riesgo de alucinación: no disponible; al ser un modelo de embeddings, el riesgo relevante sería la baja calidad de representación, no medida aquí.
-- Sin calibración: la asignación de precisión se basó en priors de arquitectura, no en datos de calibración, lo que puede afectar a la fidelidad de la cuantización.
-- Alcance limitado al texto: no hay sidecars de visión ni de audio, y MTP está marcado como ausente.
-- Compatibilidad de runtime: MLX-LM cubre inferencia de texto/backbone estándar, pero puede ignorar metadatos de runtime AXQuant y sidecars opcionales. El motor AX Engine nativo no está establecido (falta un `model-manifest.json` validado).
-- Restricción de plataforma: al ser formato MLX, no se puede usar directamente en CUDA ni con runtimes como vLLM, llama.cpp u Ollama, salvo conversión previa.
-- Idiomas soportados: no disponibles, por lo que la cobertura multilingüe no puede confirmarse con la información dada.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base de NVIDIA por separado.
-- Advertencia de reproducibilidad: el autor recomienda fijar el commit del Hub en despliegues reproducibles en lugar de depender indefinidamente de `main`.
+- Paquete de evidencia de desarrollo: el autor advierte que no es un lanzamiento certificado de AXQuant y que no publica mediciones de calidad, contexto largo ni velocidad.
+- Reconstruccion pendiente: el aviso del 25 de noviembre de 2026 anuncia que el paquete se reconstruira con el kit AXQuant mejorado y se reemplazara como nueva revision; conviene fijar un commit concreto en despliegues reproducibles.
+- Sin manifiesto nativo validado: la ejecucion en AX Engine no esta establecida; los campos de AX Engine en `axquant_runtime.json` describen un contrato de compatibilidad, no evidencia observada.
+- MLX-LM puede ignorar metadatos de runtime de AXQuant y sidecars opcionales; el comando de ejemplo no establece aceleracion MTP ni calidad de vision-lenguaje (aunque este paquete no incluye vision ni MTP).
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo esta orientado a embeddings, no a generacion fiable de texto.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias de calidad y el estado de desarrollo del paquete desaconseja tratarlo como artefacto de produccion sin validacion propia.
+- Sin pesos PyTorch ni GGUF: no es portable a llama.cpp, vLLM ni Ollama tal como se publica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-Nemotron-3-Embed-8B-MLX-AXQ-MXFP4
-- Modelo base: https://huggingface.co/nvidia/Nemotron-3-Embed-8B-BF16
-- Sibling 4bit: https://huggingface.co/AutomatosX/AX-Nemotron-3-Embed-8B-MLX-AXQ-4bit
-- Sibling 8bit: https://huggingface.co/AutomatosX/AX-Nemotron-3-Embed-8B-MLX-AXQ-8bit
+- Modelo base: https://huggingface.co/nvidia/Nemotron-3-Embed-8B-BF16/tree/d1f2f25730bbd775b99b29185134bc86653bf2d1
+- Hermano 4bit: https://huggingface.co/AutomatosX/AX-Nemotron-3-Embed-8B-MLX-AXQ-4bit
+- Hermano 8bit: https://huggingface.co/AutomatosX/AX-Nemotron-3-Embed-8B-MLX-AXQ-8bit
 - Colecciones de AutomatosX: https://huggingface.co/AutomatosX/collections
-- Índice completo del catálogo MLX: https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog
+- Indice completo del catalogo MLX: https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog

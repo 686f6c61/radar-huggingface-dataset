@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "V100 Forks - Reddit",
+      "url": "https://www.reddit.com/r/v100/comments/1yd216k/v100_forks/",
+      "snippet": "vor 3 Tagen ... Qwen4-35B-A3B, 8-bit, one request, Old engine (llama.cpp fork, layer ... I just backported Qwen 4 A3B into my fork that's close to NInfer upstream ..."
+    }
+  ]
 }

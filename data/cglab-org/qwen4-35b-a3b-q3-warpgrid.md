@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Q3-warpgrid es una cuantización del modelo Qwen4-35B-A3B (arquitectura MoE de la familia Qwen4) realizada por cglab-org para su motor de inferencia propietario `warpgrid`, orientado a Apple Silicon. El checkpoint parte de la versión NVFP4 publicada por RadixArk y aplica un esquema de cuantización mixto: expertos enrutados en `Q3_G32_SYM_FP8` (3,25 bits por peso) y proyecciones densas en NVFP4/FP8. El objetivo declarado es ejecutar un MoE de gran tamaño en Macs con 16 GB de memoria unificada sin thrashing de swap.
+Qwen4-35B-A3B-Q3-warpgrid es una cuantización del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen de Alibaba. Esta versión concreta la publica cglab-org y está empaquetada en el formato propietario `warpgrid`, un formato nativo orientado a Apple Silicon (Metal) que combina cuantización de 3 bits para los expertos enrutados del MoE con NVFP4 para las proyecciones densas. El objetivo declarado es ejecutar un modelo de 47.582 millones de parámetros totales en Macs de 16 GB de RAM unificada, algo que con formatos convencionales como GGUF Q3 resultaría inviable sin swap intensivo.
 
-El modelo no es un GGUF ni un checkpoint MLX: usa un formato nativo de `warpgrid` con LUT Lloyd-Max simétrica de 8 niveles y escalas FP8 E4M3 por grupos de 32 elementos. Según la model card, mantiene una similitud coseno de 0,9850-0,9865 frente al baseline NVFP4 y supera 5/5 pruebas de tool calling estricto con cero llamadas descartadas.
+La relevancia de esta ficha radica en que no es un checkpoint estándar: no es GGUF ni MLX, sino un formato propietario que requiere el runtime `warpgrid` para funcionar. El autor reporta una similitud coseno de 0.9850-0.9865 frente al modelo base NVFP4, una ventana de contexto de 131.072 tokens en un Mac mini M4 de 16 GB, y una velocidad de decodificación de 14-17 tok/s con prefill de 85,1 tok/s.
 
-La relevancia actual es doble: por un lado, demuestra que un MoE de ~47,6 mil millones de parámetros totales puede servirse en hardware de consumo Apple con contexto de 16K; por otro, introduce un formato de cuantización no estándar que obliga a usar el runtime `warpgrid` (v0.7.0), con binarios precompilados disponibles en GitLab.
+El modelo hereda la arquitectura MoE de Qwen4 (40 capas, 10.240 expertos enrutados según los datos de la model card) y se distribuye con licencia Apache 2.0. Está pensado para desarrolladores que quieran desplegar un modelo de razonamiento y tool calling en hardware Apple Silicon de gama consumer, con las limitaciones y caveats que implica un formato no estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Qwen4, tag `qwen4_moe`) |
-| Parametros totales | 47.582.180.515 (~47,6 B, dato real de safetensors) |
-| Parametros activos | ~3 B (según nomenclatura A3B del nombre; no confirmado en la model card) |
-| Longitud de contexto | 16.384 tokens en M4 de 16 GB; 65.536 tokens en M5 Max |
-| Tipos de cuantizacion | Expertos enrutados: Q3_G32_SYM_FP8 (3,25 bpw); proyecciones densas y expertos compartidos: NVFP4 (W4A16) / FP8 (W8A16) |
+| Arquitectura | Transformer MoE (mezcla de expertos), 40 capas |
+| Parametros totales | 47.582.180.515 (47,58 B) |
+| Parametros activos | 3 B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | 131.072 tokens (configurable a 16.384) |
+| Tipos de cuantizacion | Q3_G32_SYM_FP8 (3,25 bpw) en expertos enrutados; NVFP4 (W4A16) y FP8 (W8A16) en proyecciones densas y expertos compartidos |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors con formato nativo `warpgrid` (no GGUF, no MLX) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con cuantización nativa `warpgrid` (no GGUF, no MLX) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización del modelo base RadixArk/Qwen4-35B-A3B-NVFP4, que a su vez pertenece a la familia Qwen4 con arquitectura Mixture-of-Experts. El nombre "A3B" sugiere aproximadamente 3 mil millones de parámetros activos por token, aunque la model card no detalla el número exacto de expertos ni la configuración de enrutamiento. El tag `qwen4_moe` y la mención de "40 capas" con "10.240 expertos enrutados" en el texto de rendimiento indican una arquitectura MoE de grano fino con muchos expertos pequeños distribuidos en 40 capas.
+La arquitectura subyacente es un transformer de mezcla de expertos con 40 capas y 10.240 expertos enrutados, según los datos de la model card. El checkpoint original del que deriva es RadixArk/Qwen4-35B-A3B-NVFP4, que a su vez es una versión cuantizada en NVFP4 del Qwen4-35B-A3B. Esta ficha no dispone de información sobre el dataset de entrenamiento original, el número de tokens procesados ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo base Qwen4 y no se detallan en la información proporcionada.
 
-La innovación técnica principal no está en el entrenamiento (no se documentan datos, tokens ni fases de RLHF/DPO) sino en la cuantización. Los expertos enrutados se comprimen a 3 bits por peso mediante una LUT Lloyd-Max simétrica de 8 niveles (±0,151, ±0,453, ±0,755, ±1,000), empaquetados en tres bitplanes con escalas FP8 E4M3 por grupos de 32 elementos, lo que resulta en 3,25 bits por peso. Las proyecciones densas y los expertos compartidos permanecen en NVFP4 o FP8. El cuantizador es `scripts/qwen4/quantize_q3.py` del repositorio `warpgrid`. El runtime usa una política de caché LRU sobre un pool de memoria Metal cableada de 8,47 GiB, lo que permite mantener residentes 7.113 de los 10.240 expertos enrutados (69,5 %) en un Mac mini de 16 GB.
+La innovación técnica de esta versión es el formato de cuantización `warpgrid`: los expertos enrutados usan `Q3_G32_SYM_FP8`, una cuantización simétrica de 3 bits con 8 niveles Lloyd-Max (±{0,151, 0,453, 0,755, 1,000}) empaquetados en 3 bitplanes, con grupos de 32 elementos y escalas FP8 E4M3, lo que da 3,25 bits por peso. Las proyecciones densas y los expertos compartidos se mantienen en NVFP4 o FP8. El runtime `warpgrid` implementa una ejecución "Depth-First cold-MoE" que carga dinámicamente los expertos en un pool LRU de Metal, permitiendo mantener 5.218 de los 10.240 expertos en memoria (6,21 GiB) junto con una caché KV de 2,64 GiB para 131K de contexto, sin thrashing de swap en macOS.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B, aunque la model card no detalla evaluaciones de razonamiento.
-- Tool calling / function calling: validado explícitamente con 5/5 PASS en pruebas de puertas XML `<tool_call>` estrictas, con cero llamadas descartadas tanto en M5 Max como en M4 de 16 GB.
-- Razonamiento multi-paso y uso en agentes: la model card menciona "agentic & tool-call reliability" como criterio de validación de la cuantización.
-- Matemáticas y código: incluidos en las pruebas de validación (5/5 PASS en math y coding), sin cifras de benchmark publicadas.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multi-paso, heredado del modelo Qwen4 base.
+- Tool calling y function calling: la model card reporta 5/5 PASS en pruebas de puertas estrictas de `<tool_call>` en XML, con cero llamadas perdidas.
+- Razonamiento matemático y generación de código, validados en las pruebas de agente del autor.
+- Capacidades de agente con contexto largo: la ventana de 131.072 tokens permite conversaciones multi-turno y flujos de agente con historial extenso.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: no se detalla en la información disponible; la model card no menciona etiquetas think explícitamente.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistentes de código en local para desarrolladores con Mac: el modelo puede ejecutarse en un Mac mini M4 de 16 GB a ~13,6-14 tok/s con 16K de contexto, suficiente para autocompletado, revisión de parches y generación de tests sin enviar código a la nube.
-- Agentes con tool calling en entornos Apple: la validación 5/5 en puertas XML estrictas y la ausencia de llamadas descartadas lo hacen apto para pipelines de agentes que invocan funciones externas (APIs, shell, bases de datos) en hardware de consumo.
-- Prototipado de aplicaciones con contexto medio: con 16K tokens en M4 y 65K en M5 Max, sirve para procesar documentos técnicos, logs o conversaciones multi-turno sin truncar.
-- Inferencia de demostración y docencia: el arranque en frío de 2,90 s y el despliegue con un único binario facilitan entornos de laboratorio o aulas con Macs.
-- Evaluación de cuantizaciones agresivas: útil para investigadores que quieran medir la degradación de un MoE a 3,25 bpw frente al baseline NVFP4 (coseno 0,9850-0,9865, rel_L2 0,164).
-- Servicio local de baja concurrencia: con `--max-slots 1` y 98,7 tok/s en M5 Max, adecuado para asistentes personales o herramientas internas de un solo usuario.
-- Procesamiento por lotes en estaciones de trabajo Apple: en M5 Max de 128 GB con 65K de contexto se pueden encadenar tareas de resumen, extracción y clasificación sin GPU dedicada.
+- Asistente de código en local sobre Mac: el modelo puede generar y revisar código en un Mac mini M4 de 16 GB, con tool calling para ejecutar tests o consultar documentación, aprovechando los 131K de contexto para mantener archivos completos en memoria.
+- Agente de automatización con tool calling: gracias a la fiabilidad reportada en las puertas de `<tool_call>` (5/5 PASS, cero llamadas perdidas), es adecuado para pipelines de agente que invocan APIs externas de forma secuencial.
+- Análisis de documentos largos: con 131.072 tokens de contexto se pueden procesar contratos, informes o bases de código extensas en una sola pasada, sin fragmentación.
+- Prototipado de razonamiento matemático: útil para validar cadenas de razonamiento y resolución de problemas en entornos de desarrollo sin GPU dedicada.
+- Servicio de chat multi-turno en hardware consumer: la decodificación de 14-17 tok/s permite conversaciones interactivas aceptables en un Mac mini o MacBook M3/M4.
+- Evaluación de modelos MoE en Apple Silicon: sirve como banco de pruebas para investigadores que quieran medir el comportamiento de un MoE de 47B en memoria unificada de 16 GB con el runtime `warpgrid`.
+- Despliegue en entornos con restricciones de privacidad: al ejecutarse íntegramente en local, es apto para procesar datos sensibles sin salida a la nube.
 
 ## Benchmarks y rendimiento
 
-| Hardware | Contexto | Carga en frío | Decodificación | Puerta de tool calling |
-|---|---|---:|---:|---|
-| Apple M4 Mac mini (16 GB) | 16.384 | 2,90 s | ~13,6-14 tok/s | 5/5 PASS (0 descartadas) |
-| Apple M5 Max (128 GB) | 65.536 | no disponible | 98,7 tok/s | 5/5 PASS (0 descartadas) |
+La model card proporciona métricas de rendimiento del runtime, no benchmarks estándar de calidad (MMLU, HumanEval, GSM8K).
 
-Calidad de cuantización frente al baseline RadixArk/Qwen4-35B-A3B-NVFP4: similitud coseno 0,9850-0,9865; rel_L2 = 0,164. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Similitud coseno vs. base NVFP4 | 0,9850–0,9865 |
+| rel_L2 vs. base NVFP4 | 0,164 |
+| Tool-call gate (matemáticas, código, XML) | 5/5 PASS, 0 llamadas perdidas |
+| Carga en frío (M4 Mac mini 16 GB) | ~1,2 s |
+| Prefill (131K contexto) | 85,1 tok/s |
+| Decodificación en caliente | 14–17+ tok/s |
+| Expertos en pool LRU (131K contexto) | 5.218 / 10.240 (6,21 GiB) |
+| Expertos en pool LRU (16K contexto) | 7.113 / 10.240 (69,5%) |
+| Caché KV a 131K | 2,64 GiB |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el checkpoint ocupa 36,7 GB en disco; en ejecución, el pool Metal cableado configurado es de 8,47 GiB para expertos enrutados, más las proyecciones densas y el contexto.
-- Hardware mínimo validado: Apple M4 Mac mini con 16 GB de memoria unificada, contexto 16K, sin swap.
-- Hardware recomendado: Apple M5 Max con 128 GB para contexto 65K y 98,7 tok/s.
-- GPU NVIDIA: no disponible; el formato es específico de Metal/Apple Silicon y no se menciona soporte CUDA.
-- Cabe en GPU de consumo: no aplica en el sentido habitual; el objetivo son Macs de consumo con memoria unificada.
-- Opciones de despliegue: exclusivamente el runtime `warpgrid` v0.7.0 (binarios precompilados en GitLab). No es compatible con vLLM, llama.cpp, Ollama, TGI ni MLX.
-- Latencia y throughput: carga en frío 2,90 s en M4 16 GB; decodificación ~13,6-14 tok/s en M4 y 98,7 tok/s en M5 Max.
+- RAM unificada: 16 GB es el objetivo declarado (Mac mini M4, MacBook M3/M4). El checkpoint ocupa 36,7 GB en disco, pero el runtime carga solo los expertos activos en el pool LRU.
+- GPU recomendadas: Apple Silicon exclusivamente (M3/M4). No hay soporte para GPU NVIDIA, AMD ni CPU x86 en el formato `warpgrid`.
+- Cabe en consumer GPU: no aplica; está diseñado para memoria unificada de Apple Silicon, no para VRAM de GPU dedicada.
+- Opciones de despliegue: únicamente el runtime `warpgrid` (binario precompilado o compilado desde fuente). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 85,1 tok/s y decodificación de 14-17 tok/s en un M4 Mac mini de 16 GB, según mediciones del autor.
+- Configuración de contexto: con `MAX_SEQ_LEN=16384` se mantienen 7.113 expertos en caliente (69,5%), lo que puede mejorar el rendimiento a costa de reducir la ventana.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Q3-warpgrid | ~47,6 B totales / ~3 B activos | 16K-65K | warpgrid nativo | apache-2.0 | Apple Silicon 16 GB+ |
-| RadixArk/Qwen4-35B-A3B-NVFP4 (base) | ~47,6 B totales | no disponible | NVFP4 | no disponible | GPU con soporte NVFP4 |
-| Cuantizaciones GGUF Q3 equivalentes | mismo modelo base | según runtime | GGUF | según base | CPU/GPU mixto |
-| Cuantizaciones MLX del mismo base | mismo modelo base | según runtime | MLX | según base | Apple Silicon |
+| Qwen4-35B-A3B-Q3-warpgrid | 47,58 B (3 B activos) | 131.072 | warpgrid (propietario) | Apache 2.0 | Apple Silicon 16 GB |
+| RadixArk/Qwen4-35B-A3B-NVFP4 (base) | 47,58 B (3 B activos) | no disponible | NVFP4 | Apache 2.0 | GPU NVIDIA con soporte NVFP4 |
+| Qwen4-35B-A3B en GGUF Q3 (hipotético) | 47,58 B (3 B activos) | depende del runtime | GGUF | Apache 2.0 | CPU/GPU variado |
 
-No se dispone de datos de rendimiento de las alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+La comparativa con alternativas GGUF o MLX no está disponible en la información proporcionada; no se dispone de datos de rendimiento de esas variantes para contrastar.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: solo funciona con `warpgrid` v0.7.0; no es portable a llama.cpp, Ollama, vLLM ni MLX, lo que limita la integración en stacks existentes.
-- Cuantización agresiva: 3,25 bpw en expertos enrutados implica pérdida de calidad (coseno ~0,985 frente al baseline); tareas sensibles a precisión numérica pueden degradarse.
-- Caché parcial de expertos: en M4 de 16 GB solo el 69,5 % de los expertos está residente; el resto se sirve por LRU, lo que puede añadir latencia variable según el patrón de enrutamiento.
-- Contexto limitado en hardware pequeño: 16K tokens en M4 de 16 GB es insuficiente para documentos largos o conversaciones extensas.
-- Idiomas soportados no documentados: no se puede garantizar calidad multilingüe sin evaluación.
-- Sesgos y alucinaciones: no documentados en la model card; se heredan los del modelo base Qwen4-35B-A3B y los de su entrenamiento, no descrito.
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base RadixArk, cuya licencia no se detalla en la información disponible.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; proyecto reciente (diciembre de 2026) con un único mantenedor, lo que implica riesgo de soporte.
-- Sin benchmarks estándar publicados: la validación se limita a pruebas internas de tool calling y similitud coseno.
+- Formato propietario: no es GGUF ni MLX; requiere el runtime `warpgrid` y no funciona con las herramientas estándar del ecosistema (llama.cpp, Ollama, vLLM, TGI).
+- Exclusivo de Apple Silicon: no hay soporte para GPU NVIDIA, AMD ni CPU x86, lo que limita su portabilidad.
+- Cuantización agresiva: 3,25 bpw en los expertos enrutados introduce pérdida de precisión (coseno 0,9850-0,9865, rel_L2 0,164); puede degradar tareas que requieran alta fidelidad numérica.
+- Riesgo de alucinación: no se han publicado evaluaciones de alucinación en la información disponible; al ser una cuantización de un modelo base, hereda los sesgos y riesgos de este.
+- Idiomas: no se especifican los idiomas soportados; no se puede garantizar un rendimiento multilingüe sin evaluación.
+- Contexto efectivo: aunque la ventana es de 131.072 tokens, solo 5.218 de 10.240 expertos caben en el pool LRU a esa longitud, lo que puede afectar a la calidad en contextos muy largos.
+- Licencia Apache 2.0: permite uso comercial, pero el runtime `warpgrid` es un componente separado cuya licencia no se detalla en la información proporcionada; conviene verificarla antes de un despliegue en producción.
+- Madurez: el checkpoint se creó en diciembre de 2026 y tiene 163 descargas y 0 likes; no hay evidencia de validación independiente de las métricas reportadas por el autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cglab-org/Qwen4-35B-A3B-Q3-warpgrid
 - Modelo base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Web del proyecto warpgrid: https://warpgrid.cglab.com
-- Release v0.7.0 y binarios: https://gitlab.com/opensource_cglab/warpgrid/-/releases/v0.7.0
+- Runtime warpgrid: https://warpgrid.cglab.com
+- Última release de warpgrid: https://warpgrid.cglab.com/releases/latest

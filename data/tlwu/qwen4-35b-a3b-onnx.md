@@ -2,76 +2,85 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ONNX es un repositorio alojado en Hugging Face por el usuario tlwu bajo licencia Apache 2.0. Por su nomenclatura, el identificador sugiere una conversión al formato ONNX de un hipotético modelo Qwen4 con 35.000 millones de parámetros totales y 3.000 millones de parámetros activos, lo que encajaría con una arquitectura de mezcla de expertos (MoE) de la familia Qwen. Sin embargo, la model card publicada no contiene ninguna descripción técnica, especificaciones, datos de entrenamiento ni información sobre el proceso de conversión.
+Qwen4-35B-A3B-ONNX es una conversión al formato ONNX del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen de Alibaba. Esta versión concreta la publica el usuario tlwu en Hugging Face como artefacto derivado, con el objetivo de facilitar el despliegue en runtimes que consumen grafos ONNX (ONNX Runtime, TensorRT, servidores compatibles con endpoints) en lugar de pesos en safetensors o GGUF. El repositorio incluye además artefactos GGUF, según las etiquetas del propio autor.
 
-El repositorio no presenta descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y la única información verificable es la licencia Apache 2.0 y la región de publicación (US). No se dispone de datos sobre arquitectura, contexto, idiomas, cuantizaciones ni formato de pesos más allá de lo que sugiere el sufijo ONNX del nombre.
+El modelo base es un MoE de aproximadamente 56.400 millones de parámetros totales, de los cuales se activan alrededor de 3.000 millones por token (de ahí el sufijo A3B), lo que lo sitúa en la categoría de modelos grandes con coste de inferencia contenido. La conversión declara licencia Apache 2.0 y está pensada para uso conversacional. El repositorio ocupa 124,9 GB y acumula 396 descargas en el momento de redactar esta ficha.
 
-Dada la ausencia total de documentación, esta ficha se limita a reflejar los datos disponibles y marca explícitamente como "no disponible" todo aquello que no puede verificarse. Cualquier evaluación de capacidades, rendimiento o idoneidad para producción requeriría inspeccionar directamente los artefactos del repositorio y el modelo base del que deriva.
+La relevancia de esta ficha radica en que documenta un artefacto de despliegue (ONNX/GGUF) más que un modelo nuevo: no aporta pesos originales ni datos de entrenamiento propios, sino una reempaquetadura del modelo base y de un derivado (RadixArk/Qwen4-35B-A3B-Dflash2) orientada a producción. Conviene tratarla como una opción de despliegue, verificando siempre la fidelidad numérica frente al modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE con 35B totales y 3B activos, sin confirmar) |
-| Parametros totales | no disponible (el nombre sugiere 35B) |
-| Parametros activos | no disponible (el nombre sugiere 3B) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), según el modelo base Qwen4-35B-A3B; detalles de capas y atención no disponibles |
+| Parámetros totales | 56.376.690.560 (≈56,4 mil millones) |
+| Parámetros activos | ≈3 mil millones por token (deducido del nombre A3B; cifra exacta no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible (el repo incluye artefactos ONNX y GGUF; niveles concretos no especificados) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (según el identificador del repositorio) |
+| Formato de pesos | ONNX y GGUF (según etiquetas del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card del repositorio. El sufijo "A3B" del identificador es la convención habitual en la familia Qwen para denotar modelos de mezcla de expertos con parámetros activos reducidos (por ejemplo, Qwen3-30B-A3B), por lo que es plausible que se trate de una conversión de un modelo MoE, pero no hay confirmación en la documentación.
+El modelo subyacente es un transformer de mezcla de expertos con enrutamiento disperso: de un total de ~56,4 mil millones de parámetros, solo se activan aproximadamente 3 mil millones por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño. No se dispone de información sobre el número de capas, la dimensión oculta, el número de expertos por capa, el mecanismo de atención (si es atención completa, lineal o híbrida) ni sobre la ventana de contexto máxima. Tampoco hay datos publicados sobre el corpus de entrenamiento, el número de tokens vistos, la composición del dataset ni sobre si se aplicaron fases de RLHF, DPO u otras técnicas de alineación.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El repositorio parece ser una conversión de formato (a ONNX) más que un modelo entrenado desde cero, pero el proceso de conversión, las herramientas empleadas y las posibles modificaciones de pesos no están documentados.
+Esta versión concreta no entrena nada: es una conversión de formato. El autor parte de Qwen/Qwen4-35B-A3B y de RadixArk/Qwen4-35B-A3B-Dflash2 y genera artefactos ONNX (y GGUF) con etiqueta `imatrix`, lo que sugiere el uso de matrices de importancia para guiar la cuantización de los pesos GGUF. La innovación técnica, por tanto, es de despliegue: permitir la ejecución del modelo en ONNX Runtime o en servidores compatibles con endpoints, y ofrecer una variante GGUF para llama.cpp y derivados. No hay información sobre decodificación especulativa, atención lineal ni otras optimizaciones internas del modelo base.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- Por la nomenclatura del identificador, cabría esperar capacidades de generación de texto, razonamiento y código propias de la familia Qwen, pero no hay confirmación.
-- Soporte de tool calling: no disponible.
+- Generación de texto conversacional: el modelo está etiquetado como `conversational`, orientado a diálogo multi-turno.
+- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen4-35B-A3B; no se detallan en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades multilingües: no disponibles (los idiomas no están declarados en el repositorio).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que el artefacto puede servirse mediante infraestructura de endpoints estándar.
 
 ## Casos de uso
 
-- Despliegue en entornos ONNX Runtime: si el repositorio contiene efectivamente pesos ONNX funcionales, podría integrarse en pipelines de inferencia basados en ONNX Runtime para ejecución en CPU o GPU con aceleración específica. Requiere validación previa del contenido del repositorio.
-- Inferencia en dispositivos con soporte ONNX: el formato ONNX permite desplegar en plataformas que no soportan safetensors o GGUF de forma nativa, como aplicaciones Windows con DirectML o entornos embebidos. No confirmado para este repositorio concreto.
-- Evaluación comparativa de conversiones: útil como referencia para estudiar la fidelidad de conversiones a ONNX de modelos MoE de gran tamaño, siempre que se disponga del modelo base para comparar.
-- Integración en herramientas de compilación: ONNX es un formato intermedio habitual para compilar modelos con TensorRT, OpenVINO u otros runtimes. Su utilidad dependería de que los artefactos estén completos y validados.
-- Prototipado de investigación: para investigadores que necesiten experimentar con un modelo de ~35B en formato ONNX, aunque la ausencia de documentación dificulta la reproducibilidad.
-- No se recomienda ningún caso de uso en producción sin antes verificar el contenido real del repositorio, la integridad de los pesos y el modelo base del que deriva.
+- Despliegue en ONNX Runtime: el artefacto permite ejecutar el modelo en entornos que consumen grafos ONNX, útil cuando la infraestructura ya está estandarizada en ONNX Runtime o TensorRT y se quiere evitar convertir pesos manualmente.
+- Servicio conversacional con endpoints compatibles: gracias a la etiqueta `endpoints_compatible`, puede integrarse en plataformas de inferencia que aceptan modelos ONNX para atender chat multi-turno.
+- Inferencia en CPU o aceleradores no NVIDIA: ONNX Runtime ofrece backends para CPU, DirectML y otros aceleradores, lo que amplía las opciones de hardware frente a un despliegue puramente CUDA.
+- Despliegue con llama.cpp y derivados: la variante GGUF del repositorio permite ejecutar el modelo en llama.cpp, Ollama o servidores compatibles, con cuantización guiada por matrices de importancia.
+- Evaluación comparativa de formatos: útil para equipos que quieran medir latencia y fidelidad numérica entre ONNX y GGUF sobre el mismo modelo base antes de decidir su stack de producción.
+- Prototipado de asistentes con coste de activación bajo: al activar solo ~3 mil millones de parámetros por token, es adecuado para prototipos conversacionales donde el throughput importa más que la calidad máxima absoluta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo de 35B parámetros en FP16 requeriría del orden de 70 GB de VRAM, y en cuantización de 4 bits en torno a 18-20 GB, pero estos cálculos son estimaciones genéricas no confirmadas para este repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ONNX Runtime sería el runtime natural para el formato del repositorio; otras opciones como vLLM, llama.cpp, Ollama o TGI no están confirmadas.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible con precisión. Como referencia de orden de magnitud, los pesos totales en precisión completa rondan los 112 GB (56,4 mil millones de parámetros a 16 bits); una cuantización a 4 bits reduciría el peso a aproximadamente 28-30 GB, pero los niveles concretos incluidos en el repositorio no están documentados.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, un despliegue en precisión completa requeriría GPUs de 80 GB (A100, H100) o múltiples GPUs.
+- ¿Cabe en GPU de consumo? No disponible. Con cuantización agresiva podría aproximarse a GPUs de 24 GB, pero no hay confirmación en la información.
+- Opciones de despliegue: ONNX Runtime, servidores compatibles con endpoints, llama.cpp y ecosistemas que consumen GGUF (Ollama, entre otros).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre este repositorio (arquitectura, parámetros confirmados, contexto, rendimiento) para establecer una comparación rigurosa con alternativas de la misma categoría.
+| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| tlwu/Qwen4-35B-A3B-ONNX | ≈56,4 mil millones | ≈3 mil millones | no disponible | Apache 2.0 | ONNX, GGUF |
+| Qwen/Qwen4-35B-A3B (base) | ≈56,4 mil millones | ≈3 mil millones | no disponible | no disponible en esta ficha | safetensors |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene ninguna documentación técnica: no hay descripción de arquitectura, datos de entrenamiento, contexto ni idiomas.
-- El repositorio registra 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- El identificador sugiere un modelo de la familia Qwen4, pero no hay confirmación de que exista un modelo base oficial con esa denominación ni de que la conversión sea fiel.
-- No puede verificarse la integridad de los pesos ONNX ni si la conversión preserva el comportamiento del modelo original.
-- Riesgo de alucinación y sesgos: no evaluable sin documentación ni pruebas.
-- La licencia Apache 2.0 permite uso comercial, pero se aplica al repositorio tal como está publicado; conviene verificar la licencia del modelo base del que deriva la conversión.
-- No apto para producción sin una auditoría previa del contenido del repositorio y de los artefactos incluidos.
+- Artefacto derivado, no modelo original: la calidad final depende de la fidelidad de la conversión a ONNX y GGUF; conviene validar numéricamente frente al modelo base antes de usarlo en producción.
+- Sin datos de entrenamiento ni de alineación: no se documenta el corpus, el número de tokens ni si hubo RLHF/DPO, lo que impide evaluar sesgos y comportamiento en dominios sensibles.
+- Idiomas no declarados: no se especifica qué lenguas cubre el modelo, por lo que el rendimiento multilingüe es incierto.
+- Contexto desconocido: no se indica la ventana máxima, un dato crítico para aplicaciones de contexto largo.
+- Riesgo de alucinación: inherente a los modelos generativos; sin benchmarks publicados no puede acotarse su magnitud.
+- Cuantización no documentada: los niveles de cuantización ONNX y GGUF no están especificados, lo que dificulta estimar la pérdida de precisión.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse que el modelo base y el derivado Dflash2 mantengan la misma licencia, ya que la ficha solo declara la del artefacto.
+- Repositorio de gran tamaño (124,9 GB): requiere espacio de almacenamiento y ancho de banda considerables para su descarga y despliegue.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tlwu/Qwen4-35B-A3B-ONNX
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Repositorio Hugging Face: https://huggingface.co/tlwu/Qwen4-35B-A3B-ONNX
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo derivado: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

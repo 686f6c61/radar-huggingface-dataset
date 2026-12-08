@@ -5,7 +5,7 @@
   "author": "Fgendre",
   "url": "https://huggingface.co/Fgendre/PARTAGES-Camembertav2-Base-QAT-W8A8E32",
   "created_at": "2026-12-01T13:46:02.000Z",
-  "updated_at": "2026-12-07T08:45:19.000Z",
+  "updated_at": "2026-12-07T09:30:32.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",

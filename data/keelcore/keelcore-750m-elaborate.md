@@ -2,88 +2,88 @@
 
 ## Resumen
 
-KeelCore-750M-Elaborate es un adaptador LoRA de rango 16 publicado por KeelCore sobre el modelo base Thelivu-750M, un encoder-decoder de 750 millones de parametros. Su unica funcion es reescribir texto breve en ingles y convertirlo en una version mas extensa y de registro mas formal, preservando el significado original. El adaptador anade 18,29 millones de parametros entrenables (un 2,43 % del modelo base) y se distribuye como un fichero de 73 MB que requiere el modelo base congelado para funcionar.
+KeelCore-750M-Elaborate es un adaptador LoRA de rango 16 entrenado sobre el modelo base Thelivu-750M, un transformer encoder-decoder de 750 millones de parámetros desarrollado por Saravanan Arjuna Ravi. El adaptador resuelve una tarea muy concreta: reescribir texto breve en inglés (notas, frases sueltas, mensajes cortos) para convertirlo en una versión más extensa, formal y completa, preservando el significado original. No es un modelo conversacional ni un asistente general: solo transforma el texto que recibe.
 
-La relevancia del modelo reside en su especializacion y su huella reducida: puede ejecutarse en CPU o GPU con PyTorch, o directamente en el navegador mediante ONNX Runtime Web, lo que permite integrar una etapa de reescritura sin enviar el texto fuera del dispositivo del usuario. No es un modelo conversacional ni un generador de texto desde cero; solo transforma la entrada que recibe.
+El adaptador pesa 73 MB y contiene 18,29 millones de parámetros entrenables, lo que representa el 2,43% del modelo base. Al ser un adaptador, requiere cargar Thelivu-750M congelado para funcionar. Está pensado para ejecutarse en CPU o GPU con PyTorch, o directamente en el navegador mediante ONNX Runtime Web, lo que lo hace adecuado para aplicaciones donde el texto no debe salir del dispositivo del usuario.
 
-La ficha se basa en la informacion disponible en Hugging Face y en la model card del autor. No se han publicado resultados de benchmarks ni detalles completos sobre el dataset de entrenamiento, por lo que esos apartados se indican como no disponibles.
+Su relevancia actual radica en su enfoque de eficiencia extrema: con un adaptador minúsculo se consigue una capacidad de reescritura específica sobre un modelo base pequeño, con un coste computacional muy bajo y una licencia propia (Thelivu License 1.0) que condiciona el uso comercial. Es un ejemplo de adaptación paramétrica eficiente para una tarea de nicho dentro del procesamiento de lenguaje natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer (modelo base Thelivu-750M) con adaptador LoRA de rango 16 |
-| Parametros totales | 750M en el modelo base; adaptador con 18,29M parametros entrenables (2,43 % del base) |
+| Arquitectura | LoRA (rango 16) sobre transformer encoder-decoder Thelivu-750M |
+| Parametros totales | 18,29 M entrenables en el adaptador (2,43% del base); base de 750 M congelado |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el base se carga en float32, aproximadamente 3 GB de memoria) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Thelivu License, Version 1.0 (license: other) |
-| Formato de pesos | `adapter.safetensors` con `adapter_config.json` (formato Thelivu, no PEFT); el base en `model.safetensors`; exportacion ONNX disponible |
+| Longitud de contexto | No disponible (el adaptador genera hasta 384 tokens nuevos por defecto) |
+| Tipos de cuantizacion | No disponible (el base se carga en float32, ~3 GB de memoria) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Thelivu License 1.0 (license_name: thelivu-license-1.0, license: other) |
+| Formato de pesos | `adapter.safetensors` + `adapter_config.json` (formato Thelivu, no PEFT); también ONNX |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Thelivu-750M, un modelo encoder-decoder. Esta arquitectura permite que el codificador lea la totalidad de la entrada antes de generar la salida, lo que facilita copiar literalmente nombres, URL, correos electronicos y otros fragmentos exactos al texto reescrito. El adaptador es un LoRA de rango 16 que ensena al modelo base la tarea de elaboracion; el base permanece congelado. El codigo de carga verifica una huella de los pesos del base y rechaza cargarse sobre cualquier modelo distinto de Thelivu-750M.
+El adaptador se aplica sobre Thelivu-750M, un transformer encoder-decoder. La elección de encoder-decoder es deliberada: el modelo lee la entrada completa antes de generar la salida, lo que le permite copiar literalmente nombres, URLs, correos electrónicos y otros textos exactos en la reescritura. El adaptador LoRA de rango 16 enseña al modelo base la tarea de elaboración, es decir, expandir frases escuetas hacia un registro más formal y completo.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona un conjunto de validacion retenido y comprobaciones manuales con entradas no pertenecientes a los datos de entrenamiento, pero no detalla su tamano ni su procedencia. En la validacion, las salidas resultan de media un 36 % mas largas que la entrada.
-
-La decodificacion por defecto es greedy, con prohibicion de repetir cualquier secuencia de tres tokens, y un limite de 384 tokens nuevos. La entrada se enmarca automaticamente con la plantilla ` <text_to_rewrite> ... </text_to_rewrite> </s>`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona que los ejemplos mostrados no provienen de los datos de entrenamiento y que se realizaron comprobaciones manuales ("hand-written checks"), pero no detalla la metodología de entrenamiento más allá de que se trata de un adaptador LoRA. El adaptador incluye una verificación de huella (fingerprint) de los pesos del base y rechaza cargarse sobre cualquier modelo que no sea Thelivu-750M. En la decodificación se usa greedy decoding por defecto y se aplica una prohibición de repetir cualquier trigrama.
 
 ## Capacidades
 
-- Reescritura y expansion de texto: convierte frases cortas, notas y mensajes breves en redacciones mas completas y de registro formal.
-- Preservacion de cadenas exactas: al ser encoder-decoder, copia URL, direcciones de correo y numeros de telefono tal cual aparecen en la entrada.
-- Procesamiento por lotes: la funcion `rephrase()` acepta una lista de textos y devuelve una lista de reescrituras.
-- Ejecucion en CPU y GPU con PyTorch, y en navegador mediante ONNX Runtime Web.
+- Reescritura y elaboración de texto en inglés: expande frases cortas, notas y mensajes breves hacia una redacción más extensa y formal, con un incremento medio del 36% en longitud sobre el conjunto de validación.
+- Preservación de texto exacto: al ser encoder-decoder, puede copiar URLs, correos electrónicos, números de teléfono y nombres propios sin alterarlos.
+- Ejecución en CPU, GPU o navegador: compatible con PyTorch (CPU/CUDA) y con ONNX Runtime Web para inferencia local en el navegador.
+- Procesamiento por lotes: la función `rephrase()` acepta una lista de textos y devuelve una lista de reescrituras.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No es un modelo conversacional: no responde preguntas ni sigue instrucciones contenidas en el texto.
-- No genera texto desde cero ni resume; unicamente reescribe lo que recibe.
-- Capacidad multilingue limitada al ingles.
+- No soporta agentes ni razonamiento multi-paso.
+- No es un modelo de chat: no responde preguntas ni sigue instrucciones contenidas en el texto.
+- No genera texto desde cero: solo reescribe el texto proporcionado.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Normalizacion de mensajes en aplicaciones de mensajeria: el adaptador reescribe notas telegraficas de los usuarios en frases completas antes de almacenarlas o mostrarlas, con la ventaja de que el texto no abandona el dispositivo si se ejecuta en el navegador con ONNX Runtime Web.
-- Redaccion asistida de correos internos: a partir de una linea como "reunion a las 3", el modelo produce una frase formal lista para enviar, lo que reduce el tiempo de composicion en herramientas de ofimatica.
-- Estandarizacion de descripciones en catalogos o bases de datos: convierte campos breves introducidos por operadores en descripciones homogeneas y de tono uniforme, manteniendo intactos identificadores y URL.
-- Preprocesado en pipelines de documentacion tecnica: expande notas de version o entradas de changelog escritas de forma escueta antes de publicarlas, con revision humana posterior para evitar alteraciones de cifras.
-- Prototipado de funciones de reescritura en productos de escritura: sirve como punto de partida para investigadores que estudian adaptadores pequenos sobre un modelo base compartido, gracias a su bajo coste de almacenamiento (73 MB) y su licencia propia.
-- Ejecucion local en entornos con restricciones de privacidad: al caber en CPU y no requerir GPU, puede desplegarse en portatiles o estaciones de trabajo sin conexion, procesando texto sensible sin salir de la maquina.
-- Generacion de variantes de tono en formularios de atencion al cliente: transforma respuestas breves de agentes en textos mas corteses y completos antes de su envio, siempre que no contengan datos que deban permanecer literales.
+- Mejora de notas internas: un equipo puede pasar notas taquigráficas o frases sueltas por el adaptador para obtener descripciones más completas y formales antes de incluirlas en documentación o informes, gracias a que el modelo expande el texto preservando el significado.
+- Reescritura de mensajes de soporte: los agentes de atención al cliente pueden transformar respuestas breves en comunicaciones más elaboradas y con registro formal, manteniendo intactos correos y números de teléfono gracias a la capacidad de copia del encoder-decoder.
+- Procesamiento local en el navegador: aplicaciones web que necesitan reescribir texto sin enviarlo a un servidor pueden usar la versión ONNX del adaptador con ONNX Runtime Web, ya que el texto no abandona la máquina del usuario.
+- Preprocesamiento de contenidos para publicación: blogs o boletines pueden expandir titulares y resúmenes breves en párrafos más desarrollados antes de la edición humana, con un coste computacional mínimo al ejecutarse en CPU.
+- Investigación sobre adaptadores pequeños: el adaptador sirve como punto de partida para estudiar cómo un LoRA de 18,29 M de parámetros (2,43% del base) modifica el comportamiento de un modelo encoder-decoder de 750 M en una tarea concreta.
+- Normalización de registros en formularios: en aplicaciones donde el usuario introduce descripciones escuetas, el adaptador puede generar una versión más formal para almacenamiento o presentación, siempre que no haya requisitos de exactitud carácter a carácter.
+- Expansión de mensajes en asistentes de escritura: integrado en un editor de texto, puede sugerir una versión más elaborada de una frase seleccionada, ejecutándose localmente en CPU o en el navegador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es que las salidas del adaptador son, de media, un 36 % mas largas que la entrada en el conjunto de validacion retenido.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base se carga en float32 y ocupa aproximadamente 3 GB de memoria; el adaptador anade unos 73 MB. En GPU, la VRAM necesaria ronda los 3-4 GB, incluyendo overhead de runtime.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el modelo es lo bastante pequeno para tarjetas de gama media y para ejecucion en CPU.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060 o superiores, y tambien en CPU.
-- Opciones de despliegue: PyTorch (CPU o CUDA) mediante el repositorio de GitHub del autor; ONNX Runtime Web para navegador. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base se carga en float32 y consume aproximadamente 3 GB de memoria; el adaptador añade 73 MB. En GPU, la VRAM necesaria ronda los 3-4 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como una GTX 1650, RTX 3050 o superiores; también funciona en A100 o H100 sin aprovechar su capacidad completa.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo con 4 GB o más de VRAM.
+- Ejecución en CPU: viable, ya que el modelo base es de 750 M de parámetros y el adaptador es minúsculo; la inferencia en CPU es práctica para textos cortos.
+- Ejecución en navegador: disponible mediante ONNX Runtime Web.
+- Opciones de despliegue: PyTorch (CPU/CUDA) a través del repositorio de GitHub de Thelivu; ONNX Runtime Web para navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores de reescritura sobre modelos encoder-decoder de ~750M) ni datos de rendimiento que permitan una comparacion rigurosa.
+No disponible. No se han proporcionado datos de benchmarks ni de modelos comparables de la misma categoría (adaptadores de reescritura sobre modelos encoder-decoder pequeños). La comparación con alternativas como adaptadores PEFT sobre T5 o BART requeriría datos de rendimiento que no se han publicado en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo admite ingles; no se ha entrenado para otros idiomas.
-- No es un modelo de chat ni de instrucciones: no responde preguntas ni ejecuta ordenes contenidas en el texto.
-- Riesgo de alteracion de contenido: al expandir el texto puede modificar matices, cifras o terminos. El autor desaconseja su uso en textos donde cada caracter deba permanecer inalterado (clausulas legales, codigo, configuracion, cifras financieras) sin revision humana.
-- El estilo anade palabras, por lo que alarga tambien textos ya extensos; no es adecuado para resumir.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad semantica mas alla de las comprobaciones manuales del autor.
-- Sesgos: no se documentan sesgos conocidos, pero el entrenamiento en ingles y el registro formal pueden introducir un tono uniforme poco adecuado para contextos informales.
-- Licencia Thelivu License 1.0: es una licencia propia distinta de las licencias open source estandar; deben revisarse sus terminos antes de cualquier uso comercial.
-- El adaptador usa un formato propietario (no PEFT) y solo carga con el codigo del repositorio Thelivu, que verifica la huella del modelo base y rechaza otros pesos.
-- No se dispone de informacion sobre la longitud de contexto soportada, lo que limita la planificacion de entradas largas.
+- No es un modelo de chat ni un asistente: no responde preguntas, no sigue instrucciones y no genera texto desde cero; solo reescribe el texto que recibe.
+- Riesgo de alteración de significado: aunque intenta preservar el sentido, la elaboración puede introducir matices o cambiar ligeramente el énfasis; no es apto para textos donde cada carácter deba sobrevivir sin cambios (cláusulas legales, código, configuración, cifras financieras) sin revisión humana.
+- El texto ya largo se vuelve más largo: el estilo añade palabras, por lo que no es adecuado para condensar o resumir.
+- Solo inglés: no soporta otros idiomas.
+- Licencia restrictiva: la Thelivu License 1.0 (license: other) condiciona el uso comercial; es necesario revisar los términos antes de desplegar en producción.
+- Dependencia del modelo base: el adaptador no funciona de forma autónoma y rechaza cargarse sobre cualquier base que no sea Thelivu-750M mediante una verificación de huella.
+- Formato no estándar: el adaptador usa el formato Thelivu (`adapter.safetensors` + `adapter_config.json`), no el formato PEFT, y requiere el código del repositorio de GitHub para cargarse.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas sobre fidelidad semántica; la expansión de texto podría introducir información no presente en la entrada.
+- Sesgos: no se ha documentado ningún análisis de sesgos en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KeelCore/KeelCore-750M-Elaborate
 - Modelo base: https://huggingface.co/Thelivu/Thelivu-750M
+- Informe técnico: https://saravanan-a-r.github.io/Thelivu/
 - Repositorio GitHub: https://github.com/saravanan-a-r/Thelivu
-- Informe tecnico: https://saravanan-a-r.github.io/Thelivu/
 - Licencia: https://huggingface.co/Thelivu/Thelivu-750M-Elaborate/blob/main/LICENSE
 - Perfil del autor: https://www.linkedin.com/in/saravanan-a-r/

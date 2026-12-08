@@ -2,99 +2,106 @@
 
 ## Resumen
 
-EMSANet (ResNet34-NBt1D) es una red neuronal convolucional multi-tarea disenada para el analisis de escenas interiores a partir de entradas RGB-D (imagen en color mas mapa de profundidad). La desarrolla el grupo de Neuroinformatics and Cognitive Robotics Lab de la TU Ilmenau, y este repositorio concreto es un espejo no oficial en Hugging Face de los pesos originales publicados por los autores, que anade una copia en `safetensors` y un `config.json` junto al checkpoint original en formato PyTorch.
+EMSANet (ResNet34-NBt1D) es una red neuronal convolucional multi-tarea disenada para el analisis de escenas interiores a partir de imagenes RGB-D (color mas profundidad). La desarrolla el grupo de Neuroinformatica y Robotica Cognitiva de la TU Ilmenau (Daniel Seichter et al.) y se presento en el articulo "Efficient Multi-Task RGB-D Scene Analysis for Indoor Environments" (IJCNN 2022). El modelo resuelve simultaneamente segmentacion semantica, segmentacion de instancias, segmentacion panoptica, estimacion de orientacion de instancias y clasificacion de escena, todo con un unico backbone compartido.
 
-El modelo resuelve simultaneamente cinco tareas de comprension de escena: segmentacion semantica, segmentacion de instancias, segmentacion panoptica, estimacion de orientacion de instancias y clasificacion de escena. Emplea una arquitectura de dos codificadores independientes, ambos basados en ResNet34-NBt1D (una variante de ResNet34 con capas de normalizacion batch-temporal 1D), uno para la rama RGB y otro para la rama de profundidad, combinados mediante un mecanismo de fusion basado en atencion.
+Este checkpoint concreto es un espejo no oficial (community mirror) de los pesos originales publicados por los autores en Google Drive. El repositorio anade una copia en formato safetensors y un `config.json` con la procedencia, pero los pesos son identicos a los originales. El modelo parte de un preentrenamiento en ImageNet, pasa por un ajuste fino en el dataset sintetico Hypersim y finalmente se entrena sobre NYUv2 con 40 clases semanticas.
 
-Con 64,3 millones de parametros y un peso de repositorio de 1 GB, es un modelo compacto y eficiente pensado para robotica movil y sistemas embebidos en interiores. Esta entrenado sobre NYUv2 con 40 clases semanticas, partiendo de un preentrenamiento en ImageNet y un ajuste previo en Hypersim. Su relevancia actual radica en que ofrece un rendimiento multi-tarea solido con un coste computacional bajo, lo que lo hace adecuado para plataformas con recursos limitados.
+Con 64,3 millones de parametros, es un modelo compacto y eficiente, pensado para robotica movil y sistemas embebidos donde el coste computacional importa. No es un modelo de lenguaje: no genera texto ni soporta instrucciones, sino que produce mapas densos de etiquetas y predicciones estructuradas sobre imagenes de interiores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EMSANet: dos codificadores ResNet34-NBt1D (RGB y profundidad) con fusion por atencion y cabezas multi-tarea |
+| Arquitectura | EMSANet: dos codificadores ResNet34-NBt1D (RGB y profundidad) con fusion basada en atencion y cabezas multi-tarea |
 | Parametros totales | 64.311.874 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo convolucional, no basado en atencion sobre secuencias de texto) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales; al ser PyTorch estandar admite FP16/INT8 via herramientas genericas) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en fp32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no es un modelo linguistico; las etiquetas de clase estan en ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `safetensors` (`model.safetensors`), PyTorch `.pth` (`r34_NBt1D_pre.pth`), checkpoints de preentrenamiento en `.pth` |
+| Formato de pesos | safetensors (`model.safetensors`) y PyTorch `.pth` (`r34_NBt1D_pre.pth`) |
+| Entrada | imagen RGB + mapa de profundidad |
+| Tareas | semantica, instancias, panoptica, orientacion de instancia, clasificacion de escena |
+| Clases semanticas | 40 (NYUv2) |
+| Dataset de entrenamiento | NYUv2 (espejo `dronefreak/NYUv2`) |
+| Preentrenamiento | ImageNet, despues Hypersim |
 
 ## Arquitectura y entrenamiento
 
-EMSANet es una red puramente convolucional con una topologia de dos ramas. Cada modalidad de entrada (RGB y profundidad) se procesa con un codificador ResNet34-NBt1D independiente, que sustituye las capas de normalizacion batch convencionales por normalizacion batch-temporal 1D, una eleccion habitual en segmentacion densa para estabilizar el entrenamiento con lotes pequenos. Las caracteristicas de ambas ramas se combinan mediante un modulo de fusion guiado por atencion, y sobre la representacion fusionada se montan cabezas especificas para cada tarea: semantica, instancias, panoptica, orientacion y clasificacion de escena.
+EMSANet emplea una arquitectura de dos ramas: un codificador ResNet34-NBt1D para la modalidad RGB y otro identico para la profundidad. NBt1D hace referencia a la variante de convoluciones con normalizacion por lotes y kernel 1D empleada en los bloques residuales, una modificacion orientada a reducir coste manteniendo capacidad. Las caracteristicas de ambas ramas se combinan mediante un modulo de fusion basado en atencion, tras lo cual varias cabezas especializadas producen las predicciones de cada tarea (semantica, instancias, panoptica, orientacion y clasificacion de escena).
 
-El entrenamiento sigue una cadena de tres etapas: preentrenamiento del codificador en ImageNet, preentrenamiento completo de EMSANet en el dataset sintetico Hypersim y, finalmente, ajuste fino supervisado sobre NYUv2 con 40 clases semanticas. El repositorio incluye tanto el checkpoint final de NYUv2 como los pesos intermedios de ImageNet y Hypersim, lo que permite reproducir la cadena o reutilizar los codificadores. El articulo de referencia (IJCNN 2022) describe la eficiencia computacional como objetivo central del diseno, y el modelo no emplea tecnicas de RLHF ni decodificacion especulativa, por tratarse de una tarea de vision y no de generacion de texto.
+El entrenamiento sigue una cadena de tres etapas: preentrenamiento del codificador en ImageNet, ajuste en el dataset sintetico Hypersim (que aporta diversidad de escenas interiores renderizadas) y ajuste final supervisado sobre NYUv2 con 40 clases. El articulo original describe la eficiencia computacional como objetivo central del diseno, con un backbone unico compartido entre tareas en lugar de un modelo independiente por tarea. No se documenta en la informacion disponible el numero exacto de tokens o imagenes de entrenamiento, ni el uso de RLHF/DPO (no aplicable a este tipo de modelo).
 
 ## Capacidades
 
-- Segmentacion semantica densa de escenas interiores con 40 clases sobre NYUv2.
-- Segmentacion de instancias y segmentacion panoptica en una sola pasada.
-- Estimacion de orientacion de instancias (prediccion del angulo de cada objeto).
-- Clasificacion de escena global a partir de la imagen RGB-D.
-- Fusion multimodal RGB + profundidad mediante atencion.
-- Procesamiento multi-tarea simultaneo con un unico modelo y un unico forward pass.
-- Aprovechamiento de informacion geometrica de la profundidad para desambiguar objetos con apariencia similar.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje; es exclusivamente un modelo de vision.
+- Segmentacion semantica densa de escenas interiores con 40 clases (suelo, pared, muebles, objetos, etc.).
+- Segmentacion de instancias y segmentacion panoptica (combinacion de semantica e instancias).
+- Estimacion de orientacion de instancias (prediccion angular por objeto).
+- Clasificacion de escena global (tipo de habitacion o entorno).
+- Fusion multimodal RGB-D: aprovecha la profundidad para mejorar la separacion de objetos y la geometria.
+- Procesamiento multi-tarea en una sola pasada, sin modelos separados por tarea.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No tiene capacidades multilingues ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Robotica movil de interior: el modelo proporciona mapas semanticos y de instancias en tiempo real a partir de la camara RGB-D del robot, lo que permite navegacion consciente de objetos y planificacion de agarres gracias a su bajo coste (64,3 M de parametros).
-- Asistencia a personas con discapacidad visual: la segmentacion semantica y la orientacion de instancias permiten generar descripciones del entorno domestico y alertar sobre obstaculos cercanos usando solo una camara de profundidad.
-- Reconstruccion y modelado 3D de interiores: la salida panoptica y la orientacion de instancias alimentan pipelines de levantamiento de planos y modelado BIM a partir de capturas RGB-D.
-- Automatizacion de tareas domesticas: un brazo robotico puede localizar y clasificar objetos (taza, silla, mesa) y estimar su orientacion para planificar el agarre, usando la cabeza de instancias y orientacion del modelo.
-- Analisis de accesibilidad de espacios: clasificacion de escena y segmentacion semantica para detectar barreras arquitectonicas y evaluar la distribucion de mobiliario en entornos interiores.
-- Investigacion en percepcion multi-tarea: sirve como baseline reproducible para comparar estrategias de fusion RGB-D y de aprendizaje multi-tarea, dado que los autores publican pesos y codigo.
-- Prototipado en dispositivos embebidos: su tamano reducido permite desplegarlo en plataformas con GPU integrada (Jetson, por ejemplo) para pruebas de concepto de percepcion en interiores.
+- Robotica movil de interior: el modelo alimenta la percepcion de un robot para identificar suelo transitable, obstaculos y mobiliario usando RGB-D, con un coste de 64,3 M de parametros adecuado para computo embebido.
+- Navegacion asistida para personas con discapacidad visual: la segmentacion panoptica y la orientacion de instancias permiten describir la escena y localizar objetos cercanos en tiempo real.
+- Digitalizacion y modelado 3D de interiores: las etiquetas semanticas y de instancias sirven para enriquecer nubes de puntos o mallas capturadas con camaras de profundidad.
+- Automatizacion de inventario en entornos domesticos o comerciales: la clasificacion de escena y la segmentacion de instancias facilitan contar y localizar objetos en estanterias.
+- Investigacion en percepcion multi-tarea: sirve como linea base reproducible para comparar estrategias de fusion RGB-D y aprendizaje multi-tarea en NYUv2.
+- Prototipado de realidad aumentada: la segmentacion densa permite ocluir objetos virtuales tras elementos reales y anclar contenido a superficies detectadas.
+- Analisis de escenas para domotica: la clasificacion de escena y la segmentacion permiten adaptar la iluminacion o la climatizacion segun el tipo de habitacion y su ocupacion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por los autores sobre NYUv2:
+Resultados reportados por los autores para este checkpoint (NYUv2):
 
 | Metrica | Valor |
 |---|---|
-| mIoU (segmentacion semantica) | 53,34 |
+| mIoU (semantica) | 53,34 |
 | PQ (panoptica) | 47,38 |
 | RQ (panoptica) | 55,95 |
 | SQ (panoptica) | 83,74 |
 | MAAE de orientacion | 15,91 |
 | bAcc de clasificacion de escena | 75,25 |
 
-No se han publicado en la informacion disponible resultados comparativos adicionales frente a otros modelos, ni tablas de latencia o throughput.
+No se han publicado en la informacion disponible comparaciones directas con otros modelos en esta ficha; las tablas completas estan en el README oficial del repositorio de EMSANet.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP32, aproximadamente 0,3 GB solo para los pesos (64,3 M de parametros); con activaciones y lotes pequenos, el consumo tipico se situa por debajo de 1-2 GB. En FP16 se reduce a la mitad en pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta claramente sobredimensionado para GPUs de datacenter.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: el modelo se ejecuta con PyTorch nativo y el codigo oficial de TUI-NICR/EMSANet; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje). Para produccion se puede exportar a TorchScript u ONNX.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el articulo original reporta velocidades de inferencia, pero no se incluyen en esta ficha.
+- VRAM estimada para inferencia: aproximadamente 0,3-0,5 GB en fp32 para los pesos (64,3 M de parametros), mas memoria para activaciones; en la practica cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (GTX 1650, RTX 3060, RTX 4090, A100, H100). El modelo no requiere hardware de gama alta.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en placas integradas con suficiente memoria compartida.
+- Opciones de despliegue: el codigo oficial de EMSANet (PyTorch), con carga directa via `torch.load` o `safetensors`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el articulo original reporta velocidades de inferencia en el README oficial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tareas | Licencia | Disponibilidad |
+| Modelo | Parametros | Tareas | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EMSANet (este modelo) | 64,3 M | RGB + profundidad | Semantica, instancias, panoptica, orientacion, escena | Apache-2.0 | Hugging Face (espejo) y GitHub oficial |
-| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| EMSANet (este checkpoint) | 64,3 M | semantica, instancias, panoptica, orientacion, escena | RGB-D | Apache-2.0 | Hugging Face (espejo) y Google Drive oficial |
+| EMSANet (otros checkpoints oficiales) | ~64 M | mismas tareas | RGB-D | Apache-2.0 | Google Drive oficial |
+| Modelos de segmentacion RGB unicamente (p. ej. DeepLab, SegFormer) | variable | semantica | RGB | variable | Hugging Face |
+| Modelos de segmentacion panoptica RGB (p. ej. Mask2Former) | variable (mayores) | panoptica | RGB | variable | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos verificables sobre modelos alternativos de la misma categoria (segmentacion RGB-D multi-tarea en interiores), por lo que no se ofrece una comparativa numerica.
+No se dispone en la informacion proporcionada de una comparacion cuantitativa con alternativas concretas; las cifras de la tabla de benchmarks corresponden solo a este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Modelo de vision sin capacidades de lenguaje: no procesa texto ni mantiene conversaciones.
-- Entrenado exclusivamente en NYUv2 (40 clases de interiores); el rendimiento en escenas exteriores, industriales o con clases no vistas puede degradarse notablemente.
-- Requiere entrada RGB-D sincronizada; sin mapa de profundidad de calidad, la rama de profundidad aporta poco y el rendimiento cae.
-- Riesgo de error en objetos pequenos, oclusiones severas y superficies reflectantes o transparentes, habituales en interiores.
-- Es un espejo no oficial: aunque los pesos son copia exacta de los originales, el mantenimiento y las actualizaciones dependen de un tercero.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda citar el articulo original y revisar los terminos del repositorio oficial.
-- No se documentan sesgos especificos ni evaluaciones de robustez fuera de NYUv2; conviene validar en el dominio de despliegue antes de produccion.
-- El checkpoint original se distribuye como diccionario con `state_dict`; la carga directa con `from_pretrained` de transformers no esta soportada, hay que usar el codigo oficial o cargar el `state_dict` manualmente.
+- Es un espejo no oficial: los pesos son identicos a los originales, pero el mantenimiento y el soporte dependen del autor del espejo, no de TU Ilmenau.
+- Entrenado exclusivamente en NYUv2 (40 clases): el vocabulario de clases y la distribucion de escenas estan limitados a interiores de ese dataset; el rendimiento puede degradarse en dominios distintos.
+- Requiere profundidad ademas de RGB; sin mapa de profundidad fiable el rendimiento cae.
+- No es un modelo generativo ni linguistico: no produce texto, no sigue instrucciones y no soporta agentes ni tool calling.
+- Riesgo de error en objetos pequenos, oclusiones o superficies reflectantes, comun en segmentacion RGB-D.
+- Sesgos potenciales derivados de la composicion del dataset NYUv2 y del dataset sintetico Hypersim (entornos y geografias concretas).
+- Licencia Apache-2.0: permite uso comercial, pero se recomienda citar el articulo original y respetar las condiciones del repositorio oficial.
+- No se documentan variantes cuantizadas ni optimizaciones para despliegue en produccion mas alla del codigo oficial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dronefreak/emsanet-r34-nbt1d-nyuv2-hypersim
-- Codigo oficial: https://github.com/TUI-NICR/EMSANet
+- Hugging Face: https://huggingface.co/dronefreak/emsanet-r34-nbt1d-nyuv2-hypersim
+- Repositorio oficial de codigo: https://github.com/TUI-NICR/EMSANet
 - Articulo (arXiv): https://arxiv.org/abs/2207.04526
 - DOI del articulo: https://doi.org/10.1109/IJCNN55064.2022.9892852
 - Dataset NYUv2 (espejo): https://huggingface.co/datasets/dronefreak/NYUv2

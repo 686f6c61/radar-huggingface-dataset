@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Inkling 2 Mini es un modelo multimodal de tipo imagen-texto-a-texto desarrollado originalmente por Thinking Machines, distribuido aqui en formato GGUF por OrbitLabsCo. Se trata de un modelo de mezcla de expertos (MoE) con arquitectura "looped" (con nucleo recurrente), 128 expertos con 8 activos por token y capacidad de recibir imagenes como entrada. Con aproximadamente 26.070 millones de parametros totales, esta pensado para tareas conversacionales y de razonamiento multimodal en entornos de inferencia local o servidores modestos.
+Inkling 2 Mini es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por Thinking Machines. Se trata de un modelo de mezcla de expertos (MoE) con 26.070.385.152 parámetros totales, diseñado para tareas conversacionales y de razonamiento con entrada de imágenes. Su arquitectura incorpora una innovación notable: un núcleo recurrente ("loop core") que ejecuta las mismas capas varias veces por token, lo que permite aumentar la profundidad efectiva del cómputo sin incrementar el número de parámetros.
 
-La relevancia de esta version GGUF radica en que permite ejecutar el modelo con llama.cpp y herramientas compatibles (como llama.app) mediante cuantizaciones calibradas con imatrix, reduciendo el peso de 52,2 GB en BF16 a 17,6 GB en IQ4_NL con una divergencia KL de solo 0,0095 frente al original. El modelo incorpora un parametro `reasoning_effort` que permite ajustar la profundidad de razonamiento entre `none`, `minimal`, `low`, `medium`, `high` (por defecto), `xhigh`, `max` o un valor numerico entre 0,0 y 0,99.
+La versión aquí descrita es una cuantización GGUF publicada por OrbitLabsCo, que ofrece varios niveles de compresión (BF16, Q8_0, NVFP4, IQ4_NL) junto con el codificador visual en formato mmproj. Está pensada para su despliegue con llama.cpp y herramientas compatibles como llama.app, lo que facilita su ejecución en hardware de consumo.
 
-Esta ficha se centra en la version cuantizada publicada por OrbitLabsCo, si bien la mayor parte de la informacion tecnica procede de la model card del autor original y del repositorio GGUF de referencia (ggml-org).
+El modelo resulta relevante porque combina un diseño MoE con recurrencia de capas y entrada visual en un tamaño manejable (17,6 GB en cuantizaciones de 4 bits), además de exponer un control explícito de la profundidad de razonamiento mediante el parámetro `reasoning_effort`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con nucleo recurrente ("looped MoE"), transformer con vision encoder |
-| Parametros totales | 26.070.385.152 (~26,07 mil millones) |
-| Parametros activos | 8 expertos activos por token de 128 totales (numero exacto de parametros activos no disponible) |
+| Arquitectura | Mezcla de expertos (MoE) con nucleo recurrente ("loop core"); 24 capas, de las cuales las capas 6-17 se ejecutan 3 veces por token |
+| Parametros totales | 26.070.385.152 |
+| Parametros activos | 8 expertos activos de 128 por token (numero de parametros activos no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0, IQ4_NL (calibrada con imatrix); mmproj en BF16 y Q8_0 |
+| Tipos de cuantizacion | BF16, Q8_0, NVFP4, IQ4_NL (expertos en 4 bits en capas 0-19, resto en Q8_0); mmproj en BF16 y Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-Inkling 2 Mini es un modelo de mezcla de expertos con 128 expertos, de los cuales 8 se activan por token. Su rasgo distintivo es la estructura "looped": consta de 24 capas, pero las capas 6 a 17 forman un nucleo recurrente que se ejecuta 3 veces por token. En la practica, cada token atraviesa 48 evaluaciones de capa utilizando los pesos de solo 24, y cada pasada mantiene su propia cache KV y de convolucion. Esta combinacion de recurrencia y MoE busca aumentar la profundidad efectiva de computo sin incrementar proporcionalmente el numero de parametros.
+Inkling 2 Mini es un transformer de mezcla de expertos con 128 expertos enrutados y 8 activos por token. Su rasgo distintivo es el núcleo recurrente: de las 24 capas totales, las capas 6 a 17 forman un bloque que se ejecuta 3 veces por token, de modo que cada token atraviesa 48 evaluaciones de capa utilizando los pesos de solo 24 capas. Cada pasada mantiene su propia caché KV y de convolución, lo que implica un coste de memoria de contexto superior al de un transformer convencional del mismo número de capas.
 
-El checkpoint original almacena los expertos enrutados de las capas 0 a 19 en NVFP4 y los de las capas 20 a 23 en MXFP8; la version BF16 los conserva en BF16. En la cuantizacion IQ4_NL de esta ficha, los expertos NVFP4 (`ffn_gate_up_exps` y `ffn_down_exps` de las capas 0-19) se cuantizan a IQ4_NL y el resto de matrices se mantienen en Q8_0, mientras que los pesos del controlador del bucle permanecen en F32. La calibracion imatrix se calculo a partir del modelo BF16 sobre los datos de calibracion v6 de bartowski, con las conversaciones renderizadas mediante la plantilla de chat del modelo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El checkpoint original almacena los expertos enrutados de las capas 0-19 en NVFP4 y los de las capas 20-23 en MXFP8. La cuantización NVFP4 de esta publicación preserva esos expertos NVFP4 con sus escalas por experto y deja el resto de matrices en Q8_0; la variante IQ4_NL cuantiza esos mismos expertos a IQ4_NL calibrada con una imatrix calculada sobre los datos de calibración v6 de bartowski, con las conversaciones renderizadas mediante la plantilla de chat del modelo. Los pesos del controlador del bucle se mantienen en F32. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Entrada de imagenes (pipeline image-text-to-text) mediante el vision encoder incluido en los ficheros mmproj.
-- Razonamiento con profundidad configurable mediante `reasoning_effort` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` o un valor numerico de 0,0 a 0,99).
-- Mezcla de expertos con 8 expertos activos por token, lo que reduce el coste de computo respecto a un modelo denso del mismo tamano.
-- Nucleo recurrente que ejecuta 3 pasadas sobre las capas 6-17, con cache KV y de convolucion independiente por pasada.
+- Generación de texto conversacional multi-turno.
+- Entrada de imágenes (pipeline image-text-to-text) mediante codificador visual mmproj.
+- Razonamiento con profundidad configurable mediante `reasoning_effort`: `none`, `minimal`, `low`, `medium`, `high` (por defecto), `xhigh`, `max`, o un valor numérico entre 0.0 y 0.99.
+- Modo de razonamiento extenso (etiquetas think) controlable por parámetro.
 - Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente, aunque el control de `reasoning_effort` sugiere capacidad de razonamiento extendido.
-- Capacidades multilingues: no disponible.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal local: el modelo acepta imagenes y texto, por lo que puede emplearse para describir capturas, responder preguntas sobre diagramas o extraer informacion de documentos escaneados en un equipo con GPU de consumo, usando la cuantizacion IQ4_NL de 17,6 GB.
-- Razonamiento con coste ajustable: gracias a `reasoning_effort`, se puede configurar en `low` o `minimal` para tareas simples de clasificacion o respuesta directa, y en `high` o `max` para problemas que requieran cadenas de razonamiento largas, equilibrando latencia y calidad.
-- Despliegue en servidores modestos: la version Q8_0 (27,8 GB) permite servir el modelo en una unica GPU de 40-48 GB con perdida casi nula (KL de 0,0030 frente a BF16), adecuado para entornos de produccion con requisitos de fidelidad alta.
-- Procesamiento de documentacion tecnica con imagenes: al combinar vision y contexto conversacional, puede integrarse en pipelines que reciban capturas de pantalla, graficos o tablas y generen resumenes o respuestas en lenguaje natural.
-- Prototipado e investigacion en arquitecturas MoE recurrentes: el modelo sirve como banco de pruebas para estudiar el comportamiento de nucleos recurrentes con cache KV por pasada, comparando resultados entre niveles de `reasoning_effort`.
-- Inferencia en estaciones de trabajo con llama.cpp: mediante `llama serve -hf ggml-org/Inkling-2-Mini-GGUF:IQ4_NL` o cargando los ficheros de OrbitLabsCo, se puede levantar un endpoint compatible con la API de llama.cpp para integraciones locales.
-- Evaluacion comparativa de cuantizaciones: los datos de divergencia KL publicados (Q8_0 0,0030; IQ4_NL 0,0095 sobre wikitext-2) permiten usar el modelo para estudiar el impacto de la cuantizacion en tareas multimodales.
+- Asistente conversacional con imágenes: el modelo acepta entradas de imagen y texto, por lo que puede emplearse en interfaces de chat donde el usuario adjunta capturas, diagramas o fotografías y espera respuestas razonadas sobre ellas.
+- Análisis de documentación técnica visual: con el codificador mmproj puede procesar esquemas de arquitectura o diagramas de flujo y generar explicaciones textuales, útil en herramientas de soporte a desarrolladores.
+- Razonamiento con coste ajustable: el parámetro `reasoning_effort` permite desplegar el mismo modelo en modos de baja latencia (`none`, `minimal`) para tareas simples y en modos profundos (`high`, `max`) para problemas complejos, sin cambiar de checkpoint.
+- Despliegue en hardware de consumo: la cuantización IQ4_NL de 17,6 GB permite ejecutar el modelo en estaciones de trabajo con GPU de 24 GB o en configuraciones con offload parcial a CPU mediante llama.cpp.
+- Prototipado e investigación sobre MoE recurrente: el diseño de loop core con cachés KV por pasada lo convierte en un objeto de estudio para experimentos sobre eficiencia de profundidad frente a número de parámetros.
+- Integración en aplicaciones de escritorio o locales: al estar en formato GGUF y ser compatible con llama.app y llama.cpp, puede embeberse en herramientas de escritorio sin depender de servicios en la nube.
+- Evaluación comparativa de cuantizaciones: las variantes publicadas (Q8_0, NVFP4, IQ4_NL) con sus métricas de divergencia KL permiten elegir el equilibrio entre tamaño y fidelidad para un pipeline concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de calidad proporcionada es la divergencia KL frente al BF16 sobre wikitext-2 (40 x 512 tokens):
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente proporciona métricas de fidelidad de cuantización frente al BF16 sobre wikitext-2 (40 x 512 tokens):
 
-| Cuantizacion | KL divergence | Coincidencia top-1 |
+| Cuantizacion | Divergencia KL | Mismo token top-1 |
 |---|---|---|
-| Q8_0 | 0,0030 | 97,6 % |
-| IQ4_NL | 0,0095 | 95,5 % |
+| Q8_0 | 0.0030 | 97.6% |
+| NVFP4 | 0.0029 | 97.6% |
+| IQ4_NL | 0.0095 | 95.5% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 17,6 GB para IQ4_NL, 27,8 GB para Q8_0 y 52,2 GB para BF16, a los que hay que sumar la cache KV y de convolucion (cada pasada del nucleo recurrente mantiene su propia cache) y el vision encoder (642 MB en BF16 o 346 MB en Q8_0 para mmproj).
-- GPU recomendadas: para IQ4_NL, una RTX 4090 (24 GB) o RTX 3090 (24 GB) puede alojar los pesos, aunque el margen para cache KV es limitado; para Q8_0 se recomienda A100 40 GB, A6000 48 GB o H100; para BF16, A100 80 GB o H100 80 GB.
-- Cabe en GPU de consumo: si, en IQ4_NL cabe en GPUs de 24 GB (RTX 4090, RTX 3090) con margen ajustado; en Q8_0 no cabe en GPUs de consumo de 24 GB.
-- Opciones de despliegue: llama.cpp (via `llama serve`), llama.app, y cualquier runtime compatible con GGUF. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 17,6 GB para NVFP4 e IQ4_NL, 27,8 GB para Q8_0 y 52,2 GB para BF16, a lo que hay que sumar el codificador visual mmproj (642 MB en BF16 o 346 MB en Q8_0) y la memoria de las cachés KV y de convolución, que se multiplica por las pasadas del núcleo recurrente.
+- GPU recomendadas: A100 o H100 para BF16 y Q8_0; RTX 4090 (24 GB) o GPUs profesionales de 24 GB o más para NVFP4 e IQ4_NL.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB con las cuantizaciones de 4 bits; en tarjetas de 16 GB requeriría offload parcial a CPU.
+- Opciones de despliegue: llama.cpp, llama.app (`llama serve -hf ggml-org/Inkling-2-Mini-GGUF:NVFP4`), y cualquier runtime compatible con GGUF. vLLM, TGI y Ollama no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles. El coste computacional por token equivale a 48 evaluaciones de capa, lo que reduce el throughput respecto a un transformer de 24 capas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de la misma categoria con los que comparar de forma rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos verificables de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada en la informacion disponible, por lo que no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base (thinkingmachines/Inkling-2-Mini) antes de usarlo en produccion.
-- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni datos de entrenamiento, lo que limita la evaluacion de riesgos.
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad factual.
-- La longitud de contexto no esta documentada, lo que impide planificar casos de uso con documentos largos.
-- El modelo es una cuantizacion: IQ4_NL introduce una divergencia KL de 0,0095 frente a BF16 (95,5 % de coincidencia top-1), por lo que puede degradar ligeramente tareas sensibles a precision.
-- El nucleo recurrente mantiene una cache KV y de convolucion por cada una de las 3 pasadas, lo que incrementa el consumo de memoria respecto a un transformer convencional del mismo tamano.
-- El repositorio de OrbitLabsCo registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validacion externa de esta cuantizacion concreta.
-- La fecha de creacion del repositorio (2026-12-04) es posterior a la fecha actual de referencia habitual; conviene verificar la integridad de los ficheros antes de su uso.
+- Licencia no disponible: no puede confirmarse el uso comercial ni las restricciones de redistribución.
+- Idiomas soportados no disponibles: se desconoce la cobertura multilingüe real.
+- Longitud de contexto no disponible: no es posible planificar aplicaciones con contexto largo sin este dato.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de fiabilidad.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- El diseño recurrente multiplica las cachés KV y de convolución por las pasadas del núcleo (3), lo que incrementa el consumo de memoria con contextos largos más de lo habitual.
+- La cuantización IQ4_NL presenta una divergencia KL mayor (0.0095) que Q8_0 y NVFP4 (≈0.003), con un 95,5% de coincidencia en el token top-1; para tareas sensibles a la fidelidad conviene usar Q8_0 o NVFP4.
+- Los pesos del controlador del bucle se mantienen en F32, lo que limita el ahorro de memoria en las cuantizaciones más agresivas.
+- Soporte de tool calling y de agentes no confirmado en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face (OrbitLabsCo): https://huggingface.co/OrbitLabsCo/Inkling-2-Mini-GGUF
+- Repositorio GGUF: https://huggingface.co/OrbitLabsCo/Inkling-2-Mini-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio GGUF de referencia: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- Runtime recomendado: https://llama.app
-- Datos de calibracion imatrix (bartowski v6): https://gist.github.com/bartowski1182/e26453c0404e24eb317543ec5360f87a
+- Repositorio GGUF de referencia citado en la model card: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
+- Datos de calibración (bartowski v6): https://gist.github.com/bartowski1182/e26453c0404e24eb317543ec5360f87a
+- Herramienta de ejecución: https://llama.app

@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4 es una cuantizacion del modelo Nanbeige4.3-33B, desarrollado por el equipo Nanbeige, adaptada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix (arquitectura NPU con soporte para tt-metal, ttnn y tt-forge). El modelo base es un transformer de 33.118.977.024 parametros (33B) con licencia Apache 2.0, orientado a generacion de texto y entrenado para los idiomas ingles y chino. Esta version concreta aplica cuantizacion de bloque en coma flotante (block floating point) con formato bfloat4_b sobre las capas de atencion y MLP, manteniendo el resto en bf16.
+Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4 es una cuantizacion del modelo de lenguaje Nanbeige4.3-33B, desarrollado por el equipo Nanbeige, adaptada por Xylolabs para su ejecucion en las NPU Tensix de Tenstorrent. El modelo base es un transformer denso de 33.118.977.024 parametros (aproximadamente 33,1 mil millones) orientado a generacion de texto, con soporte para ingles y chino. Esta version concreta aplica cuantizacion de bloque en punto flotante de 4 bits (bfloat4_b) a las capas de atencion y MLP, manteniendo el resto de pesos en bf16.
 
-La relevancia de esta ficha radica en que no es un modelo nuevo, sino un artefacto de despliegue especializado: permite ejecutar un modelo de 33B en hardware Tenstorrent con un peso empaquetado de 22,07 GB, frente a los 66,24 GB del BF16 original. La cuantizacion logra una divergencia media de KL de 0,0702 respecto al BF16, un valor comparable al 0,0608 de Q4_K_M de llama.cpp, lo que la situa como una alternativa competitiva para inferencia en NPU.
+La relevancia de esta publicacion radica en que demuestra un flujo de cuantizacion funcional para hardware acelerador no-GPU (las NPU Tensix de Tenstorrent), reduciendo el peso empaquetado a 22,07 GB frente a los 66,3 GB del repositorio original. El autor reporta una divergencia media de KL de 0,0702 respecto a BF16 sobre 16.220 posiciones de texto en ingles y coreano, lo que permite evaluar cuantitativamente la perdida de fidelidad introducida por la cuantizacion.
 
-El modelo conserva la licencia Apache 2.0 del original y se distribuye en formato safetensors con un subdirectorio `bfp4/` que incluye scripts auxiliares (`pack_tensix.py`, `verify_grid.py`) para empaquetar y verificar las matrices en el formato nativo de Tensix. Es, por tanto, una pieza pensada para pipelines de despliegue en hardware especifico, no para uso general en GPU convencionales.
+La ficha describe el modelo cuantizado tal como se distribuye: pesos en safetensors organizados en el directorio `bfp4/`, con metadatos de formato en `quant4.json` y utilidades de empaquetado y verificacion (`pack_tensix.py`, `verify_grid.py`) publicadas bajo licencia Apache 2.0. No se dispone de informacion sobre la longitud de contexto del modelo base en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Nanbeige4.3-33B), pesos etiquetados como llama |
-| Parametros totales | 33.118.977.024 (33B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (familia llama segun tags), no disponible el detalle exacto de capas y dimensiones |
+| Parametros totales | 33.118.977.024 (aproximadamente 33,1 mil millones) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 (bfloat4_b) en atencion y MLP; resto en bf16; referencia Q4_K_M en llama.cpp |
+| Tipos de cuantizacion | BFP4 (bfloat4_b) en atencion y MLP; resto en bf16; pesos empaquetados en formato de bloque de 4 bits |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 66,3 GB; subcarpeta `bfp4/` empaquetada de 22,07 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (directorio `bfp4/`), con index `model.safetensors.index.json` y metadatos `quant4.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-33B es un transformer autoregresivo de 33B parametros, segun los tags del repositorio asociado a la familia llama y la pipeline de text-generation. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se especifica la longitud de contexto nativa ni innovaciones como decodificacion especulativa o atencion lineal.
+El modelo base Nanbeige4.3-33B es un transformer denso de aproximadamente 33,1 mil millones de parametros, etiquetado en Hugging Face dentro de la familia llama. La informacion proporcionada no detalla el numero de capas, la dimension oculta, el numero de cabezas de atencion ni la composicion del dataset de entrenamiento, por lo que estos datos deben considerarse no disponibles en esta ficha.
 
-La contribucion tecnica de esta version es la cuantizacion BFP4 para Tensix: las matrices de atencion y MLP se almacenan en formato block floating point bfloat4_b, mientras que el resto de pesos permanece en bf16. El proceso se realiza con la herramienta tensix-bfp-gptq v0.1.0, que incluye `pack_tensix.py` para empaquetar las matrices en el layout TILE_LAYOUT de ttnn y `verify_grid.py` para verificar la ida y vuelta de los valores empaquetados. La model card reporta una KL media de 0,0702 frente al BF16, calculada sobre 16.220 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano), lo que da una medida cuantitativa de la perdida de fidelidad introducida por la cuantizacion.
+La innovacion tecnica de esta publicacion no reside en el entrenamiento sino en el proceso de cuantizacion: se aplica cuantizacion de bloque en punto flotante de 4 bits (bfloat4_b) a las matrices de atencion y MLP, mientras que el resto de los pesos permanece en bf16. El autor reporta una divergencia media de KL de 0,0702 frente a BF16 evaluada sobre 16.220 posiciones de WikiText-2 (test) y Wikipedia en coreano. El repositorio incluye scripts `pack_tensix.py` y `verify_grid.py` (procedentes de tensix-bfp-gptq v0.1.0) que permiten empaquetar las matrices en el formato Tensix y verificar el round-trip de los valores empaquetados, con soporte para `--device` para comprobar la conversion en la NPU.
 
 ## Capacidades
 
 - Generacion de texto autoregresiva en ingles y chino.
-- Razonamiento y conversacion multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Inferencia cuantizada en hardware Tenstorrent Tensix mediante ttnn y tt-metal.
-- Empaquetado y verificacion de matrices en formato bfloat4_b con los scripts incluidos.
-- Ejecucion en Transformers 5.22.2 o superior con `dtype="bfloat16"` y `device_map="auto"`.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Razonamiento y respuesta a instrucciones mediante plantilla de chat (`apply_chat_template`).
+- Ejecucion en Transformers 5.22.2 o superior con `AutoModelForCausalLM` y `AutoTokenizer`, cargando pesos en bf16 y `device_map="auto"`.
+- Despliegue en hardware Tenstorrent Tensix mediante ttnn, con conversion de tensores a `ttnn.bfloat4_b` y layout `TILE_LAYOUT`.
+- Empaquetado y verificacion de matrices en formato BFP4 mediante herramientas incluidas (`pack_tensix.py`, `verify_grid.py`).
+- Soporte de tool calling, function calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o multimodalidad: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: el modelo se empaqueta en `bfp4/` y se ejecuta sobre Tensix NPUs, apropiado para entornos que ya operan con tt-metal y buscan un LLM de 33B con huella de 22,07 GB.
-- Investigacion en cuantizacion de bajo bit: sirve para estudiar el impacto de bfloat4_b en la calidad, usando la KL de 0,0702 como referencia frente a BF16 y Q4_K_M.
-- Generacion de texto en ingles y chino: util para asistentes o pipelines bilingues que requieran un modelo de 33B con licencia permisiva.
-- Validacion de pipelines de empaquetado: los scripts `pack_tensix.py` y `verify_grid.py` permiten verificar la integridad de las matrices antes de desplegar.
-- Prototipado en Transformers: la carga con `AutoModelForCausalLM` y `device_map="auto"` facilita pruebas rapidas en GPU antes de migrar a NPU.
-- Evaluacion comparativa de formatos: permite contrastar BFP4 frente a Q4_K_M de llama.cpp en terminos de KL y tamano empaquetado.
-- Base para fine-tuning o destilacion: al mantener licencia Apache 2.0 y pesos en safetensors, puede servir como punto de partida para adaptaciones posteriores.
+- Despliegue en aceleradores Tenstorrent: el modelo esta empaquetado especificamente para las NPU Tensix, por lo que encaja en entornos que ya utilizan tt-metal y ttnn y quieren ejecutar un LLM de 33B sin depender de GPU NVIDIA.
+- Inferencia con huella de memoria reducida: al pasar de 66,3 GB a 22,07 GB empaquetados, permite alojar el modelo en nodos con memoria limitada en el acelerador, manteniendo las capas no cuantizadas en bf16.
+- Evaluacion de cuantizacion BFP4: investigadores pueden reproducir la metrica de KL (0,0702) y comparar la fidelidad de bfloat4_b frente a BF16 usando los scripts de verificacion incluidos.
+- Generacion de texto en ingles y chino: adecuado para aplicaciones de resumen, redaccion o respuesta a preguntas en esos dos idiomas, que son los declarados por el modelo.
+- Prototipado de pipelines de cuantizacion: el repositorio tensix-bfp-gptq v0.1.0 sirve como referencia para cuantizar otros modelos de la familia llama al formato Tensix.
+- Investigacion en hardware alternativo: util para equipos que evaluan NPU frente a GPU en cargas de generacion de texto con modelos de 33B y quieren medir el impacto del formato de bloque de 4 bits.
 
 ## Benchmarks y rendimiento
 
-| Metrica | BFP4 (Tensix) | BF16 (base) | Q4_K_M (llama.cpp) |
-|---|---|---|---|
-| Tamano empaquetado (GB) | 22,070 | 66,24 | 20,051 |
-| KL media vs BF16 | 0,0702 | 0 | 0,0608 |
+| Metrica | Valor |
+|---|---|
+| Tamano empaquetado (GB) | 22,070 |
+| Divergencia media KL a BF16 | 0,0702 |
+| Posiciones evaluadas | 16.220 (WikiText-2 test y Wikipedia en coreano) |
 
-La KL se calculo sobre 16.220 posiciones de ingles y coreano (WikiText-2 test y Wikipedia en coreano). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el peso empaquetado BFP4 ocupa 22,07 GB; en BF16 el modelo requiere aproximadamente 66,24 GB.
-- Hardware objetivo: aceleradores Tenstorrent Tensix con soporte tt-metal, ttnn y tt-forge.
-- GPU convencionales: no se especifican requisitos; la carga en Transformers con `dtype="bfloat16"` implicaria al menos ~66 GB de memoria, fuera del alcance de GPUs de consumo.
-- Cabe en GPU de consumo: no disponible; por el tamano, no es viable en GPUs consumer de 24 GB sin cuantizacion adicional.
-- Opciones de despliegue: Transformers 5.22.2+, ttnn/tt-metal sobre Tensix, scripts `pack_tensix.py` y `verify_grid.py`; no se menciona soporte de vLLM, llama.cpp u Ollama para esta version.
-- Latencia y throughput: no disponible.
+- VRAM/memoria del acelerador: el paquete BFP4 ocupa 22,07 GB empaquetados; el modelo cargado en bf16 para el quickstart de Transformers requiere aproximadamente 66 GB de memoria (tamano del repositorio original).
+- GPU recomendadas: no especificadas en la informacion; el destino principal es la NPU Tensix de Tenstorrent, no GPU.
+- Compatibilidad con GPU de consumo: no confirmada; un modelo de 33B en bf16 no cabe en GPU de consumo de 24 GB sin cuantizacion adicional, y esta version esta pensada para Tensix.
+- Opciones de despliegue: Transformers 5.22.2 o superior (carga en bf16), y ejecucion nativa en Tenstorrent mediante ttnn/tt-metal con `ttnn.as_tensor` y `ttnn.bfloat4_b`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Herramientas auxiliares: `pack_tensix.py` y `verify_grid.py` para empaquetado y verificacion en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato/hardware | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4 | 33B | no disponible | BFP4 + bf16 (safetensors) | Apache 2.0 | Hugging Face, 202 descargas |
-| Nanbeige4.3-33B (BF16) | 33B | no disponible | BF16 (safetensors) | Apache 2.0 | Hugging Face |
-| Q4_K_M de Nanbeige4.3-33B (llama.cpp) | 33B | no disponible | GGUF Q4_K_M | Apache 2.0 | llama.cpp |
+| Nanbeige4.3-33B (base) | 33,1B | no disponible | apache-2.0 | safetensors, bf16 | Modelo original sin cuantizar |
+| Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4 | 33,1B | no disponible | apache-2.0 | safetensors BFP4, Tensix | Cuantizacion para NPU Tenstorrent, 22,07 GB, KL 0,0702 |
+| Alternativas de 33B en GPU | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de informacion sobre alternativas de otros desarrolladores en la documentacion proporcionada.
+No se dispone de datos de rendimiento de tareas para comparar con modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion BFP4 introduce una divergencia de KL de 0,0702 frente a BF16, superior a la de Q4_K_M (0,0608); puede degradar tareas sensibles a precision.
-- Solo se declaran idiomas en y zh; el rendimiento en castellano no esta documentado.
-- No se especifica la longitud de contexto, lo que impide garantizar conversaciones de contexto largo.
-- El artefacto esta orientado a hardware Tenstorrent; en GPU convencionales el uso practico es limitado por el tamano.
-- Requiere Transformers 5.22.2 o superior; versiones anteriores pueden no cargar correctamente.
-- Riesgo de alucinacion inherente al modelo base, no cuantificado en la informacion disponible.
-- Sesgos conocidos del modelo base: no disponibles en la documentacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero NOTICE por los cambios introducidos por Xylolabs.
+- La cuantizacion BFP4 introduce una divergencia media de KL de 0,0702 frente a BF16; puede degradar la calidad en tareas sensibles a la precision numerica.
+- Solo se declaran los idiomas ingles y chino; el rendimiento en castellano no esta verificado ni soportado oficialmente.
+- No se dispone de informacion sobre la longitud de contexto del modelo base, lo que impide garantizar conversaciones o documentos largos.
+- El modelo esta orientado a hardware Tenstorrent Tensix; el quickstart con Transformers carga los pesos en bf16 y no aprovecha la cuantizacion BFP4, por lo que el ahorro de memoria solo se materializa en la NPU.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de veracidad en la informacion disponible.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso `NOTICE` con los cambios realizados y la atribucion al modelo base.
+- El repositorio tiene 203 descargas y 0 likes en el momento de la consulta; se trata de una publicacion reciente (creada el 2026-11-12) con validacion limitada por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Repositorio de codigo: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Documentacion Tenstorrent: https://docs.tenstorrent.com
+- Repositorio de codigo tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Documentacion de Tenstorrent: https://docs.tenstorrent.com
+- Benchmarks del autor: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-Tenstorrent-Tensix/blob/main/LICENSE

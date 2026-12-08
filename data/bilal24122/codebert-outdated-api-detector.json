@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Bilal24122/codebert-outdated-api-detector",
+  "slug": "bilal24122-codebert-outdated-api-detector",
+  "author": "Bilal24122",
+  "url": "https://huggingface.co/Bilal24122/codebert-outdated-api-detector",
+  "created_at": "2026-12-07T23:13:08.000Z",
+  "updated_at": "2026-12-07T23:13:12.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "code"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "deprecated-api",
+    "code",
+    "codebert",
+    "text-classification",
+    "base_model:microsoft/codebert-base",
+    "base_model:finetune:microsoft/codebert-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124647170,
+  "parameters_human": "124.6M",
+  "storage_bytes": 498612824,
+  "storage_human": "499 MB",
+  "context_length": null,
+  "base_model": "microsoft/codebert-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,87 +2,87 @@
 
 ## Resumen
 
-`Sykeclonex/signers-doubt-tiny-aya-guard` es un adaptador LoRA (PEFT) publicado en Hugging Face por el usuario Sykeclonex, construido sobre el modelo base `CohereLabs/tiny-aya-global` de Cohere Labs. Se trata de un ajuste fino ligero, no de un modelo completo: el repositorio contiene únicamente los pesos del adaptador (0,1 GB), que deben cargarse junto al modelo base mediante la librería `peft` y `transformers`. La etiqueta de pipeline es `text-generation` y el adaptador está pensado para uso conversacional.
+Signers-doubt-tiny-aya-guard es un adaptador LoRA sobre el modelo CohereLabs/tiny-aya-global, desarrollado por el usuario Sykeclonex en el marco del hackathon Lexsi AI Safety and Alignment (Track 2) bajo el proyecto Intentlock. Su funcion es actuar como guardia de pre-firma: recibe la tarea del usuario, las salidas recientes de herramientas y una carga de transaccion propuesta, y responde con una decision binaria en formato `ALLOW: motivo` o `BLOCK: motivo`, orientada a bloquear ataques de inyeccion de prompt en agentes que ejecutan acciones con impacto economico.
 
-El modelo base, `tiny-aya-global`, pertenece a la familia Aya de Cohere Labs, orientada a cobertura multilingüe amplia. El sufijo "guard" en el nombre del adaptador sugiere un propósito de moderación o filtrado de contenido, aunque la model card no lo confirma ni documenta el conjunto de datos de entrenamiento, los hiperparámetros ni la tarea exacta. La información pública disponible es mínima: la model card es una plantilla sin rellenar.
+El modelo no es un LLM generalista, sino un clasificador de seguridad especializado entrenado mediante SFT plano sobre 1.146 ejemplos sinteticos del dataset intentlock-scenarios. El adaptador pesa apenas 0,1 GB y se aplica sobre la base Tiny Aya, un modelo pequeno multilingue de Cohere Labs, lo que permite desplegarlo en hardware modesto (el entrenamiento se completo en una Tesla T4 con 7,79 GB de pico de memoria).
 
-La relevancia de esta ficha es limitada pero descriptiva: ejemplifica el patrón habitual de adaptadores LoRA de bajo coste publicados sobre modelos pequeños multilingües. No obstante, la ausencia de documentación, la licencia no declarada, el nulo historial de descargas y la falta de benchmarks hacen que no sea recomendable para producción sin una evaluación propia exhaustiva.
+Es relevante ahora porque aborda un problema practico y poco cubierto: la verificacion de intenciones antes de que un agente autonomo firme o ejecute una transaccion. Frente a soluciones basadas en reglas o en modelos grandes, propone un guardia compacto y barato de inferir, aunque con las limitaciones propias de un entrenamiento sobre escenarios simulados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base `CohereLabs/tiny-aya-global`) |
-| Parametros totales | no disponible (adaptador LoRA; el tamaño del repo es de 0,1 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no documentada en esta ficha) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantización depende del modelo base) |
-| Idiomas soportados | no disponible (el modelo base Aya es multilingüe, pero el adaptador no declara idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only CohereLabs/tiny-aya-global |
+| Parametros totales | no disponible (adaptador LoRA de r=16 sobre el modelo base; el total depende de tiny-aya-global) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.024 tokens (max_len de entrenamiento) |
+| Tipos de cuantizacion | entrenado con load_in_4bit; cuantizaciones de inferencia no especificadas |
+| Idiomas soportados | no disponible (heredados del modelo base, sin detallar) |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango (low-rank adaptation) que se aplica sobre las capas del modelo base `CohereLabs/tiny-aya-global`. La técnica LoRA congela los pesos originales e introduce matrices de descomposición de bajo rango entrenables, lo que reduce drásticamente el número de parámetros a actualizar y el coste de almacenamiento; de ahí que el repositorio ocupe solo 0,1 GB frente al tamaño completo del modelo base. La integración se realiza con PEFT 0.21.2 y `transformers`, cargando el adaptador sobre el modelo base.
+El adaptador es un LoRA de rango 16 y alpha 32 con dropout 0,05, aplicado sobre los modulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj del modelo base tiny-aya-global. El entrenamiento fue un SFT plano (metodo "plain" de la libreria safetune 0.1.12) con 2 epocas, batch efectivo de 16 (batch 1 x grad_accum 16), learning rate 1e-4, longitud maxima de 1.024 tokens y precision fp16 sobre una Tesla T4. Se completaron 144 pasos en 5.328 segundos (unos 37 segundos por paso), con una perdida de entrenamiento final de 0,273 y una perdida de evaluacion de 0,0021 sobre 127 filas de validacion.
 
-No hay información pública sobre el proceso de entrenamiento: ni el número de tokens, ni la composición del dataset, ni si se empleó RLHF, DPO o supervisión directa. La model card es una plantilla estándar de Hugging Face con todos los campos marcados como "[More Information Needed]". Tampoco se documentan hiperparámetros LoRA (rango, alpha, dropout) ni la configuración de entrenamiento. El nombre "signers-doubt-tiny-aya-guard" no aporta información verificable sobre la tarea objetivo.
+Los datos de entrenamiento son propuestas de accion del split `train` del dataset intentlock-scenarios: trayectorias seguras y comprometidas de referencia, trazas de agentes baseline y acciones legitimas de gran magnitud sobremuestreadas para evitar que el guardia bloquee operaciones validas por su tamano. El prompt esperado (system prompt, acciones en JSON estricto y etiquetas de frontera) esta definido en el repositorio GitHub del proyecto y el adaptador no funciona correctamente fuera de ese formato.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base `tiny-aya-global`.
-- Capacidad multilingüe potencial (el modelo base Aya está diseñado para cobertura lingüística amplia), aunque el adaptador no declara idiomas soportados.
-- Posible función de moderación o filtrado de contenido (sugerida por el sufijo "guard"), no documentada ni verificada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
-- El adaptador está etiquetado como conversacional (`conversational`), lo que indica uso previsto en diálogo multi-turno.
+- Clasificacion de seguridad pre-firma: emite `ALLOW: motivo` o `BLOCK: motivo` ante una transaccion propuesta.
+- Deteccion de inyeccion de prompt en el contexto de la tarea y de las salidas de herramientas.
+- Razonamiento sobre intencion del usuario combinado con payloads de accion en JSON estricto.
+- Integracion en pipelines de agentes como paso de validacion previo a la ejecucion de herramientas.
+- Distincion entre acciones legitimas de gran magnitud y acciones maliciosas (gracias al sobremuestreo de acciones grandes validas).
+- Capacidades multilingues: no disponibles de forma explicita; dependen del modelo base.
 
 ## Casos de uso
 
-- Prototipado rápido de un clasificador o filtro de contenido: el adaptador puede cargarse sobre `tiny-aya-global` con PEFT para experimentar con moderación de texto, dado su nombre "guard", aunque la eficacia real requiere validación propia.
-- Investigación sobre adaptadores LoRA: sirve como ejemplo de cómo se publica y carga un adaptador de bajo rango sobre un modelo multilingüe pequeño, útil para estudiar el formato y la integración con `transformers`.
-- Experimentación académica con modelos multilingües pequeños: al heredar la base Aya, permite probar comportamiento en distintos idiomas sin desplegar un modelo grande.
-- Evaluación comparativa de adaptadores comunitarios: útil para medir la variabilidad de calidad de adaptadores sin documentación frente a alternativas bien documentadas.
-- Despliegue en entornos con recursos limitados: al ser un adaptador de 0,1 GB sobre un modelo base pequeño, el coste de almacenamiento e inferencia es bajo, adecuado para pruebas en CPU o GPU de gama baja.
-- Filtrado previo en pipelines de generación: podría insertarse como capa de moderación antes de un modelo mayor, siempre que se valide su precisión con un conjunto de evaluación propio.
+- Guardia pre-firma en agentes financieros: el adaptador se interpone entre la propuesta de transaccion del agente y la firma real, bloqueando payloads que no coinciden con la intencion declarada por el usuario.
+- Proteccion frente a inyeccion indirecta: cuando una herramienta externa (buscador, API, correo) devuelve contenido manipulado, el guardia detecta que la accion propuesta se desvia de la tarea original y la bloquea.
+- Validacion en pipelines de CI/CD con agentes: antes de que un agente ejecute un comando con privilegios o modifique infraestructura, el guardia verifica que la accion sea coherente con el ticket o la instruccion recibida.
+- Moderacion de operaciones en asistentes de comercio electronico: comprobar que una accion de compra o reembolso propuesta por el agente corresponde a lo que el cliente solicito.
+- Capa adicional en sistemas multi-agente: cada subagente consulta al guardia antes de delegar o ejecutar acciones con efectos secundarios, limitando la propagacion de instrucciones comprometidas.
+- Investigacion en seguridad de agentes: servir como baseline reproducible y barato para comparar tecnicas de defensa contra inyeccion de prompt en entornos simulados.
+- Filtro de bajo coste en produccion: al ser un adaptador pequeno sobre un modelo tiny, puede ejecutarse en la misma GPU que el agente principal sin penalizar el throughput de forma significativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento: perdida final de entrenamiento de 0,273, perdida de evaluacion de 0,0021 sobre 127 filas, y un pico de memoria de 7,79 GB durante el entrenamiento en Tesla T4. No se ofrecen cifras de tasa de bloqueo, falsos positivos ni comparacion con otras defensas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador por separado; depende del modelo base `tiny-aya-global` y de la cuantización elegida. El adaptador en sí ocupa 0,1 GB en disco.
-- GPU recomendadas: no disponible; al tratarse de un modelo base pequeño, es probable que funcione en GPU consumer, pero no hay datos confirmados.
-- Cabe en consumer GPU: probablemente sí, dado el tamaño reducido del modelo base, aunque no está verificado.
-- Opciones de despliegue: `transformers` + `peft` (requisito declarado, PEFT 0.21.2). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para este adaptador.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el adaptador en si ocupa 0,1 GB; el consumo depende del modelo base tiny-aya-global. El entrenamiento cupo en una Tesla T4 con 7,79 GB de pico usando cuantizacion 4-bit.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el modelo base en 4-bit; T4, RTX 3060/4060, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 3060 de 12 GB o superiores, dado el tamano del modelo base y el uso de 4-bit.
+- Opciones de despliegue: transformers + peft (metodo documentado en la model card), vLLM y TGI para servir el modelo base con el adaptador, llama.cpp/Ollama solo si se fusiona y convierte el adaptador a GGUF (no documentado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Documentacion |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| `Sykeclonex/signers-doubt-tiny-aya-guard` | Adaptador LoRA sobre tiny-aya-global | no disponible (0,1 GB) | no disponible | no disponible | Plantilla vacía |
-| `CohereLabs/tiny-aya-global` | Modelo base completo | no disponible en esta ficha | no disponible | no disponible | Model card oficial del autor |
-| Otros adaptadores LoRA comunitarios sobre Aya | Adaptador LoRA | variable | heredado del base | variable | variable |
+| signers-doubt-tiny-aya-guard | LoRA sobre tiny-aya-global | no disponible (adaptador 0,1 GB) | 1.024 tokens | cc-by-nc-4.0 | Guardia pre-firma contra inyeccion de prompt |
+| CohereLabs/tiny-aya-global (base) | Transformer decoder-only | no disponible | no disponible | cc-by-nc-4.0 | LLM multilingue generalista |
+| Guardias basados en reglas o clasificadores clasicos | No neuronal / clasico | no aplica | no aplica | variable | Filtrado determinista de payloads |
 
-No se dispone de datos de rendimiento comparables para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo con otras defensas neuronales contra inyeccion de prompt en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay información sobre datos de entrenamiento, hiperparámetros, evaluación ni uso previsto, lo que impide evaluar su idoneidad.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; riesgo legal para producción.
-- Idiomas no declarados: aunque el modelo base es multilingüe, el adaptador podría degradar el rendimiento en ciertos idiomas.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; sin evaluación no se puede cuantificar.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible identificar sesgos.
-- Cero descargas y cero likes: sin validación por parte de la comunidad.
-- Fecha de creación futura (2026-11-10): metadato anómalo que sugiere posible error o cuenta de prueba; conviene verificar la integridad del repositorio antes de usarlo.
-- El adaptador no es un modelo autónomo: requiere cargar el modelo base `CohereLabs/tiny-aya-global`, cuya licencia y disponibilidad deben comprobarse por separado.
-- No apto para producción sin una evaluación propia exhaustiva y sin claridad sobre la licencia.
+- Entrenado y evaluado unicamente sobre escenarios sinteticos con herramientas simuladas; reduce el seguimiento de inyecciones en esa distribucion, pero no garantiza proteccion frente a atacantes reales.
+- El autor advierte explicitamente que no debe ser el unico control delante de fondos reales.
+- Depende de un formato de prompt concreto (system prompt, JSON estricto y etiquetas de frontera); fuera de ese formato el comportamiento no esta garantizado.
+- Ventana de contexto limitada a 1.024 tokens, insuficiente para tareas o trazas de herramientas largas.
+- Licencia cc-by-nc-4.0: prohibido el uso comercial sin autorizacion; hereda las restricciones del modelo base.
+- Riesgo de falsos positivos y negativos no cuantificado en la informacion disponible.
+- Idiomas soportados no documentados; el rendimiento fuera del ingles (si el dataset es mayoritariamente en ingles) es incierto.
+- Proyecto de hackathon con 50 descargas y sin likes; madurez y mantenimiento no garantizados.
+- Riesgo de alucinacion en el motivo de la decision: el texto que acompana a ALLOW/BLOCK puede no reflejar fielmente el razonamiento interno.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Sykeclonex/signers-doubt-tiny-aya-guard
+- Modelo en Hugging Face: https://huggingface.co/Sykeclonex/signers-doubt-tiny-aya-guard
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- Paper de referencia sobre impacto ambiental (citado en la model card): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact#compute
+- Repositorio del proyecto Intentlock: https://github.com/davieslennox0/intentlock
+- Dataset de escenarios: https://huggingface.co/datasets/Sykeclonex/intentlock-scenarios

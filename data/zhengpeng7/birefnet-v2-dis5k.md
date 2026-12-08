@@ -2,56 +2,53 @@
 
 ## Resumen
 
-BiRefNet-V2-DIS5K es un modelo de segmentación de imágenes de alta resolución especializado en segmentación dicotómica de imágenes (DIS, por sus siglas en inglés), es decir, la separación precisa de un objeto de primer plano respecto a su fondo con bordes de alta fidelidad. Lo desarrolla ZhengPeng7 y forma parte del trabajo "BiRefNet-V2: Rethinking Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (arXiv:2611.11272). El checkpoint concreto que nos ocupa se ha entrenado sobre el conjunto DIS5K-TR.
+BiRefNet-V2-DIS5K es un modelo de segmentación de imágenes especializado en segmentación dicotómica de imágenes (DIS, *Dichotomous Image Segmentation*), es decir, la extracción de máscaras de alta precisión de objetos individuales sobre fondos complejos. Lo desarrolla ZhengPeng7 y forma parte de la familia BiRefNet-V2, presentada en el artículo "BiRefNet-V2: Rethinking Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (arXiv:2611.11272). Este checkpoint concreto se ha entrenado sobre el subconjunto de entrenamiento de DIS5K (DIS5K-TR).
 
-El modelo emplea como columna vertebral un ViT-Large de DINOv3 (timm/vit_large_patch16_dinov3.lvd1689m) y suma 312.370.807 parámetros totales, con un peso en disco de aproximadamente 0,6 GB en safetensors. La arquitectura se registra bajo el identificador `birefnet_v2` e incluye código personalizado, por lo que requiere `trust_remote_code` en transformers.
+El modelo emplea un backbone DINOv3-L (ViT-L/16) sobre una arquitectura de referencia bilateral, con 312,37 millones de parámetros totales y un repositorio de 3,2 GB. Se distribuye en formato safetensors y ONNX, con soporte para transformers y transformers.js, lo que facilita su despliegue tanto en servidor como en navegador. La licencia es MIT, aunque conviene revisar las condiciones del dataset de entrenamiento.
 
-Su relevancia radica en que aborda tareas de recorte fino y detección de objetos camuflados o salientes, con resultados declarados muy altos en los subconjuntos de test de DIS5K (max F entre 0,914 y 0,951). Es un modelo de visión puro, sin capacidades de generación de texto ni de razonamiento lingüístico.
+Su relevancia actual radica en que ofrece resultados de segmentación de muy alta precisión (S-measure por encima de 0,93 en todos los conjuntos de test de DIS5K) con un modelo de tamaño moderado y licencia permisiva, lo que lo hace atractivo para tareas de eliminación de fondo, generación de máscaras y recorte automático en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BiRefNet-V2 con backbone ViT-Large de DINOv3 (birefnet_v2) |
-| Parámetros totales | 312.370.807 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
-| Licencia | dinov3-license (other) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer ViT-L/16 (DINOv3-L) con referencia bilateral (BiRefNet-V2) |
+| Parametros totales | 312.370.807 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen) |
+| Licencia | MIT |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet-V2 es una evolución del planteamiento de referencia bilateral (bilateral reference) para segmentación dicotómica de alta resolución. El backbone es un Vision Transformer Large de DINOv3 con parches de 16x16, preentrenado por Meta y afinado para la tarea. Sobre esa columna se construye la cabeza de segmentación propia de BiRefNet-V2, que produce máscaras de primer plano con preservación de detalles finos.
+BiRefNet-V2 se construye sobre un backbone ViT-L/16 preentrenado con DINOv3 (variante `vit_large_patch16_dinov3.lvd1689m` de timm), al que se añade un módulo de referencia bilateral que refina progresivamente la máscara de segmentación combinando características de alto y bajo nivel. Esta formulación está pensada para preservar detalles finos en los bordes de los objetos, algo crítico en la segmentación dicotómica de alta resolución.
 
-El checkpoint se ha entrenado sobre DIS5K-TR, el conjunto de entrenamiento de DIS5K (ECCV 2022). La model card no detalla el número de tokens de imagen, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables en un modelo de segmentación). Tampoco se documentan innovaciones como decodificación especulativa o atención lineal; el foco técnico está en el diseño de referencias bilaterales para alta resolución.
+El checkpoint se ha entrenado sobre DIS5K-TR, el conjunto de entrenamiento del benchmark DIS5K (ECCV 2022). La model card no detalla el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de segmentación). La innovación principal es la arquitectura de referencia bilateral de segunda generación, que según el artículo mejora la delimitación de contornos frente a la versión original de BiRefNet.
 
 ## Capacidades
 
-- Segmentación dicotómica de imágenes (DIS): separación precisa de objeto y fondo con bordes finos.
-- Eliminación de fondo (background removal) y generación de máscaras (mask generation).
-- Detección de objetos camuflados (Camouflaged Object Detection).
-- Detección de objetos salientes (Salient Object Detection).
-- Procesamiento de imágenes de alta resolución orientado a detalles finos.
-- Integración con la librería transformers mediante pipeline `image-segmentation` y código personalizado.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo thinking, visión multimodal descriptiva ni audio.
+- Segmentación dicotómica de imágenes (DIS): genera máscaras binarias de alta precisión de objetos individuales.
+- Eliminación de fondo (*background removal*) con recorte fino de bordes.
+- Generación de máscaras (*mask generation*) para pipelines de edición y composición.
+- Detección de objetos camuflados (COD, *Camouflaged Object Detection*).
+- Detección de objetos salientes (SOD, *Salient Object Detection*).
+- Ejecución en navegador mediante transformers.js y exportación a ONNX.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente visual).
 
 ## Casos de uso
 
-- Eliminación de fondo en producción fotográfica: el modelo genera máscaras de primer plano con MAE de 0,019-0,027 en los test de DIS5K, adecuado para automatizar recortes en catálogos de e-commerce y estudios de diseño.
-- Segmentación de productos en marketplaces: al separar con precisión objetos de fondos complejos, permite generar imágenes de producto con fondo blanco o transparente de forma masiva.
-- Edición de imagen asistida: integrado en herramientas de retoque, proporciona máscaras de alta fidelidad para sustituir fondos o aplicar efectos selectivos sin intervención manual.
-- Análisis médico y científico de imágenes: la detección de objetos camuflados y salientes resulta útil para aislar estructuras en imágenes donde el contraste es bajo.
-- Visión por computador en robótica o drones: la segmentación de objetos salientes facilita la percepción de primer plano en entornos con fondos cambiantes.
-- Preprocesado para pipelines de visión: las máscaras generadas pueden alimentar etapas posteriores de clasificación, detección o generación de imágenes.
-- Investigación en segmentación dicotómica: sirve como checkpoint de referencia para reproducir y comparar resultados del paper BiRefNet-V2 sobre DIS5K.
+- Eliminación de fondo en e-commerce: el modelo genera máscaras de producto con bordes precisos (MAE de 0,019-0,027 en DIS5K), adecuadas para fichas de catálogo y composición sobre fondos neutros.
+- Recorte automático en herramientas de diseño: integrado vía transformers.js en el navegador, permite al usuario recortar sujetos sin subir la imagen a un servidor, reduciendo latencia y coste de infraestructura.
+- Preprocesado para pipelines de visión: las máscaras de alta calidad sirven como entrada para modelos de clasificación, detección o generación de imágenes que requieren el sujeto aislado.
+- Segmentación de objetos camuflados en imágenes aéreas o de vida salvaje: el modelo está entrenado para COD, lo que ayuda a localizar sujetos que se confunden con el fondo.
+- Generación de máscaras para edición por capas: en flujos de trabajo de fotografía o vídeo, el modelo aísla sujetos para aplicar correcciones locales sin afectar al fondo.
+- Investigación en segmentación de alta resolución: como checkpoint de referencia del artículo BiRefNet-V2, sirve para reproducir resultados y comparar con otros métodos de DIS.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre los subconjuntos de test de DIS5K (fila `fish_d_2--epoch_32`). Mayor es mejor salvo en MAE y HCE.
+Resultados declarados por el autor en la model card (fila `fish_d_2--epoch_32`). Mayor es mejor salvo en MAE y HCE.
 
 | Test set | max F | weighted F | MAE | S-measure | mean E | HCE |
 |---|---|---|---|---|---|---|
@@ -61,42 +58,42 @@ Resultados declarados por el autor sobre los subconjuntos de test de DIS5K (fila
 | DIS-TE4 | 0,939 | 0,908 | 0,027 | 0,933 | 0,959 | 2150 |
 | DIS-VD | 0,932 | 0,907 | 0,024 | 0,935 | 0,956 | 731 |
 
-Los conjuntos DIS-TE1 a DIS-TE4 contienen 500 imágenes cada uno, ordenados de menor a mayor complejidad de forma. DIS-VD es el conjunto de validación. No se han publicado en la información disponible resultados comparativos frente a otros modelos de segmentación.
+No se han publicado en la información disponible resultados comparativos con otros modelos en estos mismos conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 312 millones de parámetros y pesos en fp32 (aproximadamente 1,25 GB), la inferencia requiere del orden de 2-4 GB de VRAM según resolución de entrada y tamaño de lote; no se dispone de cifras oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente para lotes pequeños.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas consumer modernas con 8 GB o más.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y pipeline `image-segmentation`; el repositorio indica compatibilidad con endpoints. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,25 GB solo para pesos (312 M de parámetros), más activaciones; en la práctica, entre 2 y 4 GB según resolución de entrada.
+- VRAM estimada en fp16/bf16: en torno a 0,6 GB para pesos, con activaciones adicionales.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (RTX 3050, RTX 4060, T4). Para lotes grandes o alta resolución, A100 o H100.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4070 y superiores.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, transformers.js (navegador), y exportación a otros runtimes compatibles con ONNX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de benchmarks de modelos alternativos de segmentación dicotómica para establecer una comparación cuantitativa fiable.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BiRefNet-V2-DIS5K | 312 M | no aplica | MIT | Hugging Face, ONNX |
+| BiRefNet (v1) | no disponible | no aplica | MIT | Hugging Face |
+| Segment Anything (SAM) | no disponible | no aplica | Apache 2.0 (SAM) | Meta AI |
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BiRefNet-V2-DIS5K | 312.370.807 | no disponible | max F 0,914-0,951 en DIS5K | dinov3-license | Hugging Face |
-| Alternativas DIS | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativos en la información proporcionada para establecer una comparación cuantitativa con estos modelos.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en segmentación de imágenes; no genera texto ni mantiene conversaciones.
-- Riesgo de errores en bordes o regiones ambiguas en imágenes de muy baja calidad o con fondos extremadamente complejos; el HCE elevado en DIS-TE4 (2150) sugiere mayor dificultad en escenas complejas.
-- No se documentan sesgos específicos, pero al entrenarse sobre DIS5K puede heredar los sesgos de composición y categorías de ese dataset.
-- La licencia dinov3-license impone condiciones; debe revisarse el enlace oficial antes de cualquier uso comercial.
-- Los datos de test DIS5K tienen términos de uso no comercial y prohibición de redistribución, lo que condiciona la validación y reproducción de resultados.
-- Requiere `trust_remote_code=True` por el código personalizado, lo que implica ejecutar código del autor.
-- No se especifican limitaciones de resolución de entrada ni de idioma (no aplica).
+- El modelo está entrenado exclusivamente para segmentación dicotómica; no realiza clasificación, descripción ni otras tareas visuales.
+- Riesgo de alucinación de máscaras: puede generar contornos plausibles pero incorrectos en imágenes ambiguas o con objetos muy solapados.
+- El dataset DIS5K tiene términos de uso no comerciales y prohíbe la redistribución; aunque la licencia del modelo es MIT, el uso comercial derivado del entrenamiento debe evaluarse con cautela.
+- No se documentan sesgos específicos, pero al entrenarse sobre un dataset concreto puede tener un rendimiento desigual según el tipo de objeto o dominio de imagen.
+- No soporta texto ni múltiples idiomas; las etiquetas de idioma no aplican.
+- Para producción, conviene validar el rendimiento en el dominio objetivo, ya que los resultados de DIS5K no garantizan un comportamiento equivalente en otros tipos de imágenes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZhengPeng7/BiRefNet-V2-DIS5K
 - Repositorio GitHub: https://github.com/ZhengPeng7/BiRefNet-V2
-- Paper BiRefNet-V2: https://arxiv.org/pdf/2611.11272
-- Paper DIS5K (ECCV 2022): https://arxiv.org/abs/2203.03041
-- Página de DIS5K: https://xuebinqin.github.io/dis/index.html
-- Términos de uso DIS5K: https://github.com/xuebinqin/DIS/blob/main/DIS5K-Dataset-Terms-of-Use.pdf
-- DINOv3 (Meta): https://github.com/facebookresearch/dinov3
-- Licencia DINOv3: https://ai.meta.com/resources/models-and-libraries/dinov3-license
+- Artículo BiRefNet-V2: https://arxiv.org/pdf/2611.11272
+- Artículo DIS5K (ECCV 2022): https://arxiv.org/abs/2203.03041
+- Página del dataset DIS5K: https://xuebinqin.github.io/dis/index.html
+- Términos de uso de DIS5K: https://github.com/xuebinqin/DIS/blob/main/DIS5K-Dataset-Terms-of-Use.pdf
+- DINOv3: https://github.com/facebookresearch/dinov3

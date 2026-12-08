@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Aviation analytics - Cirium",
-      "url": "https://www.cirium.com/",
-      "snippet": "Cirium projects 43,000 aircraft deliveries through 2045 The new Cirium Fleet Forecast projects commercial aircraft deliveries worth …"
-    },
-    {
-      "title": "Dashboard - Cirium",
-      "url": "https://www.cirium.com/analytics-services/dashboard/",
-      "snippet": "Cirium Dashboard provides the latest aviation news, data and analytics on the aviation industry in a single web interface."
-    },
-    {
-      "title": "About - Cirium",
-      "url": "https://www.cirium.com/about/",
-      "snippet": "Cirium is the aviation industry’s most trusted source of analytics. We unify data across fleets, schedules, flights, and traffic and fares …"
-    },
-    {
-      "title": "Fleets Analyzer - Cirium",
-      "url": "https://www.cirium.com/analytics-services/fleets-analyzer/",
-      "snippet": "Understand the global fleet landscape, make decisions around trading aircraft, monitor aircraft portfolios, manage financial risk and …"
-    },
-    {
-      "title": "Schedules and Routes Data - Cirium",
-      "url": "https://www.cirium.com/data/flight-schedules/",
-      "snippet": "Cirium is the gold standard for fresh, accurate data and easy-to-use tools. Our clients around the world view Cirium data as …"
-    }
-  ]
+  "sources": []
 }

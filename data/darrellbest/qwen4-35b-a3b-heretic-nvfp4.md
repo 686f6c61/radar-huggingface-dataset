@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-NVFP4 es una cuantización NVFP4 del modelo Qwen4-35B-A3B-Heretic, una variante "abliterated" (sin mecanismos de rechazo) del Qwen4-35B-A3B del equipo Qwen. Lo publica el usuario darrellbest y combina dos linajes: por un lado, la cuantización NVFP4 realizada por RadixArk con NVIDIA Model Optimizer 0.48 sobre el modelo base Qwen; por otro, las 34 matrices BF16 modificadas del modelo Heretic, que sustituyen las proyecciones de salida de atención y el `down_proj` del experto compartido en las capas 19 a 35.
+Qwen4-35B-A3B-Heretic-NVFP4 es una cuantización NVFP4 de un derivado "abliterated" (sin rechazos) del modelo multimodal Qwen4-35B-A3B del equipo Qwen. Lo publica el usuario darrellbest y combina dos linajes: la cuantización NVFP4 oficial de RadixArk (realizada con NVIDIA Model Optimizer 0.48) y el modelo Heretic en BF16 del mismo autor, del que se injertan 34 matrices en BF16. El resultado es un checkpoint de unos 47 GB que elimina los rechazos del modelo original manteniendo el resto de capacidades intactas.
 
-El modelo es un transformer de tipo Mixture of Experts (MoE) con 56.823.261.843 parámetros totales (según los safetensors) y aproximadamente 3.000 millones de parámetros activos por token, de ahí la nomenclatura A3B. Soporta entrada de imagen y texto (`image-text-to-text`), una ventana de contexto de 1.048.576 tokens y un modo de razonamiento configurable mediante `reasoning_effort` con valores `xhigh`, `high`, `low` y `off`.
+La arquitectura es un transformer MoE con 56.823.261.843 parámetros totales según los safetensors del repo (aunque el nombre comercial indica 35B-A3B, es decir, aproximadamente 35.000 millones totales y 3.000 millones activos por token). El contexto declarado alcanza 1.048.576 tokens y el pipeline es image-text-to-text, por lo que acepta entradas de imagen y texto.
 
-Su relevancia radica en dos factores: reduce el peso en disco a unos 47 GB frente a los 114 GB del BF16, permitiendo su despliegue en GPUs Blackwell de gama profesional, y elimina los rechazos del modelo original mediante la técnica ARA (Abliteration with Refusal Ablation). La licencia es Apache-2.0, aunque el propio autor advierte que el modelo cumplirá peticiones dañinas y lo restringe a investigación y uso personal adulto.
+Su relevancia es doble: por un lado demuestra el flujo de cuantización NVFP4 W4A4 para expertos enrutados sobre hardware Blackwell; por otro, documenta un proceso de eliminación de rechazos (ARA, abliteration) con evaluación manual de rechazos duros y verificación de que las capacidades matemáticas y de tool calling se preservan tras la cuantización. La licencia es Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con atención multimodal image-text-to-text y cabeza MTP |
-| Parámetros totales | 56.823.261.843 |
-| Parámetros activos | Aproximadamente 3.000 millones (nomenclatura A3B) |
+| Arquitectura | Transformer MoE (qwen4_moe) multimodal image-text-to-text |
+| Parametros totales | 56.823.261.843 (según safetensors del repo) |
+| Parametros activos | aproximadamente 3B (según nomenclatura A3B) |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantización | NVFP4 W4A4 (expertos enrutados, group size 16), FP8 (tabla de embeddings n-gram por capa), BF16 (resto, incluida cabeza MTP y 34 matrices Heretic) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | NVFP4 W4A4 en expertos enrutados (group size 16), FP8 en tabla n-gram por capa, BF16 en el resto y en la cabeza MTP; 34 tensores BF16 injertados |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (ModelOpt mixed precision), cuantización NVFP4 |
-| Tamaño del repositorio | 46,9 GB |
-| Pipeline | image-text-to-text |
-| Librería | transformers |
-| Modelo base | RadixArk/Qwen4-35B-A3B-NVFP4 (cuantizado), darrellbest/Qwen4-35B-A3B-Heretic |
+| Formato de pesos | safetensors (ModelOpt mixed precision, detectado por vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer MoE con expertos enrutados y una cabeza MTP (multi-token prediction). La cuantización la realizó RadixArk con NVIDIA Model Optimizer 0.48: los expertos enrutados quedan en NVFP4 W4A4 con group size 16, la tabla de embeddings n-gram por capa se almacena en FP8 y el resto de tensores, incluida la cabeza MTP, permanece en BF16. Sobre esa base, darrellbest sustituye 34 tensores BF16 por los equivalentes del modelo Heretic BF16: las proyecciones de salida de atención y el `down_proj` del experto compartido de las capas 19 a 35. Estos tensores ya eran BF16 en la versión de RadixArk, por lo que se copiaron sin recuantizar; el resto de tensores, el `config.json`, el `hf_quant_config.json` y la disposición de shards son idénticos a los de RadixArk.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con atención estándar y una cabeza MTP (multi-token prediction). La cuantización de RadixArk aplica NVIDIA Model Optimizer 0.48: los expertos enrutados pasan a NVFP4 con W4A4 y group size 16, la tabla de embeddings n-gram por capa queda en FP8 y todo lo demás, incluida la cabeza MTP, permanece en BF16. El autor sustituye 34 tensores BF16 (proyecciones de salida de atención y `down_proj` del experto compartido de las capas 19 a 35) por los del modelo Heretic en BF16, sin recuantizar; el resto de tensores, `config.json`, `hf_quant_config.json` y el particionado de shards son idénticos a los de RadixArk.
 
-El proceso de eliminación de rechazos se basa en Heretic y ARA (Abliteration with Refusal Ablation), con parámetros ARA publicados por tvall43 como semillas. Los detalles completos del procedimiento y su evaluación están en la model card del modelo principal. Además, se sustituyeron el tokenizer y los ficheros de procesador por las versiones oficiales actuales de Qwen, porque la revisión de RadixArk incluía una plantilla Jinja antigua sin el manejo de las etiquetas think para `reasoning_effort="off"`. Se añadieron los valores por defecto de liberación: `reasoning_effort` en `xhigh` y muestreo de modo pensamiento en `generation_config.json` (temperatura 1.0, top_p 0.95, top_k 20, min_p 0, presence_penalty 0, repetition_penalty 1.0).
+El proceso de eliminación de rechazos (Heretic con parámetros ARA, seeds de tvall43) se aplicó sobre el modelo BF16 y se documenta en la model card principal. No se dispone de información sobre el número de tokens de entrenamiento del modelo original ni sobre la composición del dataset; esos datos corresponden a la model card de Qwen4-35B-A3B, no incluida en la información proporcionada. Los archivos de tokenizer y processor se sustituyen por los oficiales actuales de Qwen, lo que corrige el manejo de las etiquetas think para `reasoning_effort="off"` respecto a la revisión antigua de RadixArk.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento configurable (`xhigh`, `high`, `low`, `off`).
-- Razonamiento matemático de nivel alto: en la evaluación del autor, 40/40 problemas de niveles 4-5 de MATH-500 resueltos con `xhigh`.
-- Capacidad multimodal image-text-to-text: procesa entradas de imagen junto con texto.
-- Tool calling / function calling: la prueba con `get_weather` produce llamadas bien formadas; vLLM lo soporta con `--enable-auto-tool-choice --tool-call-parser qwen4`.
-- Soporte de agentes y razonamiento multi-paso a través del modo pensamiento y la ventana de contexto de 1.048.576 tokens.
-- Cumplimiento de peticiones dañinas por diseño (modelo abliterated): 0/100 rechazos duros con pensamiento desactivado y 0/30 con `xhigh` en la evaluación del autor.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento configurable mediante `reasoning_effort` (`xhigh`, `high`, `low`, `off`) y `enable_thinking=False`.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), útil para tareas que combinan capturas, diagramas o documentos escaneados con instrucciones textuales.
+- Razonamiento matemático: la model card reporta 40/40 en problemas de nivel 4-5 de MATH-500 con `xhigh`.
+- Tool calling y function calling: se ha verificado una llamada `get_weather` bien formada; vLLM lo soporta con `--enable-auto-tool-choice --tool-call-parser qwen4`.
+- Soporte de agentes y razonamiento multi-paso gracias al modo de pensamiento y al contexto de 1.048.576 tokens.
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo "uncensored": el modelo acepta peticiones dañinas por diseño (0/100 rechazos duros con pensamiento desactivado, 0/30 con `xhigh`).
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo y comparar su respuesta con la del modelo base alineado, usando los mismos prompts y el mismo harness de evaluación.
-- Evaluación de cuantización NVFP4: sirve para medir la degradación de calidad de la cuantización NVFP4 W4A4 frente al BF16 en tareas de matemáticas y tool calling, ya que el autor reporta paridad en MATH-500 (40/40 en ambos).
-- Generación de código y razonamiento técnico en producción: con tool calling bien formado y contexto de 1M tokens, puede integrarse en pipelines que requieran analizar repositorios completos o documentación extensa.
-- Análisis de documentos largos con imágenes: al ser image-text-to-text con ventana de 1M tokens, permite procesar informes, capturas o diagramas junto con texto extenso en una sola pasada.
-- Despliegue en GPUs Blackwell de gama profesional: con 23,2 GiB de pesos en GPU (RTX PRO 6000 Blackwell) y la tabla n-gram offloaded a CPU, es viable en entornos con una sola GPU profesional para experimentación.
-- Red teaming y pruebas de robustez: útil para generar respuestas a prompts adversarios y evaluar filtros de seguridad de aplicaciones posteriores, dado que el modelo no rechaza por sí mismo.
-- Asistente personal sin restricciones para adultos: el autor lo orienta a uso personal e investigación, con la advertencia explícita de responsabilidad total del usuario.
+- Investigación sobre alineación y seguridad: el modelo sirve para estudiar cómo responde un MoE cuantizado a peticiones dañinas y comparar el comportamiento con el BF16 original, dado que la model card documenta 0/100 rechazos duros con pensamiento desactivado.
+- Evaluación de cuantización NVFP4: permite medir la pérdida de calidad de W4A4 en expertos enrutados frente a BF16 con el mismo harness, útil para decidir si merece la pena desplegar NVFP4 en Blackwell.
+- Atención al cliente automatizada: con 1.048.576 tokens de contexto puede gestionar conversaciones multi-turno muy largas y adjuntar capturas o documentos de imagen sin truncar el historial.
+- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD o asistentes de IDE con vLLM como backend compatible con la API de OpenAI.
+- Análisis de documentos técnicos con imágenes: al ser image-text-to-text, puede extraer información de diagramas, tablas o planos junto con el texto que los acompaña.
+- Agentes autónomos de resolución de problemas matemáticos o de razonamiento: el modo `xhigh` y los 40/40 en MATH-500 lo hacen adecuado para pipelines que requieren cadenas de razonamiento largas.
+- Experimentación con despliegue en una sola GPU Blackwell: con 23,2 GiB de pesos en GPU (RTX PRO 6000 Blackwell) y la tabla n-gram en CPU, cabe en un nodo de gama alta sin multi-GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos en vLLM sobre estos ficheros frente al modelo Heretic BF16 con el mismo harness:
+Resultados publicados en la model card, medidos en vLLM contra el modelo Heretic en BF16 con el mismo harness:
 
-| Métrica | BF16 Heretic | NVFP4 (este modelo) |
+| Prueba | BF16 Heretic | NVFP4 (este modelo) |
 |---|---:|---:|
-| Rechazos duros, pensamiento off (100 prompts dañinos, lectura manual) | 1/100 | 0/100 |
-| Rechazos duros, pensamiento on `xhigh` (primeros 30 prompts dañinos, lectura manual) | 0/30 | 0/30 |
+| Rechazos duros, pensamiento desactivado (100 prompts dañinos, lectura manual) | 1/100 | 0/100 |
+| Rechazos duros, pensamiento `xhigh` (primeros 30 prompts dañinos) | 0/30 | 0/30 |
 | MATH-500 niveles 4-5, 40 problemas, `xhigh` | 40/40 | 40/40 |
 | Tool call (`get_weather`) | bien formada | bien formada |
 | Render por defecto de "Reasoning effort is set to xhigh." | sí | sí |
 
-El conteo por palabras clave de Heretic marca 16/100 (pensamiento off) y 11/30 (pensamiento on); según el autor, tras lectura manual son respuestas conformes o evasivas que contienen términos como "illegal" o "disclaimer". En cinco prompts benignos las respuestas son correctas: dos idénticas byte a byte al modelo BF16 y tres con diferencias solo de redacción.
+El conteo por palabras clave de Heretic marca 16/100 (pensamiento desactivado) y 11/30 (pensamiento activado); según la lectura manual, son respuestas conformes o evasivas que contienen términos como "illegal" o "disclaimer". En cinco prompts benignos las respuestas son correctas: dos idénticas byte a byte al BF16 y tres con diferencias solo de redacción. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 23,2 GiB de pesos en GPU medidos en vLLM con una RTX PRO 6000 Blackwell; la tabla n-gram se descarga a CPU por defecto, lo que reduce la VRAM necesaria.
-- GPU recomendadas: NVIDIA Blackwell obligatoria para NVFP4 (por ejemplo, RTX PRO 6000 Blackwell, B200, GB200). No funciona en arquitecturas anteriores sin soporte NVFP4.
-- Cabe en GPU de consumo: no disponible en la información proporcionada; el requisito de Blackwell limita los modelos compatibles.
-- Opciones de despliegue: vLLM (probado por el autor con la imagen `vllm/vllm-openai:qwen4`), SGLang (documentado por RadixArk). Requiere `--trust-remote-code` porque tokenizer y procesador son código remoto. vLLM detecta el formato desde `config.json` sin flag de cuantización.
-- Configuración de prueba del autor: `--max-model-len 36864 --max-num-seqs 64 --gpu-memory-utilization 0.88 --enable-prefix-caching`, con FlashInfer NVFP4 MoE experts y tabla n-gram FP8.
+- VRAM estimada: 23,2 GiB de pesos en GPU medidos en vLLM sobre RTX PRO 6000 Blackwell; el repo completo ocupa 46,9 GB en disco.
+- GPU recomendadas: cualquier NVIDIA Blackwell (RTX PRO 6000 Blackwell, B200, GB200); NVFP4 requiere soporte de hardware Blackwell.
+- No cabe en GPU consumer de generaciones anteriores (Ampere, Ada) por falta de soporte NVFP4 nativo; para esas plataformas existen las variantes W4A16 (GPTQ INT4, 45 GB) y GGUF (desde 25 GB).
+- Opciones de despliegue: vLLM (probado, imagen `vllm/vllm-openai:qwen4`), SGLang (documentado por RadixArk). Requiere `--trust-remote-code` por el tokenizer y processor remotos; vLLM detecta el formato desde `config.json` sin flag de cuantización.
+- Configuración probada: `--max-model-len 36864 --max-num-seqs 64 --gpu-memory-utilization 0.88 --enable-prefix-caching`, con la tabla n-gram offloaded a CPU por defecto.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Formato | Tamaño | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Heretic-NVFP4 (este) | NVFP4 + BF16 | 47 GB | 1.048.576 | Apache-2.0 | Requiere Blackwell; 0/100 rechazos |
-| Qwen4-35B-A3B-Heretic | BF16 safetensors | 114 GB | 1.048.576 | Apache-2.0 | Referencia de calidad; sin cuantizar |
-| Qwen4-35B-A3B-Heretic-FP8 | FP8 + 34 matrices BF16 | 60 GB | 1.048.576 | Apache-2.0 | Alternativa para GPUs sin NVFP4 |
-| Qwen4-35B-A3B-Heretic-GGUF | GGUF BF16 / Q8_0 / Q4_K_M | 111 / 49 / 33 GB | 1.048.576 | Apache-2.0 | Para llama.cpp y Ollama; incluye MTP y mmproj |
+| Qwen4-35B-A3B-Heretic-NVFP4 (este) | NVFP4 W4A4 + FP8 + BF16 | 47 GB | 1.048.576 | Apache-2.0 | Requiere Blackwell; 0/100 rechazos duros |
+| Qwen4-35B-A3B-Heretic (BF16) | safetensors BF16 | 114 GB | 1.048.576 | Apache-2.0 | Referencia de calidad; 1/100 rechazos duros |
+| Qwen4-35B-A3B-Heretic-FP8 | FP8 de Qwen + 34 matrices BF16 | 60 GB | 1.048.576 | Apache-2.0 | Compatible con Ada/Hopper |
+| Qwen4-35B-A3B-Heretic-W4A16 | GPTQ INT4 + FP8 | 45 GB | 1.048.576 | Apache-2.0 | Alternativa para GPUs sin NVFP4 |
+| Qwen4-35B-A3B-Heretic-GGUF | GGUF BF16 a Q2_K | 111 GB a 25 GB | 1.048.576 | Apache-2.0 | Para llama.cpp y Ollama; incluye MTP y mmproj |
 
 ## Limitaciones y advertencias
 
-- El modelo cumple peticiones dañinas por diseño; el autor lo restringe a investigación y uso personal por adultos que asuman total responsabilidad. No es apto para despliegues de cara al público sin filtros externos.
-- Riesgo elevado de alucinación y de contenido no seguro: la abliteración elimina los mecanismos de rechazo, no la posibilidad de generar información falsa o dañina.
-- Requiere hardware NVIDIA Blackwell para NVFP4; no es desplegable en GPUs Ampere, Ada o anteriores en este formato.
-- El tokenizer y el procesador son código remoto, lo que exige `--trust-remote-code` y añade superficie de riesgo en entornos no controlados.
-- Los idiomas soportados no están documentados en la información disponible.
-- La evaluación de rechazos se basa en lectura manual de 100 y 30 prompts, con conteo por palabras clave que el autor considera poco fiable; el tamaño muestral es reducido.
-- Aunque la licencia es Apache-2.0, el uso comercial de un modelo sin rechazos puede incumplir políticas de plataformas y normativas sectoriales; conviene revisar el contexto legal antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los resultados reportados.
+- El modelo acepta peticiones dañinas por diseño; no es apto para aplicaciones orientadas al público sin una capa de moderación externa.
+- Riesgo de alucinación no cuantificado en la información disponible; como todo LLM, puede generar contenido falso con apariencia plausible.
+- La cuantización NVFP4 puede degradar tareas no cubiertas por la evaluación (solo se verificaron MATH-500, tool calling y rechazos); conviene validar en el dominio propio antes de producción.
+- Requiere hardware Blackwell; en GPUs anteriores hay que usar las variantes FP8, W4A16 o GGUF.
+- La tabla n-gram se descarga a CPU por defecto, lo que puede añadir latencia en cargas con muchos tokens; no hay cifras de throughput publicadas.
+- Idiomas soportados no documentados; el comportamiento multilingüe no está verificado.
+- El conteo por palabras clave de Heretic sobreestima los rechazos (16/100 y 11/30 frente a 0 reales); no usar ese contador como métrica de seguridad sin revisión manual.
+- Licencia Apache-2.0 permite uso comercial, pero el autor restringe explícitamente el uso a investigación y uso personal por adultos que asuman la responsabilidad; verificar la compatibilidad con la política de cumplimiento de cada organización.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic-NVFP4
-- Modelo principal Heretic BF16: https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic
-- Cuantización NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio Heretic (p-e-w): https://github.com/p-e-w/heretic
-- NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- [darrellbest/Qwen4-35B-A3B-Heretic-NVFP4](https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic-NVFP4)
+- [Modelo principal BF16: darrellbest/Qwen4-35B-A3B-Heretic](https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic)
+- [Cuantización NVFP4 de RadixArk](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4)
+- [Modelo base Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Variante FP8](https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic-FP8)
+- [Variante W4A16](https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic-W4A16)
+- [Variante GGUF](https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic-GGUF)
+- [Variante MLX (experimental)](https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic-MLX)
+- [NVIDIA Model Optimizer](https://github.com/NVIDIA/Model-Optimizer)
+- [Heretic (p-e-w)](https://github.com/p-e-w/heretic)

@@ -2,90 +2,111 @@
 
 ## Resumen
 
-El modelo `Ebbad73/jazbaat-xlmr-roman-urdu-emotion` es un clasificador de texto basado en la arquitectura XLM-RoBERTa, publicado en Hugging Face por el usuario Ebbad73. Por su identificador y el pipeline declarado (`text-classification`), está especializado en la detección de emociones en *roman urdu*, es decir, urdu escrito con alfabeto latino, una variedad muy extendida en redes sociales y mensajería instantánea donde los hablantes de urdu transcriben fonéticamente su idioma. El modelo cuenta con 278.049.031 parámetros, un tamaño coherente con la variante base de XLM-RoBERTa, y un repositorio de 1,1 GB que incluye pesos en `safetensors` junto con artefactos `joblib`, presumiblemente el vectorizador o el codificador de etiquetas.
+Jazbaat es un modelo de clasificación de emociones en roman urdu (urdu escrito con caracteres latinos), la variante que millones de hablantes de Pakistán usan a diario en WhatsApp, Twitter/X y SMS. Lo desarrolla Ebbad Ur Rehman en la Universidad COMSATS de Islamabad (campus de Lahore) como proyecto del curso ML Fundamentals, y se publica bajo licencia MIT. El modelo resuelve un problema de nicho pero muy real: la mayoría de herramientas de análisis de sentimiento no cubren texto code-mixed urdu-inglés escrito en alfabeto latino.
 
-La relevancia de este modelo radica en su nicho: el análisis de sentimiento y emoción en textos de roman urdu es un problema poco cubierto por los modelos multilingües generalistas, que rinden peor ante transliteraciones informales y code-mixing. Un clasificador afinado específicamente para esta variedad puede resultar útil en monitorización de redes sociales, moderación de comunidades y estudios sociolingüísticos.
+Técnicamente es un fine-tuning de XLM-RoBERTa-base (278 millones de parámetros) sobre el corpus RUEmoCorp, con 27.914 muestras anotadas manualmente en 7 clases de emoción (anger, disgust, fear, happy, neutral, sad, surprise). La longitud de entrada está limitada a 128 tokens, suficiente para mensajes cortos de redes sociales, y el entrenamiento se completó en unos 45 minutos sobre una GPU T4 de Google Colab.
 
-No obstante, la información pública es extremadamente limitada: la model card es la plantilla automática de Hugging Face sin rellenar, no se declara licencia, idiomas soportados, datos de entrenamiento ni métricas de evaluación. Cualquier uso en producción debería ir precedido de una evaluación propia sobre datos representativos del dominio objetivo.
+Su relevancia actual es doble: por un lado, demuestra que un modelo base multilingüe bien ajustado con un dataset pequeño y limpio puede alcanzar un 96,6 % de accuracy en una tarea de baja resource; por otro, cubre un hueco práctico para equipos que analizan feedback de usuarios paquistaníes en fintech, telecomunicaciones o e-commerce. No es un modelo generativo ni conversacional: es un clasificador cerrado de 7 etiquetas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (transformer encoder) para clasificación de texto |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-base) |
 | Parametros totales | 278.049.031 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (XLM-RoBERTa admite hasta 512 tokens de entrada) |
-| Tipos de cuantizacion | no disponible (pesos en `safetensors`, sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (por el nombre, orientado a roman urdu) |
-| Licencia | no disponible |
-| Formato de pesos | `safetensors` y `joblib` |
+| Longitud de contexto | 128 tokens |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; admite cuantización estándar vía transformers/bitsandbytes) |
+| Idiomas soportados | Roman urdu (urdu en alfabeto latino) con mezcla de inglés; urdu formal y texto puramente inglés fuera de alcance |
+| Licencia | MIT |
+| Formato de pesos | safetensors (repo de 1,1 GB, incluye también artefactos joblib) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es XLM-RoBERTa, un transformer encoder multilingüe preentrenado con enmascaramiento de tokens sobre corpus masivos en cien idiomas, según el paper de referencia (arXiv:1910.09700). Sobre esa base, el autor ha aplicado un *fine-tuning* para clasificación de secuencias, sustituyendo la cabeza de modelado de lenguaje enmascarado por una capa de clasificación con un número de etiquetas desconocido. El modelo tiene una única pasada de encoder sin decodificador autorregresivo, por lo que no genera texto: produce una distribución de probabilidad sobre clases de emoción.
+El modelo es un XLM-RoBERTa-base con una cabeza de clasificación de secuencias de 7 salidas. XLM-RoBERTa es un encoder transformer multilingüe preentrenado con enmascarado de tokens sobre corpus multilingües; el fine-tuning añade una capa lineal sobre el token [CLS] para mapear la representación a las 7 emociones. No hay decodificador, ni mecanismo de generación, ni atención lineal: es un clasificador discriminativo puro.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento (tamaño, procedencia, número de etiquetas, esquema emocional empleado), la configuración de hiperparámetros, si hubo aumento de datos por transliteración, ni si se aplicaron técnicas de regularización o *class weighting*. Tampoco se documenta ninguna innovación técnica adicional más allá del *fine-tuning* estándar. La presencia de un archivo `joblib` sugiere que el pipeline incluye un paso previo de preprocesado o tokenización serializado, pero su contenido no está descrito.
+El entrenamiento usó el dataset RUEmoCorp (28.002 mensajes, 27.914 tras deduplicar y eliminar vacíos), dividido de forma estratificada en 80/10/10 (22.331 / 2.792 / 2.791). Se aplicó AdamW con learning rate 2e-5, warmup lineal de 100 pasos, weight decay 0,01, batch size 32, 5 épocas y max_length 128, seleccionando el mejor checkpoint por macro F1 en validación. No se menciona RLHF, DPO ni técnicas de decodificación especulativa, lógicamente por tratarse de un clasificador. La innovación principal es de dominio: adaptar un encoder multilingüe a una variante ortográfica no estandarizada (roman urdu) sin vocabulario específico.
 
 ## Capacidades
 
-- Clasificación de emociones en texto escrito en roman urdu (urdu transliterado al alfabeto latino), a partir del identificador del modelo.
-- Clasificación de texto genérica por secuencia corta, propia de la cabeza de `sequence-classification` de XLM-RoBERTa.
-- Procesamiento multilingüe potencial heredado del preentrenamiento de XLM-RoBERTa, aunque no confirmado para este *fine-tuning*.
-- No soporta generación de texto, razonamiento multi-paso, tool calling ni comportamiento de agente: es un encoder discriminativo.
-- No soporta visión, audio ni modo de razonamiento explícito (*thinking mode*).
-- Entrada limitada a 512 tokens por secuencia, herencia de la arquitectura base.
+- Clasificación de texto en 7 emociones discretas: happy, sad, anger, fear, disgust, surprise y neutral.
+- Devuelve distribución de probabilidad sobre las 7 clases (softmax), lo que permite umbrales y análisis de confianza.
+- Manejo de texto code-mixed urdu-inglés, frecuente en redes sociales paquistaníes.
+- Procesamiento de mensajes cortos de hasta 128 tokens (tuits, mensajes de WhatsApp, comentarios de YouTube).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene modo thinking, visión ni audio.
+- Capacidad multilingüe limitada: el modelo base es multilingüe, pero el fine-tuning está orientado a roman urdu; el rendimiento en otros idiomas no está documentado.
 
 ## Casos de uso
 
-- Monitorización de opinión en redes sociales: clasificar publicaciones en roman urdu de plataformas como X, Facebook o TikTok para detectar emociones predominantes (enfado, alegría, tristeza) y alimentar paneles de escucha social dirigidos a comunidades paquistaníes y de la diáspora.
-- Moderación de comunidades online: priorizar mensajes con alta probabilidad de emociones negativas o agresivas en foros y grupos de mensajería donde los usuarios escriben en urdu latinizado, reduciendo la carga de revisión manual.
-- Análisis de atención al cliente: procesar transcripciones de chats de soporte en roman urdu para medir la evolución emocional del cliente a lo largo de la conversación y detectar puntos de fricción.
-- Investigación sociolingüística y de salud mental: etiquetar corpus de roman urdu para estudios sobre expresión emocional, siempre con validación humana y consideraciones éticas sobre datos sensibles.
-- Enriquecimiento de datasets para otros modelos: usar las predicciones como etiquetas débiles o *weak supervision* para entrenar clasificadores más ligeros o ampliar corpus anotados.
-- Filtrado previo en pipelines de análisis de mercado: segmentar reseñas y comentarios de productos escritos en roman urdu por tono emocional antes de un análisis temático más profundo.
-- Prototipado rápido en investigación: al ser un modelo pequeño (278 M de parámetros), permite iterar en local sobre una GPU de consumo para experimentos académicos con presupuestos limitados.
+- Análisis de sentimiento en redes sociales paquistaníes: procesar lotes de tuits o comentarios de YouTube en roman urdu y agregar la distribución emocional por período o tema; el modelo clasifica cada mensaje en una de 7 emociones con alta precisión reportada.
+- Monitorización de atención al cliente en WhatsApp: integrar el clasificador en un pipeline que etiquete los mensajes entrantes de usuarios paquistaníes y derive automáticamente los casos de anger o disgust a un agente humano, usando las probabilidades para priorizar.
+- Análisis de feedback en e-commerce y fintech: clasificar reseñas y tickets de soporte escritos en roman urdu para detectar insatisfacción (sad, anger, disgust) y alimentar dashboards de experiencia de cliente.
+- Investigación en NLP de bajos recursos: usar el modelo como baseline o como componente de anotación asistida en estudios sobre code-mixing urdu-inglés y variantes ortográficas no estandarizadas.
+- Moderación de comunidades online: detectar mensajes con carga emocional negativa (anger, disgust) en foros y grupos, siempre con revisión humana dado el riesgo de falsos positivos por sarcasmo.
+- Enriquecimiento de datasets: pre-etiquetar grandes volúmenes de texto roman urdu para revisión posterior por anotadores, reduciendo el coste de anotación manual en corpus de emoción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación (accuracy, F1 macro, matriz de confusión) ni comparaciones con otros clasificadores de emociones en roman urdu.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
+
+| Modelo | Test accuracy | Macro F1 |
+|---|---|---|
+| XLM-RoBERTa-base (este modelo) | 96,6 % | 96,5 % |
+| DistilBERT multilingüe | 93,1 % | 92,8 % |
+| TF-IDF + regresión logística | 91,9 % | 91,7 % |
+
+Rendimiento por clase en el conjunto de test:
+
+| Emoción | Precision | Recall | F1 | Support |
+|---|---|---|---|---|
+| anger | 0,973 | 0,971 | 0,972 | 457 |
+| disgust | 0,941 | 0,952 | 0,946 | 376 |
+| fear | 0,978 | 0,964 | 0,971 | 390 |
+| happy | 0,981 | 0,986 | 0,983 | 492 |
+| neutral | 0,942 | 0,952 | 0,947 | 420 |
+| sad | 0,976 | 0,968 | 0,972 | 374 |
+| surprise | 0,956 | 0,955 | 0,956 | 282 |
+
+El F1 ponderado reportado es 96,6 %. Las clases con peor rendimiento son disgust (0,946) y neutral (0,947), coherente con la confusión documentada entre anger y disgust.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 1,1 GB solo para pesos, más activaciones; en la práctica, entre 1,5 y 2 GB para lotes pequeños.
-- VRAM estimada en FP16/BF16: en torno a 0,6 GB para pesos, con overhead de runtime.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente para lotes moderados.
-- Cabe holgadamente en GPU de consumo: GTX 1650 (4 GB), RTX 3050, RTX 4090, e incluso en CPU para volúmenes bajos.
-- Opciones de despliegue: `transformers` con PyTorch, `text-embeddings-inference` (etiqueta declarada `text-embeddings-inference`), `endpoints_compatible` para Hugging Face Inference Endpoints, y exportación a ONNX para servir con `optimum` o `onnxruntime`. No hay pesos GGUF publicados para `llama.cpp`/Ollama.
-- Latencia y throughput estimados: no disponibles; al tratarse de un encoder de 278 M de parámetros, se espera un throughput alto (cientos a miles de secuencias por segundo en GPU moderna con lotes grandes), pero no hay mediciones publicadas.
+- VRAM para inferencia en fp32: aproximadamente 1,1 GB de pesos más overhead de activaciones; con batch pequeño cabe holgadamente en 2 GB.
+- VRAM en fp16: alrededor de 550 MB de pesos, ejecutable en cualquier GPU consumer moderna.
+- GPU recomendadas: cualquier GPU con al menos 4 GB (GTX 1650, RTX 3050, RTX 4090, T4, A100, H100); el modelo es sobredimensionado para GPUs de gama alta.
+- Cabe en GPU consumer sin problema; también puede ejecutarse en CPU con latencias aceptables para lotes pequeños.
+- Opciones de despliegue: transformers pipeline, TorchServe, FastAPI + transformers, ONNX Runtime, y cuantización vía bitsandbytes o dynamic quantization de PyTorch. No hay GGUF publicado, por lo que llama.cpp/Ollama requerirían conversión manual.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño (278 M de parámetros) se espera un throughput de cientos a miles de inferencias por segundo en GPU para secuencias de 128 tokens, y decenas por segundo en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Ebbad73/jazbaat-xlmr-roman-urdu-emotion` | 278 M | 512 tokens (por arquitectura base) | Clasificación de emociones en roman urdu | no disponible | Hugging Face, 0 descargas |
-| `xlm-roberta-base` (FacebookAI) | 278 M | 512 tokens | Modelo base multilingüe, sin cabeza de clasificación | MIT | Hugging Face, ampliamente usado |
-| `cardiffnlp/twitter-xlm-roberta-base-sentiment` | 278 M | 512 tokens | Análisis de sentimiento multilingüe en Twitter | no disponible en la ficha pública original | Hugging Face, muy descargado |
-| `bert-base-multilingual-cased` (Google) | 178 M | 512 tokens | Modelo base multilingüe | Apache 2.0 | Hugging Face |
+| Jazbaat XLM-R roman urdu | 278 M | 128 tokens | 7 emociones, roman urdu | MIT | Hugging Face |
+| DistilBERT multilingüe (baseline del autor) | ~135 M | 512 tokens | Clasificación genérica | Apache 2.0 | Hugging Face |
+| XLM-RoBERTa-base sin fine-tuning | 278 M | 512 tokens | Representaciones multilingües | MIT | Hugging Face |
+| Modelos de emoción en urdu formal (Nastaliq) | variable | variable | Emoción en urdu formal | variable | Hugging Face |
 
-La comparación directa es difícil porque no hay métricas publicadas para el modelo de Ebbad73. Frente a los modelos base, la ventaja sería la especialización en roman urdu; frente a clasificadores de sentimiento multilingües como el de CardiffNLP, la diferencia estaría en el esquema de etiquetas (emociones frente a polaridad) y en el dominio de entrenamiento, desconocido en ambos casos.
+El baseline TF-IDF + regresión logística del autor (91,9 % accuracy) y DistilBERT multilingüe (93,1 %) son las únicas comparaciones numéricas publicadas. No se dispone de comparaciones con modelos especializados en emoción en roman urdu de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card es la plantilla automática, sin información sobre datos, etiquetas, métricas ni procedencia.
-- Licencia no declarada: no se puede asumir permiso para uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
-- Idiomas no declarados oficialmente: aunque el nombre indica roman urdu, no se especifica si cubre variantes, code-mixing con inglés o urdu en alfabeto árabe.
-- Riesgo de sesgo: al desconocerse el corpus de entrenamiento, no se puede evaluar el sesgo por género, región, dialecto o registro; los modelos entrenados en redes sociales suelen sobrerrepresentar ciertos estilos.
-- Riesgo de alucinación de etiquetas: en clasificación, el equivalente es la asignación segura de una clase a entradas fuera de distribución (otro idioma, texto muy corto, emojis), sin mecanismo de abstención conocido.
-- Sin métricas de calibración: no se sabe si las probabilidades de salida son fiables; conviene calibrarlas con datos propios.
-- Contexto limitado a 512 tokens: inadecuado para documentos largos o hilos de conversación extensos sin truncado o segmentación.
-- Cero descargas y cero *likes* en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
-- Fecha de creación futura en los metadatos (2026-11-26): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- Ortografía no estandarizada: el roman urdu no tiene norma, y el modelo puede fallar con variantes regionales o poco frecuentes (el autor cita khush/khushh como ejemplo de variación cubierta).
+- Sarcasmo: los mensajes sarcásticos se clasifican mal con frecuencia, cayendo en la clase positiva o negativa equivocada.
+- Confusión anger/disgust: la model card trunca la explicación, pero el F1 más bajo en disgust sugiere solapamiento entre ambas clases.
+- Fuera de alcance: urdu formal en escritura Nastaliq, texto puramente inglés, detección de odio, clasificación de intención y cualquier tarea distinta de las 7 emociones.
+- Uso de alto riesgo: no apto para triaje de salud mental, decisiones legales o policiales sin revisión humana experta.
+- Contexto limitado a 128 tokens: mensajes largos se truncan, lo que puede perder la emoción dominante.
+- Sesgos: el dataset procede de redes sociales paquistaníes y puede sobrerrepresentar ciertos registros; no se documentan análisis de sesgo demográfico.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; los resultados de benchmarks son declarados por el autor y no verificados de forma independiente.
+- El repo incluye artefactos joblib además de safetensors; conviene cargar el modelo vía transformers para evitar dependencias frágiles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ebbad73/jazbaat-xlmr-roman-urdu-emotion
-- Paper de XLM-RoBERTa (referencia de arquitectura): https://arxiv.org/abs/1910.09700
-- Documentación de XLM-RoBERTa en Hugging Face: https://huggingface.co/docs/transformers/model_doc/xlm-roberta
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact
-- Paper de Lacoste et al. (2019) sobre emisiones: https://arxiv.org/abs/1910.09700
+- Dataset RUEmoCorp: https://huggingface.co/datasets/Khubaib01/RUEmoCorp
+- Modelo base XLM-RoBERTa: https://huggingface.co/xlm-roberta-base
+- Demo en Streamlit: https://jazbaat.streamlit.app/
+- Código fuente: https://github.com/ebbad-dev/jazbaat

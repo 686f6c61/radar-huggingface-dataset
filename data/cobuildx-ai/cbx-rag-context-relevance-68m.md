@@ -1,99 +1,100 @@
 # CobuildX-AI/cbx-rag-context-relevance-68M
 
 ## Resumen
-cbx-rag-context-relevance-68M es un clasificador de texto de 68 millones de parametros desarrollado por CobuildX-AI, especializado en evaluar la relevancia del contexto recuperado en sistemas RAG (Retrieval-Augmented Generation). Dado un par formado por una pregunta y un conjunto de pasajes recuperados, el modelo determina, oracion por oracion, si cada fragmento del contexto es relevante para responder a la pregunta, y agrega esos juicios en dos metricas: la fraccion de relevancia (oraciones relevantes sobre el total) y la precision de contexto (si los pasajes relevantes aparecen primero en el ranking de recuperacion).
 
-El modelo se construye mediante fine-tuning del encoder jhu-clsp/ettin-encoder-68m, una arquitectura ModernBERT de 68.145.666 parametros. Forma parte de una familia de cuatro evaluadores RAG de CobuildX-AI (faithfulness, response relevance, context relevance y context utilization) que comparten el mismo wrapper de inferencia `cbx_rag_eval.py` y el mismo encoder base. Esta especializacion lo hace util como componente de evaluacion automatica dentro de pipelines de RAG, donde medir la calidad del retrieval es tan importante como medir la calidad de la generacion.
+cbx-rag-context-relevance-68M es un modelo de clasificación de texto desarrollado por CobuildX-AI, diseñado específicamente para evaluar sistemas de generación aumentada por recuperación (RAG). Su función es determinar qué frases del contexto recuperado son realmente relevantes para una pregunta dada, devolviendo una puntuación y una marca de relevancia por frase, una fracción de relevancia agregada y una métrica de precisión de contexto cuando se proporcionan múltiples pasajes. Es uno de los cuatro evaluadores CBX RAG, junto con los modelos de fidelidad, relevancia de respuesta y utilización de contexto.
 
-Su relevancia actual radica en que aborda una de las metricas mas costosas de calcular en produccion RAG: la relevancia del contexto. Al ser un modelo de 68M, puede ejecutarse en CPU o en GPU de gama consumer con latencias de decimas de segundo por llamada, lo que permite evaluar en linea o en lotes sin depender de APIs externas de LLM. La licencia Apache-2.0 sobre pesos y codigo facilita su integracion comercial.
+El modelo se construye mediante ajuste fino supervisado sobre jhu-clsp/ettin-encoder-68m, un encoder de arquitectura ModernBERT con 68,1 millones de parámetros totales. Su ventana de contexto y sus capacidades lingüísticas heredan las del modelo base, si bien la model card solo declara soporte para inglés. La relevancia práctica del modelo radica en que automatiza una parte crítica del pipeline de evaluación RAG: medir si el recuperador está trayendo pasajes útiles, algo que normalmente requiere anotación humana o modelos generativos de gran tamaño.
 
-## Especificaciones tecnicas
+La versión actual es v0.2, publicada bajo licencia Apache-2.0 tanto para pesos como para código. El repositorio ocupa 0,3 GB en formato safetensors, lo que facilita su despliegue en entornos con recursos limitados. El modelo se distribuye junto con un wrapper Python (`cbx_rag_eval`) que gestiona la división de texto en frases y la lógica de perfiles de entrada.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), fine-tune de jhu-clsp/ettin-encoder-68m |
-| Parametros totales | 68.145.666 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | ModernBERT (encoder) |
+| Parámetros totales | 68.145.666 |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el modelo base admite cuantizacion a fp16/bf16/int8 segun el runtime, pero no se documenta en la model card) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 (pesos y codigo) |
+| Tipos de cuantización | no disponible (pesos en safetensors; el wrapper admite fp16 y fp32) |
+| Idiomas soportados | inglés |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo es un encoder transformer de tipo ModernBERT con 68M de parametros, obtenido por fine-tuning del checkpoint jhu-clsp/ettin-encoder-68m. La tarea es de clasificacion a nivel de oracion: cada oracion del contexto se evalua en el contexto de sus dos vecinas por cada lado, lo que permite al encoder capturar dependencias locales sin necesidad de procesar el documento completo en una sola ventana. El wrapper `cbx_rag_eval.py` se encarga de la segmentacion en oraciones y de la agregacion de las puntuaciones.
 
-El entrenamiento se realizo sobre los subconjuntos CUAD (contratos) y FinQA (informes financieros) del dataset RAGBench (Friel et al., 2024, CC BY 4.0). El conjunto de entrenamiento contiene 1.530 respuestas de CUAD y 12.502 de FinQA; el de test, 510 respuestas de CUAD (102 contratos) y 2.294 de FinQA. Las etiquetas no fueron anotadas por humanos: se generaron por voto mayoritario entre las etiquetas originales de RAGBench y dos pasadas de revisores LLM (Claude Haiku para CUAD; Claude Haiku y gpt-5.4-mini para FinQA), con auditorias ciegas mediante Claude Opus y Claude Sonnet. Todos los umbrales y ajustes se fijaron sobre validacion. El wrapper aplica dos perfiles de segmentacion (`contract` con saltos de linea y NLTK punkt; `financial` con lineas en blanco y pysbd) que alteran ligeramente las metricas respecto a usar las segmentaciones originales de RAGBench.
+El modelo parte de jhu-clsp/ettin-encoder-68m, un encoder ModernBERT de 68 millones de parámetros. Sobre esta base se realiza un ajuste fino para una tarea de clasificación a nivel de frase: cada frase del contexto se evalúa junto con dos frases vecinas a cada lado, lo que proporciona un contexto local de cinco frases por decisión. El wrapper divide el texto según perfiles predefinidos (`contract`, `financial`) y permite omitir el divisor si el usuario proporciona sus propias frases.
+
+Los datos de entrenamiento proceden de los subconjuntos CUAD (contratos) y FinQA (informes financieros) del dataset RAGBench (CC BY 4.0). El conjunto de entrenamiento contiene 1.530 respuestas de CUAD y 12.502 de FinQA; el de test, 510 respuestas de CUAD (102 contratos) y 2.294 de FinQA. Las etiquetas de relevancia de contexto en CUAD se generaron por voto mayoritario entre RAGBench y dos pasadas de Claude Haiku, mientras que las de FinQA se mantuvieron tal como las produjo RAGBench. Las etiquetas fueron revisadas por LLMs (Claude Opus y Claude Sonnet en auditorías ciegas), no por anotadores humanos. Todos los umbrales y configuraciones se fijaron sobre validación.
 
 ## Capacidades
-- Clasificacion de relevancia a nivel de oracion: devuelve una puntuacion y un flag booleano de relevancia para cada oracion del contexto.
-- Calculo de la fraccion de relevancia a nivel de respuesta, con la convencion de RAGBench (oraciones relevantes / total de oraciones).
-- Calculo de precision de contexto cuando hay dos o mas pasajes, evaluando si los pasajes relevantes estan mejor rankeados.
-- Procesamiento por perfiles (`contract`, `financial`, `auto`) adaptados a documentos largos unicos o a conjuntos de pasajes cortos con cifras y tablas.
-- Acepta oraciones pre-segmentadas por el usuario (`answer_sentences=`), evitando el splitter interno para maxima fidelidad.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue limitada al ingles.
+
+- Clasificación de relevancia a nivel de frase: para cada frase del contexto, devuelve una puntuación y una marca booleana de relevancia.
+- Cálculo de fracción de relevancia: proporción de frases relevantes sobre el total de frases del contexto, con la convención de RAGBench.
+- Cálculo de precisión de contexto: precisión media sobre los pasajes en el orden de recuperación, cuando hay dos o más pasajes.
+- Procesamiento por perfiles: `contract` para documentos únicos y largos, `financial` para múltiples pasajes cortos con números y tablas, y `auto` para selección automática según el número de pasajes.
+- Entrada de frases presegmentadas: permite pasar listas de frases por pasaje para evitar el divisor interno y maximizar la precisión.
+- Ejecución en GPU y CPU: el wrapper soporta fp16 en GPU y fp32 en CPU.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-- Evaluacion automatica de pipelines RAG en produccion: integrar el modelo como juez de retrieval para medir la fraccion de contexto relevante en cada consulta y detectar degradaciones del indice o del retriever.
-- Monitorizacion de calidad en atencion al cliente automatizada: ejecutar el modelo sobre los pasajes recuperados antes de la generacion para alertar cuando la precision de contexto cae por debajo de un umbral, evitando respuestas fundamentadas en contexto irrelevante.
-- Benchmarking de estrategias de retrieval: comparar distintos retrievers (BM25, embeddings densos, hibridos) calculando context precision sobre el mismo conjunto de preguntas, gracias a la salida de precision de contexto.
-- Evaluacion de sistemas RAG sobre contratos: usar el perfil `contract` para medir la relevancia oracion a oracion en documentos legales largos, donde la fraccion agregada es casi constante y conviene usar las puntuaciones por oracion.
-- Auditoria de asistentes financieros: con el perfil `financial`, evaluar si los pasajes con cifras y tablas recuperados para preguntas sobre informes contienen la informacion necesaria antes de que el LLM genere la respuesta.
-- Construccion de datasets de evaluacion RAG: generar etiquetas de relevancia de contexto a bajo coste (68M de parametros, inferencia en CPU viable) para entrenar o validar otros modelos de evaluacion.
-- Filtrado previo al generador: descartar pasajes cuyas oraciones no se marcan como relevantes antes de pasarlos al LLM, reduciendo tokens de entrada y riesgo de distraccion del generador.
+
+- Evaluación de recuperadores en pipelines RAG: el modelo permite medir, para cada consulta, qué porcentaje del contexto recuperado es realmente relevante, lo que ayuda a comparar configuraciones de retrievers (por ejemplo, distintos tamaños de top-k o modelos de embeddings) sin anotación manual.
+- Monitorización de calidad en producción: integrado en un pipeline de observabilidad, puede puntuar cada respuesta RAG en tiempo de ejecución y disparar alertas cuando la fracción de relevancia cae por debajo de un umbral, señalando posibles fallos del recuperador o cambios en la distribución de consultas.
+- Ajuste de la estrategia de chunking: al evaluar la relevancia por frase, permite comparar distintas estrategias de segmentación de documentos (por ejemplo, chunking por párrafo frente a chunking por ventana deslizante) y elegir la que maximice la proporción de frases relevantes.
+- Evaluación de precisión de contexto en sistemas multi-pasaje: en configuraciones que recuperan varios pasajes, el modelo calcula si los pasajes relevantes aparecen primero, lo que es útil para validar el reordenamiento (reranking) del recuperador.
+- Auditoría de conjuntos de datos de evaluación RAG: el modelo puede aplicarse sobre datasets existentes para verificar la coherencia de las etiquetas de relevancia o para generar etiquetas adicionales en dominios con contratos o informes financieros.
+- Filtrado previo de contexto antes de la generación: aunque no es su función principal, las puntuaciones por frase pueden usarse para descartar frases irrelevantes antes de pasarlas al modelo generador, reduciendo el consumo de tokens y el riesgo de distracción del generador.
+- Evaluación en dominios con documentos largos: el perfil `contract` está diseñado para documentos únicos de cientos de frases (el ejemplo de la model card usa un contrato de unas 414 frases), lo que permite evaluar la relevancia en escenarios de contexto extenso.
 
 ## Benchmarks y rendimiento
-La model card no publica una tabla de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un clasificador especializado. Los unicos datos cuantitativos disponibles son de validacion y de velocidad:
 
-| Metrica | Valor |
-|---|---|
-| AUROC a nivel de oracion (CUAD), splitter del wrapper vs. splits originales de RAGBench | 0.920 vs. 0.942 |
-| AUROC a nivel de oracion (FinQA), splitter del wrapper vs. splits originales de RAGBench | 0.962 vs. 0.965 |
-| RMSE a nivel de respuesta (CUAD), splitter del wrapper vs. splits originales | 0.034 vs. 0.034 |
-| RMSE a nivel de respuesta (FinQA), splitter del wrapper vs. splits originales | 0.070 vs. 0.066 |
-| Latencia, un contrato (~414 oraciones), GPU NVIDIA TITAN RTX fp16 | 1,02 s |
-| Latencia, un contrato (~414 oraciones), CPU 8 hilos fp32 | 43,87 s |
-| Latencia, varios pasajes cortos (~29 oraciones), GPU | 0,10 s |
-| Latencia, varios pasajes cortos (~29 oraciones), CPU | 1,71 s |
+La model card no presenta resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo. Sin embargo, sí incluye métricas de validación sobre los conjuntos CUAD y FinQA, comparando el uso del divisor de frases del wrapper frente a los splits de frase originales de RAGBench:
 
-La model card menciona baselines de RAGAS, GPT-3.5 y TruLens tomados de RAGBench (no re-ejecutados), pero no incluye la tabla de resultados completa en la informacion disponible.
+| Métrica | Con splits de RAGBench | Con divisor del wrapper |
+|---|---|---|
+| AUROC por frase (CUAD) | 0,942 | 0,920 |
+| AUROC por frase (FinQA) | 0,965 | 0,962 |
+| RMSE a nivel de respuesta (CUAD) | 0,034 | 0,034 |
+| RMSE a nivel de respuesta (FinQA) | 0,066 | 0,070 |
+
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: inferior a 1 GB en fp16 para los 68M de parametros (aproximadamente 136 MB de pesos mas overhead de activaciones y del tokenizer); el repo ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor reporta mediciones en NVIDIA TITAN RTX. Una RTX 3060, RTX 4060 o superior es mas que suficiente.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Despliegue: el wrapper oficial `cbx_rag_eval.py` sobre PyTorch/Transformers; al ser un encoder ModernBERT estandar, tambien puede servirse con Text Embeddings Inference (TEI), vLLM (soporte de encoders), ONNX Runtime o llama.cpp si se convierte a GGUF (no documentado por el autor).
-- Latencia y throughput: 0,10 s por llamada con ~29 oraciones en GPU y 1,02 s con ~414 oraciones; en CPU, 1,71 s y 43,87 s respectivamente. El throughput escala linealmente con el numero de oraciones al procesarse por lotes.
+
+- VRAM estimada para inferencia: al tratarse de un encoder de 68M parámetros, los pesos en fp16 ocupan aproximadamente 136 MB y en fp32 unos 272 MB; el consumo real de VRAM depende del tamaño del lote y de la longitud de las secuencias, pero es muy bajo en comparación con modelos generativos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; la model card reporta tiempos medidos en una NVIDIA TITAN RTX en fp16.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.), así como en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: el wrapper oficial `cbx_rag_eval` carga el checkpoint desde la carpeta del modelo; al ser un encoder estándar en safetensors, también puede cargarse con bibliotecas como transformers, y potencialmente exportarse a ONNX o cuantizarse para CPU, aunque la model card no documenta estos flujos.
+- Latencia y throughput estimados (según la model card, con el modelo cargado): en GPU TITAN RTX fp16, 1,02 s para un contrato de unas 414 frases y 0,10 s para varios pasajes cortos de unas 29 frases; en CPU con 8 hilos y fp32, 43,87 s y 1,71 s respectivamente. No se reporta throughput en frases por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cbx-rag-context-relevance-68M | 68M | no disponible | Relevancia de contexto RAG | Apache-2.0 | Hugging Face (v0.1) |
-| cbx-rag-faithfulness-68M | 68M | no disponible | Fidelidad de la respuesta al contexto | Apache-2.0 | Hugging Face |
-| cbx-rag-response-relevance-68M | 68M | no disponible | Relevancia de la respuesta a la pregunta | Apache-2.0 | Hugging Face |
-| cbx-rag-context-utilization-68M | 68M | no disponible | Uso del contexto por la respuesta | Apache-2.0 | Hugging Face |
+| cbx-rag-context-relevance-68M | 68,1 M | no disponible | Relevancia de contexto RAG | Apache-2.0 | Hugging Face |
+| cbx-rag-faithfulness-68M | 68,1 M (no confirmado en la información) | no disponible | Fidelidad de respuesta RAG | Apache-2.0 | Hugging Face |
+| cbx-rag-response-relevance-68M | 68,1 M (no confirmado en la información) | no disponible | Relevancia de respuesta RAG | Apache-2.0 | Hugging Face |
+| cbx-rag-context-utilization-68M | 68,1 M (no confirmado en la información) | no disponible | Utilización de contexto RAG | Apache-2.0 | Hugging Face |
 
-No se dispone de datos publicados para comparar con jueces RAG genericos basados en LLM (RAGAS, TruLens) en la informacion proporcionada; la model card solo indica que los baselines de estas herramientas se tomaron de RAGBench sin re-ejecutarlos.
+Los tres modelos hermanos de la familia CBX RAG comparten el mismo modelo base (ettin-encoder-68m) y el mismo wrapper, pero evalúan aspectos distintos del pipeline RAG. No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada.
 
 ## Limitaciones y advertencias
-- Entrenado exclusivamente en ingles; no se garantiza comportamiento en otros idiomas.
-- El dominio de entrenamiento se limita a contratos (CUAD) e informes financieros (FinQA); para otros tipos de texto hay que elegir el perfil mas proximo y validar sobre datos propios.
-- Las etiquetas fueron generadas y revisadas por LLMs, no por anotadores humanos; pueden heredar sesgos y errores de los modelos revisores (Claude Haiku, gpt-5.4-mini, Claude Opus, Claude Sonnet).
-- En documentos largos unicos (perfil `contract`), la fraccion de relevancia agregada es casi constante; el autor recomienda usar las puntuaciones por oracion en ese caso.
-- El splitter interno del wrapper reduce ligeramente la calidad respecto a pasar oraciones pre-segmentadas (AUROC 0,942 a 0,920 en CUAD).
-- Las puntuaciones son estimaciones estadisticas de evaluacion, no garantias de correccion, completitud o seguridad; el autor desaconseja usarlas como unica base para decisiones legales, financieras o de consecuencias relevantes.
-- Licencia Apache-2.0 para pesos y codigo, pero los datos de entrenamiento tienen atribuciones propias (RAGBench y CUAD bajo CC BY 4.0, FinQA bajo MIT) que deben respetarse.
-- Sin senales de adopcion (0 descargas, 0 likes) ni benchmarks publicos en la informacion disponible; conviene validar el modelo sobre el dominio objetivo antes de integrarlo en produccion.
+
+- Entrenado exclusivamente con datos en inglés (CUAD y FinQA); no se garantiza un rendimiento adecuado en otros idiomas.
+- Las etiquetas de entrenamiento y validación fueron generadas y revisadas por LLMs, no por anotadores humanos, lo que puede introducir sesgos sistemáticos en la definición de "relevancia".
+- El modelo está especializado en dos dominios (contratos y finanzas); para otros tipos de texto, la model card recomienda elegir el perfil más cercano y validar los resultados en datos propios.
+- En documentos largos del perfil `contract`, la fracción de relevancia a nivel de respuesta es casi constante (pocas frases son relevantes para cualquier pregunta), por lo que se recomienda usar las puntuaciones por frase en lugar de la fracción agregada.
+- El uso del divisor de frases interno reduce ligeramente la precisión frente a pasar frases presegmentadas (AUROC 0,942 → 0,920 en CUAD); para máxima exactitud, se deben proporcionar las frases manualmente.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede clasificar erróneamente frases como relevantes o irrelevantes, especialmente en textos fuera de los dominios de entrenamiento.
+- La licencia Apache-2.0 permite uso comercial de los pesos y el código, pero los datos de entrenamiento tienen sus propias licencias (RAGBench CC BY 4.0, CUAD CC BY 4.0, FinQA MIT), que deben respetarse en caso de redistribución.
+- No se documentan limitaciones de contexto máximo ni de longitud de entrada más allá de lo que imponga la arquitectura ModernBERT subyacente.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/CobuildX-AI/cbx-rag-context-relevance-68M
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- cbx-rag-faithfulness-68M: https://huggingface.co/CobuildX-AI/cbx-rag-faithfulness-68M
-- cbx-rag-response-relevance-68M: https://huggingface.co/CobuildX-AI/cbx-rag-response-relevance-68M
-- cbx-rag-context-utilization-68M: https://huggingface.co/CobuildX-AI/cbx-rag-context-utilization-68M
+- Modelo hermano (fidelidad): https://huggingface.co/CobuildX-AI/cbx-rag-faithfulness-68M
+- Modelo hermano (relevancia de respuesta): https://huggingface.co/CobuildX-AI/cbx-rag-response-relevance-68M
+- Modelo hermano (utilización de contexto): https://huggingface.co/CobuildX-AI/cbx-rag-context-utilization-68M
 - Dataset RAGBench: https://huggingface.co/datasets/galileo-ai/ragbench
-- Paper de RAGBench (Friel et al., 2024): no disponible en la informacion proporcionada
-- Paper de FinQA (Chen et al., 2021): no disponible en la informacion proporcionada
-- Repositorio de codigo del wrapper: no disponible en la informacion proporcionada

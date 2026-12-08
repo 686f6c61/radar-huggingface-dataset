@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "hubber3001/find-me-face-models",
+  "slug": "hubber3001-find-me-face-models",
+  "author": "hubber3001",
+  "url": "https://huggingface.co/hubber3001/find-me-face-models",
+  "created_at": "2026-12-08T03:52:08.000Z",
+  "updated_at": "2026-12-08T03:52:15.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "face-detection",
+    "face-recognition",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 131525782,
+  "storage_human": "132 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "kotoba-lyrics/kotoba-qwen3-1.7b-q6",
+  "slug": "kotoba-lyrics-kotoba-qwen3-1-7b-q6",
+  "author": "kotoba-lyrics",
+  "url": "https://huggingface.co/kotoba-lyrics/kotoba-qwen3-1.7b-q6",
+  "created_at": "2026-10-24T05:27:42.000Z",
+  "updated_at": "2026-12-08T03:22:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "kotoba",
+    "lyrics",
+    "experimental",
+    "text-generation",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:quantized:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 254,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 4253263232,
+  "storage_human": "4.3 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accueil - Kotoba : Le japonais dans tous les sens",
+      "url": "https://www.kotoba.fr/",
+      "snippet": "Oct 6, 2016 · Coque de dictionnaire électronique par Kotoba il y a 3 semaines traduction d'une phrase par mathou il y a 2 mois …Read more"
+    },
+    {
+      "title": "Kotoba",
+      "url": "https://learnkotoba.com/",
+      "snippet": "Kotoba teaches Japanese with tiny stories you can understand, a warm voice for every word, and reviews that make it stick. No …Read more"
+    },
+    {
+      "title": "Kotoba | Nid de frelon guêpe, traitement bois humidité",
+      "url": "https://www.kotoba29.fr/",
+      "snippet": "Les traitements maison ont souvent une efficacité limitée : seule une intervention professionnelle permet d’éradiquer à la source les …Read more"
+    },
+    {
+      "title": "Kotoba - The foundational voice AI model for a borderless world",
+      "url": "https://site.kotoba.tech/",
+      "snippet": "The Kotoba app provides real-time simultaneous translation so conversations can flow naturally across languages. Built on Kotoba’s …Read more"
+    },
+    {
+      "title": "Kotoba — Learn Japanese Step-by-Step | Learning Path",
+      "url": "https://hellokotoba.com/",
+      "snippet": "Learn Japanese with a clear, guided roadmap. Kotoba replaces scattered drills with a tranquil, 6-level progression. From the first …Read more"
+    }
+  ]
+}

@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-steering-matrix es un repositorio de vectores de control (steering vectors) en formato GGUF para el modelo Qwen3.8-Flash-Next de Qwen, publicado por el usuario Cudecnik. No contiene pesos del modelo: cada fichero es una matriz de direcciones de activacion de entre 0,4 y 0,5 MiB que se suma a las señales internas del modelo en tiempo de inferencia para desplazar su comportamiento (longitud de respuesta, idioma, registro) sin modificar los pesos. El autor lo enmarca en el campo de la ingenieria de activaciones e interpretabilidad, con verificacion practica, preregistro y evaluacion ciega.
+Qwen3.8-Flash-Next-steering-matrix es un repositorio de vectores de control (steering vectors) para el modelo Qwen3.8-Flash-Next de Qwen, publicado por el usuario Cudecnik. No contiene pesos del modelo: aloja ficheros GGUF de 0,4-0,5 MiB que codifican ejes de comportamiento (longitud de respuesta, idioma, registro, rechazo) y que se suman a las señales internas del modelo en tiempo de inferencia mediante un coeficiente de escala. El modelo base es un MoE híbrido experimental de 48 capas, 12 con atención completa y 36 con atención lineal (Gated DeltaNet), 512 expertos con 10 enrutados y 1 compartido activos por token, y 125 mil millones de parámetros totales de los que 6 mil millones están activos.
 
-El modelo base es una version experimental de arquitectura hibrida MoE: 48 capas (12 de atencion completa y 36 de atencion lineal Gated DeltaNet), 512 expertos con 10 enrutados y 1 compartido activos por token, 125 mil millones de parametros totales y 6 mil millones activos, segun la model card citada. Los vectores se aplican con un coeficiente de escala regulable; escala 0 equivale bit a bit a no cargar ningun vector.
+La relevancia de esta publicacion es metodologica: propone sustituir fine-tunes especificos (por ejemplo, variantes abliterated para eliminar el rechazo) por un fichero externo, verificable con checksum, medible y desactivable con escala cero, sin modificar los pesos de forma irreversible. El autor documenta calibracion de dosis, evaluacion ciega y resultados negativos explicitos, ademas de una comparacion directa frente a prompts de sistema.
 
-La relevancia practica es doble: por un lado, permite ajustar el comportamiento del modelo sin fine-tuning ni variantes de pesos adicionales; por otro, documenta de forma transparente los limites del metodo (dependencia del modelo, la cuantizacion y el motor, efectos sutiles, posibles perdidas de precision en algunos benchmarks). El vector de verbosidad incluido es de terceros y queda fuera de la licencia CC BY 4.0 de esta publicacion.
+La licencia del repositorio de vectores es CC BY 4.0, pero el vector de verbosidad referenciado es de terceros (MonumentalSystems, Apache 2.0) y queda fuera de esa licencia. El modelo base se distribuye por separado y sus terminos no se cubren en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vectores de control (steering vectors) sobre Qwen3.8-Flash-Next; el modelo base es un transformer hibrido MoE con atencion completa y atencion lineal Gated DeltaNet |
-| Parametros totales | 125 mil millones (modelo base, segun model card citada); los ficheros de vectores ocupan 0,4-0,5 MiB cada uno |
-| Parametros activos | 6 mil millones (modelo base, MoE, sin contar embeddings n-gram) |
+| Arquitectura | MoE hibrido: 48 capas (12 atencion completa, 36 atencion lineal Gated DeltaNet), 512 expertos, 10 enrutados + 1 compartido activos por token |
+| Parametros totales | 125 mil millones (modelo base); el repositorio de vectores no contiene pesos (120.320 parametros reportados por safetensors corresponden a los tensores del vector) |
+| Parametros activos | 6 mil millones (modelo base, sin contar n-gramas) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Vectores aplicables a cualquier cuantizacion del modelo base; probado con IQ3_XXS (aproximadamente 3 bits por numero) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | CC BY 4.0 (el vector de verbosidad de terceros es Apache-2.0 y no se rige por esta licencia) |
-| Formato de pesos | GGUF (vectores de control); no se incluyen pesos del modelo |
+| Tipos de cuantizacion | los vectores funcionan con cualquier cuantizacion del modelo base; el repositorio solo publica GGUF de los vectores |
+| Idiomas soportados | en (segun la model card del repositorio) |
+| Licencia | cc-by-4.0 para los vectores; el vector de verbosidad es de terceros (Apache 2.0) |
+| Formato de pesos | GGUF (vectores de control), config.json, checksums; sin pesos del modelo |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo, sino que construye vectores como la diferencia entre las señales internas medias del modelo en respuestas de dos estilos opuestos. Al sumar el vector con un coeficiente pequeño, el comportamiento se desplaza en la direccion prevista. El metodo no es original del autor; el aporte es la verificacion practica y la combinacion de ejes con preregistro, vectores de control y evaluacion ciega.
+Los vectores se construyen como la diferencia entre las senales internas medias del modelo ante respuestas en dos estilos opuestos, un metodo previo al autor (referencias arXiv 2308.10248, 2312.06681 y 2406.11717). El autor aporta la verificacion practica y la combinacion de ejes con preregistro, vectores de control y evaluacion ciega. Las grabaciones de activaciones usadas para construir los vectores estan publicadas en el dataset Cudecnik/Qwen3.8-Flash-Next-steering-activations.
 
-El modelo base Qwen3.8-Flash-Next es una arquitectura hibrida: 48 capas, 12 con atencion completa y 36 con atencion lineal Gated DeltaNet, 512 expertos con 10 enrutados y 1 compartido activos por token. Los vectores se aplican en tiempo de ejecucion sobre las activaciones, con un coste de entre el 1,4 % y el 3,3 % de la velocidad de decodificacion, y funcionan con cualquier cuantizacion del modelo. La model card documenta resultados negativos como "sin mejora bajo nuestras condiciones" o "sin diferencia", y advierte que los experimentos son pequeños y que el modelo y las dosis fueron elegidos por el autor.
+El modelo base, Qwen3.8-Flash-Next, es una preview experimental de Qwen con arquitectura MoE hibrida que combina atencion completa y atencion lineal Gated DeltaNet. No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Los vectores se aplican en tiempo de ejecucion sumando el vector a las activaciones internas con un coeficiente de escala; con escala cero el comportamiento es identico bit a bit a no cargar el vector. El coste medido es de 1,4-3,3 % de velocidad de decodificacion.
 
 ## Capacidades
 
-- Desplazamiento de la forma de la respuesta (longitud, idioma, registro) sin modificar los pesos del modelo base.
-- Regulacion de la dosis de estimulacion mediante un parametro numerico de escala.
-- Combinacion de varios vectores y dosis para obtener efectos compuestos (por ejemplo, razonamiento mas corto y eliminacion de rechazos).
-- Proyeccion para eliminar rechazos sin mantener variantes de pesos separadas.
-- Ajuste de tono, estilo y caracter de persona en escenarios de role-play, reutilizable entre escenarios y dosis.
-- El vector de verbosidad de terceros permite obtener respuestas mas cortas o mas largas que los niveles minimo y maximo de razonamiento del modelo.
-- Desactivacion total con escala 0, equivalente bit a bit a no cargar el vector.
-- Verificabilidad de los ficheros mediante checksum y comprobacion de forma.
+- Modificacion del comportamiento del modelo base sin reentrenar: longitud de respuesta, idioma, registro y rechazo.
+- Ajuste de dosis por pasos mediante un unico parametro de escala.
+- Combinacion de varios vectores y dosis para reproducir el efecto de un fine-tune (por ejemplo, razonamiento mas corto y rechazo eliminado, como en Swift 1.5).
+- Eliminacion de rechazo por proyeccion, sin mantener varias copias de pesos del modelo.
+- Ajuste de tono, estilo y personaje en escenarios de role-play, reutilizando el mismo fichero en distintos contextos.
+- Vector de verbosidad de terceros para acortar o alargar respuestas mas alla de los niveles minimo y maximo de razonamiento del modelo.
+- Verificabilidad: checksum y forma de los tensores comprobables; desactivacion limpia con escala cero.
+- No incluye tool calling, vision, audio ni capacidades multimodales propias; las capacidades funcionales son las del modelo base.
 
 ## Casos de uso
 
-- Ajuste de longitud de respuesta en produccion: aplicar el vector de verbosidad de terceros con una escala negativa (por ejemplo, s = -0,05, dosis relativa 0,034) reduce la respuesta entre un 67 % y un 78 %, util para APIs con coste por token y latencia acotada.
-- Respuestas extendidas para documentacion tecnica: con escala positiva (s = +0,05) la longitud aumenta entre un 236 % y un 289 %, adecuado para generar explicaciones detalladas sin cambiar de modelo.
-- Control de registro y tono en atencion al cliente: un vector de estilo permite fijar un registro formal o cercano de forma consistente entre conversaciones, sin depender de prompts largos.
-- Role-play y personajes: el mismo fichero de vector se reutiliza en distintos escenarios y dosis para definir la voz de un personaje, con la ventaja de poder desactivarlo por completo.
-- Moderacion de rechazos en pipelines internos: la proyeccion permite eliminar respuestas de rechazo en tareas donde el filtrado ya se hace en otra capa, sin mantener una variante de pesos separada.
-- Experimentacion en interpretabilidad: investigadores pueden medir el efecto de una direccion de activacion concreta sobre el comportamiento del modelo, con checksums y preregistro que facilitan la reproducibilidad.
-- Despliegue con cuantizacion agresiva: los vectores funcionan a cualquier cuantizacion (probado con IQ3_XXS), lo que permite ajustar comportamiento en entornos con memoria limitada.
+- Despliegue de una unica instancia del modelo base con perfiles de comportamiento conmutables por peticion: cargar o descargar vectores con distintas escalas permite servir variantes de estilo sin duplicar pesos ni VRAM.
+- Control de longitud en produccion: aplicar el vector de verbosidad de terceros con escala negativa para respuestas de resumen o clasificacion mas breves, o con escala positiva para documentacion extensa, ajustando la dosis por debajo del umbral de rotura (dosis relativa inferior a 0,03 sin bucles en 260 generaciones; desde 0,045 aparecen signos de rotura en el 48 % de las generaciones).
+- Investigacion en interpretabilidad: usar los vectores y las grabaciones de activaciones publicadas para estudiar como se representan ejes de comportamiento en un MoE hibrido, con pares de calibracion y protocolo preregistrado.
+- Eliminacion de rechazo en entornos controlados: aplicar el eje de refusal por proyeccion en lugar de mantener un checkpoint abliterated separado, manteniendo un unico conjunto de pesos auditables.
+- Ajuste de personaje en asistentes conversacionales o role-play: reutilizar el mismo vector de tono con dosis distintas segun el escenario, sin reentrenar.
+- Evaluacion comparativa vector frente a prompt de sistema: el autor documenta que, en tareas amplias, un prompt de sistema del polo holistico eleva la puntuacion de rubrica aproximadamente un orden de magnitud mas que el vector, lo que permite decidir cuando conviene cada mecanismo.
+- Experimentacion docente: ficheros de 0,4-0,5 MiB con checksum y config.json legible permiten montar practicas de ingenieria de activaciones sobre llama.cpp sin infraestructura pesada.
 
 ## Benchmarks y rendimiento
 
-La model card no presenta resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos cuantitativos publicados son sobre el efecto del vector de verbosidad:
-
-| Medicion | Valor |
+| Medicion | Resultado |
 |---|---|
-| Escala s = -0,05 (dosis relativa 0,034) | Reduccion de longitud del 67-78 % |
-| Escala s = +0,05 | Aumento de longitud del 236-289 % |
-| Dosis relativa inferior a 0,03 | 0 bucles en 260 generaciones |
-| Dosis relativa desde 0,045 | Señales de rotura en el 48 % de las generaciones |
+| Efecto del vector de verbosidad (terceros) a escala s = -0,05 (dosis relativa 0,034) | acorta la respuesta un 67-78 % |
+| Efecto a escala s = +0,05 | alarga la respuesta un 236-289 % |
+| Monotonia del efecto | mismo signo en todos los prompts, dependencia monotona |
+| Ventana de dosis | por debajo de 0,03: 0 bucles en 260 generaciones; desde 0,045: signos de rotura en el 48 % de las generaciones |
 | Coste en velocidad de decodificacion | 1,4-3,3 % |
+| Vector frente a prompt de sistema (tareas amplias) | el prompt eleva la puntuacion de rubrica aproximadamente un orden de magnitud mas que el vector |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: depende del modelo base Qwen3.8-Flash-Next (125 mil millones de parametros totales, 6 mil millones activos); no se especifica en la informacion disponible. Los vectores añaden solo 0,4-0,5 MiB por fichero.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el modelo base, por su tamaño total, requiere cuantizacion agresiva (probado con IQ3_XXS) y probablemente offloading.
-- Opciones de despliegue: llama.cpp (libreria declarada); el soporte de vectores de control requiere soporte a nivel de motor.
-- Latencia y throughput: el coste de aplicar un vector es del 1,4-3,3 % de la velocidad de decodificacion; no se publican cifras absolutas.
+- Los vectores ocupan 0,4-0,5 MiB cada uno; el requisito de VRAM lo determina integramente el modelo base Qwen3.8-Flash-Next (125 mil millones de parametros totales, 6 mil millones activos), no los vectores.
+- VRAM estimada para el modelo base: no disponible en la informacion proporcionada; con 6 mil millones de parametros activos, las cuantizaciones bajas podrian situarse en el rango de una GPU de consumo alta gama, pero no hay cifras confirmadas.
+- GPU recomendadas: no disponibles; por tamano total del modelo base, orientadas a A100/H100 o multiples GPU, sin dato confirmado.
+- Despliegue: llama.cpp (libreria declarada) y cualquier motor con soporte de vectores de control a nivel de motor; se requiere soporte explicito de steering en el runtime.
+- Latencia y throughput: unica cifra conocida, la penalizacion del 1,4-3,3 % en velocidad de decodificacion al aplicar un vector.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-steering-matrix (este) | Vectores de 0,4-0,5 MiB sobre base de 125B/6B activos | no disponible | CC BY 4.0 | GGUF | Vectores de control; no incluye pesos |
-| Qwen3.8-27B-steering-matrix | Vectores sobre base Qwen3.8-27B | no disponible | no disponible | GGUF | Misma familia de matrices del mismo autor |
-| Inkling-2-Mini-steering-matrix | Vectores sobre Inkling-2-Mini | no disponible | no disponible | GGUF | Misma familia; alberga la demo "banana" |
-| Raon-1-mini-steering-matrix | Vectores sobre Raon-1-mini | no disponible | no disponible | GGUF | Misma familia |
+| Qwen3.8-Flash-Next-steering-matrix (este repositorio) | sin pesos; vectores de 0,4-0,5 MiB sobre base de 125 mM / 6 mM activos | no disponible | Vectores de control externos, desactivables | CC BY 4.0 (vectores) | Hugging Face, llama.cpp |
+| Qwen3.8-Flash-Next (modelo base) | 125 mM totales / 6 mM activos | no disponible | MoE hibrido con Gated DeltaNet | no disponible en esta ficha | Hugging Face (Qwen) |
+| Checkpoint abliterated equivalente | mismos parametros que el base | no disponible | Modificacion permanente de pesos | la del modelo base | requiere publicar pesos completos |
+| Fine-tune de estilo o persona | mismos parametros que el base | no disponible | Pesos modificados por tarea | la del modelo base | una copia por variante |
 
-No se dispone de datos de rendimiento comparativo entre estas matrices en la informacion proporcionada.
+La ventaja diferencial del repositorio es el coste de almacenamiento y la reversibilidad: un fichero de menos de 1 MiB frente a checkpoints completos, con desactivacion bit a bit identica al modelo original.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos del modelo; requiere descargar Qwen3.8-Flash-Next por separado.
-- El efecto de un vector puede ser sutil y dificil de observar.
-- Los ejes del mismo nombre se comportan de forma distinta en modelos diferentes, y la calibracion de la dosis depende del modelo, la cuantizacion y el motor.
-- La ventana de dosis es estrecha: por debajo de 0,03 no hay efecto observable y desde 0,045 aparecen roturas en el 48 % de las generaciones.
-- En comparaciones directas, un prompt de sistema no es mas debil que el vector: en tareas amplias, el prompt eleva la puntuacion de rubrica aproximadamente un orden de magnitud mas.
-- Algunos ejes pueden reducir la precision en ciertos benchmarks.
-- El vector de verbosidad es de terceros (Apache-2.0) y no se rige por la licencia CC BY 4.0 de esta publicacion.
-- Idiomas soportados: solo ingles declarado.
-- Los experimentos son pequeños y el modelo y las dosis fueron elegidos por el autor; los resultados negativos no prueban ausencia de efecto.
-- Se requiere soporte a nivel de motor para aplicar los vectores.
+- El repositorio no contiene pesos: no es un modelo ejecutable por si mismo; requiere Qwen3.8-Flash-Next y un motor con soporte de vectores de control.
+- La calibracion de dosis depende del modelo, la cuantizacion y el motor; los ejes del mismo nombre se comportan de forma distinta en modelos distintos.
+- La ventana de dosis es estrecha: a partir de dosis relativas de 0,045 aparecen signos de rotura en el 48 % de las generaciones.
+- El efecto puede ser sutil y dificil de observar; los experimentos son pequenos y los autores eligieron modelo y dosis, por lo que los resultados negativos no prueban ausencia de efecto.
+- Algunos ejes pueden reducir la precision en ciertos benchmarks, ya que el vector cambia como razona y responde el modelo.
+- En tareas amplias, un prompt de sistema del polo holistico supera al vector en aproximadamente un orden de magnitud de puntuacion de rubrica.
+- El vector de verbosidad es de terceros (Apache 2.0) y no queda cubierto por la licencia CC BY 4.0 de esta publicacion.
+- El modelo base es una preview experimental; no se dispone de datos de sesgo, alucinacion ni contexto maximo en la informacion proporcionada.
+- Uso comercial: los vectores son CC BY 4.0, pero los terminos del modelo base deben verificarse por separado en su repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Cudecnik/Qwen3.8-Flash-Next-steering-matrix
+- Repositorio de vectores: https://huggingface.co/Cudecnik/Qwen3.8-Flash-Next-steering-matrix
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Repositorio paraguas (paper, analisis, pares de calibracion, AGENTS.md): https://huggingface.co/Cudecnik/steering-matrix
 - Paper: https://huggingface.co/Cudecnik/steering-matrix/blob/main/paper/PAPER.md
@@ -106,4 +104,6 @@ No se dispone de datos de rendimiento comparativo entre estas matrices en la inf
 - Matriz para Qwen3.8-27B: https://huggingface.co/Cudecnik/Qwen3.8-27B-steering-matrix
 - Matriz para Raon-1-mini: https://huggingface.co/Cudecnik/Raon-1-mini-steering-matrix
 - Especificacion GGUF: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
-- Referencias citadas en tags: arxiv:2308.10248, arxiv:2312.06681, arxiv:2406.11717
+- Referencia arXiv 2308.10248: https://arxiv.org/abs/2308.10248
+- Referencia arXiv 2312.06681: https://arxiv.org/abs/2312.06681
+- Referencia arXiv 2406.11717: https://arxiv.org/abs/2406.11717

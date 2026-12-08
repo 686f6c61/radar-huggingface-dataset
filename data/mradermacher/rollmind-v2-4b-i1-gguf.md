@@ -2,47 +2,50 @@
 
 ## Resumen
 
-RollMind-v2-4b-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo RollMind-v2-4b, generadas por mradermacher mediante el uso de matrices de importancia (imatrix). El modelo base, publicado por el usuario ostamand, se presenta con un nombre que sugiere 4.000 millones de parametros, aunque los datos reales de safetensors indican 7.463.013.674 parametros totales, una discrepancia notable que conviene tener en cuenta.
+RollMind-v2-4b es un modelo de lenguaje fine-tuneado a partir de una base Gemma (etiquetada como "gemma4" en los metadatos) y especializado en dominios de rol de mesa: Dungeons & Dragons (D&D), D&D 2024 y juegos de tablero en general. Lo desarrolla el usuario ostamand, y la version aqui descrita es una cuantizacion GGUF con imatrix publicada por mradermacher, un conocido cuantizador de la comunidad. El modelo resuelve el problema de disponer de un asistente conversacional afinado para narrativa de partidas, generacion de encuentros, reglas y contenido de rol, en lugar de un LLM generico.
 
-La relevancia de esta publicacion es limitada: se trata de una conversion de pesos a GGUF pensada para inferencia local con llama.cpp y herramientas compatibles, no de un modelo nuevo. No se dispone de informacion sobre arquitectura, licencia, idiomas ni datos de entrenamiento en la informacion proporcionada.
+La relevancia de esta ficha radica en que empaqueta un modelo de aproximadamente 7,46 mil millones de parametros reales (segun el recuento de safetensors) en una amplia gama de cuantizaciones GGUF, desde IQ1_S de 3,4 GB hasta Q6_K de 6,3 GB, lo que permite ejecutarlo en hardware de consumo. La model card original esta muy escasamente documentada: no detalla contexto, datos de entrenamiento ni benchmarks, por lo que buena parte de las especificaciones tecnicas quedan como "no disponible".
 
-El repositorio ocupa 72,9 GB e incluye un amplio conjunto de cuantizaciones que abarcan desde IQ1_S hasta Q6_K, lo que permite desplegar el modelo en hardware muy diverso. La fecha de creacion indicada (2026-12-04) resulta anomala y debe tratarse con cautela.
+La licencia es Apache 2.0, lo que facilita su uso comercial, aunque conviene verificar las condiciones de la base Gemma subyacente. El idioma declarado es unicamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 7.463.013.674 (segun safetensors); el nombre indica 4b |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (base Gemma, etiquetada "gemma4" en metadatos); detalles no disponibles |
+| Parametros totales | 7.463.013.674 (segun safetensors) |
+| Parametros activos | no disponible (no es MoE segun los metadatos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones imatrix); el modelo base en safetensors |
+| Tipos de cuantizacion | GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (imatrix); tambien existen quants estaticos en el repo hermano |
+| Idiomas soportados | ingles (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. El nombre "RollMind-v2-4b" sugiere una segunda version de un modelo de aproximadamente 4.000 millones de parametros, pero el recuento real de safetensors (7.463.013.674) apunta a un modelo de mayor tamano, posiblemente con embeddings no atados o con componentes adicionales. No hay datos sobre composicion del dataset, numero de tokens de entrenamiento, tecnicas de alineacion (RLHF, DPO) ni innovaciones arquitectonicas.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un transformer derivado de una base Gemma (el tag "gemma4" sugiere una generacion de Gemma, si bien no se especifica la version exacta). El modelo base es ostamand/RollMind-v2-4b, un fine-tune orientado a dominios de rol de mesa (D&D, D&D 2024, RPG, tabletop). No se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similar.
 
-La model card del repositorio GGUF unicamente documenta el proceso de cuantizacion: se han generado cuantizaciones ponderadas con imatrix a partir del modelo original de ostamand, con `skip_mmproj: 1` (lo que indica que no se incluye el proyector multimodal, si lo hubiera) y `output_tensor_quantised: 1`. La etiqueta `nicoboss` aparece en los metadatos de conversion.
+La contribucion tecnica de esta publicacion concreta es la cuantizacion con imatrix (importance matrix) realizada por mradermacher, que genera una matriz de importancia a partir de datos de calibracion para mejorar la calidad de las cuantizaciones de baja precision. La model card indica que se trata de un modelo de vision, de modo que los ficheros mmproj (proyector multimodal), si existen, se alojan en el repositorio estatico hermano y no en este. No se dispone de informacion sobre innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` del repositorio indica un uso orientado a dialogo.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse a traves de la infraestructura de Inference Endpoints de Hugging Face.
-- Inferencia local mediante llama.cpp y derivados (Ollama, LM Studio, etc.) gracias al formato GGUF.
-- No hay informacion disponible sobre soporte de tool calling, capacidades de agente, razonamiento multi-paso, vision, audio ni modo thinking.
-- No hay informacion disponible sobre capacidades multilingues.
+- Generacion de texto conversacional orientada a narrativa de rol de mesa (D&D, D&D 2024, RPG).
+- Asistencia en reglas de juego, creacion de personajes, encuentros y tramas.
+- Capacidad multimodal potencial (la model card lo etiqueta como modelo de vision; los ficheros mmproj, si los hay, estan en el repositorio estatico).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidad especial (thinking mode, audio): no disponible.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo sin GPU dedicada: las cuantizaciones Q4_0 y Q4_1 permiten ejecutar el modelo en CPU con llama.cpp, adecuado para prototipos de chatbot en local.
-- Experimentacion con cuantizaciones de baja precision: las variantes IQ1_S e IQ2_XXS permiten probar el modelo en entornos con RAM muy limitada, a costa de degradacion de calidad.
-- Evaluacion comparativa de cuantizaciones: el amplio catalogo del repositorio facilita medir el impacto de la cuantizacion en la calidad de salida sobre el mismo modelo base.
-- Chat conversacional offline: al ser un modelo de pesos abiertos en GGUF, puede integrarse en aplicaciones de escritorio que requieran privacidad total sin conexion.
-- Servicio de inferencia autoalojado: las variantes Q5_K_M y Q6_K ofrecen la mayor fidelidad respecto al modelo original para despliegues en servidor con GPU de gama media.
-- Fines educativos y de investigacion: util para estudiar el efecto de imatrix y de los distintos esquemas de cuantizacion K-quant e I-quant en modelos de ~7B.
+- Asistente de mesa para partidas de D&D: el modelo puede generar descripciones de escenas, dialogos de PNJ y respuestas a acciones de los jugadores, gracias a su fine-tune especifico en dominios de rol.
+- Generacion de encuentros y contenido de campaña: util para crear tablas de encuentros, objetos magicos y tramas coherentes con las reglas de D&D 2024.
+- Herramienta de apoyo al dungeon master: consulta de reglas y aclaraciones mecanicas en conversaciones multi-turno durante la partida.
+- Creacion de personajes y trasfondos: generacion de hojas de personaje, historias y motivaciones adaptadas al sistema de juego.
+- Prototipado de videojuegos o aplicaciones de rol: integracion via GGUF en motores o backends locales para generar contenido dinamico sin dependencia de la nube.
+- Despliegue local en hardware de consumo: al caber en cuantizaciones de 4-5 GB, permite ejecutar el asistente en un portatil o en una GPU de gama media para uso offline durante las partidas.
+- Educacion y ocio interactivo: narracion de historias ramificadas o tutoria ludica de reglas para nuevos jugadores.
 
 ## Benchmarks y rendimiento
 
@@ -50,29 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: para un modelo de ~7,5B parametros, las cuantizaciones Q4_K_M requieren aproximadamente 4,5-5 GB; Q5_K_M en torno a 5,5 GB; Q6_K cerca de 6,5 GB; las variantes IQ1_S e IQ2_XXS pueden bajar de 2,5-3 GB. Estas cifras son estimaciones estandar por tamano y cuantizacion, no datos publicados para este modelo concreto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB para cuantizaciones altas; A100 o H100 para despliegues concurrentes con vLLM (si el modelo base es compatible).
-- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB o mas para cuantizaciones Q4 y superiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; vLLM y TGI solo si el modelo base es compatible con dichos motores (no confirmado).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3,4-4,5 GB para cuantizaciones IQ1/IQ2, 4,6-5,5 GB para IQ3/IQ4, y 5,7-6,3 GB para Q5/Q6 (mas overhead de contexto y cache KV).
+- GPU recomendadas: cualquier GPU con 6-8 GB o mas de VRAM para las cuantizaciones medias; A100/H100 no son necesarias para un modelo de este tamano.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB), RTX 4070 o superiores; tambien puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, y backends compatibles con GGUF; el modelo base soporta vLLM y transformers (segun tags), aunque para GGUF el camino natural es llama.cpp/Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre el modelo base ni sobre alternativas comparables en la documentacion proporcionada.
+No se dispone de datos de rendimiento del modelo ni de alternativas directamente comparables en la informacion proporcionada. Como referencia cualitativa, se trata de un fine-tune de ~7,5 mil millones de parametros sobre base Gemma, especializado en rol de mesa; los modelos genericos de tamano similar (por ejemplo, Gemma o Mistral de ~7B) no estan afinados para este dominio, pero no se dispone de cifras para comparar parametros de rendimiento, contexto o benchmarks.
+
+| Modelo | Parametros | Contexto | Licencia | Especializacion |
+|---|---|---|---|---|
+| RollMind-v2-4b (este) | ~7,46 B | no disponible | Apache 2.0 | Rol de mesa (D&D) |
+| Alternativas genericas ~7B | no disponible | no disponible | variable | Proposito general |
 
 ## Limitaciones y advertencias
 
-- Discrepancia de tamano: el nombre indica 4b pero los safetensors declaran 7.463.013.674 parametros; conviene verificar el modelo base antes de planificar el despliegue.
-- Licencia no especificada: no se puede confirmar el uso comercial; es imprescindible consultar la licencia del modelo original (ostamand/RollMind-v2-4b) antes de cualquier uso en produccion.
-- Idiomas no documentados: se desconoce la cobertura linguistica real.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de alineacion no puede acotarse.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ2_XXS) degradan notablemente la coherencia y la fidelidad factual.
-- Fecha de creacion anomala (2026-12-04): los metadatos del repositorio no son fiables.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
-- No se incluye proyector multimodal (`skip_mmproj: 1`), por lo que no cabe esperar capacidades de vision aunque el modelo base las tuviera.
+- La model card es muy escasa: no documenta contexto, datos de entrenamiento ni evaluacion, lo que dificulta estimar su calidad real.
+- Riesgo de alucinacion en reglas concretas de D&D o en mecanicas de juego; conviene verificar las respuestas con los manuales oficiales.
+- Idioma limitado al ingles declarado; el rendimiento en castellano no esta garantizado.
+- Las cuantizaciones de muy baja precision (IQ1, IQ2) degradan notablemente la calidad; se recomienda IQ4_XS o superior para uso real.
+- Aunque la licencia es Apache 2.0, la base Gemma puede tener condiciones adicionales; verificar los terminos de la licencia de Gemma antes de un uso comercial.
+- No hay informacion sobre sesgos conocidos ni sobre el comportamiento del modelo fuera del dominio de rol de mesa.
+- El tag de "modelo de vision" no esta confirmado por ficheros mmproj en este repositorio; comprobar el repositorio estatico si se necesita multimodalidad.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/RollMind-v2-4b-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/RollMind-v2-4b-i1-GGUF
 - Modelo base: https://huggingface.co/ostamand/RollMind-v2-4b
-- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion disponible.
+- Quants estaticos: https://huggingface.co/mradermacher/RollMind-v2-4b-GGUF
+- Pagina de descarga del cuantizador: https://hf.tst.eu/model#RollMind-v2-4b-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

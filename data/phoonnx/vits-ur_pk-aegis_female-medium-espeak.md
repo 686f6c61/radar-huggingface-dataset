@@ -2,96 +2,111 @@
 
 ## Resumen
 
-vits-ur_pk-aegis_female-medium-espeak es una voz de síntesis de voz (text-to-speech) en urdu de Pakistán (ur-PK), convertida al formato ONNX para su uso con la librería phoonnx. El modelo original es una voz Piper basada en la arquitectura VITS, entrenada por mahwizzzz y publicada dentro del repositorio rhasspy/piper-voices. TigreGotico Lda realizó la conversión a ONNX sin modificar los pesos, y la publica bajo el identificador Phoonnx en Hugging Face.
+vits-ur_pk-aegis_female-medium-espeak es una voz de sintesis de voz (text-to-speech) en urdu de Pakistan (ur-PK) basada en la arquitectura VITS del ecosistema Piper. El modelo original fue entrenado por mahwizzzz y publicado en el repositorio rhasspy/piper-voices; TigreGotico Lda lo ha convertido a formato ONNX para su uso con la libreria phoonnx, sin modificar los pesos. La voz es femenina, de calidad media y de un unico hablante, con una frecuencia de muestreo de 22050 Hz.
 
-El modelo resuelve la necesidad de generar audio en urdu con una voz femenina de calidad media (categoría "medium" de Piper) a partir de fonemas IPA producidos por espeak-ng. Su tamaño es reducido (gráfico de 63,5 MB en fp32, repositorio de 0,1 GB) y su tasa de muestreo es de 22050 Hz, lo que lo hace adecuado para despliegues ligeros en CPU.
+El modelo resuelve la necesidad de sintesis de voz local y ligera para urdu, un idioma con escasa cobertura en sistemas TTS de codigo abierto. Su grafo ONNX ocupa 63,5 MB en fp32, lo que permite ejecucion en CPU sin GPU, con un factor de tiempo real (RTF) de 0,037 medido en un Intel Core i9-11900H. La entrada de texto se convierte a fonemas mediante espeak-ng (voz ur) en alfabeto IPA.
 
-Es relevante ahora porque amplía el ecosistema de voces Piper disponibles en formato ONNX para phoonnx, aunque con una salvedad importante: la voz no está incluida en el índice de voces de phoonnx porque la asignación de identificadores a los pares vocálicos difiere de la de Piper (incidencia 838 de phoonnx), y además el control de calidad en fp32 no superó la verificación automatizada. No se ha publicado ninguna copia en int8.
+Es relevante para desarrolladores que construyen asistentes de voz, lectores de pantalla o sistemas de atencion automatizada en urdu dentro de entornos con recursos limitados, y para quienes integran TTS en el ecosistema OVOS/Mycroft mediante el plugin ovos-tts-plugin-phoonnx. La licencia MIT facilita su uso comercial, aunque la calidad medida (WER de 0,233 en fp32) la situa en un rango de calidad media, no de produccion de alta fidelidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Piper) |
+| Arquitectura | VITS (Piper), exportada a ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS) |
-| Tipos de cuantizacion | fp32 (el int8 no superó la verificación y no se publica) |
-| Idiomas soportados | ur-PK (urdu de Pakistán) |
+| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de contexto) |
+| Tipos de cuantizacion | fp32 (unica version publicada; int8 descartada por fallar el umbral de WER) |
+| Idiomas soportados | ur-PK (urdu de Pakistan) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (model.onnx + config.json) |
+| Formato de pesos | ONNX |
+| Frecuencia de muestreo | 22050 Hz |
+| Hablantes | 1 (femenino) |
+| Fonemizador | espeak-ng, voz ur, alfabeto IPA |
+| Puntuacion entrenada | coma, punto, exclamacion, interrogacion, dos puntos, punto y coma |
+| Tamano del grafo | 63,5 MB (fp32) |
+| Pico de RSS | 259,4 MB |
+| Modelo base | rhasspy/piper-voices (relacion: quantized) |
+| Entrenador original | mahwizzzz |
+| Conversion | TigreGotico Lda |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS tal como se implementa en Piper, un sistema TTS de extremo a extremo que combina un codificador de texto, un predictor de duración y un decodificador generativo con normalizing flows y un discriminador adversarial durante el entrenamiento. La entrada de texto se convierte a fonemas IPA mediante espeak-ng con la voz `ur`, y el modelo fue entrenado con puntuación de cláusula (, . ! ? : ;), que phoonnx 1.96.1a1 y posteriores conservan en la síntesis. La salida es audio mono a 22050 Hz con un único hablante (voz femenina).
+VITS es una arquitectura de sintesis de voz de extremo a extremo que combina un codificador de texto, un predictor de duraciones, un flujo normalizador y un decodificador generativo basado en GAN, todo entrenado de forma conjunta. En el caso de Piper, la variante "medium" reduce el tamano del modelo a costa de calidad, lo que explica el grafo de 63,5 MB y el WER medido de 0,233. La entrada no es texto crudo sino fonemas IPA generados por espeak-ng con la voz ur, por lo que la calidad final depende de la precision del fonemizador.
 
-Los datos de entrenamiento no están registrados en la model card upstream: no se indica URL de dataset, número de tokens ni composición. Tampoco se documenta el checkpoint de entrenamiento ni el modelo base en este repositorio. El autor upstream es mahwizzzz y el código de entrenamiento es el de Piper. La conversión a ONNX realizada por TigreGotico no altera los pesos. El método de control de calidad empleado fue una comprobación de longitud y silencios sin ASR, sobre tres frases de FLORES-200 devtest.
+No se dispone de informacion sobre el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card indica explicitamente "Training data: Not recorded upstream" y "Base model: Not recorded". Tampoco se documenta el checkpoint de entrenamiento, que no esta en este repositorio. La conversion a ONNX se realizo sin alterar los pesos, y la unica innovacion tecnica destacable es el pipeline de control de calidad: verificacion automatica mediante ASR (whisper-large-v3-turbo) sobre tres frases de FLORES-200 devtest, con umbral de WER que descarto la version int8 (diferencia de 0,067 frente al maximo permitido de 0,05).
 
 ## Capacidades
 
-- Síntesis de voz en urdu de Pakistán (ur-PK) a partir de texto escrito en ese idioma.
-- Conversión de texto a fonemas IPA mediante espeak-ng (voz `ur`), con soporte de puntuación de cláusula.
-- Generación de audio mono a 22050 Hz con una única voz femenina.
-- Inferencia ligera en CPU: RTF mediano de 0,037 con 4 hilos en un Intel Core i9-11900H.
-- Integración con phoonnx mediante `TTSVoice.load` y `synthesize_wav`.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente un modelo TTS.
+- Sintesis de voz a partir de texto en urdu (ur-PK) con salida WAV a 22050 Hz.
+- Conversion de texto a fonemas IPA mediante espeak-ng (voz ur); requiere espeak-ng instalado o el puerto espyak incluido en phoonnx.
+- Respeto de puntuacion de clausula (, . ! ? : ;) en la sintesis con phoonnx 1.96.1a1 y posteriores.
+- Voz femenina unica, sin soporte de cambio de hablante ni de estilo.
+- Ejecucion en CPU sin GPU, con RTF de 0,037 (mediana de 3 ejecuciones, 4 hilos) y pico de memoria de 259,4 MB.
+- Integracion con OVOS/Mycroft mediante el plugin ovos-tts-plugin-phoonnx.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio de entrada; es exclusivamente un modelo TTS.
+- Capacidad multilingue limitada a urdu; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Lectura de textos en urdu en aplicaciones de accesibilidad: el modelo convierte artículos o documentos en audio a 22050 Hz, adecuado para lectores de pantalla en dispositivos de gama baja gracias a su bajo consumo de memoria (RSS máximo de 259,4 MB).
-- Generación de avisos y notificaciones de voz en urdu: integrable en sistemas de megafonía o aplicaciones móviles que necesiten anuncios pregrabados dinámicamente, con una latencia muy baja (RTF 0,037 en CPU).
-- Síntesis para contenido educativo: narración de lecciones o materiales de aprendizaje en urdu, con la puntuación de cláusula preservada para mejorar la prosodia.
-- Prototipado de asistentes conversacionales en urdu: la voz puede emplearse como capa de salida de un pipeline TTS en un asistente, siempre que se acepte la limitación de que no está en el índice de phoonnx y debe cargarse manualmente desde sus ficheros.
-- Doblaje o locución automatizada de vídeos cortos en urdu: el tamaño reducido del modelo (63,5 MB de grafo) permite ejecutarlo en entornos con recursos limitados.
-- Pruebas de integración de phoonnx con voces Piper: útil para desarrolladores que quieran validar el flujo de conversión ONNX y el manejo de fonemas espeak en urdu, dado que la voz sirve como caso de prueba de la incidencia 838.
+- Asistentes de voz en urdu para OVOS/Mycroft: la voz se selecciona en mycroft.conf mediante el plugin ovos-tts-plugin-phoonnx y sintetiza respuestas del asistente en local, sin depender de servicios en la nube, gracias a su bajo consumo (259,4 MB de RSS).
+- Lectores de pantalla y accesibilidad: conversion de texto en urdu a audio para usuarios con discapacidad visual, ejecutable en equipos sin GPU dedicada por su RTF de 0,037 en CPU.
+- Sistemas de anuncios y avisos automatizados: generacion de mensajes hablados en urdu para transporte publico, comercios o edificios, donde la calidad media es suficiente y la licencia MIT permite uso comercial.
+- Prototipado rapido de interfaces conversacionales en urdu: el modelo permite validar flujos de dialogo y pronunciacion antes de invertir en una voz de mayor calidad o en entrenamiento propio.
+- Educacion y aprendizaje de urdu: sintesis de frases y vocabulario para aplicaciones de aprendizaje de idiomas, con control de la puntuacion para pausas naturales.
+- Integracion en pipelines de CI/CD para pruebas de regresion de TTS: el modelo sirve como referencia estable (WER 0,233 en fp32) para comparar cambios en fonemizadores o en el codigo de sintesis.
+- Despliegue en dispositivos de borde: el grafo de 63,5 MB y la ejecucion en CPU permiten embeber la voz en dispositivos con recursos limitados, como Raspberry Pi o mini-PC, para aplicaciones de domotica con voz en urdu.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son las métricas de control de calidad de la model card, no benchmarks estándar de TTS (MOS, WER, etc.):
+Los unicos datos publicados son los de control de calidad del propio autor, medidos con ASR whisper-large-v3-turbo sobre tres frases de FLORES-200 devtest en un Intel Core i9-11900H a 2,50 GHz:
 
 | Metrica | fp32 | int8 |
 |---|---|---|
-| Resultado de la verificación | fail | no publicado |
-| Caracteres por segundo | 12,6 a 13,5 | - |
-| Longitud, int8 / fp32 | - | 0,88 a 1,06 |
+| Resultado de la verificacion | pasa | no publicada |
+| WER | 0,233 | 0,300 |
+| Caracteres por segundo | 12,4 a 13,4 | - |
+| Longitud int8 / fp32 | - | 0,93 a 1,00 |
 | Tamano del grafo | 63,5 MB | - |
-| RSS maximo | 259,4 MB | - |
+| Pico de RSS | 259,4 MB | - |
 | RTF (mediana de 3, 4 hilos) | 0,037 | - |
 
-Medido en un Intel Core i9-11900H a 2,50 GHz. El RTF es el tiempo de síntesis dividido entre la duración del audio. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo TTS.
+No se han publicado resultados de benchmarks comparativos con otros modelos TTS en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo se ejecuta en CPU. El RSS máximo medido es de 259,4 MB en fp32.
-- GPU recomendadas: no se especifican; al ser un modelo ONNX ligero, puede ejecutarse en CPU sin GPU.
-- Cabe en GPU de consumo: sí, cualquier GPU con al menos unos cientos de MB de memoria libre podría alojarlo, aunque el diseño está orientado a CPU.
-- Opciones de despliegue: phoonnx (versión preliminar `pip install --pre phoonnx`) con espeak-ng instalado; también puede ejecutarse con ONNX Runtime directamente si se gestiona el preprocesado de fonemas.
-- Latencia y throughput: RTF de 0,037 con 4 hilos en un i9-11900H, es decir, aproximadamente 27 veces más rápido que tiempo real en esa configuración.
+- VRAM: no requiere GPU; la inferencia se ejecuta en CPU con un pico de memoria de 259,4 MB.
+- GPU recomendadas: no aplica; cualquier GPU es innecesaria para este modelo.
+- Cabe en cualquier equipo consumer: el grafo de 63,5 MB y el RSS de 259,4 MB permiten ejecucion en portatiles, mini-PC y dispositivos de borde.
+- CPU de referencia: Intel Core i9-11900H a 2,50 GHz, con RTF de 0,037 usando 4 hilos (la sintesis tarda aproximadamente el 3,7 % de la duracion del audio generado).
+- Opciones de despliegue: libreria phoonnx (pip install --pre phoonnx), plugin ovos-tts-plugin-phoonnx para OVOS/Mycroft, y ejecucion directa del grafo ONNX con ONNX Runtime.
+- Dependencia obligatoria: espeak-ng instalado en el sistema (por ejemplo, apt install espeak-ng) o el puerto espyak incluido en phoonnx[espeak]; este ultimo puede pronunciar mal algunas palabras por diferencias foneticas.
+- Latencia y throughput: no se publican valores absolutos de latencia; el RTF de 0,037 implica que un segundo de audio se genera en unos 37 ms en el hardware de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Tamano | Licencia | Calidad medida |
 |---|---|---|---|---|---|
-| vits-ur_pk-aegis_female-medium-espeak | VITS (Piper) | ur-PK | no aplica | MIT | ONNX en HF, fuera del índice de phoonnx |
-| Otras voces Piper en rhasspy/piper-voices | VITS (Piper) | múltiples | no aplica | MIT (por voz) | ONNX y otros formatos en HF |
-| Voces phoonnx del índice oficial | VITS (Piper) convertidas | múltiples | no aplica | MIT | Incluidas en el índice de phoonnx |
+| vits-ur_pk-aegis_female-medium-espeak | VITS (Piper) ONNX | ur-PK | 63,5 MB | MIT | WER 0,233 (fp32) |
+| Otras voces de rhasspy/piper-voices | VITS (Piper) | Multiples idiomas | Variable | MIT | no disponible en esta ficha |
+| Modelos TTS multilingues de gran tamano (p. ej. familia XTTS) | no disponible | Multiples | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo (MOS, WER) entre estas alternativas en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas concretas en la informacion proporcionada; la comparativa se limita a senalar que esta voz es una conversion ONNX de una voz Piper ya existente y que su principal diferencia frente a modelos TTS multilingues de gran tamano es el enfoque en un unico idioma con recursos minimos.
 
 ## Limitaciones y advertencias
 
-- La verificación de calidad en fp32 no superó el control (resultado "fail"), lo que indica posibles problemas de longitud o silencios en la síntesis.
-- La voz no está incluida en el índice de voces de phoonnx debido a la incidencia 838: phoonnx asigna un identificador a cada par vocálico del mapa, mientras que Piper no lo hace, por lo que la voz queda fuera hasta que se corrija.
-- No se publica copia en int8 porque la versión cuantizada no superó la verificación correspondiente.
-- Los datos de entrenamiento no están documentados, lo que impide evaluar sesgos o cobertura lingüística más allá del urdu de Pakistán.
-- El uso de espyak en lugar de espeak-ng puede provocar errores de pronunciación en algunas palabras, ya que algunos fonemas difieren.
-- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí puede producir pronunciaciones incorrectas o prosodia defectuosa en textos con puntuación atípica o fuera de dominio.
-- Licencia MIT permite uso comercial, pero se debe atribuir a mahwizzzz como autor original de la voz.
-- Solo soporta un idioma (ur-PK) y un único hablante; no es multilingüe ni multi-hablante.
+- Calidad media: el WER de 0,233 en fp32 indica una tasa de error de transcripcion notable; no es adecuada para produccion de alta fidelidad sin revision humana.
+- Dependencia del fonemizador: la calidad depende de espeak-ng; el uso del puerto espyak puede producir pronunciaciones incorrectas en algunas palabras.
+- Sin version int8: la cuantizacion int8 fue descartada por superar el umbral de WER (diferencia de 0,067 frente al maximo de 0,05), por lo que no hay alternativa mas ligera publicada.
+- Un solo hablante y un solo idioma: no soporta cambio de voz, estilo ni otros idiomas distintos del urdu de Pakistan.
+- Sin datos de entrenamiento documentados: no se conoce la composicion del dataset, lo que impide evaluar sesgos de origen, acentos regionales o cobertura lexica.
+- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar pronunciaciones erroneas o artefactos en palabras fuera del vocabulario o en texto sin puntuacion adecuada.
+- Licencia MIT: permite uso comercial y modificacion, pero se exige atribucion a mahwizzzz como entrenador original de la voz.
+- Verificacion limitada: el control de calidad se realizo sobre solo tres frases de FLORES-200 devtest, por lo que la cobertura de la evaluacion es reducida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-ur_pk-aegis_female-medium-espeak
-- Modelo upstream: https://huggingface.co/rhasspy/piper-voices/tree/e9c8a39444359388adaa94255becb37a5a2b8e51/ur/ur_PK/aegis_female/medium
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ur_pk-aegis_female-medium-espeak
+- Modelo original upstream: https://huggingface.co/rhasspy/piper-voices/tree/e9c8a39444359388adaa94255becb37a5a2b8e51/ur/ur_PK/aegis_female/medium
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - TigreGotico: https://tigregotico.pt

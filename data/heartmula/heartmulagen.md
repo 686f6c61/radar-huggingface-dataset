@@ -2,90 +2,84 @@
 
 ## Resumen
 
-HeartMuLaGen es un modelo de generación de audio musical (text-to-audio) desarrollado por MuLa Labs, publicado en Hugging Face bajo el identificador `HeartMuLa/HeartMuLaGen`. Forma parte de la familia HeartMuLa de modelos fundacionales de música de código abierto, que incluye variantes complementarias como HeartMuLa-oss-3B (modelo generativo de 3B parámetros), HeartCodec-oss (códec de audio) y HeartTranscriptor-oss (transcriptor). El modelo está orientado a la síntesis de música a partir de texto y letras, con soporte para creación de canciones, portadas y remezclas.
+HeartMuLaGen es un modelo de generacion de audio musical texto-a-audio publicado por MuLa Labs dentro de la familia HeartMuLa, un conjunto de modelos fundacionales de musica de codigo abierto bajo licencia Apache 2.0. El modelo genera canciones completas con voces a partir de letras y etiquetas de estilo, y forma parte de un ecosistema que incluye el modelo base HeartMuLa-oss-3B, el codec de audio HeartCodec-oss y el transcriptor HeartTranscriptor-oss. Se distribuye a traves de Hugging Face con el pipeline `text-to-audio` y cuenta con 3412 descargas y 37 likes en el momento de la consulta.
 
-El modelo se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas, y declara soporte multilingüe para chino, inglés, japonés, coreano y español. La información pública disponible en la model card es limitada en cuanto a arquitectura interna, número de parámetros y detalles de entrenamiento; los datos técnicos concretos deben consultarse en el paper asociado (arXiv:2601.10547) y en el repositorio GitHub de la familia.
+La propuesta del modelo es cubrir el ciclo completo de produccion musical asistida: generar una cancion desde cero a partir de letras, crear covers y remixes, y editar pasajes concretos de una cancion existente mediante la interfaz MuLa Studio. El soporte multilingue declarado abarca chino, ingles, japones, coreano y espanol, lo que lo posiciona como una alternativa abierta a sistemas propietarios de generacion musical.
 
-La relevancia del modelo radica en su carácter abierto dentro de una categoría (modelos fundacionales de música) tradicionalmente dominada por soluciones propietarias, y en su integración con un ecosistema completo de herramientas (códec, transcriptor, estudio de edición) que facilita flujos de trabajo de producción musical asistida por IA.
+La relevancia actual del modelo radica en su licencia permisiva (Apache 2.0), que permite uso comercial y despliegue local sin dependencia de servicios en la nube, y en la existencia de un repositorio de inferencia (`heartlib`) que facilita la ejecucion en infraestructura propia. No obstante, la informacion publica disponible sobre arquitectura interna, numero de parametros y datos de entrenamiento es limitada en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Parametros totales | no disponible (el modelo base de la familia, HeartMuLa-oss-3B, tiene 3B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | Multilingüe: chino (zh), inglés (en), japonés (ja), coreano (ko), español (es) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | multilingual, zh, en, ja, ko, es |
 | Licencia | Apache 2.0 |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna del modelo (tipo de transformer, mecanismos de atención, arquitectura de difusión o autoregresiva, etc.). Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO.
+La model card no detalla la arquitectura interna de HeartMuLaGen. La familia HeartMuLa se describe como un conjunto de modelos fundacionales de musica, e incluye componentes separados para la generacion (HeartMuLa-oss-3B, con 3 mil millones de parametros), la codificacion y decodificacion de audio (HeartCodec-oss) y la transcripcion (HeartTranscriptor-oss). El paper asociado (arXiv:2601.10547) es la fuente tecnica de referencia para conocer la arquitectura exacta, los datos de entrenamiento y las tecnicas de alineacion empleadas.
 
-La información disponible remite al paper "HeartMuLa: A Family of Open Sourced Music Foundation Models" (arXiv:2601.10547) para los detalles técnicos de arquitectura y entrenamiento, y al repositorio GitHub `HeartMuLa/heartlib` para el despliegue local. La familia incluye componentes especializados que sugieren un pipeline modular: un modelo generativo principal (HeartMuLa-oss-3B), un códec de audio (HeartCodec-oss) y un transcriptor (HeartTranscriptor-oss), aunque la función exacta de HeartMuLaGen dentro de ese pipeline no se detalla en la información proporcionada.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas como decodificacion especulativa o mecanismos de atencion lineal. Cualquier afirmacion al respecto requeriria consultar el paper.
 
 ## Capacidades
 
-- Generación de audio musical a partir de texto (text-to-audio), incluyendo la creación de canciones completas a partir de letras.
-- Creación de portadas (covers) y remezclas de canciones existentes, según la descripción del servicio online asociado.
-- Edición de pasajes concretos de una canción mediante MuLa Studio (herramienta asociada, no parte estricta del modelo).
-- Soporte multilingüe declarado para letras y prompts en chino, inglés, japonés, coreano y español.
-- Integración con el ecosistema HeartMuLa (códec y transcriptor) para flujos de conversión audio-texto y viceversa.
-- No se especifica en la información disponible soporte de tool calling, function calling ni capacidades de agente multi-paso, dado que se trata de un modelo de audio y no de un LLM conversacional.
+- Generacion de canciones completas con voces a partir de letras y etiquetas de estilo.
+- Generacion texto-a-audio con pipeline `text-to-audio`.
+- Creacion de covers y remixes de canciones existentes.
+- Edicion de pasajes concretos de una cancion (funcionalidad disponible en MuLa Studio).
+- Reescritura de lineas individuales de una letra (funcionalidad de la web).
+- Soporte multilingue en chino, ingles, japones, coreano y espanol.
+- Ejecucion local mediante el repositorio `heartlib`.
+- Uso en linea sin GPU a traves de heartmula.com.
 
 ## Casos de uso
 
-- **Composición musical asistida a partir de letras**: un usuario proporciona la letra de una canción y el modelo genera una pieza musical completa, adecuado para prototipado rápido de ideas musicales o demos.
-- **Generación de bandas sonoras para vídeo y podcasts**: creación de música de fondo original a partir de descripciones textuales, evitando problemas de licencias de música comercial.
-- **Localización multilingüe de canciones**: al soportar chino, inglés, japonés, coreano y español, permite generar versiones en distintos idiomas de una misma idea musical para mercados internacionales.
-- **Creación de covers y remezclas**: el modelo permite transformar canciones existentes en nuevas versiones, útil para productores que exploran variaciones estilísticas.
-- **Edición musical por pasajes**: combinado con MuLa Studio, permite modificar secciones concretas de una canción sin regenerarla por completo, lo que agiliza la iteración creativa.
-- **Investigación en modelos fundacionales de música**: al ser de código abierto y con licencia Apache 2.0, sirve como base para experimentación académica en generación musical, fine-tuning y evaluación de modelos de audio.
-- **Prototipado en entornos sin GPU**: el servicio online heartmula.com permite probar el modelo sin infraestructura propia, útil para evaluación previa a una integración local.
+- Produccion musical asistida: un compositor introduce una letra y etiquetas de estilo para obtener una maqueta cantada completa, lo que acelera la iteracion creativa antes de entrar en estudio.
+- Generacion de jingles y musica publicitaria: el modelo permite crear piezas cortas con voz en varios idiomas (en, es, zh, ja, ko) para campanas segmentadas por mercado.
+- Creacion de covers y remixes: a partir de una cancion existente se pueden generar versiones alternativas, util para sellos discograficos que exploran variantes de un tema.
+- Edicion de letras y lineas concretas: la funcionalidad de reescritura de lineas permite corregir o adaptar una letra sin regenerar la cancion completa, lo que reduce el coste computacional.
+- Contenido para creadores y plataformas de video: generacion de musica original libre de reclamaciones de derechos para videos, podcasts y streams, gracias a la licencia Apache 2.0.
+- Localizacion de canciones: adaptar una misma melodia o estilo a letras en distintos idiomas soportados para mercados internacionales.
+- Prototipado rapido en investigacion musical: uso del modelo y de `heartlib` en entornos academicos para experimentar con generacion condicionada por letra y estilo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifica el tamaño del modelo).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el modelo hermano HeartMuLa-oss-3B sugiere que el ecosistema está pensado para ser desplegable localmente, pero no se confirman requisitos concretos.
-- Opciones de despliegue: el repositorio GitHub `HeartMuLa/heartlib` ofrece instrucciones de despliegue local; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLMs de texto, no necesariamente aplicables a modelos de audio).
-- Latencia y throughput estimados: no disponible.
-- Alternativa sin hardware propio: el servicio online heartmula.com permite usar el modelo sin GPU ni configuración.
+- Compatibilidad con GPU de consumo: no disponible; el modelo base de la familia tiene 3B parametros, lo que sugiere que podria ejecutarse en GPUs de consumo, pero no se confirma en la model card.
+- Opciones de despliegue: ejecucion local mediante el repositorio `heartlib` (https://github.com/HeartMuLa/heartlib); servicio en linea en heartmula.com sin necesidad de GPU.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Desarrollador | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HeartMuLaGen | MuLa Labs | no disponible | no disponible | Apache 2.0 | Hugging Face, online, GitHub |
-| HeartMuLa-oss-3B | MuLa Labs | 3B (según nombre) | no disponible | no disponible en la información | Hugging Face |
-| Alternativas de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de otros desarrolladores en la documentación proporcionada. Dentro de la propia familia HeartMuLa, HeartMuLa-oss-3B es el modelo generativo de referencia con 3B parámetros declarados en el nombre, mientras que HeartMuLaGen aparece como un modelo adicional del ecosistema cuya relación exacta con el anterior no se detalla.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos verificables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card es muy escasa: no se documentan sesgos conocidos, tasas de alucinación (aplicable aquí como generación de audio no fiel al prompt) ni limitaciones específicas de contexto o idioma más allá de la lista de idiomas soportados.
-- No se especifican los requisitos de hardware ni el tamaño del modelo, lo que dificulta la planificación de despliegues en producción.
-- El soporte multilingüe se declara a nivel de metadatos, pero no se documenta la calidad relativa por idioma; el rendimiento en español podría diferir del de chino o inglés.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar en el paper y el repositorio si existen restricciones adicionales sobre los datos de entrenamiento o los pesos derivados.
-- La edición por pasajes y las funciones de cover/remix se describen en el contexto del servicio online MuLa Studio; no se confirma que todas estas capacidades estén disponibles en el modelo open source descargable.
-- No se han publicado benchmarks en la información disponible, por lo que no es posible evaluar objetivamente la calidad de generación frente a alternativas.
+- La model card no documenta sesgos conocidos del modelo; al ser un modelo generativo de musica y voz, es plausible que herede sesgos de los datos de entrenamiento, pero no se detalla.
+- Riesgo de alucinacion y de artefactos en la generacion de audio: no cuantificado en la informacion disponible.
+- Limitaciones de contexto e idioma: solo se declaran cinco idiomas (zh, en, ja, ko, es) mas la etiqueta multilingual; no se especifica cobertura mas alla de estos.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero conviene revisar el paper y el repositorio para condiciones adicionales sobre los datos de entrenamiento.
+- La ausencia de especificaciones tecnicas (parametros, contexto, cuantizacion) en la model card dificulta la planificacion de despliegues en produccion.
+- El uso de voces generadas puede plantear cuestiones de derechos de imagen y voz si se imitan artistas reales; la model card no aborda esta cuestion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HeartMuLa/HeartMuLaGen
-- Paper: https://arxiv.org/abs/2601.10547
 - Repositorio GitHub: https://github.com/HeartMuLa/heartlib
-- Sitio web: https://heartmula.com
+- Paper: https://arxiv.org/abs/2601.10547
+- Web oficial: https://heartmula.com
 - Demo: https://heartmula.github.io/
-- Modelo hermano HeartMuLa-oss-3B: https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B
-- Códec HeartCodec-oss: https://huggingface.co/HeartMuLa/HeartCodec-oss
-- Transcriptor HeartTranscriptor-oss: https://huggingface.co/HeartMuLa/HeartTranscriptor-oss
-- Contacto: contact@mulalabs.ai
+- Modelo base: https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B
+- Codec de audio: https://huggingface.co/HeartMuLa/HeartCodec-oss
+- Transcriptor: https://huggingface.co/HeartMuLa/HeartTranscriptor-oss

@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 50,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 345835008,
   "parameters_human": "345.8M",
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Login - Viber Out | International Calling App",
-      "url": "https://account.viber.com/en/login/",
-      "snippet": "Viber Out is a VOIP service provider. Sign up and Call friends and family on any landline or mobile phone with Viber credit, sign up …"
-    },
-    {
-      "title": "Kezdőoldal | Viber",
-      "url": "https://www.viber.com/hu/",
-      "snippet": "Mindig biztonságos Küldetésünknek tekintjük személyes adatainak védelmét, hogy ne kelljen kétszer meggondolnia, mit oszthat meg …"
-    },
-    {
-      "title": "Главная | Viber",
-      "url": "https://www.viber.com/ru/",
-      "snippet": "Безопасное общение Наша миссия — защищать приватность общения, чтобы вам не пришлось выбирать темы, которые вы …"
-    },
-    {
-      "title": "Đăng nhập - Viber Out | Ứng dụng gọi quốc tế",
-      "url": "https://account.viber.com/vi/login/",
-      "snippet": "Viber Out là nhà cung cấp dịch vụ VOIP. Đăng ký và gọi điện thoại cho bạn bè và gia đình trên bất kỳ số cố định hoặc di động nào …"
-    },
-    {
-      "title": "Submit a request – Viber Support",
-      "url": "https://help.viber.com/hc/en-us/requests/new",
-      "snippet": "With this data, in addition to processing for the aforementioned purposes of caller identification, Rakuten Viber identifies for its users …"
-    }
-  ]
+  "sources": []
 }

@@ -2,105 +2,93 @@
 
 ## Resumen
 
-AuK es un modelo fundacional de 1,5B parámetros para generación y edición de voz desarrollado por Tencent Hunyuan. A diferencia de un TTS clásico, unifica en una sola interfaz de instrucciones en lenguaje natural tareas muy distintas: TTS zero-shot, TTS con instrucción, edición de contenido (reemplazar, insertar o borrar palabras), edición acústica (tono, velocidad, volumen), edición paralingüística (emoción, timbre, eliminación de acento, susurro, vocalizaciones no verbales), mejora de voz y separación de fuentes. El informe técnico es arXiv:2609.08936.
+AuK es un modelo unificado de generacion y edicion de voz desarrollado por Tencent Hunyuan. A diferencia de los sistemas TTS clasicos, AuK acepta una instruccion en lenguaje natural que puede abarcar tanto sintesis de voz zero-shot (clonacion a partir de una referencia) como edicion de contenido (reemplazar, insertar o borrar palabras), edicion acustica (tono, velocidad, volumen), edicion paralinguistica (emocion, timbre, eliminacion de acento, susurro, sonidos no verbales) y tareas de mejora y separacion de fuentes. El repositorio aqui descrito es la conversion a MLX (bf16) realizada por la comunidad mlx-community, pensada para su uso desde Swift a traves de xocialize/mlx-auk-swift.
 
-El repositorio que nos ocupa, `mlx-community/AuK-bf16`, no es el modelo original en PyTorch, sino una conversión a Apple MLX de los pesos de `tencent/AuK`, pensada para el port en Swift `xocialize/mlx-auk-swift`. Incluye el DiT (Flux2Edit, 10 bloques MMDiT y 20 de flujo simple, dimensión 1536, más 36 capas de fusión) y el VAE BigVGAN-Flow a 24 kHz, ambos en bf16 con estadísticas en fp32. Ocupa 3,4 GB en el repositorio.
+La arquitectura combina un DiT de estilo Flux2Edit (10 bloques MMDiT y 20 bloques single-stream, dimension 1536, con 36 capas de fusion) que opera sobre latentes de un VAE BigVGAN-Flow a 24 kHz (hop 480, latentes de 64 dimensiones). El modelo base es tencent/AuK y su informe tecnico es arXiv:2609.08936. El muestreo por defecto emplea 32 pasos Euler con CFG 2.0 y sway -1, lo que supone 64 pasadas por el DiT.
 
-Su relevancia ahora es doble: por un lado, demuestra que un modelo de edición de voz de este tipo se puede ejecutar de forma nativa en Apple Silicon con una fidelidad numérica verificada frente a la implementación de referencia en fp32 (relL2 ≤ 6,6e-4 en latentes, ≤ 7,5e-3 en forma de onda); por otro, arrastra una advertencia de licencia crítica: el codificador semántico que AuK necesita (Qwen2.5-Omni-3B thinker) está bajo la Qwen Research License, solo para investigación y no comercial, de modo que cualquier pipeline funcional queda restringido a ese uso aunque el badge del repositorio diga MIT.
+La relevancia de esta ficha esta en la advertencia de licencia: aunque los pesos DiT y VAE son MIT, el pipeline completo requiere un encoder semantico (Qwen2.5-Omni-3B thinker) bajo la Qwen Research License, de uso exclusivamente investigador y no comercial. Por tanto, cualquier despliegue en produccion queda condicionado hasta que Tencent publique un encoder permisivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT Flux2Edit (10 bloques MMDiT + 20 bloques single-stream, dim 1536) + 36 capas de fusion; VAE BigVGAN-Flow (24 kHz, hop 480, latentes de 64 dim) + codificador semantico externo Qwen2.5-Omni-3B thinker |
-| Parametros totales | 1,5B (modelo base AuK; el codificador Qwen2.5-Omni-3B se distribuye aparte y suma ~3B adicionales) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | DiT Flux2Edit (10 MMDiT + 20 single-stream, dim 1536) con VAE BigVGAN-Flow; encoder semantico externo Qwen2.5-Omni-3B thinker |
+| Parametros totales | no disponible (repo de 3,4 GB en bf16) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (este repo); pesos de fusion, escalas y frecuencias RoPE en fp32; codificador disponible en bf16, 8-bit y 4-bit |
-| Idiomas soportados | no disponible |
-| Licencia | DiT y VAE: MIT (LICENSE de Tencent incluida). Codificador Qwen2.5-Omni-3B thinker: Qwen Research License Agreement (solo investigacion, no comercial). El pipeline completo es, por tanto, solo para investigacion |
-| Formato de pesos | safetensors (dit.safetensors, vae.safetensors) en layout MLX (O, K, I) para convoluciones; config.json con arquitectura, VAE y muestreo |
+| Tipos de cuantizacion | bf16 en este repo; encoder disponible en bf16, 8-bit y 4-bit |
+| Idiomas soportados | no disponible (la model card menciona pruebas en ingles y mandarin) |
+| Licencia | MIT para DiT y VAE; el encoder Qwen2.5-Omni-3B thinker es Qwen Research License (solo investigacion, no comercial) |
+| Formato de pesos | safetensors (dit.safetensors, vae.safetensors) + config.json; layout de convoluciones MLX (O, K, I) |
 
 ## Arquitectura y entrenamiento
 
-AuK se organiza como un sistema de dos etapas. Un codificador semantico (el thinker de Qwen2.5-Omni-3B) interpreta la instruccion en lenguaje natural junto con el audio de entrada y produce representaciones semanticas; sobre ellas opera un DiT de tipo Flux2Edit con 10 bloques MMDiT y 20 bloques single-stream de dimension 1536, mas 36 capas de fusion que inyectan las condiciones (instruccion, contenido, rasgos acusticos). La sintesis final la realiza un VAE BigVGAN-Flow a 24 kHz con hop 480 y latentes de 64 dimensiones. La decodificacion usa 32 pasos Euler con CFG 2.0 y sway −1, lo que equivale a 64 pasadas por el DiT por cada generacion.
+El modelo se estructura en dos etapas. Un encoder semantico externo (Qwen2.5-Omni-3B thinker) procesa la instruccion y el audio de referencia para producir representaciones condicionantes. Sobre ellas opera un DiT de tipo Flux2Edit con 10 bloques MMDiT y 20 bloques single-stream de dimension 1536, mas 36 capas de fusion que integran la informacion del encoder. La salida del DiT se decodifica mediante un VAE BigVGAN-Flow a 24 kHz con hop 480 y latentes de 64 dimensiones. Los pesos de fusion (logits, escala y frecuencias RoPE) se mantienen en fp32 incluso en el checkpoint bf16.
 
-No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni del detalle del pipeline de alineacion (RLHF/DPO); el repositorio original de Tencent indica formacion sobre "millones de horas" de audio diverso, sin cifras verificables aqui. La conversion a MLX elimina el flujo de acoplamiento usado solo en entrenamiento y pliega el weight-norm del VAE; los pesos de fusion, escalas y frecuencias RoPE se mantienen en fp32 dentro de un checkpoint bf16. Se han publicado mediciones de paridad frente a la referencia PyTorch en fp32 sobre seis tareas del cookbook con el mismo ruido: error relativo L2 ≤ 6,6e-4 en el latente generado y ≤ 7,5e-3 en la forma de onda; en bf16 frente a fp32 sobre 36 renders, la tasa de error baja 1,2 puntos, la similitud de hablante CAM++ cae 0,023 y DNSMOS 0,01. Los codificadores de 8 y 4 bits superan la misma puerta de validacion.
+El muestreo por defecto usa 32 pasos Euler con CFG 2.0 y sway -1, equivalentes a 64 pasadas por el DiT, con un RTF aproximado de 0,89 en bf16 sobre un chip M5 Max. La conversion a MLX fue validada contra la implementacion PyTorch de referencia en fp32: el latente generado queda dentro de relL2 ≤ 6,6e-4 y la forma de onda dentro de ≤ 7,5e-3. En bf16 frente a fp32 sobre 36 renders se observa una tasa de error de -1,2 puntos, SIM CAM++ de -0,023 y DNSMOS de -0,01. No se dispone de informacion sobre el volumen de datos de entrenamiento, su composicion ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- TTS zero-shot: clonacion de voz a partir de un audio de referencia corto, sin ajuste fino.
-- TTS con instruccion: control del estilo de locucion mediante lenguaje natural.
-- Edicion de contenido: reemplazo, insercion y borrado de palabras manteniendo la coherencia del resto del audio.
-- Edicion acustica: modificacion de tono (pitch), velocidad y volumen.
-- Edicion paralinguistica: emocion, timbre, eliminacion de acento, susurro y vocalizaciones no verbales.
-- Mejora de voz (speech enhancement) y separacion de fuentes.
-- Interfaz unificada: todas las tareas anteriores se expresan con una sola instruccion en lenguaje natural, sin cabeceras ni modos separados.
-- No se documenta en la informacion disponible soporte de tool calling, agentes, vision ni audio de entrada arbitrario mas alla del audio de referencia/edicion.
+- Sintesis de voz zero-shot a partir de una muestra de referencia.
+- TTS con instrucciones (instruct TTS) en lenguaje natural.
+- Edicion de contenido: reemplazo, insercion y borrado de palabras en un audio existente.
+- Edicion acustica: modificacion de tono, velocidad y volumen.
+- Edicion paralinguistica: emocion, timbre, eliminacion de acento, susurro y sonidos no verbales.
+- Mejora de audio (enhancement) y separacion de fuentes.
+- Control mediante instrucciones unificadas: una sola frase en lenguaje natural selecciona la tarea.
+- Integracion nativa en Swift mediante AuKCore (AukPipeline, AukRequest, AukInstruction).
 
 ## Casos de uso
 
-- Postproduccion de podcast y audiolibros: corregir una frase mal locutada sustituyendo solo esas palabras, sin regrabar el parrafo completo ni romper la continuidad de timbre y prosodia.
-- Doblaje y localizacion: ajustar tono y velocidad para cuadrar la duracion de una toma doblada con el video original, conservando la identidad de la voz del actor.
-- Prototipado de asistentes de voz: generar locuciones con distintos registros emocionales (neutro, alegre, susurro) a partir de la misma voz de marca para pruebas de UX antes de contratar grabaciones.
-- Accesibilidad y rehabilitacion vocal: reconstruir una voz personalizada a partir de muestras del usuario y editar despues el contenido con instrucciones, util en pacientes con perdida parcial de habla.
-- Limpieza de archivos de archivo historico: aplicar mejora de voz y separacion de fuentes a grabaciones con musica o ruido de fondo antes de transcribirlas.
-- Investigacion en edicion de habla: banco de pruebas controlado para estudiar hasta que punto una instruccion en lenguaje natural preserva contenido y hablante, con metricas de paridad reproducibles (relL2, CAM++, DNSMOS).
-- Generacion de datasets sinteticos de voz: producir variaciones controladas de emocion, ritmo y acento sobre un mismo texto para entrenar o evaluar otros sistemas de ASR y diarizacion.
+- Doblaje y localizacion: sustituir el habla de un video por otra lengua o acento manteniendo el timbre original, usando la edicion de contenido y la eliminacion de acento sobre la pista de referencia.
+- Postproduccion de podcast: corregir palabras mal pronunciadas insertando o reemplazando fragmentos sin regrabar la locucion completa.
+- Prototipado de asistentes de voz: generar muestras zero-shot con distintas voces para evaluar la experiencia conversacional antes de contratar locutores.
+- Accesibilidad: convertir texto a voz clonando la voz del propio usuario para personas con perdida de habla, siempre que el uso encaje en el marco de investigacion de la licencia del encoder.
+- Edicion emocional de audiolibros: ajustar la emocion y el ritmo de pasajes concretos mediante instrucciones paralinguisticas sin regenerar capitulos enteros.
+- Limpieza de grabaciones de campo: aplicar enhancement y separacion para aislar voces de ruido de fondo en entrevistas o notas de voz.
+- Investigacion en edicion de habla: banco de pruebas reproducible en MLX para comparar estrategias de edicion acustica y paralinguistica frente a la referencia PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (tipo MMLU, HumanEval o GSM8K, no aplicables a un modelo de voz) en la informacion disponible. Los unicos datos cuantitativos disponibles son las metricas de paridad de la conversion y el coste de inferencia:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas de paridad frente a la implementacion de referencia:
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Error relativo L2 del latente generado | ≤ 6,6e-4 | Swift/MLX fp32 frente a referencia PyTorch fp32, 6 tareas del cookbook, mismo ruido |
-| Error en la forma de onda | ≤ 7,5e-3 | Mismas condiciones |
-| Tasa de error (WER) | −1,2 puntos | bf16 frente a fp32, 36 renders |
-| Similitud de hablante CAM++ | −0,023 | bf16 frente a fp32, 36 renders |
-| DNSMOS | −0,01 | bf16 frente a fp32, 36 renders |
-| RTF | ≈ 0,89 | bf16 sobre Apple M5 Max, 32 pasos Euler x CFG 2.0 (64 pasadas de DiT) |
+| Metrica | Resultado |
+|---|---|
+| Error relativo L2 del latente (fp32 vs PyTorch) | ≤ 6,6e-4 |
+| Error de forma de onda (fp32 vs PyTorch) | ≤ 7,5e-3 |
+| Tasa de error bf16 vs fp32 (36 renders) | -1,2 puntos |
+| SIM CAM++ bf16 vs fp32 | -0,023 |
+| DNSMOS bf16 vs fp32 | -0,01 |
+| CER de de-accent con encoder 4-bit en mandarin | 3,6 % → 17,9 % (falla la puerta de paridad) |
+| RTF en bf16 sobre M5 Max | ≈ 0,89 |
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: el repositorio pesa 3,4 GB (DiT + VAE en bf16). Hay que sumar el codificador Qwen2.5-Omni-3B: aproximadamente 6 GB en bf16, 3 GB en 8 bits y 1,5 GB en 4 bits. Total orientativo: 9-10 GB en bf16, 6-7 GB con codificador de 8 bits y 5 GB con 4 bits.
-- Plataforma: la conversion esta pensada para Apple Silicon via MLX; no se proporcionan datos de ejecucion en CUDA ni GPU NVIDIA.
-- GPU recomendadas: Apple M-series con memoria unificada suficiente (M5 Max es la referencia medida, RTF 0,89). Para NVIDIA no hay datos disponibles en esta informacion.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con 16 GB o mas de memoria unificada usando codificador de 8 o 4 bits; en bf16 conviene 24 GB o mas para dejar margen al resto del sistema.
-- Opciones de despliegue: MLX (binding Swift `AuKCore` del repo `xocialize/mlx-auk-swift`, o el port alternativo `vanch007/mlx-AuK`); vLLM, llama.cpp, Ollama y TGI no estan documentados para esta arquitectura en la informacion disponible.
-- Latencia y throughput: RTF ≈ 0,89 en bf16 sobre M5 Max, es decir, ligeramente mas rapido que tiempo real para una generacion completa; el coste por generacion es de 64 pasadas del DiT (32 pasos Euler con CFG 2.0).
+- VRAM estimada: no disponible de forma explicita; el repo pesa 3,4 GB en bf16 y hay que sumar el encoder Qwen2.5-Omni-3B (bf16, 8-bit o 4-bit).
+- GPU recomendadas: no disponible. La model card solo documenta ejecucion en Apple Silicon (M5 Max) mediante MLX.
+- Cabe en GPU de consumo: previsiblemente si en tarjetas con 16 GB o mas al usar el encoder en 8-bit o 4-bit, aunque no hay cifras oficiales.
+- Opciones de despliegue: MLX (Python) y MLX-Swift a traves de xocialize/mlx-auk-swift. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF ≈ 0,89 en bf16 sobre M5 Max con 32 pasos Euler y CFG 2.0 (64 pasadas por el DiT). No hay datos para otras plataformas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de benchmarks de otros modelos de edicion de voz en la informacion proporcionada, por lo que la comparacion se limita a aspectos estructurales y de licencia:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| mlx-community/AuK-bf16 (esta ficha) | 1,5B + codificador ~3B | no disponible | MIT en DiT/VAE; pipeline research-only por el codificador Qwen | Hugging Face, MLX | Conversion a MLX de tencent/AuK; RTF 0,89 en M5 Max |
-| tencent/AuK (original) | 1,5B | no disponible | MIT (DiT/VAE); mismas restricciones de codificador | Hugging Face, PyTorch | Implementacion de referencia en fp32 |
-| vanch007/mlx-AuK | 1,5B | no disponible | no disponible | GitHub, MLX | Port alternativo a Apple Silicon; sin metricas publicadas en esta busqueda |
-| mlx-community/Qwen2.5-Omni-3B-Thinker-bf16 | ~3B | no disponible | Qwen Research License (no comercial) | Hugging Face, MLX | Dependencia de AuK, no alternativa funcional |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (edicion unificada de voz) con parametros, contexto y licencia verificables.
 
 ## Limitaciones y advertencias
 
-- Licencia: aunque el badge del repositorio indique MIT, el pipeline completo requiere el codificador Qwen2.5-Omni-3B thinker, bajo Qwen Research License Agreement, que prohibe el uso comercial. Cualquier despliegue en produccion queda bloqueado hasta que Tencent publique un codificador permisivo (issue Tencent-Hunyuan/AuK#13).
-- Aun siendo MIT, los pesos de este repositorio son una conversion modificada y Tencent no la respalda explicitamente.
-- Plataforma: la conversion esta atada a MLX y Apple Silicon; no hay soporte documentado para CUDA, ROCm ni despliegue en servidores x86 convencionales.
-- Coste de inferencia alto por generacion (64 pasadas del DiT); el RTF de 0,89 medido en M5 Max deja poco margen para servir multiples peticiones concurrentes en un solo equipo.
-- Deriva numerica frente a la referencia: aunque pequena, el paso a bf16 degrada ligeramente la similitud de hablante (CAM++ −0,023) y la calidad percibida (DNSMOS −0,01); aceptable, pero a vigilar en clonacion de voz sensible.
-- Riesgo de edicion no intencionada: al controlarse por lenguaje natural, una instruccion ambigua puede alterar palabras, prosodia o timbre fuera del rango deseado. Conviene validar con ASR y metricas de similitud antes de publicar audio.
-- Idiomas soportados no documentados en la informacion disponible: no se puede asumir cobertura multilingue sin verificacion.
-- Sesgos acusticos: no se documenta la composicion del dataset de entrenamiento, por lo que no se puede evaluar el sesgo por acento, genero o edad; la funcion de "de-accent" puede ademas amplificar decisiones normativas sobre el habla.
-- Uso etico: la clonacion de voz y la edicion paralinguistica exigen consentimiento explicito del hablante y mecanismos de marca de agua o deteccion; el modelo no incorpora salvaguardas documentadas contra suplantacion.
+- Licencia: los pesos DiT y VAE son MIT, pero el pipeline completo requiere el encoder Qwen2.5-Omni-3B bajo Qwen Research License, de uso solo investigador y no comercial. Cualquier despliegue en produccion queda bloqueado hasta que Tencent publique un encoder permisivo.
+- El encoder en 4-bit falla la puerta de paridad en mandarin (CER de de-accent de 3,6 % a 17,9 %); para ediciones en mandarin debe usarse el 8-bit.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni cobertura idiomatica oficial.
+- La conversion a MLX no esta respaldada por Tencent; los pesos son modificados.
+- El rendimiento esta medido unicamente en Apple Silicon; no hay datos de latencia en GPU NVIDIA.
+- El muestreo por defecto exige 64 pasadas por el DiT, lo que limita el throughput en hardware modesto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mlx-community/AuK-bf16
-- Modelo original: https://huggingface.co/tencent/AuK
-- Informe tecnico (arXiv): https://arxiv.org/abs/2609.08936
-- Codigo original de Tencent: https://github.com/Tencent-Hunyuan/AuK
-- Issue sobre el codificador permisivo: https://github.com/Tencent-Hunyuan/AuK/issues/13
-- Port Swift con especificacion y mediciones: https://github.com/xocialize/mlx-auk-swift
-- Port alternativo a MLX: https://github.com/vanch007/mlx-AuK
-- Codificador Qwen2.5-Omni-3B thinker (MLX): https://huggingface.co/mlx-community/Qwen2.5-Omni-3B-Thinker-bf16
-- Comunidad MLX: https://huggingface.co/mlx-community
+- Repositorio Hugging Face: https://huggingface.co/mlx-community/AuK-bf16
+- Modelo base: https://huggingface.co/tencent/AuK
+- Informe tecnico: https://arxiv.org/abs/2609.08936
+- Port en Swift: https://github.com/xocialize/mlx-auk-swift
+- Encoder Qwen2.5-Omni-3B thinker (bf16): https://huggingface.co/mlx-community/Qwen2.5-Omni-3B-Thinker-bf16
+- Codigo de referencia PyTorch: https://github.com/Tencent-Hunyuan/AuK
+- Issue sobre encoder permisivo: https://github.com/Tencent-Hunyuan/AuK/issues/13

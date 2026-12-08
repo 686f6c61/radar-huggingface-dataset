@@ -5,7 +5,7 @@
   "author": "Gabt123",
   "url": "https://huggingface.co/Gabt123/Qwen4-35B-A3B-Heretic-NVFP4-NInfer-V3",
   "created_at": "2026-12-05T07:55:21.000Z",
-  "updated_at": "2026-12-05T08:09:09.000Z",
+  "updated_at": "2026-12-08T01:13:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 629,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini-Q3-warpgrid es una cuantización híbrida de 3,25 bits por peso (bpw) del modelo thinkingmachines/Inkling-2-Mini, publicada por cglab-org. El esquema combina 18 capas MoE en Q3 de grupo 64 y 6 capas MoE interiores en Q2 de grupo 64, dando un peso en disco de 12,85 GiB frente a los 18,0 GiB del checkpoint original. Está diseñada específicamente para ejecutarse en Macs Apple Silicon de 16 GB mediante el motor de inferencia C++20/Metal warpgrid, sin dependencias de Python, PyTorch ni MLX.
+Inkling-2-Mini-Q3-warpgrid es una cuantización híbrida de 3.25 bits por peso del modelo thinkingmachines/Inkling-2-Mini, publicada por cglab-org. Se trata de una arquitectura MoE (mezcla de expertos) con capas de bucle interior, cuantizada específicamente para ejecutarse en Macs Apple Silicon de 16 GB mediante el motor de inferencia C++20/Metal denominado warpgrid. El objetivo declarado es reducir el peso en disco de 18 GiB a 12.85 GiB manteniendo el 93.8% de la capacidad de generación de código del original (90.0% frente a 96.0% en HumanEval Pass@1 sobre 50 problemas).
 
-El modelo base es un transformer con arquitectura MoE y mecanismo de bucle (loop) interno, según se deduce de los nombres de capas del tensor layout (prelude, loop entry/mid/exit, coda). La cuantización preserva atención, controladores de bucle, embeddings, normas y router en precisión original, y descarta la torre de visión para liberar aproximadamente 1,1 GiB de RAM y maximizar el espacio de caché KV en equipos de 16 GB.
+La cuantización emplea un esquema asimétrico por grupos de 64 pesos: 18 capas MoE en Q3 (3.5 bpp) y 6 capas interiores del bucle en Q2 (2.5 bpp), guiadas por una matriz de activación (imatrix) de 8.192 tokens de código y documentación. La torre de visión se elimina para maximizar el espacio de caché KV en equipos de 16 GB. Las capas de atención, controladores de bucle, embeddings, normas y router se preservan en su precisión original.
 
-Su relevancia actual reside en que demuestra que un MoE con vision y bucle puede caber y ser usable en hardware de consumo de gama alta (Apple M4 Mac mini), con una retención de codificación del 93,8 % respecto al original (45/50 frente a 48/50 en HumanEval Pass@1) y una salida de razonamiento idéntica token a token en el test Canary 323.
+El modelo es relevante para desarrolladores que necesitan ejecutar un MoE con capacidades de código y razonamiento en hardware de consumo Apple, con contexto de hasta 131.072 tokens gracias a la caché KV INT4 y al motor warpgrid, y con decodificación especulativa opcional (DFlash 2) que reporta 25.45 tok/s, un 58% más que llama-server en el mismo hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle interno (prelude, loop, coda); capas densas en atención, controladores y router |
+| Arquitectura | MoE con capas de bucle interior (inkling2_loop), transformer híbrido |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens en la configuración de ejemplo (flag `--max-seq-len 32768`); 16.384 en las mediciones de rendimiento |
-| Tipos de cuantizacion | Híbrida 3,25 bpw: 18 capas MoE `Q3_G64` (3,5 bpw asimétrica) + 6 capas MoE `Q2_G64` (2,5 bpw asimétrica); proyecciones densas en W8A16 FP8 E4M3 en carga |
+| Longitud de contexto | 131.072 tokens (con --kv-int4 y --ssd-cache en warpgrid); 16.384 en configuraciones DFlash 2 |
+| Tipos de cuantizacion | Q3_G64 (3.5 bpp) en 18 capas MoE; Q2_G64 (2.5 bpp) en 6 capas de bucle interior; media de 3.25 bpp; W8A16 FP8 E4M3 en proyecciones densas al cargar |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propio de warpgrid (tensores `q3_lo`, `q3_hi`, `q3_scale`, `q3_min`, `q2_weight`, `q2_scale`, `q2_min`); no es safetensors ni GGUF |
+| Formato de pesos | Tensores propietarios de warpgrid: *_q3_lo, *_q3_hi, *_q3_scale, *_q3_min (U8/F16), *_q2_weight, *_q2_scale, *_q2_min; no es GGUF ni safetensors estándar |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización post-entrenamiento, no un modelo entrenado desde cero. El esquema de cuantización asigna Q3 de grupo 64 (3,5 bpw, layout bit-split 2+1 con 28 bytes por cada 64 pesos: 16 B de 2 bits bajos, 8 B de 1 bit alto, 2 B de escala FP16 y 2 B de mínimo FP16) a 18 capas MoE que cubren el preludio completo (L0–L5), la entrada, parte media y salida del bucle (L6, L11–L12, L15–L17) y la coda completa (L18–L23, originalmente MXFP8 en L20–L23). Las 6 capas MoE interiores del bucle (L7–L10, L13–L14) se cuantizan a Q2 de grupo 64 (2,5 bpw).
+El modelo base Inkling-2-Mini emplea una arquitectura MoE con un patrón de bucle interior: capas prelude (L0–L5), entrada, parte media y salida del bucle (L6, L11–L12, L15–L17) y coda completa (L18–L23), con capas interiores del bucle en L7–L10 y L13–L14. La cuantización preserva las capas prelude y coda en Q3 por su mayor sensibilidad, mientras que las capas interiores del bucle se comprimen a Q2. Las capas L20–L23 estaban originalmente en MXFP8 y se mantienen en Q3. El esquema de cuantización usa un diseño bit-split 2+1 para Q3 (16 bytes de 2 bits bajos + 8 bytes de 1 bit alto + 2 bytes de escala FP16 + 2 bytes de mínimo FP16 = 28 bytes por 64 pesos) con refinamiento alternado Lloyd-Max guiado por una imatrix de activación de 8.192 tokens.
 
-La calibración usa una matriz de activación `imatrix` de 8.192 tokens de código y documentación sobre la proyección `w13`, con refinamiento alternado Lloyd-Max. La dequantización es `w = ((lo | (hi << 2)) * scale) + min` para Q3 y `w = (q * scale) + min` para Q2. Las copias densas en BF16 y el tensor `unembed_w` se liberan automáticamente en GPUs con menos de 24 GiB. El motor warpgrid implementa decodificación especulativa DFlash 2 con `k=6`, prevención de bucles DRY nativa en GPU con latencia inferior a 5 µs, muestreo `min_p` y RadixPrefixCache con checkpoints de cola.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card de esta cuantización no documenta el proceso de entrenamiento original, solo el proceso de cuantización. La innovación técnica destacable es el motor warpgrid, que permite mantener el modelo 100% residente en GPU en Macs de 16 GB, con caché KV INT4 de 1.56 GiB para 131K de contexto y decodificación especulativa DFlash 2 con k=6.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de bucle interno (etiquetas think gestionadas por el motor).
-- Generación de código: 90,0 % Pass@1 en los primeros 50 problemas de HumanEval con decodificación greedy.
-- Razonamiento con salida determinista verificable: Canary 323 idéntico token a token respecto al modelo original.
-- Tool calling y function calling: no confirmado explícitamente en la información disponible; el motor expone API compatible con OpenAI (`/v1`), lo que facilita su integración.
-- Capacidades multimodales de visión: el modelo base las soporta, pero esta cuantización elimina la torre de visión, por lo que no están disponibles en este checkpoint.
-- Capacidades multilingües: no disponible.
-- Servido local con API OpenAI-compatible en el puerto 8888, con manejo de `context_length_exceeded` (HTTP 400 JSON) para compactación automática del cliente.
+- Generación de texto y razonamiento: el modelo base es un MoE de propósito general; la cuantización conserva el 90.0% de Pass@1 en HumanEval (45/50) y razonamiento token a token idéntico en el test Canary 323.
+- Generación de código: capacidad principal verificada, con 45/50 en HumanEval Pass@1 sobre los primeros 50 problemas, ejecutados contra los tests unitarios oficiales de OpenAI.
+- Razonamiento multi-paso: el patrón de bucle interior de la arquitectura sugiere capacidad de razonamiento iterativo, aunque no se documentan benchmarks específicos de razonamiento en la información disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la model card no especifica idiomas soportados.
+- Visión: la torre de visión se elimina en esta cuantización; warpgrid omite la visión cuando está ausente, pero los checkpoints completos sí soportan visión multimodal nativa.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de código local en Mac de 16 GB: el modelo alcanza 90 % Pass@1 en HumanEval y 25,45 tok/s con decodificación especulativa DFlash 2 en tareas de Python, lo que permite autocompletado y generación de funciones en un portátil o mini de escritorio sin GPU dedicada.
-- Desarrollo en entornos sin conectividad o con requisitos de privacidad: al ejecutarse íntegramente en local con warpgrid (sin Python ni PyTorch), el código y los prompts no salen del equipo, adecuado para sectores regulados.
-- Automatización de tareas de documentación técnica: la `imatrix` de calibración incluye documentación, y el contexto de 32.768 tokens permite procesar ficheros README, manuales o especificaciones completas en una sola pasada.
-- Prototipado de agentes con razonamiento encadenado: el modo de bucle interno y la prevención de bucles DRY en GPU facilitan cadenas de razonamiento largas sin repeticiones patológicas, útil para pipelines de varios pasos.
-- Servicio de inferencia ligero en flota de Macs: la API compatible con OpenAI permite desplegar el modelo detrás de herramientas existentes (clientes OpenAI, LangChain, etc.) en un parque de equipos Apple Silicon sin infraestructura CUDA.
-- Evaluación y comparación de cuantizaciones: al conservar la salida Canary 323 exacta, sirve como referencia para medir el impacto de esquemas Q2/Q3 en otras tareas de código y razonamiento.
-- Generación de código en CI/CD: el binario único y la descarga vía `hf download` permiten integrarlo en runners macOS para tareas de revisión automática o generación de tests.
+- Asistencia de código en local para desarrolladores con Mac de 16 GB: el modelo permite autocompletar y generar funciones Python con una tasa de acierto del 90% en HumanEval, ejecutándose íntegramente en la GPU del M4 sin conexión a la nube.
+- Servidor de inferencia personal con contexto largo: con 131.072 tokens de contexto y caché KV INT4 de 1.56 GiB, se puede usar para analizar repositorios completos o documentos extensos en un Mac mini, manteniendo el modelo residente en GPU.
+- Prototipado de agentes de código: la decodificación especulativa DFlash 2 (25.45 tok/s en coding Python) permite iteraciones rápidas en bucles de generación-evaluación sobre el mismo equipo, sin necesidad de GPU dedicada.
+- Evaluación de cuantizaciones en Apple Silicon: sirve como referencia para medir la retención de capacidad (93.8%) y el impacto del esquema Q3/Q2 en tareas de código, útil para investigadores que comparan formatos de cuantización.
+- Despliegue en entornos con restricciones de privacidad: al ejecutarse localmente en hardware Apple, los datos de código y documentación no salen del equipo, adecuado para empresas con políticas estrictas de confidencialidad.
+- Pruebas de integración continua en macOS: el binario prebuilt de warpgrid y el script de receta (recipes/inkling/macmini-16gb-q3.sh) permiten levantar un endpoint de generación de texto en runners macOS para tests automatizados de código.
+- Investigación sobre decodificación especulativa: el par modelo + DFlash 2 permite estudiar el impacto de k=6 y mean_a=4.65 tok/step en throughput real sobre Metal.
 
 ## Benchmarks y rendimiento
 
-HumanEval Pass@1 sobre los primeros 50 problemas de `openai/openai_humaneval`, decodificación greedy (`temperature=0.0`, `max_tokens=2048`), tests oficiales de OpenAI:
-
 | Modelo | Tamano en disco | HumanEval Pass@1 (50) | Retencion de codigo | Canary 323 |
-|---|---:|---:|---:|---|
-| Original (NVFP4/MXFP8) | 18,0 GiB | 48/50 (96,0 %) | 100,0 % | Baseline |
-| Q3 (este modelo) | 12,85 GiB | 45/50 (90,0 %) | 93,8 % | Identico token a token |
+|---|---|---|---|---|
+| Original (NVFP4/MXFP8) | 18.0 GiB | 48/50 (96.0%) | 100.0% | Baseline |
+| Q3 (18×Q3_G64 + 6×Q2_G64, este modelo) | 12.85 GiB | 45/50 (90.0%) | 93.8% | Identico token a token |
 
-Rendimiento en Apple M4 Mac mini de 16 GB (99,22 GB/s), sin contención, con `--max-slots 1 --max-chunk 256 --max-seq-len 16384`:
+Rendimiento en Apple M4 Mac mini (16 GB, 99.22 GB/s):
 
-| Configuracion | Throughput | Huella pico | Notas |
-|---|---:|---:|---|
-| `llama-server` (UD-IQ2_XXS.gguf, 7,9 GiB) | 16,1 tok/s | — | Baseline (14 formatos GGML) |
-| warpgrid Q3 (raw) | 20,64 tok/s | 13,40 GiB | Canary 323 exacto (48,46 ms/tok) |
-| warpgrid Q3 + DFlash 2 (`k=6`, Canary 323) | 20,65 tok/s | 13,76 GiB | `mean_a = 4,00`, ~2,19 GiB de páginas libres |
-| warpgrid Q3 + DFlash 2 (`k=6`, código Python) | 25,45 tok/s | 13,76 GiB | +58 % frente a `llama-server`, `mean_a = 4,65 tok/step` (61,3 % de aceptación) |
+| Configuracion | Contexto | Prefill | Decode | Notas |
+|---|---|---|---|---|
+| llama-server (UD-IQ2_XXS.gguf, 7.9 GiB) | 16.384 | — | 16.1 tok/s | Baseline (14 formatos GGML) |
+| warpgrid Q3 (residente, --no-hybrid --kv-int4) | 131.072 | 46.3 tok/s | 18.6 tok/s | 100% GPU residente + 1.56 GiB KV INT4 |
+| warpgrid Q3 + DFlash 2 (k=6, coding Python) | 16.384 | — | 25.45 tok/s | +58% vs llama-server, mean_a = 4.65 tok/step |
 
-En Apple M5 Max, el motor warpgrid v0.4.8 reporta hasta 3.125 tok/s de prefill a 4K y 87,5 tok/s de decodificación en bruto (dato del motor, no específico de este checkpoint).
+No se han publicado resultados de MMLU, GSM8K ni otros benchmarks de razonamiento general en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: 13,40 GiB en decodificación raw y 13,76 GiB con DFlash 2 en un Mac de 16 GB; el peso en disco es de 12,85 GiB (repo de 13,8 GB).
-- Hardware objetivo: Apple Silicon con Metal 3.1 (M3/M4) o Metal 4 (M5); el caso de referencia es un Apple M4 Mac mini de 16 GB con 11,84 GiB de working set de GPU.
-- GPU dedicadas: no se documenta soporte CUDA en la información disponible; el motor warpgrid es específico de macOS arm64. En GPUs con menos de 24 GiB se liberan automáticamente las copias densas BF16 y `unembed_w`.
-- Cabe en GPU de consumo: sí, en Macs de 16 GB; no hay datos para GPUs NVIDIA de consumo.
-- Opciones de despliegue: warpgrid v0.4.8 (binario precompilado macOS arm64 o compilación con `make -j`); no compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato de pesos es propio.
-- Latencia y throughput: 48,46 ms/token en raw (20,64 tok/s) y 25,45 tok/s en código Python con DFlash 2 en M4 Mac mini; prefill de hasta 3.125 tok/s a 4K en M5 Max.
+- VRAM estimada: 12.85 GiB en disco; conjunto de trabajo GPU de 11.84 GiB en Apple M4 Mac mini de 16 GB.
+- GPU recomendadas: Apple Silicon con 16 GB de memoria unificada (M4 Mac mini verificado); el motor warpgrid es específico de Metal y macOS.
+- Cabe en GPU de consumo: sí, en Macs Apple Silicon de 16 GB. No se documenta soporte para GPUs NVIDIA o AMD en esta cuantización (los tensores son de formato propietario de warpgrid, no GGUF).
+- Opciones de despliegue: warpgrid (C++20/Metal, binario prebuilt o compilado desde fuente); llama-server solo como baseline comparativo con un GGUF distinto (UD-IQ2_XXS), no con estos pesos.
+- Latencia y throughput: prefill 46.3 tok/s y decode 18.6 tok/s con contexto 131K en modo residente; 25.45 tok/s con DFlash 2 en coding Python a 16K de contexto.
+- Almacenamiento: se recomienda --ssd-cache para contexto de 131K; el modelo base completo ocupa 18 GiB frente a los 12.85 GiB de esta cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval Pass@1 (50) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | HumanEval (50) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Q3-warpgrid (este) | no disponible | 32.768 | 45/50 (90,0 %) | Apache 2.0 | Hugging Face, formato warpgrid |
-| Inkling-2-Mini original (NVFP4/MXFP8) | no disponible | no disponible | 48/50 (96,0 %) | Apache 2.0 | Hugging Face, 18,0 GiB |
-| Inkling-2-Mini UD-IQ2_XXS (GGUF) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face, 7,9 GiB, vía llama.cpp |
+| Inkling-2-Mini-Q3-warpgrid (este) | no disponible (MoE) | 131.072 | 90.0% | Apache 2.0 | Hugging Face, motor warpgrid |
+| Inkling-2-Mini original (NVFP4/MXFP8) | no disponible (MoE) | no disponible | 96.0% | Apache 2.0 | Hugging Face (thinkingmachines) |
+| UD-IQ2_XXS GGUF (baseline llama-server) | no disponible | 16.384 | no disponible | no disponible | GGUF para llama.cpp |
+| Inkling-2-Mini-DFlash2 (draft especulativo) | no disponible | no disponible | no aplica (es draft) | no disponible | Hugging Face (incoai) |
 
-No se dispone de datos de benchmarks de otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks de modelos alternativos de otros autores en la información proporcionada; la comparativa se limita a variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- La torre de visión está eliminada: este checkpoint no procesa imágenes aunque el modelo base sea multimodal.
-- La retención de codificación es del 93,8 %: se pierden 3 de 50 problemas de HumanEval respecto al original, por lo que en tareas de código críticas conviene validar contra el modelo completo.
-- El formato de pesos es propietario de warpgrid: no se puede cargar en vLLM, llama.cpp, Ollama, TGI ni transformers sin conversión, que no está documentada.
-- Solo funciona en macOS 15+ sobre Apple Silicon arm64; no hay soporte para Linux, Windows ni GPUs NVIDIA/AMD.
-- El rendimiento depende del motor: las cifras de tok/s son específicas de warpgrid v0.4.8 y del M4 Mac mini; en otros equipos variarán.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni de fidelidad factual en la información disponible; al ser una cuantización agresiva (Q2 en 6 capas), puede degradar tareas de razonamiento distintas del código.
-- Idiomas soportados no declarados: no hay garantía de calidad multilingüe más allá de lo que herede del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el motor warpgrid deben verificarse por separado; la licencia del motor no se detalla en la información disponible.
-- El límite de contexto práctico está acotado por la RAM: con 13,76 GiB de huella pico en un equipo de 16 GB, contextos muy largos reducen el espacio disponible para caché KV.
+- La cuantización pierde un 6.2% de retención en código (96.0% a 90.0% en HumanEval), por lo que no es adecuada para tareas que exijan la máxima fidelidad del modelo original.
+- La torre de visión se elimina por completo: esta variante no procesa imágenes, solo texto.
+- Los pesos usan un formato propietario de warpgrid (tensores *_q3_lo, *_q2_weight, etc.), no compatibles con llama.cpp, vLLM, Ollama ni TGI; el despliegue queda atado al motor warpgrid y a macOS/Apple Silicon.
+- El motor warpgrid es específico de Metal; no hay soporte documentado para CUDA, ROCm ni CPU x86.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual ni de sesgos en la información disponible; al ser una cuantización agresiva (3.25 bpp media), el riesgo de degradación en tareas de razonamiento general no está medido.
+- Idiomas soportados no especificados: no se puede garantizar calidad multilingüe más allá de lo que ofrezca el modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el motor warpgrid pueden tener condiciones adicionales no detalladas en esta ficha; conviene verificar la licencia de thinkingmachines/Inkling-2-Mini y de warpgrid antes de producción.
+- Los benchmarks de HumanEval se limitan a 50 problemas (no al conjunto completo de 164), lo que reduce la significancia estadística de las cifras.
+- El rendimiento reportado (18.6 tok/s decode, 46.3 tok/s prefill) es específico del M4 Mac mini con 99.22 GB/s de ancho de banda; en otros chips Apple los números variarán.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cglab-org/Inkling-2-Mini-Q3-warpgrid
+- Hugging Face del modelo: https://huggingface.co/cglab-org/Inkling-2-Mini-Q3-warpgrid
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio del motor warpgrid: https://github.com/cglab-public/warpgrid
-- Release warpgrid v0.4.8: https://github.com/cglab-public/warpgrid/releases/tag/v0.4.8
+- Motor warpgrid (home/repo): https://warpgrid.cglab.com
+- Última release de warpgrid: https://warpgrid.cglab.com/releases/latest
 - Modelo draft DFlash 2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Dataset de evaluación HumanEval: https://huggingface.co/datasets/openai/openai_humaneval
+- Dataset HumanEval: https://huggingface.co/datasets/openai/openai_humaneval

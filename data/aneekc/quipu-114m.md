@@ -2,58 +2,61 @@
 
 ## Resumen
 
-Quipu-114m es un modelo de lenguaje de tipo base, con 114.114.048 parametros, entrenado desde cero por el desarrollador independiente AneekC. Se trata de un transformer decoder-only con pre-norm, 12 capas, ancho de 768 y atencion de consultas agrupadas (GQA) con 12 cabezas de consulta sobre 4 cabezas de clave/valor. El modelo usa embeddings de entrada y salida compartidos (tied), tokenizador BPE de GPT-2 mediante `tiktoken` (vocabulario de 50.257) y una ventana de contexto de 1.024 tokens.
+quipu-114m es un modelo de lenguaje de 114.114.048 parametros entrenado desde cero por AneekC sobre una unica GPU de portatil de 8 GB (RTX 5060 Laptop), con pesos, pipeline de datos y tokenizador propios, sin partir de ningun modelo preentrenado. Se trata de un transformer decoder-only con pre-norm, 12 capas, ancho 768 y atencion con grouped-query attention (12 cabezas de consulta sobre 4 de clave/valor). Su contexto es de 1.024 tokens y su tokenizador es el BPE de GPT-2 via `tiktoken` (vocabulario de 50.257).
 
-Su relevancia no radica en el rendimiento absoluto, sino en las condiciones de entrenamiento: fue entrenado en una unica GPU de portatil RTX 5060 con 8 GB de VRAM, bajo Windows, en 45 horas y 22 minutos, procesando 3.000 millones de tokens en una sola pasada sin repetir datos. El autor lo publica explicitamente como linea base y como registro de lo que se puede entrenar en un fin de semana con hardware de consumo, no como un modelo para produccion.
+El modelo se entreno con una sola pasada de 2.999.975.936 tokens (sin repeticion de datos), con una mezcla del 80% de FineWeb-Edu (`sample-10BT`) y 20% de codigo con licencias permisivas de `codeparrot/github-code-clean`. El entrenamiento completo duro 45 horas y 22 minutos en Windows, con AdamW, schedule coseno, 200 pasos de warmup y autocast bf16, a unos 18.400 tokens/s.
 
-Es un modelo exclusivamente en ingles, sin ajuste por instrucciones, sin alineamiento de seguridad y sin formato de chat. Continua texto, pero no responde preguntas ni sigue ordenes. A este tamano genera prosa fluida y a menudo factualmente incorrecta, lo que el propio autor documenta con ejemplos. La licencia es Apache-2.0 tanto para pesos como para codigo.
+Es relevante como referencia de lo que un solo investigador puede entrenar en un fin de semana con hardware de consumo, y como linea base reproducible (incluye checkpoints intermedios en bf16). No es un modelo para produccion: es un base model sin instruction tuning ni alineamiento de seguridad, cuyo propio autor advierte que escribe prosa fluida pero con frecuencia factualmente incorrecta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, pre-norm |
-| Parametros totales | 114.114.048 (embeddings de entrada y salida compartidos) |
+| Arquitectura | Transformer decoder-only, pre-norm, SwiGLU |
+| Parametros totales | 114.114.048 (embeddings de entrada y salida atados) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no se distribuyen versiones cuantizadas oficiales; pesos finales en fp32 e hitos en bf16 |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp32; no se documentan cuantizaciones oficiales) |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fp32 el modelo final, bf16 los hitos) |
-
-Detalles adicionales de arquitectura: 12 capas, d_model 768, feed-forward SwiGLU de 2.048, atencion GQA con 12 cabezas de consulta sobre 4 cabezas de clave/valor y dimension de cabeza 64, embeddings posicionales rotatorios (RoPE, variante GPT-NeoX half-split, base 10.000), normalizacion RMSNorm con eps 1e-6 y tokenizador GPT-2 BPE via `tiktoken` (vocab 50.257). El parametro `lm_head.weight` no se almacena por separado: es la matriz de embeddings.
+| Formato de pesos | safetensors (final en fp32; hitos en bf16) + `modeling_quipu.py` |
+| Capas / ancho | 12 capas, d_model 768, feed-forward SwiGLU de 2.048 |
+| Atencion | Grouped-query: 12 cabezas Q sobre 4 cabezas KV, dimension de cabeza 64 |
+| Posiciones | Embeddings rotatorios (GPT-NeoX half-split), base 10.000 |
+| Normalizacion | RMSNorm, eps 1e-6 |
+| Tokenizador | GPT-2 BPE via `tiktoken`, vocabulario 50.257 |
+| Tamano del repo | 2,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only convencional con pre-normalizacion, disenado para ser entrenable en 8 GB de VRAM. La innovacion mas destacable respecto a un transformer clasico es el uso de atencion de consultas agrupadas (GQA), que reduce el coste de la cache KV al compartir 4 cabezas de clave/valor entre 12 cabezas de consulta, y el uso de SwiGLU en el bloque feed-forward. El contexto se limita a 1.024 tokens, coherente con el presupuesto de memoria del hardware objetivo.
+El modelo sigue el diseno clasico de transformer decoder-only con pre-normalizacion RMSNorm y feed-forward SwiGLU, sin innovaciones de atencion mas alla del grouped-query attention (4 cabezas KV frente a 12 Q), que reduce el coste de memoria del KV cache. Usa embeddings rotatorios con implementacion GPT-NeoX half-split y base 10.000, y ata la matriz de embedding con la `lm_head` (no se almacena `lm_head.weight` por separado). El contexto maximo es de 1.024 tokens, coherente con un entrenamiento de 2.999.975.936 tokens en pasos de 524.288 tokens (5.722 pasos).
 
-El entrenamiento consumio 2.999.975.936 tokens en una sola pasada, sin repeticion de datos, repartidos en un 80% de FineWeb-Edu (subconjunto `sample-10BT`) y un 20% de codigo con licencia permisiva procedente de `codeparrot/github-code-clean`. El filtrado de codigo se restringio a archivos con licencias MIT, Apache-2.0, BSD, ISC, CC0 y Unlicense, eliminando archivos minificados, vendorizados y de mas de 16.000 tokens, con el HTML limitado al 10%. Se ejecutaron 5.722 pasos de 524.288 tokens cada uno con optimizador AdamW, schedule coseno, 200 pasos de warmup y autocast en bf16. El proceso completo duro 45 h 22 min a aproximadamente 18.400 tokens/s, con 0 reanudaciones y 0 pasos descartados por valores no finitos. No hubo RLHF ni DPO: es un modelo puramente preentrenado.
+El dataset combina 80% de FineWeb-Edu (`sample-10BT`) y 20% de codigo de `github-code-clean`, filtrado a licencias MIT, Apache-2.0, BSD, ISC, CC0 y Unlicense, excluyendo ficheros minificados, vendorizados y de mas de 16k tokens, con HTML limitado al 10%. El entrenamiento uso AdamW con schedule coseno, 200 pasos de warmup y autocast bf16, sin reanudaciones ni pasos descartados por valores no finitos. No se menciona RLHF, DPO ni ninguna fase de alineamiento: es un base model puro. El autor publica checkpoints intermedios en bf16 (pasos 100, 250, 500, 1.000, 2.000, 4.000 y 5.722) para estudiar la dinamica de aprendizaje.
 
 ## Capacidades
 
-- Generacion de texto en ingles: continuacion de prompt coherente a nivel de superficie, con prosa fluida y tematicamente centrada.
-- Modelado de lenguaje base: util como linea base para experimentos de escalado, ablaciones de tokenizador o estudios de dinamica de entrenamiento.
-- Generacion de codigo con forma sintactica: produce texto con estructura de codigo, si bien rara vez es funcionalmente correcto.
-- Capacidades multilingues: no disponibles; solo ingles.
-- Tool calling / function calling: no soportado.
-- Agentes y razonamiento multi-paso: no soportado.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Vision o audio: no disponible.
-- Formato de chat o instrucciones: no soportado (modelo base).
+- Generacion de texto en ingles: continuacion de texto coherente y fluida a nivel de prosa corta.
+- Modelado de lenguaje base: util como linea base para experimentos de scaling y curricula de entrenamiento.
+- Generacion de codigo con forma sintactica: produce estructuras reconocibles, pero rara vez correctas.
+- Estudio de dinamica de entrenamiento: los checkpoints intermedios permiten analizar la evolucion de la perdida y del comportamiento generativo.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No soporta modo thinking, vision ni audio.
+- Multilingue: no, solo ingles.
+- No soporta formato de chat ni instrucciones.
 
 ## Casos de uso
 
-- Linea base para investigacion en eficiencia de entrenamiento: sirve para comparar tecnicas de tokenizacion, schedules de learning rate o arquitecturas alternativas contra un punto de referencia reproducible entrenado en hardware de consumo.
-- Estudio de dinamica de aprendizaje: el repositorio incluye snapshots bf16 en los pasos 100, 250, 500, 1.000, 2.000, 4.000 y 5.722, lo que permite trazar la evolucion de la perdida y de las capacidades generativas sin reentrenar.
-- Prototipado educativo: adecuado para demostrar el funcionamiento interno de un transformer decoder-only, ya que incluye una implementacion PyTorch independiente (`modeling_quipu.py`) sin dependencia de `transformers`.
-- Generacion de texto creativo sin requisitos de veracidad: dado que no se debe confiar en su contenido factual, puede usarse para producir borradores de prosa donde solo importe la forma y el registro.
-- Experimentos de destilacion o inicializacion: sus 114M parametros lo convierten en un punto de partida ligero para fine-tuning posterior con `transformers` u otros frameworks, una vez convertido.
-- Pruebas de cuantizacion y despliegue en el borde: por su tamano, es un banco de pruebas para medir el impacto de int8/int4 en modelos pequenos, aunque no se distribuyan pesos cuantizados oficiales.
-- Analisis de sesgos en datos web: al estar entrenado exclusivamente sobre FineWeb-Edu y codigo permisivo, permite estudiar que sesgos hereda un corpus de este tipo a escala de 3.000 millones de tokens.
+- Linea base academica para investigacion en modelos pequenos: sirve para comparar tecnicas de entrenamiento (curriculos, schedules, tokenizadores) contra un modelo de referencia reproducible de 114M entrenado con 3B tokens.
+- Estudio de dinamica de aprendizaje: los checkpoints en bf16 de los pasos 100 a 5.722 permiten analizar como emergen capacidades sintacticas y factuales a lo largo del entrenamiento sin necesidad de reentrenar.
+- Pruebas de pipelines de inferencia en hardware de consumo: con 114M parametros y contexto de 1.024 tokens, cabe holgadamente en cualquier GPU consumer y permite validar herramientas de serving, profiling y cuantizacion en un modelo pequeno.
+- Generacion de texto de relleno o sintetico para pruebas de UI: su prosa fluida en ingles sirve para poblar prototipos sin depender de APIs externas, asumiendo que el contenido no es fiable.
+- Experimentos de tokenizacion: al usar GPT-2 BPE, es un caso de estudio util para medir el impacto del tokenizador en la perdida sobre codigo (36,5% de tokens de whitespace en validacion de codigo) y para justificar tokenizadores code-aware.
+- Educacion y divulgacion: ejemplo didactico completo de entrenamiento desde cero (codigo, datos, configuracion y pesos) para cursos sobre fundamentos de LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta perdidas de validacion sobre texto retenido de FineWeb-Edu y sobre archivos de codigo retenidos (deduplicados por hash exacto contra el conjunto de entrenamiento):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo reporta perdida de validacion:
 
 | Paso | Tokens | Perdida val. texto | Perdida val. codigo* |
 |---:|---:|---:|---:|
@@ -64,44 +67,42 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, e
 | 4.000 | 2,10B | 3,38 | 1,02 |
 | 5.722 | 3,00B | 3,31 | 0,97 |
 
-*La perdida de codigo esta artificialmente rebajada por el tokenizador: el BPE de GPT-2 fragmenta la indentacion en muchos tokens de espacio en blanco, y el 36,5% de los tokens de validacion de codigo son espacios puros frente al 2,0% en texto. Por ese mismo motivo, la decodificacion greedy de codigo degenera en secuencias de espacios. Estas cifras no son comparables con las de modelos de codigo que emplean un tokenizador especifico de codigo. La perdida de texto tampoco es directamente comparable con la de otros modelos pequenos, ya que la mezcla de datos (20% codigo) y el conjunto de evaluacion difieren.
+\* La perdida de codigo esta favorecida por el tokenizador: el 36,5% de los tokens de validacion de codigo son whitespace puro (frente al 2,0% en texto), lo que baja el promedio. No es comparable con modelos que usan tokenizadores code-aware. La perdida de texto tampoco es directamente comparable con otros modelos pequenos por la mezcla de datos y el conjunto de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 460 MB en fp32, unos 230 MB en bf16/fp16, unos 115 MB en int8 y unos 60 MB en int4 (sin contar la cache KV, despreciable con 1.024 tokens de contexto).
-- GPU recomendadas: cualquier GPU con mas de 1 GB de VRAM es suficiente. El autor lo entreno en una RTX 5060 Laptop de 8 GB, por lo que una RTX 3060, RTX 4060, RTX 4090 o incluso una GPU integrada moderna pueden ejecutar inferencia sin dificultad. Para inferencia en produccion a gran escala, A100 o H100 estarian sobredimensionadas para este tamano.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo de los ultimos diez anos y tambien en CPU.
-- Opciones de despliegue: no es un modelo `transformers`, por lo que no dispone de clase `AutoModel` ni soporte directo en vLLM, TGI, llama.cpp u Ollama. El unico camino soportado es cargar la implementacion independiente `modeling_quipu.py` del repositorio junto con `torch`, `safetensors`, `tiktoken` y `huggingface_hub`.
-- Latencia y throughput estimados: el autor reporta aproximadamente 18.400 tokens/s durante el entrenamiento en una RTX 5060 Laptop, pero no se publican cifras de latencia o throughput en inferencia.
+- VRAM estimada para inferencia: en fp32 los pesos ocupan unos 456 MB (114M × 4 bytes); en bf16 unos 228 MB. El KV cache es minimo por el contexto de 1.024 tokens y las 4 cabezas KV.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el modelo se entreno en una RTX 5060 Laptop de 8 GB, por lo que GPUs como RTX 3060, RTX 4060, RTX 4090 o A100 lo ejecutan sin problema.
+- Cabe en cualquier GPU consumer, incluidas integradas con suficiente memoria compartida, y en CPU.
+- Opciones de despliegue: no es un modelo `transformers` (no hay clase `AutoModel`); se carga con `modeling_quipu.py` incluido en el repo, que requiere `torch`, `safetensors`, `tiktoken` y `huggingface_hub`. No se documenta soporte oficial para vLLM, llama.cpp, Ollama ni TGI; al no haber pesos GGUF publicados, habria que convertirlos manualmente.
+- Latencia y throughput: no se publican mediciones de inferencia. Solo se conoce el throughput de entrenamiento (~18.400 tokens/s en una RTX 5060 Laptop).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Quipu-114m | 114.114.048 | 1.024 | Apache-2.0 | en | safetensors, implementacion propia |
-| GPT-2 small | 124M | 1.024 | MIT modificada | en | safetensors/PyTorch, integrado en `transformers` |
-| Pythia-160M | 160M | 2.048 | Apache-2.0 | en | safetensors, integrado en `transformers` |
-| SmolLM2-135M | 135M | 8.192 | Apache-2.0 | en (multilingue parcial en versiones mayores) | safetensors/GGUF, integrado en `transformers` |
+| quipu-114m | 114M | 1.024 | Apache-2.0 | Hugging Face, pesos safetensors + codigo propio | Base model, solo ingles, entrenado desde cero en 1 GPU consumer |
+| GPT-2 small | 124M | 1.024 | MIT | Muy extendida, integrado en `transformers` | Base model, solo ingles; referencia historica de tamano similar |
+| Pythia-160m | 160M | 2.048 | Apache-2.0 | Hugging Face, `transformers` | Suite de checkpoints para investigacion, entrenado con The Pile |
+| SmolLM-135M | 135M | 2.048 | Apache-2.0 | Hugging Face, `transformers` | Entrenado con muchos mas tokens (600B), mejor rendimiento esperado |
 
-Nota: los datos de los modelos de comparacion corresponden a informacion publica de sus respectivas model cards y pueden variar; no se dispone de una comparacion de benchmarks homogenea porque Quipu-114m no publica resultados en suites estandar. Los tres alternativos cuentan con tokenizadores mas eficientes y mayor soporte de ecosistema (vLLM, llama.cpp, Ollama), ademas de contextos mas amplios en el caso de Pythia y SmolLM2.
+No se dispone de datos de benchmarks comparativos publicados para quipu-114m, por lo que la comparacion se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente base: no hay ajuste por instrucciones, ni alineamiento de seguridad, ni formato de chat. No debe usarse como asistente.
-- Afirma hechos falsos con seguridad. El autor lo ejemplifica con salidas como atribuir la invencion de la imprenta a 1848 o describir mal la fotosintesis. No debe utilizarse su salida como fuente de informacion.
-- La decodificacion greedy degenera en repeticiones de espacios en la generacion de codigo; el autor recomienda muestreo con temperatura 0,8 y top-k 50.
-- La produccion de codigo es formalmente plausible pero rara vez correcta.
-- Solo ingles, con una ventana de contexto de 1.024 tokens, insuficiente para tareas que requieran documentos largos o conversaciones multi-turno extensas.
-- Entrenado sobre texto web, por lo que hereda los sesgos de ese corpus, agravados por la ausencia de cualquier etapa de alineamiento o filtrado posterior.
-- Licencia Apache-2.0 permisiva para pesos y codigo, lo que permite uso comercial del modelo; no obstante, los datos de entrenamiento provienen de FineWeb-Edu (ODC-By 1.0, © Hugging Face) y de archivos de codigo que conservan sus licencias originales (MIT, Apache-2.0, BSD, ISC, CC0, Unlicense), lo que conviene verificar antes de un uso comercial estricto.
-- El modelo tiene 61 descargas y 0 likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
-- No existe integracion con `transformers`, vLLM, llama.cpp, Ollama o TGI, lo que incrementa el coste de integracion en produccion.
-- El repositorio ocupa 2,1 GB, principalmente por los snapshots intermedios en bf16, innecesarios para inferencia si solo se usa el modelo final.
+- Base model sin instruction tuning, sin safety tuning y sin formato de chat: no sigue instrucciones ni responde preguntas.
+- Alucinacion frecuente y segura: el autor documenta ejemplos de prosa fluida con hechos falsos (por ejemplo, atribuir la imprenta a 1848 y a un impresor ficticio).
+- Generacion de codigo poco fiable: sintacticamente plausible pero rara vez correcta; con decodificacion greedy degenera en secuencias de espacios por el tokenizador GPT-2 BPE.
+- Solo ingles y contexto de 1.024 tokens, insuficiente para tareas de contexto largo.
+- Sesgos heredados del texto web de FineWeb-Edu, sin mitigacion.
+- La decodificacion greedy tiende a repetirse; el autor recomienda sampling (temperatura 0,8, top-k 50).
+- Licencia Apache-2.0 para pesos y codigo, lo que permite uso comercial del modelo; los datos de entrenamiento tienen sus propias licencias (FineWeb-Edu bajo ODC-By 1.0, codigo con licencias MIT, Apache-2.0, BSD, ISC, CC0 y Unlicense).
+- No apto para produccion ni para uso como fuente de informacion; su valor es como linea base y registro de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AneekC/quipu-114m
-- Pagina del proyecto: https://quipu-lm.vercel.app
+- Pagina del proyecto: https://quipulm.dev
 - Codigo fuente: https://github.com/Aneek1/quipu
 - Dataset de texto: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset de codigo: https://huggingface.co/datasets/codeparrot/github-code-clean

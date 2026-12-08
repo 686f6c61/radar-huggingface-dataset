@@ -2,114 +2,115 @@
 
 ## Resumen
 
-Qwen3-4B-SFT-Math-Multilingual es un ajuste fino supervisado (SFT) de Qwen3-4B, el modelo denso de 4.000 millones de parametros de Alibaba Qwen, especializado en razonamiento matematico multilingue. Lo publica el usuario 96kevinli29 y aborda un problema concreto del modelo base: Qwen3-4B resuelve problemas planteados en espanol, frances o arabe, pero redacta su cadena de razonamiento en ingles. Este ajuste fuerza que el razonamiento visible se produzca en el idioma de la pregunta, elevando la proporcion de respuestas no inglesas con razonamiento en el idioma solicitado del 39,8 % al 99,4 %.
+Qwen3-4B-SFT-Math-Multilingual es un ajuste fino supervisado (SFT) de Qwen/Qwen3-4B publicado por el usuario 96kevinli29. El modelo parte de la base de 4.411.424.256 parámetros de Qwen3-4B y se entrena con 43.218 soluciones matemáticas de cadena de pensamiento larga en seis idiomas (inglés, chino, español, francés, árabe y ruso). El objetivo central es corregir un sesgo conocido de los modelos de razonamiento abiertos: resolver problemas planteados en francés, español o árabe pero razonar internamente en inglés, lo que impide al usuario verificar el razonamiento.
 
-El entrenamiento parte de 43.218 soluciones matematicas de cadena de pensamiento larga en seis idiomas (ingles, chino, espanol, frances, arabe y ruso), derivadas de OpenR1-Math-220k y traducidas al conjunto multilingue OpenR1-Math-Multilingual-43k. Se trata de un ajuste de parametros completos sobre el checkpoint de la epoca 2, con licencia Apache 2.0 y pesos en safetensors.
+La contribución principal es que el modelo razona en el idioma de la pregunta. Según los datos del autor, la proporción de respuestas no inglesas que razonan en el idioma solicitado pasa del 39,8% en el modelo base al 99,4% tras el SFT. Es un checkpoint de la época 2 de entrenamiento y está pensado como punto de partida para RL posterior, no como modelo final de producción.
 
-Es relevante porque demuestra que un modelo de 4B puede alinear el idioma del razonamiento con el de la consulta sin perder demasiada precision aritmetica, y porque se publica como punto de partida para RL posterior: sus variantes RL-Mul y RL-Sum corrigen el principal defecto de este checkpoint, los bucles de repeticion. No obstante, el propio autor lo describe como un warm start, no como un modelo de produccion autonomo.
+El modelo es relevante para investigadores que trabajan en razonamiento multilingüe y equidad lingüística, y para desarrolladores que necesitan un modelo pequeño (4B) capaz de generar cadenas de pensamiento matemático auditables en español, francés, árabe o ruso. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal (base Qwen3-4B) |
+| Arquitectura | Transformer causal (derivada de Qwen3-4B) |
 | Parametros totales | 4.411.424.256 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B; el autor evalua con presupuesto de 24.576 tokens de generacion) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan GGUF ni cuantizaciones oficiales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (presupuesto de evaluación de 24.576 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers) |
 | Idiomas soportados | en, zh, es, fr, ar, ru |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only causal denso, heredado integramente de Qwen3-4B; el ajuste no modifica la arquitectura, solo los pesos. El entrenamiento consiste en un SFT de parametros completos sobre OpenR1-Math-Multilingual-43k, un conjunto de 43.218 soluciones matematicas con cadena de pensamiento larga en seis idiomas, construido a partir de open-r1/OpenR1-Math-220k. El checkpoint publicado corresponde a la epoca 2.
+El modelo es un ajuste fino de parámetros completos (full-parameter fine-tuning) sobre Qwen/Qwen3-4B, un transformer causal denso de 4.411 millones de parámetros. No se trata de una arquitectura nueva ni de una mezcla de expertos: se conserva la topología del modelo base y se modifican los pesos mediante SFT supervisado.
 
-La innovacion tecnica no esta en la arquitectura sino en el objetivo de alineacion linguistica: se ensena al modelo a producir el razonamiento visible en el idioma de la instruccion, no solo la respuesta final. La evaluacion del autor define una metrica compuesta, J = C ∧ L ∧ T (respuesta correcta, razonamiento en el idioma solicitado y terminacion limpia), que penaliza explicitamente los bucles de repeticion y las respuestas truncadas. No se menciona en la informacion disponible el uso de RLHF, DPO ni decodificacion especulativa en este checkpoint.
+El entrenamiento utiliza el dataset OpenR1-Math-Multilingual-43k (43.218 soluciones de matemáticas con cadena de pensamiento larga en seis idiomas), derivado a su vez de open-r1/OpenR1-Math-220k. El checkpoint publicado corresponde a la época 2. No se documentan en la información disponible detalles sobre volumen total de tokens, composición exacta del dataset ni uso de RLHF o DPO; el autor indica explícitamente que el modelo está pensado como warm start para RL, y remite a sus variantes RL-Mul y RL-Sum para corregir el problema de bucles de repetición.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat de Qwen3 (apply_chat_template).
-- Razonamiento matematico de competicion con cadena de pensamiento larga (respuestas medianas de 5.369 a 9.103 tokens segun idioma).
-- Razonamiento multilingue alineado: el 99,4 % de las respuestas no inglesas razonan en el idioma solicitado.
-- Generacion en seis idiomas: ingles, chino, espanol, frances, arabe y ruso.
-- Respuesta a instrucciones explicitas de idioma del tipo "razonando enteramente en frances".
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso mas alla de la cadena de pensamiento: no disponibles en la informacion proporcionada.
-- Vision y audio: no soportados (modelo de texto).
+- Generación de texto y razonamiento matemático con cadena de pensamiento larga (chain-of-thought).
+- Razonamiento en el idioma de la pregunta: 99,4% de las respuestas no inglesas razonan en el idioma solicitado según el autor.
+- Soporte multilingüe en inglés, chino, español, francés, árabe y ruso.
+- Generación de soluciones paso a paso auditables por el usuario en su propio idioma.
+- Capacidad de resolución de problemas de competición (AIME, AMC) en los seis idiomas.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: el modelo base Qwen3-4B lo incorpora, pero no se documenta explícitamente su comportamiento en este ajuste.
+- Visión y audio: no soportados.
 
 ## Casos de uso
 
-- Tutoria matematica en espanol: el modelo puede resolver problemas de algebra y calculo explicando cada paso en castellano, lo que lo hace apto para plataformas educativas hispanohablantes donde el razonamiento en ingles resultaria inutil para el alumno.
-- Evaluacion comparativa de razonamiento multilingue: sirve como referencia SFT en experimentos que miden si un modelo razona en el idioma de la consulta, gracias a su metrica J documentada y a su conjunto de evaluacion publico.
-- Generacion de soluciones paso a paso para bancos de problemas: con 43.218 ejemplos de entrenamiento en seis idiomas, puede producir explicaciones largas y estructuradas para ingestas en bases de conocimiento matematicas.
-- Punto de partida para RL: el autor lo posiciona explicitamente como warm start para entrenamiento por refuerzo; equipos que quieran construir un modelo matematico multilingue pueden partir de aqui en lugar de Qwen3-4B.
-- Procesamiento de consultas en arabe y ruso: cubre idiomas poco representados en modelos occidentales, con razonamiento en el idioma original y una tasa de respuesta correcta del 56,1 % y 63,9 % respectivamente en el conjunto de evaluacion.
-- Prototipado en hardware de consumo: con 4.400 millones de parametros y pesos safetensors de 8,8 GB, es viable en una unica GPU consumer para experimentacion e investigacion.
-- Filtrado y anotacion de corpus matematicos: puede generar cadenas de pensamiento multilingues que luego se revisen o se usen como datos sinteticos, siempre con supervision humana por la tasa de no terminacion.
+- Tutoría matemática multilingüe: el modelo puede explicar la resolución de un problema en español, francés o árabe mostrando el razonamiento completo en ese idioma, lo que permite al estudiante seguir y verificar cada paso en lugar de recibir solo la respuesta final.
+- Evaluación de modelos de razonamiento: sirve como referencia para medir si un modelo razona en el idioma solicitado, gracias a su métrica de "delivered" (respuesta correcta, en el idioma pedido y terminada) sobre AIME y AMC.
+- Investigación en equidad lingüística: permite estudiar el sesgo de razonamiento en inglés frente al idioma de la pregunta, comparando el modelo base con este checkpoint SFT.
+- Punto de partida para RL: el autor lo posiciona como warm start para pipelines de reinforcement learning en razonamiento multilingüe, antes de aplicar las variantes RL-Mul o RL-Sum que eliminan los bucles de repetición.
+- Generación de datasets sintéticos de matemáticas: puede producir soluciones razonadas en seis idiomas para ampliar corpus de entrenamiento o evaluación.
+- Asistencia en investigación matemática en ruso o árabe: para equipos que trabajan en esos idiomas y necesitan un modelo que razone y explique en la lengua de trabajo, con contexto de hasta 24.576 tokens en evaluación.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 4B, cabe en GPUs de consumo con cuantización, lo que facilita pruebas locales de razonamiento multilingüe.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). Evaluacion sobre 70 problemas de competicion (30 AIME-2026 + 40 AMC-2023) por idioma, 16 muestras a temperatura 0,7 y presupuesto de 24.576 tokens; media sobre chino, espanol, frances, arabe y ruso.
+Resultados declarados por el autor del modelo (no verificados de forma independiente) sobre 70 problemas de competición (30 AIME-2026 + 40 AMC-2023) por idioma, 16 muestras a temperatura 0,7 y presupuesto de 24.576 tokens. Medias sobre chino, español, francés, árabe y ruso:
 
-| Metrica (media no inglesa) | Qwen3-4B publicado | Este SFT | RL additive | RL gated |
+| Metrica | Released (base) | SFT (este modelo) | RL additive | RL gated |
 |---|---|---|---|---|
-| Respuesta correcta | 76,2 % | 61,4 % | 60,1 % | 61,7 % |
-| Razonamiento en el idioma solicitado | 39,8 % | 99,4 % | 99,6 % | 99,7 % |
-| No termina (bucle o truncamiento) | 4,7 % | 21,1 % | 1,2 % | 1,8 % |
-| Entregada J@1 | 28,6 % | 60,2 % | 59,8 % | 61,4 % |
-| Entregada J@16 (mejor de 16) | 35,7 % | 84,6 % | 83,1 % | 83,7 % |
-| Respuesta mediana (tokens) | 5.824 | 7.673 | 4.072 | 4.463 |
+| Respuesta correcta | 76,2% | 61,4% | 60,1% | 61,7% |
+| Razonamiento en el idioma solicitado | 39,8% | 99,4% | 99,6% | 99,7% |
+| No terminado | 4,7% | 21,1% | 1,2% | 1,8% |
+| Delivered J@1 | 28,6% | 60,2% | 59,8% | 61,4% |
+| Delivered J@16 | 35,7% | 84,6% | 83,1% | 83,7% |
+| Delivered en 8K tokens | 22,0% | 47,0% | 55,9% | 56,7% |
+| Mediana de respuesta (tokens) | 5.824 | 7.673 | 4.072 | 4.463 |
 
-Desglose por idioma de este checkpoint:
+Resultados por idioma del checkpoint SFT:
 
-| Idioma | Correcto | En idioma | No termina | J@1 | J@16 | Tokens medianos |
+| Idioma | Correcto | En idioma | No terminado | J@1 | J@16 | Mediana tokens |
 |---|---|---|---|---|---|---|
-| Ingles | 71,8 % | 100,0 % | 3,2 % | 71,7 % | 94,3 % | 5.369 |
-| Chino | 57,5 % | 99,9 % | 20,8 % | 57,3 % | 85,7 % | 5.946 |
-| Espanol | 64,8 % | 99,6 % | 12,3 % | 64,6 % | 87,1 % | 7.044 |
-| Frances | 64,9 % | 99,0 % | 12,9 % | 64,6 % | 87,1 % | 7.512 |
-| Arabe | 56,1 % | 98,4 % | 31,7 % | 53,6 % | 80,0 % | 9.103 |
-| Ruso | 63,9 % | 99,9 % | 27,5 % | 61,2 % | 82,9 % | 8.760 |
+| Inglés | 71,8% | 100,0% | 3,2% | 71,7% | 94,3% | 5.369 |
+| Chino | 57,5% | 99,9% | 20,8% | 57,3% | 85,7% | 5.946 |
+| Español | 64,8% | 99,6% | 12,3% | 64,6% | 87,1% | 7.044 |
+| Francés | 64,9% | 99,0% | 12,9% | 64,6% | 87,1% | 7.512 |
+| Árabe | 56,1% | 98,4% | 31,7% | 53,6% | 80,0% | 9.103 |
+| Ruso | 63,9% | 99,9% | 27,5% | 61,2% | 82,9% | 8.760 |
 
-Otros conjuntos (J entregada, media no inglesa):
+Otros benchmarks (media no inglesa, métrica Delivered):
 
-| Conjunto | Qwen3-4B publicado | Este SFT | RL additive | RL gated |
+| Benchmark | Released | SFT | RL additive | RL gated |
 |---|---|---|---|---|
-| PolyMath (444 problemas) | 16,8 % | 34,1 % | 35,4 % | 36,8 % |
-| MMLU-ProX-Lite (588 preguntas) | 24,0 % | 49,0 % | 56,2 % | 55,5 % |
+| PolyMath (444 problemas) | 16,8% | 34,1% | 35,4% | 36,8% |
+| MMLU-ProX-Lite (588 preguntas) | 24,0% | 49,0% | 56,2% | 55,5% |
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16/fp16: aproximadamente 8,8 GB solo para pesos, mas cache KV; en la practica, entre 12 y 16 GB para inferencia con contexto moderado.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 5-6 GB; en 4 bits, alrededor de 3-4 GB (no se publican cuantizaciones oficiales, habria que generarlas).
-- GPU recomendadas: A100 40/80 GB o H100 para lotes grandes y contexto de 24K tokens; L40S o RTX A6000 para servicio con vLLM.
-- GPU consumer: cabe en RTX 4090 (24 GB), RTX 3090 (24 GB) y, con cuantizacion, en RTX 4060 Ti 16 GB o incluso 8 GB en 4 bits.
-- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (tag endpoints_compatible), vLLM; llama.cpp y Ollama requeririan convertir los pesos a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La generacion mediana de 5.000 a 9.000 tokens por respuesta implica latencias altas en decodificacion autoregresiva.
+- VRAM estimada para inferencia: alrededor de 9 GB en FP16/BF16 para los 4.411 millones de parámetros; aproximadamente 2,5-3 GB en cuantización de 4 bits, y 5-6 GB en 8 bits.
+- GPU recomendadas: A100, H100 o L40S para despliegue en FP16 con concurrencia; RTX 4090 o RTX 3090 para uso individual en FP16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más usando cuantización de 4 u 8 bits (RTX 3060 Ti, RTX 4060, RTX 3070, etc.).
+- Opciones de despliegue: transformers (referencia del autor), vLLM, TGI, llama.cpp y Ollama mediante conversión a GGUF (no se documenta un GGUF oficial en la información disponible).
+- Latencia y throughput: no disponibles en la información proporcionada. La mediana de respuesta en evaluación es de 5.369 a 9.103 tokens según idioma, lo que implica generaciones largas y latencia elevada en problemas matemáticos complejos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Razonamiento en idioma | J@1 (media no inglesa) | Licencia |
+| Modelo | Parámetros | Contexto | Razonamiento en idioma solicitado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B-SFT-Math-Multilingual (este) | 4,4 B | no disponible | 99,4 % | 60,2 % | Apache 2.0 |
-| Qwen3-4B (base publicado) | 4,4 B | no disponible | 39,8 % | 28,6 % | Apache 2.0 |
-| Qwen3-4B-Multilingual-Reasoning-RL-Mul | 4,4 B | no disponible | 99,6 % | 59,8 % | no disponible |
-| Qwen3-4B-Multilingual-Reasoning-RL-Sum | 4,4 B | no disponible | 99,7 % | 61,4 % | no disponible |
+| Qwen3-4B-SFT-Math-Multilingual (este) | 4,41B | no disponible (eval. 24.576) | 99,4% (no inglés) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B (base) | 4,41B | no disponible | 39,8% (no inglés) | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Multilingual-Reasoning-RL-Mul | 4,41B | no disponible | 99,6% (no inglés) | no disponible | Hugging Face |
+| Qwen3-4B-Multilingual-Reasoning-RL-Sum | 4,41B | no disponible | 99,7% (no inglés) | no disponible | Hugging Face |
 
-Las variantes RL del mismo autor son la comparacion mas directa: reducen la tasa de no terminacion del 21,1 % al 1,2-1,8 % y acortan la respuesta mediana de 7.673 a 4.072-4.463 tokens, a costa de una precision aritmetica practicamente identica. El modelo base gana en precision bruta (76,2 % frente a 61,4 %) pero falla en el criterio de idioma, que es el objetivo de este ajuste.
+La comparación con otros modelos de 4B fuera de la familia Qwen3 no está disponible en la información proporcionada. Frente al modelo base, este SFT mejora la métrica de razonamiento en idioma (39,8% a 99,4%) y la entrega J@1 (28,6% a 60,2%), a costa de reducir la precisión bruta de respuesta (76,2% a 61,4%) y aumentar las respuestas no terminadas (4,7% a 21,1%).
 
 ## Limitaciones y advertencias
 
-- Bucles de repeticion: el 21,1 % de las respuestas no inglesas no terminan, con un maximo del 31,7 % en arabe; el autor recomienda usar las variantes RL para produccion.
-- Perdida de precision aritmetica: la respuesta correcta cae del 76,2 % del modelo base al 61,4 % en la media no inglesa, un intercambio deliberado por coherencia linguistica.
-- Respuestas muy largas: mediana de 7.673 tokens, lo que encarece la inferencia y aumenta la latencia.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo matematico, puede producir pasos plausibles pero incorrectos.
-- Sesgos conocidos: no documentados en la informacion proporcionada; hereda los del corpus OpenR1 y de Qwen3-4B.
-- Cobertura limitada a seis idiomas; no se declara soporte para portugues, italiano, aleman ni otras lenguas.
-- Benchmarks no verificados de forma independiente: los resultados son declarados por el autor y la metrica J es propia, lo que dificulta la comparacion directa con otras publicaciones.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero conviene revisar las condiciones del modelo base Qwen3-4B y de los datos de entrenamiento derivados de OpenR1-Math-220k.
-- No es un modelo de proposito general: no hay evidencia de tool calling ni de capacidades de agente en la informacion disponible.
+- Bucles de repetición: el 21,1% de las respuestas no inglesas no terminan, según el propio autor. En producción es necesario aplicar las variantes RL o mecanismos externos de corte.
+- Precisión inferior al modelo base: la tasa de respuesta correcta baja del 76,2% al 61,4% en la media no inglesa, por lo que el SFT prioriza el idioma sobre la exactitud.
+- Razonamiento más largo: la mediana de tokens sube de 5.824 a 7.673, lo que incrementa coste y latencia.
+- Riesgo de alucinación: no evaluado explícitamente en la información disponible; al ser un modelo de razonamiento matemático, puede generar pasos plausibles pero incorrectos.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Cobertura lingüística limitada a seis idiomas (en, zh, es, fr, ar, ru); no se garantiza comportamiento en otros.
+- Resultados de benchmarks declarados por el autor y marcados como no verificados; no deben tomarse como mediciones independientes.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones heredadas de Qwen3-4B y de los datasets de entrenamiento.
+- No es un modelo final: el autor lo describe como warm start para RL, no como modelo listo para producción sin post-procesado.
 
 ## Enlaces
 
@@ -117,9 +118,9 @@ Las variantes RL del mismo autor son la comparacion mas directa: reducen la tasa
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
 - Dataset de entrenamiento: https://huggingface.co/datasets/96kevinli29/OpenR1-Math-Multilingual-43k
 - Dataset original: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
-- Dataset de evaluacion: https://huggingface.co/datasets/96kevinli29/Multilingual-Math-Reasoning-Eval
+- Dataset de evaluación: https://huggingface.co/datasets/96kevinli29/Multilingual-Math-Reasoning-Eval
+- Paper: https://arxiv.org/abs/2609.37104
+- Página del proyecto: https://seafill.info/multilingual-reasoning/
+- Código en GitHub: https://github.com/96kevinli29/multilingual-reasoning-post-training
 - Variante RL-Mul: https://huggingface.co/96kevinli29/Qwen3-4B-Multilingual-Reasoning-RL-Mul
 - Variante RL-Sum: https://huggingface.co/96kevinli29/Qwen3-4B-Multilingual-Reasoning-RL-Sum
-- Paper (arXiv 2609.37104): https://arxiv.org/abs/2609.37104
-- Pagina del proyecto: https://seafill.info/multilingual-reasoning/
-- Codigo en GitHub: https://github.com/96kevinli29/multilingual-reasoning-post-training

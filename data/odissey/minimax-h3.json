@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "odissey/MiniMax-H3",
+  "slug": "odissey-minimax-h3",
+  "author": "odissey",
+  "url": "https://huggingface.co/odissey/MiniMax-H3",
+  "created_at": "2026-12-07T21:03:08.000Z",
+  "updated_at": "2026-12-07T21:03:08.000Z",
+  "license": "minimax-h3-community-license-agreement",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": "diffusion-single-file",
+  "languages": [],
+  "tags": [
+    "diffusion-single-file",
+    "comfyui",
+    "base_model:MiniMaxAI/MiniMax-H3",
+    "base_model:finetune:MiniMaxAI/MiniMax-H3",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 534682323227,
+  "storage_human": "534.7 GB",
+  "context_length": null,
+  "base_model": "MiniMaxAI/MiniMax-H3",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "MiniMax H3: An Open Model Breaking the Boundaries Between ...",
+      "url": "https://www.minimax.io/blog/minimax-h3",
+      "snippet": "31.07.2026 ... Today, we're launching MiniMax H3, a general-purpose multimodal generation model. H3 understands unified context across text, images, video, ..."
+    },
+    {
+      "title": "MiniMax H3 Image: Fast 4K AI Image Generator and Editor",
+      "url": "https://nanobanana.io/models/minimax-h3-image",
+      "snippet": "11.11.2026 ... MiniMax H3 Image is an open-weights AI model for fast 4K image generation and editing, with multi-reference support and precise text ..."
+    },
+    {
+      "title": "MiniMax H3 AI Video Generator with Native Audio - VidMuse",
+      "url": "https://vidmuse.ai/ai-model/minimax-h3",
+      "snippet": "One Model, Many Ways to Create With Sound ... From cinematic campaigns and product demos to music-led stories, interactive interfaces, and stylized IP content, ..."
+    },
+    {
+      "title": "Greg Schoeninger's Post - LinkedIn",
+      "url": "https://www.linkedin.com/posts/greg-schoeninger_minimax-h3-deep-dive-open-weights-prompting-activity-7491985961351049217-ZAhY",
+      "snippet": "08.08.2026 ... MiniMax H3 is the most interesting open video models we've tested in a while. It almost feels like we have Seedance at home."
+    },
+    {
+      "title": "Minimax H3 Just Dropped and It's INSANE - YouTube",
+      "url": "https://www.youtube.com/watch?v=0DZrPrGmjBM",
+      "snippet": "31.07.2026 ... original films and AI's changing role in creative work. SUBSCRIBE http://bit.ly/gabe-video See Minimax H3 ... H3, demonstrating how the model ..."
+    }
+  ]
+}

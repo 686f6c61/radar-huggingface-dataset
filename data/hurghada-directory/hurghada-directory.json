@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "hurghada-directory/hurghada-directory",
+  "slug": "hurghada-directory-hurghada-directory",
+  "author": "hurghada-directory",
+  "url": "https://huggingface.co/hurghada-directory/hurghada-directory",
+  "created_at": "2026-12-07T22:37:21.000Z",
+  "updated_at": "2026-12-07T22:38:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Hurghada — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Hurghada",
+      "snippet": "Hurghada (en arabe : الغردقة, Al Ghardaqah?) est une ville touristique importante d' Égypte, située dans le gouvernorat de la Mer …"
+    },
+    {
+      "title": "Les 10 choses incontournables à faire à Hurghada - Generation Voyage",
+      "url": "https://generationvoyage.fr/visiter-hurghada-faire-voir/",
+      "snippet": "Feb 27, 2020 · Vous prévoyez un voyage en Égypte ? Alors, ne manquez surtout pas de visiter Hurghada et ses attractions …"
+    },
+    {
+      "title": "Que faire, que visiter à Hurghada ? Les 11 incontournables en 2026",
+      "url": "https://www.petitfute.com/v42268-hurghada/actualite/m17-top-10-insolites-voyage/a49517-que-faire-que-visiter-a-hurghada-les-11-incontournables.html",
+      "snippet": "Apr 22, 2026 · Entre mer turquoise et désert infini, Hurghada est une destination incontournable en Egypte. Dès notre arrivée sur les …"
+    },
+    {
+      "title": "Hurghada - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Hurghada",
+      "snippet": "Hurghada contains the islands of Giftun, Umm Qamar, Magawish, Abu Ramada, Abu Minqar, Fanadir, and Shadwan. The Hurghada …"
+    },
+    {
+      "title": "Que faire à Hurghada en Égypte : le guide complet",
+      "url": "https://lesparesseuxcurieux.fr/destinations/hurghada-egypte/",
+      "snippet": "Découvrez les meilleures activités à Hurghada en Égypte. Plongée, plages, fonds marins exceptionnels. Notre guide complet pour …"
+    }
+  ]
+}

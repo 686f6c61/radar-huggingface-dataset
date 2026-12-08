@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DFlash2-Q4_K_M-MIX-GGUF es una cuantizacion GGUF en formato Q4_K_M del modelo RadixArk/Qwen4-35B-A3B-Dflash2, publicada por el usuario ponzles. El nombre del repositorio sugiere una variante de la familia Qwen4 con arquitectura Mixture of Experts (MoE) de 35.000 millones de parametros totales y 3.000 millones de parametros activos, aunque esta informacion no se puede verificar con los datos disponibles. El tag "dflash2" y "speculative-decoding" apuntan a un modelo disenado como draft model para decodificacion especulativa.
+Qwen4-35B-A3B-DFlash2-Q4_K_M-MIX-GGUF es una cuantizacion GGUF en Q4_K_M del modelo RadixArk/Qwen4-35B-A3B-Dflash2, publicada por el usuario ponzles. Se trata de un modelo borrador (draft model) disenado para decodificacion especulativa, es decir, para acelerar la inferencia de un modelo objetivo mayor prediciendo varios tokens por paso que luego se validan en paralelo. El prefijo "A3B" indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 3 mil millones de parametros activos por token, mientras que el nombre comercial sugiere un total de 35 mil millones.
 
-El dato mas fiable del repositorio es el recuento de parametros en safetensors: 395.158.784 parametros reales, muy por debajo de los 35.000 millones que sugiere el nombre. Esta discrepancia es importante: o bien el nombre hace referencia al modelo base del que deriva (no a este artefacto), o bien se trata de un modelo mucho mas pequeno de lo que el titulo indica. El tamano del repositorio (1,3 GB) es coherente con un modelo de aproximadamente 400 millones de parametros cuantizado a 4 bits, no con un MoE de 35.000 millones.
+La relevancia de esta publicacion radica en que empaqueta un draft model en formato GGUF cuantizado a 4 bits, lo que permite integrarlo en llama.cpp y LM Studio para acelerar la generacion de texto en hardware de consumo, sin necesidad de GPU de datacenter. El repositorio ocupa 1,7 GB y acumula 3520 descargas, lo que indica interes practico en la comunidad de inferencia local.
 
-La relevancia de esta ficha es limitada: el modelo no tiene descargas ni likes, la model card no contiene texto tecnico util (solo CSS de presentacion) y no se han publicado resultados de benchmarks. Se documenta aqui como referencia de un artefacto de cuantizacion para decodificacion especulativa, con las advertencias correspondientes sobre la falta de datos verificables.
+No obstante, existe una discrepancia notable entre el nombre del modelo (35B) y el recuento real de parametros en safetensors del repositorio base reportado por Hugging Face (395.158.784, es decir, unos 0,4 mil millones). Esta ficha documenta ambos datos y advierte sobre la inconsistencia, ya que condiciona cualquier estimacion de rendimiento o de hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 395.158.784 (segun safetensors); el nombre indica 35B-A3B, no verificado |
-| Parametros activos | no disponible (el nombre sugiere 3B, no verificado) |
+| Arquitectura | MoE (mezcla de expertos) segun nomenclatura A3B; detalles de capas y atencion no disponibles |
+| Parametros totales | 35B segun nombre comercial; 395.158.784 segun safetensors del modelo base (dato en conflicto) |
+| Parametros activos | ~3B (indicado por el sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica variante en este repo) |
+| Tipos de cuantizacion | Q4_K_M (unica variante publicada en este repo) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y LM Studio) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion tecnica verificable sobre la arquitectura en la model card proporcionada. El nombre del repositorio y los tags indican "Qwen4", "dflash2" y "speculative-decoding", lo que sugiere que el modelo base RadixArk/Qwen4-35B-A3B-Dflash2 esta pensado para actuar como draft model en esquemas de decodificacion especulativa, donde un modelo pequeno y rapido propone tokens que un modelo mayor verifica.
+El modelo base RadixArk/Qwen4-35B-A3B-Dflash2 emplea una arquitectura transformer con mezcla de expertos, a juzgar por la convencion de nombres "A3B" (3B activos) y el total declarado de 35B. El sufijo "DFlash2" y las etiquetas del repositorio (speculative-decoding, draft-model) indican que se trata de un modelo borrador optimizado para decodificacion especulativa, probablemente entrenado para alinear sus predicciones con las de un modelo objetivo Qwen4 mayor. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-El recuento real de parametros (395 millones) es incompatible con un MoE de 35.000 millones con 3.000 millones activos. Lo mas probable es que el nombre del repositorio herede la denominacion del modelo base y que este artefacto sea un draft model compacto derivado de el, o que el safetensors indexe solo una parte del modelo. No se dispone de datos sobre volumen de entrenamiento, composicion del dataset ni uso de RLHF/DPO. La cuantizacion Q4_K_M es una mezcla de quant types de 4 bits de llama.cpp, que preserva las capas mas sensibles en mayor precision.
+La innovacion principal es su rol como draft model dentro de un esquema de decodificacion especulativa: genera candidatos de varios tokens que el modelo verificador valida en una sola pasada, reduciendo el coste por token generado. La cuantizacion Q4_K_M reduce el peso a aproximadamente 4,5 bits por parametro, lo que facilita su despliegue en llama.cpp y LM Studio. No se documentan detalles sobre atencion lineal, decodificacion especulativa interna ni otras optimizaciones arquitectonicas del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag "conversational").
-- Uso previsto como draft model para decodificacion especulativa, segun los tags del repositorio.
-- Compatibilidad con llama.cpp y LM Studio para inferencia local.
-- Soporte de endpoints compatibles (tag "endpoints_compatible").
-- Capacidades multilingues: no disponible.
-- Tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional, segun el pipeline text-generation y la etiqueta conversational.
+- Funcion como modelo borrador para decodificacion especulativa, acelerando la inferencia de un modelo objetivo compatible.
+- Integracion con llama.cpp y LM Studio mediante formato GGUF.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Aceleracion de inferencia con decodificacion especulativa: el modelo se usaria como draft model junto a un modelo mayor verificador, proponiendo varios tokens por paso para reducir la latencia en llama.cpp. Es el uso que declaran los tags del repositorio.
-- Despliegue local en equipos modestos: con 1,3 GB de pesos en Q4_K_M, cabe en GPUs de gama baja o incluso en CPU, lo que permite pruebas de generacion de texto sin infraestructura dedicada.
-- Prototipado rapido de pipelines de texto: al cargarse en LM Studio o llama.cpp, sirve para validar integraciones conversacionales antes de escalar a modelos mayores.
-- Experimentacion con cuantizacion: util como caso de estudio de como se comporta una cuantizacion Q4_K_M MIX frente al modelo base en tareas de generacion corta.
-- Filtrado y clasificacion de texto en lote: un modelo de este tamano puede procesar grandes volumenes de texto para tareas simples de etiquetado, si su calidad lo permite (no verificado).
-- Educacion y divulgacion: ejemplo practico de artefacto GGUF para explicar formatos de cuantizacion y decodificacion especulativa en entornos docentes.
+- Aceleracion de inferencia local: usar este draft model junto a un Qwen4 mayor en llama.cpp para reducir la latencia por token mediante decodificacion especulativa, aprovechando su tamano reducido en Q4_K_M.
+- Despliegue en estaciones de trabajo con GPU de consumo: al ocupar 1,7 GB, cabe en tarjetas con 8 GB o menos de VRAM y deja espacio para el modelo verificador.
+- Prototipado rapido en LM Studio: cargar el GGUF directamente para experimentar con decodificacion especulativa sin configurar infraestructura de servidor.
+- Evaluacion de pipelines de generacion de texto: emplearlo como borrador en pruebas A/B para medir la ganancia de throughput frente a generacion autoregresiva estandar.
+- Investigacion sobre decodificacion especulativa: servir como banco de pruebas para estudiar la tasa de aceptacion de tokens candidatos en distintos dominios.
+- Integracion en aplicaciones de chat de baja latencia: combinado con un modelo verificador, reducir el tiempo hasta el primer token percibido en asistentes conversacionales desplegados en local.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +53,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en Q4_K_M, considerando pesos (1,3 GB) y overhead de contexto KV cache.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060); tambien viable en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna y en muchas integradas.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama (previa conversion o importacion), servidores compatibles con endpoints.
-- Latencia y throughput: no disponibles; al ser un modelo pequeno se espera baja latencia, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 1,7 GB para los pesos en Q4_K_M, mas overhead de contexto y del modelo verificador si se usa en decodificacion especulativa.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el draft model aislado; para el par completo (draft + verificador) se requiere capacidad suficiente para ambos.
+- Cabe en GPU de consumo: si, en modelos como RTX 3060, RTX 4060, RTX 4090 y similares, siempre que el verificador quepa en la VRAM restante.
+- Opciones de despliegue: llama.cpp, LM Studio, y cualquier runtime compatible con GGUF; vLLM y TGI no soportan GGUF de forma nativa.
+- Latencia y throughput: no disponibles; dependen del modelo verificador y de la tasa de aceptacion de tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ponzles/Qwen4-35B-A3B-DFlash2-Q4_K_M-MIX-GGUF | 395 M (segun safetensors) | no disponible | apache-2.0 | Hugging Face, 0 descargas |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
-| Otros draft models GGUF para decodificacion especulativa | variable | variable | variable | Hugging Face |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| ponzles/Qwen4-35B-A3B-DFlash2-Q4_K_M-MIX-GGUF | 35B declarados / 0,4B en safetensors | no disponible | GGUF Q4_K_M | Apache 2.0 | Draft model cuantizado |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B declarados / 0,4B en safetensors | no disponible | safetensors | Apache 2.0 | Modelo base sin cuantizar |
+| Otros draft models GGUF para decodificacion especulativa | no disponible | no disponible | GGUF | variable | No se dispone de datos comparativos en la informacion |
 
 ## Limitaciones y advertencias
 
-- Discrepancia critica entre el nombre (35B-A3B) y los parametros reales en safetensors (395 M): verificar el artefacto antes de usarlo en produccion.
-- La model card no contiene informacion tecnica: solo CSS de presentacion, sin datos de entrenamiento, contexto ni evaluacion.
-- Sin descargas ni likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Riesgo de alucinacion y sesgos: desconocido, al no haber evaluacion publicada.
-- Idiomas soportados no declarados: no se puede garantir calidad multilingue.
-- Licencia apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base RadixArk/Qwen4-35B-A3B-Dflash2, que no se detalla aqui.
-- Uso previsto limitado a draft model: no esta claro que rinda bien como modelo conversacional autonomo.
-- Fecha de creacion futura (2026-12-05) en los metadatos: posible inconsistencia que conviene contrastar.
+- Discrepancia critica de parametros: el nombre indica 35B pero el recuento en safetensors del modelo base es de 395 millones; verificar antes de planificar hardware.
+- Al ser un draft model, su utilidad esta ligada a un modelo verificador compatible; no esta pensado para generacion autonoma de alta calidad.
+- No se declaran idiomas soportados, lo que impide garantizar cobertura multilingue.
+- Riesgo de alucinacion inherente a los modelos generativos; la decodificacion especulativa no lo elimina, solo acelera.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del verificador utilizado.
+- La cuantizacion Q4_K_M introduce perdida de precision frente al modelo base en safetensors.
+- No se documentan requisitos de contexto ni limites de longitud de secuencia.
 
 ## Enlaces
 

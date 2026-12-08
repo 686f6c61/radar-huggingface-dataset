@@ -76,31 +76,5 @@
       "value": 70.87
     }
   ],
-  "sources": [
-    {
-      "title": "dronefreak/GC10-DET at main - Hugging Face",
-      "url": "https://huggingface.co/datasets/dronefreak/GC10-DET/tree/main",
-      "snippet": "Datasets: dronefreak / GC10-DET Like 0 Tasks: Object Detection Modalities: Image Text Formats: json Languages: English Size: 1K - 10K Tags: object-detection industrial surface-defect-detection metallic-surface quality-inspection computer-vision + 2 Libraries: Datasets pandas Polars + 1 License: cc-by-4. Dataset card Data Studio FilesFiles and versions xet Community main GC10-DET 965 MB 1 ..."
-    },
-    {
-      "title": "Saumya Kumaar Saksena dronefreak - GitHub",
-      "url": "https://github.com/dronefreak/",
-      "snippet": "राधे राधे, Currently working with Navya Mobility as an R&D Robotics Engineer. My primary objective is to design &#x27;safe&#x27; perception algorithms. - dronefreak"
-    },
-    {
-      "title": "dronefreak/uavdt-yolov10n · Hugging Face",
-      "url": "https://huggingface.co/dronefreak/uavdt-yolov10n",
-      "snippet": "Instructions to use dronefreak/uavdt-yolov10n with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries ultralytics How to use dronefreak/uavdt-yolov10n with ultralytics:"
-    },
-    {
-      "title": "dronefreak/dji-tello-object-detection-segmentation - GitHub",
-      "url": "https://github.com/dronefreak/dji-tello-object-detection-segmentation/tree/master",
-      "snippet": "Modern instance segmentation for DJI Tello drones with YOLOv8/Detectron2. Real-time performance, modular design, autonomous tracking. - dronefreak/dji-tello-object-detection-segmentation"
-    },
-    {
-      "title": "YOLOv8 Models by Ultralytics",
-      "url": "https://platform.ultralytics.com/ultralytics/yolov8",
-      "snippet": "Released January 2023. Proven and widely adopted with extensive community support. Introduced the unified Python API and CLI that became the Ultralytics standard."
-    }
-  ]
+  "sources": []
 }

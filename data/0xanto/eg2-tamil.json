@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 50,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 70599951,
   "parameters_human": "70.6M",
@@ -79,31 +79,5 @@
       "value": 4.5
     }
   ],
-  "sources": [
-    {
-      "title": "TAMIL AI - World&#x27;s First Tamil Language Model",
-      "url": "https://www.tamil-ai.com/",
-      "snippet": "The world&#x27;s first token-free, truly indigenous Tamil AI — built for Bharat, ready for the world."
-    },
-    {
-      "title": "GitHub - abhinand5/tamil-llama: A New Tamil Large Language Model (LLM ...",
-      "url": "https://github.com/abhinand5/tamil-llama",
-      "snippet": "It builds upon the open-source LLaMA model, introducing additional Tamil tokens and employing the LoRA methodology for efficient training. Please read the technical report for more details."
-    },
-    {
-      "title": "abinayam/gpt-2-tamil · Hugging Face",
-      "url": "https://huggingface.co/abinayam/gpt-2-tamil",
-      "snippet": "You can use the raw model for next sentence prediction, but it&#x27;s mostly intended to be fine-tuned on a downstream task. See the model hub to look for fine-tuned versions on a task that interests you."
-    },
-    {
-      "title": "ModelFront for Tamil | ModelFront",
-      "url": "https://www.modelfront.com/languages/tamil",
-      "snippet": "ModelFront provides AI to check and fix AI translations between hundreds of languages, including Tamil. ModelFront&#x27;s private custom LLMs for quality prediction and automatic post-editing were fundamentally built to support more than 100 languages from day one."
-    },
-    {
-      "title": "tamil-large-language-model-7b-v1.0 - Hugging Face",
-      "url": "https://huggingface.co/mervinpraison/tamil-large-language-model-7b-v1.0",
-      "snippet": "Developing a large language model for Tamil is a significant achievement, highlighting the potential for advanced AI technologies to support and enrich Tamil digital content. Created by Mervin Praison, this model stands as a testament to innovation and dedication towards enhancing language ..."
-    }
-  ]
+  "sources": []
 }

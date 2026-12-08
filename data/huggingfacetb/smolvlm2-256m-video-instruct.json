@@ -38,10 +38,11 @@
     "base_model:quantized:HuggingFaceTB/SmolVLM-256M-Instruct",
     "license:apache-2.0",
     "endpoints_compatible",
+    "deploy:sagemaker",
     "region:us"
   ],
   "likes": 282,
-  "downloads_30d": 48542,
+  "downloads_30d": 47935,
   "trending_score": 10,
   "parameters": 256484928,
   "parameters_human": "256.5M",

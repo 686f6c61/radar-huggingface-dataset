@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "expedient-ai/CTRL-35B-A3B - Hugging Face",
+      "url": "https://huggingface.co/expedient-ai/CTRL-35B-A3B",
+      "snippet": "vor 2 Tagen ... Libraries · Transformers · Notebooks · Google Colab · Kaggle · Local Apps Settings · Docker Model Runner · Browse Quantizations to use this model in ..."
+    }
+  ]
 }

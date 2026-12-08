@@ -2,122 +2,108 @@
 
 ## Resumen
 
-Nemotron 3.5 ASR Streaming 0.6B Core AI es una conversion del modelo de reconocimiento automatico del habla (ASR) `nvidia/nemotron-3.5-asr-streaming-0.6b` a los formatos nativos de Apple Core AI, publicada por el usuario `coder543`. El modelo original lo desarrolla NVIDIA y esta disenado para transcripcion multilingue en streaming de baja latencia y en modo batch de alto rendimiento, con puntuacion y mayusculas generadas de forma nativa sin postprocesado. Se trata de un modelo de aproximadamente 600 millones de parametros (0,6 B), especializado exclusivamente en voz a texto y no en generacion de texto general.
+Nemotron 3.5 ASR Streaming 0.6B CoreAI es una conversión de los pesos oficiales de NVIDIA (`nvidia/nemotron-3.5-asr-streaming-0.6b`) a un formato de assets ejecutables sobre Apple Neural Engine mediante las APIs de Apple Core AI, publicada por el usuario coder543 bajo el paraguas del runtime Glade. No es un modelo nuevo ni un reentrenamiento: es un artefacto de despliegue optimizado para inferencia en dispositivos físicos con macOS 27 o iOS 27, con cuantización W8A16 en el encoder y FP16 en el resto de grafos. El modelo base es un sistema de reconocimiento automático del habla en streaming de aproximadamente 0,6 mil millones de parámetros, entrenado por NVIDIA para transcripción incremental con estado persistente entre actualizaciones.
 
-Lo relevante de este repositorio concreto no es el modelo base, sino el empaquetado: assets `.aimodel` orientados al Neural Engine (ANE) de Apple, con un encoder cuantizado W8A16, subsampling causal en FP16, predictor recurrente en FP16 y grafos de vocabulario. El bundle consume 1,12 segundos de audio nuevo a 16 kHz mono por actualizacion, manteniendo persistentes entre actualizaciones el estado de atencion, convolucion, subsampling y decodificador recurrente, lo que permite transcripcion continua sin recalcular el historial completo.
+La relevancia de esta conversión radica en que demuestra que un ASR multilingüe de tamaño medio puede ejecutarse íntegramente sobre la Neural Engine de un iPhone o un Mac sin intervención de la GPU, con latencias del orden de decenas de milisegundos por bloque de audio y un rendimiento medido de 50-64× en tiempo real. Cada actualización consume 1,12 segundos de audio nuevo a 16 kHz mono, manteniendo el estado de atención, convolución, subsampling y decodificador recurrente entre bloques, lo que permite transcripción continua sin reiniciar el contexto acústico.
 
-Esta pensado para dispositivos fisicos con Apple Silicon que ejecuten macOS 27 o iOS 27. No es una aplicacion autonoma ni un modelo Core ML precompilado: el host debe implementar la extraccion continua de caracteristicas, preservar los estados de los grafos y ejecutar la decodificacion voraz recurrente. Su interes practico es que acerca un ASR multilingue de 28 idiomas a la inferencia local en el ANE, con una velocidad medida de 64,1x RTFx sobre un discurso de 18 minutos en un M3 MacBook Air.
+El bundle cubre 28 idiomas, emplea greedy decoding recurrente y se distribuye como assets `.aimodel` que se especializan en el dispositivo en el primer arranque, no como modelos Core ML ni binarios precompilados. La licencia es OpenMDW 1.1, distinta de la del modelo base, lo que conviene verificar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No se nombra explicitamente en la informacion disponible; el bundle describe un encoder, un subsampling causal, un predictor recurrente y grafos de vocabulario con decodificacion voraz |
-| Parametros totales | Aproximadamente 600 millones (0,6 B), segun el nombre del modelo y la documentacion de NVIDIA |
-| Longitud de contexto | No aplica como contexto de texto: ventana de 1,12 s de audio nuevo por actualizacion; se conservan 56 posiciones de historial (`past positions`) de la configuracion oficial de Transformers |
-| Tipos de cuantizacion | W8A16 en el encoder de streaming; FP16 en subsampling causal, predictor recurrente y grafos de vocabulario |
-| Idiomas soportados | 28 idiomas: arabe, bulgaro, checo, danes, aleman, ingles, espanol, estonio, finlandes, frances, hindi, croata, hungaro, italiano, japones, coreano, noruego bokmal, neerlandes, polaco, portugues, rumano, ruso, eslovaco, sueco, turco, ucraniano, vietnamita y chino |
-| Licencia | openmdw-1.1 (el campo `license` del repo figura como `other`, con `license_name: openmdw-1.1`) |
-| Formato de pesos | Assets `.aimodel` de Apple Core AI (`metadata.json`, grafos de vocabulario y coeficientes de frontend); no safetensors ni GGUF en este repositorio |
+| Arquitectura | Encoder en streaming orientado a ANE (W8A16) con subsampling causal FP16, predictor recurrente FP16 y grafos de vocabulario; decodificacion greedy recurrente |
+| Parametros totales | Aproximadamente 0,6 mil millones (heredados del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 56 posiciones de historia pasada en la configuracion oficial de Transformers (el bundle FluidAudio declara 42) |
+| Tipos de cuantizacion | W8A16 en el encoder; FP16 en subsampling, predictor y vocabulario |
+| Idiomas soportados | 28: ar, bg, cs, da, de, en, es, et, fi, fr, hi, hr, hu, it, ja, ko, nb, nl, pl, pt, ro, ru, sk, sv, tr, uk, vi, zh |
+| Licencia | OpenMDW 1.1 (openmdw.ai/license/1-1/) |
+| Formato de pesos | Assets `.aimodel` para Apple Core AI, especializados en dispositivo; no son Core ML ni binarios precompilados |
+| Entrada de audio | 16 kHz mono, bloques de 1,12 s por actualizacion |
 | Tamano del repositorio | 0,7 GB |
-| Revision del modelo base | `nvidia/nemotron-3.5-asr-streaming-0.6b`, revision `ea30d66debe3740a08b573244286791d423d6b3e` |
-| Plataformas objetivo | Apple Silicon fisico con macOS 27 o iOS 27 |
-| Descargas / likes | 0 / 0 en el momento de la consulta; creado el 2026-09-27 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe el proceso de entrenamiento ni la composicion del dataset, y no indica si hubo RLHF, DPO u otra fase de alineacion. Lo que si detalla es la topologia del bundle convertido: un encoder de streaming orientado a ANE en W8A16, un subsampling causal en FP16, un predictor recurrente en FP16 orientado a ANE y grafos de vocabulario, junto con el vocabulario y los coeficientes de frontend. El encoder seleccionado tiene una unica forma de entrada, y el asset de subsampling mas pequeno comparte pesos entre el punto de entrada inicial y los posteriores. La geometria de ejecucion y los prompts de idioma se encuentran en `metadata.json`.
+La arquitectura subyacente es un sistema ASR en streaming con encoder, subsampling causal y un predictor recurrente que mantiene estado entre llamadas, combinado con grafos de vocabulario separados. En esta conversión, el encoder se ha cuantizado a W8A16 y orientado a la Neural Engine, mientras que el subsampling causal, el predictor recurrente y los grafos de vocabulario permanecen en FP16. El estado de atención, convolución, subsampling y decodificador persiste a través de las actualizaciones, de modo que el modelo procesa audio de forma incremental sin recalcular el pasado. La decodificación es greedy y recurrente, ejecutada por el host con los datos proporcionados.
 
-El aspecto tecnico mas destacable es la preservacion de estado: atencion, convolucion, subsampling y estado del decodificador recurrente persisten entre actualizaciones de 1,12 s de audio, lo que evita reprocesar el historial. La decodificacion es voraz y recurrente. Los autores advierten que los frames de emision de tokens no constituyen alineaciones a nivel de palabra cualificadas. Ademas, este bundle conserva las 56 posiciones de historial de la configuracion oficial de Transformers, frente a las 42 que declara el bundle FluidAudio, por lo que la comparacion de rendimiento entre ambos no es una comparacion controlada de grafos identicos.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO en el modelo base, más allá de lo que declare la model card original de NVIDIA. La innovación técnica destacable de esta publicación no está en el entrenamiento sino en el despliegue: la especialización en dispositivo de los assets `.aimodel`, la separación de grafos para maximizar la participación de la ANE y la conservación explícita del estado recurrente entre bloques de 1,12 s. La model card advierte además que la salida proyectada del encoder superó un umbral de error numérico del 5 %, alcanzando aproximadamente un 17 % de RMS relativo en un fixture de diagnóstico, lo que sitúa la fidelidad numérica por debajo de la fuente FP32 en ese escenario concreto.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en streaming multilingue con soporte de 28 idiomas.
-- Puntuacion y mayusculas nativas en la salida, sin postprocesado segun la documentacion de NVIDIA.
-- Procesamiento incremental: cada actualizacion consume 1,12 s de audio nuevo a 16 kHz mono.
-- Persistencia de estado (atencion, convolucion, subsampling y decodificador recurrente) entre actualizaciones.
-- Prompts de idioma explicitos ademas de la deteccion automatica; la card del modelo base distingue idiomas listos para transcripcion con cobertura amplia de otros slots de prompt pensados para adaptacion.
-- Modo batch de alto rendimiento ademas del modo streaming de baja latencia, segun la documentacion del modelo base.
-- Ejecucion en el Neural Engine de Apple: en una traza corta calentada se registraron 435 predicciones ANE en 435 llamadas de grafo, con cero intervalos de GPU en el proceso objetivo.
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio mas alla de la transcripcion.
+- Reconocimiento automático del habla en streaming con transcripción parcial incremental y flush final.
+- Transcripción multilingüe en 28 idiomas, con prompts de idioma automáticos o explícitos.
+- Mantenimiento de estado acústico y de decodificación entre actualizaciones de 1,12 s de audio.
+- Ejecución sobre Apple Neural Engine en macOS 27 e iOS 27, con participación verificada de la ANE en todas las llamadas de grafo medidas.
+- Gestión de audio de larga duración: la grabación completa de 18 min 15 s se procesa de forma continua sin reinicios.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio de entrada distinto de voz mono a 16 kHz.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Dictado y transcripcion en tiempo real dentro de aplicaciones nativas de macOS 27 o iOS 27: el bundle procesa bloques de 1,12 s con estado persistente, por lo que encaja en un flujo de voz continua sin cortes perceptibles.
-- Subtitulado en directo para accesibilidad: la velocidad de 64,1x RTFx medida en un M3 permite generar subtitulos muy por delante del tiempo real en un dispositivo de consumo.
-- Notas de reunion y actas automaticas: la salida incluye puntuacion y mayusculas de forma nativa, lo que reduce el trabajo de limpieza posterior antes de indexar o resumir el texto.
-- Transcripcion batch de grabaciones largas: el discurso completo de JFK (18 minutos y 15 segundos) se proceso en 17,097 s, lo que lo hace adecuado para procesar archivos de audio extensos en local.
-- Analitica de contact center en el dispositivo: al ejecutarse en el ANE y no requerir nube, permite transcribir llamadas sin enviar audio a servidores de terceros, util en entornos con requisitos de privacidad.
-- Indexado y busqueda en archivos de audio y podcasts: la transcripcion multilingue en 28 idiomas facilita generar texto buscable para bibliotecas de audio.
-- Aplicaciones sin conectividad: al ser un modelo local para Apple Silicon, sirve para escenarios de campo o con redes restringidas donde no se puede depender de una API remota.
-- Flujos multilingues: con prompts de idioma explicitos y deteccion automatica, se puede usar en entornos donde conviven varios idiomas en una misma sesion de audio.
+- Transcripción en directo en aplicaciones iOS: el modelo procesa bloques de 1,12 s con estado persistente y entrega transcripciones parciales, adecuado para dictado, notas de voz y subtitulado en tiempo real en un iPhone 15 Pro Max con un rendimiento medido de 50,3× en tiempo real.
+- Subtitulado de reuniones y videollamadas en macOS: con 64,1× de RTFx en un M3 MacBook Air, el modelo puede transcribir una conferencia de 18 minutos en unos 17 segundos de cómputo, lo que permite generar actas casi instantáneas tras la llamada.
+- Procesamiento por lotes de archivos de audio en el dispositivo: la capacidad de procesar grabaciones largas de forma continua y sin conexión a red encaja en flujos de cumplimiento o archivística donde el audio no puede salir del dispositivo.
+- Asistentes de voz multilingües: los 28 idiomas y los prompts de idioma permiten cubrir bases de usuarios internacionales con un único bundle, seleccionando el prompt adecuado en tiempo de ejecución.
+- Accesibilidad y transcripción en vivo para personas con discapacidad auditiva: la baja latencia por bloque y la ejecución sobre ANE, sin competir por la GPU, facilitan integrarlo en apps que ya renderizan vídeo o interfaces gráficas.
+- Indexación y búsqueda de contenido hablado: transcripción local de podcasts o archivos multimedia para generar índices consultables, aprovechando el rendimiento en tiempo real y el bajo consumo relativo de la Neural Engine.
+- Evaluación comparativa de runtimes ASR: el bundle incluye trazas de colocación de grafos y métricas reproducibles, útil para equipos que comparan Glade frente a FluidAudio u otras implementaciones en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-Precision sobre el discurso completo de JFK, con normalizacion Whisper de WER:
-
-| Modelo | WER (discurso completo) | Errores / total |
-|---|---|---|
-| Este bundle Core AI | 3,20 % | 71 / 2.220 |
-| Fuente oficial FP32 (Transformers 5.16.0, CPU/SDPA) | 3,20 % | 71 / 2.220 |
-
-Velocidad en un M3 MacBook Air de 16 GB con macOS 27 y runtime Release (medianas de tres ejecuciones tras un calentamiento, PCM precargado, sin pausas de tiempo real; incluye extraccion de caracteristicas, llamadas a grafos, decodificacion recurrente, recuperacion de transcripcion parcial y volcado final; excluye carga y E/S de archivos):
+Datos medidos por el autor sobre el discurso "We choose to go to the Moon" de JFK, medianas de tres ejecuciones tras un calentamiento, sin pausas en tiempo real y excluyendo carga y E/S de archivos.
 
 | Runtime | Extracto de 20 s | Discurso completo (1.095,3 s) | RTFx completo |
-|---|---|---|---|
-| Este bundle Core AI | 0,300 s | 17,097 s | 64,1x |
-| FluidAudio 1.12s | 0,444 s | 25,258 s | 43,4x |
+|---|---:|---:|---:|
+| Glade (este bundle) | 0,300 s | 17,097 s | 64,1× |
+| FluidAudio 1,12 s | 0,444 s | 25,258 s | 43,4× |
 
-Otros datos de rendimiento:
+| Dispositivo | Entrada | Procesamiento | RTFx |
+|---|---|---:|---:|
+| iPhone 15 Pro Max, iOS 27 | 20 s | 0,386 s | 51,8× |
+| iPhone 15 Pro Max, iOS 27 | 18 min 15 s | 21,785 s | 50,3× |
 
-- Preparacion completa observada: 26,54 s la primera vez y 0,061 s con cache en un proceso nuevo (incluye carga y cualquier especializacion solicitada, antes del calentamiento).
-- Traza corta calentada: 435 predicciones ANE en 435 llamadas de grafo, con cero intervalos de GPU en el proceso objetivo. Esto acredita participacion del ANE en esas llamadas, no ocupacion de unidades aritmeticas ni ausencia de trabajo en CPU.
-- Pruebas cortas en siete idiomas con prompts automaticos y explicitos: 11 de 13 casos coinciden exactamente con los token IDs de la fuente; los otros dos difieren en puntuacion alemana y en un caracter chino.
-- El error numerico proyectado del encoder supero una puerta del 5 %, alcanzando aproximadamente un 17 % de RMS relativo en un fixture de diagnostico. Un calculo independiente en FP32 con los mismos pesos W8 dequantizados reprodujo la amplificacion, y el error nativo contra esa referencia cuantizada fue de 0,18-1,99 %.
-- No se aporta ninguna afirmacion sobre consumo energetico. El rendimiento en iPhone no esta cualificado.
+Precisión: WER normalizado estilo Whisper del 3,20 % (71/2.220) tanto para este bundle como para la fuente oficial FP32 en el discurso completo. En el iPhone, con normalización más simple, 124/2.219 errores frente a 122 en el Mac y 121 en FP32. En pruebas cortas en siete idiomas, 11 de 13 casos coinciden exactamente con los token IDs de la fuente; las diferencias son puntuación en alemán y un carácter chino. El autor advierte que una sola grabación no establece una clasificación general de precisión.
+
+Trazas de colocación: 435 predicciones ANE en 435 llamadas de grafo en Mac, sin intervalos de GPU en el proceso objetivo; 8.442 predicciones ANE en 8.442 llamadas en iPhone (979 encoder, 979 subsampling, 5.506 pasos de predictor y 978 llamadas joint). Preparación completa observada: 26,54 s en Mac y 29,37 s en iPhone la primera vez, y 0,061 s y 0,082 s respectivamente con caché en un proceso nuevo.
 
 ## Requisitos de hardware
 
-- Dispositivo fisico con Apple Silicon y macOS 27 o iOS 27. Los assets `.aimodel` se especializan en el dispositivo y no son binarios Core ML portables.
-- Memoria: el bundle se midio en un M3 MacBook Air con 16 GB de RAM; no se publican requisitos minimos de memoria para otros equipos.
-- Tamano en disco: 0,7 GB de repositorio.
-- Uso del Neural Engine (ANE): en la traza medida toda la computacion registrada ocurrio en el ANE, sin intervalos de GPU en el proceso objetivo.
-- Preparacion: la primera ejecucion puede requerir hasta 26,54 s de preparacion (carga y especializacion); con cache baja a 0,061 s.
-- No hay soporte para GPUs NVIDIA ni opciones de despliegue tipo vLLM, llama.cpp, Ollama o TGI, ya que el formato de pesos es especifico de Apple Core AI. Existen conversiones GGUF del modelo base en otros repositorios, pero no forman parte de este bundle.
-- Latencia y throughput medidos: 0,300 s para un extracto de 20 s y 17,097 s para 1.095,3 s de audio, equivalentes a 64,1x RTFx en el hardware de prueba.
-- No se ha validado el rendimiento ni la colocacion en iPhone.
+- Hardware objetivo: dispositivos físicos Apple Silicon con macOS 27 o iOS 27; los assets se especializan en el dispositivo en el primer uso.
+- Huella en disco: repositorio de 0,7 GB; el modelo base ronda los 0,6 mil millones de parámetros.
+- Memoria: el bundle se ejecutó en un M3 MacBook Air de 16 GB y en un iPhone 15 Pro Max; no se publica una cifra mínima de memoria.
+- GPU: no se requiere GPU para la inferencia; las trazas no muestran intervalos de GPU en el proceso objetivo. La orquestación del host y la extracción de características siguen en CPU.
+- Despliegue: exclusivamente mediante Apple Core AI con el runtime Glade; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no tratarse de pesos en safetensors o GGUF.
+- Latencia y throughput: 0,300 s para 20 s de audio en Mac y 0,386 s en iPhone; 17,097 s y 21,785 s para 18 min 15 s respectivamente.
+- Preparación: entre 26 y 30 segundos la primera vez, y menos de 0,1 s con caché en un proceso nuevo; las cachés opacas del driver pueden reutilizar trabajo previo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Historial | RTFx (JFK completo) | WER | Licencia |
-|---|---|---|---|---|---|---|
-| Este bundle (coder543) | ~600 M | Assets `.aimodel` Core AI | 56 posiciones | 64,1x | 3,20 % | openmdw-1.1 |
-| nvidia/nemotron-3.5-asr-streaming-0.6b (fuente oficial) | ~600 M | Transformers FP32 CPU/SDPA | Configuracion oficial | No disponible | 3,20 % | No disponible en la informacion proporcionada |
-| FluidAudio 1.12s | No disponible | No disponible | 42 posiciones | 43,4x | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nemotron 3.5 ASR Streaming 0.6B CoreAI (este) | ~0,6 B | 56 posiciones de historia | 28 | OpenMDW 1.1 | Assets `.aimodel` para Core AI/Glade |
+| nvidia/nemotron-3.5-asr-streaming-0.6b (fuente) | ~0,6 B | 56 posiciones de historia | 28 | Segun model card de NVIDIA (no disponible en detalle) | Pesos Transformers FP32 |
+| FluidAudio 1,12 s (bundle multilingue) | No disponible | 42 posiciones de historia | No disponible | No disponible | Runtime FluidAudio en Apple Silicon |
 
-La comparacion directa entre este bundle y la fuente oficial es significativa en precision: ambos obtienen un WER de 3,20 % sobre el mismo discurso. La comparacion de velocidad con FluidAudio no es una comparacion controlada, ya que los grafos y el numero de posiciones de historial difieren (56 frente a 42). Para alternativas de la misma categoria fuera de este ecosistema no se dispone de datos en la informacion proporcionada.
+La comparación con FluidAudio no es controlada: el bundle de FluidAudio declara 42 posiciones de historia frente a las 56 de esta conversión, por lo que las diferencias de rendimiento y precisión reflejan también esa diferencia de contexto. No se dispone de datos de otros modelos ASR comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El WER de 3,20 % se ha medido en una unica grabacion (el discurso de JFK); los propios autores advierten que una sola grabacion no establece una clasificacion general de precision.
-- Las pruebas multilingues son limitadas: siete idiomas y trece casos, de los cuales dos difieren de la fuente en puntuacion alemana y un caracter chino. No hay validacion amplia de WER multilingue.
-- Error numerico de conversion: el encoder proyectado supera la puerta del 5 % de error, llegando a ~17 % de RMS relativo en un fixture de diagnostico. El error nativo contra la referencia cuantizada se situa entre 0,18 % y 1,99 %. Las comparaciones de transcripcion frente a la fuente sin cuantizar se reportan por separado de las comprobaciones numericas de conversion.
-- Los frames de emision de tokens no son alineaciones de frontera de palabra cualificadas, por lo que no son aptos para tareas que requieran timestamps por palabra precisos.
-- No es una aplicacion autonoma: el host debe implementar la extraccion continua de caracteristicas, preservar los estados de los grafos y ejecutar decodificacion voraz recurrente.
-- Dependencia de plataforma: requiere Apple Silicon fisico con macOS 27 o iOS 27. El rendimiento y la colocacion en iPhone no estan cualificados, y no se formula ninguna afirmacion energetica.
-- La licencia es openmdw-1.1 (campo `license: other`). Deben revisarse los terminos de uso comercial en `LICENSE` y `NOTICE` antes de integrarlo en un producto.
-- La identidad del checkpoint fuente de la revision del modelo base convertido (`1a41b75758b0337ff67db7d5408280aaaf23074e`) no fue verificada de forma independiente.
-- El repositorio no registra descargas ni likes y fue creado el 2026-09-27, por lo que no existe un historial de uso en produccion que respalde su fiabilidad.
-- No se documentan sesgos especificos ni tasas de alucinacion del modelo.
+- La salida proyectada del encoder superó el umbral de error numérico del 5 %, alcanzando aproximadamente un 17 % de RMS relativo en un fixture de diagnóstico; la fidelidad numérica frente a FP32 no está garantizada en todos los escenarios.
+- Los frames de emisión de tokens no son alineaciones cualificadas de límites de palabra, por lo que no deben usarse para sincronización precisa a nivel de palabra.
+- La validación multilingüe es limitada: siete idiomas en pruebas cortas y solo inglés con prompt explícito en el iPhone; no hay validación amplia de WER por idioma.
+- Una única grabación de referencia no permite establecer una clasificación general de precisión entre modelos.
+- El bundle son assets de modelo, no una aplicación: el host debe implementar extracción continua de características, preservar el estado de los grafos y ejecutar la decodificación greedy.
+- La licencia OpenMDW 1.1 es distinta de la del modelo base de NVIDIA; es necesario revisar sus términos para uso comercial y redistribución.
+- La especialización en dispositivo implica tiempos de preparación de decenas de segundos en el primer arranque y dependencia de cachés del driver cuyo comportamiento no es totalmente observable.
+- La evidencia de colocación en ANE no mide ocupación de unidades aritméticas ni consumo energético; no se emite ninguna afirmación sobre energía.
+- El modelo está atado a macOS 27 e iOS 27; no hay soporte documentado para otras plataformas o versiones anteriores.
+- No se documentan sesgos específicos, pero al ser una conversión de un ASR entrenado por NVIDIA, hereda los sesgos acústicos y lingüísticos del modelo base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/coder543/nemotron-3.5-asr-streaming-0.6b-coreai
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Revision concreta del modelo base: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/tree/ea30d66debe3740a08b573244286791d423d6b3e
-- Model card de NVIDIA NIM: https://build.nvidia.com/nvidia/nemotron-asr-streaming/modelcard
-- Repositorio GitHub de referencia (nemotron-asr): https://github.com/weyan618/nemotron-asr/blob/main/nemotron-asr/nemotron-3.5-asr-streaming-0.6b/README.md
-- Implementacion en GitHub (tehtommeh): https://github.com/tehtommeh/nemotron-asr-streaming
-- Texto de referencia de stt-bench-matrix: https://github.com/coder543/stt-bench-matrix/blob/4689df1aec5dd0e96b223caf3a9a176675c10fa5/samples/jfk_rice_16k.txt
-- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
-- Tutorial sobre despliegue GGUF del modelo base: https://aiindigo.com/tutorials/getting-started-with-nemotron-3-5-asr-streaming-0-6b-gguf-real-time-local-transcrip
+- Modelo en Hugging Face: https://huggingface.co/coder543/nemotron-3.5-asr-streaming-0.6b-coreai
+- Modelo base: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/tree/ea30d66debe3740a08b573244286791d423d6b3e
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Texto de referencia del benchmark: https://github.com/coder543/stt-bench-matrix/blob/4689df1aec5dd0e96b223caf3a9a176675c10fa5/samples/jfk_rice_16k.txt
+- Repositorio stt-bench-matrix: https://github.com/coder543/stt-bench-matrix

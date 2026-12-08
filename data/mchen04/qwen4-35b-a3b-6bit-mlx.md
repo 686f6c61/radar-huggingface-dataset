@@ -2,113 +2,124 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-6bit-MLX es una cuantizacion de 6 bits en formato MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario mchen04. Se trata de una conversión no podada (los 256 expertos de las 40 capas MoE se conservan íntegros, con `num_experts_per_tok=8`) pensada para ejecutarse en Apple Silicon mediante la librería MLX. El repositorio incluye un cargador de expertos de memoria acotada (`run_bounded.py`) que permite la inferencia en máquinas con 24 GiB de memoria unificada, como un Mac mini M4.
+El repositorio `mchen04/Qwen4-35B-A3B-6bit-MLX` es una cuantizacion de 6 bits en formato MLX del modelo multimodal `Qwen/Qwen4-35B-A3B`, publicada por el usuario mchen04 para su ejecucion en Apple Silicon mediante la libreria `mlx-vlm`. No se trata de un modelo original, sino de un checkpoint derivado del modelo base de Qwen con relacion `quantized`, orientado a reducir los requisitos de memoria de un modelo de 35.484 millones de parametros para que pueda ejecutarse en equipos Mac con memoria unificada limitada.
 
-El modelo base es un transformer de mezcla de expertos (MoE) multimodal con aproximadamente 35.480 millones de parámetros residentes y 55.960 millones totales contando los embeddings por capa (PLE). El pipeline declarado es image-text-to-text, por lo que acepta entradas de imagen y texto. La licencia es Apache-2.0, heredada del modelo original.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades de vision y lenguaje (`image-text-to-text`), y esta cuantizado a 6 bits con tamano de grupo 64. La innovacion principal de esta build es mantener la tabla n-gram PLE (tabla de embeddings externa del modelo base) en un almacen mmap externo (`ple-store.json`), de forma que no ocupa memoria GPU cableada: los pesos residentes son 27,34 GiB y la PLE externa suma 16,69 GiB, con un total en disco de 44,07 GiB.
 
-Su relevancia radica en que demuestra una ruta práctica para servir un MoE multimodal de 35B en hardware de consumo Apple mediante cuantización agresiva (6,617 bits por parámetro efectivos) y un esquema de carga de expertos bajo demanda con caché LRU respaldada por mmap. No obstante, el rendimiento medido es muy bajo (en torno a 2 tok/s de decodificación en un M4 de 24 GiB) y el repositorio no tiene descargas ni likes en el momento de la consulta.
+Es relevante para desarrolladores que quieran desplegar un modelo multimodal grande en hardware de consumo Apple sin renunciar a las capacidades de texto y vision del modelo original. La build incluye un loader de memoria acotada (`run_bounded.py`) que permite ejecutarlo en un Mac de 24 GiB con un pico de memoria MLX de 8,96 GiB, a costa de una velocidad de decodificacion muy baja (en torno a 2 tok/s).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe), 40 capas MoE, 256 expertos por capa, top-8 |
-| Parametros totales | 35.484.178.323 residentes; 55.960 millones incluyendo PLE |
-| Parametros activos | No disponible (top_k=8 expertos por token, cifra exacta de activos no publicada) |
-| Longitud de contexto | No disponible (se han medido pruebas a 128, 1024 y 4096 tokens de contexto, pero no se declara el máximo) |
-| Tipos de cuantizacion | 6 bits afín (group_size=64) en proyecciones lineales y switch_mlp; 8 bits afín (group_size=64) en router gates; 6 bits afín (group_size=32) en PLE; bfloat16 sin cuantizar en torre de visión, normas, sesgos, conv1d, patch_embed y embeddings rotatorios/posicionales |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE multimodal (texto + vision), formato MLX |
+| Parametros totales | 35.484.178.323 |
+| Parametros activos | no disponible (modelo base etiquetado como A3B, sin cifra activa confirmada en la informacion) |
+| Longitud de contexto | no disponible (se han probado prompts de hasta 3.912 tokens sin errores) |
+| Tipos de cuantizacion | 6 bits, group size 64 (MLX) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), con PLE almacenado aparte en `ple-store.json` (mmap) |
+| Formato de pesos | safetensors (MLX), con PLE externa en `ple-store.json` |
+
+Datos adicionales de la build: tamano del repo 47,3 GB, tamano en disco 44,07 GiB, pesos residentes 27,34 GiB, PLE externa 16,69 GiB, bits efectivos por peso 6,617 (residente) y 6,757 (incluyendo PLE). Modelo base: `Qwen/Qwen4-35B-A3B`, revision upstream `849378c8db0d`.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas MoE y 256 expertos por capa, de los cuales se activan 8 por token (`num_experts_per_tok=8`). Incorpora además un componente de embeddings por capa (Per-Layer Embedding, PLE) que suma 20.480 millones de parámetros adicionales, así como una torre de visión para el procesamiento de imágenes. La cuantización de mchen04 conserva la totalidad de los expertos sin poda, aplicando 6 bits afín a las proyecciones lineales y `switch_mlp`, 8 bits a las compuertas del router (`mlp.gate`, `shared_expert_gate`) y 6 bits al PLE con `group_size=32`, almacenado de forma externa mediante mmap.
+El checkpoint deriva del modelo base `Qwen4-35B-A3B`, un transformer de mezcla de expertos con capacidades de vision y lenguaje. La nomenclatura A3B sugiere un modelo MoE con aproximadamente 3.000 millones de parametros activos, aunque la informacion proporcionada no confirma esa cifra ni detalla la composicion del dataset de entrenamiento, el numero de tokens o si hubo fases de RLHF o DPO. No se dispone de datos sobre innovaciones de atencion o decodificacion del modelo original.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original, ya que la model card del repositorio cuantizado no los detalla. La innovación técnica destacable de esta publicación es el cargador de expertos de memoria acotada: mantiene residentes los pesos no MoE y sirve los expertos activos desde safetensors mapeados en memoria mediante una caché LRU con presupuesto de bytes y cero copias sobre Metal. La model card reporta paridad de conversión: 1.435 de 1.435 tensores de inferencia con paridad de ida y vuelta, 31 de 31 tensores especulativos `mtp.*` verificados bit a bit, tokenizador 6/6 exacto, plantilla de chat 31/31 tokens exactos y una torre de visión con similitud coseno de 0,9993 frente a la implementación PyTorch en bf16.
+En cuanto al proceso de cuantizacion, esta build aplica cuantizacion de 6 bits con group size 64 sobre los pesos del modelo base sin podar ningun experto (unpruned). La particularidad tecnica es el tratamiento de la tabla PLE: se mantiene en un almacen mmap externo referenciado desde `text_config.ple_storage`, lo que evita el coste de memoria GPU cableada. El repositorio incluye scripts `reproduce.py` y un directorio `recipe/` para reproducir la inferencia y verificar la reconstruccion del checkpoint. No se ha aplicado poda REAP en esta variante, a diferencia de otras builds de la misma familia.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con resultados de 9/10 en un conjunto de evaluación de QA de texto retenido.
-- Comprensión de imágenes y respuesta a preguntas visuales (pipeline image-text-to-text), con 3/4 en el conjunto de QA visual retenido.
-- Razonamiento multi-paso y modo de pensamiento: la model card menciona tensores especulativos `mtp.*` (multi-token prediction) en el modelo base, aunque `mlx-vlm` los descarta en inferencia mediante `Qwen4Moe.sanitize()`.
-- Procesamiento multimodal combinado de imagen y texto mediante el flag `--image` del cargador incluido.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Ejecución en Apple Silicon con memoria unificada limitada gracias al cargador de expertos bajo demanda.
+- Generacion de texto y respuesta a preguntas, con calidad verificada en un conjunto de evaluacion propio (9/10 en QA de texto).
+- Comprension de imagenes y respuesta a preguntas visuales (`image-text-to-text`), con 3/4 aciertos en QA de vision del autor.
+- Procesamiento de prompts largos: se han probado contextos de hasta 3.912 tokens sin errores.
+- Capacidades multilingues: no disponible (no se especifican idiomas).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion.
 
 ## Casos de uso
 
-- Inferencia local en Mac de memoria limitada: un desarrollador puede ejecutar un MoE multimodal de 35B en un Mac mini M4 de 24 GiB usando `run_bounded.py` con una caché de 8 GiB, manteniendo los pesos no MoE residentes y sirviendo los expertos activos desde disco.
-- Prototipado de asistentes multimodales en estación de trabajo Apple: el modelo acepta imagen y texto, lo que permite construir demos de descripción de imágenes o QA visual sin depender de GPU dedicada.
-- Evaluación de estrategias de cuantización: sirve como referencia para comparar precisión (PPL de 3,38 en 6 bits frente a 3,89 en 4 bits) y velocidad entre ediciones del mismo modelo dentro de la familia de mchen04.
-- Investigación sobre carga de expertos bajo demanda: el cargador con caché LRU (tasa de acierto del 54,1% sobre 611.133 peticiones de expertos) es un banco de pruebas para estudiar el equilibrio entre memoria, latencia y tasa de acierto en MoE.
-- Procesamiento por lotes de baja prioridad en hardware de consumo: dado el throughput de aproximadamente 2 tok/s, encaja en tareas asíncronas donde la latencia no es crítica, como resúmenes o clasificación de documentos con imágenes.
-- Validación de paridad de conversión: los ficheros de evidencia incluidos permiten a un ingeniero verificar la fidelidad de la cuantización frente al modelo original antes de desplegarlo en producción.
+- Asistente multimodal local en un Mac: el modelo puede recibir una imagen y una pregunta en texto y responder en el mismo equipo, gracias al pipeline `image-text-to-text` y al loader de memoria acotada que permite ejecutarlo en 24 GiB de RAM unificada.
+- Prototipado y evaluacion de modelos MoE multimodales en Apple Silicon: util para investigadores que quieran probar el comportamiento del modelo base Qwen4-35B-A3B sin disponer de GPUs de datacenter, usando `mlx-vlm` y el stack de MLX.
+- Analisis de documentos con imagenes en local: al soportar entradas de imagen y contextos de varios miles de tokens, puede emplearse para extraer informacion de capturas, diagramas o paginas escaneadas en un flujo offline.
+- Pruebas de calidad de cuantizacion: sirve como referencia para comparar el impacto de 6 bits frente a las builds de 8 y 4 bits de la misma familia, con perplexity de 3,381 en el conjunto held-out del autor.
+- Desarrollo y depuracion de pipelines MLX: el repositorio incluye `reproduce.py`, `recipe/` y un recibo de evaluacion (`eval_receipt.json`), lo que facilita validar la inferencia y la reconstruccion del checkpoint en entornos de desarrollo.
+- Educacion y demos offline: permite mostrar un modelo multimodal de gran tamano funcionando en un Mac mini M4 sin conexion, con un pico de memoria de 8,96 GiB y sin errores en las pruebas de contexto realizadas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en un Mac mini M4 con 24 GiB de RAM unificada, con `run_bounded.py` y caché de 8 GiB, 64 tokens generados y 0 errores:
+Resultados publicados por el autor en un Apple M4 Mac mini con 24 GiB de RAM unificada (macOS 26.2, Python 3.12.13, `mlx 0.32.5`, `mlx-vlm 0.8.2`, `transformers 5.26.0`):
 
-| Contexto | Prompt tok/s (mediana) | Decodificación tok/s (mediana) | Memoria Metal pico | Errores |
-|---|---|---|---|---|
-| 128 | 3,55 | 2,40 | 7,55 GiB | 0 |
-| 1024 | 15,04 | 1,88 | 8,17 GiB | 0 |
-| 4096 | 28,84 | 2,05 | 8,96 GiB | 0 |
-
-Métricas de calidad reportadas por el autor:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Perplejidad retenida (543 tokens) | 3,3809 (mean_nll = 1,2181) |
-| QA de texto retenido | 9/10 (90%) |
-| QA visual retenido | 3/4 (75%) |
-| Tasa de acierto de caché LRU de expertos | 54,1% (611.133 peticiones) |
-| Bits efectivos por parámetro | 6,617 (residente) / 6,757 (total con PLE) |
+| Tamano en disco | 44,07 GiB |
+| Pesos residentes | 27,34 GiB |
+| PLE externa | 16,69 GiB |
+| Bits efectivos por peso (residente) | 6,617 |
+| Bits efectivos por peso (incl. PLE) | 6,757 |
+| Perplexity held-out (seed 42) | 3,381 |
+| QA de texto held-out | 9/10 (90,0%) |
+| QA de vision held-out | 3/4 (75,0%) |
+| Pico de memoria MLX | 8,96 GiB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Velocidad por longitud de contexto (decodificacion greedy, `temperature=0.0`, 1 calentamiento + 3 ejecuciones cronometradas, `max_tokens=64`):
+
+| Contexto | Tokens de prompt | Prompt tok/s (mediana) | Decode tok/s (mediana) | Tokens generados | Pico memoria MLX | Errores |
+|---|---|---|---|---|---|---|
+| 128 | 153 | 3,5 | 2,4 | 64 | 7,55 GiB | 0 |
+| 1024 | 1002 | 15,0 | 1,9 | 64 | 8,17 GiB | 0 |
+| 4096 | 3912 | 28,8 | 2,0 | 64 | 8,96 GiB | 0 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 27,34 GiB residentes para la inferencia completa; el cargador acotado reduce el uso a un pico de 7,55–8,96 GiB de memoria Metal con caché de 8 GiB. Tamaño total en disco: 44,07 GiB (repositorio de 47,3 GB).
-- GPU recomendadas: Apple Silicon con memoria unificada. Verificado en Mac mini M4 de 24 GiB. En equipos con 48 GiB o más se puede usar `mlx_vlm.load` estándar sin el cargador acotado.
-- GPU de consumo: no aplica a GPUs NVIDIA/AMD, ya que el formato es MLX y requiere Apple Silicon.
-- Opciones de despliegue: MLX con `mlx-vlm` (commit fijado f7fcdbe), Python 3.12+, `transformers==5.26.0`, `huggingface_hub==2.5.0`, `mlx==0.32.5`. El repositorio incluye `run_bounded.py` y `reproduce.py`.
-- Latencia y throughput: decodificación de 1,88–2,40 tok/s y prompt processing de 3,55–28,84 tok/s según contexto, medidos en M4 de 24 GiB.
+- VRAM / memoria unificada: los pesos residentes ocupan 27,34 GiB; con la PLE externa el total en disco es 44,07 GiB. El loader acotado permite ejecutarlo en un Mac de 24 GiB con un pico de memoria MLX de 8,96 GiB.
+- GPU recomendadas: Apple Silicon con memoria unificada; el autor ha validado en un M4 Mac mini de 24 GiB. No se indican requisitos para GPUs NVIDIA (A100, H100, RTX 4090) porque el formato es MLX.
+- Cabe en GPU de consumo: si, en Macs Apple Silicon; requiere al menos 24 GiB de RAM unificada para el modo bounded y mas memoria para cargar los pesos residentes completos con `mlx-vlm` estandar.
+- Opciones de despliegue: `mlx-vlm` (version 0.8.2 probada), loader `run_bounded.py` incluido en el repo, y scripts `reproduce.py` para inferencia y verificacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en el M4 de 24 GiB, decodificacion de aproximadamente 1,9 a 2,4 tok/s y prompt processing de 3,5 a 28,8 tok/s segun longitud de contexto. El rendimiento es bajo y adecuado para pruebas, no para produccion interactiva.
 
 ## Comparativa con modelos similares
 
-Comparación con las ediciones hermanas del mismo autor sobre el mismo modelo base:
+Comparacion con otras builds de la misma familia publicadas por el mismo autor:
 
-| Edición | Expertos | Precisión | Memoria residente / disco | PPL retenida | QA texto | QA visión | Decodificación M4 tok/s (128/1024/4096) |
-|---|---|---|---|---|---|---|---|
-| 6bit-MLX (esta) | 256 (100%) | 6 bits | 27,34 / 44,07 GiB | 3,38 | 9/10 | 3/4 | 2,40 / 1,88 / 2,05 |
-| 4bit-MLX | 256 (100%) | 4 bits | 19,19 / 31,15 GiB | 3,89 | 9/10 | 4/4 | 3,75 / 3,07 / 3,48 |
-| REAP192-4bit-MLX | 192 (75%) | 4 bits | 14,96 / 26,88 GiB | 3,69 | 9/10 | 4/4 | 38,7 / 38,6 / 34,8 |
-| REAP128-4bit-MLX | 128 (50%) | 4 bits | 10,74 / 22,66 GiB | 4,11 | 10/10 | 3/4 | 39,4 / 38,8 / 34,8 |
-| REAP128-6bit-MLX | 128 (50%) | 6 bits | 15,14 / 32,06 GiB | 3,77 | 10/10 | 3/4 | 27,3 / 27,0 / 25,5 |
+| Build | Estado | Modo (Mac 24 GiB) | Disco | Pesos residentes | Pico RAM MLX |
+|---|---|---|---|---|---|
+| Unpruned 8-bit | verified | bounded | 56,99 GiB | 35,48 GiB | 9,36 GiB |
+| Unpruned 6-bit (esta) | verified | bounded | 44,07 GiB | 27,34 GiB | 8,96 GiB |
+| Unpruned 4-bit | verified | bounded | 31,15 GiB | 19,19 GiB | 9,70 GiB |
+| REAP192 6-bit | verified | bounded | 37,97 GiB | 21,24 GiB | 8,96 GiB |
+| REAP192 4-bit | verified | resident | 26,92 GiB | 14,96 GiB | 17,32 GiB |
+| REAP128 4-bit | experimental | resident | 22,70 GiB | 10,74 GiB | 13,13 GiB |
 
-Las ediciones REAP, al podar expertos, caben residentes en memoria y logran un throughput entre 15 y 20 veces superior en el mismo hardware, a costa de mayor perplejidad y pérdida de cobertura de expertos. Comparación con modelos de otras familias: no disponible en la información proporcionada.
+No se dispone de datos de benchmarks estandar para comparar con modelos de otros autores de la misma categoria (por ejemplo, otros MoE multimodales de aproximadamente 35.000 millones de parametros). El autor indica que las builds de 1 bit y 2 bits no se publicaron por falta de soporte o por colapso de calidad (PPL en torno a 1000 y 0/10 en QA de texto para 2 bits).
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo: la decodificación de aproximadamente 2 tok/s en un M4 de 24 GiB hace inviable el uso interactivo en tiempo real.
-- La cuantización a 6 bits introduce degradación medible: PPL de 3,38 frente a valores del modelo original no publicados en esta ficha; la QA visual cae a 3/4.
-- El cargador acotado depende de una caché LRU con tasa de acierto del 54,1%; los fallos de caché implican accesos a disco y latencias variables.
-- Requiere versiones fijadas de dependencias (`mlx==0.32.5`, `transformers==5.26.0`, commit concreto de `mlx-vlm`); actualizaciones no verificadas pueden romper la paridad.
-- Exclusivo de Apple Silicon: no es desplegable en CUDA, ROCm ni CPU convencional en este formato.
-- Los tensores especulativos `mtp.*` se descartan en inferencia, por lo que la decodificación especulativa del modelo base no está aprovechada.
-- Idiomas soportados no declarados; no se puede garantizar cobertura multilingüe sin validación propia.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay validación independiente de los resultados del autor.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre la fidelidad de la cuantización en dominios distintos a los evaluados.
-- Riesgo de alucinación y sesgos del modelo base no documentados en esta información.
+- Rendimiento muy bajo en el hardware validado: alrededor de 2 tok/s de decodificacion en un M4 de 24 GiB, lo que lo hace inadecuado para aplicaciones interactivas en tiempo real.
+- Requiere un stack de software muy concreto y versiones fijadas (`mlx 0.32.5`, `mlx-vlm` desde un commit concreto, `transformers 5.26.0`, `huggingface_hub 2.5.0`); otras versiones pueden no funcionar.
+- La PLE externa en `ple-store.json` debe gestionarse aparte; el checkpoint no es autocontenido en un unico archivo de pesos.
+- Solo se ha validado en Apple Silicon; no hay soporte documentado para CUDA ni para otros backends.
+- Los conjuntos de evaluacion del autor son muy pequenos (10 preguntas de texto y 4 de vision), por lo que las cifras de calidad tienen alta incertidumbre.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion, limitaciones de idioma ni comportamiento en dominios especializados.
+- Licencia Apache-2.0, que permite uso comercial, pero el modelo base y las condiciones de su entrenamiento deben verificarse en el repositorio de Qwen.
+- Al ser una cuantizacion de 6 bits, puede presentar degradacion respecto al modelo en BF16, aunque el autor reporta perplexity de 3,381 en su conjunto held-out.
+- No se han publicado datos sobre tool calling, agentes o modo thinking, por lo que no deben asumirse en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mchen04/Qwen4-35B-A3B-6bit-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Edición 4 bits sin podar: https://huggingface.co/mchen04/Qwen4-35B-A3B-4bit-MLX
-- Edición REAP192 4 bits: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP192-4bit-MLX
-- Edición REAP128 4 bits: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP128-4bit-MLX
-- Edición REAP128 6 bits: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP128-6bit-MLX
-- Repositorio mlx-vlm (commit fijado): https://github.com/Blaizzy/mlx-vlm/tree/f7fcdbe30c6258aee2c4cc0455f61ecfa0bd3c0d
+- Coleccion Qwen4-35B-A3B (MLX): https://huggingface.co/collections/mchen04/qwen4-35b-a3b-mlx-6b16ecd034f32c704f590b79
+- Build BF16: https://huggingface.co/mchen04/Qwen4-35B-A3B-BF16-MLX
+- Build 8-bit: https://huggingface.co/mchen04/Qwen4-35B-A3B-8bit-MLX
+- Build 4-bit: https://huggingface.co/mchen04/Qwen4-35B-A3B-4bit-MLX
+- Build REAP192 8-bit: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP192-8bit-MLX
+- Build REAP192 6-bit: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP192-6bit-MLX
+- Build REAP192 4-bit: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP192-4bit-MLX
+- Build REAP128 6-bit: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP128-6bit-MLX
+- Build REAP128 4-bit: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP128-4bit-MLX
+- Repositorio mlx-vlm: https://github.com/Blaizzy/mlx-vlm

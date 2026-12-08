@@ -2,85 +2,90 @@
 
 ## Resumen
 
-El repositorio `levibrg/Qwen3.5-4B-Base-IQ4_XS-GGUF` es una publicacion de pesos cuantizados en formato GGUF derivada de un modelo denominado Qwen3.5-4B-Base, presumiblemente un modelo base de la familia Qwen en su version 3.5 con aproximadamente 4.000 millones de parametros. El autor del repositorio, identificado como `levibrg`, actua como distribuidor de la cuantizacion y no como desarrollador del modelo original. La model card publicada es practicamente vacia: unicamente declara la licencia Apache 2.0, sin descripcion, sin especificaciones tecnicas ni datos de entrenamiento.
+Qwen3.5-4B-Base-IQ4_XS-GGUF es una cuantizacion en formato GGUF del modelo base preentrenado Qwen/Qwen3.5-4B-Base, publicada por el usuario levibrg. No se trata de un modelo nuevo ni de un ajuste fino: es una conversion directa del checkpoint original en safetensors a BF16 GGUF y su posterior cuantizacion a IQ4_XS mediante llama.cpp, sin imatrix ni modificaciones adicionales. El resultado es un unico fichero de 2,59 GB pensado para inferencia local en llama.cpp.
 
-La relevancia de este repositorio es limitada y fundamentalmente practica: ofrece una version cuantizada a IQ4_XS (esquema de cuantizacion de tipo importance-matrix en 4 bits con tamano de bloque XS, propio de la familia de herramientas de llama.cpp) pensada para ejecucion en hardware con recursos reducidos. Al tratarse de una cuantizacion de un modelo base, no incorpora ajuste por instrucciones ni alineamiento conversacional, por lo que su uso previsto es el de punto de partida para fine-tuning o para evaluacion de capacidades en bruto, no como asistente listo para produccion.
+El modelo subyacente, desarrollado por el equipo Qwen, es un transformer de 4.326.350.848 parametros (aproximadamente 4,3B) con una arquitectura hibrida que combina Gated DeltaNet y atencion clasica, e incluye una cabeza de prediccion multi-token (MTP). Al ser la variante base y no la instruct, no ha pasado por ajuste de instrucciones ni RLHF, por lo que su uso natural es la continuacion de texto y el autocompletado, no el dialogo asistencial.
 
-No se dispone de informacion verificable sobre arquitectura exacta, composicion del dataset de entrenamiento, longitud de contexto nativa ni resultados de evaluacion, dado que la model card no los incluye y el repositorio no aporta documentacion adicional. Cualquier dato de este tipo debe considerarse no disponible a partir de la informacion proporcionada.
+La relevancia de esta publicacion es practica: demuestra un caso de uso concreto de autocompletado de tabulador para redaccion de correo en Apple Silicon, con unas 27,5 tokens/s en un M2 con todas las capas en GPU. La licencia Apache-2.0 facilita su reutilizacion comercial, aunque el autor advierte de que la vision no esta incluida y de que se requiere una build de llama.cpp con soporte para la arquitectura hibrida de Qwen3.5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso, no confirmado) |
-| Parametros totales | aproximadamente 4.000 millones (inferido del nombre del modelo; no confirmado) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Arquitectura | Transformer hibrido Gated DeltaNet + atencion (Qwen3.5), con cabeza MTP (multi-token prediction) |
+| Parametros totales | 4.326.350.848 (aprox. 4,3B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (4 bits, importance matrix, bloque XS) |
+| Tipos de cuantizacion | IQ4_XS (unico fichero publicado); el autor menciona haber medido tambien Q4_K_M y Q4_K_S |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (fichero unico `Qwen3.5-4B-Base-IQ4_XS.gguf`, 2.593.556.128 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo original Qwen3.5-4B-Base en la documentacion proporcionada. Por convencion de la familia Qwen y por el sufijo "Base", cabe esperar un transformer decoder-only denso con atencion causal y normalizacion RMSNorm, pero este extremo no esta confirmado en la informacion disponible. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del corpus, ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones; el calificativo "Base" sugiere que no se aplico alineamiento conversacional, pero no puede afirmarse con certeza.
+El modelo base es un transformer de unos 4,3B parametros con arquitectura hibrida que mezcla capas de Gated DeltaNet (un mecanismo de estado recurrente lineal) con capas de atencion tradicional. Incluye ademas una cabeza de prediccion multi-token (MTP), etiquetada en el GGUF como `blk.32.nextn`, que permite predecir varios tokens por paso y puede aprovecharse para decodificacion especulativa. Esta estructura hibrida es la razon por la que el autor exige una build de llama.cpp con soporte especifico para Qwen3.5; fue probado con el commit `d812350`.
 
-La unica innovacion tecnica documentada de forma implicita es la cuantizacion IQ4_XS, un esquema de cuantizacion por bloques que combina una matriz de importancia (importance matrix) calculada a partir de calibracion con un tamano de bloque reducido, lo que permite preservar mejor la calidad en modelos de tamano medio a costa de un mayor coste de computo en la conversion. El repositorio no especifica la herramienta exacta de conversion ni la version de llama.cpp utilizada.
+Sobre el entrenamiento del modelo original no se aporta informacion en la model card de esta cuantizacion: no se detalla el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. Al tratarse de la variante base, cabe esperar un entrenamiento puramente preentrenado, pero este extremo no esta confirmado en la informacion disponible. El proceso de esta publicacion es reproducible y esta documentado: descarga del checkpoint en el commit `1001bb4d826a52d1f399e183466143f4da7b741b`, verificacion de los shards safetensors contra los SHA-256 de Hugging Face, conversion a BF16 GGUF con `convert_hf_to_gguf.py` y cuantizacion con `llama-quantize` a IQ4_XS, sin imatrix ni fine-tuning.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: al ser un modelo base, puede completar texto y continuar secuencias, pero no sigue instrucciones de forma fiable sin ajuste posterior.
-- Razonamiento y conocimiento general: capacidad esperable por tamano (4B), aunque sin datos de evaluacion que la cuantifiquen.
-- Generacion de codigo y matematicas: no confirmada; depende del corpus de entrenamiento original, no documentado.
-- Soporte de tool calling / function calling: no disponible; los modelos base no incorporan plantillas de herramientas.
-- Soporte de agentes y razonamiento multi-paso: no disponible sin ajuste por instrucciones.
-- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto por continuacion, orientada a autocompletado y prediccion de siguiente token.
+- Autocompletado de tabulador en editores: el propio autor lo emplea como modelo local de tab-autocomplete para redactar correo.
+- Prediccion multi-token mediante la cabeza MTP, aprovechable para decodificacion especulativa.
+- Inferencia local en CPU/GPU via llama.cpp, con todas las capas descargables a GPU.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible (el modelo base no esta ajustado para ello).
+- Soporte de agentes y razonamiento multi-paso: no disponible; al ser un modelo base, no se ha optimizado para estas tareas.
+- Vision: no incluida; la cuantizacion es solo texto y omite el encoder visual.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Fine-tuning supervisado sobre dominio especifico: al ser un modelo base cuantizado, puede servir como punto de partida para tareas de ajuste con LoRA o QLoRA en entornos con VRAM limitada, aprovechando el formato GGUF para prototipado rapido.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad entre el modelo original en precision completa y la version IQ4_XS en tareas de perplejidad o generacion libre.
-- Prototipado en hardware de consumo: permite ejecutar un modelo de 4B en GPU de gama media o incluso en CPU con llama.cpp, facilitando pruebas locales sin infraestructura dedicada.
-- Generacion de texto en lote offline: para tareas de completado, resumen extractivo o aumentacion de datos donde no se requiere seguimiento de instrucciones estricto.
-- Investigacion sobre cuantizacion de bajo bit: como objeto de estudio para analizar el impacto de IQ4_XS en modelos de la familia Qwen.
-- Despliegue embebido o en el borde: el tamano de pesos resultante (aproximadamente 2-2,5 GB en 4 bits) permite su inclusion en dispositivos con almacenamiento y memoria limitados, siempre que se acepte la ausencia de alineamiento.
+- Autocompletado de tabulador en clientes de correo: el modelo genera continuaciones cortas de texto mientras el usuario escribe, con baja latencia en Apple Silicon (27,5 tokens/s en M2), lo que encaja con la naturaleza base del modelo y su tamano reducido.
+- Asistentes de redaccion en local: integrado en editores o procesadores de texto para sugerir frases completas sin enviar datos a la nube, gracias a que el fichero de 2,59 GB cabe en un portatil.
+- Prototipado rapido de pipelines de generacion de texto: sirve como modelo de referencia para validar infraestructura llama.cpp antes de escalar a variantes mayores de Qwen3.5.
+- Generacion de texto por lotes en entornos con recursos limitados: la cuantizacion IQ4_XS reduce el peso a 2,59 GB, lo que permite ejecutarlo en maquinas sin GPU dedicada.
+- Experimentacion con decodificacion especulativa: la cabeza MTP incluida en el GGUF permite probar tecnicas de prediccion multi-token en llama.cpp.
+- Base para ajuste fino posterior: al ser un modelo base con licencia Apache-2.0, puede servir de punto de partida para tareas de continuacion de dominio especifico, aunque requeriria reconvertir desde el checkpoint original.
+- Evaluacion comparativa de cuantizaciones: el autor documenta que Q4_K_M, Q4_K_S e IQ4_XS dieron la misma velocidad y precision de siguiente palabra en su hardware, lo que lo convierte en un caso util para estudiar el impacto de la cuantizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es empirico: aproximadamente 27,5 tokens/s en un Apple M2 con todas las capas en GPU, con velocidad y precision de siguiente palabra equivalentes entre Q4_K_M, Q4_K_S e IQ4_XS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3,5 GB en IQ4_XS para el modelo, mas overhead de contexto y cache KV (dependiente de la longitud de contexto, no disponible).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para contexto moderado; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son compatibles, aunque las dos ultimas estan sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 6 GB o mas; tambien puede ejecutarse en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama (previa conversion o importacion del GGUF), y servidores compatibles con GGUF como llama-cpp-python; vLLM y TGI no soportan GGUF de forma nativa para este esquema sin conversion a otro formato.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y de la longitud de contexto, no documentada.
+- VRAM/RAM estimada: el fichero IQ4_XS ocupa 2,59 GB; con overhead de contexto y buffers de llama.cpp, cabe holgadamente en 4 GB de memoria unificada o VRAM.
+- GPU recomendadas: no se especifican; el autor lo probo en Apple Silicon (M2) con todas las capas en GPU.
+- Cabe en GPU de consumo: si, por el tamano del fichero; cualquier GPU con 4 GB o mas de VRAM deberia poder cargarlo, aunque no se aportan mediciones en GPU dedicadas.
+- Opciones de despliegue: llama.cpp (commit `d812350` o posterior con soporte Qwen3.5); no se mencionan vLLM, TGI, Ollama ni otros backends.
+- Latencia y throughput: aproximadamente 27,5 tokens/s en M2 con descarga completa a GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-Base-IQ4_XS-GGUF (este) | ~4B (inferido) | no disponible | Apache 2.0 | GGUF | Hugging Face |
-| Qwen2.5-3B (referencia de familia) | 3B | 32K (segun version) | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Llama 3.2 3B | 3B | 128K | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
-| Phi-3.5-mini | 3,8B | 128K | MIT | safetensors, GGUF | Hugging Face |
+| Qwen3.5-4B-Base-IQ4_XS-GGUF (este) | 4,3B | no disponible | GGUF IQ4_XS | Apache-2.0 | Cuantizacion comunitaria, solo texto, 2,59 GB |
+| Qwen/Qwen3.5-4B-Base | 4,3B | no disponible | safetensors | Apache-2.0 | Checkpoint original, incluye encoder visual |
+| Otras cuantizaciones del mismo base (Q4_K_M, Q4_K_S) | 4,3B | no disponible | GGUF | Apache-2.0 | Misma velocidad y precision segun el autor, mayor tamano |
 
-La comparativa se ofrece a titulo orientativo: los datos de contexto y licencia de los modelos alternativos corresponden a sus versiones publicas conocidas, mientras que los de este repositorio no estan confirmados en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de modelos alternativos comparables en la informacion proporcionada para establecer una comparativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no se documentan arquitectura, datos de entrenamiento, idiomas ni evaluacion, lo que impide validar el origen exacto del modelo base.
-- Al ser un modelo base, no sigue instrucciones de forma fiable y puede producir continuaciones incoherentes en dialogos.
-- Riesgo de alucinacion elevado en tareas factuales, agravado por la ausencia de alineamiento y por la cuantizacion a 4 bits.
-- La cuantizacion IQ4_XS introduce perdida de precision respecto al modelo original; no se dispone de mediciones de degradacion.
-- No se declara lista de idiomas soportados; el rendimiento en castellano es incierto.
-- Licencia Apache 2.0 declarada en el repositorio, pero la procedencia del modelo base no esta verificada en la informacion proporcionada; conviene contrastar con la licencia oficial del modelo Qwen original antes de uso comercial.
-- Repositorio con cero descargas y cero likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- No apto para produccion sin una evaluacion previa exhaustiva y, preferiblemente, sin un ajuste por instrucciones posterior.
+- Modelo base, no instruct: no sigue instrucciones ni mantiene dialogos asistenciales de forma fiable; su uso previsto es la continuacion de texto.
+- Sin encoder visual: la cuantizacion es solo texto, por lo que no puede procesar imagenes aunque el modelo original las soporte.
+- Requiere build especifica de llama.cpp: sin soporte para la arquitectura hibrida Gated DeltaNet + atencion de Qwen3.5, el modelo no cargara correctamente.
+- Riesgo de alucinacion: al no haber pasado por RLHF ni ajuste de instrucciones, las continuaciones pueden ser incoherentes o factualmente incorrectas.
+- Idiomas soportados no documentados: no hay informacion sobre cobertura multilingue en esta cuantizacion.
+- Contexto no documentado: se desconoce la longitud de ventana efectiva tras la conversion.
+- Sesgos: no se documentan sesgos conocidos, pero al derivar de un preentrenamiento web sin filtrado adicional, es probable que los herede.
+- Licencia Apache-2.0 permite uso comercial, pero la titularidad de los pesos corresponde al equipo Qwen; conviene revisar el LICENSE original.
+- Publicacion comunitaria con 365 descargas y 0 likes: no hay validacion amplia de la comunidad ni garantias de mantenimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/levibrg/Qwen3.5-4B-Base-IQ4_XS-GGUF
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este repositorio concreto.
+- Hugging Face: https://huggingface.co/levibrg/Qwen3.5-4B-Base-IQ4_XS-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Licencia original: https://huggingface.co/Qwen/Qwen3.5-4B-Base/blob/main/LICENSE
+- llama.cpp (commit de referencia `d812350`): https://github.com/ggml-org/llama.cpp

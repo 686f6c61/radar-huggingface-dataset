@@ -2,55 +2,54 @@
 
 ## Resumen
 
-EMSANet (ResNet34-NBt1D) es una red neuronal para análisis multi-tarea de escenas RGB-D en interiores, desarrollada por el grupo de Neuroinformática y Robótica Cognitiva de la TU Ilmenau (Daniel Seichter et al.) y publicada en IJCNN 2022. Este repositorio concreto es un espejo no oficial de los pesos originales, que se distribuían vía Google Drive, y añade una copia en formato `safetensors` junto con un `config.json` que documenta la procedencia. Los pesos son idénticos a los oficiales.
+EMSANet (ResNet34-NBt1D) es una red neuronal convolucional multi-tarea disenada para el analisis de escenas interiores a partir de imagenes RGB-D. La desarrolla el grupo de Neuroinformatics and Cognitive Robotics Lab de la TU Ilmenau (Daniel Seichter, Sohnke Fischedick, Mona Kohler y Horst-Michael Gross), y se publico en el paper "Efficient Multi-Task RGB-D Scene Analysis for Indoor Environments" presentado en IJCNN 2022. El modelo resuelve simultaneamente segmentacion semantica, segmentacion de instancias, panoptica, orientacion de instancias y clasificacion de escena, todo ello con una unica red y un coste computacional contenido.
 
-El modelo resuelve simultáneamente cinco tareas sobre una misma escena: segmentación semántica, segmentación de instancias, segmentación panóptica, estimación de orientación de instancias y clasificación de escena. Lo hace a partir de dos modalidades de entrada (RGB y profundidad), combinando dos codificadores ResNet34-NBt1D mediante fusión basada en atención. Cuenta con 64,3 millones de parámetros y está entrenado sobre SUN RGB-D con 37 clases semánticas, partiendo de un preentrenamiento en ImageNet y posteriormente en Hypersim.
+Este checkpoint concreto es un espejo no oficial (community mirror) de los pesos publicados originalmente en Google Drive por los autores. El repositorio anade una copia en `model.safetensors` y un `config.json`, pero los pesos son identicos a los originales. La variante aqui descrita ha sido preentrenada en ImageNet, despues en Hypersim y finalmente ajustada en SUN RGB-D con 37 clases semanticas.
 
-Su relevancia actual radica en que es una referencia compacta y eficiente para percepción 3D en interiores, un componente habitual en pipelines de robótica móvil, realidad aumentada y domótica. Al estar ahora disponible en el Hub con pesos en `safetensors`, se simplifica su integración en entornos de investigación que no pueden depender de descargas manuales desde Google Drive.
+Con 64,3 millones de parametros, el modelo es lo suficientemente ligero para ejecutarse en GPUs de consumo, lo que lo hace relevante para robotica movil, sistemas embebidos y aplicaciones de percepcion en tiempo real donde no es viable desplegar modelos de vision de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EMSANet: dos codificadores ResNet34-NBt1D (RGB y profundidad) con fusión basada en atención y cabezas multi-tarea |
+| Arquitectura | EMSANet con dos codificadores ResNet34-NBt1D (RGB y profundidad) y fusion basada en atencion |
 | Parametros totales | 64.305.658 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no aplica ventana de tokens; entrada de imagen RGB-D) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales; admite pesos en FP32) |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), PyTorch `.pth` (`r34_NBt1D_pre.pth`), checkpoints de preentrenamiento en `pretrained/` |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en FP32; el repo no publica variantes cuantizadas) |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch `.pth` (checkpoint original) y `.safetensors` (copia bit-exacta) |
 
 ## Arquitectura y entrenamiento
 
-EMSANet es una arquitectura de segmentación multi-tarea compuesta por dos ramas de codificación independientes, una para RGB y otra para profundidad, ambas basadas en ResNet34-NBt1D (una variante de ResNet34 adaptada para mapas de profundidad de un solo canal). Las características de ambas ramas se combinan mediante un mecanismo de fusión basado en atención, y sobre la representación fusionada se disponen cabezas específicas para cada tarea: semántica, instancias, panóptica, orientación de instancias y clasificación de escena. El diseño busca un equilibrio entre precisión y eficiencia computacional, adecuado para plataformas robóticas con recursos limitados.
+EMSANet emplea una arquitectura de dos ramas: un codificador ResNet34-NBt1D para la imagen RGB y otro identico para el mapa de profundidad. Las caracteristicas de ambas ramas se combinan mediante un modulo de fusion basado en atencion, y sobre esa representacion fusionada se montan cabezas especificas para cada tarea (semantica, instancias, panoptica, orientacion y clasificacion de escena). La eleccion de ResNet34 con normalizacion por lotes y convoluciones 1D (NBt1D) busca un equilibrio entre precision y eficiencia computacional.
 
-El entrenamiento sigue una cadena de preentrenamiento en tres etapas: primero ImageNet sobre el codificador ResNet34-NBt1D, después Hypersim (dataset sintético de interiores fotorrealistas) sobre el conjunto EMSANet, y finalmente un ajuste fino sobre SUN RGB-D con 37 clases semánticas. El repositorio incluye los checkpoints intermedios (`pretrained/imagenet_r34_NBt1D.pth` y `pretrained/hypersim_r34_NBt1D_used_for_sunrgbd.pth`), lo que permite reproducir la cadena completa. No se documentan en la información disponible detalles sobre el número exacto de tokens o épocas, ni sobre el uso de RLHF/DPO (no aplicable a un modelo de visión).
+El entrenamiento sigue una cadena de preentrenamiento en tres etapas: primero ImageNet sobre el codificador, despues Hypersim sobre el modelo completo y finalmente un ajuste fino supervisado en SUN RGB-D con 37 clases semanticas. El paper original describe el uso de aprendizaje multi-tarea conjunto, donde todas las cabezas se optimizan de forma simultanea compartiendo el tronco comun, lo que reduce el coste frente a entrenar un modelo independiente por tarea.
 
 ## Capacidades
 
-- Segmentación semántica densa de escenas interiores en 37 clases (suelo, pared, silla, mesa, cama, etc.).
-- Segmentación de instancias: separa objetos individuales dentro de una misma clase.
-- Segmentación panóptica: combina semántica e instancias en una única predicción coherente.
-- Estimación de orientación de instancias (ángulo de rotación en el plano de la imagen).
-- Clasificación de escena a nivel de imagen (tipo de habitación o entorno).
-- Procesamiento conjunto de RGB y profundidad (RGB-D) con fusión por atención.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo.
-- No tiene capacidades multilingües ni de generación de texto.
+- Segmentacion semantica densa de escenas interiores con 37 clases (muebles, superficies, objetos de oficina y hogar).
+- Segmentacion de instancias y segmentacion panoptica (combinacion de semantica e instancias).
+- Estimacion de orientacion de instancias (prediccion del angulo de rotacion de objetos).
+- Clasificacion de escena global a partir de la imagen RGB-D.
+- Procesamiento conjunto de modalidades RGB y profundidad con fusion por atencion.
+- Inferencia multi-tarea en una sola pasada de red.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Robótica móvil de interior: el modelo proporciona un mapa semántico e instancias de los objetos del entorno a partir del par RGB-D de la cámara, lo que permite a un robot doméstico identificar obstáculos, muebles y superficies transitables con una sola pasada.
-- Realidad aumentada: la segmentación panóptica y la orientación de instancias permiten anclar objetos virtuales sobre superficies reales (mesas, suelos) con orientación coherente, usando la predicción de orientación para alinear el contenido.
-- Domótica y asistencia: clasificación de escena y segmentación semántica para inferir el tipo de habitación y los objetos presentes, habilitando automatizaciones contextuales (por ejemplo, encender luces de salón al detectar una escena de salón).
-- Análisis de inventario en interiores: la segmentación de instancias permite contar y localizar objetos concretos (sillas, monitores, libros) en una estancia para tareas de auditoría o logística de almacén.
-- Generación de datasets y anotación automática: el modelo puede preanotar imágenes RGB-D con máscaras semánticas y de instancias, reduciendo el coste de etiquetado manual en nuevos dominios antes del ajuste fino.
-- Navegación asistida: combinado con un sistema de planificación, la salida semántica de suelo y obstáculos permite trazar rutas seguras en interiores para sillas de ruedas o robots de reparto.
-- Investigación en percepción 3D: al incluir los checkpoints de preentrenamiento en ImageNet e Hypersim, sirve como punto de partida reproducible para experimentos de transferencia a otros datasets RGB-D de interiores.
+- Robotica movil de interior: el modelo puede alimentar el modulo de percepcion de un robot domestico o de servicio para identificar obstaculos, muebles y superficies navegables a partir de la camara RGB-D, con latencia baja gracias a sus 64,3M de parametros.
+- Asistencia a personas con discapacidad visual: descripcion semantica del entorno (que objetos hay, donde estan y como estan orientados) integrada en un dispositivo vestible con camara de profundidad.
+- Digitalizacion y modelado 3D de interiores: la segmentacion panoptica y la orientacion de instancias permiten reconstruir inventarios de mobiliario y planos semanticos a partir de capturas RGB-D.
+- Automatizacion de inventario en retail y almacenes: deteccion y clasificacion de productos y estanterias en escenas interiores con camaras de profundidad fijas o moviles.
+- Sistemas de realidad aumentada: anclar objetos virtuales sobre superficies reales requiere segmentacion semantica y estimacion de orientacion, ambas tareas cubiertas por el modelo.
+- Investigacion en percepcion 3D: linea base reproducible para comparar metodos de segmentacion RGB-D sobre SUN RGB-D, con pesos verificables y licencia permisiva.
+- Prototipado rapido en GPUs de consumo: al caber en tarjetas de gama media, sirve para iterar sobre pipelines de vision antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por los autores para este checkpoint (SUN RGB-D, 37 clases):
+Resultados reportados por los autores para este checkpoint en SUN RGB-D:
 
 | Metrica | Valor |
 |---|---|
@@ -61,41 +60,41 @@ Resultados reportados por los autores para este checkpoint (SUN RGB-D, 37 clases
 | MAAE de orientacion | 14,10 |
 | bAcc de escena | 57,22 |
 
-No se han publicado en la información disponible resultados comparativos adicionales frente a otros modelos, ni curvas de latencia o throughput.
+No se han publicado en la informacion disponible resultados comparativos adicionales frente a otros modelos, ni datos de latencia o throughput medidos de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: en torno a 1-2 GB para los 64,3 M de parámetros más las activaciones de dos codificadores ResNet34 a resolución de imagen; cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: RTX 3060/4060 o superiores para tiempo real; A100/H100 no son necesarias por el reducido tamaño del modelo, aunque pueden usarse para procesar lotes grandes.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, etc.).
-- Opciones de despliegue: el código oficial de TUI-NICR/EMSANet sobre PyTorch es la vía documentada; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión de este tipo). Es posible exportar a ONNX o TensorRT, pero no se documenta en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada; el paper remite a las tablas de velocidad de inferencia del README oficial.
+- VRAM estimada para inferencia en FP32: aproximadamente 260 MB solo para los pesos (64,3M de parametros x 4 bytes), mas activaciones; en la practica cabe holgadamente en cualquier GPU con 2 GB o mas.
+- GPU recomendadas: cualquier GPU moderna con soporte CUDA; RTX 3060, RTX 4090, A100 o H100 son mas que suficientes. Tambien es viable en GPUs integradas de portatiles recientes.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas de los ultimos anos.
+- Opciones de despliegue: el modelo esta pensado para ejecutarse con el codigo oficial de TUI-NICR/EMSANet (PyTorch). No se distribuyen variantes GGUF ni ONNX en el repositorio; para despliegue en produccion habria que exportarlo manualmente.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el README oficial remite a las tablas del repositorio de GitHub para velocidades de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Tareas | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EMSANet R34-NBt1D (este) | 64,3 M | RGB-D | Semantica, instancias, panoptica, orientacion, escena | Apache-2.0 | Hugging Face (espejo) y GitHub oficial |
-| EMSANet R50-NBt1D (variante oficial) | no disponible en esta ficha | RGB-D | Las mismas | Apache-2.0 | GitHub oficial |
-| Otros modelos de segmentacion RGB-D de interior | no disponible | RGB-D | Variable | no disponible | no disponible |
+| EMSANet R34-NBt1D (este) | 64,3M | Segmentacion RGB-D multi-tarea | Imagen RGB + profundidad | Apache-2.0 | Hugging Face (espejo) y GitHub oficial |
+| EMSANet variantes R18/R50 | no disponible en esta ficha | Segmentacion RGB-D multi-tarea | Imagen RGB + profundidad | Apache-2.0 | GitHub oficial TUI-NICR |
+| Modelos de segmentacion 2D genericos (p. ej. Mask2Former, SegFormer) | no disponible | Segmentacion semantica/instancias RGB | Imagen RGB | variable | Hugging Face |
 
-No se dispone en la información proporcionada de datos de benchmarks de alternativas comparables para establecer una comparación cuantitativa rigurosa.
+La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; para una comparativa rigurosa conviene consultar las tablas del paper original y del repositorio oficial.
 
 ## Limitaciones y advertencias
 
-- Es un espejo no oficial: los pesos son idénticos a los originales, pero la integridad y el mantenimiento dependen del autor del mirror, no de TU Ilmenau.
-- Entrenado exclusivamente en SUN RGB-D (37 clases de interiores): el rendimiento puede degradarse en dominios distintos (exteriores, escenas industriales, iluminación atípica).
-- Requiere entrada RGB-D alineada; sin mapa de profundidad de calidad, la rama de profundidad y la fusión por atención pierden eficacia.
-- Riesgo de confusión entre clases semánticamente próximas y de errores en objetos ocluidos o de pequeño tamaño, habitual en segmentación densa.
-- No es un modelo generativo: no produce texto, no razona y no soporta agentes ni tool calling.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda citar el paper original y conservar los avisos de atribución a los autores.
-- No se documentan sesgos específicos más allá de los derivados de la distribución del dataset de entrenamiento (entornos domésticos y de oficina occidentales).
-- Para producción se recomienda validar en el dominio objetivo y, si es posible, ajustar fino con datos propios.
+- Es un espejo no oficial: los autores originales no mantienen este repositorio y podrian solicitar su retirada.
+- Entrenado exclusivamente en SUN RGB-D (escenas interiores); el rendimiento fuera de ese dominio (exteriores, industria, escenas muy distintas) no esta garantizado.
+- Solo 37 clases semanticas; objetos no contemplados se asignaran a clases genericas o desconocidas.
+- Requiere imagen RGB y mapa de profundidad alineados; no funciona con RGB unicamente.
+- Riesgo de confusion en escenas con oclusiones severas, iluminacion atipica o sensores de profundidad ruidosos.
+- Sin capacidades linguisticas ni de razonamiento: no debe presentarse como un modelo multimodal de proposito general.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda citar el paper original y verificar los terminos del repositorio oficial.
+- No se han publicado analisis de sesgo demografico ni de robustez ante dominios adversos en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/dronefreak/emsanet-r34-nbt1d-sunrgbd-hypersim
-- Paper (IJCNN 2022): https://arxiv.org/abs/2207.04526
-- Codigo oficial: https://github.com/TUI-NICR/EMSANet
-- Resultados y pesos oficiales: https://github.com/TUI-NICR/EMSANet#results--weights
-- Dataset SUN RGB-D (espejo en el Hub): https://huggingface.co/datasets/dronefreak/SUN-RGBD
+- Hugging Face: https://huggingface.co/dronefreak/emsanet-r34-nbt1d-sunrgbd-hypersim
+- Repositorio oficial: https://github.com/TUI-NICR/EMSANet
+- Paper (arXiv): https://arxiv.org/abs/2207.04526
+- DOI del paper: https://doi.org/10.1109/IJCNN55064.2022.9892852
+- Dataset SUN RGB-D (espejo): https://huggingface.co/datasets/dronefreak/SUN-RGBD

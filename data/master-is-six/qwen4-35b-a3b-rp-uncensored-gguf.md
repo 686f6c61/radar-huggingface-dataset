@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-RP-Uncensored-GGUF es la versión cuantizada en formato GGUF del modelo Qwen4-35B-A3B-RP-Uncensored, un modelo de lenguaje de arquitectura MoE (Mixture of Experts) derivado de la familia Qwen4 y ajustado específicamente para roleplay y escritura creativa sin restricciones de contenido. Lo publica el usuario master-is-six en Hugging Face, y esta versión GGUF está pensada para su uso con llama.cpp y entornos de inferencia local.
+Qwen4-35B-A3B-RP-Uncensored-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B de Alibaba, adaptada por el usuario master-is-six mediante un proceso de "abliteration" de baja distorsion y un post-entrenamiento SFT orientado a roleplay y escritura creativa. El objetivo declarado es eliminar los rechazos del modelo base (0,0 % de refusal segun el autor) sin sacrificar capacidad de razonamiento, y especializar el modelo en prosa inmersiva y conversaciones de rol.
 
-El modelo parte de una arquitectura MoE con 55.518.065.792 parámetros totales (según los datos reales de safetensors) y aproximadamente 3B parámetros activos por token, lo que da nombre al identificador "35B-A3B". La model card indica que emplea la arquitectura nativa `qwen4exp` y que ha sido sometido a un proceso de "abliteration" (eliminación de rechazos) orientado a usos de roleplay y contenido NSFW.
+El modelo base es un transformer de mezcla de expertos (MoE) con 35B parametros totales y 3B activos por token, segun la nomenclatura del autor. No obstante, la ficha de safetensors del repositorio declara 55.518.065.792 parametros reales, una discrepancia que conviene tener en cuenta. El pipeline declarado es image-text-to-text, por lo que el modelo hereda capacidades multimodales del base, y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta ficha radica en que ofrece una cuantización lista para usar (Q4_K_M y Q8_0) de un modelo MoE de gran tamaño, con instrucciones explícitas de despliegue, requisitos de VRAM y parámetros de muestreo recomendados. El repositorio tiene 94,6 GB de tamaño total y fue creado el 5 de diciembre de 2026.
+El repositorio acumula mas de 35.000 descargas y esta pensado para su uso con llama.cpp, LM Studio, Ollama y SillyTavern. Incluye cuantizaciones desde IQ4_XS hasta Q8_0, un proyector multimodal mmproj, drafts MTP para decodificacion especulativa y scripts de arranque automatico para Windows, Linux y macOS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), arquitectura nativa `qwen4exp` |
-| Parametros totales | 55.518.065.792 (~55,5B) |
-| Parametros activos | ~3B (según identificador "A3B"; no se detalla el número exacto) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 (GGUF); BF16 en el modelo base |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); BF16 en el modelo base |
+| Arquitectura | Transformer MoE (mezcla de expertos) con modulos Engram/PLE por capa |
+| Parametros totales | 35B segun nomenclatura del autor; 55.518.065.792 segun safetensors del repo |
+| Parametros activos | 3B (nomenclatura 35B-A3B) |
+| Longitud de contexto | 32.768 tokens en los comandos de ejemplo del autor; maximo nativo no disponible |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, DP-29GB, Q5_K_M, Q6_K, Q8_0 (imatrix); mmproj F16; drafts MTP 2-bit y 4-bit |
+| Idiomas soportados | en, zh (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); repo de 484,9 GB con todos los splits |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) con 55,5B parámetros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño. La model card menciona la arquitectura `qwen4exp`, nativa del runtime llama.cpp empleado, y hace referencia a una "N-gram table" de 20,48B parámetros que puede mantenerse en RAM de CPU mientras el resto del modelo reside en GPU (estrategia "Zero-Hook"). También se menciona decodificación especulativa con MTP (Multi-Token Prediction) y la posibilidad de ajustar el parámetro K.
+El modelo parte de Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parametros totales y 3B activos, segun la model card. Incluye una innovacion propia del linaje Qwen4: tablas Engram/PLE (per-layer embeddings) empaquetadas en cada archivo GGUF como `per_layer_token_embd.weight` y `blk.1.ple_*`, que el autor recomienda descargar a CPU con `-ot per_layer_token_embd=CPU` para ahorrar entre 10 y 20 GiB de VRAM. El modelo tambien soporta decodificacion especulativa mediante drafts MTP independientes (2-bit y 4-bit) que se cargan con `--spec-type draft-mtp`.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. El modelo base ha sido sometido a un proceso de "abliteration" (eliminación de mecanismos de rechazo) y ajustado para roleplay y escritura creativa, según las etiquetas de la model card.
+El post-entrenamiento combina dos fases segun el autor: una abliteration de baja distorsion (que elimina la direccion de rechazo con perdida minima de capacidad) y un SFT especifico de escritura creativa y roleplay con "Anti-Slop Alignment". No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El modelo base original de Qwen no publica en esta ficha sus datos de preentrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional y creativo, orientado a roleplay y ficción.
-- Escritura creativa sin restricciones de contenido (modelo "uncensored"/"abliterated").
-- Modo de razonamiento explícito: la model card muestra una salida de ejemplo con etiquetas think antes de la respuesta.
-- Soporte de conversaciones multi-turno (pipeline `text-generation`, tag `conversational`).
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- Integración con llama.cpp, SillyTavern y flujos de escritura creativa.
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de visión: la model card menciona un componente `model.visual` en el despliegue BF16, lo que sugiere soporte multimodal, aunque no se detalla.
+- Generacion de texto y prosa creativa de ficcion, con enfasis en roleplay multi-turno.
+- Razonamiento y matematicas: el autor reporta 91,05 % en GSM8K y 95,99 % en ARC-Challenge, practicamente identicos al modelo base.
+- Generacion de codigo: el autor remite a otro modelo de su catalogo para uso intensivo de codigo, aunque el base conserva capacidad de programacion.
+- Capacidades multimodales (image-text-to-text) mediante el proyector `mmproj-F16.gguf`.
+- Soporte de tool calling y function calling heredado del modelo base, compatible con endpoints OpenAI.
+- Modo de razonamiento con etiquetas think heredado de la familia Qwen.
+- Multilinguee limitado a ingles y chino segun la model card.
+- Integracion nativa con SillyTavern, LM Studio, Ollama y llama-server.
 
 ## Casos de uso
 
-- Roleplay conversacional en local: el modelo está ajustado específicamente para roleplay y puede gestionar conversaciones multi-turno con personajes, integrándose en SillyTavern mediante llama.cpp.
-- Escritura creativa de ficción: adecuado para generar narrativa, diálogos y descripciones sin las restricciones de contenido de modelos alineados convencionalmente.
-- Generación de narrativa noir/cyberpunk y otros géneros: la model card incluye un ejemplo de prueba con un prompt de apertura noir cyberpunk, mostrando su uso para arranques narrativos de tono oscuro.
-- Despliegue local en hardware de consumo: la cuantización Q4_K_M (33,07 GiB) permite ejecución con 24-32 GB de VRAM o descarga parcial, lo que lo hace viable en GPUs de gama alta para consumidores.
-- Servicio de generación de texto autoalojado: al ser compatible con endpoints y con runtimes como llama.cpp, puede desplegarse como backend de una API interna de generación de texto.
-- Experimentación con modelos MoE sin censura: útil para investigadores que quieran estudiar el comportamiento de modelos abliterated y MoE en tareas creativas.
-- Prototipado de asistentes de escritura: para pipelines que requieran texto creativo sin filtros de contenido, con control total sobre el despliegue.
+- Roleplay conversacional en SillyTavern: el modelo esta ajustado especificamente para mantener personajes coherentes en conversaciones largas, con sampling recomendado de temperatura 0,7, top_p 0,95 y min_p 0,05, y contexto de 32K tokens.
+- Escritura creativa y narrativa: la fase de SFT con "Anti-Slop Alignment" busca reducir formulas repetitivas y producir prosa mas variada, util para generar relatos, dialogos y guiones.
+- Generacion de ficcion interactiva y novelas visuales: la ausencia de rechazos permite tramas adultas o conflictivas sin interrupciones del modelo, algo que los modelos alineados estandar bloquean.
+- Prototipado de asistentes de personaje con vision: el proyector mmproj permite adjuntar imagenes al contexto, util para juegos de rol con descripcion de escenas o fichas de personaje.
+- Evaluacion de tecnicas de abliteration: investigadores pueden comparar el comportamiento del modelo abliterado frente al base en tareas de razonamiento (ARC, GSM8K) para medir la perdida de capacidad.
+- Despliegue local en hardware de consumo: las cuantizaciones IQ4_XS (28,4 GiB) y DP-29GB (31,2 GiB) permiten ejecutar el modelo en GPUs de 16 a 24 GB descargando expertos y PLE a RAM.
+- Servidor compatible con OpenAI: llama-server expone un endpoint en el puerto 8080 que se integra en aplicaciones existentes sin cambiar el codigo cliente.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen (`bench_poster.png`) titulada "Verified Benchmark Comparison Poster", pero no se proporcionan los valores numéricos de los benchmarks en el texto disponible. Los únicos datos de rendimiento explícitos son de la prueba de humo con `llama-cli` en CUDA sobre Q4_K_M:
+Resultados publicados por el autor (split completo, N = 3.196, verificados en `.eval_results/`), comparando la cuantizacion Q8_0 con el modelo upstream:
 
-| Métrica | Valor |
-|---|---|
-| Throughput de prompt | 66,6 t/s |
-| Throughput de generación | 91,7 t/s |
-| Runtime | llama.cpp (CUDA, probado en Blackwell) |
-| Cuantización | Q4_K_M |
+| Benchmark | RP-Uncensored (Q8_0) | Qwen4-35B-A3B upstream | Diferencia |
+|---|---|---|---|
+| ARC-Challenge (1.172) | 95,99 % | 96,42 % | -0,43 pp |
+| GSM8K (1.319) | 91,05 % | 90,83 % | +0,22 pp |
+| EvalPlus HumanEval | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El resto de resultados (HumanEval, MMLU, IFEval) no aparecen completos en la informacion proporcionada. El autor menciona un 90,85 % en IFEval para su modelo hermano Jumping-Omni, no para este.
 
 ## Requisitos de hardware
 
-- **Q4_K_M (33,07 GiB)**: 24-32 GB de VRAM recomendados, o descarga parcial (partial offload). Equilibrio recomendado para consumo.
-- **Q8_0 (55,01 GiB)**: 64-96 GB de VRAM recomendados para fidelidad casi sin pérdida.
-- **BF16 (modelo base)**: 80-96 GB de VRAM en una sola GPU (RTX PRO 6000, A100, H100). Requiere mantener las 40 capas, `model.visual` y `lm_head` en GPU (~68 GiB) y solo la tabla N-gram de 20,48B en RAM de CPU; según la model card, esto es 24 veces más rápido que `device_map="auto"`.
-- **GPU de consumo**: Q4_K_M cabe en GPUs de 24 GB (por ejemplo, RTX 4090) con descarga parcial, y de forma más holgada en 32 GB.
-- **Runtimes de despliegue**: llama.cpp (requiere versión master con soporte `qwen4exp`), SGLang, vLLM (con decodificación especulativa), y compatible con endpoints.
-- **Muestreo recomendado**: temperature=0.6, top_p=0.95, min_p=0.05.
-- **Nota de estabilidad**: en despliegues con decodificación especulativa (SGLang/vLLM), evitar MTP con K>=2 en tareas complejas de código o estructuradas; usar decodificación estándar o K=1 para preservar los resultados de benchmark verificados.
+- VRAM estimada (con `-ot per_layer_token_embd=CPU`): IQ4_XS unos 28,4 GiB en disco; Q4_K_M 33,1 GiB; Q5_K_M 37,6 GiB; Q6_K 47,1 GiB; Q8_0 55,0 GiB.
+- GPU recomendadas segun el autor: RTX 3090 o 4090 (24 GB) para Q4_K_M; RTX 5090 (32 GB) para Q5_K_M; 48 GB para Q6_K; 64-96 GB o Mac de 128 GB para Q8_0.
+- Cabe en GPU de consumo: si, con IQ4_XS o DP-29GB en 16-24 GB descargando expertos a RAM (`-ot 'ffn_.*_exps=CPU'`), o Q4_K_M en 24 GB.
+- Opciones de despliegue: llama.cpp (llama-server), LM Studio, Ollama, scripts one-click del autor para Windows, Linux y macOS con deteccion automatica de NVIDIA, Metal y ROCm.
+- Latencia y throughput: no disponibles. El autor indica que mover PLE a CPU tiene "impacto casi nulo en velocidad", sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los datos de benchmarks del modelo base no están publicados en el texto disponible, por lo que no es posible establecer una comparación cuantitativa fiable con alternativas de la misma categoría.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-RP-Uncensored-GGUF | ~55,5B totales / ~3B activos | no disponible | apache-2.0 | Hugging Face (GGUF) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-RP-Uncensored (este) | 35B MoE / 3B activos | 32K en ejemplos | Roleplay sin censura + vision | Apache 2.0 |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE / 3B activos | no disponible | Proposito general alineado | Apache 2.0 |
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored (mismo autor) | 35B MoE / 3B activos | no disponible | Codigo, matematicas e IFEval sin censura | Apache 2.0 |
+
+No se dispone de datos de benchmarks de modelos de roleplay alternativos (por ejemplo, variantes abliterated de otras familias) en la informacion proporcionada, por lo que la comparacion cuantitativa con alternativas de la misma categoria no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/"abliterated": no aplica filtros de contenido convencionales, lo que implica riesgo de generar contenido NSFW, ofensivo o inapropiado. La etiqueta `not-for-all-audiences` lo confirma.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; al ser un modelo orientado a ficción, la precisión factual no es su objetivo principal.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingüe adecuado.
-- Longitud de contexto no disponible: no se especifica la ventana de contexto, lo que limita la planificación de casos de uso con documentos largos.
-- Restricciones de licencia: aunque la licencia es apache-2.0, el uso comercial de un modelo abliterated puede conllevar riesgos reputacionales y de cumplimiento según la jurisdicción y el contexto de aplicación.
-- Dependencia de versión específica de llama.cpp (`qwen4exp`): requiere la versión master; versiones estables pueden no cargar el modelo.
-- Estabilidad en decodificación especulativa: el uso de MTP con K>=2 puede degradar la calidad en tareas de código o estructuradas.
-- Repositorio con 0 descargas y 1 like en el momento de la ficha: ecosistema de validación muy limitado, sin evidencia comunitaria de robustez.
-- El proceso de abliteration puede degradar capacidades de razonamiento o instrucción respecto al modelo base original.
+- La abliteration y el SFT sin rechazos eliminan los filtros de seguridad: el modelo puede generar contenido violento, sexual o danino sin advertencia, lo que exige moderacion externa en cualquier despliegue publico.
+- Riesgo de alucinacion inherente al modelo base; el ajuste a roleplay puede incrementarlo en contextos factuales.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
+- Discrepancia entre los 35B declarados en el nombre y los 55.518.065.792 parametros de safetensors: conviene verificar el consumo real de memoria antes de dimensionar el hardware.
+- El contexto de 32K aparece solo en los comandos de ejemplo; el maximo nativo del modelo base no se especifica.
+- El uso de MTP requiere pasar el draft correspondiente con `-md`; si se activa `--spec-type draft-mtp` sin el draft, llama.cpp falla con "MTP block missing".
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterado en produccion.
+- El repositorio ocupa 484,9 GB por incluir todas las cuantizaciones; descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF
-- Modelo base: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
-- llama.cpp: no disponible en la información proporcionada
-- Paper, blog o demo: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF
+- Modelo base upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo intermedio del autor: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
+- Modelo hermano orientado a codigo: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Checksums SHA256: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF/blob/main/SHA256SUMS.txt

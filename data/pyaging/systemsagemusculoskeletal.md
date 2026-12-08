@@ -2,71 +2,88 @@
 
 ## Resumen
 
-`pyaging/systemsagemusculoskeletal` es un reloj epigenético específico para estimar la edad biológica del sistema musculoesquelético a partir de metilación de ADN en sangre completa. Forma parte del proyecto Systems Age, una colección de relojes que cuantifican la heterogeneidad del envejecimiento en once sistemas fisiológicos distintos. El modelo fue desarrollado por el equipo de pyaging y publicado en *Nature Aging* en 2025 (Sehgal et al.). Utiliza una combinación de análisis de componentes principales (PCA) y regresión elastic net para transformar los niveles de metilación en una puntuación expresada en una escala similar a la edad cronológica.
+systemsagemusculoskeletal es el componente específico del sistema musculoesquelético del reloj epigenético Systems Age, un score de metilación de ADN en sangre completa que estima la edad biológica de dicho sistema y la devuelve en una escala asimilable a años. Lo desarrolla el equipo de pyaging a partir del trabajo publicado por Sehgal, Markov, Qin y colaboradores en *Nature Aging* (2025), y se distribuye como pesos listos para usar con la librería pyaging mediante una única llamada a `predict_age`.
 
-A diferencia de los modelos de lenguaje, este es un modelo estadístico supervisado de pequeño tamaño, pensado para ser utilizado con la librería `pyaging` en pipelines de análisis de datos ómicos. Su relevancia radica en que permite descomponer el envejecimiento biológico en componentes sistémicos, lo que facilita estudios sobre fragilidad, sarcopenia y enfermedades musculoesqueléticas. El repositorio en Hugging Face contiene los pesos del modelo (2.0 GB) y la integración directa con la API de predicción de `pyaging`.
+El modelo aborda un problema concreto: los relojes de edad epigenéticos clásicos ofrecen una estimación global del envejecimiento, pero no desagregan la heterogeneidad entre órganos y sistemas fisiológicos. Systems Age propone once scores independientes, uno por sistema, entrenados contra biomarcadores y medidas funcionales específicas y contra mortalidad, de modo que cada uno captura el envejecimiento de un sistema concreto. Este repositorio contiene únicamente la rama musculoesquelética.
 
-## Especificaciones técnicas
+Técnicamente no es una red neuronal ni un transformer: es un pipeline estadístico de análisis de componentes principales seguido de una regresión elastic net sobre datos de metilación de ADN. El repositorio ocupa 8,1 GB, un tamaño que refleja el conjunto de datos y artefactos asociados más que la complejidad del estimador, y la licencia declarada en Hugging Face es MIT, si bien la model card restringe explícitamente los pesos a uso de investigación bajo los términos de los autores originales.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | PCA + regresión elastic net |
-| Parametros totales | no disponible (modelo estadístico, no neuronal) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (probablemente archivos de coeficientes, no safetensors) |
+| Parametros totales | no disponible (modelo lineal sobre componentes principales; el número de coeficientes no se detalla) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: entrada tabular de metilación, no secuencias) |
+| Tipos de cuantizacion | no disponible (no procede cuantización de pesos en el sentido habitual de LLM) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Licencia | MIT declarada en Hugging Face; los pesos quedan restringidos a uso de investigación según los términos de los autores |
+| Formato de pesos | artefactos de pyaging (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un enfoque clásico de reloj epigenético: primero se aplica PCA a las medidas de metilación de ADN para reducir la dimensionalidad y capturar las principales fuentes de variación. Sobre los componentes principales resultantes se entrena una regresión elastic net, que combina regularización L1 y L2, para predecir una variable objetivo relacionada con la salud musculoesquelética. Según la descripción del autor, el entrenamiento se realizó utilizando biomarcadores musculoesqueléticos, medidas funcionales y datos de mortalidad como variables de supervisión, devolviendo una puntuación en una escala similar a la edad. No se especifican el número de muestras, la composición exacta del dataset de entrenamiento ni el procedimiento de validación en la información disponible.
+El estimador es un pipeline en dos etapas: primero una reducción de dimensionalidad mediante análisis de componentes principales sobre las betas de metilación de ADN en sangre completa, y después una regresión elastic net que proyecta esos componentes sobre la variable objetivo. La variable objetivo combina biomarcadores del sistema musculoesquelético, medidas funcionales y señal de mortalidad, y la salida se reescala a una magnitud interpretable como edad. Este diseño es habitual en relojes epigenéticos de segunda generación: la PCA mitiga la colinealidad extrema entre CpGs y la elastic net impone regularización L1 y L2, lo que produce modelos dispersos y estables con muestras de tamaño moderado.
+
+No se dispone en la información proporcionada del número exacto de CpGs de entrada, del número de componentes principales retenidos, de los hiperparámetros de la elastic net ni del tamaño y composición del conjunto de entrenamiento. La model card tampoco documenta si hubo validación externa, ajuste por edad cronológica o corrección por composición celular. El año de referencia es 2025 y la especie es *Homo sapiens*, con tejido de entrada restringido a sangre completa.
 
 ## Capacidades
 
-- Predicción de la edad biológica del sistema musculoesquelético a partir de datos de metilación de ADN de sangre completa.
-- Integración directa con la librería `pyaging` mediante la función `predict_age`.
-- Generación de una puntuación continua en escala de edad, interpretable como desviación del envejecimiento esperado para la edad cronológica.
-- Compatible con datos de metilación típicos de arrays de Illumina (Infinium 450K o EPIC), aunque no se detalla el formato exacto requerido.
-- No soporta procesamiento de lenguaje, visión ni otras modalidades.
+- Predicción de edad biológica del sistema musculoesquelético a partir de datos de metilación de ADN en sangre completa.
+- Salida en escala asimilable a años, lo que permite comparar la edad estimada del sistema con la edad cronológica del individuo.
+- Integración nativa con pyaging: se invoca mediante `pya.pred.predict_age(adata, ["systemsagemusculoskeletal"])` sobre un objeto AnnData.
+- Inclusión en el catálogo de relojes de pyaging, lo que facilita combinarlo con los otros diez componentes de Systems Age.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No tiene capacidades multilingües, de visión ni de audio.
+- No dispone de modo de razonamiento explícito ni de etiquetas think.
 
 ## Casos de uso
 
-- Investigación en envejecimiento musculoesquelético: permite cuantificar la aceleración o desaceleración del envejecimiento de este sistema en cohortes de pacientes con sarcopenia, osteoporosis o fragilidad.
-- Estudios longitudinales de intervenciones: se puede utilizar para monitorizar el efecto de tratamientos farmacológicos, ejercicio físico o cambios nutricionales sobre la edad biológica musculoesquelética en estudios con seguimiento.
-- Medicina preventiva personalizada: integrar la puntuación en chequeos médicos para identificar individuos con envejecimiento acelerado del sistema musculoesquelético antes de que aparezcan síntomas clínicos.
-- Análisis de mortalidad y comorbilidad: al haberse entrenado parcialmente con datos de mortalidad, puede servir como variable predictora en modelos de riesgo de mortalidad por causas relacionadas con el sistema musculoesquelético.
-- Validación de biomarcadores: utilizado como referencia para comparar nuevos biomarcadores de envejecimiento muscular u óseo en sangre.
-- Estudios de heterogeneidad del envejecimiento: combinado con otros relojes de Systems Age, permite analizar cómo envejecen de forma diferencial distintos sistemas fisiológicos en un mismo individuo.
+- Investigación en envejecimiento diferencial por sistema: permite estimar la edad musculoesquelética de una cohorte y contrastarla con la de otros sistemas para estudiar si el deterioro óseo y muscular precede o sigue al de otros órganos.
+- Estudios de fragilidad y sarcopenia: el score puede emplearse como variable explicativa o de resultado en análisis que relacionan metilación en sangre con medidas funcionales como fuerza de prensión o velocidad de marcha.
+- Análisis de mortalidad y supervivencia: al haberse entrenado con señal de mortalidad, el score es candidato a covariable en modelos de riesgo en cohortes longitudinales con seguimiento disponible.
+- Estratificación de participantes en ensayos clínicos: permite seleccionar subpoblaciones con edad musculoesquelética acelerada para intervenciones de ejercicio, nutrición o farmacológicas.
+- Reanálisis de datos públicos de metilación: cualquier estudio con arrays de metilación en sangre completa puede reprocesarse con pyaging para obtener este score sin generar datos nuevos.
+- Control de calidad biológica en biobancos: detectar muestras con edad musculoesquelética atípica respecto a la cronológica como señal de alerta para revisión de metadatos o de calidad de la muestra.
+- Comparación de relojes en estudios metodológicos: útil como referencia de un reloj específico de sistema frente a relojes globales como PhenoAge o GrimAge en análisis de validez convergente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El paper asociado (Sehgal et al., 2025) podría contener métricas de validación, pero no se proporcionan en la model card de Hugging Face.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de regresión sobre componentes principales, su inferencia es ligera y se ejecuta en CPU sin necesidad de GPU.
-- La memoria RAM necesaria depende del número de CpGs (sitios de metilación) procesados; con datos típicos de arrays de metilación, no debería superar unos pocos GB.
-- No requiere tarjetas gráficas especializadas; cualquier ordenador con Python y las dependencias de `pyaging` puede ejecutarlo.
-- El despliegue se realiza mediante la librería `pyaging`, que gestiona la carga del modelo y la predicción. No se contempla el uso de vLLM, llama.cpp u otros motores de inferencia para modelos de lenguaje.
-- La latencia es del orden de milisegundos por muestra, dependiendo del número de características.
+- El repositorio ocupa 8,1 GB, pero el estimador en sí es un modelo lineal sobre componentes principales; el peso real en memoria durante la inferencia es muy inferior al tamaño del repositorio.
+- No requiere GPU para la predicción: la carga dominante es la lectura y el preprocesado de la matriz de metilación, que puede ejecutarse en CPU.
+- GPU recomendadas: no aplica. Cualquier GPU consumer sirve únicamente para acelerar operaciones matriciales del preprocesado si se procesan cohortes grandes.
+- Cabe en cualquier equipo de sobremesa o portátil con RAM suficiente para alojar la matriz de betas; para cohortes de miles de muestras conviene disponer de 16 GB de RAM o más.
+- Despliegue mediante la librería pyaging sobre objetos AnnData; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa directa en la información proporcionada. Existen otros relojes epigenéticos como el reloj de Horvath (pan-tejido), el de Hannum (sangre) o PhenoAge, pero no se han encontrado datos comparativos específicos con este modelo en la model card. La comparación requeriría consultar el paper original.
+| Modelo | Tipo | Predictor | Tejido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| systemsagemusculoskeletal | PCA + elastic net | Edad del sistema musculoesquelético | Sangre completa | MIT declarada, pesos restringidos a investigación | Hugging Face, vía pyaging |
+| Otros componentes de Systems Age (11 sistemas) | PCA + elastic net | Edad de cada sistema fisiológico | Sangre completa | Mismos términos | Hugging Face, vía pyaging |
+| Relojes epigenéticos globales de primera generación (p. ej. Horvath, Hannum) | Regresión penalizada sobre CpGs | Edad cronológica | Múltiples tejidos | Variable según publicación | Implementaciones en pyaging y otras librerías |
+| Relojes de segunda generación orientados a mortalidad (p. ej. PhenoAge, GrimAge) | Regresión penalizada sobre CpGs | Riesgo y edad fenotípica | Sangre | Variable según publicación | Implementaciones en pyaging y otras librerías |
+
+La comparación directa de rendimiento numérico entre estos modelos no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado específicamente para sangre completa; su aplicación a otros tejidos puede producir resultados no válidos.
-- La precisión depende de la calidad y normalización de los datos de metilación; variaciones en el preprocesamiento pueden afectar la puntuación.
-- No se han detallado los sesgos poblacionales del dataset de entrenamiento; es probable que existan limitaciones en cuanto a diversidad étnica y geográfica.
-- La interpretación clínica debe realizarse con cautela: la edad biológica musculoesquelética es una medida correlacional, no causal.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda revisar las restricciones del paper original y de los datos utilizados para el entrenamiento.
-- No hay información sobre la estabilidad temporal de la predicción ni sobre su reproducibilidad entre laboratorios.
+- Restricción de uso: aunque Hugging Face declara MIT, la model card indica que los pesos conservan los términos de los autores originales y quedan restringidos a investigación. La licencia MIT del software pyaging no relicencia los pesos. Verificar los términos antes de cualquier uso comercial.
+- Entrada restringida a sangre completa: no se ha validado en otros tejidos y su aplicación fuera de ese contexto no está respaldada por la documentación.
+- Especificidad de plataforma: al depender de un conjunto concreto de CpGs, los resultados pueden degradarse si los datos provienen de arrays con cobertura distinta a la del entrenamiento.
+- Sin datos publicados en la información disponible sobre sesgos poblacionales, diversidad ancestral de la cohorte de entrenamiento ni calibración en poblaciones distintas a la original.
+- Riesgo de interpretación excesiva: un score de un solo sistema no equivale a un diagnóstico clínico ni a una medición funcional directa; es una estimación estadística derivada de metilación.
+- Sin información sobre corrección por composición celular, un factor que puede confundir las estimaciones en sangre completa.
+- El número de descargas (43) y de likes (0) indica adopción muy temprana; la validación independiente por terceros es previsiblemente escasa.
+- No es un modelo de lenguaje: no admite prompts, instrucciones en lenguaje natural ni generación de texto, por lo que no debe evaluarse con los criterios habituales de un LLM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pyaging/systemsagemusculoskeletal
-- Paper: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. *Nature Aging*, 5, 1880–1896. DOI: https://doi.org/10.1038/s43587-025-00958-3
-- Documentación de pyaging: https://pyaging.readthedocs.io
+- Modelo en Hugging Face: https://huggingface.co/pyaging/systemsagemusculoskeletal
+- Artículo de referencia: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. *Nature Aging*, 5, 1880–1896. https://doi.org/10.1038/s43587-025-00958-3
+- Catálogo de relojes de pyaging: https://pyaging.readthedocs.io

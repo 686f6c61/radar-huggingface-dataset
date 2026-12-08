@@ -2,86 +2,95 @@
 
 ## Resumen
 
-nusabert-text-only-s2 es un modelo de clasificación de texto en indonesio obtenido mediante fine-tuning de LazarusNLP/NusaBERT-base, un encoder BERT preentrenado específicamente para ese idioma. Lo publica el usuario watermelonlalala en Hugging Face y su tarea es la clasificación multietiqueta de contenido dañino: detección de insultos, ataques a la identidad, amenazas o incitación a la violencia, blasfemias u obscenidades y contenido sexualmente explícito. El problema que aborda es la moderación automática de texto en indonesio, un idioma con menos recursos que el inglés en herramientas de safety.
+nusabert-text-only-s2 es un modelo de clasificación de texto multietiqueta (multi_label_classification) obtenido mediante fine-tuning de LazarusNLP/NusaBERT-base, un encoder BERT preentrenado en indonesio. Lo publica el usuario watermelonlalala en Hugging Face y su propósito es detectar cinco categorías de contenido tóxico en textos en indonesio: insultos, ataques a la identidad, amenazas e incitación a la violencia, obscenidad y contenido sexualmente explícito.
 
-El modelo tiene 110.645.765 parámetros y un repositorio de 0,4 GB, lo que corresponde a un encoder BERT de tamaño base. La model card indica que los hiperparámetros se ajustaron con Optuna, pero no documenta la composición del dataset, el número de épocas ni las métricas obtenidas. Es un modelo recién publicado (noviembre de 2026 según los metadatos), sin descargas ni likes, por lo que debe considerarse un artefacto experimental más que un componente listo para producción.
+El modelo resuelve un problema concreto de moderación de contenido en una lengua con menos recursos que el inglés: clasificar un mismo texto en varias categorías de toxicidad de forma simultánea, en lugar de asignar una única etiqueta. Se apoya en la base NusaBERT, un BERT de aproximadamente 110 millones de parámetros adaptado al indonesio, lo que permite desplegarlo en hardware modesto.
 
-Su relevancia es acotada: cubre un nicho concreto (moderación multietiqueta en indonesio) sobre una base lingüística adecuada (NusaBERT), pero la ausencia de evaluación publicada, de licencia declarada y de documentación del proceso de entrenamiento limita seriamente su adopción sin validación propia.
+Es relevante para equipos que construyen sistemas de moderación o análisis de discurso en indonesio y necesitan un clasificador ligero, con formato safetensors y compatible con transformers y text-embeddings-inference. La información pública es escasa: no se detallan datos de entrenamiento, métricas ni licencia, por lo que debe evaluarse con cautela antes de un uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (base_model: LazarusNLP/NusaBERT-base) |
-| Parámetros totales | 110.645.765 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; admite cuantización estándar de transformers, no documentada por el autor) |
+| Arquitectura | Transformer encoder tipo BERT (base) |
+| Parametros totales | 110.645.765 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de NusaBERT-base; no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | indonesio (id) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Tarea | Clasificación de texto multietiqueta |
+| Etiquetas | insults, identity_attack, threat_incitement_to_violence, profanity_obscenity, sexually_explicit |
+| Modelo base | LazarusNLP/NusaBERT-base |
+| Tamano del repositorio | 0,4 GB |
+| Libreria | transformers |
+| Descargas | 49 |
+| Fecha de creacion | 2026-11-12 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder bidireccional de tipo BERT, heredada de NusaBERT-base, con una cabeza de clasificación de secuencias para clasificación multietiqueta (`multi_label_classification`). Las cinco etiquetas son `insults`, `identity_attack`, `threat_incitement_to_violence`, `profanity_obscenity` y `sexually_explicit`, y pueden activarse de forma independiente para un mismo texto.
+La arquitectura es un encoder BERT base, heredado de LazarusNLP/NusaBERT-base, con una cabeza de clasificación de secuencias configurada para clasificación multietiqueta (probablemente una capa lineal con activación sigmoide sobre las cinco etiquetas). El modelo cuenta con 110.645.765 parámetros, coherente con un BERT base.
 
-El autor indica que el fine-tuning se realizó sobre NusaBERT-base y que los hiperparámetros se buscaron con Optuna, pero no se especifica el dataset de entrenamiento, su tamaño, la composición de etiquetas, el número de tokens vistos ni si hubo técnicas adicionales como class weighting o umbrales por etiqueta. Tampoco se documenta ninguna innovación técnica más allá del ajuste de hiperparámetros. La model card advierte que el texto de entrada debe preprocesarse igual que en entrenamiento (minúsculas, normalización de emojis, menciones y URLs) para que las predicciones sean consistentes, lo que sugiere que el pipeline de preprocesado forma parte crítica del sistema y no se distribuye con los pesos.
+Según la model card, el fine-tuning se realizó buscando hiperparámetros con Optuna, lo que sugiere un proceso de optimización automática de la configuración de entrenamiento. No se especifican el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF/DPO (poco habituales en clasificadores) ni detalles sobre el preprocesamiento exacto más allá de la recomendación de aplicar lowercase y normalización de emojis, menciones y URLs. No se documentan innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Clasificación multietiqueta de texto en indonesio con cinco categorías de contenido dañino: insultos, ataques a la identidad, amenazas o incitación a la violencia, blasfemia u obscenidad y contenido sexual explícito.
-- Asignación simultánea de varias etiquetas a un mismo fragmento de texto, adecuada para mensajes que combinan, por ejemplo, insulto y amenaza.
-- Inferencia sobre texto plano; no procesa imágenes, audio ni vídeo.
-- No soporta tool calling ni function calling: es un encoder de clasificación, no un modelo generativo.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- Multilingüe: no. Solo indonesio según los metadatos.
-- No dispone de modo thinking ni capacidades especiales más allá de la clasificación.
+- Clasificación de texto multietiqueta en indonesio sobre cinco categorías de toxicidad: insults, identity_attack, threat_incitement_to_violence, profanity_obscenity y sexually_explicit.
+- Asignación simultánea de varias etiquetas a un mismo texto, adecuada para contenido que combina, por ejemplo, insulto y obscenidad.
+- Inferencia ligera y rápida propia de un encoder BERT base, apta para grandes volúmenes de texto.
+- Integración con el ecosistema transformers mediante AutoTokenizer y AutoModelForSequenceClassification.
+- Compatibilidad declarada con text-embeddings-inference y endpoints_compatible, lo que facilita su despliegue como servicio.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; es un clasificador, no un modelo generativo.
+- Capacidad multilingüe limitada al indonesio según la etiqueta de idioma declarada.
 
 ## Casos de uso
 
-- Moderación de comentarios en plataformas indonesias: el modelo clasifica cada mensaje entrante y activa revisión humana o bloqueo automático cuando se superan umbrales en `insults` o `threat_incitement_to_violence`. Es adecuado por su tamaño compacto, que permite desplegarlo en CPU.
-- Filtrado de foros y comunidades de videojuegos: detección de `profanity_obscenity` y `insults` en tiempo real antes de publicar, con la ventaja de que la clasificación multietiqueta distingue entre una simple blasfemia y un ataque a la identidad.
-- Triaje de denuncias en redes sociales: priorización de reportes que contienen `threat_incitement_to_violence` para que los equipos de confianza y seguridad los revisen primero.
-- Detección de discurso de odio dirigido a grupos: la etiqueta `identity_attack` permite construir paneles de monitorización de toxicidad por colectivo, siempre con validación previa del modelo sobre el dominio concreto.
-- Filtrado de datasets de entrenamiento: limpieza de corpus en indonesio antes de usarlos para entrenar modelos generativos, eliminando muestras con contenido sexual explícito o violento.
-- Enrutado en sistemas de atención al cliente: clasificación de mensajes de usuarios para derivar los que contienen amenazas o contenido sexual a un flujo de escalado distinto del soporte estándar.
-- Investigación en NLP de moderación: como baseline de clasificación multietiqueta en indonesio sobre NusaBERT, útil para comparar con modelos multilingües más grandes.
+- Moderación de comentarios en plataformas de redes sociales en indonesio: el modelo etiqueta cada comentario con las cinco categorías de toxicidad, permitiendo priorizar revisiones humanas sobre los casos marcados como amenaza o ataque a la identidad.
+- Filtrado previo en foros y comunidades online: se ejecuta sobre cada publicación entrante para bloquear o marcar contenido obsceno o sexualmente explícito antes de su publicación, aprovechando su bajo coste computacional.
+- Análisis de discurso de odio en investigación social: permite cuantificar la prevalencia de ataques a la identidad y amenazas en corpus de texto indonesio de forma automatizada.
+- Monitorización de canales de atención al cliente: clasifica mensajes de usuarios que contienen insultos o lenguaje obsceno para derivarlos a protocolos específicos o a agentes con formación adecuada.
+- Enriquecimiento de datasets para entrenar otros modelos: las predicciones multietiqueta sirven como etiquetado preliminar de grandes corpus que después se revisan manualmente.
+- Sistemas de alerta temprana en comunidades de moderación comunitaria: detecta incitación a la violencia para escalar el contenido a revisión urgente, dado que el modelo distingue esa etiqueta de las demás.
+- Pipeline de análisis de contenido en tiempo casi real: al ser un BERT base de 110 millones de parámetros, puede desplegarse con text-embeddings-inference o endpoints compatibles y procesar lotes de textos con latencia baja.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, recall, F1 ni matrices de confusión por etiqueta, ni comparaciones con otros modelos de moderación en indonesio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo para pesos, más activaciones y overhead del runtime; en la práctica menos de 1 GB.
-- En fp16 o bf16: alrededor de 0,22 GB de pesos.
-- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1650, RTX 3060, RTX 4090, así como en CPU para lotes pequeños.
-- GPU recomendadas para alto throughput: A100, H100 o L4 para procesar grandes volúmenes de texto por segundo; para uso interactivo, cualquier GPU con 2 GB o más es suficiente.
-- Opciones de despliegue: transformers con `AutoModelForSequenceClassification`, Text Embeddings Inference (el modelo está etiquetado como compatible con `text-embeddings-inference` y `endpoints_compatible`), y exportación a ONNX para inferencia en CPU.
-- Latencia y throughput estimados: no disponibles; no hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 0,45 GB solo para pesos, más memoria para activaciones y tokenización; en la práctica, menos de 2 GB para lotes pequeños.
+- En fp16/bf16: alrededor de 0,25 GB para los pesos, con un consumo total inferior a 1 GB en inferencia por lotes.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente, incluidas RTX 3060, RTX 4060, RTX 4090; también tarjetas de datacenter como A100 o H100 para alto throughput por lotes.
+- Cabe en GPU consumer y también en CPU para volúmenes moderados, dado su tamaño reducido.
+- Opciones de despliegue: transformers con PyTorch, text-embeddings-inference (soporte declarado en los tags) y endpoints compatibles; no se confirma soporte de llama.cpp, Ollama, vLLM o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles; por su tamaño, se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nusabert-text-only-s2 | 110,6 M | no disponible | Clasificación multietiqueta de toxicidad (id) | no disponible | Hugging Face, 0 descargas |
-| LazarusNLP/NusaBERT-base | no disponible en la información | no disponible | Encoder base para indonesio (preentrenamiento) | no disponible | Hugging Face |
-| Modelos de toxicidad multilingües tipo XLM-R base | no disponible en la información | no disponible | Clasificación de toxicidad multilingüe | variable según checkpoint | Hugging Face |
+| nusabert-text-only-s2 | 110.645.765 | no disponible | Clasificación multietiqueta de toxicidad (indonesio) | no disponible | Hugging Face |
+| LazarusNLP/NusaBERT-base | no disponible en la información | no disponible | Encoder base (indonesio) | no disponible | Hugging Face |
+| Modelos de toxicidad multilingües tipo XLM-R base | no disponible en la información | no disponible | Clasificación de toxicidad | varía según modelo | Hugging Face |
 
-La comparación cuantitativa con alternativas no es posible con los datos disponibles: no hay métricas publicadas para este checkpoint ni se han proporcionado resultados de los modelos de referencia. La diferencia principal frente a un encoder multilingüe genérico es la especialización lingüística en indonesio que aporta NusaBERT como base.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; la única referencia directa es el modelo base NusaBERT, del que este modelo hereda la arquitectura.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado ninguna evaluación: se desconoce la precisión, el recall y el F1 por etiqueta, así como el comportamiento en dominios distintos del de entrenamiento.
-- El dataset de entrenamiento no está documentado, por lo que no puede evaluarse el sesgo de las etiquetas ni la representatividad de los registros.
-- Riesgo de falsos positivos y negativos en contextos irónicos, citas, lenguaje recuperado o jerga regional indonesia no cubierta.
-- El preprocesado es parte del pipeline: si el texto no se normaliza igual que en entrenamiento (minúsculas, emojis, menciones, URLs), las predicciones pueden degradarse de forma significativa.
-- Solo indonesio: no debe usarse con texto en malayo, javanés u otras lenguas del archipiélago sin validación específica.
-- Licencia no declarada: no hay autorización explícita para uso comercial; debe contactarse con el autor antes de integrarlo en un producto.
-- Modelo con cero descargas y sin mantenimiento conocido: trátese como artefacto experimental y valídelo con un conjunto propio etiquetado antes de cualquier despliegue.
-- La clasificación de contenido dañino es sensible a la definición de las etiquetas; los umbrales de decisión deben calibrarse por caso de uso.
+- No se documenta la licencia, por lo que el uso comercial no está garantizado y requiere contactar con el autor o revisar el repositorio.
+- No se publican métricas de evaluación (F1, precisión, recall) ni detalles del dataset de entrenamiento, lo que impide valorar su calidad de forma objetiva.
+- Riesgo de alucinación y falsos positivos/negativos inherente a cualquier clasificador de toxicidad; las etiquetas son predicciones probabilísticas y no verdades absolutas.
+- Sesgos potenciales derivados de la composición del dataset de fine-tuning, que no se describe; puede sobrerrepresentar ciertos registros lingüísticos o variedades del indonesio.
+- Limitación idiomática: solo declara indonesio; su rendimiento en malayo, indonesio coloquial mezclado con inglés u otros idiomas no está verificado.
+- Requiere replicar el preprocesamiento de entrenamiento (lowercase, normalización de emojis, menciones y URLs) para obtener predicciones consistentes, según advierte la model card.
+- El modelo tiene pocas descargas y ningún like, lo que sugiere escasa validación por parte de la comunidad.
+- La fecha de creación indicada (2026-11-12) es posterior a la fecha actual, lo que conviene verificar en el repositorio original.
+- Es un clasificador, no un modelo generativo: no debe emplearse para tareas de generación, razonamiento o diálogo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/watermelonlalala/nusabert-text-only-s2
 - Modelo base NusaBERT: https://huggingface.co/LazarusNLP/NusaBERT-base
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

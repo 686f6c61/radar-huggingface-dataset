@@ -2,87 +2,92 @@
 
 ## Resumen
 
-Ishiki ASR 1.0 Ventral ONNX es un paquete de artefactos ONNX optimizados por hardware para un modelo de reconocimiento automatico del habla (ASR) identificado como `diarizeapp/ishiki-asr-1.0-ventral-onnx`. Lo publica la organizacion `diarizeapp` en Hugging Face y esta disenado para integrarse con la herramienta `diarize`, que selecciona automaticamente la variante de cuantizacion mas adecuada segun el hardware disponible. El modelo base se etiqueta como `qwen3_asr`, lo que sugiere que deriva de la familia Qwen3 orientada a tareas de audio.
+Ishiki ASR 1.0 Ventral ONNX es una distribucion optimizada para hardware del modelo de reconocimiento automatico del habla ishiki-labs/ishiki-asr-1.0, publicada por el usuario diarizeapp. No se trata de un modelo entrenado desde cero, sino de un conjunto de artefactos ONNX cuantizados y seleccionados automaticamente por la herramienta `diarize`, pensados para ejecutarse con onnxruntime sobre distintos backends (CUDA, TensorRT, DirectML, CPU SIMD y NPU Hexagon). El modelo base pertenece a la familia Qwen3-ASR, segun los tags del repositorio.
 
-El repositorio contiene artefactos ONNX (no pesos en formato nativo) pensados para ejecucion con `onnxruntime` y distintos execution providers: CUDA, DirectML, TensorRT y el NPU Hexagon HTP de Qualcomm. La variante documentada en la model card es un encoder en `fp16` de 606 MiB con una similitud coseno de 0.999999 frente a FP32 y una relacion senal-ruido de 59.63 dB, lo que indica una perdida de calidad practicamente nula en la conversion.
+El repositorio empaqueta el encoder de audio y el decoder (en variantes prefill y decode con pesos compartidos) en precision fp16 e int8 con esquema w8a16. El objetivo es claro: ofrecer un pipeline ASR listo para produccion que se adapte al hardware disponible sin que el integrador tenga que convertir ni calibrar los pesos. El tamano total del repo es de 17,4 GB, aunque cada artefacto individual pesa entre 362 MiB y 3,21 GiB.
 
-Es relevante para desarrolladores que necesitan desplegar ASR en produccion sobre hardware heterogeneo (GPU NVIDIA, GPU integradas via DirectML, CPU y NPU moviles) sin recompilar el modelo. La informacion publica es escasa: no se detallan parametros, contexto, idiomas ni licencia, por lo que muchos campos de esta ficha quedan como no disponibles.
+La relevancia actual radica en la combinacion de un modelo ASR moderno con un manifiesto de cuantizacion que documenta fidelidad numerica (cosine similarity frente a FP32 y relacion senal-ruido) por artefacto, algo poco habitual en publicaciones de este tipo. La licencia CC-BY-4.0 permite uso comercial con atribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como `qwen3_asr`; artefactos ONNX con encoder separado) |
+| Arquitectura | no disponible (modelo base de la familia Qwen3-ASR; encoder de audio + decoder autorregresivo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8_e4m3fn, int8_qdq, int4_w4a16_nbits, w4a16_qnn_ctx, w8a16_qnn_ctx (seleccion automatica por hardware) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (onnxruntime); encoder en `audio_encoder.fp16.onnx` |
+| Tipos de cuantizacion | fp16, int8 con esquema w8a16 (weight 8-bit, activation 16-bit); el manifiesto menciona ademas fp8_e4m3fn, int4_w4a16_nbits e int8_qdq como preferencias de seleccion segun hardware |
+| Idiomas soportados | ingles (en) y japones (ja) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | ONNX (artefactos separados: audio_encoder, decoder_prefill, decoder_decode) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base. La etiqueta `qwen3_asr` apunta a un modelo de la familia Qwen3 adaptado a reconocimiento del habla, y la presencia de un artefacto denominado `audio_encoder` confirma una separacion entre encoder de audio y el resto del grafo. El repositorio no incluye informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su pertenencia a la familia Qwen3-ASR y de la separacion en un encoder de audio y un decoder autorregenerativo con fases de prefill y decode. El repositorio no documenta el numero de parametros, los datos de entrenamiento, el numero de tokens procesados ni si hubo etapas de RLHF o DPO. Tampoco se especifican innovaciones como decodificacion especulativa o atencion lineal.
 
-La innovacion tecnica documentada es el pipeline de cuantizacion y enrutado automatico de `diarize`: un manifiesto `quant_manifest.json` (schema v1) describe cada artefacto con su rol, precision, execution providers objetivo, requisito minimo de SM o SoC, tamano, similitud coseno frente a FP32, SNR y hash SHA-256. La politica de seleccion prefiere `fp8_e4m3fn` en Ada/Blackwell con TensorRT, `int8_qdq` o `int4_w4a16_nbits` en Turing/Ampere, `int4_w4a16_nbits`/`fp16`/`int8` en DirectML y CPU SIMD, y binarios EPContext precompilados en el NPU Hexagon. Los pesos FP32 legacy no se han eliminado del repositorio.
+Lo que si esta documentado es el proceso de optimizacion: los pesos FP32 originales se han eliminado y sustituidos por artefactos fp16 e int8_w8a16. El manifiesto `quant_manifest.json` (schema v1) registra por cada artefacto su rol (encoder, decoder, decoder_step), los execution providers objetivo, el minimo de compute capability (SM >= 7.5), el tamano, la similitud coseno frente a FP32 y la SNR en dB. Los valores de cosine se mantienen por encima de 0,9993 en todos los casos, con SNR que van de 28,66 dB (decoder_decode int8) a 65,53 dB (decoder_prefill fp16).
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto), segun la etiqueta `qwen3_asr` y el rol del encoder.
-- Ejecucion optimizada en multiples backends: CUDA, DirectML, TensorRT y NPU Hexagon HTP.
-- Cuantizacion adaptativa con seleccion automatica de artefacto segun GPU, SoC o CPU.
-- Encoder en fp16 con calidad practicamente identica a FP32 (coseno 0.999999, SNR 59.63 dB).
-- Soporte de binarios EPContext para despliegue en NPU Qualcomm.
-- Capacidades de tool calling, agentes, vision o modo thinking: no disponibles en la informacion publica.
-- Cobertura multilingue: no disponible.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en ingles y japones.
+- Ejecucion en multiples backends mediante onnxruntime: CUDAExecutionProvider, TensorrtExecutionProvider, DmlExecutionProvider y CPUExecutionProvider.
+- Seleccion automatica de artefacto segun hardware: fp8/int4/int8_qdq para Ada y Blackwell con TensorRT, int8_qdq o int4_w4a16 para Turing y Ampere, int4_w4a16/w8a16/fp16/int8 para DirectML y CPU SIMD, y binarios EPContext w4a16/w8a16 para NPU Qualcomm Hexagon HTP.
+- Soporte de pesos compartidos entre las variantes prefill y decode del decoder, lo que reduce el espacio en disco y la carga en memoria.
+- No se documentan capacidades de tool calling, agentes, vision, audio generation ni modo thinking.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas en servidores con GPU NVIDIA: se desplegaria el artefacto `int8_qdq` o `fp8_e4m3fn` con TensorRT EP para maximizar throughput en Ampere o Ada/Blackwell.
-- Subtitulado en tiempo real en estaciones de trabajo Windows: el artefacto `fp16` con DirectML permite ejecutar el encoder en GPUs integradas o discretas sin CUDA.
-- Notas de voz en aplicaciones moviles con NPU Qualcomm: los binarios `w4a16_qnn_ctx` o `w8a16_qnn_ctx` estan precompilados para Hexagon HTP, reduciendo consumo energetico.
-- Pipelines de transcripcion en CPU sin GPU: la politica de enrutado selecciona `int4_w4a16_nbits` o `int8` en CPU SIMD, adecuado para servidores sin acelerador.
-- Procesamiento por lotes de archivos de audio en entornos con VRAM limitada (<= 8 GB): `int4_w4a16_nbits` con CUDA EP reduce la huella de memoria.
-- Integracion en herramientas de diarizacion de hablantes: el tag `diarize` y el ecosistema del mismo nombre sugieren uso combinado con segmentacion de hablantes para actas y analisis de conversaciones.
+- Transcripcion de reuniones en ingles y japones: el par encoder/decoder ONNX permite procesar audio por lotes en servidores con GPU Turing o Ampere usando int8_qdq o w8a16, reduciendo el consumo de VRAM frente a fp16.
+- Subtitulado en tiempo real en aplicaciones de escritorio: la variante DirectML con int4_w4a16 o w8a16 esta pensada para equipos Windows sin GPU dedicada potente, lo que habilita transcripcion local sin enviar audio a la nube.
+- Procesamiento en el borde (edge) con NPU Qualcomm Hexagon: los binarios EPContext precompilados permiten desplegar ASR en dispositivos moviles o embebidos con aceleracion NPU.
+- Pipelines de diarizacion de hablantes: el autor (diarizeapp) orienta el paquete a integrarse con herramientas de diarizacion; el modelo ASR aporta la transcripcion por segmento que luego se etiqueta por hablante.
+- Servicio de transcripcion por API en CPU: la variante int8_w8a16 con CPUExecutionProvider permite montar un endpoint de bajo coste en maquinas sin GPU, con SNR de 38,59 dB en el encoder.
+- Archivado y busqueda de contenido audiovisual: transcripcion masiva de grabaciones en ingles y japones para indexacion y busqueda textual, aprovechando la fidelidad numerica documentada (cosine > 0,999) para evitar degradacion perceptible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica objetiva es la fidelidad de la cuantizacion del encoder fp16 frente a FP32:
+No se han publicado resultados de benchmarks (WER, MMLU, HumanEval u otros) en la informacion disponible. El manifiesto solo aporta metricas de fidelidad de cuantizacion frente a FP32:
 
-| Artefacto | Precision | Coseno vs FP32 | SNR (dB) | Tamano |
+| Artefacto | Precision | Cosine vs FP32 | SNR (dB) | Tamano |
 |---|---|---|---|---|
-| `audio_encoder.fp16.onnx` | fp16 | 0.999999 | 59.63 | 606.0 MiB |
-
-No hay datos de WER, MMLU, HumanEval ni latencia/throughput publicados.
+| audio_encoder.fp16.onnx | fp16 | 0,999999 | 57,01 | 605,8 MiB |
+| audio_encoder.int8_w8a16.onnx | w8a16 | 0,999935 | 38,59 | 362,5 MiB |
+| decoder_decode.fp16.onnx | fp16 | 0,999999 | 52,33 | 3,21 GiB |
+| decoder_decode.int8_w8a16.onnx | w8a16 | 0,999330 | 28,66 | 2,68 GiB |
+| decoder_prefill.fp16.onnx | fp16 | 1,000000 | 65,53 | 3,21 GiB |
+| decoder_prefill.int8_w8a16.onnx | w8a16 | 0,999985 | 43,94 | 2,68 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; el encoder fp16 ocupa 606 MiB y el repo completo pesa 9.4 GB (incluye pesos FP32 legacy y variantes cuantizadas).
-- GPU NVIDIA: Turing/Ampere (SM 7.5-8.6) con `int8_qdq` o `int4_w4a16_nbits`; Ada/Blackwell (SM >= 8.9) con `fp8_e4m3fn` o TensorRT.
-- GPU con DirectML: cualquier GPU compatible con DirectX 12; se prefiere `int4_w4a16_nbits` o `fp16`.
-- NPU: Qualcomm Hexagon HTP con binarios EPContext `w4a16_qnn_ctx`/`w8a16_qnn_ctx`.
-- CPU: ejecucion SIMD con `int4_w4a16_nbits` o `int8`.
-- Cabe en GPU de consumo: si, dado el tamano del encoder (606 MiB en fp16) y las variantes int4/int8; el requisito minimo documentado es SM >= 7.5 (por ejemplo, GTX 16xx o superior).
-- Despliegue: `onnxruntime` con los execution providers CUDA, TensorRT, DirectML o QNN; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: la variante fp16 requiere aproximadamente 0,6 GiB para el encoder mas 3,21 GiB para el decoder (prefill y decode comparten pesos), en torno a 3,8 GiB en total. La variante int8_w8a16 baja a unos 0,36 GiB de encoder mas 2,68 GiB de decoder, aproximadamente 3,0 GiB.
+- GPU recomendadas: NVIDIA con SM >= 7.5 (Turing en adelante). Para TensorRT y fp8 se recomienda Ada o Blackwell (SM >= 8.9). Ampere (A100, RTX 30xx) funciona con int8_qdq o w8a16.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 4-6 GiB de VRAM efectiva (por ejemplo RTX 3060, RTX 4060) usando int8_w8a16. En fp16 tambien cabe en GPUs de 8 GiB.
+- Opciones de despliegue: onnxruntime con CUDAExecutionProvider, TensorrtExecutionProvider, DmlExecutionProvider, CPUExecutionProvider o el EPContext para NPU Hexagon. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion publica no identifica el modelo base con suficiente detalle (parametros, contexto, licencia) ni ofrece alternativas comparables dentro del ecosistema `diarize`.
+No se dispone de datos de rendimiento del modelo base ni de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, el modelo se posiciona frente a otros ASR multilingues (Whisper, por ejemplo) por su empaquetado ONNX cuantizado y su soporte de NPU, pero no se aportan cifras de WER ni de velocidad.
+
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| ishiki-asr-1.0-ventral-onnx | no disponible | no disponible | en, ja | cc-by-4.0 | ONNX |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia; no se puede asumir uso comercial sin verificacion adicional.
-- No se especifican idiomas soportados ni calidad por idioma.
-- No hay datos de WER ni evaluaciones de robustez (ruido, acentos, audio telefónico).
-- El repositorio conserva pesos FP32 legacy, lo que infla el tamano a 9.4 GB y puede confundir en el despliegue.
-- La seleccion automatica de artefactos depende del manifiesto `quant_manifest.json` y de la herramienta `diarize`; un uso manual de `onnxruntime` requiere elegir el artefacto correcto segun el hardware.
-- Riesgo de alucinacion y sesgos: no documentados, pero aplicables a cualquier modelo ASR en dominios no vistos.
-- Solo hay un artefacto documentado en la tabla de cuantizacion (`audio_encoder.fp16.onnx`); el resto de variantes se mencionan en la politica pero no se detallan con metricas.
-- Fecha de creacion y actualizacion (2026) y bajo numero de descargas (30) indican un modelo poco validado por la comunidad.
+- Solo se documentan dos idiomas (ingles y japones); no hay evidencia de soporte para castellano ni otros idiomas.
+- No se publican metricas de calidad ASR (WER) ni comparaciones con el modelo base en fp32, por lo que la degradacion real en transcripcion es desconocida mas alla de las metricas de similitud numerica.
+- La cuantizacion int8_w8a16 reduce la SNR del decoder_decode a 28,66 dB, el valor mas bajo del manifiesto; en escenarios exigentes conviene validar la calidad frente a fp16.
+- Riesgo de alucinacion y de errores en audio con ruido, acentos o dominio tecnico: no cuantificado en la informacion disponible.
+- La licencia CC-BY-4.0 exige atribucion; es compatible con uso comercial pero requiere mantener el credito al autor.
+- El paquete depende de la herramienta `diarize` para la seleccion automatica de artefactos; fuera de ese flujo hay que escoger manualmente el ONNX y el execution provider adecuados.
+- El repositorio ha eliminado los pesos FP32 originales, de modo que no es posible reproducir la referencia completa desde este repo.
+- No se documentan limitaciones de contexto de audio (duracion maxima por segmento) ni requisitos de muestreo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/diarizeapp/ishiki-asr-1.0-ventral-onnx
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/diarizeapp/ishiki-asr-1.0-ventral-onnx
+- Modelo base: https://huggingface.co/ishiki-labs/ishiki-asr-1.0
+- Manifiesto de cuantizacion: quant_manifest.json (incluido en el repositorio)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

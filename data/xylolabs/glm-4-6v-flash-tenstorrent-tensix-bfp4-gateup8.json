@@ -56,31 +56,5 @@
   "renamed_to": "Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix",
   "renamed_at": "2026-11-28T06:40:12.160Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix · Hugging Face",
-      "url": "https://huggingface.co/Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix",
-      "snippet": "These weights from zai-org/GLM-4.6V-Flash are quantized for Tenstorrent Tensix NPUs, with the files in bfp4/."
-    },
-    {
-      "title": "GLM for Tenstorrent Tensix - a Xylolabs Collection",
-      "url": "https://huggingface.co/collections/Xylolabs/glm-for-tenstorrent-tensix",
-      "snippet": "Nov 13, 2026 · GLM quantized to BFP4/BFP8 with GPTQ, checked against llama.cpp. Made by Xylolabs. Not affiliated with or …"
-    },
-    {
-      "title": "GLM-4.6V-Flash-Tenstorrent-Tensix-BFP4-GateUp8 - friendli.ai",
-      "url": "https://friendli.ai/models/Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix-BFP4-GateUp8",
-      "snippet": "They lie on the BFP4 grid only after the row permutation below; both shipped tools report them as off the grid as stored. The other …"
-    },
-    {
-      "title": "GLM-4.6V-Flash-Tensix-BFP4-GateUp8 - FriendliAI",
-      "url": "https://friendli.ai/models/Xylolabs/GLM-4.6V-Flash-Tensix-BFP4-GateUp8",
-      "snippet": "Deploy GLM-4.6V-Flash-Tensix-BFP4-GateUp8 with low-latency inference on FriendliAI. Get scalable API serving, high throughput, …"
-    },
-    {
-      "title": "GLM-4.6V-Flash - lmstudio.ai",
-      "url": "https://lmstudio.ai/models/glm-4.6v-flash",
-      "snippet": "GLM 4.6V Flash is a 9B vision-language model optimized for local deployment and low-latency applications. It supports a context …"
-    }
-  ]
+  "sources": []
 }

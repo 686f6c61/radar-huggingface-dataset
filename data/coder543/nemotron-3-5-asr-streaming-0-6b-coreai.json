@@ -100,31 +100,5 @@
   "renamed_to": "coder543/nemotron-3.5-asr-streaming-0.6b-glade",
   "renamed_at": "2026-11-15T05:28:08.049Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "nvidia/nemotron-3.5-asr-streaming-0.6b · Hugging Face",
-      "url": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "nemotron-asr/nemotron-asr/nemotron-3.5-asr-streaming-0.6b ... - GitHub",
-      "url": "https://github.com/weyan618/nemotron-asr/blob/main/nemotron-asr/nemotron-3.5-asr-streaming-0.6b/README.md",
-      "snippet": "Nemotron 3.5 ASR is a multilingual, streaming Automatic Speech Recognition (ASR) model engineered to deliver high-quality multilingual transcription across both low-latency streaming and high-throughput batch workloads. Developed by NVIDIA, this 600M parameter model transcribes speech into text with native support for punctuation and capitalization, and offers runtime flexibility with ..."
-    },
-    {
-      "title": "nemotron-asr-streaming Model by NVIDIA | NVIDIA NIM",
-      "url": "https://build.nvidia.com/nvidia/nemotron-asr-streaming/modelcard",
-      "snippet": "Nemotron 3 ASR is a 600-million-parameter streaming Automatic Speech Recognition (ASR) model engineered for high-quality English transcription across both low-latency streaming and high-throughput batch workloads. Developed by NVIDIA, it natively outputs punctuation and capitalization with no post-processing required."
-    },
-    {
-      "title": "GitHub - tehtommeh/nemotron-asr-streaming: Implementation of Nemotron 3 ...",
-      "url": "https://github.com/tehtommeh/nemotron-asr-streaming",
-      "snippet": "Implementation of Nemotron 3.5 ASR. Contribute to tehtommeh/nemotron-asr-streaming development by creating an account on GitHub."
-    },
-    {
-      "title": "Run Nemotron-3.5 ASR Streaming Locally: A Guide — AI Tutorial",
-      "url": "https://aiindigo.com/tutorials/getting-started-with-nemotron-3-5-asr-streaming-0-6b-gguf-real-time-local-transc",
-      "snippet": "Deploy Nemotron-3.5 ASR Streaming 0.6B GGUF for real-time local transcription. Learn installation, hardware setup, and inference optimization."
-    }
-  ]
+  "sources": []
 }

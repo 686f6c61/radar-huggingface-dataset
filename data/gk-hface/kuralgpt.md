@@ -2,77 +2,84 @@
 
 ## Resumen
 
-KuralGPT es un modelo publicado en Hugging Face por el usuario gk-hface bajo licencia Apache 2.0. El repositorio no incluye model card descriptiva: el README se limita a la declaración de licencia, sin información sobre arquitectura, tamaño, datos de entrenamiento ni capacidades. El nombre sugiere un posible enfoque en turco (Kural es una palabra turca que significa "regla"), pero esta interpretación no está confirmada por ninguna documentación oficial.
+KuralGPT es un modelo de generación de texto de tipo GPT-2 entrenado desde cero por el desarrollador independiente gk-hface. Su propósito declarado es generar citas breves de sabiduría en inglés, junto con una explicación, a partir de una petición genérica o temática. Los temas de entrenamiento se inspiran en el Thirukkural, una obra clásica de la literatura tamil, aunque el propio autor advierte que las líneas generadas no son versos auténticos del Thirukkural.
 
-El modelo no registra descargas ni interacciones en el momento de la consulta, y su fecha de creación aparece como diciembre de 2026, lo que resulta anómalo y puede indicar un problema de metadatos o una publicación de prueba. No hay pipeline declarado ni idiomas especificados en las etiquetas del repositorio.
+Se trata de un modelo experimental de tamaño muy reducido: 12,4 millones de parámetros totales, seis bloques decodificadores de anchura 384, ocho cabezas de atención y una longitud de contexto de 512 tokens. El vocabulario es un BPE a nivel de byte orientado a 4096 tokens. El modelo se distribuye en formato safetensors y GGUF, lo que facilita su ejecución en hardware modesto, incluso en CPU.
 
-Dada la ausencia total de documentación técnica, esta ficha se limita a reflejar los datos verificables del repositorio y marca explícitamente como "no disponible" cualquier especificación que no pueda confirmarse. Cualquier evaluación de idoneidad para producción requeriría inspeccionar directamente los pesos y la configuración del modelo.
+Su relevancia es limitada y acotada al ámbito de la experimentación: no compite con modelos de propósito general ni está pensado para producción. Resulta útil como ejemplo didáctico de entrenamiento desde cero de un transformer pequeño sobre un corpus temático concreto, y como banco de pruebas para pipelines de inferencia ligeros. El autor lo describe explícitamente como un experimento y no como un generador de citas fiable.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decodificador (estilo GPT-2), 6 bloques, anchura 384, 8 cabezas de atención |
+| Parámetros totales | 12.417.024 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantización | no disponible (se distribuye GGUF f16; no se detallan otras cuantizaciones) |
+| Idiomas soportados | inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors y GGUF (model-f16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura híbrida o cualquier otra variante.
+KuralGPT es un transformer decodificador de arquitectura GPT-2 con seis bloques, anchura de 384, ocho cabezas de atención, dropout de 0,2 y una ventana de contexto de 512 tokens. El vocabulario es un BPE a nivel de byte con objetivo de 4096 tokens. El entrenamiento se realizó desde cero, sin partir de pesos preentrenados.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta sección queda pendiente de documentación por parte del autor.
+El proceso de entrenamiento tuvo dos fases. En la fase de calentamiento se usaron las 1330 conversaciones numeradas del Kural, con sus traducciones y explicaciones en inglés. En la fase de citas se emplearon las 1330 traducciones tradicionales convertidas, etiquetadas explícitamente como tradicionales, más 400 pares de cita y explicación escritos aparte. Los pares originales recibieron variantes de prompt genéricas y temáticas y se repitieron para equilibrar el conjunto. El entrenamiento se ejecutó en Apple MPS durante 14 épocas de calentamiento y 5 épocas de citas, con recuentos de épocas derivados de un barrido previo con conjunto de validación. El ajuste final no incluye partición de validación. El corpus original contiene traducciones al inglés, no escritura tamil, y el modelo genera únicamente en inglés. No se documenta el número total de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No hay confirmación de soporte de tool calling o function calling.
-- No hay confirmación de soporte para agentes o razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües más allá de la posible asociación del nombre con el turco, que no está verificada.
-- No hay confirmación de modos especiales como thinking mode, visión o audio.
+- Generación de texto breve en inglés con el formato de dos campos `Wisdom Quote:` y `Explanation:`.
+- Generación de citas de sabiduría a partir de peticiones genéricas o temáticas (por ejemplo, sobre la paciencia).
+- Seguimiento de un prompt de sistema fijo que instruye a no afirmar que la cita es un verso del Thirukkural.
+- No dispone de tool calling ni de function calling.
+- No soporta razonamiento multi-paso ni comportamiento agente.
+- Capacidad multilingüe limitada al inglés; no se documenta soporte de otros idiomas.
+- No dispone de modo de razonamiento explícito, visión ni audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información verificable sobre arquitectura, tamaño, contexto y capacidades. Cualquier aplicación práctica requeriría primero una evaluación directa del modelo. A modo de orientación general, los escenarios que podrían explorarse una vez inspeccionado el repositorio serían:
-
-- Evaluación experimental en investigación: cargar los pesos y ejecutar pruebas controladas para determinar el comportamiento real del modelo antes de considerar cualquier uso.
-- Pruebas de integración en pipelines de inferencia: verificar compatibilidad con vLLM, llama.cpp o TGI una vez identificado el formato de pesos.
-- Análisis de licencia y cumplimiento: la licencia Apache 2.0 permite uso comercial, pero conviene auditar el origen de los datos de entrenamiento, que no está documentado.
-- Prototipado interno: usar el modelo en entornos de desarrollo no críticos mientras se recopila documentación adicional.
-- Comparación empírica con modelos conocidos: medir calidad y latencia en tareas estándar para situarlo frente a alternativas documentadas.
-- Docencia y experimentación con modelos open source: servir como ejemplo de repositorio sin model card y de la importancia de la documentación en la publicación de modelos.
+- Demostración didáctica de entrenamiento desde cero: sirve para ilustrar en un curso o artículo cómo se entrena un transformer pequeño sobre un corpus temático y cómo se empaqueta en safetensors y GGUF.
+- Pruebas de pipelines de inferencia ligeros: al ocupar unos 0,2 GB, permite validar integraciones con transformers y llama.cpp en entornos con recursos mínimos.
+- Generación de texto de relleno temático en prototipos: puede producir citas y explicaciones breves para maquetar interfaces de aplicación antes de conectar un modelo de producción.
+- Experimentación con prompts de sistema y marcadores de rol: el modelo depende de un prefijo concreto (`<|system|>`, `<|user|>`, `<|assistant|>`), lo que lo convierte en un caso práctico para estudiar el formateo de prompts.
+- Evaluación de robustez en modelos pequeños: útil para medir alucinación y coherencia en modelos de 12 millones de parámetros dentro de trabajos de investigación sobre escalado.
+- Ejecución en CPU y dispositivos de bajos recursos: su tamaño permite desplegarlo en entornos sin GPU para pruebas de latencia y consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el número de parámetros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; dependerá del formato de pesos, que no se especifica.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en f16 (12,4 millones de parámetros, aproximadamente 25 MB de pesos en f16); el repo completo ocupa 0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el modelo se entrenó en Apple MPS, por lo que también funciona en Apple Silicon.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1050, RTX 3060, RTX 4090 y similares; también en CPU.
+- Opciones de despliegue: transformers (librería indicada en la model card), llama.cpp con `model-f16.gguf`, y text-generation-inference según los tags del repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos sobre arquitectura, tamaño o rendimiento, no es posible establecer una comparación fundamentada con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KuralGPT | 12,4 M | 512 | inglés | Apache 2.0 | Hugging Face |
+| GPT-2 small | 124 M | 1024 | inglés | MIT | Hugging Face |
+| DistilGPT-2 | 82 M | 1024 | inglés | Apache 2.0 | Hugging Face |
+
+La comparación se limita a arquitecturas GPT-2 de pequeño tamaño, ya que no se dispone de benchmarks publicados de KuralGPT que permitan contrastar rendimiento. KuralGPT es aproximadamente diez veces menor que GPT-2 small y está especializado en un dominio muy concreto, mientras que los modelos comparados son de propósito general.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre entrenamiento, datos, sesgos o evaluación.
-- Riesgo elevado de alucinación y comportamiento impredecible al no conocerse el proceso de alineamiento.
-- Imposibilidad de verificar sesgos conocidos por falta de documentación.
-- Se desconoce la cobertura idiomática real; la posible orientación al turco es una inferencia no confirmada.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de trazabilidad sobre los datos de entrenamiento supone un riesgo legal que conviene evaluar antes de desplegar en producción.
-- La fecha de creación registrada (diciembre de 2026) es inconsistente y sugiere metadatos erróneos o una publicación de prueba.
-- Cero descargas y cero interacciones: no existe validación por parte de la comunidad.
-- No apto para producción sin una auditoría técnica previa de los pesos y la configuración.
+- El propio autor lo califica de experimento y de generador de citas no fiable; las salidas pueden ser incoherentes o repetitivas.
+- Riesgo elevado de alucinación: puede producir citas que parezcan atribuibles al Thirukkural pese a la instrucción del prompt de sistema de no hacerlo.
+- El ajuste final no incluye partición de validación, por lo que no hay métricas objetivas de generalización.
+- Contexto muy corto (512 tokens), insuficiente para conversaciones multi-turno o documentos largos.
+- Solo genera en inglés; no hay soporte documentado de tamil ni de otros idiomas.
+- Sesgos conocidos: no documentados, pero al derivarse de traducciones al inglés de una obra clásica tamil, puede reflejar sesgos de traducción y de selección del corpus.
+- Licencia Apache 2.0, que permite uso comercial, pero el propio autor desaconseja su uso en producción dada la fiabilidad limitada.
+- Dependencia de un prefijo de prompt concreto; fuera de ese formato el comportamiento puede degradarse.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gk-hface/KuralGPT
+- Modelo en Hugging Face: https://huggingface.co/gk-hface/KuralGPT
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

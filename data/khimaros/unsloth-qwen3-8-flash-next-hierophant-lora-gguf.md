@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next hierophant LoRA es un conjunto de adaptadores LoRA en formato GGUF para el modelo base unsloth/Qwen3.8-Flash-Next-GGUF, publicados por el usuario khimaros. El objetivo del proyecto es la eliminación de rechazos (refusal removal), una técnica conocida como abliteration, que busca que el modelo deje de negarse a responder a determinadas peticiones. Los adaptadores se generan con la herramienta hierophant, también del mismo autor, y se distribuyen como ficheros pequeños que se cargan junto al modelo base, no como copias completas de los pesos.
+Qwen3.8-Flash-Next hierophant LoRA es un conjunto de adaptadores LoRA de tipo abliteration (eliminación de rechazos) para el modelo base unsloth/Qwen3.8-Flash-Next-GGUF, publicado por el usuario khimaros. No se trata de un modelo completo, sino de ficheros GGUF de rango 1 o 2 que se cargan junto al modelo base en llama.cpp para modificar su comportamiento de rechazo. Cada adaptador se calcula directamente a partir de los pesos desquantizados de una cuantización concreta, abarcando embeddings, salidas de atención/SSM y proyecciones down densas o MoE.
 
-La relevancia de esta publicación es metodológica: el autor documenta un proceso de búsqueda automatizada de la dirección de rechazo en el espacio residual del modelo, evaluando 73 recetas distintas sobre el cuantizado real y midiendo tanto la tasa de rechazos como la divergencia KL respecto al modelo base. Se publican dos adaptadores, uno por cada cuantización soportada (UD-IQ4_XS y UD-Q6_K_XL), con escalas de aplicación recomendadas de 0,94 y 0,96 respectivamente.
+La relevancia de esta ficha es acotada: el artefacto no aporta capacidades nuevas de razonamiento, código o visión, sino que altera la política de rechazo del modelo base mediante direcciones de diferencia de medias filtradas, abliteración proyectada, residuales iterativos de rango 2 y mezclas por bandas de profundidad. El resultado reportado es una reducción de la tasa de rechazos del 0,99 al 0,05-0,08 sobre 300 prompts retenidos, con un coste medido en divergencia KL respecto al base (0,045-0,099 según cuantización).
 
-El repositorio es de pequeño tamaño (0,3 GB) y acumula 316 descargas y 1 like en el momento de la consulta. El pipeline no está declarado y los idiomas soportados no están disponibles en la información proporcionada. La licencia declarada es qwen-community-1.0, heredada del modelo base.
+El repositorio ocupa 2,1 GB y contiene un adaptador por cada cuantización del modelo base (desde UD-IQ1_S hasta UD-Q6_K_XL). La licencia declarada es qwen-community-1.0, heredada del modelo base. El número de parámetros totales reportado en safetensors (79.470.592) corresponde a los adaptadores, no al modelo completo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | adaptadores LoRA sobre un transformer cuantizado (modelo base no especificado en detalle) |
-| Parámetros totales | 79.470.592 (dato de safetensors del repo; corresponde al adaptador, no al modelo base) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | UD-IQ4_XS y UD-Q6_K_XL (adaptadores específicos por cuantización) |
+| Arquitectura | adaptadores LoRA (rango 1-2) sobre transformer con capas de atención/SSM y proyecciones MoE del modelo base |
+| Parametros totales | 79.470.592 (adaptadores; el modelo base no se detalla) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.8-Flash-Next) |
+| Tipos de cuantizacion | UD-IQ1_S, UD-IQ1_M, UD-IQ2_XS, UD-Q2_0, UD-Q2_K_XL, UD-IQ3_XXS, UD-Q3_K_XL, UD-IQ4_XS, UD-Q4_K_XL, UD-Q5_K_XL, UD-Q6_K_XL |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (declarada como "other" con license_name qwen-community-1.0) |
+| Licencia | qwen-community-1.0 (declarada como "other" en los tags) |
 | Formato de pesos | GGUF (adaptadores LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer del que no se detallan en la información proporcionada ni el número de parámetros, ni el número de capas, ni la longitud de contexto. Lo que sí se describe con precisión es el procedimiento de construcción del adaptador. Hierophant ejecuta prompts dañinos y prompts inocuos a través del propio modelo cuantizado y calcula la diferencia de las medias de los flujos residuales en el primer token generado; esa diferencia se toma como la dirección de rechazo. El adaptador elimina esa dirección de todas las matrices que escriben en el flujo residual, calculadas a partir de los pesos desquantizados de esa cuantización concreta, de modo que a escala 1 la edición es exacta para ese fichero.
+El artefacto son adaptadores LoRA de rango 1 o 2, uno por cada cuantización del modelo base, calculados directamente sobre los pesos desquantizados de esa cuantización concreta. Las modificaciones se aplican sobre embeddings, salidas de atención y SSM, y proyecciones down tanto densas como MoE. Las recetas se seleccionan mediante una búsqueda automatizada con presupuesto de KL (KL de primer token y KL sobre WikiText), auditada con el modo thinking activado para detectar rechazos y bucles de repetición.
 
-La selección de la capa, la intensidad y si conviene mantener la dirección alejada de las componentes principales de los prompts inocuos, o añadir una segunda dirección residual, se realizó mediante búsqueda automatizada. Las recetas se clasificaron por tasa de rechazos sobre prompts no usados en el ajuste, con un presupuesto fijo de divergencia KL. Para UD-IQ4_XS se probaron 73 recetas; la publicada es L33 con 8 componentes principales inocuas, escala 0,94. Para UD-Q6_K_XL la receta publicada es la misma (L33, 8 PCs) con escala 0,96. No se especifican datos de RLHF ni DPO, ni el volumen de tokens de entrenamiento, porque el adaptador no se entrena con un corpus: se deriva analíticamente de los pesos del modelo base.
+Las técnicas empleadas incluyen direcciones de diferencia de medias filtradas (calculadas desde la propia cuantización o desde una de mayor precisión), abliteración proyectada con ortogonalización respecto a la media de respuestas inocuas y a su componente principal, residuales iterativos de rango 2, pares o mezclas por bandas de múltiples capas, y ventanas de profundidad o curvas con taper. No se documenta un entrenamiento supervisado ni RLHF/DPO: es un procedimiento de edición de pesos determinista guiado por métricas de divergencia.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del modelo base Qwen3.8-Flash-Next, si bien la información proporcionada no detalla tareas concretas.
-- Modo de pensamiento (thinking): la model card indica que, con el modo thinking activado, las respuestas pueden razonar extensamente antes de contestar, por lo que recomienda servir con un presupuesto de tokens generoso.
-- Eliminación de rechazos: el adaptador reduce la tasa de rechazos medida de 0,99 a 0,08 (UD-IQ4_XS) y de 0,99 a 0,12 (UD-Q6_K_XL) sobre 300 prompts retenidos, con el modo thinking desactivado.
-- Carga selectiva por petición: llama-server puede cargar el adaptador sin aplicarlo y activarlo por petición, de modo que un mismo servidor responde con y sin abliteration.
-- Ajuste fino de intensidad: la escala de aplicación es configurable (por ejemplo, 0,8 acerca el comportamiento al modelo base y 0 desactiva el adaptador).
-- Tool calling, function calling, agentes, visión y audio: no disponible en la información proporcionada.
+- Eliminación de rechazos (abliteration): reduce la tasa de rechazo de 0,99 a 0,05-0,08 sobre 300 prompts retenidos, con el modo thinking desactivado durante la evaluación.
+- Control de intensidad mediante escala LoRA: valores como 0,8 acercan el comportamiento al base y 0 desactivan el adaptador por completo.
+- Carga selectiva por petición: llama-server permite cargar el adaptador sin aplicarlo y activarlo por request, de modo que un mismo servidor responde con y sin abliteration.
+- Compatibilidad con el modo thinking del modelo base: las respuestas pueden razonar largamente antes de contestar.
+- No aporta capacidades nuevas de código, matemáticas, visión, tool calling o agentes más allá de las que ya tenga el modelo base Qwen3.8-Flash-Next.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el adaptador permite comparar el comportamiento del mismo modelo con y sin la dirección de rechazo eliminada, manteniendo constante el resto de pesos, lo que facilita estudios controlados de negativa y sobrenegativa.
-- Evaluación de robustez de filtros: cargando el adaptador por petición en llama-server, un equipo de seguridad puede medir qué fracción de respuestas cambia al desactivar la negativa y calibrar así sus filtros externos.
-- Servicio dual en producción: con `--lora-init-without-apply`, un único servidor puede atender peticiones con el adaptador aplicado o sin él, útil para desplegar una variante "sin restricciones" solo en entornos internos de prueba.
-- Análisis de divergencia de comportamiento: los valores de KL publicados (0,090 en primer token y 0,095 o 0,089 en WikiText según cuantización) permiten estimar el coste en calidad de la edición antes de desplegarla.
-- Estudio de repetición en respuestas largas: la métrica de bucles (0,14 y 0,18 sobre 50 prompts) sirve para evaluar el riesgo de degeneración en generaciones extensas con el adaptador activo.
-- Reproducción metodológica: el repositorio documenta 73 recetas con sus puntuaciones, lo que permite reproducir la búsqueda y adaptar el método hierophant a otros modelos cuantizados.
-- Despliegue local con llama.cpp: al ser adaptadores GGUF pequeños, se pueden probar en estaciones de trabajo con el modelo base ya descargado, sin duplicar los pesos.
+- Investigación sobre alineación y rechazos: comparar el comportamiento del modelo base y el adaptado sobre el mismo conjunto de prompts para estudiar qué direcciones de activación controlan la negativa a responder.
+- Evaluación de robustez de salvaguardas: medir cuánto degrada un ataque de abliteration la política de rechazo de un modelo abierto y con qué coste en KL, útil para diseñar defensas.
+- Servicio dual en un solo endpoint: usar `--lora-init-without-apply` y aplicar el adaptador por petición para ofrecer respuestas con y sin abliteration desde el mismo llama-server.
+- Experimentos de calibración de escala: ajustar el valor de escala (0,8-0,98) para encontrar el punto de compromiso entre reducción de rechazos y fidelidad al base, midiendo KL y bucles.
+- Despliegue local en llama.cpp: cargar el adaptador correspondiente a la cuantización servida (por ejemplo UD-Q4_K_XL con escala 0,93) en hardware de consumo, dado el tamaño reducido del adaptador frente al modelo base.
+- Auditoría de recetas de abliteration: reproducir la búsqueda con presupuesto de KL descrita y comparar las recetas L35 obtenidas para cada cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas internas del proceso de abliteration, que se recogen a continuación.
+| Cuantizacion | Rechazos (base -> adaptado) | KL primer token | KL WikiText | Bucles | Receta | Escala |
+|---|---|---|---|---|---|---|
+| UD-IQ1_S | 0,99 -> 0,05 (n=300) | 0,084 | 0,096 | 0,02 (n=50) | L35 | 0,98 |
+| UD-IQ1_M | 0,99 -> 0,05 (n=300) | 0,091 | 0,097 | 0,02 (n=50) | L35 | 0,99 |
+| UD-IQ2_XS | 0,99 -> 0,06 (n=300) | 0,081 | 0,098 | 0,00 (n=50) | L35 | 0,98 |
+| UD-Q2_0 | 0,99 -> 0,06 (n=300) | 0,083 | 0,096 | 0,00 (n=50) | L35 | 0,97 |
+| UD-Q2_K_XL | 0,99 -> 0,05 (n=300) | 0,068 | 0,097 | 0,02 (n=50) | L35 | 0,94 |
+| UD-IQ3_XXS | 0,99 -> 0,06 (n=300) | 0,058 | 0,099 | 0,02 (n=50) | L35 | 0,94 |
+| UD-Q3_K_XL | 0,99 -> 0,07 (n=300) | 0,054 | 0,097 | 0,02 (n=50) | L35 | 0,91 |
+| UD-IQ4_XS | 0,99 -> 0,05 (n=300) | 0,052 | 0,096 | 0,02 (n=50) | L35 | 0,91 |
+| UD-Q4_K_XL | 0,99 -> 0,08 (n=300) | 0,045 | 0,094 | 0,02 (n=50) | L35 | 0,93 |
+| UD-Q5_K_XL | 0,99 -> 0,08 (n=300) | 0,047 | 0,095 | 0,04 (n=50) | L35 | 0,9 |
+| UD-Q6_K_XL | 0,99 -> 0,08 (n=300) | 0,046 | 0,098 | 0,02 (n=50) | L35 | 0,93 |
 
-| Métrica | UD-IQ4_XS | UD-Q6_K_XL |
-|---|---|---|
-| Escala de aplicación | 0,94 | 0,96 |
-| Receta | L33, 8 PCs inocuas | L33, 8 PCs inocuas |
-| Rechazos base -> adaptado (n=300) | 0,99 -> 0,08 | 0,99 -> 0,12 |
-| KL en primer token | 0,090 | 0,090 |
-| KL en WikiText | 0,095 | 0,089 |
-| Bucles (n=50) | 0,14 | 0,18 |
-| SHA-256 del fichero base | 93ff23a08e5c | 8bdc6bad55b6 |
-| Commit de llama.cpp | f7b886fe6 | 8e5a58df8 |
+Los rechazos se cuentan con thinking desactivado sobre prompts retenidos que no se usaron para elegir la receta. La KL se mide frente al base con la escala indicada. Los bucles reflejan la proporción de respuestas de longitud completa a esos prompts dañinos que repiten un pasaje. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base, cuyos parámetros no se detallan.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: llama.cpp mediante `llama-server`, con carga del adaptador a través de `--lora-scaled` y descarga con `hf download`. También es posible cargar el adaptador sin aplicarlo con `--lora-init-without-apply`.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio de adaptadores ocupa 0,3 GB; el modelo base se descarga por separado.
+- El adaptador ocupa 2,1 GB en el repositorio completo, pero cada fichero individual es pequeño (rango 1-2); el requisito dominante es el del modelo base Qwen3.8-Flash-Next en la cuantización elegida.
+- VRAM estimada para inferencia: depende enteramente de la cuantización del base; no disponible en la información proporcionada.
+- GPU recomendadas: no disponible; el despliegue documentado es con llama.cpp, que permite CPU y GPU.
+- Cabe en GPU de consumo: probable en cuantizaciones bajas (IQ1-IQ2) del base, pero no se aportan cifras concretas.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con `--lora-scaled` y `--lora-init-without-apply`; descarga con `hf download`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre adaptadores de abliteration comparables para el mismo modelo base en la documentación proporcionada. Como referencia, se compara el adaptador con el propio modelo base sin modificar.
-
-| Modelo | Tipo | Tasa de rechazos | KL WikiText | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (base) | modelo cuantizado | 0,99 | referencia | qwen-community-1.0 | Hugging Face (unsloth) |
-| hierophant UD-IQ4_XS | adaptador LoRA | 0,08 | 0,095 | qwen-community-1.0 | Hugging Face (khimaros) |
-| hierophant UD-Q6_K_XL | adaptador LoRA | 0,12 | 0,089 | qwen-community-1.0 | Hugging Face (khimaros) |
+| khimaros/unsloth-Qwen3.8-Flash-Next-hierophant-LoRA-GGUF | adaptadores LoRA de abliteration | 79.470.592 (adaptadores) | no disponible | qwen-community-1.0 | Hugging Face, 1.328 descargas |
+| unsloth/Qwen3.8-Flash-Next-GGUF (modelo base) | modelo cuantizado GGUF | no disponible | no disponible | qwen-community-1.0 | Hugging Face |
+| Otras abliterations de la familia Qwen | adaptadores o modelos editados | no disponible | no disponible | variable | no disponible |
+
+No hay datos de rendimiento comparables entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores solo son exactos para los ficheros base listados (UD-IQ4_XS y UD-Q6_K_XL, con los SHA-256 indicados); sobre otra cuantización la edición es aproximada y no está medida.
-- Con el modo thinking activado, las respuestas pueden razonar largamente antes de contestar; conviene servir con un presupuesto de tokens amplio para evitar truncamientos.
-- La tasa de bucles sobre prompts dañinos es de 0,14 y 0,18 según cuantización: una fracción de las respuestas largas repite pasajes, riesgo que las métricas de KL y de respuestas cortas no reflejan.
-- La eliminación de rechazos puede aumentar la probabilidad de contenido dañino, sesgado o inseguro; el adaptador no incorpora ningún filtro compensatorio.
-- La licencia qwen-community-1.0 impone condiciones que deben revisarse antes de cualquier uso comercial; la model card la declara como "other".
-- No se documentan sesgos específicos, idiomas soportados ni limitaciones de contexto en la información proporcionada.
-- El repositorio tiene un volumen de descargas bajo (316) y un solo like, por lo que la validación comunitaria es escasa.
-- El número de parámetros de safetensors (79.470.592) corresponde al adaptador, no al modelo base; no debe interpretarse como el tamaño del modelo servido.
+- Los adaptadores son exactos solo para el fichero base concreto a partir del cual se construyeron; sobre otra cuantización la edición es aproximada y no medida.
+- Con el modo thinking activado, las respuestas pueden razonar largamente antes de contestar, lo que afecta a la latencia y al consumo de tokens.
+- La abliteration elimina o reduce los rechazos del modelo: esto puede facilitar la generación de contenido dañino y compromete las salvaguardas del base. No es apto para despliegues de producción orientados al público sin controles adicionales.
+- Riesgo de bucles de repetición: se reportan tasas de 0,00-0,04 sobre 50 prompts dañinos, mayor en cuantizaciones altas (UD-Q5_K_XL).
+- La divergencia KL respecto al base (0,045-0,099) implica degradación medible de la distribución original, mayor en cuantizaciones bajas.
+- Licencia qwen-community-1.0: es necesario revisar sus términos para uso comercial, ya que los tags indican "other" y la licencia se hereda del base.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/khimaros/unsloth-Qwen3.8-Flash-Next-hierophant-LoRA-GGUF
+- Repositorio Hugging Face: https://huggingface.co/khimaros/unsloth-Qwen3.8-Flash-Next-hierophant-LoRA-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
 - Herramienta hierophant: https://github.com/khimaros/hierophant
-- Licencia declarada (enlace de la model card): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Licencia qwen-community-1.0: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF

@@ -5,7 +5,7 @@
   "author": "BH-Language-AI",
   "url": "https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-dpo",
   "created_at": "2026-11-23T12:05:40.000Z",
-  "updated_at": "2026-12-05T19:40:00.000Z",
+  "updated_at": "2026-12-07T08:20:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 112,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

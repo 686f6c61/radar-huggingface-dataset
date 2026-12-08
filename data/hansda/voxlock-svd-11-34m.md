@@ -2,101 +2,90 @@
 
 ## Resumen
 
-VoxLock-SVD-11.34M es una compresión por descomposición en valores singulares (SVD) del modelo VoxLock de Arbaz Siddiqui, orientada a la extracción de un hablante objetivo (target-speaker extraction) a partir de una mezcla de audio y una referencia de tres segundos de la voz que se desea aislar. Lo publica el usuario Hansda como un derivado de pesos finos sobre el checkpoint base `arbazsiddiqui/voxlock`, sin ningún paso adicional de entrenamiento: los parámetros se obtienen directamente del profesor mediante factorización de proyecciones.
+VoxLock SVD 11.34M es un modelo de extraccion de hablante objetivo (target-speaker extraction) publicado por el usuario Hansda en Hugging Face. Se trata de una compresion mediante descomposicion en valores singulares (SVD) del modelo VoxLock original de Arbaz Siddiqui, que contaba con 27,24 millones de parametros. El modelo resultante conserva 11.350.002 parametros distribuidos en seis bloques y permite aislar la voz de una persona concreta dentro de una grabacion mezclada, utilizando como referencia una muestra separada de tres segundos de su habla.
 
-El modelo resuelve un problema concreto de separación de fuentes: dado un audio mezclado con varias voces, aislar la voz de una persona concreta usando una muestra de inscripción (enrollment) separada. Frente al profesor de 27,24 M de parámetros, esta versión reduce el tamaño a 11,35 M manteniendo los seis bloques recurrentes del separador y las cuatro capas ECAPA de características de hablante, con una pérdida de calidad medida en torno a 0,6 dB de mejora SI-SDR en mezclas multilingües.
+El modelo resuelve el problema clasico de la separacion de fuentes de audio cuando se conoce de antemano la identidad del hablante de interes: en lugar de separar todas las voces presentes en la mezcla, extrae unicamente la del hablante cuya huella vocal se proporciona como referencia. Esto resulta especialmente util en escenarios de grabaciones telefonicas, entrevistas, reuniones o material audiovisual donde conviene aislar a un interlocutor concreto.
 
-Es relevante para desarrolladores que necesitan ejecutar separación de hablante en CPU o en hardware modesto, ya que el modelo completo en precisión nativa ocupa 45,54 MB y el código de inferencia funciona localmente con PyTorch. La licencia Apache-2.0 facilita su integración en productos comerciales.
+La relevancia de esta variante radica en su reducido tamano: los pesos en precision completa ocupan 45,54 MB y el repositorio completo apenas 0,1 GB, lo que facilita su despliegue local con PyTorch sin necesidad de infraestructura GPU dedicada. La model card incluye ejemplos de escucha comparativos en ingles e idiomas indicos (hindi, bengali, gujarati, malayalam y telugu), lo que sugiere capacidad multilingue aunque no se declaren idiomas oficiales en los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Separador recurrente de seis bloques con capas ECAPA para características de hablante a nivel de trama; proyecciones de máscara por banda y de enrollment factorizadas por SVD |
+| Arquitectura | No disponible (compresion SVD de seis bloques del modelo VoxLock) |
 | Parametros totales | 11.350.002 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa la mezcla completa; la memoria crece con la duración) |
-| Tipos de cuantizacion | No disponible (pesos en precisión completa; 45,54 MB) |
-| Idiomas soportados | No especificado de forma explícita; evaluación con mezclas en bengalí, guyaratí, hindi, malabar y telugu, además de inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (carga directa con PyTorch) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en precision completa, 45,54 MB) |
+| Idiomas soportados | No declarados; ejemplos en ingles, hindi, bengali, gujarati, malayalam y telugu |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un separador de hablante con seis bloques recurrentes y cuatro capas ECAPA que generan características de hablante a nivel de trama. Sobre esa base, esta release aplica una descomposición en valores singulares truncada: las proyecciones de máscara por banda se factorizan a rango 10 y las proyecciones de enrollment a rango 12, únicamente donde la factorización reduce el número de parámetros. No hay actualizaciones de optimizador: los pesos proceden directamente del profesor.
+La informacion disponible indica que VoxLock SVD 11.34M es una compresion del modelo VoxLock original (27,24 millones de parametros) obtenida mediante descomposicion en valores singulares (SVD), reduciendo el numero de parametros a 11.350.002 organizados en seis bloques. No se detalla en la model card la arquitectura interna exacta del modelo base (tipo de capas, mecanismo de atencion, codificador de referencia del hablante ni estrategia de fusion entre la mezcla y la huella vocal). Tampoco se especifican los datos de entrenamiento, el numero de horas de audio utilizadas, la composicion del dataset ni si se aplicaron tecnicas de ajuste fino adicionales tras la compresion SVD.
 
-El modelo base VoxLock se entrenó con LibriSpeech y AMI según la receta upstream, y construye sobre REAL-TSE, WeSep y WeSpeaker. Esta compresión no añade entrenamiento ni ajuste fino, por lo que hereda las características del profesor con la degradación introducida por el truncamiento de rango. El pipeline es audio-a-audio: entrada de mezcla mono a 16 kHz más una referencia de tres segundos, salida de un WAV float de 16 kHz con la misma duración.
+El modelo base VoxLock esta documentado en el paper arXiv:2610.40727, al que se remite desde la model card. La unica innovacion tecnica explicitamente descrita es el propio proceso de compresion por SVD, que reduce el tamano del modelo a menos de la mitad manteniendo, segun los ejemplos cualitativos publicados, una calidad de extraccion comparable a la del profesor. No se aportan detalles sobre destilacion, fine-tuning posterior a la compresion ni metricas objetivas de degradacion.
 
 ## Capacidades
 
-- Extracción de hablante objetivo a partir de una referencia de voz de tres segundos.
-- Separación de mezclas con dos hablantes y con ruido de multitud (crowd noise).
-- Funcionamiento multilingüe: evaluación con bengalí, guyaratí, hindi, malabar y telugu, además de inglés.
-- Procesamiento de la mezcla completa en una sola pasada, con salida de la misma duración que la entrada.
-- Ejecución en CPU con PyTorch (el ejemplo incluido fija dos hilos).
-- Reutilización del modelo para un segundo hablante conocido ejecutándolo de nuevo con otra referencia.
-- No soporta tool calling, agentes, visión ni generación de texto: es exclusivamente audio-a-audio.
+- Extraccion de hablante objetivo: aisla la voz de una persona concreta a partir de una mezcla de audio y una muestra de referencia de tres segundos de ese mismo hablante.
+- Separacion de voces solapadas: gestiona escenarios de dos voces hablando simultaneamente.
+- Robustez ante interrupciones: los ejemplos publicados cubren casos en los que el hablante objetivo deja de hablar mientras el otro continua, y situaciones de interrupcion tardia.
+- Soporte multilingue observado: se han publicado ejemplos en ingles, hindi, bengali, gujarati, malayalam y telugu.
+- Inferencia local: el codigo de inferencia funciona en local con PyTorch cargando directamente el estudiante.
+- Entrada y salida de audio: pipeline audio-to-audio, sin capacidades de texto, vision ni tool calling.
+- No dispone de modo de razonamiento, function calling ni soporte de agentes.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de entrevistas: dado un audio con entrevistador y entrevistado solapados, se aísla la voz del entrevistado usando tres segundos de una grabación limpia previa, lo que permite transcribir después con menos interferencias.
-- Postproducción de pódcasts y vídeos: separar la voz del locutor principal de ruido de fondo o de otras voces en una toma con micrófono compartido, aprovechando que el modelo procesa la mezcla completa y devuelve la misma duración.
-- Preparación de datasets de ASR: aislar hablantes concretos en corpus multilingües (hindi, telugu, bengalí, etc.) para reducir la contaminación entre voces antes del etiquetado.
-- Análisis forense de audio: extraer la voz de una persona concreta de una grabación con varias voces, usando una referencia de su voz obtenida de otra fuente, con la advertencia de que el rendimiento en entornos de cafetería distante es limitado.
-- Transcripción de reuniones: separar por hablante conocido antes de pasar el audio a un motor de ASR, ejecutando el modelo en CPU en el propio equipo del usuario.
-- Filtrado de ruido de multitud: en grabaciones con ruido de fondo denso, aislar la voz objetivo para mejorar la inteligibilidad en sistemas de comunicación o accesibilidad.
-- Prototipado en dispositivos con recursos limitados: al ocupar 45,54 MB en precisión completa y 11,35 M de parámetros, cabe en entornos de CPU y en GPUs de consumo para pruebas de concepto.
+- Aislamiento de interlocutor en grabaciones telefonicas: dado un audio de llamada con ruido de fondo y otras voces, se extrae unicamente la voz del cliente usando una muestra de referencia de tres segundos, lo que facilita la transcripcion y el analisis posterior.
+- Limpieza de entrevistas y podcasts: cuando varias personas hablan a la vez, se puede aislar la pista de un invitado concreto para reeditar el audio o generar subtitulos dirigidos a esa persona.
+- Analisis forense de audio: extraer la voz de un sujeto de interes a partir de una grabacion de referencia permite mejorar la inteligibilidad de una mezcla compleja antes de un analisis pericial.
+- Preprocesado para reconocimiento automatico del habla (ASR): al reducir la interferencia de otras voces, se mejora la precision de sistemas ASR en reuniones y llamadas multiparticipe.
+- Produccion audiovisual y doblaje: separar la voz de un actor o locutor de una mezcla con musica y otros sonidos para reutilizarla en una nueva edicion o doblaje.
+- Investigacion en separacion de fuentes: al ser un modelo de 11,34 M de parametros con licencia Apache 2.0, sirve como linea base ligera y reproducible para experimentos academicos de extraccion de hablante.
+- Despliegue en dispositivos con recursos limitados: su tamano reducido (45,54 MB en precision completa) permite integrarlo en aplicaciones de escritorio o entornos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (evaluación en PyTorch sobre la mezcla completa):
-
-| Evaluación | VoxLock profesor | Esta release |
-|---|---:|---:|
-| Mezclas multilingües, mediana de mejora SI-SDR (296 clips) | 5,18 dB | 4,55 dB |
-| Voz correcta en los mismos 296 clips | 221/296 | 226/296 |
-| Solapamiento inglés de dos hablantes, mediana de mejora (4 clips) | 12,83 dB | 11,52 dB |
-| Ruido de multitud en inglés, mediana de mejora (4 clips) | 6,97 dB | 6,70 dB |
-| Subconjunto de cafetería distante, voz correcta | 14/60 | 15/60 |
-
-Las mezclas multilingües provienen de IndicContextEval y NISP; la prueba inglesa usa cuatro hablantes de LibriSpeech test-clean. No se han publicado resultados de WER ni de tasas de fuga del estudiante en el benchmark completo de Krisp.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye comparaciones cualitativas mediante ejemplos de audio (mezcla, referencia, profesor y estudiante) en distintos escenarios e idiomas, sin metricas objetivas como SI-SNR, SDR, BSS Eval ni tasas de error de reconocimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; los pesos en precisión completa ocupan 45,54 MB, por lo que la inferencia cabe holgadamente en cualquier GPU moderna. El consumo de memoria crece con la duración del audio.
-- GPU recomendadas: cualquier GPU con al menos unos pocos cientos de MB libres; el modelo es viable incluso sin GPU.
-- Cabe en GPU de consumo: sí, en cualquier RTX o equivalente; también funciona en CPU (el ejemplo oficial usa `device="cpu"` y `torch.set_num_threads(2)`).
-- Opciones de despliegue: PyTorch con torchaudio (versiones 2.11.0 en el ejemplo), carga directa mediante `VoxLockSVD.from_directory`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; dependen de la duración del audio y del hardware.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (pesos de 45,54 MB); el consumo real dependera del tamano de los buffers de audio y del framework.
+- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM es suficiente; tambien funciona en CPU para audios de duracion moderada.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: PyTorch nativo (carga directa del estudiante); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Mejora SI-SDR multilingüe (mediana) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| VoxLock (profesor) | 27.242.122 | No disponible | 5,18 dB | No disponible en la información | Hugging Face (`arbazsiddiqui/voxlock`) |
-| VoxLock-SVD-11.34M (esta release) | 11.350.002 | No disponible | 4,55 dB | Apache-2.0 | Hugging Face (`Hansda/VoxLock-SVD-11.34M`) |
-| Alternativas de separación de hablante (p. ej. REAL-TSE, WeSep) | No disponible | No disponible | No disponible | No disponible | Repositorios upstream citados |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VoxLock SVD 11.34M | 11,35 M | No disponible | Extraccion de hablante objetivo | Apache 2.0 | Hugging Face |
+| VoxLock (profesor) | 27,24 M | No disponible | Extraccion de hablante objetivo | No disponible en la informacion | Hugging Face (arbazsiddiqui/voxlock) |
+| Alternativas de separacion de fuentes | No disponible | No disponible | Separacion ciega de fuentes | No disponible | No disponible |
+
+No se dispone de datos objetivos de rendimiento que permitan una comparacion cuantitativa con otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo realiza extracción de hablante conocido; la descubierta automática de hablantes no está soportada ni evaluada.
-- No hay seguimiento persistente de hablantes ni evaluación de latencia en streaming; el modelo procesa la mezcla completa de una vez.
-- El rendimiento en entornos de cafetería distante es bajo: solo 15 de 60 clips con la voz correcta en el subconjunto evaluado.
-- La evaluación inglesa se basa en solo cuatro clips, por lo que las cifras de 11,52 dB y 6,70 dB tienen escasa significación estadística.
-- La compresión SVD introduce una degradación medible frente al profesor (aproximadamente 0,6 dB de mediana en multilingüe).
-- No se han evaluado las tasas de error de palabra ni de fuga del estudiante en el benchmark completo de Krisp.
-- El consumo de memoria crece con la duración del audio, lo que puede limitar grabaciones muy largas en equipos modestos.
-- Requiere audio mono a 16 kHz; la referencia se trunca a los primeros tres segundos, por lo que conviene usar un clip separado con habla clara.
-- Riesgo de seleccionar la voz equivocada en mezclas con hablantes de timbre similar o con ruido intenso.
-- La licencia Apache-2.0 cubre pesos y código de inferencia; los audios de ejemplo se distribuyen aparte bajo CC BY 4.0 y deben atribuirse.
+- Solo se ha validado cualitativamente mediante ejemplos de audio; no hay metricas objetivas publicadas que cuantifiquen la perdida de calidad frente al modelo profesor.
+- La compresion SVD puede degradar la calidad en escenarios no representados en los ejemplos (mas de dos hablantes, ruido intenso, reverberacion).
+- No se declaran idiomas oficialmente soportados; la cobertura multilingue se infiere de los ejemplos publicados y no de una evaluacion sistematica.
+- Riesgo de confusion si la muestra de referencia contiene ruido, musica u otras voces, lo que puede degradar la extraccion.
+- No se documentan sesgos especificos, pero al ser un modelo de audio puede comportarse de forma desigual segun acento, genero, edad o calidad de grabacion.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar las condiciones del modelo base original antes de redistribuir derivados.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- La model card no detalla el proceso de entrenamiento ni el dataset, lo que dificulta evaluar su robustez en dominios alejados de los ejemplos publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hansda/VoxLock-SVD-11.34M
-- Pesos base del profesor: https://huggingface.co/arbazsiddiqui/voxlock/tree/1df3074af3359070ec1c08d9627f3a28d711b9b9
+- Modelo base VoxLock: https://huggingface.co/arbazsiddiqui/voxlock
+- Pesos del modelo base (revision concreta): https://huggingface.co/arbazsiddiqui/voxlock/tree/1df3074af3359070ec1c08d9627f3a28d711b9b9
 - Paper de VoxLock: https://arxiv.org/abs/2610.40727
-- Repositorio upstream y receta de entrenamiento: https://github.com/arbazsiddiqui/voxlock
-- Código fuente de VoxLock (revisión): https://github.com/arbazsiddiqui/voxlock/tree/ece71a250e31c13b9a02700d51f65c0b8a8eae1e
-- Código fuente de WeSpeaker (revisión): https://github.com/wenet-e2e/wespeaker/tree/8f53b6485d9f88a207bd17e7f8dba899495ec794
-- IndicContextEval: https://github.com/AI4Bharat/IndicContextEval
-- NISP Dataset: https://github.com/iiscleap/NISP-Dataset
+- Video comparativo: https://huggingface.co/Hansda/VoxLock-SVD-11.34M/resolve/main/examples/comparisons/comparison.mp4?v=indic-captions
+- Subtitulos en ingles (WebVTT): https://huggingface.co/Hansda/VoxLock-SVD-11.34M/resolve/main/examples/comparisons/comparison.en.vtt
+- Subtitulos en idiomas indicos (WebVTT): https://huggingface.co/Hansda/VoxLock-SVD-11.34M/resolve/main/examples/comparisons/comparison.multilingual.vtt

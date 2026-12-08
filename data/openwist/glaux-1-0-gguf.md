@@ -2,85 +2,103 @@
 
 ## Resumen
 
-Glaux-1.0-GGUF es la distribucion cuantizada en formato GGUF del modelo Glaux-1.0, un asistente virtual conversacional desarrollado por Openwist. Se trata de un modelo de tipo text-generation orientado a dialogos multi-turno con soporte de llamadas a herramientas (tool calling), distribuido bajo la licencia LFM Open License v1.0. El repositorio contiene unicamente pesos cuantizados en Q8_0; la model card remite al repositorio principal (Openwist/Glaux-1.0) para la descripcion funcional, los casos de uso previstos, la evaluacion y las limitaciones.
+Glaux 1.0 es un modelo de lenguaje de 1.170.340.608 parametros (aproximadamente 1,2B) disenado especificamente como asistente virtual con capacidad de invocar herramientas (tool calling) para busqueda web, recuperacion de paginas y escalado a un agente humano. Lo desarrolla Openwist y se distribuye como derivado afinado de LiquidAI/LFM2.5-1.2B-Instruct. Esta ficha documenta la version GGUF Q8_0, publicada para su uso con llama.cpp y Ollama.
 
-El modelo cuenta con 1.170.340.608 parametros (aproximadamente 1,17 mil millones), lo que lo situa en la gama de modelos pequenos aptos para inferencia en hardware de consumo. El repositorio ocupa 3,7 GB, coherente con una cuantizacion Q8_0 sobre un modelo de ese tamano. La arquitectura concreta no se detalla en la informacion disponible, aunque el identificador de licencia (lfm1.0) sugiere una base derivada de la familia LFM de Liquid AI.
+El modelo resuelve un problema concreto: decidir cuando conviene buscar informacion externa (noticias, precios, tasas, meteorologia, horarios, resultados deportivos) y cuando basta con conocimiento estable, ademas de responder de forma fundamentada citando fuente y fecha, gestionar intentos de inyeccion de prompt y derivar a soporte humano en casos de quejas, cuentas o seguridad. Su tamano reducido lo hace apto para despliegue en local o en entornos con recursos limitados.
 
-Su relevancia practica reside en que ofrece un asistente conversacional compacto con soporte de herramientas, empaquetado para su uso directo con Ollama y otros runners compatibles con GGUF. La model card incluye un Modelfile con plantilla de chat, token de parada y prompt de sistema por defecto que incorpora las definiciones de herramientas.
+La relevancia actual radica en su enfoque de asistente de soporte con herramientas integradas y un benchmark propio (Openwist Models Benchmark v1) en el que reporta una precision media de 77,2 frente a 72,8 del modelo base. La licencia LFM Open License v1.0 permite uso comercial solo a organizaciones con ingresos anuales inferiores a 10 millones de dolares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia LFM segun licencia) |
-| Parametros totales | 1.170.340.608 (~1,17 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivado de LiquidAI/LFM2.5-1.2B-Instruct; detalles internos no disponibles) |
+| Parametros totales | 1.170.340.608 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unica incluida en el repo) |
-| Idiomas soportados | ingles (en) |
-| Licencia | LFM Open License v1.0 (license_name: lfm1.0) |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q8_0 (unica publicada en este repositorio) |
+| Idiomas soportados | en (ingles) |
+| Licencia | LFM Open License v1.0 (licencia "other"; uso comercial permitido a organizaciones con ingresos anuales < 10 M USD) |
+| Formato de pesos | GGUF (archivo Glaux-1.0-Q8_0.gguf) |
+| Tamano del repositorio | 5,0 GB |
+| Libreria | gguf (llama.cpp, Ollama) |
+| Modelo base | Openwist/Glaux-1.0 (a su vez derivado de LiquidAI/LFM2.5-1.2B-Instruct) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna en la documentacion proporcionada. El modelo base es Openwist/Glaux-1.0, y la licencia LFM Open License v1.0 apunta a que deriva de la familia de modelos LFM (Liquid Foundation Models) de Liquid AI, si bien este extremo no se confirma explicitamente en la model card. El repositorio GGUF no incluye informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Glaux 1.0 se construye sobre LiquidAI/LFM2.5-1.2B-Instruct, un modelo de 1,2B parametros de Liquid AI. La model card no detalla la arquitectura interna (tipo de atencion, capas, dimensiones) ni el volumen o composicion exacta del dataset de entrenamiento. Tampoco se especifica si se emplearon tecnicas de RLHF, DPO u otras fases de alineamiento, ni el numero de tokens utilizados en el ajuste.
 
-La innovacion practica de esta publicacion es el empaquetado para inferencia local: la model card documenta un Modelfile para Ollama que fija la plantilla de chat, el token de parada y el prompt de sistema por defecto con las definiciones de herramientas. Las llamadas a herramientas se devuelven como texto en el formato propio del modelo y deben ser parseadas por la aplicacion cliente; el ejemplo de parseo se encuentra en el repositorio principal.
+La innovacion destacable no esta en la arquitectura sino en el comportamiento: el modelo incorpora definiciones de herramientas en su Modelfile de Ollama (web_search, fetch_page, request_human_support) y esta entrenado para tomar decisiones de busqueda, responder de forma fundamentada citando fuente y fecha, tratar el texto de resultados como datos (defensa frente a inyeccion de prompt), mantener identificadores personales fuera de las consultas de busqueda y derivar a un humano con motivo, resumen y nivel de urgencia. La version GGUF emplea cuantizacion Q8_0 para su ejecucion con llama.cpp y Ollama.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles.
-- Soporte de tool calling / function calling: las llamadas se emiten como texto en el formato del modelo y requieren parseo en la aplicacion.
-- Asistencia virtual con prompt de sistema por defecto que incluye definiciones de herramientas.
-- Integracion con Ollama mediante Modelfile proporcionado por el autor.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- No se documentan capacidades de vision, audio, razonamiento extendido ni modo thinking en la informacion disponible.
+- Generacion de texto conversacional orientada a asistencia general y preguntas de soporte.
+- Decision de busqueda: invoca `web_search` para informacion cambiante (noticias, precios, tasas, meteorologia, horarios, resultados) y `fetch_page` cuando un resultado requiere lectura detallada.
+- Abtencion de llamadas: no invoca herramientas para conocimiento estable, conversacion u opiniones.
+- Respuestas fundamentadas: responde a partir de los resultados recibidos, nombra la fuente y la fecha y declara cuando los resultados faltan, son contradictorios o insuficientes.
+- Manejo de inyeccion de prompt: trata el texto de resultados y paginas como datos y evita incluir identificadores personales en las consultas.
+- Escalado a humano: invoca `request_human_support` con motivo, resumen breve y nivel de urgencia para quejas, asuntos de cuenta o seguridad y peticiones explicitas de una persona.
+- Autoidentificacion como sistema de IA cuando se le pregunta y rechazo de peticiones que causarian dano grave.
+- Tool calling integrado mediante las definiciones incluidas en el Modelfile.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Asistente conversacional local: desplegado con Ollama mediante el Modelfile incluido, sirve como asistente de escritorio o chatbot personal en ingles sin dependencia de servicios en la nube, gracias a su tamano de ~1,17 B parametros.
-- Automatizacion con herramientas: al emitir llamadas a funciones en texto, puede integrarse en agentes que ejecuten busquedas, consultas a APIs o acciones sobre sistemas, parseando la salida con el ejemplo del repositorio principal.
-- Prototipado rapido de agentes: su formato GGUF y su soporte de tool calling permiten validar flujos de agentes multi-paso en entornos de desarrollo antes de migrar a modelos mayores.
-- Atencion al cliente de bajo coste: para dominios acotados en ingles, un modelo de este tamano puede gestionar conversaciones multi-turno con latencia baja en hardware modesto, aunque la longitud de contexto no esta documentada.
-- Educacion y experimentacion: util como modelo de referencia para estudiar el comportamiento de asistentes con tool calling en entornos academicos y de investigacion con recursos limitados.
-- Inferencia en el borde: su tamano reducido permite ejecutarlo en equipos de sobremesa o portatiles con GPU de consumo, habilitando asistentes offline en entornos con restricciones de conectividad o privacidad.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones de soporte y decide cuando consultar informacion actualizada (precios, plazos, disponibilidad) mediante `web_search`, respondiendo con fuente y fecha.
+- Asistente de busqueda con verificacion: para consultas sobre noticias, tasas o meteorologia, invoca la busqueda y, si el resultado requiere detalle, `fetch_page` para leer la pagina antes de responder.
+- Escalado a soporte humano: en reclamaciones, incidencias de cuenta o temas de seguridad, llama a `request_human_support` con resumen y urgencia, lo que facilita el traspaso ordenado a un agente.
+- Chatbot en local o en el borde: al ser un GGUF Q8_0 de 1,2B, puede desplegarse con Ollama o llama.cpp en equipos modestos sin depender de APIs externas.
+- Filtro de seguridad y moderacion conversacional: su comportamiento de rechazo de peticiones daninas y su autoidentificacion como IA lo hacen util en interfaces de atencion publica.
+- Prototipado rapido de agentes con herramientas: las definiciones de herramientas incluidas en el Modelfile sirven como plantilla para construir flujos de asistente con busqueda y derivacion en entornos de desarrollo.
+- Asistente de informacion estable: para preguntas de conocimiento general no invoca herramientas, reduciendo latencia y coste de busqueda.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta una precision media de 77,2 en las nueve tareas de Openwist Models Benchmark v1, frente a 72,8 del modelo base (pesos Transformers). No se detallan resultados por tarea en la informacion disponible.
+
+| Benchmark | Glaux 1.0 (GGUF) | Modelo base (Transformers) |
+|---|---|---|
+| Openwist Models Benchmark v1 (media de 9 tareas) | 77,2 | 72,8 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantizacion Q8_0 (~8 bits por peso) y 1,17 B parametros, el peso ocupa aproximadamente 1,2-1,3 GB; el repositorio de 3,7 GB sugiere que puede incluir otros artefactos ademas del unico fichero Q8_0. Con overhead de contexto, se estima un uso de VRAM de 2-3 GB, cifra orientativa no confirmada por el autor.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; no se requieren A100 ni H100.
-- GPU de consumo: cabe en practicamente cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090, e incluso iGPU con memoria unificada suficiente).
-- Opciones de despliegue: Ollama (soporte documentado con Modelfile), llama.cpp y cualquier runtime compatible con GGUF; vLLM y TGI no se mencionan en la documentacion disponible.
+- VRAM estimada para inferencia: el archivo Q8_0 ocupa aproximadamente 5,0 GB de repositorio; en la practica requiere del orden de 4-5 GB de memoria para pesos mas overhead de contexto (estimacion, no confirmada por el autor).
+- GPU recomendadas: no especificadas por el autor. Por tamano, cabe en GPUs de consumo con 6-8 GB o mas (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en GPUs de datacenter (A100, H100) sin problema.
+- Cabe en GPU de consumo: si, con cuantizacion Q8_0 en tarjetas de 6 GB o superiores; con cuantizaciones menores no publicadas en este repositorio cabria en GPUs de 4 GB.
+- Opciones de despliegue: Ollama (`ollama run Openwist/glaux`) y llama.cpp (`llama-cli -m Glaux-1.0-Q8_0.gguf --jinja -cnv`). No se confirma soporte de vLLM o TGI para este formato GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Glaux-1.0-GGUF (Openwist) | ~1,17 B | no disponible | LFM Open License v1.0 | GGUF Q8_0 | Asistente con tool calling, solo ingles |
-| Modelos de la familia LFM de Liquid AI | no disponible | no disponible | LFM Open License v1.0 | safetensors, GGUF | Familia de la que probablemente deriva; datos no confirmados |
-| Otros asistentes pequenos (~1-2 B) con tool calling | ~1-2 B | variable | variable | GGUF, safetensors | Categoria comparable; no se dispone de datos concretos en la informacion proporcionada |
+| Glaux 1.0 (GGUF) | 1,17B | no disponible | LFM Open License v1.0 (comercial < 10 M USD) | GGUF Q8_0 | Asistente con tool calling integrado; 77,2 en benchmark propio |
+| LiquidAI/LFM2.5-1.2B-Instruct | 1,2B | no disponible | no disponible | safetensors (Transformers) | Modelo base; 72,8 en el mismo benchmark |
+| Openwist/Glaux-1.0 | 1,17B | no disponible | LFM Open License v1.0 | safetensors | Version original en Transformers del mismo modelo |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de benchmarks estandar que permitan comparar con alternativas de otros fabricantes de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo esta documentado unicamente para ingles; el rendimiento en castellano no esta garantizado.
-- Longitud de contexto no documentada, lo que dificulta planificar conversaciones o documentos largos.
-- Riesgo de alucinacion inherente a modelos de este tamano; no se han publicado evaluaciones que lo cuantifiquen.
-- Tool calling basado en texto: la aplicacion debe parsear la salida; errores de formato pueden romper el flujo del agente.
-- Licencia LFM Open License v1.0: es necesario revisar los terminos del fichero LICENSE y NOTICE antes de un uso comercial; no es una licencia permisiva estandar.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad.
-- Unica cuantizacion disponible (Q8_0); no hay variantes de menor precision para hardware muy limitado.
-- La model card remite al repositorio principal para informacion esencial (uso previsto, evaluacion, limitaciones), que no esta incluida en esta ficha.
+- Idiomas: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: aunque el modelo esta disenado para responder a partir de resultados y citar fuente, no se han publicado tasas de alucinacion ni evaluaciones independientes.
+- Contexto: la longitud de contexto no esta documentada, lo que dificulta planificar conversaciones largas o documentos extensos.
+- Licencia: LFM Open License v1.0 restringe el uso comercial a organizaciones con ingresos anuales inferiores a 10 millones de dolares; es necesario revisar LICENSE y NOTICE antes de produccion.
+- Cuantizacion unica: solo se publica Q8_0, sin variantes Q4/Q5 que reduzcan aun mas los requisitos de memoria.
+- Herramientas acopladas: las definiciones de `web_search`, `fetch_page` y `request_human_support` estan integradas en el Modelfile; modificar el conjunto de herramientas puede alterar el comportamiento.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad mas alla del rechazo de peticiones daninas.
+- Madurez: el repositorio tiene pocas descargas (401) y cero likes en el momento de la consulta, lo que sugiere una adopcion limitada y poca validacion externa.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Openwist/Glaux-1.0-GGUF
-- Modelo base: https://huggingface.co/Openwist/Glaux-1.0
-- Perfil del autor: https://huggingface.co/Openwist
+- Modelo GGUF en Hugging Face: https://huggingface.co/Openwist/Glaux-1.0-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/Openwist/Glaux-1.0
+- Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Benchmark: https://huggingface.co/datasets/Openwist/openwist-models-benchmark
+- Web: https://openwist.com
+- Plataforma: https://platform.openwist.com
+- Ollama: https://ollama.com/Openwist/glaux
+- Organizacion en Hugging Face: https://huggingface.co/Openwist

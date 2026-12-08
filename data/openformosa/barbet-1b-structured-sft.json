@@ -5,7 +5,7 @@
   "author": "OpenFormosa",
   "url": "https://huggingface.co/OpenFormosa/barbet-1b-structured-sft",
   "created_at": "2026-09-22T05:32:46.000Z",
-  "updated_at": "2026-12-05T14:56:58.000Z",
+  "updated_at": "2026-12-07T16:10:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

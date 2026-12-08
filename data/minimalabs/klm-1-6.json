@@ -5,7 +5,7 @@
   "author": "MinimaLabs",
   "url": "https://huggingface.co/MinimaLabs/KLM-1.6",
   "created_at": "2026-11-09T10:00:48.000Z",
-  "updated_at": "2026-11-14T20:02:17.000Z",
+  "updated_at": "2026-12-07T08:10:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 105,
-  "downloads_30d": 4254,
+  "downloads_30d": 4359,
   "trending_score": 10,
   "parameters": 98975308,
   "parameters_human": "99.0M",

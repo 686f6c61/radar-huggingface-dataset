@@ -2,86 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Looped-2X es una variante modificada del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario SargeDev en Hugging Face. Se trata de un modelo de arquitectura MoE (mixture of experts) de tipo transformer al que se le ha incorporado un bucle de recurrencia sobre las capas centrales 20 a 29, de modo que dichas capas se ejecutan dos veces por token. El resultado son 50 evaluaciones efectivas de capa frente a las 40 del modelo base, lo que incrementa la profundidad computacional sin aumentar el numero de parametros.
+Qwen4-35B-A3B-Looped-2X es una variante experimental del modelo base Qwen/Qwen4-35B-A3B (arquitectura MoE, 35B parametros totales y 3B activos segun la nomenclatura del autor) publicada por el usuario SargeDev. La modificacion consiste en un adaptador LoRA de rango 16 y escala 2.0, entrenado sobre las capas core 20-29 y la coda 30-37, que se ha plegado directamente en los pesos del modelo para que las capas 20-29 se ejecuten dos veces por token (50 evaluaciones efectivas de capa frente a 40 del modelo original). El resultado se distribuye en FP8 junto con un sidecar de recurrencia (`looped_adapter.pt`) que contiene la puerta de entrada al workspace y los mezcladores cruzados por capa.
 
-El modelo se distribuye ya fusionado: los deltas de un adaptador LoRA (rango 16, escala 2.0) entrenado sobre las capas 20 a 37 se han integrado en los pesos definitivos. Ademas, incluye un sidecar de recurrencia (`looped_adapter.pt`) que contiene la compuerta de entrada al workspace y los mezcladores entre pasadas, tensores que no pueden plegarse en un forward pass estandar y que requieren un plugin especifico de vLLM para su servicio.
+El repositorio incluye ademas un drafter especulativo DFlash2 en BF16 (754 MB, 395M parametros, 5 capas GQA causales) procedente de RadixArk/Qwen4-35B-A3B-Dflash2, con verificacion por bloques de 8 tokens y capas auxiliares del target en [19, 23, 27, 31, 35]. Segun la model card, esta combinacion eleva el throughput de decodificacion single-stream de aproximadamente 20,1 tok/s a 39,9 tok/s con una longitud media de aceptacion de 2,04-3,45 tokens por paso de draft.
 
-Es relevante ahora porque explora una via poco habitual en modelos abiertos: aumentar la profundidad efectiva mediante recurrencia sobre un subconjunto de capas en lugar de escalar parametros, manteniendo la licencia Apache-2.0 y el formato FP8 del modelo base. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo se publico el 5 de diciembre de 2026.
+La relevancia de esta ficha es doble: por un lado documenta una tecnica de "looping" de capas aplicada a un MoE de gran tamano, y por otro demuestra un pipeline de decodificacion especulativa acoplado a un plugin propio de vLLM (`vllm_looped_qwen4_moe`). El modelo se distribuye bajo licencia Apache-2.0 y esta pensado para servir en vLLM sobre CUDA (probado en GB10) con contexto declarado de hasta 262.144 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle de recurrencia sobre capas 20-29 (2 pasadas por token) |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | no disponible (el modelo base se denomina A3B, lo que sugiere ~3B activos, pero no se confirma en la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (pesos distribuidos en FP8) |
+| Arquitectura | Transformer MoE con bucle de capas (capas 20-29 ejecutadas 2 veces por token) + drafter especulativo DFlash2 |
+| Parametros totales | 56.823.261.843 (pesos safetensors del repo); nomenclatura del autor: 35B-A3B |
+| Parametros activos | 3B (según denominacion del modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | 262.144 tokens (segun el comando de despliegue de la model card) |
+| Tipos de cuantizacion | FP8 (pesos del modelo principal); BF16 (drafter DFlash2) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (33 shards) + `looped_adapter.pt` (sidecar de recurrencia) |
+| Formato de pesos | safetensors (33 shards FP8) + `looped_adapter.pt` + `adapter.json` + `dflash2/model.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos, en su version FP8. Sobre el se entrena un adaptador LoRA de rango 16 y escala 2.0 que afecta a las capas centrales 20 a 29 y a la coda 30 a 37. La innovacion principal es el bucle: las capas 20 a 29 se ejecutan dos veces por token, alcanzando 50 evaluaciones efectivas de capa frente a las 40 del modelo base. Los deltas del adaptador se han fusionado en los pesos finales y el autor declara verificacion bit-exacta (72 de 72 pesos plegados coinciden con `base + scale·B·A`, y los pesos no objetivo permanecen intactos).
+El modelo parte de Qwen/Qwen4-35B-A3B, un Mixture-of-Experts con 35B parametros totales y 3B activos. Sobre ese backbone, SargeDev entrena un adaptador LoRA (rank 16, escala 2.0) sobre las capas core 20-29 y la coda 30-37, y lo pliega en los pesos con la transformacion `base + scale·B·A`. La model card afirma que el plegado es bit-exacto (72/72 pesos plegados coinciden con la formula) y que los pesos no objetivo no se tocan. El efecto del bucle es que las capas 20-29 se evaluan dos veces por token, pasando de 40 a 50 evaluaciones efectivas de capa.
 
-El adaptador se entreno sobre el corpus `SargeDev/jev-distill-corpus-v3` combinado con FineWeb-Edu. La matematica del bucle procede del metodo `alesha-pro/Looped-Qwen3.8-Flash-Next`, con un port a CUDA. Los tensores de recurrencia (compuerta de entrada al workspace y mezcladores entre pasadas por capa) constituyen un estado que no puede plegarse en un forward pass plano, por lo que se distribuyen aparte y requieren el plugin `vllm_looped_qwen4_moe` para el servicio en vLLM. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo fases de RLHF o DPO.
+La recurrencia no es puramente estatica: se distribuye un sidecar `looped_adapter.pt` que contiene una puerta de entrada al workspace y mezcladores cruzados por capa, gestionados por el plugin `vllm_looped_qwen4_moe` con las variables `VLLM_LOOPED_NUM_PASSES=2` y `VLLM_LOOPED_CD_OMEGA=0.0`. El adaptador se entreno sobre `SargeDev/jev-distill-corpus-v3` y FineWeb-Edu. La matematica del bucle procede de `alesha-pro/Looped-Qwen3.8-Flash-Next` (port a CUDA). No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si hubo fases de RLHF o DPO.
+
+El componente DFlash2 es un drafter especulativo de 395M parametros con 5 capas GQA causales, capas auxiliares del target en [19, 23, 27, 31, 35] y verificacion por bloques de 8 tokens. La model card advierte explicitamente de que no debe usarse el metodo `mtp` estandar de vLLM con este modelo, porque la cabeza MTP del Qwen4 base no coincide con los pesos con bucle y la aceptacion cae por debajo del 1%.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation, con arquitectura MoE y modo base.
-- Razonamiento multi-paso: el bucle sobre las capas centrales esta disenado para aumentar la profundidad efectiva de computo por token, lo que puede beneficiar tareas de razonamiento encadenado.
-- Capacidades del modelo base: al derivar de Qwen4-35B-A3B, hereda las capacidades del base, aunque la model card no las detalla.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta cumplimentado.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva con el modelo base Qwen4-35B-A3B.
+- Razonamiento y codigo heredados del modelo base (no se detallan capacidades especificas adicionales en la informacion disponible).
+- Decodificacion especulativa integrada mediante DFlash2, con verificacion por bloques de 8 tokens y aceptacion media de 2,04-3,45 tokens por paso.
+- Soporte de contexto largo: hasta 262.144 tokens configurados en el ejemplo de despliegue con vLLM.
+- Integracion con vLLM mediante el plugin `vllm_looped_qwen4_moe` y el tap parcheado de DFlash2.
+- Capacidades multilingues: no disponible.
+- Tool calling, function calling y modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Experimentacion en investigacion sobre recurrencia: el modelo sirve para estudiar como afecta la repeticion de capas centrales al rendimiento en tareas de razonamiento, comparando directamente contra el base Qwen4-35B-A3B con el mismo numero de parametros.
-- Servicio de generacion de texto en vLLM: desplegable mediante el plugin `vllm_looped_qwen4_moe`, que gestiona el sidecar de recurrencia; adecuado para entornos que ya operan vLLM y quieren probar la variante bucleada.
-- Evaluacion comparativa de profundidad efectiva: util para medir si 50 evaluaciones de capa frente a 40 mejoran tareas como matematicas o razonamiento logico, manteniendo el mismo conjunto de pesos.
-- Fine-tuning posterior sobre el modelo fusionado: al estar en safetensors y licencia Apache-2.0, se puede partir de estos pesos para adaptaciones adicionales, teniendo en cuenta que el bucle requiere el sidecar.
-- Despliegue en infraestructura con GPUs de alta memoria: con 56.800 millones de parametros en FP8 (unos 60 GB de repo), encaja en nodos con varias A100/H100 para experimentos de inferencia a gran escala.
-- Base para destilacion o generacion de datos sinteticos: el autor entreno el adaptador sobre un corpus de destilacion, por lo que el modelo puede reutilizarse en pipelines de generacion de datos con contexto largo, siempre que se valide su calidad.
+- Servicio de inferencia de alta concurrencia en vLLM: el modelo esta empaquetado con DFlash2 y un plugin de vLLM, por lo que puede desplegarse como endpoint OpenAI-compatible con decodificacion especulativa activada y contexto de 262.144 tokens.
+- Decodificacion single-stream de baja latencia: la model card reporta 39,9 tok/s frente a 20,1 tok/s sin DFlash2, lo que lo hace adecuado para asistentes interactivos donde la latencia por token es critica.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto puede ingerir contratos, informes o bases de codigo extensas en una sola pasada, siempre que el hardware lo permita.
+- Investigacion sobre looping de capas: el repositorio incluye el sidecar de recurrencia y el adaptador plegado, lo que permite reproducir y analizar el efecto del bucle 2X sobre las capas 20-29.
+- Experimentacion con decodificacion especulativa: el drafter DFlash2 empaquetado y los taps parcheados permiten medir tasas de aceptacion y throughput en distintos prompts sin descargar componentes adicionales.
+- Multi-agent decoding: la model card menciona explicitamente el uso en "multi-agent decoding" de alto throughput, escenario en el que varios agentes comparten un mismo servidor vLLM.
+- Fine-tuning posterior sobre el modelo plegado: al ser Apache-2.0 y distribuirse en safetensors, puede servir como base para adaptaciones adicionales, aunque el bucle complica la compatibilidad con herramientas estandar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor reportado |
+|---|---|
+| Throughput single-stream con DFlash2 | 39,9 tok/s |
+| Throughput single-stream sin DFlash2 | ~20,1 tok/s |
+| Tokens aceptados por paso de draft | ~3,45 (medio 2,04-3,45 segun longitud de prompt) |
+| Aceptacion con metodo `mtp` estandar | <1% (no usar) |
+
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en FP8 suman aproximadamente 56,8 GB, por lo que se necesitan al menos 60-64 GB de VRAM solo para los pesos, mas overhead de activaciones y KV cache.
-- GPU recomendadas: H100 80 GB, A100 80 GB o multiples GPUs de 40-48 GB en tensor parallel. No cabe en una RTX 4090 (24 GB) ni en GPUs consumer de 32 GB sin cuantizacion adicional, que no se documenta.
-- Opciones de despliegue: vLLM con el plugin `vllm_looped_qwen4_moe` (requerido por el sidecar de recurrencia). No se documenta soporte para llama.cpp, Ollama ni TGI, y el bucle stateful complica su port a esos motores.
-- Latencia y throughput: no disponibles. El bucle incrementa el computo por token (50 evaluaciones de capa frente a 40), lo que previsiblemente reduce el throughput respecto al base, aunque no se aportan cifras.
+- VRAM estimada para inferencia: el repo ocupa 61,1 GB en FP8, por lo que se necesita al menos ~62-70 GB de VRAM para cargar los pesos, mas overhead de KV cache para contexto largo.
+- GPU recomendadas: la model card cita GB10 (Grace Blackwell) como plataforma de referencia; por tamano, tambien encajan H100 80GB, H200 y A100 80GB.
+- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB en FP8 sin offloading o cuantizacion adicional no documentada.
+- Opciones de despliegue: vLLM con el plugin `vllm_looped_qwen4_moe` y el parche de tap DFlash2; no se documentan llama.cpp, Ollama ni TGI para este modelo.
+- Contexto maximo configurado en el ejemplo: `--max-model-len 262144`, lo que exige planificacion cuidadosa de memoria para KV cache.
+- Latencia y throughput: 39,9 tok/s single-stream con DFlash2 en GB10; no se reportan metricas de throughput agregado multi-stream.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-Looped-2X | 56,8B | no disponible | Apache-2.0 | Variante bucleada, requiere plugin vLLM |
-| Qwen/Qwen4-35B-A3B (base) | ~35B nominales (56,8B reales segun safetensors del derivado) | no disponible | Apache-2.0 | Modelo original sin bucle, 40 evaluaciones de capa |
-| SargeDev/Qwen4-35B-A3B-Looped-2X-adapter | adaptador LoRA | no disponible | no disponible | Adaptador sin fusionar del que deriva este modelo |
+| Qwen4-35B-A3B-Looped-2X (este) | 56,8B totales / 3B activos | 262.144 | Apache-2.0 | MoE con bucle 2X en capas 20-29 + DFlash2 |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | Apache-2.0 | Sin bucle ni drafter; referencia de partida |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B / 3B activos + 395M drafter | no disponible | no disponible | Solo aporta el drafter DFlash2 |
+| alesha-pro/Looped-Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Referencia metodologica del bucle |
 
-No se dispone de datos de rendimiento para comparar con alternativas de la misma categoria.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo con 0 descargas y 0 likes: sin validacion externa ni reportes de la comunidad sobre su calidad o estabilidad.
-- El bucle es stateful: no funciona con un forward pass estandar; requiere el sidecar `looped_adapter.pt` y el plugin `vllm_looped_qwen4_moe`, lo que limita la portabilidad a otros motores de inferencia.
-- Riesgo de alucinacion: no evaluado; no hay benchmarks ni evaluaciones de fidelidad publicadas.
-- Idiomas soportados: no declarados, lo que impide garantizar un rendimiento multilingue concreto.
-- Sesgos: no documentados; al entrenarse sobre FineWeb-Edu y un corpus de destilacion, puede heredar sesgos de esas fuentes.
-- Licencia Apache-2.0: permite uso comercial, pero el autor indica que se arrastra la licencia del base Qwen, por lo que conviene verificar los terminos del modelo original.
-- Verificacion de la fusion: el autor afirma que es bit-exacta, pero no hay una evaluacion independiente que lo confirme.
-- Fecha de publicacion futura (diciembre de 2026) y ecosistema muy reciente: la madurez del plugin de vLLM y su mantenimiento no estan garantizados.
+- Modelo experimental: la modificacion de bucle y el plegado del adaptador no han pasado por una validacion publica amplia; la model card solo verifica la equivalencia bit-exacta del plegado, no la calidad final.
+- No usar el metodo `mtp` de vLLM: la cabeza MTP del Qwen4 base no coincide con los pesos con bucle y la aceptacion cae por debajo del 1%.
+- Requiere parches especificos de vLLM (`vllm/model_executor/models/config.py` y `vllm/models/qwen4_exp/nvidia/model.py`) y el plugin `vllm_looped_qwen4_moe`; no funciona con vLLM estandar sin ellos.
+- El sidecar `looped_adapter.pt` es imprescindible para la recurrencia; sin el, el modelo no reproduce el comportamiento documentado.
+- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al derivar de Qwen4-35B-A3B, hereda los del modelo base.
+- La licencia Apache-2.0 permite uso comercial, pero la model card indica que la licencia Qwen del base "se mantiene"; conviene revisar los terminos del modelo base antes de produccion.
+- El contexto de 262.144 tokens exige VRAM considerable para KV cache; no se documentan recetas de cuantizacion del KV cache.
+- El repositorio tiene 318 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Looped-2X
+- Hugging Face: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Looped-2X
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador de origen: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Looped-2X-adapter
-- Corpus de destilacion: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
-- Metodo de bucle de referencia: https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next
+- Adaptador LoRA: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Looped-2X-adapter
+- Dataset de entrenamiento: `SargeDev/jev-distill-corpus-v3` (referenciado en la model card)
+- Metodo de bucle: https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Parche vLLM DFlash2: https://github.com/tonyd2wild/Qwen4-35B-A3B-DFlash2

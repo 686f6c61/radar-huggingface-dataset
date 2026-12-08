@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "pedrohmvv/tcc-em-pxp-qwen3.5-2b-lora",
+  "slug": "pedrohmvv-tcc-em-pxp-qwen3-5-2b-lora",
+  "author": "pedrohmvv",
+  "url": "https://huggingface.co/pedrohmvv/tcc-em-pxp-qwen3.5-2b-lora",
+  "created_at": "2026-12-07T20:29:16.000Z",
+  "updated_at": "2026-12-07T20:31:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "entity-matching",
+    "product-matching",
+    "lora",
+    "portuguese",
+    "retail",
+    "pt",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 62566192,
+  "storage_human": "63 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

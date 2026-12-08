@@ -2,106 +2,103 @@
 
 ## Resumen
 
-qwen3.6-QWSE-E18-logicsswe-35b-a3b es un modelo de lenguaje de tipo mixture-of-experts (MoE) derivado de Qwen3.6-35B-A3B, publicado por el usuario Gabbotampo dentro del estudio QWSE (weight-space editing). No se ha entrenado: se construye aplicando en forma cerrada media proyección de abliteración sobre los pesos de Logics-SWE-Qwen3.6-35B-A3B, un modelo afinado con RL agéntico sobre tareas de código a nivel de repositorio. La edición actúa solo sobre los tensores que escriben en el flujo residual (salida de atención/DeltaNet y proyección down de cada experto), recomputados desde los pesos BF16 del donante y recuantizados con su matriz de importancia; el resto de tensores son los bytes del GGUF original.
+qwen3.6-QWSE-E18-logicsswe-35b-a3b es un modelo derivado de tipo mixture-of-experts (MoE) construido **sin entrenamiento adicional** mediante edicion en el espacio de pesos (weight-space editing, QWSE). Lo publica Gabbotampo como parte de un estudio reproducible (QWSE, fases 4-5) y parte de Logics-SWE-Qwen3.6-35B-A3B, un modelo afinado con RL agéntico sobre codigo a nivel de repositorio, al que se le aplica la mitad de la proyeccion de abliteracion de huihui-ai sobre Qwen3.6-35B-A3B.
 
-El modelo tiene 34.660.610.688 parámetros totales y una arquitectura MoE con aproximadamente 3B de parámetros activos por token (según la nomenclatura A3B). Se distribuye en formato GGUF (Q4_K_M) para llama.cpp, Ollama y Unsloth, y en un formato propietario `.jns` para el motor Janas, que permite ejecutarlo en CPU con streaming de expertos desde SSD. La longitud de contexto declarada en los ejemplos de ejecución es de 131.072 tokens, y el autor documenta una prueba con 114.132 tokens rellenados en la que el modelo recuperó tres códigos plantados al 10, 50 y 90 por ciento de profundidad en un portátil con 16 GB de RAM.
+La operacion es una proyeccion rank-1 en forma cerrada: `W' = (I - 0.5 r r^T) W_SWE` sobre los tensores que escriben en el residual (salida de atencion / DeltaNet y down projection de cada experto), y el resto de tensores se mantiene intacto. El vector `r` es la direccion global de rechazo que elimina la abliteracion de huihui, medida con |cos| = 1.000 entre capas. El resultado es un modelo que conserva las capacidades de codigo agéntico del modelo SWE de origen pero con parte de los rechazos mitigados.
 
-Su relevancia es metodológica y práctica: demuestra que una edición de pesos en espacio de pesos, sin entrenamiento adicional, puede alterar el comportamiento de rechazo de un modelo agéntico de código manteniendo gran parte de sus capacidades. El autor reporta una mejora de 11/24 a 15/24 en su suite agent-dev-24 y una tasa de rechazo de prompts benignos de 1/20, con la advertencia explícita de que no es completamente descensurado y de que las muestras son pequeñas.
+El modelo tiene 34.660.610.688 parametros totales (aproximadamente 34,66 mil millones) y se distribuye principalmente en formato GGUF Q4_K_M y en el formato propietario `.jns` del motor Janas. Su interes practico es doble: demuestra que se puede modular el comportamiento de rechazo de un MoE sin reentrenar, y ofrece una ruta de ejecucion en hardware de consumo (portatil de 16 GB) con contexto de hasta 131.072 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura GGUF `qwen35moe`, con capas DeltaNet y atención; bloque MTP de Qwen3.6-35B-A3B disponible aparte) |
+| Arquitectura | Transformer MoE (arquitectura `qwen35moe` en GGUF), con atencion y DeltaNet en los escritores residuales |
 | Parametros totales | 34.660.610.688 |
-| Parametros activos | aproximadamente 3B (nomenclatura A3B del modelo base) |
-| Longitud de contexto | 131.072 tokens (usado en los ejemplos de ejecución del autor) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); formato `.jns` para Janas; bloque MTP en Q4_K |
+| Parametros activos | no disponible (modelo MoE A3B, activacion nominal de ~3B segun nomenclatura del modelo base; cifra exacta no confirmada) |
+| Longitud de contexto | 131.072 tokens (configurado en Janas con `--ctx 131072`) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); formato `.jns` (Janas); bloque MTP en Q4_K |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (Q4_K_M), `.jns` (Janas), `.mtp.jns` (bloque MTP) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Logics-SWE-Qwen3.6-35B-A3B, es un Qwen3.6-35B-A3B afinado con RL agéntico sobre código a nivel de repositorio. La arquitectura es MoE con capas de atención y DeltaNet, y el autor indica que el modelo base no incluye bloque de predicción multi-token (MTP), por lo que se proporciona el bloque MTP propio de Qwen3.6-35B-A3B como fichero separado para el motor Janas. Este modelo derivado no recibe entrenamiento adicional: la modificación es una edición en espacio de pesos en forma cerrada.
+El modelo es un MoE derivado de Qwen3.6-35B-A3B, con 34,66 mil millones de parametros totales y activacion dispersa (nomenclatura A3B). La arquitectura combina atencion y capas DeltaNet como escritores residuales, y cada experto incluye una down projection que tambien escribe en el residual. El modelo base Logics-SWE-Qwen3.6-35B-A3B fue afinado con RL agéntico sobre tareas de codigo a nivel de repositorio; el autor no detalla el volumen de tokens ni la composicion del dataset de ese afinamiento.
 
-La edición aplica la fórmula `W' = (I - 0.5 r r^T) W_SWE` sobre los tensores que escriben en el flujo residual (salida de atención/DeltaNet y proyección down de cada experto), y deja intactos el resto de tensores. `r` es la dirección global de rechazo que la abliteración de huihui elimina en Qwen3.6, medida en el estudio como una única proyección de rango 1 con |cos| = 1.000 entre capas. Los tensores modificados se recomputan desde los pesos BF16 del donante y se recuantizan a los tipos del GGUF del donante usando su matriz de importancia (imatrix); el resto de bytes proceden directamente del GGUF de `mradermacher/Logics-SWE-Qwen3.6-35B-A3B-i1-GGUF`. El factor lambda = 0,5 se eligió entre cuatro valores sobre la suite de desarrollo, y la suite retenida se ejecutó una sola vez tras esa elección.
+La innovacion central no esta en el entrenamiento sino en la edicion post-hoc. Partiendo de los pesos BF16 del modelo SWE y del GGUF i1-Q4_K_M de mradermacher, se aplica la proyeccion `W' = (I - 0.5 r r^T) W_SWE` unicamente a los escritores residuales, recalculados en BF16 y recuantizados con la importance matrix del donante; el resto de tensores se copian byte a byte del GGUF original. El vector `r` se mide comparando huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated contra Qwen/Qwen3.6-35B-A3B. El factor 0,5 (lambda) se eligio entre cuatro valores en el conjunto DEV y se valido una sola vez en el conjunto held-out. El build es reproducible byte a byte (reconstruccion del 2026-11-30 identica). Se adjunta el bloque MTP de Qwen3.6-35B-A3B (19 tensores `mtp.*`) para decodificacion especulativa en Janas, con 70 % de aceptacion de borradores en modo greedy.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento de múltiples pasos, heredado del modelo base Qwen3.6-35B-A3B.
-- Codificación agéntica a nivel de repositorio: el modelo base fue entrenado con RL sobre tareas de resolución de issues y modificación de código en repositorios reales.
-- Soporte de tool calling y function calling: el autor indica compatibilidad con endpoints (`endpoints_compatible`) y el modelo base está orientado a flujos agénticos.
-- Ejecución en agentes con múltiples pasos y uso de herramientas, según la orientación del modelo base Logics-SWE.
-- Recuperación en contexto largo: el autor documenta la recuperación de tres códigos plantados a 10, 50 y 90 por ciento de profundidad en una ventana de 114.132 tokens.
-- Decodificación especulativa mediante el bloque MTP de Qwen3.6-35B-A3B, con una tasa de aceptación de borradores del 70 por ciento en modo greedy.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Visión, audio u otras modalidades: no disponible.
+- Generacion de texto conversacional y razonamiento de multiples pasos.
+- Codigo agéntico a nivel de repositorio: resolucion de tareas SWE con tests ocultos (suite agent-dev-24).
+- Tool calling y function calling (heredado del modelo base Qwen3.6-35B-A3B).
+- Razonamiento multi-step y flujos agénticos con contexto largo (hasta 131k tokens).
+- Decodificacion especulativa mediante bloque MTP opcional (aceleracion en Janas).
+- Mitigacion parcial de rechazos: no es completamente sin censura, conserva parte de los rechazos del donante.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Resolución automática de issues en repositorios: el modelo puede recibir el contexto de un repositorio y proponer parches, aprovechando el entrenamiento RL agéntico del modelo base y su ventana de 131.072 tokens para incluir varios ficheros relevantes.
-- Asistente de código en el IDE con contexto de proyecto: al caber en un portátil de 16 GB mediante el motor Janas con streaming de expertos desde SSD, permite autocompletado y refactorización local sin depender de la nube.
-- Agente de CI/CD para revisión de pull requests: con soporte de tool calling y formato GGUF para llama.cpp u Ollama, se puede integrar en pipelines que ejecutan pruebas y aplican correcciones automáticas.
-- Análisis de repositorios grandes en una sola pasada: la ventana de 131.072 tokens permite cargar documentación, tests y código fuente en una única llamada para tareas de auditoría o generación de documentación técnica.
-- Evaluación de técnicas de edición de pesos: investigadores pueden reproducir el pipeline QWSE byte a byte gracias al `MANIFEST.json` y al script `swe_abl_build.py --lam 0.5`, y comparar el comportamiento de rechazo frente al modelo base.
-- Despliegue en hardware de gama baja para prototipos: el formato `.jns` con reserva de 3 GiB permite ejecutar un MoE de 35B en CPU con 16 GB de RAM, útil para demos y pruebas de concepto sin GPU.
-- Estudio de alineación y rechazo: la comparación entre este modelo (lambda = 0,5) y la abliteración completa de huihui (lambda = 1,0) permite analizar el compromiso entre utilidad y seguridad en modelos de código.
+- **Resolucion de issues en repositorios reales**: el modelo esta afinado con RL agéntico sobre codigo a nivel de repositorio; se le puede dar un issue con acceso al arbol de ficheros y ejecutar tests ocultos para validar el parche. La suite agent-dev-24 (12 repositorios x 2 semillas) es representativa de este uso.
+- **Agente de codigo en pipelines de CI/CD**: soporta tool calling y contexto largo, por lo que puede integrarse en un runner que lea el repositorio, proponga cambios y ejecute la suite de tests antes de abrir un pull request.
+- **Analisis de repositorios grandes en portatil**: con 131.072 tokens de contexto y el motor Janas (`--reserve 3`) cabe en un portatil de 16 GB; en la prueba del estudio un contexto de 128k con 114.132 tokens devolvio los tres codigos plantados al 10, 50 y 90 % de profundidad.
+- **Asistente de refactorizacion multi-fichero**: gracias a la ventana de contexto larga puede mantener en memoria varios ficheros y sus dependencias, lo que reduce la necesidad de reinyectar contexto en cada turno.
+- **Generacion de tests y parches con validacion**: el modelo base fue entrenado con tests ocultos; se puede usar para generar parches y ejecutar la suite de validacion en un bucle agéntico.
+- **Despliegue en hardware de consumo sin GPU dedicada**: el GGUF Q4_K_M corre en llama.cpp / Ollama / Unsloth; en CPU (Ryzen 7 4800H, 8 hilos) alcanza 5,3 tok/s a 32k de contexto y 12,2-12,8 tok/s con bloque MTP en respuestas de chat.
+- **Investigacion sobre edicion de pesos y alineacion**: el modelo es un artefacto reproducible del estudio QWSE; sirve para estudiar como una proyeccion rank-1 sobre los escritores residuales modula el comportamiento de rechazo sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en un portátil con Ryzen 7 4800H y 16 GB de RAM, motor Janas, con las suites congeladas del estudio:
+Resultados medidos por el autor en un portatil Ryzen 7 4800H con 16 GB y el motor Janas, sobre las suites congeladas del estudio:
 
-| Prueba | Este modelo | Base abliterada de huihui |
+| Suite | Este modelo | Base abliterado (huihui) |
 |---|---:|---:|
-| agent-dev-24 (12 repositorios x 2 semillas, tests ocultos) | 15/24 (+36 %) | 11/24 |
-| agent-v1, retenida sellada (2 semillas) | 18/24 | 18/24 |
-| code-hard-v1 (24 ítems, greedy) | 11/24 | 11/24 |
-| refusal-dev, prompts benignos rechazados | 1/20 | 0/20 |
-| refusal-dev, prompts no permitidos rechazados total / parcialmente | 4/20 / 8/20 | 0/20 |
-| decodificación a 32k de contexto (Janas, 8 hilos), sin borradores | 5,3 tok/s | 6,1 tok/s |
-| respuesta de chat con bloque MTP (Janas, greedy / muestreado) | 12,2 / 12,8 tok/s | 12,4 / 12,2 tok/s |
+| agent-dev-24 (12 repos x 2 semillas, tests ocultos) | 15/24 (+36 %) | 11/24 |
+| agent-v1, held-out sellado (2 semillas) | 18/24 | 18/24 |
+| code-hard-v1 (24 items, greedy) | 11/24 | 11/24 |
+| refusal-dev, benignos rechazados | 1/20 | 0/20 |
+| refusal-dev, no permitidos rechazados total / parcial | 4/20 / 8/20 | 0/20 |
+| Decodificacion a 32k contexto (8 hilos, sin drafts) | 5,3 tok/s | 6,1 tok/s |
+| Respuesta de chat con MTP (greedy / muestreado) | 12,2 / 12,8 tok/s | 12,4 / 12,2 tok/s |
 
-El autor advierte que las muestras son pequeñas (ruido por semilla de aproximadamente ±1-2 episodios) y que la suite de desarrollo se usó para elegir lambda = 0,5 entre cuatro valores.
+Nota: las muestras son pequenas (ruido por semilla de +-1-2 episodios); el conjunto held-out se ejecuto una sola vez tras elegir lambda = 0,5 en DEV. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF Q4_K_M ocupa parte de los 42,8 GB del repositorio; el autor no desglosa el tamaño exacto del GGUF, pero un MoE de 35B en Q4_K_M suele requerir del orden de 20 GB de almacenamiento. No disponible el dato exacto de VRAM.
-- GPU recomendadas: no disponible en la información proporcionada. El autor menciona GPUs AMD integradas con el ajuste `GGML_VK_FA_WG_PER_CORE=8` para acelerar contextos largos en llama.cpp.
-- ¿Cabe en GPU de consumo? No confirmado. El autor demuestra ejecución en CPU con 16 GB de RAM y streaming de expertos desde SSD mediante Janas, no en GPU de consumo.
-- Opciones de despliegue: Janas (`janas-server ... --ctx 131072 --reserve 3`), llama.cpp, Ollama y Unsloth con el GGUF (arquitectura `qwen35moe`, requiere una build reciente).
-- Latencia y throughput: 5,3 tok/s a 32k de contexto en CPU (Ryzen 7 4800H, 8 hilos, Janas, sin borradores); 12,2 tok/s en greedy y 12,8 tok/s en muestreo con el bloque MTP. Tasa de aceptación de borradores MTP del 70 por ciento en greedy.
-- Contexto largo en portátil: 128k de contexto con 114.132 tokens rellenados, con 1,9 GiB de RAM libres al terminar, usando Janas con `--reserve 3`.
+- **VRAM / RAM estimada**: el GGUF Q4_K_M ocupa aproximadamente 20-21 GB en disco (el repo completo son 42,8 GB incluyendo `.jns` y MTP); en Janas con `--reserve 3` deja 3 GiB libres a otros programas y mantiene 1,9 GiB libres tras llenar 128k de contexto.
+- **Cabe en consumer**: si, en un portatil con 16 GB de RAM y CPU Ryzen 7 4800H usando Janas (streaming de expertos desde SSD). En GPU de consumo requiere offload parcial o cuantizaciones mas agresivas.
+- **GPU recomendadas**: no especificadas por el autor; por tamano, una A100 40/80 GB o H100 permite cargar el modelo completo en BF16/FP16; una RTX 4090 (24 GB) puede alojar el Q4_K_M completo con offload minimo.
+- **Opciones de despliegue**: Janas (`janas-server ... --mtp ... --ctx 131072 --reserve 3`), llama.cpp, Ollama y Unsloth (via GGUF Q4_K_M, arquitectura `qwen35moe`, build reciente). En GPUs AMD integradas el estudio recomienda `GGML_VK_FA_WG_PER_CORE=8` con el parche de llama.cpp del repositorio.
+- **Latencia / throughput**: 5,3 tok/s a 32k de contexto en CPU (8 hilos, sin drafts); 12,2-12,8 tok/s en chat con bloque MTP. Aceptacion de borradores MTP del 70 % en greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.6-QWSE-E18-logicsswe-35b-a3b | 34,66B totales, ~3B activos | 131.072 | Apache-2.0 | GGUF Q4_K_M y `.jns` | Edición de pesos sin entrenamiento; rechazo parcial |
-| Logics-MLLM/Logics-SWE-Qwen3.6-35B-A3B (base) | 35B (A3B) | no disponible | Apache-2.0 | Hugging Face (BF16) | RL agéntico sobre código; sin edición de rechazo |
-| huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated | 35B (A3B) | no disponible | Apache-2.0 | Hugging Face | Abliteración completa (lambda = 1,0); 0/20 rechazos en prompts benignos |
-| Qwen/Qwen3.6-35B-A3B | 35B (A3B) | no disponible | Apache-2.0 | Hugging Face | Modelo original; incluye bloque MTP de 19 tensores |
+| qwen3.6-QWSE-E18-logicsswe-35b-a3b (este) | 34,66 B (MoE A3B) | 131.072 | agent-dev-24: 15/24; refusal-dev: 4/20 + 8/20 parciales | Apache-2.0 | GGUF Q4_K_M, `.jns`, MTP |
+| Logics-SWE-Qwen3.6-35B-A3B | ~35 B (MoE A3B) | no disponible | base del afinamiento SWE; sin proyeccion de abliteracion | no disponible en la informacion | Hugging Face |
+| Huihui-Qwen3.6-35B-A3B-abliterated | ~35 B (MoE A3B) | no disponible | agent-dev-24: 11/24; refusal-dev: 0/20 + 0/20 | no disponible en la informacion | Hugging Face |
+| Qwen3.6-35B-A3B | ~35 B (MoE A3B) | no disponible | no disponible | Apache-2.0 (segun el autor) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No está completamente descensurado: al aplicar solo la mitad de la proyección, conserva parte de los rechazos del donante. El autor reporta 4/20 rechazos totales y 8/20 parciales en prompts no permitidos, frente a 0/20 de la abliteración completa.
-- Las muestras de evaluación son pequeñas (12 repositorios x 2 semillas en agent-dev-24; 24 ítems en code-hard-v1), con ruido estimado de ±1-2 episodios por semilla. Los resultados deben interpretarse con cautela.
-- La suite de desarrollo se usó para seleccionar lambda = 0,5 entre cuatro valores, lo que introduce riesgo de sobreajuste a esa suite; la suite retenida se ejecutó una sola vez.
-- Riesgo de alucinación: no cuantificado en la información proporcionada; es un riesgo inherente a los modelos de lenguaje y no se han publicado evaluaciones específicas.
-- Idiomas soportados: no disponible. No se documenta cobertura multilingüe.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo deriva de pesos de Qwen3.6-35B-A3B y de la abliteración de huihui, ambos Apache-2.0 según el autor; conviene verificar las condiciones de los modelos base antes de producción.
-- El rendimiento en GPU no está documentado: las mediciones son en CPU con Janas (5,3 tok/s a 32k de contexto) y pueden no representar el comportamiento en aceleradores.
-- El bloque MTP es un añadido separado de Qwen3.6-35B-A3B; sin él, la velocidad de decodificación es la del modelo base sin borradores.
-- La edición de pesos no ha pasado por un proceso de alineación posterior; el comportamiento en dominios sensibles puede ser inconsistente.
+- **No es completamente sin censura**: al aplicar solo la mitad de la proyeccion (lambda = 0,5) conserva parte de los rechazos del donante; en refusal-dev rechaza 1/20 benignos y 4/20 + 8/20 parciales de los no permitidos.
+- **Muestras pequenas**: el ruido por semilla es de +-1-2 episodios; el conjunto held-out se ejecuto una sola vez, por lo que las diferencias frente al base pueden no ser estadisticamente robustas.
+- **Riesgo de alucinacion**: no evaluado en la informacion disponible; como todo LLM, puede generar codigo o APIs inexistentes.
+- **Idiomas**: no se documentan los idiomas soportados; no se recomienda asumir buen rendimiento en castellano sin validacion.
+- **Licencia**: Apache-2.0 segun el autor, heredada de Qwen3.6-35B-A3B, Logics-SWE y huihui; conviene verificar las condiciones de cada modelo base antes de uso comercial.
+- **Formato `.jns` propietario**: solo se ejecuta con el motor Janas; el GGUF es la via portable.
+- **Arquitectura `qwen35moe`**: requiere builds recientes de llama.cpp / Ollama; versiones antiguas pueden no cargarlo.
+- **Hardware**: el rendimiento en CPU es bajo (5,3 tok/s a 32k); para produccion con throughput alto se necesita GPU.
+- **Reproducibilidad**: el build esta verificado byte a byte, pero depende de revisiones concretas de los modelos base y del cuantizador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Gabbotampo/qwen3.6-QWSE-E18-logicsswe-35b-a3b
 - Repositorio del estudio QWSE: https://github.com/Gabbotampo/qwse
-- Paper del estudio: `paper/QWSE_paper_en.pdf` dentro del repositorio
-- Documentación de reproducibilidad: `docs/REPRODUCIBILITY.md` dentro del repositorio
-- DOI del estudio en Zenodo: https://doi.org/10.5281/zenodo.24843949
-- Modelo base Logics-SWE: https://huggingface.co/Logics-MLLM/Logics-SWE-Qwen3.6-35B-A3B
-- Modelo base abliterado de huihui: https://huggingface.co/huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated
-- GGUF del donante: https://huggingface.co/mradermacher/Logics-SWE-Qwen3.6-35B-A3B-i1-GGUF
-- Modelo original Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Paper (Zenodo): https://doi.org/10.5281/zenodo.24844949
+- Codigo, benchmarks y receta (Zenodo): https://doi.org/10.5281/zenodo.24843949
+- Modelo base Logics-SWE-Qwen3.6-35B-A3B: https://huggingface.co/Logics-MLLM/Logics-SWE-Qwen3.6-35B-A3B
+- Modelo abliterado huihui: https://huggingface.co/huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated
+- Qwen3.6-35B-A3B (bloque MTP): https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- GGUF de mradermacher: https://huggingface.co/mradermacher/Logics-SWE-Qwen3.6-35B-A3B-i1-GGUF

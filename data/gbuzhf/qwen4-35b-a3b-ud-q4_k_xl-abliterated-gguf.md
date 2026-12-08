@@ -2,103 +2,122 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de arquitectura MoE (mezcla de expertos) desarrollado por el equipo Qwen de Alibaba, con 35 mil millones de parámetros nominales y aproximadamente 3 mil millones activos por token. Esta ficha concreta corresponde a una cuantización GGUF de cuarta generación (UD-Q4_K_XL) publicada por Unsloth y posteriormente modificada por el usuario gbuzhf, que le ha aplicado una edición de ablación direccional para eliminar los mecanismos de rechazo (abliterated/uncensored) sobre 78 tensores concretos.
+Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF es una cuantización GGUF del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario gbuzhf. Se trata de una versión "abliterada" (sin mecanismos de rechazo) del modelo base, obtenida aplicando una edición de ablación direccional sobre 78 tensores del modelo original. El resultado es un modelo conversacional que responde a peticiones que el original rechazaría, manteniendo el resto de pesos byte a byte idénticos a la cuantización UD-Q4_K_XL de Unsloth.
 
-El resultado es un artefacto de inferencia listo para llama.cpp que incluye un binario parcheado (`llama-q4-cp3`), lanzadores y una plantilla de chat denominada Arrow. El paquete está diseñado para servir el modelo con 262.144 tokens de contexto en una GPU de 8 GB combinada con 32 GB de RAM del sistema, lo que lo hace relevante para quienes quieren ejecutar un MoE grande en hardware de consumo.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura MoE (Mixture of Experts) híbrida que combina Gated DeltaNet con atención tradicional, con 56.376 millones de parámetros totales según los safetensors del modelo original. La cuantización aquí presentada ocupa 36,2 GB en dos shards GGUF y está pensada para servirse en GPUs de 8 GB de VRAM con 32 GB de RAM de sistema, alcanzando 262.144 tokens de contexto mediante un llama.cpp parcheado incluido en el repositorio.
 
-El modelo base pertenece a la familia Qwen4, con arquitectura híbrida que combina capas de atención con un mecanismo denominado Gated DeltaNet (estado recurrente) y capas MoE con 256 expertos enrutados más un experto compartido. La licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
+La relevancia de esta ficha radica en dos aspectos: por un lado, documenta una técnica de abliteración aplicada con rigor metodológico (edición en float64 desde BF16, re-cuantización con imatrix propio de Unsloth, verificación byte a byte de los tensores no editados); por otro, incluye un fork de llama.cpp con parches de rendimiento medidos (decodificación, prefill, caché KV en q8_0 a contexto completo). La licencia es Apache-2.0, igual que los pesos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con capas Gated DeltaNet (estado recurrente) y atención con indexador disperso; cabeza MTP (multi-token prediction) en el shard 1 |
-| Parametros totales | 56.376.690.560 (dato de safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | ~3B por token (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (mezcla de Q8_0, Q6_K y Q5_K según tensor); KV cache q4_0 |
+| Arquitectura | Transformer MoE híbrido con Gated DeltaNet y atención (Qwen4-35B-A3B) |
+| Parametros totales | 56.376.690.560 (56,38 mil millones) |
+| Parametros activos | 3B (denominación A3B del modelo base) |
+| Longitud de contexto | 262.144 tokens (configurado en los launchers del repo) |
+| Tipos de cuantizacion | UD-Q4_K_XL (Q8_0, Q6_K y Q5_K por tensor según imatrix de Unsloth); variante high-precision con K/V en F16 y gates DeltaNet en F32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos shards, 36,2 GB en total; repo de 38,9 GB) |
+| Formato de pesos | GGUF (dos shards: `...-00001-of-00002.gguf` y `...-00002-of-00002.gguf`), 36,2 GB en total |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida: capas de atención con un indexador que selecciona 2.051 celdas relevantes (atención dispersa) y capas Gated DeltaNet con estado recurrente, más bloques MoE con 256 expertos enrutados y un experto compartido por capa. La cabeza MTP (multi-token prediction) está presente en el shard 1 pero los lanzadores la desactivan por defecto. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, fases de RLHF/DPO) no están disponibles en la información proporcionada.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 56.376 millones de parámetros totales y aproximadamente 3.000 millones activos por token, combinando capas de Gated DeltaNet (un mecanismo de atención lineal con estado recurrente) con capas de atención tradicional. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF/DPO) no están disponibles en la información proporcionada.
 
-La modificación introducida por gbuzhf consiste en una ablación direccional (`W' = W - 1.5 B Bᵀ W`) sobre la salida residual de 2.048 dimensiones, con B compuesta por 2 direcciones ortonormales por tensor, aplicada en las capas 8 a 33. Afecta a 78 tensores: `ssm_out` (20), `attn_output` (6), `ffn_down_shexp` (26) y `ffn_down_exps` de los 256 expertos enrutados (26). Cada tensor se tomó en BF16 del GGUF original de Unsloth, se editó en float64 y se recuantizó con el cuantizador de ggml usando la imatrix original de Unsloth (por experto para los expertos enrutados). El autor justifica no hacer dequantizar-editar-recuantizar porque ese atajo añade un 37% más de error de redondeo (0,0245 frente a 0,0178 relativo en un tensor de ejemplo).
+La edición de abliteración aplicada por gbuzhf sigue el método de ablación direccional de OpenUncensored: `W' = W - 1.5 · B · Bᵀ · W` sobre el lado de salida residual (ancho 2.048), con B compuesta por 2 direcciones ortonormales por tensor, aplicada en las capas 8 a 33. Los 78 tensores afectados son: 20 de `ssm_out` (salida de Gated DeltaNet), 6 de `attn_output` (salida de atención), 26 de `ffn_down_shexp` (experto compartido) y 26 de `ffn_down_exps` (los 256 expertos enrutados). Cada tensor se tomó en BF16 desde el GGUF BF16 de Unsloth, se editó en float64 y se re-cuantizó con el cuantizador de ggml al tipo original (Q8_0, Q6_K o Q5_K) usando la imatrix de Unsloth. La verificación confirma que los 19,0 GB fuera de los 78 tensores son idénticos al shard 1 de Unsloth, y que el shard 2 (tabla n-gram) es idéntico al de Unsloth. La edición se lee de vuelta desde el fichero con un error del 2,4% a lo largo de B.
 
-El paquete incluye un llama.cpp parcheado (`llama-q4-cp3`) construido sobre el commit upstream b12973. Los parches incluyen: decodificación de expertos con work-stealing en chunks de 64 filas (tiempo de CPU por token de 15,0 a 12,5 ms), fusión de gate+up+SwiGLU en CPU, borradores n-gram con rollback de estado recurrente, kernel CUDA fusionado para la cadena hc, caché de expertos calientes de 576 MiB en VRAM y atención dispersa en decodificación (solo se pasan al kernel las celdas seleccionadas por el indexador).
+El repositorio incluye además un binario parcheado de llama.cpp (`llama-q4-cp4`), construido desde upstream b12973 con parches locales que permiten caché KV en q8_0 a 262k de contexto en 8 GB de VRAM, prefill que lee solo las celdas seleccionadas por el indexer de Qwen4 directamente de la caché cuantizada, y plantilla de chat Arrow. El cabezal MTP (`blk.40`) está presente en el shard 1 pero desactivado en los launchers por falta de VRAM en prefill de 16k en 8 GB.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
-- Razonamiento con modo thinking (etiquetas think) activable o desactivable.
-- Generación de código; el autor reporta que las respuestas de código no se ven alteradas por la edición de ablación.
-- Capacidades de agente y tareas multi-paso (la plantilla Arrow se probó en una tarea de agente real).
-- Copia literal y edición de texto a alta velocidad mediante borradores n-gram (170 t/s en copia literal, 112,7 t/s en edición).
-- Capacidades multimodales: el paquete incluye un proyector de visión que puede ejecutarse en CPU.
+- Generación de texto conversacional multi-turno con contexto muy largo (262.144 tokens configurados).
+- Razonamiento con modo thinking (etiquetas think), desactivable por prompt.
+- Generación de código y respuestas técnicas, con calidad preservada tras la abliteración según el autor ("code answers were unchanged").
+- Copia verbatim y edición de texto (copy with changes) con aceleración por borradores n-gram del parche de llama.cpp.
+- Respuesta a peticiones que el modelo original rechaza: en 6 prompts propensos a rechazo, el original rechazó 4 y este fichero 0; el publicador reporta 97→2 rechazos (thinking off) y 99→1 (thinking on) sobre 100 peticiones dañinas reservadas.
 - Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Multilingüe: no disponible.
+- Capacidades de agente multi-paso: el repo incluye una plantilla Arrow y pruebas sobre "a real agent task", lo que sugiere soporte, aunque sin detalles técnicos.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Servicio de un MoE de gran tamaño en hardware de consumo: con una RTX 3070 Ti Laptop de 8 GB y 32 GB de DDR5 se puede servir el modelo a 262.144 tokens de contexto, colocando los expertos en RAM (`--n-cpu-moe 41`) y manteniendo la KV cache q4_0 en VRAM (1,44 GB + 0,36 GB del indexador). Adecuado para laboratorios y desarrolladores individuales sin acceso a GPUs de centro de datos.
-- Procesamiento de documentos largos: el contexto de 262.144 tokens permite ingerir libros completos, bases de código o expedientes extensos en una sola pasada, con atención dispersa que reduce el coste de decodificación a contextos largos (33,3 t/s a 93,6k frente a 24,6 t/s sin el parche cp3).
-- Edición y reescritura de texto a gran velocidad: el modo de borradores n-gram con rollback permite copiar y modificar documentos largos a 112,7 t/s, útil en pipelines de transformación de contenido donde se preserva gran parte del texto original.
-- Investigación sobre alineación y rechazo: la edición de ablación elimina los rechazos (de 4/6 a 0/6 en las pruebas del autor; de 97 a 2 sobre 100 peticiones dañinas retenidas), lo que lo convierte en una herramienta para estudiar mecanismos de refusal en modelos abiertos, siempre con las salvaguardas externas adecuadas.
-- Asistente conversacional con contexto largo: la ventana de 262k tokens y el modo thinking permiten mantener conversaciones con historial extenso y razonamiento explícito, con la plantilla Arrow ya incluida en el repo.
-- Despliegue en pipelines de CI/CD con llama.cpp: el binario parcheado y los lanzadores permiten integrar el modelo en flujos automatizados de generación o revisión de código, con el modo thinking desactivable para reducir latencia.
-- Prototipado de agentes multi-paso: la plantilla Arrow y las capacidades de agente del modelo base permiten construir flujos con llamadas a herramientas, aunque el soporte de function calling no está confirmado en la documentación disponible.
+- Servicio de inferencia en GPU de consumo: el modelo cabe en 8 GB de VRAM con 32 GB de RAM de sistema y 262k de contexto usando el llama.cpp parcheado incluido, lo que permite desplegar un MoE de 56B en un portátil con RTX 3070 Ti Laptop.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto se pueden ingerir libros completos, bases de código o expedientes y hacer preguntas sobre ellos sin truncar, manteniendo la caché KV en q8_0 (perplejidad 1,7620 frente a 1,7614 de una caché q8_0 completa).
+- Agentes autónomos de larga duración: el contexto extendido y la aceleración de copia verbatim (170 t/s frente a 73,3 t/s sin parches) reducen el coste de arrastrar historial y repetir fragmentos en sesiones de agente.
+- Investigación sobre alineación y rechazo: el modelo sirve como caso de estudio controlado de abliteración direccional, con metodología documentada (edición en float64, re-cuantización con imatrix, verificación byte a byte) y comparación de tasas de rechazo antes y después.
+- Generación de código en pipelines locales: el modelo mantiene respuestas de código sin cambios tras la edición y puede integrarse en flujos de autocompletado o revisión con llama.cpp, aunque sin confirmación de tool calling.
+- Edición y reescritura de texto a gran escala: la ruta de "edit (copy with changes)" alcanza 112,7 t/s con los parches, adecuada para tareas de reescritura masiva con instrucciones.
+- Evaluación de cuantizaciones: el repo documenta el impacto de la cuantización por tensor (Q8_0/Q6_K/Q5_K) con métricas de error relativo (0,018053 frente a 0,018051 en un experto Q6_K), útil para quien compare esquemas de cuantización.
 
 ## Benchmarks y rendimiento
 
-El autor reporta métricas de rendimiento de inferencia (no de calidad) medidas en una RTX 3070 Ti Laptop (8 GB), 32 GB DDR5 e i7-12700H:
+El autor publica métricas de rendimiento de inferencia y de calidad de cuantización, no benchmarks estándar de capacidad (MMLU, HumanEval, GSM8K). Se recogen a continuación los datos disponibles.
 
-| Metrica | Sin parches | Con llama-q4-cp3 |
+Rendimiento en RTX 3070 Ti Laptop 8 GB (cp3 vs cp4):
+
+| Metrica | cp3 | cp4 |
 |---|---|---|
-| Decodificacion, contexto corto | 32,4 t/s | 37,2 t/s |
-| Decodificacion a 93,6k de contexto | 24,6 t/s | 33,3 t/s |
-| Copia literal (borradores ngram) | 73,3 t/s | 170,0 t/s |
-| Edicion (copia con cambios) | 67,6 t/s | 112,7 t/s |
-| Prefill | ~600 t/s | ~600 t/s |
+| Contexto | 262.144 tokens | 262.144 tokens |
+| Cache KV | q4_0 | q8_0 |
+| Perplejidad en código (menor es mejor) | 1,7655 | 1,7620 |
+| Prompt de 20,7k tokens | 955 t/s | 1.064 t/s |
+| Prompt de 50k tokens | ~600-650 t/s | ~890-930 t/s |
+| Prompt de 204k tokens | no disponible | 824 t/s |
+| Decode | 35,4 t/s | 35,3 t/s |
 
-En cuanto a calidad, el autor menciona que la edición no altera MMLU ni la abstención en SQuAD 2.0, pero no se publican cifras concretas de benchmarks en la información disponible. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información proporcionada.
+Rendimiento en Linux, RTX 5070 12 GB: prompt de 20,7k tokens, 1.083 t/s (cp3) frente a 1.473 t/s (cp4).
+
+Comparativa llama-q4-cp4 frente a llama.cpp estándar (misma build, parches off vs on):
+
+| Metrica | Parches off | llama-q4-cp4 |
+|---|---|---|
+| Cache KV a 262k en 8 GB | q4_0 (q8_0 no cabe) | q8_0 |
+| Decode, contexto corto | 32,4 t/s | 37,2 t/s |
+| Decode a 93,6k de contexto | 24,6 t/s | 33,3 t/s |
+| Copia verbatim (borradores n-gram) | 73,3 t/s | 170,0 t/s |
+| Edición (copia con cambios) | 67,6 t/s | 112,7 t/s |
+| Prefill, prompt de 50k | ~600-650 t/s (q4_0, ubatch 1.792) | ~890-930 t/s (q8_0, ubatch 3.328) |
+| Prefill, prompt de 204k | no disponible | 824 t/s (q8_0) |
+
+Calidad de cuantización: error relativo de 0,0245 (de-cuantizar, editar, re-cuantizar) frente a 0,0178 (re-cuantizar desde BF16 con imatrix de Unsloth) en un tensor experto de la capa 20 en Q6_K. La edición se recupera del fichero con un 2,4% de error a lo largo de B. Divergencia KL no medida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8 GB es suficiente para el escenario medido, con los expertos en RAM del sistema. La KV cache q4_0 ocupa 1,44 GB más 0,36 GB del indexador a 262.144 tokens.
-- RAM del sistema: 32 GB en el setup medido; la tabla n-gram de 10,7 GB se lee de disco fila a fila (`--lazy-mode auto`) y nunca se carga entera en RAM.
-- GPU recomendadas: el autor valida una RTX 3070 Ti Laptop (8 GB). Para mayor throughput, GPUs con más VRAM permitirían mantener más expertos en GPU, aunque no se aportan medidas para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: sí, en 8 GB con los expertos en CPU/RAM; el caché de expertos calientes usa 576 MiB de VRAM.
-- Opciones de despliegue: llama.cpp parcheado incluido (`llama-q4-cp3`), lanzadores y plantilla Arrow. Compatible con endpoints (tag `endpoints_compatible`). vLLM, TGI y Ollama no están confirmados en la información disponible.
-- Latencia y throughput: decodificación de 37,2 t/s en contexto corto y 33,3 t/s a 93,6k; prefill de ~600 t/s; copia literal a 170 t/s. El modo thinking y la cabeza MTP están desactivados por defecto (MTP agotaba la VRAM en un prefill de 16k con 8 GB).
+- VRAM estimada: 8 GB de VRAM con 32 GB de RAM de sistema para el modelo completo a 262k de contexto y caché KV q8_0 (configuración probada por el autor).
+- GPU recomendadas: RTX 3070 Ti Laptop 8 GB (probada), RTX 5070 12 GB (probada en Linux). Para la variante high-precision se necesitan 10,6 GB adicionales de disco, no de VRAM.
+- Cabe en GPU de consumo: sí, en 8 GB con el llama.cpp parcheado y los launchers incluidos; en GPUs con menos VRAM habría que reducir `$uBatch`/`UBATCH` o el contexto.
+- Opciones de despliegue: llama.cpp (binario `llama-q4-cp4` incluido, basado en upstream b12973 con parches), llama.cpp estándar (sin los parches de rendimiento), y presumiblemente cualquier runtime compatible con GGUF; vLLM, Ollama y TGI no se mencionan en la información disponible.
+- Latencia y throughput: prefill de 824 t/s a 204k tokens y decode de ~35 t/s en RTX 3070 Ti Laptop; decode de 33,3 t/s a 93,6k de contexto; copia verbatim de 170 t/s. La variante high-precision mantiene el mismo decode pero provoca compactaciones de contexto más frecuentes en sesiones de agente largas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF | 56,4B totales, ~3B activos | 262.144 | Apache-2.0 | GGUF + llama.cpp parcheado | Edición de rechazo sobre 78 tensores; pensado para 8 GB VRAM + 32 GB RAM |
-| unsloth/Qwen4-35B-A3B-GGUF (base) | 56,4B totales, ~3B activos | 262.144 | Apache-2.0 | GGUF | Sin edición de ablación; rechaza peticiones dañinas |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 56,4B totales, ~3B activos | no disponible | no disponible | safetensors (edit.safetensors) | Fuente de las direcciones de ablación (B y fuerza); sin pesos completos |
+| gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF | 56,38B totales, 3B activos | 262.144 | Apache-2.0 | GGUF en HF | Abliterado, llama.cpp parcheado incluido |
+| unsloth/Qwen4-35B-A3B-GGUF | 56,38B totales, 3B activos | no disponible | Apache-2.0 | GGUF en HF | Modelo base sin editar; rechaza peticiones dañinas |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 56,38B totales, 3B activos | no disponible | no disponible | safetensors en HF | Fuente de la edición de ablación (`edit.safetensors`) |
 
-No se dispone de datos de benchmarks de calidad para establecer una comparación cuantitativa con alternativas de la misma categoría. Las alternativas de otros fabricantes (por ejemplo, modelos MoE de tamaño similar) no están cubiertas en la información proporcionada.
+No se dispone de datos de benchmarks de capacidad para comparar rendimiento entre estas variantes; las diferencias documentadas se limitan a la tasa de rechazo y a la metodología de edición.
 
 ## Limitaciones y advertencias
 
-- La edición de ablación elimina los rechazos del modelo original: el autor reporta 0 rechazos frente a 4 del original en 6 prompts propensos, y 2 frente a 97 sobre 100 peticiones dañinas retenidas. El modelo sigue instrucciones que el original rechaza; la responsabilidad de uso recae en el operador.
-- No se midió la divergencia KL respecto al modelo original, por lo que el impacto completo de la edición sobre la distribución de salida es desconocido.
-- La cabeza MTP está desactivada en los lanzadores por defecto; activarla con 8 GB de VRAM agotó la memoria en un prefill de 16k.
-- El rendimiento medido corresponde a un único setup (RTX 3070 Ti Laptop, 32 GB DDR5, i7-12700H); en otros hardware los números pueden variar.
-- El modelo base puede alucinar y presentar sesgos; no se documentan evaluaciones de sesgo en la información disponible.
-- Idiomas soportados no documentados; el comportamiento multilingüe no está garantizado más allá de lo que ofrezca el modelo base.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo modificado hereda las obligaciones de atribución de la licencia; el autor incluye una sección de créditos y licencias en el repo.
-- El binario parcheado se construyó sobre el commit b12973 de llama.cpp; actualizaciones posteriores de upstream pueden requerir recompilación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de las afirmaciones del autor.
+- La abliteración elimina los mecanismos de rechazo: el modelo responde a peticiones dañinas que el original rechaza. El usuario es responsable del uso que haga del modelo.
+- No se midió divergencia KL; el impacto de la edición sobre la calidad general más allá de los conjuntos reportados (MMLU, SQuAD 2.0, código) es desconocido.
+- El autor reporta que MMLU y la abstención en SQuAD 2.0 no cambian, pero no publica los valores numéricos.
+- Idiomas soportados no documentados; no hay garantía de comportamiento multilingüe.
+- Tool calling y function calling no confirmados explícitamente.
+- El cabezal MTP está desactivado en los launchers por falta de VRAM en prefill de 16k en 8 GB; activarlo requiere más memoria.
+- La variante high-precision consume 10,6 GB más de disco y provoca compactaciones de contexto más frecuentes en sesiones de agente largas.
+- Los parches de llama.cpp están construidos sobre upstream b12973; versiones posteriores pueden no ser compatibles sin recompilar.
+- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el usuario.
+- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones específicas de factualidad para esta variante.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF
+- Modelo en Hugging Face: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF
+- Variante high-precision: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF/tree/main/high-precision
 - Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Fuente de la edición de ablación: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- llama.cpp upstream (commit b12973): https://github.com/ggml-org/llama.cpp
-- Paper, blog o demo del modelo base: no disponible en la información proporcionada.
+- Repositorio upstream de llama.cpp (build b12973, commit 59b716523f): no disponible como enlace en la información proporcionada.

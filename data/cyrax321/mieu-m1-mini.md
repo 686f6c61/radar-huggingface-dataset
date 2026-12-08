@@ -2,88 +2,93 @@
 
 ## Resumen
 
-MIEU-M1-Mini es un modelo de lenguaje de la familia MIEU, desarrollada por el usuario Cyrax321, especializada en memoria de agentes con representación bi-temporal. El modelo se presenta como un componente para sistemas de agentes conversacionales que necesitan recordar información a lo largo del tiempo y distinguir entre el momento en que un hecho ocurrió y el momento en que fue registrado. Está construido sobre el backbone Qwen/Qwen3-0.6B mediante técnicas de ajuste supervisado (SFT) y optimización por preferencias (VO-DPO), según los artefactos incluidos en el repositorio.
+MIEU-M1-Mini es un modelo de lenguaje causal de 600 millones de parámetros (596.049.920 según los pesos en safetensors) desarrollado por Cyrax321 como pieza central de la arquitectura de memoria bi-temporal para agentes MIEU. No es un modelo conversacional de propósito general: es un consolidador estructurado que, dado un turno de conversación, una marca temporal y un conjunto de memorias candidatas recuperadas por su modelo hermano MIEU-M1-Nano, emite transiciones de estado JSON deterministas bajo el esquema E-R-V-T-v1 con las operaciones ADD, UPDATE, DELETE y NOOP. Su función es mantener un almacén de conocimiento bi-temporal coherente y auditable en SQLite, invalidando hechos de forma suave en lugar de sobrescribirlos.
 
-El modelo tiene 596.049.920 parámetros reales según los pesos en safetensors, aunque la model card declara 749M totales (149M + 600M), una discrepancia que conviene tener en cuenta. Se distribuye bajo licencia Apache-2.0 en formatos safetensors (fp32 y fp16) y GGUF (Q4_K_M y Q8_0), lo que facilita su despliegue tanto en infraestructura de servidor como en entornos locales. Es relevante ahora porque aborda un problema poco cubierto por los modelos generalistas: la gestión estructurada de memoria de agentes con semántica temporal, un área clave para asistentes conversacionales de larga duración.
+El modelo parte del base Qwen/Qwen3-0.6B y se ha afinado mediante LoRA SFT seguido de una alineación con DPO contrastivo regularizado con pérdida SFT (beta=0.1, lambda_SFT=0.05), combinando pares offline con rollouts on-policy guiados por verificador (VO-DPO). Está pensado para ejecutarse en modo determinista sin razonamiento (temperature=0.0) con una ventana de contexto de 2048 tokens, lo que lo sitúa en el segmento edge: se distribuye en FP32, FP16 y GGUF (f16, Q4_K_M, Q8_0), y la variante Q4_K_M ocupa unos 373 MiB.
 
-No se han publicado resultados de evaluación en la información disponible: el bloque de evaluación de la model card aparece vacío (`{}`), y el modelo no registra descargas ni interacciones en Hugging Face en el momento de redactar esta ficha.
+Su relevancia actual reside en que aborda un problema específico y poco cubierto por los LLM generalistas: la consolidación fiable de memoria de largo plazo en agentes. En lugar de pedir a un modelo grande que decida qué recordar y cómo actualizarlo, MIEU-M1-Mini produce salidas JSON verificables por esquema y por consistencia temporal, lo que permite integrarlo en pipelines de producción con validación determinista y trazabilidad punto-en-el-tiempo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (backbone Qwen3-0.6B) |
-| Parametros totales | 596.049.920 (pesos safetensors); la model card declara 749M (149M + 600M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, GGUF Q4_K_M, GGUF Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal (derivado de Qwen3-0.6B) |
+| Parametros totales | 596.049.920 (600M; 749M contando el pipeline con Nano de 149M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2048 tokens (modo determinista sin razonamiento) |
+| Tipos de cuantizacion | FP32, FP16, GGUF f16, GGUF Q8_0, GGUF Q4_K_M |
+| Idiomas soportados | Inglés (en); no se declaran otros idiomas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors (PyTorch HF fp32/fp16), GGUF (llama.cpp/Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer decoder-only heredada de Qwen3-0.6B como backbone. Sobre esa base se ha aplicado un proceso de ajuste supervisado (SFT) y una optimización por preferencias denominada VO-DPO, según los logs y configuraciones incluidos en el repositorio (`logs/`, `configs/`). La innovación declarada es la semántica bi-temporal: el modelo está diseñado para representar y manipular memorias de agente distinguiendo dos ejes temporales, el tiempo de validez del hecho y el tiempo de registro del mismo, lo que permite resolver consultas del tipo "qué sabía el agente en un momento dado" frente a "qué es cierto ahora".
+MIEU-M1-Mini es un transformer causal denso construido sobre Qwen3-0.6B. Opera como etapa 2 del sistema MIEU: recibe la compuerta de MIEU-M1-Nano (gatekeeper y reranker bi-encoder de 149M) junto con el top-5 de átomos reranqueados y las probabilidades de conflicto, y genera un lote JSON E-R-V-T-v1 con operaciones ADD, UPDATE, DELETE o NOOP. Cada átomo almacenado lleva intervalos de validez bi-temporal (t_valid, t_invalid, t_ingested), de modo que un UPDATE o DELETE no destruye el dato sino que fija t_invalid al timestamp del turno, preservando el histórico para consultas punto-en-el-tiempo.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni detalles sobre la innovación algorítmica de VO-DPO más allá de su nombre. La model card no documenta mecanismos adicionales como decodificación especulativa o atención lineal.
+El entrenamiento parte de LoRA SFT y continúa con una alineación DPO contrastiva con regularización SFT (dpo_with_sft_loss, beta=0.1, lambda_SFT=0.05) sobre pares offline combinados con rollouts on-policy guiados por verificador (VO-DPO). El verificador determinista etiqueta automáticamente los rechazos por json_invalid, duplicate_add, wrong_target_id, hallucinated_delete o missing_update, lo que convierte la corrección de esquema y la consistencia temporal en señal de entrenamiento. Los datasets declarados son nayohan/multi_session_chat, AlekseyKorshuk/persona-chat y YuWangX/Memalpha-full. El número total de tokens de entrenamiento no está disponible en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a agentes.
-- Gestión de memoria de agente con representación bi-temporal (validez frente a registro).
-- Recuperación y razonamiento sobre memorias estructuradas en conversaciones multi-turno.
+- Generación de JSON estructurado determinista bajo el esquema E-R-V-T-v1 con operaciones ADD, UPDATE, DELETE y NOOP.
+- Consolidación de memoria de agente con razonamiento bi-temporal: invalidación suave de hechos y preservación de histórico para consultas punto-en-el-tiempo.
+- Procesamiento de turnos de conversación con marca temporal, átomos candidatos y probabilidades de conflicto como entrada.
+- Modo determinista sin razonamiento (enable_thinking=False, temperature=0.0) orientado a reproducibilidad.
+- Salida verificable por esquema y por consistencia temporal, apta para validadores deterministas aguas abajo.
+- Ejecución en edge: variantes GGUF para llama.cpp y Ollama, además de PyTorch.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes multi-paso: no documentado explícitamente, aunque el propósito declarado del modelo es servir como componente de memoria en agentes.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Soporte de agentes multi-paso: indirecto, como componente de memoria dentro de un pipeline de agente; no se documenta razonamiento multi-paso propio.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales: etiquetas think desactivables (enable_thinking=False) y formato de chat con plantilla de Qwen3.
 
 ## Casos de uso
 
-- Asistentes conversacionales de larga duración: el modelo puede almacenar y recuperar hechos sobre el usuario manteniendo la distinción entre cuándo ocurrieron y cuándo se registraron, lo que permite respuestas coherentes en sesiones que se extienden durante semanas.
-- Auditoría de decisiones de agentes: al conservar el eje temporal de registro, permite reconstruir qué información tenía disponible el agente en un instante concreto, útil para trazabilidad en entornos regulados.
-- Atención al cliente con historial: gestión de conversaciones multi-turno donde el agente debe recordar cambios de estado del cliente (dirección, plan contratado) y saber cuál era el valor vigente en cada momento.
-- Sistemas de recomendación personalizada: mantener un perfil de preferencias del usuario con marcas temporales que permitan ponderar información reciente frente a información antigua.
-- Agentes de planificación de tareas: registrar compromisos, fechas y estados de tareas con semántica bi-temporal para resolver conflictos de agenda y detectar información obsoleta.
-- Investigación en memoria de agentes: servir como modelo de referencia pequeño (menos de 600M parámetros) para experimentar con arquitecturas de memoria bi-temporal en entornos con recursos limitados.
-- Despliegue en local o en el borde: gracias a los GGUF Q4_K_M y Q8_0, puede ejecutarse en hardware de consumo como componente de memoria de un agente mayor alojado en la nube.
+- Memoria de largo plazo en asistentes conversacionales: el modelo recibe cada turno con su timestamp y los átomos candidatos recuperados, y emite las transiciones ADD, UPDATE o DELETE necesarias para mantener el perfil del usuario actualizado sin perder hechos históricos. Es adecuado porque su salida es JSON verificable y su ventana de 2048 tokens basta para el turno más los candidatos.
+- Auditoría punto-en-el-tiempo: al conservar t_valid y t_invalid, permite responder qué creía el sistema sobre un usuario en una fecha concreta, útil en sistemas de cumplimiento, soporte o CRM donde hay que reconstruir el estado histórico.
+- Agentes autónomos con estado persistente: integrado como etapa de consolidación en un bucle de agente, evita que el contexto crezca sin control y mantiene un almacén SQLite bi-temporal consultable entre sesiones.
+- Despliegue en dispositivos edge: con la variante Q4_K_M (~373 MiB) puede ejecutarse en portátiles, mini-PC o contenedores ligeros vía llama.cpp u Ollama, lo que permite memoria persistente en asistentes locales sin GPU dedicada.
+- Personalización de chatbots con memoria de usuario: combinado con persona-chat y multi_session_chat en el entrenamiento, gestiona preferencias y hechos del usuario a lo largo de múltiples sesiones, actualizando o invalidando entradas cuando el usuario cambia de opinión o de circunstancias.
+- Deduplicación y resolución de conflictos en bases de conocimiento: las operaciones ADD y NOOP con la restricción de no duplicar átomos activos permiten limpiar y consolidar hechos extraídos de fuentes conversacionales antes de persistirlos.
+- Investigación en memoria de agentes: al ser un modelo pequeño con pipeline y código de evaluación publicados (Apache-2.0), sirve como banco de pruebas reproducible para experimentos de consolidación bi-temporal y DPO guiado por verificador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El bloque de evaluación de la model card aparece vacío (`{}`), por lo que no es posible presentar comparativas numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las métricas de evaluación aún no se han adjuntado al bundle y que deben generarse ejecutando `python3 evaluation/evaluate.py` y republicarse para poblar esa sección.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en fp16 (596M parámetros), unos 2,4 GB en fp32 y en torno a 0,4-0,5 GB en GGUF Q4_K_M.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores son más que suficientes. En servidor, A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU mediante llama.cpp.
-- Opciones de despliegue: transformers, text-generation-inference (TGI, según los tags), llama.cpp u Ollama con los GGUF, y vLLM para despliegue en servidor.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: FP16 en torno a 1,2 GB de pesos; FP32 en torno a 2,4 GB; GGUF Q8_0 aproximadamente 0,6 GB; GGUF Q4_K_M aproximadamente 373 MiB.
+- GPU recomendadas: cualquier GPU consumer con al menos 2-3 GB de VRAM libre para FP16 (por ejemplo, RTX 3060, RTX 4060, RTX 4090); para FP32 se recomienda 4 GB o más. En A100/H100 cabe holgadamente, aunque está sobredimensionado para este modelo.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas e incluso en CPU vía llama.cpp con la variante Q4_K_M.
+- Opciones de despliegue: transformers (PyTorch), llama.cpp, Ollama, text-generation-inference (tag declarado) y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la generación está limitada a max_new_tokens=160 en el ejemplo de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MIEU-M1-Mini | 596M (safetensors) | no disponible | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen3-0.6B (backbone) | 600M | no disponible en la información | Apache-2.0 | Hugging Face |
-| Modelos de memoria de agente comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Función | Licencia | Formatos |
+|---|---|---|---|---|---|
+| MIEU-M1-Mini | 600M (749M con Nano) | 2048 | Consolidador JSON bi-temporal | Apache-2.0 | safetensors, GGUF |
+| Qwen3-0.6B (base) | 600M | mayor, no especificado aquí | LLM conversacional general | Apache-2.0 | safetensors, GGUF |
+| MIEU-M1-Nano | 149M | no disponible | Gatekeeper, reranker y bi-encoder | Apache-2.0 | FP32, FP16, ONNX |
 
-No se dispone de información sobre modelos de memoria bi-temporal comparables ni de datos de rendimiento que permitan una comparación cuantitativa con alternativas de la misma categoría.
+La comparación con modelos de memoria de agente de propósito general no está disponible en la información proporcionada. Frente a su base Qwen3-0.6B, MIEU-M1-Mini sacrifica generalidad conversacional a cambio de salida JSON determinista y consistencia bi-temporal verificable; frente a MIEU-M1-Nano, cubre la etapa de consolidación que el Nano no realiza.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad, lo que impide validar las capacidades declaradas antes de un uso en producción.
-- Discrepancia en el recuento de parámetros: la model card declara 749M (149M + 600M) mientras que los pesos safetensors suman 596M; conviene verificar la composición real del modelo.
-- Modelo sin tracción: cero descargas y cero likes en Hugging Face, sin comunidad ni validación externa.
-- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
-- Longitud de contexto no especificada, lo que limita la planificación de despliegues con conversaciones largas.
-- Riesgo de alucinación inherente a un modelo de 0,6B de parámetros, especialmente en tareas de razonamiento complejo o recuperación de memoria.
-- Sesgos conocidos: no documentados por el autor; al derivar de Qwen3-0.6B hereda los sesgos del modelo base, no evaluados en esta ficha.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de evaluación hace recomendable una validación propia antes de integrarlo en productos.
-- El propósito declarado (memoria de agente) no está respaldado por documentación técnica sobre el formato de entrada/salida esperado ni sobre el protocolo de consulta de memorias.
+- Modelo especializado: no está diseñado como LLM conversacional general; su uso previsto es la consolidación de memoria dentro del pipeline MIEU.
+- Ventana de contexto corta (2048 tokens) en modo determinista, suficiente para el turno más candidatos pero no para contextos largos.
+- Idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Riesgo de alucinación en la generación de operaciones: la model card menciona rechazos por hallucinated_delete y missing_update, lo que indica que el modelo puede producir transiciones incorrectas; se recomienda validar con el verificador determinista de esquema y consistencia temporal antes de persistir.
+- Ausencia de métricas publicadas: no hay benchmarks adjuntos, por lo que el rendimiento real en consolidación no puede evaluarse a partir de la información disponible.
+- Dependencia del pipeline: su calidad depende de la compuerta y el reranking de MIEU-M1-Nano y de la recuperación híbrida SQLite; usarlo aislado puede degradar los resultados.
+- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia del modelo base Qwen3-0.6B, también Apache-2.0.
+- Para producción: fijar temperature=0.0 y desactivar el modo de razonamiento para reproducibilidad, y aplicar validación de esquema E-R-V-T-v1 en cada lote generado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Cyrax321/MIEU-M1-Mini
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio de artefactos (fp32, fp16, gguf, logs, configs): incluido en el propio repositorio de Hugging Face del modelo
-- Paper, blog o demo: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/Cyrax321/MIEU-M1-Mini
+- Modelo hermano MIEU-M1-Nano: https://huggingface.co/Cyrax321/MIEU-M1-Nano
+- Código fuente y pipeline: https://github.com/Cyrax321/mieu
+- Dataset nayohan/multi_session_chat: https://huggingface.co/datasets/nayohan/multi_session_chat
+- Dataset AlekseyKorshuk/persona-chat: https://huggingface.co/datasets/AlekseyKorshuk/persona-chat
+- Dataset YuWangX/Memalpha-full: https://huggingface.co/datasets/YuWangX/Memalpha-full
+- Modelo base Qwen/Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B

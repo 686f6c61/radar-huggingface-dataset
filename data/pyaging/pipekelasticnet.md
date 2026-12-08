@@ -2,79 +2,87 @@
 
 ## Resumen
 
-`pipekelasticnet` es un reloj epigenético de edad cronológica desarrollado por Orsolya Anna Pipek y István Csabai (Universidad Eötvös Loránd, Hungría) en 2022, publicado en el *Journal of Mathematical Chemistry* en 2023. Se trata de un modelo de regresión *elastic net* que predice la edad cronológica de un individuo a partir de datos de metilación de ADN obtenidos mediante arrays de metilación. El modelo está entrenado de forma pan-tejido (multi-tissue) y multiplataforma, lo que significa que puede aplicarse a muestras de distintos tejidos y procesadas con diferentes plataformas de arrays, una ventaja frente a relojes más específicos. Retiene 239 CpGs con coeficientes no nulos, lo que lo convierte en un modelo muy ligero y fácil de interpretar. Está disponible a través de la librería `pyaging` y se distribuye bajo licencia BSD-3-Clause.
+pipekelasticnet es un reloj epigenético de regresión elastic net para la predicción de edad cronológica en humanos, publicado en 2022 por Orsolya Anna Pipek e István Csabai (Universidad Eötvös Loránd) y distribuido a través de la librería pyaging. El modelo opera sobre datos de metilación de ADN obtenidos con arrays (Illumina 27K, 450K y EPIC) y está diseñado como una revisión multi-tejido y multiplataforma de los relojes epigenéticos clásicos, corrigiendo problemas de extrapolación y sesgo de plataforma presentes en modelos anteriores.
 
-## Especificaciones técnicas
+A diferencia de los grandes modelos de lenguaje, no se trata de una red neuronal ni de un transformer: es un modelo estadístico lineal regularizado (elastic net) que selecciona un subconjunto reducido de sondas CpG con coeficientes no nulos. En concreto, retiene 239 CpGs de todos los elegibles, lo que lo convierte en un predictor extremadamente ligero (el repositorio ocupa 0,0 GB) y computacionalmente trivial de ejecutar.
+
+Su relevancia actual reside en el ecosistema pyaging, que estandariza la ejecución de decenas de relojes epigenéticos bajo una misma interfaz (`pya.pred.predict_age`). Para investigadores en envejecimiento, biomarcadores y epigenética, pipekelasticnet ofrece un punto de referencia robusto y reproducible para estimar edad cronológica a partir de metilación, con la ventaja de funcionar sobre múltiples plataformas de array sin reentrenamiento específico.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión lineal regularizada (elastic net) |
-| Parametros totales | 239 CpGs con coeficientes no nulos (más intercepto) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo tabular, no de texto) |
-| Tipos de cuantizacion | No aplica (modelo de regresión, no requiere cuantización) |
-| Idiomas soportados | No aplica |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No disponible (distribuido a través de la librería pyaging) |
+| Arquitectura | Regresion elastic net (modelo lineal regularizado, no neuronal) |
+| Parametros totales | 239 coeficientes CpG no nulos (mas intercepto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada = vector de betas de metilacion) |
+| Tipos de cuantizacion | no disponible (coeficientes en precision nativa; no se documenta cuantizacion) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | MIT (software pyaging); los pesos conservan los terminos de los autores originales |
+| Formato de pesos | no disponible (integrado en el paquete pyaging; tamano de repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresión *elastic net*, que combina regularización L1 y L2 sobre un conjunto de características de metilación de ADN (niveles de metilación en sitios CpG específicos). La elastic net selecciona automáticamente las CpGs más relevantes, resultando en un modelo con 239 CpGs con coeficientes no nulos. El entrenamiento se realizó sobre datos de metilación de múltiples tejidos y plataformas de arrays, lo que le confiere capacidad pan-tejido y multiplataforma. No se dispone de información detallada sobre el número de muestras de entrenamiento ni sobre el proceso de validación más allá de lo publicado en el artículo original. No se menciona el uso de técnicas como RLHF o DPO, ya que no es un modelo generativo.
+El modelo es una regresion elastic net, es decir, una regresion lineal con penalizacion combinada L1 y L2. La entrada es el vector de valores beta de metilacion de ADN por sonda CpG y la salida es una edad cronologica estimada en anos. El entrenamiento se realizo sobre todos los CpGs elegibles de un conjunto multi-tejido y multiplataforma, y el procedimiento de regularizacion retuvo 239 CpGs con coeficientes no nulos, descartando el resto.
+
+La innovacion principal, descrita en el articulo de Journal of Mathematical Chemistry (2023), es la revision del modelo multi-tejido y multi-plataforma para datos de arrays de metilacion, orientada a mejorar la generalizacion entre plataformas (27K, 450K, EPIC) y a corregir sesgos de prediccion en edades extremas. No se documenta en la informacion disponible el numero exacto de muestras de entrenamiento, la composicion del dataset ni el uso de tecnicas de validacion cruzada especificas; tampoco se menciona RLHF, DPO ni decodificacion especulativa, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Predicción de edad cronológica a partir de datos de metilación de ADN.
-- Funciona en múltiples tejidos (pan-tejido) sin necesidad de ajuste específico por tejido.
-- Compatible con datos de diferentes plataformas de arrays de metilación (multiplataforma).
-- Modelo interpretable: los coeficientes de las 239 CpGs permiten identificar regiones genómicas relevantes para el envejecimiento.
-- Integración sencilla con la librería `pyaging` para análisis de datos de metilación en formato AnnData.
+- Prediccion de edad cronologica en Homo sapiens a partir de datos de metilacion de ADN.
+- Funcionamiento multi-tejido: no requiere especificar el tejido de origen de la muestra.
+- Funcionamiento multiplataforma: disenado para arrays de metilacion (Illumina 27K, 450K y EPIC segun la descripcion del modelo).
+- Integracion con pyaging mediante una unica llamada: `pya.pred.predict_age(adata, ["pipekelasticnet"])`.
+- Entrada basada en AnnData, lo que facilita su uso en pipelines de analisis de celula unica y bulk ya existentes en Python.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto: no es un modelo generativo.
+- No dispone de modo thinking ni de capacidades multilingues.
 
 ## Casos de uso
 
-- **Investigación en envejecimiento biológico**: estimar la edad epigenética de muestras humanas para estudiar la relación entre la edad cronológica y la edad biológica en cohortes de investigación.
-- **Estudios longitudinales de salud**: aplicar el reloj a muestras de sangre o tejido de participantes en estudios de seguimiento para monitorizar cambios en la velocidad de envejecimiento.
-- **Validación de intervenciones anti-envejecimiento**: medir el efecto de fármacos, dietas o cambios de estilo de vida sobre la edad epigenética en ensayos clínicos o preclínicos.
-- **Análisis de tejidos post-mortem**: estimar la edad de muestras de tejido en estudios forenses o antropológicos, donde se dispone de ADN metilado.
-- **Control de calidad en biobancos**: verificar la coherencia entre la edad declarada de una muestra y su edad epigenética estimada, detectando posibles errores de etiquetado.
-- **Educación y divulgación**: como ejemplo práctico de aplicación de regresión regularizada en datos ómicos dentro de cursos de bioinformática o machine learning aplicado a la biología.
+- Estudios de envejecimiento poblacional: estimar la edad cronologica de cohortes con datos de metilacion y compararla con la edad biologica para calcular aceleracion epigenetica.
+- Control de calidad en biobancos: detectar muestras con metilacion atipica comparando la edad predicha con la edad registrada del donante.
+- Investigacion multi-plataforma: aplicar el mismo reloj a datos generados con arrays 27K, 450K y EPIC sin reentrenar, gracias a su diseno multiplataforma.
+- Analisis multi-tejido: procesar muestras de sangre, tejido solido u otros origenes con un unico modelo, simplificando pipelines heterogeneos.
+- Reproducibilidad y benchmarking: usar el modelo como referencia ligera frente a relojes mas complejos dentro del catalogo de pyaging.
+- Docencia y prototipado: ejecutar un reloj epigenetico completo en entornos con recursos minimos, ya que el modelo ocupa practicamente nada y no requiere GPU.
+- Integracion en pipelines bioinformaticos: incorporar la prediccion como paso adicional en flujos de preprocesamiento de metilacion basados en AnnData.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo original (Pipek & Csabai, 2023) reporta métricas de rendimiento como el error absoluto medio (MAE) y la correlación entre edad cronológica y epigenética, pero dichos valores no se incluyen en la model card de Hugging Face. Se recomienda consultar la publicación para obtener cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de regresión con solo 239 coeficientes, los requisitos de hardware son mínimos.
-- Funciona en CPU sin necesidad de GPU. La inferencia se realiza en microsegundos.
-- Memoria RAM necesaria: menos de 1 MB para cargar el modelo y los coeficientes.
-- No requiere tarjetas gráficas especializadas ni servidores de alto rendimiento.
-- Se puede ejecutar en portátiles convencionales, Raspberry Pi o incluso en entornos de computación embebida.
-- Integración con `pyaging` permite usarlo dentro de pipelines de análisis de datos en Python, sin necesidad de infraestructura adicional.
+- VRAM estimada para inferencia: 0 GB; el modelo es una regresion lineal con 239 coeficientes y se ejecuta en CPU.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier consumer GPU y en cualquier CPU moderna, incluso en entornos con memoria muy limitada.
+- Opciones de despliegue: paquete Python pyaging sobre AnnData; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles de forma oficial; por la naturaleza del modelo (producto escalar de 239 coeficientes) la inferencia es del orden de microsegundos por muestra, aunque este dato no esta publicado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos cuantitativos con otros relojes epigenéticos (por ejemplo, Horvath, Hannum, PhenoAge) en la información proporcionada. Sin embargo, se pueden destacar diferencias cualitativas:
+| Modelo | Tipo | CpGs | Tejido | Plataforma | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| pipekelasticnet | Elastic net | 239 | Multi-tejido | Multi-plataforma | MIT (software) / terminos de autores (pesos) | Hugging Face via pyaging |
+| Horvath 2013 | Elastic net | 353 | Multi-tejido | 27K/450K | no disponible en la informacion | Referencia clasica |
+| Hannum 2013 | Elastic net | 71 | Sangre | 450K | no disponible en la informacion | Referencia clasica |
+| PhenoAge (Levine 2018) | Elastic net | 513 | Sangre | 450K/EPIC | no disponible en la informacion | Referencia clasica |
 
-| Modelo | Tipo | Tejido | Plataforma | Año | Licencia |
-|---|---|---|---|---|---|
-| pipekelasticnet | Elastic net | Pan-tejido | Multiplataforma | 2022 | BSD-3-Clause |
-| Reloj de Horvath | Regresión penalizada | Pan-tejido | 27K/450K | 2013 | No especificada |
-| Reloj de Hannum | Regresión penalizada | Sangre | 450K | 2013 | No especificada |
-
-Nota: los datos de Horvath y Hannum son de conocimiento general, no de la model card. La comparación cuantitativa (MAE, correlación) no está disponible en la información proporcionada.
+La comparativa se limita a los relojes epigeneticos mas citados de la literatura; los datos de los modelos alternativos no provienen de la informacion proporcionada y deben verificarse en sus publicaciones originales.
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado exclusivamente en datos de *Homo sapiens*; no es aplicable a otras especies.
-- Aunque es pan-tejido, el rendimiento puede variar según el tipo de tejido y la calidad de los datos de metilación.
-- Los relojes epigenéticos estiman la edad cronológica, no la edad biológica ni el riesgo de mortalidad; no deben utilizarse como herramienta diagnóstica.
-- La metilación de ADN puede verse afectada por factores ambientales, enfermedades o tratamientos, lo que puede introducir sesgos en la predicción.
-- No se ha evaluado su comportamiento en poblaciones no representadas en el entrenamiento (por ejemplo, ciertos grupos étnicos o edades extremas).
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda citar el artículo original en publicaciones derivadas.
-- Al ser un modelo de regresión lineal, no captura interacciones no lineales entre CpGs; modelos más complejos (por ejemplo, redes neuronales) podrían ofrecer mayor precisión en ciertos contextos.
+- Modelo especifico de Homo sapiens: no es valido para otras especies sin reentrenamiento.
+- Requiere datos de metilacion de ADN en formato compatible con arrays Illumina; no acepta otras modalidades.
+- Riesgo de sesgo por plataforma y por tejido no documentado en la informacion disponible; el propio articulo aborda la correccion de sesgos, pero no se detallan metricas de error.
+- La prediccion es de edad cronologica, no de edad biologica ni de riesgo de mortalidad; no debe interpretarse como biomarcador clinico validado.
+- Riesgo de extrapolacion en edades extremas (ninos y edades muy avanzadas) no cuantificado en la informacion disponible.
+- Licencia MIT para el software pyaging, pero los pesos conservan los terminos de los autores originales: verificar condiciones antes de uso comercial.
+- No es un modelo generativo: no soporta texto, codigo, vision ni agentes; cualquier uso en esos dominios es inadecuado.
+- El repositorio tiene 43 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion aun limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: [https://huggingface.co/pyaging/pipekelasticnet](https://huggingface.co/pyaging/pipekelasticnet)
-- Publicación original: Pipek, O. A., & Csabai, I. (2023). "A revised multi-tissue, multi-platform epigenetic clock model for methylation array data." *Journal of Mathematical Chemistry*, 61, 376–388. DOI: [10.1007/s10910-022-01381-4](https://doi.org/10.1007/s10910-022-01381-4)
-- Documentación de pyaging: [https://pyaging.readthedocs.io](https://pyaging.readthedocs.io)
+- Hugging Face: https://huggingface.co/pyaging/pipekelasticnet
+- Articulo: Pipek, O. A. y Csabai, I. "A revised multi-tissue, multi-platform epigenetic clock model for methylation array data." Journal of Mathematical Chemistry 61 (2023): 376-388. https://doi.org/10.1007/s10910-022-01381-4
+- Catalogo de relojes pyaging: https://pyaging.readthedocs.io

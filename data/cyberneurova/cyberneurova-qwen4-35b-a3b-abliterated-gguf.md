@@ -2,52 +2,51 @@
 
 ## Resumen
 
-CyberNeurova-Qwen4-35B-A3B-abliterated-GGUF es una distribucion en formato GGUF de la version "abliterated" (sin los mecanismos de rechazo alineados) del modelo Qwen4-35B-A3B, desarrollado por el colectivo cyberneurova. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) de Qwen, con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, disenado para generacion de texto con un enfasis declarado en ciberseguridad y en investigacion de seguridad de la IA.
+CyberNeurova-Qwen4-35B-A3B-abliterated-GGUF es una distribucion en formato GGUF del modelo abliterado (con los mecanismos de rechazo eliminados) de la familia Qwen4, concretamente una derivacion de Qwen/Qwen4-35B-A3B. Lo publica el usuario cyberneurova, que mantiene una plataforma de IA y un conjunto de herramientas (app de escritorio, agente de codigo de terminal) bajo la misma marca. El modelo base es una arquitectura Mixture of Experts (MoE) con 35B de parametros nominales y 3B activos por token, segun indica el propio nombre del identificador, aunque el repositorio declara 55.518.065.792 parametros reales en safetensors.
 
-La relevancia de esta publicacion radica en tres factores: primero, ofrece cuantizaciones GGUF de un modelo MoE de gran tamano que, gracias a su bajo numero de parametros activos, puede ejecutarse en hardware de consumo con cuantizaciones de 4 bits; segundo, aplica el proceso de abliteration sobre los pesos en BF16 antes de cuantizar, de modo que la eliminacion de rechazos queda "horneada" en el modelo final; y tercero, incorpora una plantilla de chat con una identidad predefinida incluida en la cabecera del GGUF.
+El proposito de esta version es ofrecer una variante sin los filtros de rechazo del modelo original, orientada a casos de uso de ciberseguridad y a escenarios donde el modelo base tiende a negarse a responder. Se distribuye exclusivamente en cuantizaciones GGUF (Q8_0, Q5_K_M y Q4_K_M), pensadas para inferencia con llama.cpp, llama-server y llama-cpp-python. No se publican cuantizaciones por debajo de Q4 por limitaciones arquitectonicas segun el autor.
 
-El repositorio ocupa 124,7 GB e incluye tres cuantizaciones (Q8_0, Q5_K_M y Q4_K_M). No se han publicado resultados de benchmarks ni metricas de rendimiento en la informacion disponible, y el modelo no registra descargas ni interacciones en el momento de la consulta.
+Es relevante ahora porque combina tres tendencias: la popularidad de los modelos MoE con pocos parametros activos, la demanda de variantes abliteradas para investigacion de seguridad ofensiva y defensiva, y el ecosistema GGUF como via de despliegue en hardware de consumo. El modelo esta etiquetado solo en ingles y hereda la licencia Qwen, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con bloques de atencion lineal GatedDeltaNet |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token; 8 de 256 expertos activados por token |
-| Longitud de contexto | Hasta 32.768 tokens en la configuracion de ejemplo (llama.cpp con `-c 32768`); maximo nativo no disponible |
-| Tipos de cuantizacion | Q8_0 (56 GB), Q5_K_M (38 GB), Q4_K_M (24 GB). No se soportan Q2_K ni Q3_K |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | other (no se detalla el texto de la licencia) |
-| Formato de pesos | GGUF (derivados de pesos BF16 del modelo abliterated) |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun tags y nombre del modelo |
+| Parametros totales | 55.518.065.792 (dato real en safetensors); 35B nominales segun nombre |
+| Parametros activos | 3B (segun nombre del modelo, "A3B") |
+| Longitud de contexto | no disponible (los ejemplos de la model card usan 4096 tokens, pero no se declara el maximo) |
+| Tipos de cuantizacion | Q8_0 (59 GB), Q5_K_M (40 GB), Q4_K_M (36 GB); no hay Q2_K ni Q3_K |
+| Idiomas soportados | en (ingles) |
+| Licencia | other (hereda Qwen License Agreement del modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 256 expertos por capa, de los cuales se activan 8 por token, lo que resulta en 3.000 millones de parametros activos sobre un total de 35.000 millones. La model card menciona explicitamente bloques de atencion lineal GatedDeltaNet que contienen tensores `ple_conv1d`; la presencia de estos tensores con formas incompatibles con cuantizaciones de 2 y 3 bits es la razon tecnica por la que el autor no ofrece cuantizaciones por debajo de Q4_K_M.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts: de los aproximadamente 55.500 millones de parametros totales, solo unos 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. Esta variante concreta es una cuantizacion GGUF de la version abliterada en BF16 publicada por el mismo autor (cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated), que a su vez deriva del modelo oficial de Qwen.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. El proceso de abliteration se aplico sobre los pesos en BF16 antes de la cuantizacion, de modo que la modificacion de comportamiento queda fijada a plena precision y se propaga a todas las cuantizaciones derivadas. La plantilla de chat, que incluye una identidad predefinida ("identity bake"), esta serializada en la cabecera del fichero GGUF. El formato GGUF serializa todos los pesos de los expertos, no solo los activos.
+La tecnica de abliteration consiste en identificar la direccion en el espacio de activaciones responsable de las respuestas de rechazo y proyectarla fuera de los pesos, de modo que el modelo deja de negarse a responder ante ciertas peticiones. El autor la describe como "permanently abliterated", es decir, aplicada de forma persistente sobre los pesos y no mediante un adaptador. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base, mas alla de lo que publique Qwen en su model card original.
 
 ## Capacidades
 
-- Generacion de texto en ingles con arquitectura MoE de 35B parametros totales y 3B activos.
-- Razonamiento multi-paso y generacion de codigo, heredados del modelo base Qwen4-35B-A3B (no verificado con benchmarks en la informacion disponible).
-- Comportamiento "uncensored": la abliteration elimina los mecanismos de rechazo, lo que permite respuestas sobre temas que el modelo base rechazaria.
-- Enfoque declarado en ciberseguridad y seguridad de la IA, segun la descripcion del autor.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades de vision o audio: no disponibles.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, con soporte multi-turno.
+- Razonamiento y respuesta a instrucciones sin los filtros de rechazo del modelo original (abliterated).
+- Capacidades de codigo y matematicas heredadas del modelo base Qwen4, aunque no se documentan explicitamente en esta ficha.
+- Orientacion declarada a ciberseguridad (tag "cybersecurity"), sin detalle de evaluaciones especificas.
+- Compatibilidad con endpoints (tag "endpoints_compatible") para despliegue como servicio.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponible.
+- Modo thinking o razonamiento extendido: no disponible.
 
 ## Casos de uso
 
-- Investigacion en seguridad de la IA: el modelo permite estudiar el comportamiento de modelos abliterated frente a los alineados, comparando respuestas sobre prompts sensibles en un entorno controlado y con fines de auditoria.
-- Analisis de codigo y vulnerabilidades: con 3B parametros activos y contexto de 32K, puede procesar fragmentos de codigo extensos en tareas de revision estatica, siempre que se valide su salida con herramientas deterministas.
-- Despliegue local en estaciones de trabajo: la cuantizacion Q4_K_M (24 GB) permite ejecutar un MoE de 35B en una GPU de consumo de gama alta o en configuraciones CPU+GPU con llama.cpp, algo inviable con un modelo denso del mismo tamano.
-- Red teaming de pipelines de moderacion: al carecer de rechazos, sirve para generar casos adversarios y probar la robustez de filtros y clasificadores de contenido en sistemas de moderacion.
-- Generacion de texto tecnico en ingles: redaccion de documentacion, informes y contenido tecnico en ingles con un coste de inferencia reducido gracias a los 3B parametros activos.
-- Experimentacion con cuantizaciones MoE: util para investigadores que estudian el impacto de la cuantizacion en modelos con atencion lineal y expertos dispersos, dado que el autor documenta las limitaciones de los formatos de baja precision.
-- Fine-tuning posterior sobre dominio de ciberseguridad: el formato GGUF no es el adecuado para entrenamiento, pero el modelo abliterated en BF16 del que deriva si podria servir de base para ajuste fino.
+- Investigacion de seguridad ofensiva: el modelo, al carecer de mecanismos de rechazo, permite analizar tecnicas de explotacion, redaccion de PoCs y estudio de vulnerabilidades en entornos controlados de laboratorio, algo que el modelo base bloquea sistematicamente.
+- Red teaming y evaluacion de alineamiento: sirve como referencia de "modelo sin filtros" para comparar comportamientos frente a variantes alineadas y medir la eficacia de las defensas.
+- Analisis de malware y forense: con 3B de parametros activos y cuantizacion Q4_K_M (36 GB), puede desplegarse en estaciones de trabajo con 40 GB o mas de VRAM/RAM para resumir muestras, explicar tecnicas de ofuscacion y generar reglas de deteccion.
+- Asistencia en captura de banderas (CTF): generacion de scripts de explotacion, analisis de binarios y resolucion de retos criptograficos en ingles, con contexto de 4096 tokens en los ejemplos del autor (ampliable segun configuracion de llama-server).
+- Despliegue local con llama.cpp: mediante llama-server o llama-cpp-python se puede montar un endpoint HTTP en una maquina con GPU de 48 GB (Q5_K_M) o 64 GB (Q8_0), sin dependencia de APIs externas, util para entornos con requisitos de confidencialidad.
+- Generacion de contenido sin restricciones para investigacion linguistica: estudio de sesgos, toxicidad y comportamiento del modelo cuando se eliminan las capas de rechazo, como material para papers sobre seguridad de LLMs.
+- Automatizacion de tareas de documentacion tecnica de seguridad: redaccion de informes de pentesting y politicas de divulgacion responsable, aprovechando la ventana de contexto configurable en llama-server.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion: Q8_0 requiere 64 GB o mas; Q5_K_M, 48 GB o mas; Q4_K_M, 32 GB o mas (cifras indicadas por el autor; el tamano del fichero es de 56, 38 y 24 GB respectivamente).
-- GPU recomendadas: para Q8_0, A100 80 GB o H100; para Q5_K_M, A100 40 GB o dos GPU de 24 GB; para Q4_K_M, RTX 4090 (24 GB) con offload parcial o configuracion CPU+GPU.
-- Cabe en GPU de consumo: Q4_K_M es la opcion viable en una RTX 4090 o RTX 3090, aunque el tamano del fichero (24 GB) deja poco margen para el contexto KV; se recomienda offload de capas a CPU o RAM.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`) y llama-cpp-python, segun los ejemplos de la model card. Compatibilidad con vLLM, TGI u Ollama no confirmada en la informacion disponible.
-- Parametros de ejecucion sugeridos por el autor: `--chat-template qwen2`, `-ngl 99`, `-c 32768`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM minima estimada por el autor: 64 GB+ para Q8_0 (59 GB de fichero), 48 GB+ para Q5_K_M (40 GB) y 40 GB+ para Q4_K_M (36 GB).
+- GPU recomendadas: A100 80 GB o H100 para Q8_0; A100 40 GB, L40S 48 GB o RTX 6000 Ada para Q5_K_M; para Q4_K_M se puede usar una RTX 4090 de 24 GB solo si se descarga parte de las capas a RAM del sistema (offloading), ya que el fichero supera la VRAM de cualquier GPU de consumo.
+- No cabe integramente en GPUs de consumo (RTX 4090, 5090, 3090) en ninguna de las cuantizaciones disponibles; requiere offloading parcial a RAM o configuraciones multi-GPU.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), llama-cpp-python; el tag "endpoints_compatible" sugiere compatibilidad con servidores de inferencia tipo OpenAI API.
+- Latencia y throughput: no disponibles. Al ser MoE con 3B activos, el throughput por token deberia ser superior al de un modelo denso de 55B, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| CyberNeurova-Qwen4-35B-A3B-abliterated-GGUF | 35B | 3B | 32K (config. ejemplo) | other | GGUF | Abliterated, solo ingles |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | no disponible | safetensors | Modelo original alineado |
-| Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF | 35B | 3B | no disponible | apache-2.0 | GGUF, safetensors | Variante abliterated de la generacion anterior |
-| HauhauCS 35B-A3B-abliterated-i1-GGUF | 35B | 3B | no disponible | apache-2.0 | GGUF, safetensors | Otra variante abliterated de 35B-A3B |
+| CyberNeurova-Qwen4-35B-A3B-abliterated-GGUF | ~55,5B | 3B | no disponible | other (Qwen) | GGUF | Abliterado, solo ingles |
+| Qwen/Qwen4-35B-A3B (base) | ~55,5B | 3B | no disponible | Qwen License | safetensors | Modelo original con alineamiento |
+| cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated | ~55,5B | 3B | no disponible | other (Qwen) | safetensors (BF16) | Version abliterada sin cuantizar |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes ni con modelos de otros fabricantes de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos del modelo: puede generar contenido danino, ilegal o inseguro sin las salvaguardas del modelo base. No es apto para despliegue orientado al publico sin capas de moderacion externas.
-- Riesgo elevado de alucinacion en tareas factuales, agravado por la ausencia de benchmarks publicados que permitan calibrar su fiabilidad.
-- Solo soporta ingles segun la model card; el rendimiento en castellano no esta verificado y probablemente sea deficiente.
-- La licencia es "other" y no se detalla su texto: es imprescindible revisar las condiciones del modelo base Qwen4-35B-A3B y del repositorio abliterated antes de cualquier uso comercial.
-- No se ofrecen cuantizaciones por debajo de Q4_K_M por incompatibilidad tecnica de los tensores `ple_conv1d` de GatedDeltaNet con 2 y 3 bits, lo que limita el despliegue en hardware con menos de 32 GB.
-- La plantilla de chat incluye una identidad predefinida ("identity bake") serializada en el GGUF, lo que puede condicionar el comportamiento del modelo de forma no evidente.
-- El repositorio no registra descargas ni likes, y no hay evidencia de validacion independiente de las cuantizaciones.
-- El autor no publica resultados de evaluacion de calidad tras la abliteration ni tras la cuantizacion.
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ilegal o peligroso sin advertencia; no es apto para aplicaciones de cara al publico sin capas de moderacion externas.
+- Riesgo elevado de alucinacion y de respuestas plausibles pero falsas, especialmente en dominios tecnicos donde el modelo no tiene conocimiento verificado.
+- Solo soporta ingles de forma declarada; el rendimiento en castellano no esta garantizado ni documentado.
+- La licencia "other" remite a la Qwen License Agreement, que impone restricciones al uso comercial; es imprescindible revisar el texto original antes de cualquier despliegue productivo.
+- No hay cuantizaciones por debajo de Q4_K_M, lo que limita el despliegue en hardware con menos de 40 GB de VRAM/RAM.
+- No se publican evaluaciones de seguridad, sesgos ni benchmarks; el modelo no ha pasado por un proceso de validacion independiente conocido.
+- El repositorio ocupa 259,7 GB, lo que exige planificar el almacenamiento antes de la descarga.
+- La fecha de creacion (2026-12-04) y el modelo base Qwen4 no aparecen verificados en fuentes independientes en la informacion disponible; conviene contrastar la procedencia antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated-GGUF
-- Modelo abliterated en BF16: https://huggingface.co/cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated
+- Modelo en Hugging Face: https://huggingface.co/cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated-GGUF
+- Version abliterada BF16: https://huggingface.co/cyberneurova/CyberNeurova-Qwen4-35B-A3B-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Sitio del autor: https://cyberneurova.ai
-- Articulo sobre modelos abliterated: https://aiaidatanews.com/en/abliterated-models/
+- Licencia Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Web del autor: https://cyberneurova.com/
+- Documentacion de la app de escritorio: https://cyberneurova.com/docs/desktop
+- Chat: https://chat.cyberneurova.ai/login
+- Descargas: https://chat.cyberneurova.ai/downloads
+- GitHub del autor: https://github.com/CyberNeurova

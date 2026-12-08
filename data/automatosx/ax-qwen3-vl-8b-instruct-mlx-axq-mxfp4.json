@@ -54,11 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "defai-digital/ax-engine - GitHub",
-      "url": "https://github.com/defai-digital/ax-engine",
-      "snippet": "vor 15 Stunden ... Qwen3-VL 30B-A3B Instruct AXQ packs; candidate, no MTP. Holo3 GUI ... AutomatosX AXQ; bare aliases stay mlx-community MXFP4-Q4. Nemotron ..."
-    }
-  ]
+  "sources": []
 }

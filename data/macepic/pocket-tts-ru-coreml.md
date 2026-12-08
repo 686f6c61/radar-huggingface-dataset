@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Pocket TTS Russian (Shtorm) para Core ML es la exportación del modelo de síntesis de voz en ruso `ArtShtorm/Shtorm-PocketTTS-RU` (variante rápida, revisión `33f6c328`) al formato Core ML de Apple, realizada por MacEpic para su aplicación TextSniper. El modelo original emplea la arquitectura Pocket TTS de Kyutai, un sistema de text-to-speech ligero orientado a inferencia de baja latencia en dispositivos. La conversión no modifica los pesos, solo el formato, e incluye el tokenizador BPE SentencePiece convertido a `tokenizer.json`.
+Pocket TTS Russian (Shtorm) for Core ML es una conversión al formato Core ML del modelo de síntesis de voz en ruso Shtorm-PocketTTS-RU, desarrollado por ArtShtorm a partir de la arquitectura Pocket TTS de Kyutai. La conversión la firma MacEpic y su propósito es permitir la inferencia nativa en el ecosistema Apple (macOS, iOS, iPadOS) sin depender de frameworks de Python, manteniendo los pesos originales sin modificar más allá del proceso de exportación.
 
-El repositorio ocupa 0,2 GB y contiene 15 archivos (398.732.561 bytes en total) descritos en `bundle.json` con sus tamaños y hashes SHA-256. Incluye además cuatro voces predefinidas generadas con el codificador de voz propio del modelo original a partir de grabaciones del corpus `kyutai/tts-voices`. Está pensado para ejecutarse de forma nativa en el ecosistema Apple (macOS/iOS) a través de Core ML, y TextSniper lo descarga automáticamente cuando el usuario selecciona Pocket TTS para ruso.
+El modelo resuelve el problema de la síntesis de voz (text-to-speech) en ruso sobre hardware Apple, un nicho con pocas alternativas ligeras y bien licenciadas. Se distribuye como un paquete Core ML con pesos en safetensors y un tokenizador BPE de SentencePiece convertido a `tokenizer.json`, acompañado de un manifiesto `bundle.json` que verifica la integridad de los 15 archivos del paquete (398.732.561 bytes en total, aproximadamente 0,2 GB de repositorio).
 
-Su relevancia es doble: por un lado, demuestra el flujo de exportación de modelos TTS de Kyutai a Core ML mediante la herramienta `xn-ptts`; por otro, cubre una carencia práctica, la síntesis de voz en ruso en aplicaciones de escritorio Apple, con un modelo comunitario de licencia permisiva (CC BY 4.0). No se dispone de datos publicados sobre parámetros totales, longitud de contexto ni benchmarks de calidad.
+Es relevante ahora porque la arquitectura Pocket TTS de Kyutai está diseñada para ser compacta y eficiente, lo que la hace apta para ejecución local en dispositivos de consumo, y porque el modelo base es comunitario y está publicado bajo licencia CC BY 4.0, lo que facilita su uso comercial con atribución. No se dispone de información sobre el número de parámetros ni la longitud de contexto en la documentación proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pocket TTS (Kyutai), exportada a Core ML |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Pocket TTS (Kyutai), convertida a Core ML |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos convertidos a Core ML; variante "fast") |
+| Tipos de cuantización | no disponible (se menciona la variante "fast" del modelo base) |
 | Idiomas soportados | ruso (ru) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | Core ML (bundle con `bundle.json`; pesos origen en `model_fast.safetensors`) |
+| Formato de pesos | Core ML, con pesos en safetensors (`model_fast.safetensors`) y `tokenizer.json`; manifiesto `bundle.json` con SHA-256 de 15 archivos |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Pocket TTS de Kyutai, un sistema de síntesis de voz diseñado para ser compacto y ejecutable en dispositivos. La exportación a Core ML se realizó con el ejemplo `export_coreml` de la herramienta `xn-ptts` 0.6.0 (licencia dual Apache 2.0 / MIT), que también puede leer el bundle resultante. Los pesos provienen de la variante "fast" (`model_fast.safetensors`) del modelo comunitario de ArtShtorm, sin modificaciones más allá de la conversión de formato; el tokenizador es el BPE SentencePiece original convertido a `tokenizer.json`.
+El modelo sigue la arquitectura Pocket TTS de Kyutai, una propuesta de síntesis de voz orientada a la eficiencia y a la ejecución local. La conversión a Core ML se realizó con el ejemplo `export_coreml` de la herramienta xn-ptts 0.6.0 (licencia Apache 2.0 / MIT), que también puede leer el paquete resultante. Los pesos corresponden a la variante "fast" de Shtorm-PocketTTS-RU v2 (revisión `33f6c328`), sin modificaciones más allá de la conversión de formato. El tokenizador es el modelo BPE de SentencePiece del modelo original, convertido a `tokenizer.json`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo base. Un detalle operativo relevante: el modelo solo pronuncia con claridad si el texto lleva marcas de acentuación tónica, por lo que TextSniper preprocesa el texto con RUAccent (`MacEpic/ruaccent-coreml`) antes de la síntesis. Las cuatro voces incluidas (estelle, alba, anna, bill) se generaron con el codificador de voz del modelo original a partir de grabaciones de `kyutai/tts-voices`, recortadas de silencio y con el token `bos_before_voice` antepuesto en formato `emb` de xn-ptts.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El modelo base es un modelo comunitario de ArtShtorm, no un lanzamiento oficial de Kyutai, y la model card no detalla el proceso de entrenamiento. Las voces incluidas en `voices/` se generaron con el codificador de voz propio de Shtorm a partir de grabaciones de `kyutai/tts-voices`, recortadas de silencio y con el token `bos_before_voice` antepuesto en formato `emb` de xn-ptts.
 
 ## Capacidades
 
 - Síntesis de voz (text-to-speech) en ruso a partir de texto escrito.
-- Generación de audio con cuatro voces predefinidas: estelle, alba, anna y bill.
-- Ejecución nativa en Apple vía Core ML (macOS/iOS), orientada a inferencia local.
-- Requiere preprocesado de acentuación tónica (RUAccent) para una pronunciación clara.
-- No soporta tool calling, function calling ni razonamiento multi-paso (no es un LLM).
-- No dispone de capacidades de visión, audio de entrada ni modo thinking.
-- Multilingüismo: únicamente ruso.
+- Pronunciación más precisa cuando el texto de entrada incluye marcas de acentuación (stress marks).
+- Cuatro voces predefinidas: estelle, alba, anna y bill, cada una con su licencia de origen documentada.
+- Ejecución nativa en el ecosistema Apple mediante Core ML.
+- Empaquetado verificable: `bundle.json` incluye tamaño y SHA-256 de cada archivo.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Lectura de texto en voz alta en aplicaciones de accesibilidad para macOS/iOS: el modelo se integra vía Core ML y permite convertir texto seleccionado en audio en ruso sin conexión, con las voces incluidas en el bundle.
-- Integración en herramientas de captura de pantalla y OCR como TextSniper: el modelo se descarga bajo demanda cuando el usuario elige Pocket TTS para ruso, ofreciendo lectura inmediata del texto reconocido.
-- Generación de audiolibros o podcasts en ruso: las cuatro voces permiten alternar narradores; el pipeline debe aplicar RUAccent antes de la síntesis para una prosodia correcta.
-- Avisos y notificaciones por voz en aplicaciones de escritorio: la inferencia local en Core ML evita dependencias de red y costes de API para frases cortas.
-- Prototipado de asistentes de voz en ruso en entornos Apple: sirve como componente TTS dentro de un pipeline mayor, combinado con reconocimiento de voz y un LLM.
-- Evaluación de la cadena de exportación `xn-ptts` a Core ML: útil para desarrolladores que quieran replicar el flujo con otros modelos Pocket TTS o idiomas.
+- Lectura de textos en ruso en aplicaciones iOS y macOS: el paquete Core ML permite integrar la síntesis de voz directamente en apps nativas sin servidor, usando las voces incluidas y el tokenizador ya convertido.
+- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla o apps de lectura que necesiten una voz rusa local y de baja latencia en dispositivos Apple.
+- Generación de audiolibros y pódcast en ruso: la posibilidad de marcar acentos en el texto de entrada mejora la pronunciación de nombres propios y palabras ambiguas, útil para producciones largas por lotes.
+- Asistentes de voz locales con privacidad: al ejecutarse en el dispositivo mediante Core ML, el texto no sale del terminal, lo que encaja en escenarios con requisitos de privacidad.
+- Prototipado de interfaces conversacionales en ruso: desarrolladores que necesiten una voz sintética para probar flujos de diálogo sin depender de APIs en la nube.
+- Localización de contenido audiovisual: generación de pistas de voz en ruso para vídeos o tutoriales, con la ventaja de que el modelo es ligero (repositorio de 0,2 GB) y se puede distribuir junto con la app.
+- Investigación en TTS: al ser una conversión de un modelo comunitario con licencia permisiva, sirve como base para experimentos de síntesis en ruso sobre hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ejecutarse en Core ML sobre Apple Silicon, utiliza memoria unificada del sistema. El bundle completo ocupa 0,2 GB en disco (398.732.561 bytes en 15 archivos).
-- GPU recomendadas: hardware Apple con soporte Core ML (chips de la familia M y A); no está pensado para GPU NVIDIA.
-- Cabe en hardware de consumo: sí, en equipos Apple modernos, dado el tamaño reducido del bundle.
-- Opciones de despliegue: Core ML (nativo), a través de la herramienta `xn-ptts` 0.6.0, o dentro de TextSniper.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,2 GB y los pesos se distribuyen en safetensors, pero no se indica el consumo en memoria durante la ejecución.
+- GPU recomendadas: no disponible; al ser Core ML, el destino son los chips Apple (series M y A) con Neural Engine o GPU integrada.
+- Compatibilidad con GPU de consumo: no se documenta soporte para GPU NVIDIA o AMD; el formato Core ML está orientado a hardware Apple.
+- Opciones de despliegue: Core ML en macOS/iOS/iPadOS; la herramienta xn-ptts 0.6.0 puede leer el paquete. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Idioma | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| MacEpic/pocket-tts-ru-coreml | Ruso | Pocket TTS (Kyutai) | Core ML | CC BY 4.0 | Hugging Face |
-| ArtShtorm/Shtorm-PocketTTS-RU | Ruso | Pocket TTS (Kyutai) | safetensors | CC BY 4.0 | Hugging Face |
-| Modelos TTS rusos alternativos | Ruso | no disponible | no disponible | no disponible | no disponible |
+| MacEpic/pocket-tts-ru-coreml | TTS (Pocket TTS) | Ruso | CC BY 4.0 | Core ML | Hugging Face |
+| ArtShtorm/Shtorm-PocketTTS-RU | TTS (Pocket TTS) | Ruso | CC BY 4.0 | safetensors | Hugging Face |
+| Modelos TTS de Kyutai (Pocket TTS original) | TTS | No disponible | No disponible en la información | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo con otros modelos TTS en ruso en la información proporcionada.
+No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparados en la información proporcionada, por lo que la comparación se limita a tipo, idioma, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- El modelo solo sintetiza ruso; no admite otros idiomas.
-- Requiere marcas de acentuación tónica para una pronunciación clara; sin RUAccent el resultado puede ser deficiente.
-- Solo funciona en el ecosistema Apple (Core ML); no es portable a otros runtimes sin reconversión.
-- Licencia CC BY 4.0: permite uso comercial, pero exige atribución a ArtShtorm (Shtorm-PocketTTS-RU), a Kyutai (Pocket TTS) y a las fuentes de las voces (kyutai/tts-voices, VCTK, Voice-Zero).
-- Las voces tienen licencias individuales (CC0 o CC BY 4.0) que deben respetarse por separado.
-- Riesgo de alucinación acústica y artefactos de pronunciación no documentados; no hay benchmarks publicados que permitan evaluar la calidad objetiva.
-- Sin datos sobre sesgos del modelo base ni sobre el dataset de entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
+- Solo soporta ruso; no se documentan otros idiomas.
+- No se han publicado métricas de calidad (MOS, WER) ni benchmarks, por lo que el rendimiento real es desconocido.
+- Riesgo de alucinación y errores de pronunciación en palabras sin marcas de acentuación; la model card recomienda usar texto con stress marks para mayor precisión.
+- Las voces incluidas provienen de grabaciones de terceros con licencias CC0 y CC BY 4.0; es obligatorio atribuir a ArtShtorm, a Kyutai y a las fuentes de las voces indicadas.
+- La licencia CC BY 4.0 permite uso comercial con atribución, pero no se detallan restricciones adicionales del modelo base.
+- Al ser una conversión Core ML, no es directamente portable a otros ecosistemas sin reconversión.
+- No se documentan sesgos conocidos ni limitaciones de contexto; no hay información al respecto.
+- El modelo base es comunitario y no oficial de Kyutai, lo que implica un nivel de soporte y mantenimiento incierto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MacEpic/pocket-tts-ru-coreml
+- Hugging Face: https://huggingface.co/MacEpic/pocket-tts-ru-coreml
 - Modelo base: https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU
-- Blog de Pocket TTS (Kyutai): https://kyutai.org/blog/2026-01-13-pocket-tts
+- Arquitectura Pocket TTS de Kyutai: https://kyutai.org/blog/2026-01-13-pocket-tts
 - Kyutai: https://kyutai.org
-- Herramienta de exportación xn-ptts: https://github.com/gradium-ai/xn-ptts
-- Preprocesado de acentuación RUAccent para Core ML: https://huggingface.co/MacEpic/ruaccent-coreml
-- Corpus de voces kyutai/tts-voices: https://huggingface.co/kyutai/tts-voices
+- Voces de Kyutai: https://huggingface.co/kyutai/tts-voices
+- Herramienta xn-ptts: https://github.com/gradium-ai/xn-ptts
 - Corpus VCTK: https://datashare.ed.ac.uk/handle/10283/3443
 - Voice-Zero: https://github.com/OwenTyme/voice-zero
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

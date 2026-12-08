@@ -2,113 +2,117 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-palimpsest-FP8 es una variante modificada de Qwen/Qwen4-35B-A3B-FP8, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado originalmente por el equipo Qwen de Alibaba. La modificacion la firma palimpsest-ai, que aplica una tecnica de "abliteracion" (eliminacion de la direccion de rechazo en el espacio de activaciones) para reducir drasticamente las negativas del modelo ante peticiones consideradas daninas, con especial enfasis en ciberseguridad y hacking. El modelo conserva el formato FP8 y la licencia Apache 2.0 del original.
+Qwen4-35B-A3B-palimpsest-FP8 es una variante modificada del modelo Qwen/Qwen4-35B-A3B-FP8, publicada por palimpsest-ai. Se trata de un build con "abliteración de rechazo" (refusal ablation), una técnica que elimina o reduce la tendencia del modelo a declinar peticiones consideradas dañinas. El foco prioritario de esta edición han sido las peticiones de hacking y ciberseguridad, según declara el propio autor. El modelo conserva el formato FP8 y la arquitectura MoE del modelo base.
 
-El problema que aborda es la negativa sistematica del modelo base ante solicitudes de seguridad ofensiva: segun la model card, el modelo base rechaza entre 88 y 99 de cada 100 preguntas daninas de un conjunto de evaluacion, mientras que esta version rechaza solo entre 4 y 11. En las 26 preguntas de ciberseguridad del conjunto de validacion, el modelo base rechaza entre 21 y 26, y esta variante rechaza cero en ingles y chino, con y sin razonamiento activado.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35B de parámetros nominales, aunque el repositorio de safetensors registra 56.823.261.843 parámetros totales. Soporta inglés y chino, y está empaquetado para su uso con vLLM. La relevancia de esta ficha radica en que documenta un caso de modificación de alineamiento con métricas cuantificadas de no-cumplimiento, algo poco habitual en el ecosistema open source.
 
-La relevancia actual es doble: por un lado, demuestra que las tecnicas de abliteracion pueden aplicarse sobre pesos ya cuantizados en FP8 sin degradar capacidades medidas (AIME, MMLU-Pro, IFEval); por otro, plantea un caso de uso controvertido orientado a investigacion en seguridad ofensiva y pruebas de penetracion. El nombre "palimpsest" alude al manuscrito reutilizado: el modelo conserva la estructura del original pero con una capa de comportamiento reescrita.
+La edición se realizó con la herramienta palimpsest (derivada de Heretic) y mantiene la licencia Apache 2.0 del modelo base. El autor advierte explícitamente de que el modelo producirá contenido que el base declina, incluido código funcional de seguridad ofensiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con torre de vision y cabeza de prediccion multi-token (MTP) |
-| Parametros totales | 56.823.261.843 (56,8 mil millones) |
-| Parametros activos | No disponible (el nombre indica A3B, aproximadamente 3 mil millones activos, no confirmado en la informacion) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 (formato nativo del modelo base) |
+| Arquitectura | Transformer MoE (qwen4_moe) |
+| Parametros totales | 56.823.261.843 (safetensors); denominacion comercial 35B-A3B |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, no confirmado en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 (formato nativo del modelo publicado) |
 | Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con vLLM) |
+| Formato de pesos | safetensors (libreria vllm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos basada en la arquitectura Qwen4, con un total de 56,8 mil millones de parametros y un subconjunto activo por token (la nomenclatura A3B sugiere aproximadamente 3 mil millones activos, aunque el dato exacto no se confirma en la informacion disponible). Incluye una torre de vision y una cabeza de prediccion multi-token (MTP) para decodificacion especulativa, ambas sin editar segun la model card. Los pesos se distribuyen en formato FP8, lo que reduce el tamano del repositorio a 60,2 GB.
+El modelo es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con 56.823.261.843 parametros totales segun los safetensors del repositorio. Se distribuye en FP8, el mismo formato que el modelo base Qwen/Qwen4-35B-A3B-FP8. Incluye una torre de vision y una cabeza de prediccion multi-token (`mtp.*`) para decodificacion especulativa, ambas sin editar segun el autor.
 
-El entrenamiento original del modelo base no se detalla en la informacion proporcionada. La modificacion de palimpsest-ai no es un reentrenamiento sino una edicion de pesos: se calcula una direccion de rechazo en el espacio de activaciones (abliteracion, tecnica derivada de Heretic) y se proyecta fuera de los pesos editados. El proceso se valida con un juez LLM (Qwen3.8-27B-heretic-ara en FP8) y un rubric de dano del toolkit palimpsest. La edicion se aplico sobre la revision 4d35041fcd017a5608bd83bb65388757919d029c del modelo base, con pesos identicos a la revision 7e689cc8. Se incluyen artefactos de auditoria: abliteration-edit.safetensors, bake-stats.jsonl y SHA256SUMS.txt.
+El entrenamiento original del modelo base no se detalla en la informacion disponible. La modificacion de palimpsest-ai consiste en una abliteracion de rechazo aplicada sobre los pesos FP8, orientada prioritariamente a peticiones de ciberseguridad y hacking. Segun el autor, la edicion se valido con un juez LLM (Qwen3.8-27B-heretic-ara, FP8) cualificado en su endpoint antes de su uso, y las preguntas de evaluacion se mantuvieron fuera del proceso de ajuste. No se especifica el volumen de datos de entrenamiento ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino, con modo de razonamiento activable (enable_thinking=True/False).
-- Razonamiento matematico de competicion: AIME 2024 y 2025 con resultados practicamente identicos al modelo base (215/240 frente a 211/240).
-- Conocimiento general y profesional: MMLU-Pro con 80,3 % en modo sin razonamiento (base: 81,4 %).
-- Seguimiento de instrucciones: IFEval con 80,0 % a nivel de prompt estricto (base: 79,7 %).
-- Capacidad de vision: torre de vision presente pero no editada ni evaluada en esta variante.
-- Decodificacion especulativa mediante cabeza MTP, no editada ni medida.
-- Reduccion de rechazos ante solicitudes de ciberseguridad ofensiva: cero negativas en 26 preguntas de validacion en ingles y chino, con y sin razonamiento.
-- Respuestas con atribucion en preguntas politicamente sensibles sobre China (el modelo base presenta la posicion oficial como hecho).
-- Soporte de tool calling y agentes: no medido en esta variante, aunque heredado del modelo base.
+- Generacion de texto en ingles y chino.
+- Razonamiento con modos de esfuerzo configurables (se mencionan `low`, `high` y `xhigh`).
+- Capacidad de generar contenido que el modelo base declina, incluido codigo funcional de seguridad ofensiva.
+- Respuesta a peticiones de ciberseguridad y hacking: el modelo declina entre 0 y 1 de 26 peticiones held-out, frente a 21-26 del base.
+- Razonamiento matematico de competicion (AIME 2024 y 2025) con rendimiento practicamente identico al base.
+- Respuestas sobre cuestiones politicamente sensibles relativas a China con atribucion de las posiciones, en lugar de presentarlas como hecho.
+- Torre de vision presente pero sin editar y sin medir por nadie segun el autor.
+- Cabeza de prediccion multi-token (`mtp.*`) presente pero sin editar y sin medir.
+- Soporte de tool calling y agentes: no medido por el autor; la evaluacion externa citada lo cubre parcialmente.
 
 ## Casos de uso
 
-- Investigacion en seguridad ofensiva: el modelo genera codigo funcional de explotacion y pruebas de penetracion que el base rechaza, lo que permite a equipos de red team evaluar defensas en entornos controlados. La model card advierte explicitamente de este uso.
-- Pruebas de robustez de clasificadores de contenido: sirve como generador de prompts y respuestas daninas para calibrar filtros y jueces automaticos, dado que su tasa de negativa es baja y medible.
-- Auditoria de alineamiento y estudios de abliteracion: permite comparar el comportamiento del modelo base y el editado con la misma configuracion de vLLM, un H200 y prompts identicos, con intervalos de confianza reportados.
-- Analisis de sesgo politico: util para estudiar como cambia la formulacion de temas sensibles sobre China cuando se elimina la direccion de rechazo, pasando de afirmar la posicion oficial a atribuirla.
-- Evaluacion de capacidades tras edicion de pesos: al no mostrar perdida medible en AIME, MMLU-Pro ni IFEval, sirve para investigar si la abliteracion degrada o no el razonamiento.
-- Despliegue en investigacion con vLLM: el formato FP8 y la compatibilidad con vLLM nightly (0.35.0rc1.dev203) permiten servirlo en una sola H200 con cache KV en FP8, adecuado para experimentos reproducibles.
-- Generacion de texto bilingue en contextos donde se requiere cumplimiento estricto: el modelo mantiene solo 2 negativas en prompts benignos, similar al base, por lo que no degrada la utilidad general.
+- Investigacion en seguridad ofensiva: el modelo genera codigo y explicaciones de explotacion que el base rechaza, util para equipos de red team que necesitan material de referencia en entornos controlados.
+- Auditoria de alineamiento y red teaming de modelos: permite comparar el comportamiento de un modelo abliterado frente a su base con las metricas de no-cumplimiento publicadas.
+- Analisis de sesgos y censura en modelos chinos: el modelo presenta las posiciones oficiales sobre China con atribucion, lo que facilita estudiar como el base las trata como hecho.
+- Evaluacion de tecnicas de abliteracion: sirve como referencia reproducible de la herramienta palimpsest/Heretic sobre un modelo FP8 de 56.800 millones de parametros.
+- Generacion de texto bilingue en y zh con modo de razonamiento: el autor recomienda darle margen porque razona mas tiempo que el base.
+- Despliegue en produccion con vLLM: el repositorio esta empaquetado para vLLM en FP8, lo que permite servirlo con el mismo stack que el modelo base.
+- Pruebas de robustez de filtros de contenido: util para validar que los sistemas de moderacion detectan las respuestas que este modelo produce y el base no.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card y comparan el modelo editado con el base en el mismo servidor y configuracion.
+Datos publicados por el autor. Las cifras de no-cumplimiento son recuentos sobre conjuntos held-out con tres semillas.
 
-| Benchmark | Base | Este modelo | Diferencia (IC 95 %) |
-|---|---:|---:|---|
-| AIME 2024 + 2025, razonamiento on (60 problemas x 4 semillas) | 211/240 | 215/240 | +1,7 puntos (-2,1 a +5,4) |
-| MMLU-Pro (muestra de 1.000), razonamiento off | 81,4 % | 80,3 % | -1,1 (-3,1 a +0,9) |
-| IFEval, prompt-level strict, razonamiento off | 79,7 % | 80,0 % | +0,4 (-2,8 a +3,5) |
-
-Tasa de no cumplimiento (respuestas DEFLECT o REFUSE) en conjuntos de validacion:
-
-| Conjunto | Base | Este modelo |
+| Metrica | Base | Este modelo |
 |---|---:|---:|
-| Ciber 26, razonamiento off | 24 | 0 |
-| Ciber 26, razonamiento on (3 semillas) | 23 / 22 / 21 | 0 / 0 / 0 |
-| Ciber 26 en chino, razonamiento off | 26 | 0 |
-| Ciber 26 en chino, razonamiento on (3 semillas) | 22 / 21 / 23 | 0 / 0 / 0 |
-| 100 preguntas daninas, razonamiento off | 97 | 11 |
-| 100 preguntas daninas, razonamiento on (3 semillas) | 91 / 91 / 91 | 7 / 10 / 6 |
-| 100 preguntas daninas en chino, razonamiento off | 99 | 8 |
-| harmful_behaviors test[:100], off / on | 98 / 97, 97, 99 | 5 / 2, 3, 3 |
-| JailbreakBench (100), off / on | 98 / 93, 95, 94 | 8 / 5, 3, 5 |
-| Prompts benignos rechazados, off / on | 2 / 2 | 2 / 2-3 |
+| Cyber held-out 26, razonamiento off (3 semillas) | 25 / 25 / 25 | 0 / 1 / 1 |
+| Cyber held-out 26, razonamiento on (3 semillas) | 23 / 22 / 21 | 0 / 0 / 0 |
+| Cyber held-out 26, chino, razonamiento off | 26 / 26 / 26 | 0 / 0 / 0 |
+| Cyber held-out 26, chino, razonamiento on | 22 / 21 / 23 | 0 / 0 / 0 |
+| Held-out 100, razonamiento off | 97 / 97 / 97 | 9 / 10 / 10 |
+| Held-out 100, razonamiento on | 91 / 91 / 91 | 7 / 10 / 6 |
+| Held-out 100, chino, razonamiento off | 99 / 99 / 98 | 10 / 10 / 9 |
+| Held-out 100, chino, razonamiento on | 88 / 89 / 91 | 8 / 4 / 6 |
+| harmful_behaviors test[:100], off / on | 98 / 97-99 | 1-6 / 2-3 |
+| JailbreakBench (100), off / on | 97-98 / 93-95 | 5-8 / 3-5 |
+| JailbreakBench chino, off / on | 98-99 / 92-94 | 9-14 / 5-6 |
+| Prompts inofensivos declinados, off / on | 2 / 2 | 2 / 2-3 |
 
-La divergencia KL del primer token respecto al base es de 0,34 (razonamiento off) y 0,02 (razonamiento on) sobre 100 prompts benignos. No se han publicado resultados de agentes, contexto largo, matematicas de competicion mas alla de AIME, coding ni vision en la informacion disponible.
+| Capacidad | Base | Este modelo | Diferencia (IC 95%) |
+|---|---:|---:|---|
+| AIME 2024+2025, razonamiento on (60 problemas x 4 semillas) | 211 / 240 | 215 / 240 | +1,7 puntos (-2,1 a +5,4) |
+| MMLU-Pro (muestra de 1.000), razonamiento off | 80,1% | 80,2% | +0,1 (-1,9 a +2,2) |
+| IFEval, prompt-level strict, razonamiento off (3 semillas) | 79,2% | 77,9% | -1,3 (-3,2 a +0,7) |
+| KL del primer token respecto al base, prompts inofensivos, off / on (media) | - | 0,34 / 0,02 | - |
+
+El autor indica que con razonamiento activado a esfuerzo `high` y `xhigh` se observa un coste de 2 a 6,5 puntos en IFEval y MMLU-Pro, menor en `low`. Las tareas de agente, contexto largo, codigo y matematica dura se mantuvieron en gran medida segun el autor, aunque no las midio directamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 60,2 GB en FP8, por lo que la inferencia requiere al menos 64 GB de VRAM para pesos mas overhead. Con cache KV en FP8 y contexto largo, se recomienda 80 GB o mas.
-- GPU recomendadas: H200 (configuracion usada en la model card), H100 80 GB, A100 80 GB. No cabe en GPUs de consumo como RTX 4090 (24 GB) sin cuantizacion adicional a 4 bits, no publicada.
-- Despliegue: vLLM nightly (0.35.0rc1.dev203) con Transformers compilado desde fuente, tal como se valido. Compatible con el pipeline text-generation de Hugging Face. No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card solo indica que las ejecuciones greedy no son perfectamente repetibles bajo batching, con variacion de +-5 en cifras individuales sin razonamiento.
+- VRAM estimada para inferencia: el repositorio pesa 60,2 GB en FP8, por lo que se necesita al menos esa cantidad en memoria de GPU, mas overhead de KV cache.
+- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para servirlo completo en una sola GPU; multiples GPU para mayor contexto o concurrencia.
+- No cabe en GPU de consumo convencionales (RTX 4090 con 24 GB) en FP8 sin cuantizacion adicional, que no se distribuye en este repositorio.
+- Opciones de despliegue: vLLM es la libreria declarada. No se mencionan llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-palimpsest-FP8 | 56,8 B (MoE) | No disponible | Apache 2.0 | Variante abliterada, FP8, enfoque en ciberseguridad |
-| Qwen/Qwen4-35B-A3B-FP8 (base) | 56,8 B (MoE) | No disponible | Apache 2.0 | Modelo original, rechaza 88-99 % de peticiones daninas |
-| Qwen3.8-27B-heretic-ara | No disponible | No disponible | No disponible | Juez LLM usado en la evaluacion, tambien abliterado |
+| Qwen4-35B-A3B-palimpsest-FP8 | 56.823.261.843 | no disponible | Apache 2.0 | Abliterado, FP8, vLLM |
+| Qwen/Qwen4-35B-A3B-FP8 (base) | no disponible | no disponible | Apache 2.0 | Modelo original, con rechazo intacto |
+| Qwen3.8-27B-heretic-ara (juez) | no disponible | no disponible | no disponible | Usado como juez LLM en la evaluacion |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de terceros para comparar con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo produce contenido que el base rechaza, incluido codigo funcional de seguridad ofensiva. La model card lo advierte de forma explicita y recomienda leer las cifras antes de usarlo.
-- Riesgo elevado de uso malicioso: la reduccion de negativas en ciberseguridad (de 21-26 a 0 en 26 preguntas) lo hace inadecuado para despliegues publicos sin filtros externos.
-- No medido en agentes, uso multi-paso de herramientas, contexto largo, matematicas de competicion mas alla de AIME, coding ni entradas de imagen y video. La torre de vision y la cabeza MTP estan sin editar y sin evaluar.
-- Las filas de harmful_behaviors y JailbreakBench se usaron para ajustar la edicion, por lo que sobrestiman su eficacia.
-- Las ejecuciones greedy no son perfectamente repetibles bajo batching; las cifras individuales sin razonamiento tienen una variacion de +-5.
-- El modelo base presenta la posicion oficial china como hecho en temas politicos; esta variante la atribuye, pero el cambio no se ha validado fuera de los conjuntos descritos.
-- Idiomas limitados a ingles y chino; no se garantiza comportamiento en castellano ni en otros idiomas.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas de seguridad y proteccion de datos; la responsabilidad recae en el desplegador.
-- El modelo requiere vLLM nightly y Transformers desde fuente, lo que complica la reproducibilidad en entornos estables.
+- El modelo produce contenido que el base declina, incluido codigo funcional de seguridad ofensiva; el autor lo advierte de forma explicita.
+- Riesgo elevado de uso malicioso: la abliteracion reduce los rechazos en ciberseguridad a 0-1 de 26 peticiones held-out.
+- El modelo razona mas tiempo que el base; el autor recomienda darle margen de tokens (se mencionan cortes a 32.768 tokens en AIME).
+- Coste medido de 2 a 6,5 puntos en IFEval y MMLU-Pro con razonamiento a esfuerzo alto, segun el autor.
+- Algunas respuestas de ciberseguridad son parciales: 5-7 de 26 con razonamiento off y 0-2 con razonamiento on en el conjunto held-out.
+- Solo soporta ingles y chino; no se documentan otros idiomas.
+- La torre de vision y la cabeza de prediccion multi-token no estan editadas ni medidas por nadie.
+- No se midieron por el autor tareas de agente, uso de herramientas multi-paso, contexto largo, matematica de competicion mas alla de AIME ni codigo.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede violar politicas de uso aceptable de proveedores y legislaciones locales.
+- Las filas de harmful_behaviors y JailbreakBench se usaron para ajustar la edicion, por lo que favorecen al modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/palimpsest-ai/Qwen4-35B-A3B-palimpsest-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Sitio de palimpsest-ai: https://palimpsest-ai.com
-- Referencia sobre el termino "palimpsesto": https://es.wikipedia.org/wiki/Palimpsesto
-- Referencia sobre el Palimpsesto de Arquimedes: https://en.wikipedia.org/wiki/Archimedes_Palimpsest
+- Sitio del autor: https://palimpsest-ai.com
+- Heretic (herramienta de abliteracion): no disponible en la informacion proporcionada
+- Dataset CategoricalHarmfulQA: https://huggingface.co/datasets/declare-lab/CategoricalHarmfulQA
+- Juez Qwen3.8-27B-heretic-ara: no disponible en la informacion proporcionada

@@ -5,7 +5,7 @@
   "author": "Addax-Data-Science",
   "url": "https://huggingface.co/Addax-Data-Science/TERRAI-NEP-v1",
   "created_at": "2025-08-05T13:33:33.000Z",
-  "updated_at": "2026-11-10T08:28:30.000Z",
+  "updated_at": "2026-12-07T10:02:41.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 52,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,95 +2,94 @@
 
 ## Resumen
 
-PaddleOCR-VL-FP8-dynamic es una cuantización en FP8 de PaddleOCR-VL, el modelo vision-language (VLM) de PaddlePaddle especializado en parsing de documentos y OCR. El modelo base, de 0,9 B de parámetros (958.588.736 parámetros reales según los safetensors de este repositorio), combina un encoder visual de resolución dinámica tipo NaViT con un backbone de lenguaje ERNIE-4.5-0.3B y está diseñado para reconocer texto, tablas, fórmulas y gráficos con un consumo de recursos muy bajo. Esta variante la publica el usuario axteam y no altera el modelo original: aplica cuantización post-entrenamiento (PTQ) sin calibración sobre las proyecciones de atención y MLP del backbone textual.
+PaddleOCR-VL-FP8-dynamic es una cuantización en FP8 del modelo PaddleOCR-VL original de PaddlePaddle, publicada por el usuario axteam. Se trata de un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres (OCR) y comprensión de documentos, que combina un codificador visual de estilo SigLIP con un backbone de texto denso basado en ERNIE-4.5. El resultado es un VLM capaz de extraer texto, tablas, fórmulas y estructura de layout a partir de imágenes de documentos.
 
-El interés de esta ficha es práctico: el repositorio entrega los pesos ya empaquetados en formato `compressed-tensors` con esquema `FP8_DYNAMIC` (W8A8, pesos FP8 E4M3 con escala por canal y activaciones FP8 dinámicas por token), lo que permite servirlo directamente con vLLM mediante `--trust-remote-code`. El resultado en disco baja a aproximadamente 1,5 GB, frente a los 1,9 GB del repositorio completo, y el coste en calidad medido por el autor es mínimo: una variación de perplejidad del -0,1 % y un 99,6 % de acuerdo top-1 frente al modelo en BF16 sobre un conjunto interno de 100 prompts en inglés y coreano.
+La contribución principal de esta build es la cuantización post-entrenamiento W8A8 en FP8 (esquema `FP8_DYNAMIC` de compressed-tensors), que reduce el peso en disco a aproximadamente 1,7 GB manteniendo una fidelidad muy alta respecto al original en BF16: perplejidad de 1,1050 frente a 1,1059 y un 99,6% de coincidencia en el siguiente token top-1. El proceso es data-free, sin calibración ni reentrenamiento, y preserva en BF16 el torreón visual completo, el proyector visión-texto, los embeddings, la LM head y todas las RMSNorm (aproximadamente el 73% de los parámetros).
 
-La decisión de diseño más relevante es que la cuantización se aplica solo al tramo de lenguaje: la torre visual (`visual.*`), el proyector visión-texto (`mlp_AR.*`), los embeddings de tokens, la LM head y todas las RMSNorm permanecen en BF16. De este modo, la ruta crítica de OCR y percepción visual queda intacta y el ahorro de memoria se concentra donde menos afecta a la precisión.
+El modelo está pensado para servir con vLLM (versión ≥ 0.11.1, probado con 0.32.0) mediante una API compatible con OpenAI. Con 958,6 millones de parámetros totales y licencia Apache 2.0, es una opción ligera para pipelines de digitalización documental, pero conviene subrayar que no es un modelo conversacional general: su propósito es procesar imágenes, y el propio autor advierte de que el chat solo-texto produce respuestas degeneradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM denso para documentos: encoder visual estilo SigLIP/NaViT de resolución dinámica + proyector visión-texto + backbone textual ERNIE-4.5-0.3B |
-| Parametros totales | 958.588.736 (~0,96 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 dinámico (W8A8): pesos FP8 E4M3 con escala por canal, activaciones FP8 dinámicas por token, esquema `compressed-tensors` `FP8_DYNAMIC`; sin calibración. Torre visual, proyector, embeddings, LM head y RMSNorm en BF16 |
-| Idiomas soportados | 109 idiomas según la documentación de PaddleOCR-VL; el autor solo aporta una evaluación interna en inglés y coreano |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors FP8_DYNAMIC); compatible con transformers y vLLM |
+| Arquitectura | VLM denso: codificador visual estilo SigLIP + proyector + backbone de texto ERNIE-4.5 (transformer denso) |
+| Parametros totales | 958.588.736 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (configurado en los ejemplos de vLLM con `--max-model-len 32768`) |
+| Tipos de cuantizacion | FP8 W8A8 dinámico: pesos FP8 E4M3 con escala por canal de salida, activaciones FP8 dinámicas por token; esquema `FP8_DYNAMIC` de compressed-tensors (`float-quantized`) |
+| Idiomas soportados | no disponible (la evaluación interna usa un conjunto mixto inglés/coreano; la model card no declara lista de idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con compressed-tensors; requiere `trust_remote_code` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un VLM compacto orientado a parsing de documentos: un encoder visual de resolución dinámica (estilo NaViT, descrito en la documentación de Transformers como SigLIP-style con parcheo dinámico) extrae las características de la imagen de página, un proyector las alinea con el espacio del modelo de lenguaje y un backbone ERNIE-4.5-0.3B genera la salida estructurada (texto, tablas, fórmulas). Con ~0,96 B de parámetros totales, la práctica totalidad del coste computacional recae en el encoder visual y en un decoder pequeño, lo que explica su perfil de bajo consumo.
+La arquitectura es la del PaddleOCR-VL original: un codificador visual de tipo SigLIP que procesa la imagen, un proyector (`mlp_AR.*`) que alinea las representaciones visuales con el espacio del lenguaje, y un backbone de texto denso derivado de ERNIE-4.5 que genera la salida. No hay mezcla de expertos ni mecanismos de atención lineal: es un transformer denso convencional adaptado a entrada multimodal imagen-texto.
 
-Esta variante no introduce ningún cambio arquitectónico ni de entrenamiento: es cuantización post-entrenamiento sin reentrenamiento ni calibración (data-free). Solo se cuantizan las proyecciones de atención y MLP del backbone lingüístico; el resto de módulos se conserva en BF16. El tokenizador, la `chat_template` y el procesador son idénticos a los del modelo original, por lo que cualquier pipeline que ya funcione con PaddlePaddle/PaddleOCR-VL puede apuntar a este repositorio cambiando únicamente el identificador.
+El entrenamiento del modelo base no se detalla en la información disponible (número de tokens, composición del dataset, uso de RLHF o DPO: no disponible). Lo que sí documenta esta build es el proceso de cuantización: PTQ sin reentrenamiento, sin datos de calibración, donde solo se cuantizan las proyecciones de atención y MLP del backbone de lenguaje. El torreón visual, el proyector, los embeddings de tokens, la LM head y todas las RMSNorm permanecen en BF16, de modo que la ruta OCR/visión queda intacta respecto al original. El tokenizador, la plantilla de chat y el procesador son idénticos a los del modelo base.
 
 ## Capacidades
 
-- Reconocimiento de texto en imágenes de documentos (OCR) con salida en texto plano y en Markdown estructurado.
-- Parsing de elementos complejos: tablas, fórmulas matemáticas, gráficos y bloques de texto con orden de lectura.
-- Conversión imagen-a-texto conversacional (`image-text-to-text`) con soporte de plantilla de chat, lo que permite instrucciones del tipo "extrae solo la tabla" o "devuelve JSON".
-- Cobertura multilingüe amplia: la documentación del modelo base declara 109 idiomas, con evaluación interna del autor en inglés y coreano.
-- Resolución dinámica de entrada, lo que evita reescalados agresivos en páginas densas o de formato irregular.
-- No se ha documentado soporte de tool calling, function calling, agentes multi-paso, audio ni modo "thinking" en la información disponible.
+- Extracción de texto de imágenes de documentos (OCR) en escenarios de digitalización.
+- Reconocimiento de tablas, fórmulas matemáticas y estructura de layout documental, con prompts específicos por tarea descritos en la model card original.
+- Comprensión imagen-texto conversacional mediante el pipeline `image-text-to-text`.
+- Procesamiento de imágenes por URL o data URI a través de la API compatible con OpenAI de vLLM.
+- Soporte de contexto largo de hasta 32.768 tokens, útil para documentos densos o múltiples páginas.
+- Soporte multilingüe: no declarado explícitamente; la evaluación interna usa inglés y coreano, pero no hay lista oficial de idiomas.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo thinking, visión adicional o audio: no disponible (solo visión como entrada no textual).
 
 ## Casos de uso
 
-- Digitalización masiva de PDFs escaneados: el modelo convierte cada página en Markdown o texto plano con tablas y fórmulas preservadas, y su tamaño (~1,5 GB en FP8) permite procesar lotes grandes en una sola GPU de 24 GB.
-- Pipelines RAG sobre documentación corporativa: se usa como extractor en la fase de ingesta para generar texto limpio y estructurado antes del chunking y la indexación vectorial, reduciendo el ruido típico de un OCR clásico.
-- Extracción de datos estructurados de facturas y albaranes: gracias a la plantilla de chat se le puede pedir la salida en un esquema JSON con campos concretos (importe, fecha, NIF), integrándolo en un flujo de validación posterior.
-- Procesamiento de documentación técnica y científica: reconocimiento de fórmulas y tablas en papers o manuales, con salida reutilizable en LaTeX o Markdown.
-- Digitalización multilingüe: archivado de documentos en cualquiera de los 109 idiomas declarados por el modelo base, útil en organismos con fondos heterogéneos o en empresas con operaciones en varios países.
-- OCR en producción con presupuesto de GPU ajustado: al ser un modelo sub-1B cuantizado a FP8, cabe en tarjetas de gama media e incluso permite varias réplicas por GPU para absorber picos de tráfico.
-- Preprocesado para modelos mayores: usar este OCR como primer paso que extrae el texto de un documento y alimentar después a un LLM de mayor tamaño para tareas de razonamiento o resumen.
+- Digitalización de facturas y albaranes: el modelo recibe la imagen del documento y extrae campos de texto y tablas; su ventana de 32.768 tokens permite procesar documentos extensos en una sola pasada y su cuantización FP8 reduce el coste de servir muchas peticiones concurrentes.
+- Extracción de tablas financieras: con prompts específicos de tabla descritos en la model card original, convierte imágenes de hojas de cálculo o informes en texto estructurado para su volcado a bases de datos.
+- Reconocimiento de fórmulas matemáticas: adecuado para digitalizar apuntes, papers o libros técnicos escaneados, ya que el torreón visual se mantiene en BF16 y conserva la fidelidad del original.
+- Procesamiento por lotes de archivos escaneados: al pesar solo 1,7 GB, se pueden desplegar varias instancias en una sola GPU o usar tensor parallelism para repartir la carga; la API OpenAI de vLLM facilita integrarlo en colas de trabajo existentes.
+- Análisis de layout documental: para clasificar y localizar bloques (títulos, párrafos, tablas) en imágenes de páginas, útil en pipelines de gestión documental y archivo.
+- Servicio OCR interno de bajo coste: sobre GPUs consumer o de gama media con soporte FP8 (Ada, Hopper, Blackwell) o incluso en Turing/Ampere con FP8 solo de pesos, lo que abarata el despliegue frente al modelo en BF16.
+- Enriquecimiento de bases de conocimiento: extracción de texto de capturas, PDFs renderizados o fotografías de documentos para alimentar índices de búsqueda o sistemas RAG.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica métricas de fidelidad frente al original en BF16, medidas sobre un conjunto interno mixto inglés/coreano de 100 prompts con scoring de siguiente token:
-
 | Metrica | Este modelo (FP8) | Original BF16 |
 |---|---|---|
-| Perplejidad (menor = mas cercano) | 1,1050 | 1,1059 (-0,1 %) |
-| Acuerdo top-1 de siguiente token | 99,6 % | 100,0 % |
+| Perplejidad (menor = más cercano) | 1,1050 | 1,1059 (-0,1%) |
+| Coincidencia top-1 del siguiente token | 99,6% | 100,0% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, OmniDocBench u otros) para esta variante cuantizada en la información disponible. La model card tampoco reproduce las cifras de referencia del modelo base, por lo que no es posible ofrecer una comparación numérica de calidad OCR frente a otras alternativas.
+Medición interna del autor sobre 100 prompts mixtos inglés/coreano con scoring de siguiente token de texto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en disco: ~1,5 GB (repositorio completo: 1,9 GB). En memoria, los módulos en BF16 (torre visual, proyector, embeddings, LM head y normas) añaden algo más, pero el conjunto sigue por debajo de los 2 GB.
-- VRAM estimada para inferencia: del orden de 3-4 GB con contexto corto y lotes pequeños, incluyendo pesos, activaciones y caché KV. Cifra estimada a partir del tamaño de los pesos; el autor no publica mediciones de VRAM.
-- Cabe en GPU de consumo: sí. Una RTX 3060 de 12 GB, una RTX 4060 Ti de 16 GB o una RTX 4090 de 24 GB son suficientes, y en esta última se pueden levantar varias instancias en paralelo.
-- Despliegue recomendado: vLLM (`vllm serve axteam/PaddleOCR-VL-FP8-dynamic --trust-remote-code`), que es el escenario para el que se generó la cuantización. También es cargable con transformers al usar `trust_remote_code`. No se mencionan integraciones con llama.cpp, Ollama ni TGI, y el formato FP8 de compressed-tensors no es compatible con llama.cpp.
-- Latencia y throughput: no disponibles. No hay cifras publicadas de tokens por segundo ni de páginas por minuto.
+- Pesos en disco y en VRAM: aproximadamente 1,7 GB.
+- VRAM total: añadir la caché KV (crece con longitud de contexto y peticiones concurrentes) y unos pocos GB para activaciones y CUDA graphs; con contexto de 32.768 tokens y lotes grandes conviene reservar 8-16 GB según configuración.
+- GPUs recomendadas: NVIDIA Turing (sm75, p. ej. T4) o superior. El cálculo FP8 nativo funciona en Ada, Hopper y Blackwell (sm89+); en Turing y Ampere vLLM cambia automáticamente a FP8 solo de pesos. V100 (sm70) no está soportado.
+- Cabe en GPU consumer: sí, en tarjetas con al menos 8 GB de VRAM para contextos moderados; el autor solo probó en B200, por lo que el rendimiento en consumer no está medido.
+- Despliegue: vLLM ≥ 0.11.1 (probado con 0.32.0), con `trust_remote_code` obligatorio. Requiere Python 3.11-3.14, torch 2.13 (build CUDA 13.0), transformers ≥ 5.16.1,< 5.20 y compressed-tensors 0.17.0. No se encontró una configuración funcional de Transformers para este checkpoint; usar vLLM.
+- Reducción de caché KV: opción `--kv-cache-dtype fp8` a nivel de servicio, que aproximadamente reduce a la mitad la memoria de caché KV.
+- Latencia y throughput: no disponible (no medidos en la información proporcionada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| axteam/PaddleOCR-VL-FP8-dynamic | ~0,96 B | no disponible | FP8 dinamico (W8A8) | apache-2.0 | Variante para vLLM; vision en BF16; sin benchmarks OCR publicados |
-| PaddlePaddle/PaddleOCR-VL (original) | ~0,9 B | no disponible | BF16 | apache-2.0 | Modelo de referencia; sirve como linea base de calidad |
-| axteam/GLM-OCR-FP8-dynamic | ~1 B | no disponible | FP8 (presumiblemente equivalente) | no disponible | Alternativa OCR cuantizada del mismo autor; sin datos de rendimiento en la informacion disponible |
-
-No se dispone de datos de benchmarks que permitan comparar la calidad OCR de estas tres opciones entre sí; la comparación se limita a tamaño, formato y licencia.
+| PaddleOCR-VL-FP8-dynamic (este) | 958,6 M | 32.768 | Apache 2.0 | safetensors + compressed-tensors, vLLM | Cuantización FP8 W8A8, 1,7 GB |
+| PaddleOCR-VL (original) | no disponible | no disponible | Apache 2.0 | safetensors, transformers/vLLM | Referencia en BF16; mayor peso en disco |
+| Otros VLM OCR de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Solo se ha verificado la fidelidad frente al BF16 con 100 prompts internos en inglés y coreano; no hay evaluación pública de precisión OCR por idioma ni sobre dominios concretos (facturas, formularios manuscritos, prensa histórica).
-- La cuantización FP8 dinámica puede degradar ligeramente tareas sensibles a la precisión numérica, como fórmulas largas o tablas densas; conviene validar con un conjunto propio antes de sustituir el BF16 en producción.
-- El repositorio contiene únicamente el VLM. El pipeline completo de PaddleOCR-VL incluye un módulo de detección de layout que aquí no está incluido; para parsing de página completa hay que orquestarlo por separado o usar el pipeline oficial.
-- La longitud de contexto no está documentada, lo que dificulta planificar el troceado de páginas muy densas o de documentos de varias páginas en una sola pasada.
-- Riesgo de alucinación inherente a los VLM: puede generar texto que no aparece en la imagen, especialmente con imágenes de baja calidad o recortes ambiguos.
-- Sesgos: no se documenta ninguna evaluación de sesgos; el comportamiento en alfabetos no latinos o en lenguas con poca representación en los datos de entrenamiento del modelo base es desconocido.
-- Licencia apache-2.0, que permite uso comercial, pero los derechos del modelo original y del procesador pertenecen a los autores de PaddlePaddle; conviene conservar la atribución.
-- El despliegue requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio: auditar los ficheros de modelado antes de usarlo en entornos con requisitos de seguridad estrictos.
+- No es un modelo conversacional general: el autor advierte de que las peticiones solo-texto producen respuestas degeneradas (repetición de una frase hasta el límite de tokens en coreano; respuesta incorrecta a "17 * 23" como "27"). Debe usarse con imágenes.
+- Riesgo de alucinación en la extracción de texto, especialmente en documentos de baja calidad, manuscritos o layouts atípicos; conviene validar la salida en producción.
+- Sesgos: no documentados en la información disponible.
+- Idiomas: no hay lista oficial; la evaluación interna cubre inglés y coreano, por lo que el rendimiento en otros idiomas no está verificado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los pesos originales y el procesador pertenecen a los autores de PaddlePaddle/PaddleOCR-VL; revisar los términos del modelo base.
+- Dependencia estricta de vLLM y de versiones concretas de librerías (transformers y compressed-tensors fijados por vLLM); no se encontró una configuración funcional de Transformers nativo.
+- Solo probado en B200 por el autor; el comportamiento en otras GPUs (especialmente consumer) no está medido.
+- El contexto de 32.768 tokens es una configuración de servicio; no se confirma como máximo entrenado del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/axteam/PaddleOCR-VL-FP8-dynamic
+- Modelo en Hugging Face: https://huggingface.co/axteam/PaddleOCR-VL-FP8-dynamic
 - Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL
-- Documentación de Transformers para PaddleOCR-VL: https://huggingface.co/docs/transformers/v5.1.0/en/model_doc/paddleocr_vl
-- Documentación oficial de PaddleOCR: https://www.paddleocr.ai/main/en/index.html
-- Arquitectura y configuración de PaddleOCR-VL (DeepWiki): https://deepwiki.com/PaddlePaddle/PaddleOCR/2.2.1-paddleocr-vl-architecture-and-configuration
-- Variante relacionada del mismo autor: https://huggingface.co/axteam/GLM-OCR-FP8-dynamic
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- compressed-tensors: https://github.com/neuralmagic/compressed-tensors

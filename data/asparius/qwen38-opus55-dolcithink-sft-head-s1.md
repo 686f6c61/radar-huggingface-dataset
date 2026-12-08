@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`asparius/qwen38-opus55-dolcithink-sft-head-s1` es un adaptador LoRA de destilación (distillation) construido sobre el modelo base Qwen/Qwen3.8-27B. Lo desarrolla el usuario asparius y su propósito es transferir el comportamiento de un profesor (identificado en la model card como `claude-opus-5-5`) a un estudiante Qwen de 27B mediante ajuste supervisado (SFT) sobre un conjunto de datos propio, `asparius/dolci-think-sft-opus5.5`. El nombre del repositorio indica además que se ha reentrenado la cabeza de lenguaje (`lm_head`) junto con el adaptador LoRA de rango 32, y que se trata de la semilla 1 de una serie de experimentos.
+qwen38-opus55-dolcithink-sft-head-s1 es un adaptador LoRA de destilación publicado por el usuario asparius sobre el modelo base Qwen/Qwen3.8-27B. El adaptador se entrena para imitar el comportamiento de un profesor identificado en la model card como claude-opus-5-5, usando el dataset asparius/dolci-think-sft-opus5.5. Forma parte de una familia de variantes (con y sin recabezado del lm_head, distintas semillas y rangos de LoRA) orientadas a reproducir el estilo de razonamiento del profesor en un modelo abierto de 27.000 millones de parámetros.
 
-El modelo es relevante en el contexto de la investigación sobre destilación de capacidades de razonamiento desde modelos propietarios hacia modelos abiertos, un área activa porque permite obtener modelos pequeños y desplegables con trazas de razonamiento estilo "thinking". Al publicarse como adaptador PEFT en lugar de pesos completos, el repositorio ocupa 31,3 GB e incluye los directorios `checkpoint-*` intermedios para reproducibilidad, lo que facilita auditar el proceso de entrenamiento.
+La particularidad técnica de esta variante es que, además de las capas LoRA de rango 32, se reentrena la cabeza de salida (lm_head) y se guarda completa dentro de adapter_model.safetensors mediante modules_to_save de PEFT. Esto implica que los cargadores que solo aplican las matrices de bajo rango, como el dynamic-LoRA de vLLM, ignoran silenciosamente la cabeza reentrenada y sirven la cabeza original del modelo base sin lanzar error. El autor documenta explícitamente que hay que fusionar el adaptador con el modelo base antes de servir el checkpoint.
 
-La información publicada es escasa: la model card se limita a cuatro líneas y no detalla composición del dataset, hiperparámetros, número de tokens de entrenamiento ni resultados de evaluación. Todo lo que no consta en la información proporcionada se marca en esta ficha como "no disponible".
+El modelo es relevante para quienes investigan destilación de estilo de razonamiento y quieren evaluar el efecto de reentrenar la cabeza de salida frente a congelarla. No obstante, se trata de un artefacto de investigación con muy poca tracción (49 descargas, 0 likes) y sin benchmarks publicados, por lo que no debe considerarse un modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada del base Qwen/Qwen3.8-27B); adaptador LoRA r32 + lm_head reentrenado |
-| Parametros totales | no disponible (el base se denomina Qwen3.8-27B; el adaptador es LoRA) |
-| Parametros activos | no disponible (no consta que el base sea MoE) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.8-27B) + adaptador LoRA r32 con lm_head reentrenado |
+| Parámetros totales | 27.000 millones (modelo base); el adaptador LoRA añade un delta de bajo rango no cuantificado en la información disponible |
+| Parámetros activos | no disponible (no es MoE según la información proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors del adaptador; no se publican GGUF) |
+| Tipos de cuantización | no disponible (el repo contiene safetensors en precisión de entrenamiento, presumiblemente bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | other (heredada del modelo base; consultar términos de Qwen) |
+| Formato de pesos | safetensors (adaptador PEFT con modules_to_save para lm_head) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 32 sobre el modelo Qwen/Qwen3.8-27B, con la cabeza de salida (`lm_head`) reentrenada de forma explícita. El entrenamiento es una destilación por ajuste supervisado: se generan datos con un profesor (`claude-opus-5-5`) y se ajusta el estudiante para imitar esas respuestas, presumiblemente con trazas de razonamiento ("dolci-think"). El dataset empleado es `asparius/dolci-think-sft-opus5.5`, publicado por el mismo autor.
+El adaptador se construye sobre Qwen/Qwen3.8-27B, un transformer decoder-only de 27.000 millones de parámetros. Sobre él se aplica un LoRA de rango 32 y se añade un módulo modules_to_save que contiene el lm_head completo reentrenado, de modo que la cabeza de salida no se representa como delta lora_A/lora_B sino como pesos densos dentro de adapter_model.safetensors. El entrenamiento es una destilación supervisada (SFT) cuyo profesor es claude-opus-5-5 y cuyos datos provienen del dataset asparius/dolci-think-sft-opus5.5. La model card no detalla el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO adicionales.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, la mezcla de dominios, ni si hubo fases posteriores de RLHF o DPO. Tampoco se documentan hiperparámetros como la tasa de aprendizaje, el número de épocas o el alpha del LoRA. La única innovación declarada es el reentrenamiento de `lm_head` junto al adaptador, una práctica que busca alinear la distribución de salida del vocabulario con el estilo del profesor en lugar de limitarse a modificar las capas internas.
+La innovación destacable es precisamente el recabezado: al reentrenar el lm_head junto con el LoRA, el autor busca alinear la distribución de salida del estudiante con la del profesor más allá de lo que permite un adaptador de bajo rango sobre una cabeza congelada. El repo incluye directorios checkpoint-* intermedios para reproducibilidad, y el adaptador final está en la raíz. La familia incluye variantes con cabeza congelada (qwen38-opus55-dolcithink-sft, -s1, -r208) que sí cargan como LoRA estándar.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el ajuste sobre datos de un profesor de tipo "thinking" sugiere respuestas con cadenas de razonamiento, aunque no se documenta el formato exacto.
-- Destilación de estilo: el objetivo declarado es imitar el comportamiento del profesor `claude-opus-5-5` en las tareas cubiertas por el dataset.
-- Herencia del modelo base: al ser un adaptador sobre Qwen3.8-27B, conserva las capacidades del base, pero la model card no las enumera.
-- Tool calling / function calling: no disponible en la documentación.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la documentación.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Capacidades especiales (visión, audio, modo thinking explícito): no disponible.
+- Generación de texto y razonamiento estilo "think": el nombre dolcithink y el dataset de destilación sugieren entrenamiento sobre trazas de razonamiento, aunque la model card no detalla el formato exacto.
+- Destilación de estilo: reproduce patrones de respuesta del profesor claude-opus-5-5 en el dominio cubierto por el dataset de SFT.
+- Carga como adaptador PEFT: requiere fusión previa (merge_and_unload) para servir correctamente la cabeza reentrenada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (visión, audio, modo thinking explícito): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en destilación: usar el adaptador como referencia reproducible (incluye checkpoints intermedios) para estudiar cómo se transfieren estilos de razonamiento de un profesor propietario a un estudiante abierto de 27B.
-- Evaluación comparativa de estudiantes: cargar el adaptador sobre Qwen3.8-27B y comparar sus salidas con las del profesor en un conjunto de prompts de retención, midiendo la fidelidad de la imitación.
-- Generación de datos sintéticos: emplear el modelo ajustado para producir trazas de razonamiento adicionales que alimenten posteriores rondas de SFT, dado su entrenamiento específico en ese formato.
-- Reproducción de experimentos: los directorios `checkpoint-*` permiten reanudar o bifurcar el entrenamiento y validar la curva de aprendizaje del adaptador.
-- Ajuste fino posterior (fine-tuning de segunda etapa): al ser un adaptador PEFT ligero, se puede fusionar o apilar con otros adaptadores para experimentar con mezclas de estilos.
-- Despliegue experimental en investigación: servir el base con el adaptador en un entorno controlado para estudiar latencia y calidad antes de decidir si se fusiona a pesos completos.
+- Investigación en destilación de razonamiento: comparar el efecto de reentrenar el lm_head frente a congelarlo usando las variantes de la misma familia, sirviendo como experimento controlado sobre el impacto de la cabeza de salida en la fidelidad al profesor.
+- Evaluación de robustez de pipelines de despliegue: el caso documentado de vLLM dynamic-LoRA ignorando modules_to_save convierte a este checkpoint en un banco de pruebas útil para validar que un pipeline de serving detecta y fusiona correctamente adaptadores con módulos guardados.
+- Reproducción de experimentos académicos: los checkpoints intermedios permiten reproducir curvas de entrenamiento y analizar la evolución del adaptador a lo largo del SFT.
+- Generación de texto asistida en dominios cubiertos por el dataset: si el dataset dolci-think-sft-opus5.5 se centra en un dominio concreto, el modelo puede usarse para generar respuestas con el estilo del profesor en ese dominio, siempre tras fusionar el adaptador.
+- Estudio de sesgos inducidos por el profesor: analizar qué sesgos y estilos hereda un estudiante de 27.000 millones de parámetros de un profesor propietario, comparando con las variantes de cabeza congelada.
+- Base para fine-tuning posterior: el checkpoint fusionado puede servir como punto de partida para un ajuste adicional con datos propios, aunque la licencia other obliga a revisar los términos antes de cualquier uso comercial.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí es pequeño en comparación con el base, pero requiere cargar Qwen/Qwen3.8-27B para inferencia; el repositorio ocupa 31,3 GB por incluir checkpoints intermedios.
-- VRAM estimada para el base en precisión completa: no disponible con exactitud, pero un modelo de 27B en bf16 requiere del orden de 54 GB solo para pesos, más memoria para activaciones y KV cache.
-- GPU recomendadas: para bf16, A100 80 GB o H100; para cuantización de 8 bits, una A100 40 GB o dos RTX 4090; para 4 bits, una RTX 4090 (24 GB) puede ser suficiente para pesos, con margen limitado para contexto.
-- Cabe en GPU de consumo: probablemente en RTX 4090/3090 solo con cuantización agresiva (4 bits) y contextos moderados; no confirmado en la documentación.
-- Opciones de despliegue: PEFT + Transformers para cargar el adaptador; vLLM o TGI si se fusiona el adaptador a pesos completos; llama.cpp/Ollama solo si se generan GGUF del modelo fusionado, algo que no se publica en el repo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 27.000 millones de parámetros en bfloat16 requiere aproximadamente 54 GB solo para pesos, más overhead de activaciones y caché KV. La información proporcionada no incluye cifras medidas.
+- GPU recomendadas: para bfloat16 sin cuantizar se necesitan GPUs con 80 GB (A100, H100) o configuraciones multi-GPU. El adaptador en sí es pequeño, pero hay que fusionarlo con el base completo.
+- Cabe en consumer GPU: no en bfloat16. Con cuantización a 4 bits (no documentada para este adaptador) podría intentarse en GPUs de 24 GB como la RTX 4090, pero la fusión del adaptador con el base debe hacerse en precisión completa antes de cuantizar.
+- Opciones de despliegue: transformers + PEFT para la fusión (merge_and_unload) y posterior serving del checkpoint fusionado con vLLM, TGI o llama.cpp tras conversión a GGUF. El dynamic-LoRA de vLLM no es válido para esta variante por el modules_to_save del lm_head.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| asparius/qwen38-opus55-dolcithink-sft-head-s1 | LoRA sobre base de 27B | no disponible | Adaptador de destilación | other | Hugging Face (0 descargas) |
-| Qwen/Qwen3.8-27B (base) | 27B (según denominación) | no disponible | Modelo completo | no disponible en esta ficha | Hugging Face |
-| Adaptadores LoRA de destilación comparables | no disponible | no disponible | LoRA | variable | no disponible |
+| qwen38-opus55-dolcithink-sft-head-s1 | 27B (base) + LoRA r32 | no disponible | Destilación SFT con lm_head reentrenado | other | Hugging Face, 49 descargas |
+| qwen38-opus55-dolcithink-sft (variante del mismo autor) | 27B (base) + LoRA | no disponible | Destilación SFT con cabeza congelada | other | Hugging Face |
+| Qwen/Qwen3.8-27B (modelo base) | 27B | no disponible | Modelo generalista | según Qwen | Hugging Face |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas concretas; la comparativa se limita a la relación con el modelo base.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. La comparación se limita a parámetros, enfoque de entrenamiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card no describe datos, hiperparámetros ni evaluación, lo que dificulta validar la calidad del ajuste.
-- Licencia "other": no se detallan los términos; es imprescindible revisar las condiciones antes de cualquier uso comercial, y además hay que respetar la licencia del modelo base Qwen.
-- Riesgo de alucinación y de imitación superficial: la destilación desde un profesor propietario puede reproducir estilo sin garantizar corrección factual.
-- Sesgos heredados: al no documentarse la composición del dataset, no se pueden evaluar sesgos de dominio, idioma o estilo.
-- Idiomas no declarados: no hay garantía de comportamiento multilingüe más allá de lo que herede el base.
-- Repositorio con checkpoints intermedios: incrementa el tamaño de descarga (31,3 GB) y requiere filtrar qué subdirectorio cargar.
-- Sin adopción verificable: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
-- Fecha de creación futura respecto a la mayoría de referencias públicas: conviene verificar la integridad y procedencia de los pesos antes de usarlos.
+- Riesgo de carga silenciosa incorrecta: cualquier cargador que aplique solo lora_A/lora_B (como vLLM dynamic-LoRA) servirá la cabeza original del modelo base sin avisar. Es obligatorio fusionar con merge_and_unload antes de servir.
+- Tracción mínima y sin validación externa: 49 descargas y 0 likes en el momento de la consulta; no hay benchmarks ni evaluaciones de terceros.
+- Licencia other: los términos no están detallados en la información proporcionada; es imprescindible revisar la licencia del modelo base Qwen y las condiciones del autor antes de cualquier uso comercial.
+- Sesgos heredados: al ser destilación de un profesor propietario, el estudiante puede reproducir sesgos de estilo, formato y contenido de claude-opus-5-5, además de los del dataset de SFT.
+- Riesgo de alucinación: no cuantificado; los modelos destilados por SFT sin RLHF posterior suelen mantener o amplificar la verbosidad y la confianza del profesor.
+- Idiomas y contexto: no documentados; no se puede asumir soporte multilingüe ni una ventana de contexto concreta más allá de la del modelo base.
+- Artefacto de investigación: los checkpoints intermedios y la ausencia de pipeline declarado indican que no está pensado para producción sin una evaluación propia exhaustiva.
+- Fecha de creación futura en los metadatos: el repo figura creado el 2026-11-17, lo que conviene verificar antes de citarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/asparius/qwen38-opus55-dolcithink-sft-head-s1
+- Hugging Face del modelo: https://huggingface.co/asparius/qwen38-opus55-dolcithink-sft-head-s1
 - Dataset de entrenamiento: https://huggingface.co/datasets/asparius/dolci-think-sft-opus5.5
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Paper, blog o demo: no disponible
+- Variantes con cabeza congelada mencionadas en la model card: qwen38-opus55-dolcithink-sft, qwen38-opus55-dolcithink-sft-s1, qwen38-opus55-dolcithink-sft-r208 (búsqueda por nombre en Hugging Face)

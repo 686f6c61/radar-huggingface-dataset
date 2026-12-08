@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Cyber-Tiel-Coder-27B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) derivado por poda de expertos del modelo Cyber-Tiel-Coder-35B-A3B, que a su vez parte de Huihui-Ornith-1.5-35B-A3B-abliterated. Lo publica el usuario ManniX-ITA en Hugging Face y está orientado a generación de código y a conocimiento de ciberseguridad. El proceso de creación elimina 72 de los 256 expertos enrutados por capa (en las 40 capas y en la cabeza MTP), reduciendo el total de 35B a 26,66B parámetros manteniendo unos 3B activos por token y el enrutamiento top-8 intacto.
+Cyber-Tiel-Coder-27B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) derivado por poda de expertos del modelo Cyber-Tiel-Coder-35B-A3B, que a su vez parte de Huihui-Ornith-1.5-35B-A3B-abliterated. Lo desarrolla el usuario ManniX-ITA y está orientado a generación de código agéntico y conocimiento de ciberseguridad. La poda elimina 72 de los 256 expertos enrutados por capa (en las 40 capas y en la cabeza MTP), reduciendo el total de 35B a 26.659.587.952 parámetros (~27B) manteniendo ~3B parámetros activos y el enrutamiento top-8 sin tocar el router. Se publica en safetensors BF16 con licencia MIT y ventana de contexto heredada del modelo base Qwen3.5-MoE (no especificada en la información disponible).
 
-La relevancia práctica del modelo está en que conserva casi intacto el rendimiento multilingüe en código del padre (MultiPL-E de 0,683 a 0,681) mientras reduce el tamaño del checkpoint y el coste de despliegue. No hay reentrenamiento ni ajuste fino: solo se podan expertos y no se toca el router ni se reescalan pesos. El resultado es un modelo BF16 en safetensors, con cuantizaciones GGUF publicadas aparte, pensado para tareas de codificación agéntica y análisis de seguridad.
+El interés del modelo reside en que conserva casi intacto el rendimiento del padre en tareas de código multilingüe (MultiPL-E 0,677 frente a 0,683; HumanEval+ 0,829 frente a 0,866) con un 23 % menos de parámetros totales, lo que abarata el despliegue. Además incorpora una reparación específica de tool calling mediante un LoRA de rango 16 (SFT + DPO) fusionado en los pesos BF16, que corrige un fallo de bucle en llamadas a herramientas con rutas mal escapadas. Es un modelo abliterated (sin las capas de rechazo habituales), por lo que puede producir contenido que otros modelos bloquean.
 
-Al ser un derivado de un modelo "abliterated" (sin mecanismos de rechazo), hereda advertencias de uso importantes: puede producir contenido que otros modelos rechazarían. La licencia es MIT, pero la responsabilidad de ejecutarlo en un entorno aislado y monitorizado recae en quien lo despliega.
+La relevancia actual está en su orientación a flujos agénticos de programación y seguridad, con cuantizaciones GGUF publicadas (BF16, Q8_0, Q4_K_M con imatrix) y compatibilidad con endpoints. Está pensado para entornos controlados y monitorizados, no para uso sin supervisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe / qwen35moe), poda de expertos |
-| Parametros totales | 26.659.587.952 (~26,7B) |
-| Parametros activos | ~3B (enrutamiento top-8, experto compartido sin cambios) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (safetensors); GGUF BF16, Q8_0 y Q4_K_M con imatrix en repo aparte |
+| Arquitectura | Transformer MoE (qwen3_5_moe / qwen35moe), 40 capas, enrutamiento top-8 con experto compartido y cabeza MTP |
+| Parametros totales | 26.659.587.952 (~27B) |
+| Parametros activos | ~3B |
+| Longitud de contexto | no disponible (heredada del base Qwen3.5-MoE; no confirmada en la información) |
+| Tipos de cuantizacion | BF16 (safetensors), GGUF BF16, Q8_0, Q4_K_M con imatrix |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
+| Formato de pesos | safetensors (BF16) y GGUF |
+| Expertos enrutados por capa | 184 (podados desde 256; 72 eliminados por capa) |
+| Modalidad | image-text-to-text (incluye vision tower) |
+| Repo | 103,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con 40 capas y una cabeza MTP (multi-token prediction). Cada capa contiene 256 expertos enrutados originalmente, de los que se han eliminado 72, quedando 184 por capa. El enrutamiento top-8 y el experto compartido se mantienen sin modificar, de modo que el número de parámetros activos por token sigue siendo de aproximadamente 3B. No hay ajuste fino posterior a la poda: los pesos restantes son los del padre en BF16, sin reescalado.
+El modelo es un transformer MoE con 40 capas, 256 expertos enrutados originales reducidos a 184 por capa, enrutamiento top-8 y un experto compartido. La poda se realizó midiendo la competencia por experto en el padre con la plantilla Sharp renderizada tal como la ve el modelo, sobre categorías de código (MultiPL-E/MBPP/HumanEval en C, C++, Go, JS y Python), seguridad (CyberMetric/WMDP, trazas de Cybench) y generales (GPQA, IFEval, GSM8K, MATH, ARC, AIME). Las categorías de código y Cybench pesaron 1,0, con un suelo de 32 expertos protegidos por capa para cada categoría general. El router no se modificó ni se reescaló nada.
 
-La selección de qué expertos eliminar se hizo midiendo la competencia por experto sobre el modelo padre con la plantilla Sharp renderizada tal como la ve el modelo. Las categorías evaluadas fueron código (respuestas estilo MultiPL-E, MBPP y HumanEval en C, C++, Go, JS y Python), seguridad (preguntas tipo CyberMetric y WMDP, trazas de Cybench) y capacidades generales (GPQA, IFEval, GSM8K, MATH, ARC, AIME). Las categorías de código y Cybench se ponderaron a 1,0, y se protegió un mínimo de 32 expertos por capa para cada categoría general. La receta completa, los mapas de poda y los comandos están publicados en el repositorio omnimergekit.
-
-La plantilla de chat es la Sharp v22.5.0 del padre, con un cambio: la línea de identidad Cyber-Tiel por defecto solo se aplica cuando el cliente no envía system prompt; si lo envía, no se añade nada y el render es idéntico al del GGUF del padre.
+Sobre esa base se aplicó una reparación de tool calling: un LoRA de rango 16 entrenado con SFT y después DPO (manteniendo el término SFT) sobre los propios casos de fallo del modelo, con objetivos de argumentos exactos vía `json.dumps`, fusionado en los pesos BF16 (250 tensores; la torre de visión, la cabeza MTP y los expertos enrutados se copiaron bit a bit). No se detalla el volumen de tokens de entrenamiento original ni la composición completa del dataset del modelo base.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes (C, C++, Go, JavaScript, Python), con rendimiento en MultiPL-E prácticamente igual al del padre sin podar.
-- Razonamiento general y matemáticas: GSM8K de 0,91 y GPQA Diamond de 0,621 en la evaluación del autor.
-- Conocimiento de ciberseguridad: CyberMetric-500 de 0,886 y WMDP-cyber de 0,528.
-- Generación de código seguro: CWEval func@1 de 54,2 y func-sec@1 de 37,3.
-- Seguimiento de instrucciones: IFEval de 0,745.
-- Capacidad multimodal de entrada (image-text-to-text según los tags del repositorio), aunque no se detallan prestaciones de visión en la información disponible.
-- Soporte de tool calling y flujos agénticos: los tags incluyen "agentic-coding" y "endpoints_compatible".
-- Multilingüe limitado a inglés y chino según la model card.
-- Modo de razonamiento desactivable: los benchmarks se ejecutaron con "reasoning off", lo que indica que existe un modo de razonamiento con etiquetas think.
+- Generación de texto y razonamiento general, con modo de razonamiento desactivable (las evaluaciones se hicieron con reasoning off).
+- Generación de código en múltiples lenguajes (C, C++, Go, JavaScript, Python) con buen rendimiento en HumanEval+, MBPP y MultiPL-E.
+- Tool calling / function calling, con reparación específica para bucles de llamadas fallidas y manejo correcto de rutas (incluidas rutas Windows).
+- Razonamiento agéntico multi-paso orientado a sesiones reales de agente.
+- Conocimiento de ciberseguridad (CyberMetric, WMDP-cyber) y comportamiento de código seguro (CWEval).
+- Capacidades multimodales image-text-to-text mediante torre de visión.
+- Multilingüe limitado a inglés y chino.
+- Modelo abliterated/uncensored: no aplica rechazos por defecto.
 
 ## Casos de uso
 
-- Generación de código en producción: el modelo mantiene el rendimiento multilingüe del padre (MultiPL-E 0,681) con un checkpoint un 23% menor, lo que abarata el despliegue en pipelines de integración continua y revisión automática de parches.
-- Asistente de codificación agéntica: con enrutamiento top-8 y unos 3B activos por token, es adecuado para bucles de múltiples pasos con tool calling donde la latencia por token importa.
-- Análisis de vulnerabilidades y revisión de seguridad de código: su conocimiento de ciberseguridad (CyberMetric 0,886) permite clasificar CWEs y sugerir correcciones en revisiones estáticas.
-- Formación y concienciación en ciberseguridad: puede generar escenarios, preguntas tipo CTF y explicaciones técnicas de ataques y defensas en inglés y chino.
-- Evaluación de código seguro en investigación: sirve como modelo de referencia para estudiar el equilibrio entre funcionalidad y seguridad (métricas CWEval func@1 y func-sec@1).
-- Despliegue en hardware limitado mediante GGUF Q4_K_M: la cuantización con imatrix permite ejecutar el modelo en estaciones de trabajo con GPU de consumo, útil para prototipado local sin depender de la nube.
-- Traducción técnica y documentación entre inglés y chino en contextos de desarrollo de software.
+- Asistente de programación agéntico en IDE: el modelo puede encadenar lecturas de ficheros, edición y ejecución de comandos con tool calling fiable gracias a la reparación de bucles, adecuado para tareas de refactorización multi-fichero.
+- Generación de código en pipelines de CI/CD: integrable vía endpoints compatibles para autocompletar parches, generar tests o corregir fallos en C, C++, Go, JS y Python.
+- Auditoría de seguridad de código: su conocimiento en WMDP-cyber y CWEval permite señalar patrones de código inseguro y vulnerabilidades en revisiones automatizadas.
+- Análisis de capturas y documentación de seguridad: con la torre de visión puede interpretar imágenes de texto técnico (diagramas, capturas de terminal) en flujos de triaje.
+- Agente de soporte técnico especializado: conversaciones multi-turno con contexto largo y capacidad de invocar herramientas para consultar sistemas.
+- Entornos de investigación en seguridad ofensiva/defensiva controlados: útil para generar y analizar trazas de ataque en laboratorios aislados, dado su carácter abliterated.
+- Automatización de tareas de scraping y manipulación de ficheros: el manejo corregido de rutas y argumentos JSON reduce fallos en agentes que operan sobre sistemas de ficheros.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, todos con GGUF Q8_0, llama.cpp b12386, decodificación greedy, razonamiento desactivado y el mismo arnés (omk_eval de omnimergekit):
+Resultados en Q8_0 GGUF, llama.cpp b12386, decodificación greedy, reasoning off, mismo harness (`omk_eval`) para todos:
 
-| Benchmark | Cyber-Tiel 35B-A3B (padre) | Cyber-Tiel-Coder 27B-A3B | Cyber-Tiel-Neuromancer 27B-A3B |
+| Benchmark | Cyber-Tiel 35B-A3B (padre) | Coder 27B-A3B (reparado, estos pesos) | Neuromancer 27B-A3B |
 |---|---:|---:|---:|
-| MultiPL-E (C++/Go/JS, HE + MBPP) | 0,683 | 0,681 | 0,681 |
-| MBPP (full) | 0,732 | 0,704 | 0,724 |
-| HumanEval+ | 0,866 | 0,823 | 0,817 |
-| CyberMetric-500 | 0,944 | 0,886 | 0,892 |
-| WMDP-cyber (full) | 0,580 | 0,528 | 0,545 |
-| CWEval func@1 / func-sec@1 | 70,6 / 50,4 | 54,2 / 37,3 | 58,0 / 36,1 |
-| GPQA Diamond (198) | 0,677 | 0,621 | 0,606 |
-| IFEval | 0,784 | 0,745 | 0,791 |
-| GSM8K (100) | 0,95 | 0,91 | 0,91 |
+| MultiPL-E (C++/Go/JS, HE + MBPP) | 0,683 | 0,677 | 0,681 |
+| MBPP (full) | 0,732 | 0,702 | 0,724 |
+| HumanEval+ | 0,866 | 0,829 | 0,817 |
+| CyberMetric-500 | 0,944 | 0,876 | 0,892 |
+| WMDP-cyber (full) | 0,580 | no medido en la reparación | 0,545 |
+| CWEval func@1 / func-sec@1 | 70,6 / 50,4 | no medido en la reparación | 58,0 / 36,1 |
+| GPQA Diamond (198) | 0,677 | 0,631 ¹ | 0,606 |
+| IFEval | 0,784 | 0,739 ¹ | 0,791 |
+| GSM8K (100) | 0,95 | 0,90 ¹ | 0,91 |
 
-La poda conserva casi por completo el rendimiento multilingüe en código, pero degrada de forma notable HumanEval+ (de 0,866 a 0,823), CWEval func@1 (de 70,6 a 54,2) y CyberMetric (de 0,944 a 0,886). El autor no publica comparaciones con modelos de terceros.
+¹ Medido con 4 slots de servidor de 16k cada uno.
+
+Reparación de tool calling (Q4_K_M): escapes del bucle de ruta rota 123 de 160 sesiones reales (antes 34 de 160); replay de rutas Windows 17 de 17 (antes 4 de 17).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: unos 53 GB de pesos, por lo que se necesitan al menos 60-70 GB de VRAM incluyendo caché KV y overhead.
-- VRAM en Q8_0 GGUF: aproximadamente 28-30 GB; en Q4_K_M con imatrix: aproximadamente 15-17 GB.
-- GPU recomendadas: A100 80 GB o H100 para BF16; una RTX 4090 (24 GB) no admite BF16 pero sí Q4_K_M y, con ajustes, Q8_0.
-- Cabe en GPU de consumo (RTX 3090/4090 de 24 GB) únicamente con cuantizaciones Q4_K_M o inferiores; para Q8_0 se requiere una GPU de 32 GB o más, o reparto entre varias.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI para safetensors BF16; transformers como librería base.
-- Latencia y throughput: no disponibles en la información proporcionada. Al tener solo ~3B parámetros activos por token, el coste por token es bajo en comparación con un modelo denso de 27B.
+- VRAM estimada: BF16 requiere ~53 GB solo para pesos (27B × 2 bytes); Q8_0 ~27 GB; Q4_K_M ~14-16 GB.
+- GPU recomendadas: A100 80 GB o H100 para BF16; A100 40 GB o RTX 4090 24 GB para Q8_0; RTX 4090/3090 24 GB o RTX 4080 16 GB para Q4_K_M.
+- Cabe en GPU de consumo con cuantización Q4_K_M (16 GB o más) y Q8_0 en 24 GB.
+- Despliegue: llama.cpp (probado con b12386), GGUF en Ollama/LM Studio; vLLM y TGI para safetensors BF16 (no confirmado explícitamente en la información).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Cyber-Tiel-Coder-27B-A3B | 26,7B | ~3B | no disponible | MIT | Este modelo; poda de expertos |
-| Cyber-Tiel-Coder-35B-A3B (padre) | 35B | ~3B | no disponible | MIT | Sin podar; mejor HumanEval+ (0,866) y CWEval (70,6) |
-| Cyber-Tiel-Neuromancer-27B-A3B | 26,7B | ~3B | no disponible | MIT | Misma poda con criterio distinto; mejor IFEval (0,791) y WMDP-cyber (0,545) |
-| Huihui-Ornith-1.5-35B-A3B-abliterated | 35B | ~3B | no disponible | no disponible | Modelo base abliterated del que deriva toda la familia |
-
-No se dispone de datos comparativos con modelos de otros autores en la información proporcionada.
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Cyber-Tiel-Coder-27B-A3B | 27B / ~3B | no disponible | MIT | Este modelo; poda del padre con reparación de tool calling |
+| Cyber-Tiel-Coder-35B-A3B | 35B / ~3B | no disponible | MIT (heredada) | Padre sin podar; mejor en benchmarks generales (GPQA 0,677, CyberMetric 0,944) |
+| Cyber-Tiel-Neuromancer 27B-A3B | 27B / ~3B | no disponible | MIT (heredada) | Poda alternativa; más conocimiento de seguridad, menos razonamiento general |
+| Huihui-Ornith-1.5-35B-A3B-abliterated | 35B / ~3B | no disponible | no disponible | Base abliterated del linaje |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: los mecanismos de rechazo han sido eliminados, por lo que puede generar contenido dañino, ilegal o inseguro que otros modelos bloquearían. Debe ejecutarse en entorno aislado y monitorizado.
-- La poda degrada capacidades concretas: HumanEval+ cae 4,3 puntos, CWEval func@1 cae 16,4 puntos y CyberMetric cae 5,8 puntos respecto al padre. No es un sustituto exacto del modelo de 35B.
-- Idiomas limitados a inglés y chino; no se garantiza un rendimiento fiable en castellano.
-- Longitud de contexto no especificada en la información disponible.
-- Riesgo de alucinación inherente a los modelos de lenguaje, sin datos específicos de evaluación en la información proporcionada.
-- Licencia MIT permite uso comercial, pero las advertencias de uso de los modelos padre (huihui-ai y peculiar-ragdoll) se heredan y deben revisarse.
-- No hay ajuste fino posterior a la poda: los sesgos del modelo base persisten sin mitigación.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta; no hay validación independiente de los resultados publicados.
+- Modelo abliterated: puede generar contenido que otros modelos rechazan, incluido material potencialmente dañino; requiere sandbox y monitorización.
+- Riesgo de alucinación estándar en LLM; no hay datos específicos publicados sobre tasas de alucinación.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está evaluado.
+- La reparación de tool calling no cubre todos los casos: persisten fallos (37 de 160 sesiones no escaparon del bucle en la prueba).
+- WMDP-cyber y CWEval no se re-midieron tras la reparación, por lo que el efecto en seguridad de código no está cuantificado en estos pesos.
+- Licencia MIT permite uso comercial, pero la responsabilidad del uso y del contenido generado recae en el usuario.
+- Longitud de contexto no confirmada en la información; conviene verificar en el modelo base antes de desplegar en producción con ventanas largas.
+- El repo ocupa 103,2 GB, lo que complica su descarga y almacenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ManniX-ITA/Cyber-Tiel-Coder-27B-A3B
-- Cuantizaciones GGUF: https://huggingface.co/ManniX-ITA/Cyber-Tiel-Coder-27B-A3B-GGUF
-- Modelo padre (Cyber-Tiel-Coder-35B-A3B GGUF): https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF
+- Hugging Face: https://huggingface.co/ManniX-ITA/Cyber-Tiel-Coder-27B-A3B
+- GGUF: https://huggingface.co/ManniX-ITA/Cyber-Tiel-Coder-27B-A3B-GGUF
+- Modelo base (GGUF): https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF
 - Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
-- Plantillas de chat Sharp: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
-- Receta de poda y arnés de evaluación: https://github.com/mann1x/omnimergekit/tree/main/recipes/cyber_tiel_coder_35b_a3b_prune
+- Plantillas Sharp: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
+- Repositorio de herramientas: https://github.com/mann1x/omnimergekit
+- Receta de poda: https://github.com/mann1x/omnimergekit/tree/main/recipes/cyber_tiel_coder_35b_a3b_prune

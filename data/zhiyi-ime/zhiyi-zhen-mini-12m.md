@@ -2,100 +2,108 @@
 
 ## Resumen
 
-Zhiyi Mini-E15M (zhen-mini-1203) es un modelo compacto de clasificación de texto disenado especificamente para motores de entrada (IME, input method editor) en telefonos. Lo desarrolla el proyecto Zhiyi IME y se distribuye bajo licencia Apache 2.0. Resuelve tres tareas concretas dentro de un teclado predictivo: eleccion de palabra entre candidatos, composicion de frases completas a partir de silabas escritas (pinyin, zhuyin, jyutping) y prediccion de la siguiente palabra.
+Zhiyi Mini-E15M (zhen-mini-1203) es un modelo compacto de clasificación y generación de texto especializado en motores de entrada (IME, input method editor) para chino, inglés y cantonés. Lo desarrolla el proyecto Zhiyi IME y está construido sobre el encoder jhu-clsp/mmBERT-small. Su objetivo no es la conversación general, sino resolver tres tareas concretas de un teclado predictivo: elección de palabra entre candidatos, composición de frases a partir de sílabas tecleadas (pinyin, zhuyin, jyutping, cangjie) y predicción de la siguiente palabra.
 
-El modelo parte de jhu-clsp/mmBERT-small y emplea una arquitectura ModernBERT de 4 capas con anchura 256 que se ejecuta dos veces con los mismos pesos (encoder en bucle o looped encoder), leyendo 32 tokens de contexto y manejando un vocabulario de 32.000 tokens. Los pesos ocupan unos 12 MB en cuantizacion de 4 bits, lo que lo hace viable en dispositivos moviles sin acelerador dedicado.
+El modelo destaca por su tamaño: unos 12,6 millones de parámetros reales en safetensors (aproximadamente 15 M efectivos según el autor, más una tabla de memoria n-gram de 16 M valores consultados sin apenas cómputo, lo que da unos 31 M en total). Usa 4 capas de ModernBERT de anchura 256 ejecutadas dos veces con los mismos pesos (encoder en bucle), una ventana de contexto de 32 tokens, vocabulario de 32.000 tokens y pesos cuantizados a 4 bits, todo empaquetado en aproximadamente 12 MB.
 
-Su relevancia actual radica en la eficiencia: unos 15 millones de parametros efectivos de red mas una tabla de memoria n-grama de 16 millones de valores que solo se consulta, sumando unos 31 millones en total. La version 1203 introduce el reordenado de frases compuestas mediante el propio decoder como modelo de lenguaje, con ganancias medibles de varios puntos en la tasa de primera frase correcta.
+Es relevante porque demuestra que un IME neuronal útil cabe en un móvil con un presupuesto de memoria mínimo y latencias de decenas de milisegundos en CPU. La versión 1203 añade reordenación de frases mediante el propio decoder actuando como modelo de lenguaje, con ganancias de 1 a 5 puntos en la primera frase correcta según el conjunto de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder en bucle, 4 capas x 2 pasadas, anchura 256) + decoder de 2 capas + tabla n-grama hasheada compartida |
-| Parametros totales | 12.578.433 (pesos safetensors); ~15 M efectivos de red + 16 M de tabla n-grama (~31 M en total) |
-| Parametros activos | no disponible (no es MoE; la tabla n-grama solo se consulta) |
+| Arquitectura | Transformer encoder ModernBERT en bucle (4 capas, anchura 256, 2 pasadas) con decoder compartido y tabla de memoria n-gram con hashing |
+| Parametros totales | 12.578.433 (safetensors); ~15 M efectivos + 16 M de tabla n-gram (~31 M en total según el autor) |
+| Parametros activos | No es MoE; el autor reporta ~15 M efectivos en ejecución |
 | Longitud de contexto | 32 tokens |
-| Tipos de cuantizacion | 4 bits (ggml Q4_0 en matrices), 8 bits (variante `onnx/w4-dec8` con tabla de tokens en 8 bits), tabla n-grama en PQ16 |
-| Idiomas soportados | zh (chino simplificado y tradicional), en (ingles), yue (cantonés) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | 4 bits (bloques ggml Q4_0) para las 41 matrices; tabla n-gram como PQ16 (product quantization); resto en F32; variante con decoder en 8 bits en `onnx/w4-dec8` |
+| Idiomas soportados | Chino (simplificado y tradicional), inglés, cantonés (yue) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un encoder ModernBERT de 4 capas y anchura 256 que se ejecuta dos veces reutilizando los mismos pesos (looped encoder), con una ventana de contexto de 32 tokens y un vocabulario de 32.000 tokens. Comparte una tabla de memoria n-grama hasheada de 250.007 filas por 64 valores, almacenada como product quantization (PQ16) y de unos 4 MB, que solo se consulta (unas pocas filas por posicion, con coste computacional casi nulo). La composicion de frases no usa una cabeza separada: el decoder de 2 capas dispone de un segundo vector de inicio y, al arrancar con el, lee las silabas codificadas y escribe la frase token a token sobre el mismo vocabulario de 32k, restringiendo los caracteres permitidos por cada silaba para garantizar que la salida coincide con la entrada tecleada.
+El modelo parte de los pesos preentrenados de jhu-clsp/mmBERT-small y los adapta a un encoder en bucle: cuatro capas de anchura 256 que se aplican dos veces con los mismos pesos, con una normalización específica del bucle (`loop_norm.0.weight`). El vocabulario es de 32.000 tokens. La tabla de memoria n-gram tiene 250.007 filas de 64 valores, almacenada como códigos PQ16 (4 MB), y solo se consulta unas pocas filas por posición, por lo que su coste computacional es despreciable.
 
-El entrenamiento parte de los pesos preentrenados como modelo de lenguaje de mmBERT-small. En la version 1203, cada paso de la etapa conjunta entrena tambien el decoder sobre el texto de preentrenamiento (language-model replay), lo que recupera capacidad de modelado linguistico perdida en 1201: usado en solitario para elegir entre candidatos, el decoder pasa de ~58% a 67,0% (los pesos preentrenados darian 69,2%). La innovacion clave de 1203 es el reordenado de las 8 frases del beam mediante el decoder en modo siguiente-palabra, puntuando cada frase como modelo de lenguaje y ordenandolas por `log p(composition) + w · log P(language model)` (w = 1,0 para simplificado, 0,5 para tradicional). El coste es aproximadamente el doble de computo que la composicion sola: 1,67 miles de millones de multiply-adds por fila de texto web neutral (0,90 en escritura de frases y 0,77 en reordenado).
+Sobre ese encoder se montan tres cabezas funcionales: una de elección de palabra (una puntuación por candidato), un decoder de 2 capas que compone frases a partir de sílabas y que también predice la siguiente palabra, y la reordenación de frases. La composición no usa una cabeza separada: el decoder dispone de un segundo vector de inicio y, al arrancar con él, lee las sílabas codificadas y escribe la frase token a token sobre el mismo vocabulario de 32k, restringiendo en cada paso los caracteres que permite la sílaba tecleada. La novedad de la versión 1203 es el "language-model replay": cada paso del entrenamiento conjunto también entrena el decoder sobre el texto de preentrenamiento, de modo que conserva su capacidad como modelo de lenguaje (67,0% frente al 58% de 1201 en selección de candidatos). Eso permite una segunda pasada barata que reordena las 8 frases del beam según `log p(composición) + w · log P(modelo de lenguaje)`, con w = 1,0 para simplificado y 0,5 para tradicional.
 
 ## Capacidades
 
-- Eleccion de palabra: una puntuacion por candidato para chino simplificado e ingles, y para chino tradicional con pinyin, zhuyin, jyutping, cangjie y Quick.
-- Composicion de frases a partir de silabas tecleadas: pinyin completo o iniciales, pinyin tradicional, zhuyin con tonos y jyutping (por ejemplo, `qu gong yuan san bu` produce `去公园散步`).
-- Reordenado de frases compuestas mediante el decoder como modelo de lenguaje (nuevo en 1203).
-- Prediccion de siguientes palabras tras confirmar una palabra: palabras en chino simplificado en modo chino e ingles en modo ingles, y tambien caracteres sueltos cuando se solicitan.
-- Completado de palabras chinas cuyos primeros caracteres ya estan escritos.
-- Relleno de huecos en medio del texto: con el cursor dentro del texto, el modelo tambien lee lo que hay despues del cursor.
-- Capacidades multilingues limitadas a chino (simplificado y tradicional), ingles y cantonés.
-- Clasificacion de texto (pipeline `text-classification`) mediante puntuacion de candidatos.
+- Elección de palabra: puntuación de candidatos en chino simplificado e inglés, y en tradicional con pinyin, zhuyin, jyutping, cangjie y Quick.
+- Composición de frases completas desde sílabas tecleadas: pinyin completo o iniciales, pinyin tradicional, zhuyin con tonos y jyutping (por ejemplo `qu gong yuan san bu` → `去公园散步`, `nei hou maa` → `你好嗎`).
+- Reordenación de frases: el decoder actúa como modelo de lenguaje para reordenar las 8 frases del beam.
+- Predicción de siguientes palabras: palabras en chino simplificado o inglés según el modo, caracteres sueltos cuando se solicitan, y completado de una palabra china cuyos primeros caracteres ya están escritos.
+- Relleno de huecos en mitad del texto: con el cursor dentro del texto, lee también lo que hay después del cursor (`你的作业｜了吗`).
+- Clasificación de texto (pipeline `text-classification`) mediante la cabeza de elección de palabra.
+- Multilingüe limitado a chino, inglés y cantonés.
 
 ## Casos de uso
 
-- Teclados predictivos en movil: el modelo cabe en unos 12 MB en 4 bits y lee 32 tokens de contexto, por lo que puede ejecutarse en el propio dispositivo para elegir la palabra correcta entre los candidatos de un teclado pinyin o zhuyin sin conexion a red.
-- Composicion de frases en pinyin para usuarios de chino simplificado: a partir de silabas como `w m ming tian jian`, el decoder escribe `我们明天见`, y el reordenado por modelo de lenguaje eleva la tasa de primera frase correcta del 50,3% al 53,0% en pinyin simplificado largo.
-- Entrada en chino tradicional con metodos foneticos y de formas: soporta zhuyin con tonos, jyutping y cangjie, con tasas de primera frase correcta tras reordenado del 70,5% (zhuyin), 43,3% (pinyin tradicional) y 39,4% (jyutping).
-- Prediccion de siguiente palabra en chats y mensajeria: tras confirmar una palabra, el decoder propone las siguientes palabras chinas o inglesas, util para acelerar la escritura en aplicaciones de mensajeria con vocabulario cotidiano (evaluado sobre LCCC).
-- Autocompletado en mitad de una frase: con el cursor dentro del texto, el modelo lee lo que hay despues del cursor y rellena el hueco, lo que sirve para edicion y correccion sobre texto ya escrito.
-- Escritura en cantonés en telefonos: el soporte de jyutping y yue permite a usuarios de Hong Kong y Guangdong componer frases en su variedad linguistica sin cambiar de teclado.
-- Integracion en pipelines de clasificacion ligera: al exponerse como `text-classification` en ONNX, puede puntuar candidatos en aplicaciones de autocompletado o desambiguacion en entornos con recursos muy limitados.
+- Teclados predictivos en móvil: el modelo cabe en unos 12 MB y ejecuta la inferencia en CPU, por lo que puede integrarse como motor de sugerencias y composición en aplicaciones Android o iOS sin depender de la nube.
+- Composición de frases en pinyin para usuarios de chino simplificado: convierte secuencias de sílabas en frases completas y reordena las candidatas con el decoder, con un 47,8% de primera frase correcta en texto web neutro.
+- Entrada en chino tradicional con zhuyin, jyutping o cangjie: cubre los métodos de tecleo de Taiwán, Hong Kong y Macao con tasas de acierto de 70,5% (zhuyin) y 39,4% (jyutping) tras la reordenación.
+- Predicción de siguiente palabra en aplicaciones de mensajería: sugiere palabras en chino o inglés tras confirmar una palabra, y completa palabras a medio escribir.
+- Edición de texto con cursor en medio de una frase: rellena huecos leyendo el contexto posterior, útil en correctores o asistentes de escritura integrados.
+- Clasificación ligera de candidatos en pipelines de NLP: la cabeza de elección de palabra puede reutilizarse para puntuar opciones en tareas de desambiguación léxica o corrección ortográfica en dominios chinos.
+- Prototipado e investigación en modelos en bucle: al ser Apache 2.0 y de tamaño mínimo, sirve como banco de pruebas para técnicas de pesos compartidos, cuantización extrema y memoria n-gram.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (PyTorch, tabla como PQ16, beam 8). La tabla compara la composicion sola frente al reordenado por modelo de lenguaje en la tasa de primera frase correcta:
+Datos publicados por el autor (PyTorch, tabla como PQ16, beam 8):
 
-| Conjunto de evaluacion | Composicion sola | Reordenada |
+| Tarea / conjunto | Composición sola | Reordenada |
 |---|---|---|
-| Texto web neutral (2.000 filas, cuatro estilos de tecleo) | 42,6% | 47,8% |
-| Chat neutral (LCCC, 1.800 filas) | 36,9% | 38,6% |
+| Texto web neutro (2.000 filas, cuatro estilos) | 42,6% | 47,8% |
+| Chat neutro (LCCC, 1.800 filas) | 36,9% | 38,6% |
 | Pinyin simplificado largo (3.000 filas) | 50,3% | 53,0% |
 | Pinyin tradicional (3.000 filas, w = 0,5) | 40,2% | 43,3% |
 | Zhuyin (3.000 filas, w = 0,5) | 69,5% | 70,5% |
 | Jyutping (3.000 filas, w = 0,5) | 37,3% | 39,4% |
 
-Eleccion de palabra (neutral v2-v5): 93,32 / 93,39 / 92,33 / 70,84% (1201: 92,98 / 93,31 / 92,30 / 70,98%). Decoder en solitario como modelo de lenguaje para elegir entre candidatos: 67,0% (1201: ~58%; pesos preentrenados: 69,2%). Siguientes palabras: chino 10,6 / 20,9% (1201: 11,2 / 21,6%), ingles 19,4 / 36,5% (1201: 19,9 / 37,1%), chino en mitad de texto 12,1 / 24,7% (1201: 13,5 / 26,0%). Filas de caracteres raros en composicion: 12,9 / 13,3% (1201: 17,1 / 19,2%).
+| Tarea | Resultado |
+|---|---|
+| Elección de palabra, neutral v2 / v3 / v4 / v5 | 93,32 / 93,39 / 92,33 / 70,84% |
+| Decoder como modelo de lenguaje (selección de candidatos) | 67,0% (1201: 58%; pesos preentrenados: 69,2%) |
+| Siguientes palabras chino (top-1 / top-2) | 10,6 / 20,9% |
+| Siguientes palabras inglés (top-1 / top-2) | 19,4 / 36,5% |
+| Siguientes palabras chino en mitad de texto | 12,1 / 24,7% |
+| Caracteres raros en composición | 12,9 / 13,3% |
+
+Coste computacional: 1,67 miles de millones de multiply-adds por fila web neutra (0,90 en escritura de frases y 0,77 en reordenación); 22,6 ms por fila en CPU con 4 hilos frente a 13,2 ms sin reordenar. A 4 bits la composición pierde 3-5 puntos de frases completas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: minima; los pesos ocupan unos 12 MB en 4 bits y unos 12,9 MB el fichero safetensors completo, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU de telefono. En servidor, cualquier GPU (RTX 4090, A100, H100) es sobredimensionada para este modelo.
-- Cabe en GPU consumer: si, en todas; tambien en dispositivos moviles.
-- Opciones de despliegue: ONNX Runtime (formato principal del repo), llama.cpp no aplica por ser un modelo de clasificacion/composicion especifico, y ejecucion directa en PyTorch segun `example.py` del proyecto Zhiyi IME.
-- Latencia y throughput: en CPU con 4 hilos, 22,6 ms por fila de texto web neutral con reordenado, frente a 13,2 ms con composicion sola. Coste computacional de 1,67 miles de millones de multiply-adds por fila (0,90 en escritura y 0,77 en reordenado).
+- VRAM estimada: inferior a 1 GB; el modelo pesa unos 12 MB y el repo completo 0,4 GB, por lo que la inferencia cabe en memoria RAM de cualquier dispositivo.
+- GPU recomendadas: no requiere GPU; funciona en CPU. En GPU, cualquier tarjeta consumer (RTX 3060 o superior) es más que suficiente.
+- Cabe en cualquier GPU consumer e incluso en móviles; el diseño apunta explícitamente a ejecución en teléfono.
+- Opciones de despliegue: ONNX Runtime (formato principal del repo), PyTorch con safetensors, y el script `example.py` del autor con la clase `Composer.compose_lm`.
+- Latencia: 22,6 ms por fila web neutra en CPU con 4 hilos (13,2 ms sin reordenación); 1,67 G multiply-adds por fila con reordenación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Zhiyi Mini-E15M (zhen-mini-1203) | ~15 M efectivos + 16 M tabla n-grama | 32 tokens | IME: eleccion de palabra, composicion, siguiente palabra | apache-2.0 | Hugging Face (ONNX, safetensors) |
-| zhen-mini-1201 (version anterior, mismo repo) | misma estructura | 32 tokens | IME | apache-2.0 | Historial del repositorio |
-| jhu-clsp/mmBERT-small (modelo base) | no disponible en la informacion | no disponible | modelo de lenguaje multilingue | no disponible en la informacion | Hugging Face |
+| Modelo | Parámetros | Contexto | Tarea | Licencia |
+|---|---|---|---|---|
+| Zhiyi Mini-E15M (zhen-mini-1203) | 12,6 M (~15 M efectivos) | 32 tokens | IME: elección, composición, siguiente palabra | Apache 2.0 |
+| zhen-mini-1201 (versión anterior, mismo repo) | ~12 M | 32 tokens | IME | Apache 2.0 |
+| jhu-clsp/mmBERT-small (modelo base) | no disponible en la información | no disponible | Encoder multilingüe general | no disponible |
 
-No se dispone de datos de benchmarks de modelos de IME comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks de terceros ni de modelos IME comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy corta (32 tokens), insuficiente para tareas de lenguaje general o documentos largos.
-- El modelo esta especializado en IME: no es un modelo conversacional ni de generacion abierta; su uso fuera de eleccion de palabra, composicion y prediccion no esta soportado.
-- A 4 bits, la composicion pierde 3-5 puntos de frases completas (la eleccion de palabra y las siguientes palabras pierden mucho menos); la carpeta `onnx/w4-dec8` mantiene la tabla de tokens en 8 bits para mitigarlo.
-- Las siguientes palabras y la composicion de caracteres raros empeoran ligeramente respecto a 1201 (por ejemplo, caracteres raros en composicion: 12,9 / 13,3% frente a 17,1 / 19,2%).
-- Idiomas limitados a chino simplificado, chino tradicional, ingles y cantonés; no cubre otras lenguas.
-- Es una vista previa: Zhiyi IME todavia no lo utiliza en produccion.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; al ser un modelo de puntuacion restringido por las silabas tecleadas, el riesgo de salidas fuera de la entrada es bajo en composicion, pero la eleccion de palabra puede reflejar sesgos del corpus de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; conviene revisar los terminos del modelo base mmBERT-small.
+- Contexto muy corto (32 tokens): no apto para tareas de lenguaje general ni documentos largos.
+- Rendimiento limitado en caracteres raros de composición (12,9 / 13,3%) y en predicción de siguiente palabra (10,6% top-1 en chino).
+- La cuantización a 4 bits degrada la composición entre 3 y 5 puntos de frases completas; para máxima calidad debe usarse la variante con decoder en 8 bits (`onnx/w4-dec8`).
+- El reordenamiento duplica aproximadamente el cómputo de composición (de 13,2 a 22,6 ms por fila en CPU).
+- Idiomas limitados a chino, inglés y cantonés; sin soporte de otras lenguas.
+- Es una vista previa: el autor indica que Zhiyi IME todavía no lo usa en producción.
+- Riesgo de alucinación en la composición cuando las sílabas son ambiguas; el modelo restringe los caracteres por sílaba, pero la frase elegida puede no ser la pretendida.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las condiciones del modelo base mmBERT-small.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zhiyi-ime/zhiyi-zhen-mini-12M
-- Repositorio del IME Zhiyi: https://github.com/dd1000001000/zhiyi_ime
+- Repositorio del IME: https://github.com/dd1000001000/zhiyi_ime
 - Repositorio de modelos Zhiyi: https://github.com/dd1000001000/zhiyi_models
-- Release de la version 1116: https://github.com/dd1000001000/zhiyi_models/releases/tag/model-zhen-mini-next-preview-1116
+- Release de la versión 1116: https://github.com/dd1000001000/zhiyi_models/releases/tag/model-zhen-mini-next-preview-1116
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small

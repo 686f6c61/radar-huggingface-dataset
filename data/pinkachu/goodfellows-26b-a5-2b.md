@@ -2,83 +2,95 @@
 
 ## Resumen
 
-Goodfellows-26B-A5.2B es un modelo publicado por el usuario pinkachu en Hugging Face bajo el identificador `pinkachu/Goodfellows-26B-A5.2B`. Por la nomenclatura del nombre (26B totales y 5.2B activos) y la etiqueta `gemma4` asociada al repositorio, se trata de un modelo de arquitectura Mixture of Experts (MoE) derivado de la familia Gemma, con aproximadamente 26 mil millones de parametros totales y unos 5.2 mil millones activos por token. La licencia declarada es Apache 2.0.
+Goodfellows-26B-A5.2B es un modelo de lenguaje de tipo mezcla de expertos (MoE) obtenido mediante la fusión de ocho finetunes de la familia Gemma 4 de 26B parámetros, orientados a rol (roleplay) y narración de historias. Lo desarrolla el usuario pinkachu y se distribuye en Hugging Face bajo licencia Apache 2.0. El modelo parte de una arquitectura Gemma 4 MoE y, mediante la técnica de fusión Karcher, eleva el número de expertos activos de 8 a 16, lo que da lugar a un modelo con 25.999.063.326 parámetros totales y aproximadamente 5.2B parámetros activos por token.
 
-La informacion publica disponible es extremadamente limitada. La model card del repositorio se reduce a la declaracion de licencia, sin descripcion tecnica, sin datos de entrenamiento, sin benchmarks y sin indicaciones de uso. El tamano del repositorio figura como 0.0 GB, lo que sugiere que los pesos no estan subidos o que el repositorio se encuentra en un estado inicial o vacio en el momento de la consulta. El modelo registra 0 descargas y 0 likes.
+La propuesta del modelo es combinar las capacidades de varios finetunes especializados (algunos de ellos marcados como "heretic" o "uncensored") para producir un modelo conversacional con un tono narrativo y creativo muy marcado. No se trata de un modelo de propósito general ni de un modelo orientado a tareas de razonamiento técnico, sino de un merge pensado para generación creativa, diálogo de personajes y ficción interactiva.
 
-Por tanto, esta ficha se limita a documentar lo que puede inferirse de forma razonable a partir de los metadatos y a marcar explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de calidad, capacidades reales o idoneidad para produccion requeriria acceso a los pesos y a una model card completa, que actualmente no existen.
+Es relevante ahora porque ejemplifica una práctica habitual en la comunidad open source: la fusión de modelos (model merging) para combinar fortalezas de distintos finetunes sin reentrenar desde cero. El uso de Karcher como método de merge y el aumento de expertos activos son las innovaciones técnicas destacables de esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, derivada de Gemma (etiqueta `gemma4`); detalles no disponibles |
-| Parametros totales | 26B (segun el nombre del modelo) |
-| Parametros activos | 5.2B (segun el nombre del modelo) |
+| Arquitectura | Transformer MoE (Gemma 4), merge Karcher |
+| Parametros totales | 25.999.063.326 |
+| Parametros activos | ~5.2B (16 expertos activos de 8 originales) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF no publicadas en la informacion disponible) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio figura con 0.0 GB) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna mas alla de lo que sugiere la etiqueta `gemma4` y el patron de nombres 26B-A5.2B, que es la convencion habitual para indicar parametros totales y parametros activos en modelos MoE. No hay datos sobre el numero de expertos, la estrategia de enrutamiento, el numero de capas, la dimension del modelo ni el mecanismo de atencion empleado.
+El modelo es un merge de tipo Karcher (referenciado en el paper arXiv:2603.04972) sobre ocho finetunes de Gemma 4 de 26B parámetros en configuración MoE. La particularidad del merge es que incrementa el número de expertos activos de 8 a 16, lo que eleva los parámetros activos hasta aproximadamente 5.2B por token y, en teoría, aumenta la capacidad efectiva del modelo sin disparar el coste computacional a los niveles de un modelo denso de 26B.
 
-Tampoco hay informacion sobre el dataset de entrenamiento, el volumen de tokens, la composicion de los datos, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. Se desconoce si el modelo parte de un checkpoint preentrenado de Gemma y ha sido sometido a fine-tuning, o si se ha entrenado desde cero. No se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, modos de razonamiento, etc.).
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si hubo etapas de RLHF o DPO en los modelos fuente. Al tratarse de un merge, el "entrenamiento" se limita al proceso de fusión de pesos; las capacidades proceden de los ocho modelos base, que incluyen finetunes de ficción, rol, variantes "heretic" y "uncensored". No se documentan innovaciones adicionales como decodificación especulativa o atención lineal más allá de las propias de la arquitectura Gemma 4.
 
 ## Capacidades
 
-- No hay informacion publicada sobre las capacidades reales del modelo.
-- Por la familia a la que apunta la etiqueta `gemma4`, cabe esperar generacion de texto, razonamiento y codigo, pero esto es una inferencia y no un dato confirmado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto conversacional y creativo, con énfasis en rol y narración.
+- Capacidad multimodal de entrada imagen-texto (pipeline image-text-to-text), heredada de la arquitectura Gemma 4.
+- Generación de ficción, diálogo de personajes y storytelling multi-turno.
+- Soporte de conversaciones largas (sujeto a la longitud de contexto de Gemma 4, no confirmada en la información disponible).
+- Capacidades multilingües: no confirmadas en la información disponible.
+- Tool calling / function calling: no documentado en la información disponible.
+- Modo thinking: no documentado en la información disponible.
+- Al ser un merge de variantes "uncensored" y "heretic", el modelo tiende a producir contenido sin los filtros de seguridad habituales de los modelos alineados.
 
 ## Casos de uso
 
-- No es posible recomendar casos de uso concretos sin acceso a los pesos, a la model card completa o a evaluaciones publicadas.
-- Cualquier aplicacion en produccion (atencion al cliente, generacion de codigo, analisis documental, agentes autonomos, RAG, traduccion, resumen) requeriria primero validar el modelo con datos propios.
-- El estado actual del repositorio (0.0 GB, 0 descargas, sin documentacion) no permite confirmar que el modelo sea desplegable.
-- Se recomienda tratar este identificador como un proyecto en estado inicial o no verificado hasta que el autor publique pesos y documentacion.
-- Si finalmente se publican los pesos, el interes principal seria el de un MoE eficiente (5.2B activos sobre 26B totales) para inferencia con coste computacional moderado, pero esto es una hipotesis, no un hecho documentado.
-- No se debe planificar ningun caso de uso sobre este modelo sin una evaluacion previa.
+- Roleplay y diálogo de personajes: el modelo está específicamente fusionado a partir de finetunes de rol, por lo que es adecuado para chatbots de personajes con personalidad consistente y conversaciones multi-turno.
+- Escritura de ficción interactiva: sirve para generar narrativa ramificada, descripciones de escena y diálogos en proyectos de novela interactiva o videojuegos narrativos.
+- Generación de guiones y storytelling: útil para producir borradores de relatos, tramas y arcos de personajes en herramientas de escritura asistida.
+- Prototipado de asistentes creativos: al ser Apache 2.0 y ejecutable con transformers, se puede desplegar en entornos de investigación para experimentar con merges y comportamiento creativo.
+- Investigación sobre model merging: como ejemplo reproducible de fusión Karcher con aumento de expertos activos, sirve para estudiar el efecto del merge en modelos MoE.
+- Generación de contenido sin restricciones para entornos controlados: en contextos de investigación donde se requiere evaluar el comportamiento de modelos sin alineación de seguridad, siempre con las salvaguardas adecuadas.
+- Entrada multimodal imagen-texto: para tareas que combinen una imagen con una instrucción textual, aunque no se documenta el rendimiento en esta modalidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; como referencia teorica, un modelo de 26B parametros requiere del orden de 52 GB en FP16, 26 GB en INT8 y 13-15 GB en cuantizaciones de 4 bits, pero estos calculos son estimaciones genericas y no estan confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; en teoria, una cuantizacion de 4 bits podria caber en GPUs con 16-24 GB de VRAM, pero no hay datos que lo verifiquen.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bf16/fp16: en torno a 52 GB solo para los pesos (tamaño del repo), por lo que requiere GPUs de 80 GB (A100, H100) o multi-GPU para ejecución completa en precisión nativa.
+- En cuantización de 8 bits, la huella se reduce aproximadamente a la mitad (~26 GB), lo que permite ejecución en una RTX 4090 de 24 GB solo si se aplica cuantización de 4 bits o se recurre a offloading.
+- En cuantización de 4 bits, la huella estimada ronda los 13-15 GB, lo que sí cabe en GPUs de consumo como RTX 4090, RTX 3090 o RTX 4080.
+- Al ser MoE con ~5.2B parámetros activos, el coste de cómputo por token es menor que el de un modelo denso de 26B, lo que mejora el throughput en comparación con modelos densos del mismo tamaño.
+- Opciones de despliegue: transformers (soporte nativo según la model card), y previsiblemente vLLM, TGI o llama.cpp si se generan cuantizaciones GGUF, aunque no se confirman en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Goodfellows-26B-A5.2B | 26B / 5.2B (segun nombre) | no disponible | Apache 2.0 | Sin pesos ni documentacion publicados |
-| Gemma 2 27B | 27B densos | 8K | Gemma license | Publico y documentado |
-| Mixtral 8x7B | 46.7B / 12.9B | 32K | Apache 2.0 | Publico y documentado |
-| Qwen2.5 32B | 32B densos | 128K | Apache 2.0 (segun variante) | Publico y documentado |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Goodfellows-26B-A5.2B | 26B | ~5.2B | no disponible | Apache 2.0 | Merge Karcher de 8 finetunes de rol |
+| Gemma 4 26B-A4B (base) | 26B | ~4B | no disponible | Gemma license | Modelo original de Google, alineado |
+| Finetunes fuente (p. ej. Wicked-Stuff, Dark-Scarlett) | 26B | ~4B | no disponible | variable | Especializados en rol/ficción |
 
-La comparativa es orientativa: no existen datos de rendimiento del modelo de pinkachu que permitan una comparacion cuantitativa real con estas alternativas.
+La comparativa con alternativas de la misma categoría (merges de rol de 26B MoE) es limitada porque no se dispone de datos de rendimiento ni de contexto de los modelos fuente en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos de entrenamiento ni evaluaciones.
-- Repositorio con 0.0 GB: no se puede confirmar que los pesos esten disponibles para descarga.
-- Sin benchmarks publicados: imposible estimar calidad, sesgos o robustez.
-- Sin informacion sobre sesgos conocidos ni sobre riesgos de alucinacion.
-- Sin datos sobre cobertura idiomatica ni longitud de contexto.
-- La licencia Apache 2.0 permite uso comercial segun los terminos de dicha licencia, pero al desconocerse la procedencia exacta de los datos de entrenamiento y del checkpoint base (etiqueta `gemma4`), conviene verificar la compatibilidad de licencias antes de un uso comercial.
-- No apto para produccion en su estado actual sin validacion previa por parte del equipo que lo vaya a adoptar.
+- Al proceder de finetunes "uncensored" y "heretic", el modelo carece de las salvaguardas de seguridad de los modelos alineados; puede generar contenido sensible, ofensivo o inapropiado sin filtros.
+- Riesgo de alucinación elevado en tareas factuales, dado su enfoque creativo y de rol.
+- No se documentan sesgos específicos, pero al derivar de modelos entrenados con datos web es probable que herede sesgos sociales y culturales.
+- Longitud de contexto e idiomas soportados no confirmados; no se debe asumir un contexto largo sin verificarlo.
+- Aunque la licencia es Apache 2.0, los modelos fuente pueden tener licencias o restricciones adicionales (algunos finetunes de Gemma 4 pueden heredar la licencia Gemma); conviene revisar cada modelo base antes de uso comercial.
+- El modelo tiene muy pocas descargas (88) y likes (8), por lo que su validación por la comunidad es escasa.
+- No hay benchmarks publicados, por lo que no se puede comparar su rendimiento de forma objetiva.
+- El tamaño del repo (52 GB) implica requisitos de almacenamiento y ancho de banda considerables para su despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pinkachu/Goodfellows-26B-A5.2B
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/pinkachu/Goodfellows-26B-A5.2B
+- Paper Karcher: https://arxiv.org/abs/2603.04972
+- Modelo base 26B-Suite/Gemory-26B-A4B-SOMPOA: https://huggingface.co/26B-Suite/Gemory-26B-A4B-SOMPOA
+- Modelo base electroglyph/gemma4-26b-fiction-bf16: https://huggingface.co/electroglyph/gemma4-26b-fiction-bf16
+- Modelo base limloop/waifu-heretic-26b-a4b: https://huggingface.co/limloop/waifu-heretic-26b-a4b
+- Modelo base llmfan46/G4-MeroMero-26B-A4B-it-uncensored-heretic: https://huggingface.co/llmfan46/G4-MeroMero-26B-A4B-it-uncensored-heretic
+- Modelo base rakshazi/Dark-Scarlett-v1.0-26B-A4B-Uncensored: https://huggingface.co/rakshazi/Dark-Scarlett-v1.0-26B-A4B-Uncensored
+- Modelo base ReadyArt/Wicked-Stuff-26B-A4B-v3.0-Final: https://huggingface.co/ReadyArt/Wicked-Stuff-26B-A4B-v3.0-Final
+- Modelo base SubMaroon/Boulesis-v2.1-26B-A4B-HeadTune: https://huggingface.co/SubMaroon/Boulesis-v2.1-26B-A4B-HeadTune
+- Modelo base Vortex5/Gemma-4-26B-A4B-Animus-V14.1-FFT-heretic: https://huggingface.co/Vortex5/Gemma-4-26B-A4B-Animus-V14.1-FFT-heretic

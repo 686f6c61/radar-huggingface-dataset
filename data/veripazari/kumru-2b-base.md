@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Kumru-2B-Base es un modelo de lenguaje de 2.375 millones de parámetros desarrollado originalmente por VNGRS (vngrs-ai) y archivado en este repositorio por VeriPazarı. Se trata de la versión base (solo preentrenada, sin ajuste por instrucciones) de la familia Kumru LLM, diseñada específicamente para el turco desde cero. El modelo emplea una arquitectura transformer de tipo Mistral, con licencia Apache 2.0 y un tokenizador BPE nativo de 50.176 tokens optimizado para turco.
+Kumru-2B-Base es un modelo de lenguaje de 2.375 millones de parámetros desarrollado originalmente por VNGRS (Meliksah Turker, Erdi Ari y Aydin Han) y archivado en Hugging Face por el usuario veripazari bajo el identificador `veripazari/Kumru-2B-Base`. Se trata de la versión base —solo preentrenada, sin ajuste por instrucciones— de la familia Kumru, una línea de modelos diseñada específicamente para el turco desde cero, no como un derivado multilingüe adaptado. El modelo se distribuye con licencia Apache 2.0 y pesos en formato safetensors, con un tamaño de repositorio de 4,8 GB.
 
-El modelo se preentrenó sobre un corpus limpio y deduplicado de 500 GB durante 300.000 millones de tokens, e incluye una plantilla de chat y soporte para código y matemáticas en su tokenizador. Su contexto nativo es de 8.192 tokens. La versión instruct del mismo modelo está disponible por separado en el repositorio vngrs-ai/Kumru-2B.
+La relevancia del modelo reside en su enfoque monolingüe: emplea un tokenizer BPE nativo de turco con un vocabulario de 50.176 tokens y una regex de pre-tokenización adaptada a la morfología aglutinante del idioma. Según la model card, esto reduce entre un 38 % y un 98 % el número de tokens necesarios frente a otros modelos open source con vocabularios mayores, lo que se traduce en menor coste y mayor velocidad por unidad de texto procesado. El contexto nativo es de 8.192 tokens.
 
-La relevancia de este modelo radica en su enfoque monolingüe: al usar un tokenizador nativo de turco, consume entre un 38 % y un 98 % menos tokens que modelos multilingües de mayor tamaño para representar el mismo texto, lo que reduce costes y latencia en producción. Según la model card, supera en el benchmark turco Cetvel a modelos mucho mayores como LLaMA-3.3-70B, Gemma-3-27B, Qwen-2-72B y Aya-32B en tareas de matices lingüísticos del turco.
+El modelo fue preentrenado con 300.000 millones de tokens sobre un corpus limpio y deduplicado de 500 GB (dataset `vngrs-ai/vngrs-web-corpus`) y posteriormente sometido a un ajuste supervisado de 1 millón de ejemplos, aunque esta variante Base no incorpora el ajuste por instrucciones, que se publica por separado. Está pensado como punto de partida para fine-tuning y para tareas de completado de texto en turco.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tipo Mistral, según tags del repo) |
-| Parámetros totales | 2.375.138.304 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens nativos |
-| Tipos de cuantización | No disponible (repo en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | Transformer decoder-only (familia Mistral, segun tag `mistral`) |
+| Parametros totales | 2.375.138.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 4,8 GB) |
+| Formato de pesos | safetensors |
+| Vocabulario del tokenizer | 50.176 tokens (BPE) |
+| Tamano del repositorio | 4,8 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 2.375 millones de parámetros con arquitectura compatible con Mistral (así etiquetado en el repositorio). Se preentrenó desde cero sobre un corpus de 500 GB limpio y deduplicado, consumiendo 300.000 millones de tokens. Posteriormente se aplicó un ajuste supervisado (SFT) sobre 1 millón de ejemplos, aunque esta versión Base solo conserva el preentrenamiento y no el ajuste por instrucciones. No se documenta en la información disponible el uso de RLHF o DPO.
+La arquitectura es un transformer decoder-only de tipo Mistral, según la etiqueta del repositorio, con 2.375 millones de parámetros. El modelo se preentrenó desde cero para turco sobre un corpus de 500 GB depurado y deduplicado (dataset `vngrs-ai/vngrs-web-corpus`) durante 300.000 millones de tokens. Posteriormente recibió un ajuste supervisado (SFT) sobre 1 millón de ejemplos; no obstante, esta variante Base no incorpora el ajuste por instrucciones, que se distribuye en un repositorio aparte (`vngrs-ai/Kumru-2B`). La model card no detalla si hubo RLHF, DPO u otras fases de alineación adicionales.
 
-La innovación técnica principal es el tokenizador: un BPE moderno con vocabulario de 50.176 tokens, regex de pre-tokenización y plantilla de chat, desarrollado específicamente para turco. Según la model card, otros modelos open source gastan entre un 38 % y un 98 % más tokens que Kumru para representar los mismos textos, pese a tener vocabularios mayores. Esto implica que, aunque el contexto nativo es de 8.192 tokens, su longitud efectiva equivale a entre 1.128 y 1.618 tokens de modelos multilingües comparables, lo que se traduce en menor coste y mayor velocidad.
+La innovación técnica más destacada es el tokenizer: un BPE moderno con vocabulario de 50.176 tokens, regex de pre-tokenización propia y plantilla de chat, diseñado para la morfología del turco. La model card afirma que otros modelos open source consumen entre un 38 % y un 98 % más tokens para representar el mismo texto, y estima que el contexto efectivo de Kumru equivale a entre 1.128 y 1.618 tokens de esos modelos multilingües. No se especifican detalles sobre atención, positional encoding ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto en turco con cobertura de matices lingüísticos propios del idioma (corrección gramatical, resumen de textos).
-- Soporte de código y matemáticas a través del tokenizador nativo (la model card menciona que el tokenizador soporta code, math y chat template).
-- Plantilla de chat incluida en el tokenizador, lo que facilita el formateo de conversaciones multi-turno.
-- Capacidad de completar texto libre (la model card incluye un ejemplo de completion a partir de "Efes antik kenti").
-- Al ser una versión Base (solo preentrenada), no está optimizada para seguir instrucciones ni para tool calling; esas capacidades corresponden a la versión instruct.
-- Capacidades multilingües: no disponibles; el modelo está diseñado y entrenado únicamente para turco.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
+- Generación y completado de texto en turco, orientado a continuación de prompts.
+- Soporte declarado de plantillas de código, matemáticas y chat en el tokenizer, aunque al ser la versión Base no está alineado para seguir instrucciones.
+- Capacidades multilingües limitadas: el modelo está entrenado y etiquetado exclusivamente para turco.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, visión ni audio.
+- Base para fine-tuning supervisado y ajuste por instrucciones en turco.
 
 ## Casos de uso
 
-- Generación de texto en turco para medios y editoriales: el modelo puede completar y redactar borradores en turco con un tokenizador nativo que reduce el coste por token entre un 38 % y un 98 % frente a modelos multilingües, lo que abarata la generación a gran escala.
-- Corrección gramatical y de estilo: según la model card, el modelo destaca en tareas de corrección de errores gramaticales del turco, por lo que puede integrarse en herramientas de revisión de textos para hablantes nativos y no nativos.
-- Resumen automático de documentos en turco: la model card indica un rendimiento destacado en summarization; útil para resumir noticias, informes o actas con contexto de hasta 8.192 tokens.
-- Punto de partida para fine-tuning especializado: al ser una versión Base con licencia Apache 2.0, sirve como base para ajustar modelos instruct, clasificadores o asistentes de dominio específico en turco sin restricciones comerciales.
-- Búsqueda semántica y representación de texto en turco: la eficiencia del tokenizador permite indexar y procesar grandes volúmenes de texto turco con menor coste computacional en pipelines de NLP.
-- Investigación en lingüística computacional del turco: el modelo y su tokenizador nativo permiten estudiar el impacto de la tokenización específica de idioma en el rendimiento y el coste, comparándolo con modelos multilingües.
-- Generación de contenido conversacional en turco (con la plantilla de chat incluida): aunque la versión Base no está ajustada por instrucciones, la plantilla permite experimentar con diálogos multi-turno antes de aplicar SFT.
+- Completado de texto en turco: el modelo puede continuar fragmentos de texto con `model.generate`, como muestra el ejemplo de la model card con "Efes antik kenti", gracias a su preentrenamiento monolingüe.
+- Punto de partida para fine-tuning: al ser una versión Base con licencia Apache 2.0, es adecuado para SFT o DPO sobre dominios específicos (legal, médico, atención al cliente) en turco.
+- Generación de datos sintéticos en turco: puede emplearse para producir corpus de entrenamiento o aumentación de datos con un tokenizer eficiente que reduce el coste por token.
+- Corrección gramatical y estilística (tras fine-tuning): la model card destaca el rendimiento de la familia Kumru en tareas que requieren matices del turco, como corrección lingüística y resumen de texto.
+- Resumen de documentos turcos: con 8.192 tokens de contexto nativo y un tokenizer que representa más texto por token, es viable para resumir artículos y documentos de extensión media.
+- Investigación en tokenizers monolingües: sirve para estudiar el impacto de vocabularios nativos en eficiencia y coste frente a modelos multilingües.
+- Prototipado de asistentes conversacionales en turco: aunque la versión alineada es la instruct, la Base permite experimentar con plantillas de chat antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-La model card menciona que tanto Kumru-7B como Kumru-2B se evalúan en el benchmark Cetvel y que Kumru supera a LLaMA-3.3-70B, Gemma-3-27B, Qwen-2-72B y Aya-32B en tareas de matices del turco. Sin embargo, los resultados numéricos concretos se presentan únicamente en imágenes incrustadas en la model card, no como texto, por lo que no se dispone de cifras verificables en la información proporcionada.
+La model card menciona que tanto Kumru-7B como Kumru-2B fueron evaluados sobre el conjunto de referencia Cetvel y que superan a modelos mucho mayores como LLaMA-3.3-70B, Gemma-3-27B, Qwen-2-72B y Aya-32B en tareas de turco. Sin embargo, los resultados numéricos se presentan únicamente como imágenes en la model card y no se incluyen cifras textuales en la información disponible.
 
-| Benchmark | Resultado |
-|---|---|
-| Cetvel | Resultados solo en imagen; cifras no disponibles en texto |
-
-No se han publicado resultados numéricos de benchmarks en formato texto en la información disponible.
+No se han publicado resultados de benchmarks numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 9,5 GB (2.375 M parámetros × 4 bytes).
-- VRAM estimada en fp16/bf16: aproximadamente 4,8 GB, coincidiendo con el tamaño del repo.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 2,4 GB; en 4 bits: aproximadamente 1,2 GB (estimaciones teóricas, no verificadas en la model card).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16; una RTX 3060, RTX 4060 o superior es suficiente. Para fp32 se recomienda una GPU con 12 GB o más (RTX 4070, A10, etc.).
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 8 GB o más en fp16, y en tarjetas de 4-6 GB con cuantización.
-- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (el repo incluye el tag), y potencialmente llama.cpp u Ollama si se generan pesos GGUF (no disponibles en el repo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp16: aproximadamente 4,8 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 6-8 GB para contextos moderados.
+- En cuantización de 8 bits: en torno a 2,5-3 GB de pesos; en 4 bits, alrededor de 1,3-1,5 GB.
+- GPU recomendadas: A100 o H100 para despliegue a gran escala; RTX 4090, RTX 3090 o RTX 4080 para inferencia en fp16 con comodidad.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en fp16 y en tarjetas de 4-6 GB con cuantización 4/8 bits (siempre que se generen pesos GGUF o AWQ, no incluidos en el repo).
+- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (etiqueta `text-generation-inference`), vLLM y llama.cpp/Ollama previa conversión a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idioma principal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kumru-2B-Base | 2.375 M | 8.192 | Turco | Apache 2.0 | Tokenizador nativo de turco, base preentrenada |
-| Kumru-2B (instruct) | 2.375 M | 8.192 | Turco | Apache 2.0 | Versión ajustada por instrucciones del mismo modelo |
-| LLaMA-3.3-70B | 70.000 M | No disponible | Multilingüe | Llama 3.3 Community License | Superado por Kumru en Cetvel según la model card |
-| Gemma-3-27B | 27.000 M | No disponible | Multilingüe | Gemma Terms of Use | Superado por Kumru en Cetvel según la model card |
-| Qwen-2-72B | 72.000 M | No disponible | Multilingüe | Apache 2.0 (según versión) | Superado por Kumru en Cetvel según la model card |
-| Aya-32B | 32.000 M | No disponible | Multilingüe | No disponible | Superado por Kumru en Cetvel según la model card |
+| Kumru-2B-Base | 2,375 B | 8.192 | Turco | Apache 2.0 | Hugging Face |
+| Kumru-2B (instruct) | 2,375 B | 8.192 | Turco | Apache 2.0 | Hugging Face (`vngrs-ai/Kumru-2B`) |
+| Kumru-7B | 7 B (aprox.) | no disponible | Turco | no disponible en la informacion | Hugging Face / demo en kumru.ai |
+| LLaMA-3.3-70B | 70 B | no disponible | Multilingue | licencia comunitaria | Hugging Face |
 
-La comparativa se basa en las afirmaciones de la model card; no se dispone de cifras numéricas para contrastar. Los modelos multilingües citados tienen muchos más parámetros, pero peor eficiencia de tokenización en turco.
+La comparativa con modelos de la misma categoría (2B monolingües en turco) no está disponible en la información proporcionada. La model card compara cualitativamente con LLaMA-3.3-70B, Gemma-3-27B, Qwen-2-72B y Aya-32B, pero sin cifras textuales.
 
 ## Limitaciones y advertencias
 
-- Es una versión Base (solo preentrenada): no está ajustada por instrucciones, por lo que no sigue órdenes de forma fiable ni es adecuada para uso conversacional directo sin fine-tuning.
-- Modelo monolingüe: solo soporta turco; su uso en otros idiomas producirá resultados deficientes.
-- Riesgo de alucinación: como todo modelo de lenguaje preentrenado, puede generar información falsa o inventada, especialmente en dominios especializados.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero al entrenarse sobre un corpus web puede heredar sesgos presentes en esos datos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del corpus de entrenamiento (vngrs-ai/vngrs-web-corpus) por posibles restricciones adicionales.
-- Contexto limitado a 8.192 tokens nativos; aunque la eficiencia del tokenizador amplía su alcance efectivo, no es adecuado para documentos muy largos sin técnicas de recuperación.
-- Repositorio archivado por VeriPazarı: el mantenimiento y las actualizaciones dependen del repositorio original de vngrs-ai; este fork tiene 0 descargas y 0 likes, lo que indica escasa validación comunitaria.
-- No se documentan variantes cuantizadas ni formatos GGUF, lo que limita el despliegue en entornos de bajos recursos sin conversión manual.
+- Es una versión Base sin ajuste por instrucciones: no sigue instrucciones de forma fiable y puede generar continuaciones incoherentes si se usa como asistente.
+- Entrenado exclusivamente en turco: el rendimiento en otros idiomas, incluido el castellano, no está garantizado ni documentado.
+- Riesgo de alucinación inherente a un modelo preentrenado de 2B parámetros; no debe usarse en producción sin validación humana.
+- Sesgos: no se documentan evaluaciones de sesgo ni de toxicidad en la información disponible.
+- Contexto nativo de 8.192 tokens; la model card estima un contexto efectivo equivalente a 1.128-1.618 tokens de modelos multilingües, lo que conviene tener en cuenta al planificar prompts largos.
+- Licencia Apache 2.0 permite uso comercial, pero el autor original es VNGRS y este repositorio es un archivo de la comunidad (VeriPazarı); conviene verificar el repositorio original para la versión mantenida.
+- Los benchmarks se presentan solo como imágenes, sin cifras verificables en texto.
+- No se incluyen pesos cuantizados en el repositorio; habría que generarlos.
 
 ## Enlaces
 
-- Repositorio Hugging Face (archivo): https://huggingface.co/veripazari/Kumru-2B-Base
+- Repositorio archivado: https://huggingface.co/veripazari/Kumru-2B-Base
 - Repositorio original: https://huggingface.co/vngrs/Kumru-2B-Base
 - Versión instruct: https://huggingface.co/vngrs-ai/Kumru-2B
-- Demo del modelo 7B: https://kumru.ai/
-- Plataforma VeriPazarı: https://veripazari.com.tr
+- Demo de Kumru-7B: https://kumru.ai/
 - Dataset de entrenamiento: https://huggingface.co/datasets/vngrs-ai/vngrs-web-corpus
+- Plataforma de archivo: https://veripazari.com.tr

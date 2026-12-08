@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Occamy-1.0 es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado por Accio-Lab, distribuido en este repositorio por OrbitLabsCo en formato GGUF cuantizado para su uso con llama.cpp. Con 34.660.610.688 parametros totales (aproximadamente 34,7 mil millones), el modelo sigue la arquitectura Qwen3.5 MoE, lo que indica que emplea capas de atencion y expertos dispersos heredados de la familia Qwen. Su pipeline declarado es image-text-to-text, lo que lo habilita para tareas de vision-lenguaje ademas de generacion de texto puro.
+Occamy-1.0 es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado por Accio-Lab, distribuido en este repositorio en formato GGUF cuantizado por OrbitLabsCo. El modelo base cuenta con 34.660.610.688 parámetros totales (unos 34,7 mil millones) y sigue la arquitectura Qwen3.5 MoE, lo que lo sitúa en la familia de modelos con atención y capas MoE heredadas del linaje Qwen. Está diseñado para tareas conversacionales, uso de herramientas (tool-use) y procesamiento de imagen y texto (image-text-to-text).
 
-La relevancia de esta publicacion radica en que ofrece 17 cuantizaciones GGUF distintas, desde IQ2_M (10,86 GiB) hasta Q8_0 (34,37 GiB), mas un proyector de vision opcional en F16 (0,84 GiB). Esto permite desplegar un modelo MoE de casi 35 mil millones de parametros en hardware de consumo, algo inviable con los pesos originales en BF16. Ademas, el modelo esta orientado explicitamente al uso de herramientas (tool-use), lo que lo hace atractivo para pipelines de agentes.
+La relevancia de este repositorio concreto reside en que ofrece 17 cuantizaciones GGUF listas para llama.cpp, con un proyector de visión opcional, lo que permite desplegar el modelo en hardware de consumo con distintos equilibrios entre tamaño y precisión. El rango va desde IQ2_M (10,86 GiB) hasta Q8_0 (34,37 GiB), pasando por las recetas K-quant e I-quant habituales. Además, se publican perfiles APEX GGUF separados con asignaciones mixtas de precisión para las capas MoE.
 
-El modelo base es Accio-Lab/occamy-1.0, publicado bajo licencia Apache 2.0, y cuenta con un paper asociado (arXiv:2609.11977), una coleccion de modelos y un explorador de checkpoints interactivo. La fecha de creacion del repositorio es el 1 de diciembre de 2026.
+El modelo está publicado bajo licencia Apache 2.0, admite inglés y chino, y está pensado para flujos de trabajo con function calling y razonamiento multi-paso. Su disponibilidad en GGUF lo hace accesible tanto a investigadores que necesitan evaluar el modelo en local como a desarrolladores que quieren integrarlo en pipelines con llama-server y una API compatible con OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en Qwen3.5 MoE |
-| Parametros totales | 34.660.610.688 (~34,7 B) |
+| Arquitectura | Transformer MoE (familia Qwen3.5 MoE, tag `qwen3_5_moe`) |
+| Parametros totales | 34.660.610.688 (34,7 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa -c 8192) |
-| Tipos de cuantizacion | IQ2_M, Q2_K, IQ3_XS, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_S, Q5_0, Q5_K_M, Q6_K, Q8_0 (17 opciones) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de arranque usa `-c 8192`) |
+| Tipos de cuantizacion | IQ2_M, Q2_K, IQ3_XS, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_S, Q5_0, Q5_K_M, Q6_K, Q8_0 (17 en total) + perfiles APEX GGUF separados |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con proyector de vision F16 separado |
+| Formato de pesos | GGUF (llama.cpp); proyector de visión F16 opcional (`mmproj-occamy-1.0-F16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-Occamy-1.0 emplea una arquitectura Mixture of Experts (MoE) etiquetada como qwen3_5_moe, lo que sugiere que reutiliza el diseno de capas y el esquema de enrutamiento de la familia Qwen3.5. Al tratarse de un modelo MoE, solo un subconjunto de los 34,7 mil millones de parametros totales se activa por token, aunque el numero exacto de parametros activos no se especifica en la informacion disponible. El modelo incluye un proyector de vision (mmproj) separado, lo que confirma su naturaleza multimodal image-text-to-text.
+El modelo base Accio-Lab/occamy-1.0 emplea una arquitectura Mixture of Experts etiquetada como `qwen3_5_moe`, es decir, sigue el diseño de las variantes MoE de la familia Qwen3.5. Esto implica capas de atención transformer combinadas con capas de expertos dispersos, donde solo un subconjunto de parámetros se activa por token. El número exacto de expertos, el número de expertos activos por token y la dimensión oculta no están disponibles en la información proporcionada.
 
-En cuanto al entrenamiento, los datos concretos sobre numero de tokens, composicion del dataset y si se aplicaron tecnicas de RLHF o DPO no estan disponibles en la informacion proporcionada. El paper asociado (arXiv:2609.11977) probablemente contiene estos detalles, pero no se ha incluido su contenido. Una innovacion tecnica destacable es la disponibilidad de perfiles APEX GGUF adicionales con asignaciones de precision mixta calibradas para MoE, que ofrecen siete perfiles extra (tres planos y cuatro calibrados de tipo I, incluido Mini), lo que eleva el total a 24 opciones GGUF comparables en el explorador de checkpoints.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación. La model card no detalla innovaciones técnicas específicas más allá de la propia arquitectura MoE y el soporte multimodal mediante el proyector de visión. Las cuantizaciones publicadas en este repositorio se generaron con recetas estándar (Q3_K_S, Q5_K_S, Q3_K_L, Q4_0 y Q5_0 como conversiones directas de BF16 sin importance matrix) y con matrices de calibración de importancia para las diez adiciones anteriores; Q4_K_M y Q8_0 conservan sus recetas históricas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con soporte nativo para conversaciones multi-turno.
-- Generacion de codigo, incluyendo funciones en Python y otros lenguajes, segun el ejemplo de la model card.
-- Salida estructurada en JSON y soporte de tool calling / function calling, indicado por la etiqueta tool-use y el flag --jinja de llama.cpp.
-- Capacidades de agente y razonamiento multi-paso, adecuadas para pipelines que requieren invocacion de herramientas.
-- Procesamiento de imagenes y texto (image-text-to-text) mediante el proyector de vision opcional en F16.
-- Capacidades multilingues: no se especifican los idiomas soportados en la informacion disponible.
-- Compatibilidad con endpoints estilo OpenAI a traves de llama-server (ruta /v1/chat/completions).
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Razonamiento y respuesta a instrucciones, con soporte de modo conversacional.
+- Uso de herramientas (tool-use / function calling), indicado explícitamente en los tags del modelo.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`) mediante el proyector de visión opcional; el uso solo de texto no requiere el proyector.
+- Integración con llama.cpp y llama-server, con API compatible con OpenAI (`/v1/chat/completions`).
+- Soporte de plantillas Jinja (`--jinja`) para formateo de prompts.
+- Capacidades multilingües limitadas a inglés y chino según la model card.
+- No se documentan capacidades de audio ni modo de razonamiento extendido (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto moderado (el ejemplo de despliegue configura 8192 tokens) y tool calling para consultar sistemas de ticketing o bases de conocimiento, lo que permite resolver incidencias sin escalar a un humano.
-- Generacion de codigo en produccion: gracias a su soporte de tool calling y salida JSON, puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o revisar diffs, ejecutandose localmente con llama.cpp sin depender de APIs externas.
-- Agentes autonomos con vision: al combinar el proyector de vision con tool calling, el modelo puede interpretar capturas de pantalla o documentos escaneados y decidir la siguiente accion en un flujo de automatizacion (por ejemplo, rellenar formularios o extraer datos de facturas).
-- Asistente de documentacion tecnica: con su capacidad de procesar imagenes y texto, puede responder preguntas sobre manuales que incluyen diagramas, generando explicaciones en formato Markdown y citando las fuentes recuperadas.
-- Extraccion de datos estructurados: el modelo puede transformar texto libre o imagenes en JSON validado, util para ingestion de datos en pipelines ETL donde se requiere consistencia de esquema y bajo coste por inferencia.
-- Despliegue en hardware de consumo para prototipado: las cuantizaciones Q4_K_M (19,71 GiB) y Q3_K_M (15,61 GiB) permiten ejecutar el modelo en GPUs consumer de 24 GB o 16 GB respectivamente, facilitando experimentacion local sin infraestructura cloud.
-- Procesamiento por lotes de imagenes y texto: el modelo puede clasificar o resumir lotes de imagenes con texto asociado (por ejemplo, catalogos de producto) usando el proyector de vision y la ventana de contexto configurable.
+- Asistente conversacional local: el modelo puede gestionar diálogos multi-turno mediante llama-server con una ventana configurable (el ejemplo usa 8192 tokens), adecuado para prototipos y despliegues en hardware propio sin depender de APIs externas.
+- Automatización con function calling: gracias al soporte de tool-use, puede integrarse en agentes que invocan APIs, consultan bases de datos o ejecutan acciones estructuradas, usando la API compatible con OpenAI para conectar con frameworks de agentes existentes.
+- Análisis de documentos con imágenes: con el proyector de visión F16, puede procesar capturas, diagramas o formularios combinados con texto, útil para extracción de información en flujos de digitalización.
+- Generación de código en local: el modelo responde a peticiones de código (el quickstart incluye un ejemplo de función Python) y puede integrarse en entornos de desarrollo sin conexión a la nube.
+- Evaluación e investigación de modelos MoE: al ofrecer 17 cuantizaciones y perfiles APEX con asignaciones mixtas de precisión, permite estudiar el impacto de la cuantización en calidad y rendimiento en un mismo modelo.
+- Despliegue en hardware de consumo: las cuantizaciones de menor tamaño (IQ2_M a Q4_K_M) permiten ejecutar el modelo en GPUs consumer con memoria limitada, habilitando asistentes y agentes en estaciones de trabajo locales.
+- Procesamiento bilingüe inglés-chino: útil para equipos que necesitan un modelo que cubra ambos idiomas en tareas de traducción, resumen o atención al cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las nuevas cuantizaciones fueron evaluadas para texto, codigo, JSON y tool use, pero no se incluyen cifras numericas de MMLU, HumanEval, GSM8K ni otras metricas en el material proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que se realizaron mediciones de benchmark con un protocolo de tokenizer distinto (metadata `qwen35` frente a la nativa `qwen2`) y que la adición Q3_K_S/Q5_K_S se evaluó con metadata nativa `qwen2` y entrada NFC, pero no se incluyen cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin KV cache): desde ~10,86 GiB (IQ2_M) hasta ~34,37 GiB (Q8_0). El tamano del fichero no es el pico de RAM/VRAM; hay que anadir KV cache, contexto y concurrencia.
-- Cuantizaciones para GPUs consumer de 24 GB: Q4_K_M (19,71 GiB), Q4_K_S (18,52 GiB), IQ4_XS (17,44 GiB) y Q3_K_L (16,87 GiB) dejan margen para KV cache con contexto moderado.
-- Cuantizaciones para GPUs de 16 GB: Q3_K_M (15,61 GiB) e IQ3_M (14,38 GiB) son las opciones mas ajustadas; Q3_K_S (14,14 GiB) e IQ3_XS (13,49 GiB) ofrecen mas holgura.
-- Cuantizaciones para GPUs de 12 GB: Q2_K (12,05 GiB) e IQ2_M (10,86 GiB), con calidad reducida.
-- GPUs recomendadas: A100 (40/80 GB) y H100 para Q6_K/Q8_0 y contextos largos; RTX 4090 (24 GB) para Q4_K_M; RTX 4080/4070 Ti Super (16 GB) para Q3_K_M.
-- El proyector de vision anade 0,84 GiB en F16 y es opcional para uso solo de texto.
-- Opciones de despliegue: llama.cpp (llama-server) con soporte de Qwen3.5 MoE; se valido con la revision CUDA 972d2313bc0bf0a45f634f77d95c9fb03aeab12c. No se probaron ejecuciones solo CPU ni Apple Silicon en esa validacion.
-- Throughput y latencia: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin KV cache): desde ~10,9 GiB (IQ2_M) hasta ~34,4 GiB (Q8_0); el proyector de visión añade ~0,84 GiB.
+- La memoria real necesaria es mayor que el tamaño del archivo: la KV cache, el contexto, la concurrencia y las imágenes requieren memoria adicional, según advierte la model card.
+- GPU recomendadas: no se especifican modelos concretos; la validación CUDA registrada usó una revisión concreta de llama.cpp (`972d2313bc0bf0a45f634f77d95c9fb03aeab12c`).
+- Cabe en GPU de consumo con cuantizaciones bajas (IQ2_M, Q2_K, IQ3_XS, Q3_K_S), dependiendo de la VRAM disponible; las cuantizaciones Q6_K y Q8_0 requieren GPUs de mayor capacidad.
+- Opciones de despliegue: llama.cpp / llama-server (validado en CUDA), con soporte de `-ngl`, `-fa on`, `--jinja` y `--mmproj` para visión. No se documentan otros motores (vLLM, TGI, Ollama) en la información disponible.
+- Latencia y throughput: no disponibles. La model card indica que la ejecución solo en CPU y en Apple Silicon no se probó en la validación registrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Occamy-1.0 (este) | ~34,7 B (MoE) | no disponible | Apache 2.0 | GGUF, safetensors (base) | Multimodal, tool-use, 17+7 cuantizaciones |
-| Qwen3.5 MoE (referencia arquitectonica) | no disponible | no disponible | no disponible | no disponible | Arquitectura base declarada en las etiquetas |
-| Alternativas de ~30-35 B MoE | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, el modelo pertenece a la categoría de MoE de ~35 mil millones de parámetros con soporte multimodal y tool-use, comparable en tamaño a otras variantes MoE de la familia Qwen3.5, pero no se dispone de sus parámetros activos, contexto ni resultados para contrastar.
 
-No se dispone de datos suficientes para una comparativa cuantitativa con modelos alternativos concretos. La informacion proporcionada solo identifica la arquitectura Qwen3.5 MoE como referencia, sin especificar modelos comparables con sus parametros, contexto o rendimiento.
+| Modelo | Parametros totales | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Occamy-1.0 (este) | 34,7 mil millones | no disponible | Apache 2.0 | GGUF |
+| Alternativas Qwen3.5 MoE | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- Sesgos conocidos: no disponibles; al no documentarse la composicion del dataset de entrenamiento, no se pueden evaluar sesgos especificos.
-- Idiomas soportados no especificados, lo que impide garantizar un rendimiento adecuado fuera del ingles o los idiomas mayoritariamente representados en el entrenamiento.
-- Longitud de contexto no documentada; el ejemplo de despliegue usa 8192 tokens, pero el maximo real no se indica. Configurar contextos mayores requiere validacion propia.
-- El modelo requiere una build reciente de llama.cpp con soporte de Qwen3.5 MoE; versiones antiguas pueden fallar o producir resultados incorrectos.
-- Es necesario normalizar el contenido del prompt a NFC antes de enviarlo, segun la model card; de lo contrario pueden producirse discrepancias con el tokenizer.
-- Las etiquetas de cuantizacion describen precision mixta, no bits uniformes por tensor; el rendimiento puede variar entre cuantizaciones con el mismo nombre generico.
-- No se probo la ejecucion solo CPU ni en Apple Silicon en la validacion registrada; el soporte en esas plataformas es incierto.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el paper y la model card del modelo base para condiciones adicionales no reflejadas aqui.
-- El proyector de vision es opcional y debe descargarse por separado; sin el, el modelo solo procesa texto.
+- Idiomas limitados a inglés y chino; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad factual.
+- No se dispone de información sobre sesgos conocidos ni sobre evaluaciones de seguridad.
+- La longitud de contexto no está especificada; el ejemplo de arranque usa 8192 tokens, pero no debe asumirse como máximo.
+- El uso comercial está permitido por la licencia Apache 2.0, pero deben respetarse las condiciones de la licencia del modelo base.
+- La ejecución solo en CPU y en Apple Silicon no fue validada en la prueba registrada; el soporte puede variar.
+- Es necesario normalizar el contenido del prompt a NFC antes de enviarlo, según la nota de compatibilidad del tokenizer.
+- Las etiquetas de cuantización describen precisión mixta, no bits uniformes por tensor; el rendimiento puede variar entre recetas.
+- El proyector de visión es opcional y debe descargarse por separado para entrada de imágenes.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/OrbitLabsCo/occamy-1.0-GGUF
+- Repositorio Hugging Face: https://huggingface.co/OrbitLabsCo/occamy-1.0-GGUF
 - Modelo base: https://huggingface.co/Accio-Lab/occamy-1.0
-- Perfiles APEX GGUF: https://huggingface.co/Accio-Lab/occamy-1.0-APEX-GGUF
-- Coleccion de modelos: https://huggingface.co/collections/Accio-Lab/occamy-10-6ac00729659e8a86ec11e216
+- Colección de modelos: https://huggingface.co/collections/Accio-Lab/occamy-10-6ac00729659e8a86ec11e216
 - Explorador de checkpoints: https://huggingface.co/spaces/Accio-Lab/Occamy-Explorer
-- Proyecto: https://accio-lab.github.io/occamy/
+- Página del proyecto: https://accio-lab.github.io/occamy/
 - Paper: https://arxiv.org/abs/2609.11977
+- Perfiles APEX GGUF: https://huggingface.co/Accio-Lab/occamy-1.0-APEX-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp

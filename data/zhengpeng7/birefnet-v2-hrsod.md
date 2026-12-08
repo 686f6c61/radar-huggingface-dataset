@@ -2,61 +2,60 @@
 
 ## Resumen
 
-BiRefNet-V2-HRSOD es un modelo de segmentación de imágenes especializado en detección de objetos salientes de alta resolución (HRSOD, por sus siglas en inglés). Lo desarrolla ZhengPeng7 y forma parte de la familia BiRefNet-V2, presentada en el artículo "BiRefNet-V2: Rethinking Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (arXiv:2611.11272). El modelo resuelve el problema de aislar el objeto o sujeto principal de una imagen con bordes precisos, incluso en resoluciones 4K o superiores, una tarea relevante para eliminación de fondos, generación de máscaras y edición fotográfica automatizada.
+BiRefNet-V2-HRSOD es un modelo de segmentación de imágenes especializado en detección de objetos salientes de alta resolución (HRSOD), desarrollado por ZhengPeng7 como parte del trabajo "BiRefNet-V2: Rethinking Bilateral Reference for High-Resolution Dichotomous Image Segmentation". El modelo emplea un backbone DINOv3-L (ViT-Large, parche 16) sobre el que se construye una arquitectura de referencia bilateral orientada a la generación de máscaras de alta calidad, incluyendo eliminación de fondo, segmentación dicotómica y detección de objetos camuflados.
 
-Técnicamente se construye sobre el backbone DINOv3-L (ViT-Large con parches de 16x16, preentrenado en el dataset LVD-1689M) y suma 312.370.807 parámetros totales, con pesos en formato safetensors y un tamaño de repositorio de 0,6 GB. La arquitectura combina la referencia bilateral característica de BiRefNet con un codificador de visión de última generación, lo que le permite manejar detalles finos en imágenes de alta resolución.
+Con 312,4 millones de parámetros, el checkpoint está afinado específicamente para la tarea HRSOD sobre los conjuntos DUTS-TR, HRSOD-TR y UHRSD-TR durante 20 épocas. Es relevante para pipelines de visión por computador que necesitan recortes precisos de sujetos en imágenes de alta resolución (Full HD, 4K y superiores), donde los modelos genéricos de segmentación suelen perder detalle en los bordes.
 
-Su relevancia actual radica en que ofrece resultados de segmentación de primer nivel (S-measure de 0,979 en DAVIS-S y 0,968 en TE-HRSOD) con un coste computacional contenido, lo que lo hace apto tanto para investigación como para pipelines de producción en los que se necesita segmentación de alta calidad sin depender de modelos generativos pesados. La licencia DINOv3 impone restricciones que conviene revisar antes de un uso comercial.
+El modelo se distribuye bajo licencia MIT, con pesos en safetensors y ONNX, y es compatible con la librería transformers, transformers.js y endpoints de inferencia. Su tamaño de repositorio es de 3,2 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BiRefNet-V2 con backbone DINOv3-L (ViT-Large patch16) |
-| Parametros totales | 312.370.807 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
-| Licencia | dinov3-license (other) |
-| Formato de pesos | safetensors |
-| Tarea | image-segmentation (HRSOD, DIS, COD, SOD) |
+| Arquitectura | Transformer ViT-Large (DINOv3-L, patch 16) con módulo de referencia bilateral BiRefNet-V2 |
+| Parámetros totales | 312.370.807 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no textual) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen) |
+| Licencia | MIT |
+| Formato de pesos | safetensors, ONNX |
 | Modelo base | timm/vit_large_patch16_dinov3.lvd1689m |
-| Tamano del repositorio | 0,6 GB |
-| Libreria | transformers |
-| Requiere codigo personalizado | si (custom_code) |
+| Tarea | Segmentación de imágenes (HRSOD, DIS, COD, SOD) |
+| Repositorio | 3,2 GB |
+| Compatibilidad | transformers, transformers.js, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet-V2-HRSOD emplea la arquitectura BiRefNet-V2, una evolución del diseño de referencia bilateral de BiRefNet, acoplada a un backbone DINOv3-L. El backbone es un Vision Transformer de tipo ViT-Large con parches de 16x16, preentrenado por Meta con el esquema DINOv3 sobre el dataset LVD-1689M, lo que aporta representaciones visuales densas y robustas. La cabeza de segmentación de BiRefNet-V2 procesa las características multiescala para producir máscaras binarias de alta resolución con bordes finos, apoyándose en el mecanismo de referencia bilateral que refina progresivamente la predicción.
+El modelo combina un backbone ViT-Large preentrenado DINOv3 (variante `vit_large_patch16_dinov3.lvd1689m` de timm) con la arquitectura BiRefNet-V2, que reformula la referencia bilateral para segmentación dicotómica de alta resolución. La salida es una máscara de segmentación binaria o probabilística del objeto saliente. El checkpoint corresponde a la variante HRSOD del paper, afinada sobre DUTS-TR, HRSOD-TR y UHRSD-TR durante 20 épocas siguiendo el schedule de `scripts/train.sh` del repositorio oficial.
 
-El entrenamiento se realizó sobre las particiones de entrenamiento de DUTS-TR, HRSOD-TR y UHRSD-TR, tres conjuntos orientados a detección de objetos salientes de alta resolución. El checkpoint publicado corresponde a la fila `sota_hrsod_canonical_dhu_1--epoch_16` de los registros de evaluación del autor. No se especifican en la información disponible el número total de tokens o imágenes de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables a un modelo de segmentación). Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset más allá de los tres conjuntos citados, ni si se aplicaron técnicas de RLHF/DPO (no aplicables a un modelo de segmentación). Tampoco se detallan innovaciones como decodificación especulativa o atención lineal, que no proceden en este tipo de arquitectura. La innovación principal es el esquema de referencia bilateral de BiRefNet-V2 aplicado a resolución alta.
 
 ## Capacidades
 
-- Segmentación de objetos salientes de alta resolución (HRSOD): genera máscaras binarias precisas de hasta 4K y superiores.
-- Segmentación dicotómica de imágenes (DIS): separa el objeto principal del fondo con detalle fino.
-- Detección de objetos camuflados (COD): identifica objetos que se confunden con el fondo.
-- Detección de objetos salientes (SOD): localiza la región más prominente de una imagen.
-- Eliminación de fondos y generación de máscaras (background-removal, mask-generation).
-- Procesamiento de imágenes de alta resolución sin pérdida notable de detalle en los bordes.
-- Integración con la librería transformers mediante código personalizado (custom_code).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente visual.
-- No dispone de capacidades multilingües ni de generación de texto.
+- Segmentación de objetos salientes en imágenes de alta resolución (Full HD, 4K y superiores).
+- Generación de máscaras de alta calidad para eliminación de fondo (background removal).
+- Segmentación dicotómica de imágenes (Dichotomous Image Segmentation, DIS).
+- Detección de objetos camuflados (Camouflaged Object Detection, COD).
+- Detección de objetos salientes (Salient Object Detection, SOD).
+- Generación de máscaras (mask-generation) para pipelines de edición y composición.
+- Exportación a ONNX y ejecución en navegador vía transformers.js.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
+- No dispone de capacidades multilingües, visión general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Eliminación de fondos en fotografía de producto: el modelo aísla el objeto principal con bordes limpios incluso en imágenes de alta resolución, lo que permite generar PNG con transparencia para catálogos de comercio electrónico.
-- Edición fotográfica automatizada: en herramientas de retoque, se usa para crear máscaras de sujeto que alimentan operaciones de desenfoque de fondo, sustitución de fondos o ajustes selectivos de color.
-- Segmentación en pipelines de vídeo: al aplicar el modelo fotograma a fotograma sobre secuencias de alta definición (como las de DAVIS), se obtienen máscaras de sujeto para efectos de postproducción o seguimiento.
-- Detección de objetos camuflados en imágenes aéreas o de vigilancia: su entrenamiento en COD le permite localizar elementos que se mimetizan con el entorno, útil en inspección de infraestructuras o análisis de imágenes satelitales.
-- Generación de máscaras para modelos generativos: las máscaras de alta calidad sirven como entrada para inpainting o outpainting en flujos de difusión, delimitando con precisión la región a regenerar.
-- Preprocesado en visión por computador industrial: separar la pieza del fondo en imágenes de alta resolución facilita el control de calidad y la medición dimensional en líneas de fabricación.
-- Investigación en saliencia visual: sirve como línea base reproducible para experimentos de HRSOD, DIS y SOD gracias a sus resultados publicados y a su disponibilidad en Hugging Face.
+- Eliminación de fondo en producción: el modelo genera máscaras de sujeto en imágenes de alta resolución, adecuado para estudios de fotografía, e-commerce y herramientas de diseño que necesitan recortes limpios en 4K sin intervención manual.
+- Segmentación de sujetos en vídeo Full HD: al estar entrenado sobre DAVIS-S (1920x1080), puede aplicarse fotograma a fotograma en pipelines de postproducción para rotoscopia asistida y composición.
+- Preprocesado para modelos generativos: las máscaras de alta calidad sirven como entrada para inpainting, outpainting y edición condicionada por máscara en flujos de difusión.
+- Detección de objetos camuflados en imágenes aéreas o de vigilancia: la variante entrenada para COD permite localizar objetos que se confunden con el fondo, útil en inspección industrial y teledetección.
+- Automatización de catálogos de producto: extracción del sujeto en imágenes 4K para normalizar fondos y generar fichas de producto consistentes.
+- Herramientas de edición en navegador: gracias a la exportación ONNX y transformers.js, puede ejecutarse del lado del cliente para recortes interactivos sin enviar imágenes a un servidor.
+- Segmentación asistida en investigación biomédica o microscopía: con ajuste fino sobre dominios específicos, el backbone DINOv3-L ofrece representaciones robustas para objetos de bajo contraste.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados de forma independiente). Mayor es mejor salvo en MAE, donde menor es mejor.
+Resultados declarados por el autor (no verificados) sobre los conjuntos de test de la tarea HRSOD. Mayor es mejor salvo en MAE.
 
 | Test set | S-measure | max F | mean E | MAE |
 |---|---|---|---|---|
@@ -66,47 +65,49 @@ Resultados declarados por el autor en el model-index (no verificados de forma in
 | TE-DUTS | 0,950 | 0,949 | 0,969 | 0,016 |
 | DUT-OMRON | 0,895 | 0,864 | 0,916 | 0,035 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en estos mismos conjuntos.
+No se han publicado en la información disponible resultados comparativos frente a otros modelos en la model card; las tablas completas están en el repositorio de GitHub del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 312 millones de parámetros en fp32, los pesos ocupan aproximadamente 1,25 GB; en fp16, unos 0,62 GB. A ello hay que sumar la memoria de activaciones, que depende de la resolución de entrada y puede ser el factor dominante en imágenes 4K.
-- GPU recomendadas: A100 o H100 para procesamiento por lotes de imágenes de muy alta resolución; RTX 4090 o RTX 3090 para inferencia individual en 4K.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB de VRAM para imágenes de resolución moderada; para 4K conviene disponer de 16 GB o más.
-- Opciones de despliegue: transformers con código personalizado (custom_code), o el repositorio oficial de BiRefNet-V2 en GitHub. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que están orientadas a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP32: aproximadamente 1,25 GB solo para pesos (312,4 M de parámetros), más activaciones; en la práctica se recomienda al menos 4-6 GB para imágenes de alta resolución.
+- En FP16/BF16: alrededor de 0,65 GB de pesos, con picos de memoria por activaciones que dependen de la resolución de entrada.
+- GPU recomendadas: A100, H100 o L40S para procesamiento por lotes a 4K; RTX 4090, RTX 3090 o RTX 4080 para uso individual a alta resolución.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más para imágenes Full HD; para 4K se recomienda 12 GB o más.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, transformers.js (navegador), endpoints de Hugging Face; no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentación).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea principal | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tarea | Contexto / resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BiRefNet-V2-HRSOD | 312,4 M | HRSOD, DIS, COD, SOD | Alta resolucion (4K+) | dinov3-license | Hugging Face, GitHub |
-| BiRefNet (v1) | no disponible en la informacion | DIS, HRSOD | Alta resolucion | no disponible en la informacion | Hugging Face, GitHub |
-| Otros checkpoints BiRefNet-V2 | no disponible en la informacion | DIS, HRSOD | Alta resolucion | dinov3-license | GitHub del autor |
+| BiRefNet-V2-HRSOD | 312,4 M | HRSOD / DIS / COD / SOD | Alta resolución (hasta 4K+) | MIT | Hugging Face, ONNX, transformers.js |
+| BiRefNet (v1) | no disponible en la información | DIS / SOD | Alta resolución | MIT (según repo original) | Hugging Face |
+| SAM 2 (Segment Anything 2) | no disponible en la información | Segmentación promptable | no disponible | Apache 2.0 (según Meta) | Hugging Face, repo oficial |
+| U2-Net / IS-Net | no disponible en la información | SOD / DIS | Resolución media | Apache 2.0 (según repo original) | Hugging Face, GitHub |
 
-No se dispone en la información proporcionada de datos de rendimiento de los modelos alternativos que permitan una comparación cuantitativa directa.
+No se dispone en la información proporcionada de datos comparativos de rendimiento frente a estos modelos; la comparación se limita a categoría, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse con datasets de saliencia (DUTS, HRSOD, UHRSD) puede heredar sesgos de composición y de las anotaciones de esas fuentes.
-- Riesgo de alucinación: en segmentación se traduce en máscaras espurias o bordes incorrectos en escenas ambiguas, con múltiples objetos salientes o fondos complejos; el MAE de 0,035 en DUT-OMRON sugiere un rendimiento inferior en escenas con varios objetos.
-- Limitaciones de contexto o idioma: no procesa texto ni lenguaje; su ámbito es exclusivamente visual.
-- Restricciones de licencia: la licencia DINOv3 (dinov3-license) es de tipo "other" y puede imponer condiciones al uso comercial; es imprescindible revisar el enlace oficial antes de desplegarlo en producción.
-- Licencia de los datos de evaluación: varios conjuntos de test (DAVIS-S, TE-DUTS, DUT-OMRON) no declaran licencia o reservan todos los derechos sobre las anotaciones, lo que limita su redistribución.
-- Dependencia de código personalizado: requiere `trust_remote_code` en transformers, con el riesgo de seguridad asociado a ejecutar código del repositorio.
-- Caveat para producción: el rendimiento en imágenes 4K depende fuertemente de la memoria de GPU disponible; conviene validar la latencia y el consumo en el hardware objetivo antes de desplegar.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- Riesgo de alucinación no aplica en el sentido textual, pero sí de falsos positivos/negativos en la máscara: objetos poco contrastados, transparencias, pelo fino o bordes difusos pueden segmentarse de forma incompleta.
+- El modelo está especializado en objetos salientes; no realiza segmentación semántica por clases ni instancias múltiples con etiquetas.
+- No soporta entrada de texto ni instrucciones en lenguaje natural; la tarea está fijada por el checkpoint.
+- Licencia MIT para los pesos, pero los conjuntos de datos de entrenamiento y evaluación tienen licencias dispares: DAVIS es CC BY-NC 4.0 (no comercial), y DUTS y DUT-OMRON no declaran licencia de datos y reservan derechos sobre las anotaciones. Revisar antes de uso comercial.
+- El checkpoint está afinado para HRSOD; para otras tareas (COD, DIS) existen otros checkpoints del mismo proyecto que pueden rendir mejor.
+- No se documentan sesgos demográficos ni de dominio; el rendimiento puede degradarse en imágenes médicas, satelitales o de microscopía sin ajuste fino.
+- Para producción a gran escala conviene validar latencia y memoria en el hardware objetivo, ya que no se publican cifras de throughput.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZhengPeng7/BiRefNet-V2-HRSOD
-- Repositorio oficial BiRefNet-V2: https://github.com/ZhengPeng7/BiRefNet-V2
+- Repositorio del proyecto: https://github.com/ZhengPeng7/BiRefNet-V2
 - Paper BiRefNet-V2: https://arxiv.org/pdf/2611.11272
-- DINOv3 (Meta): https://github.com/facebookresearch/dinov3
-- Licencia DINOv3: https://ai.meta.com/resources/models-and-libraries/dinov3-license
+- Backbone DINOv3: https://github.com/facebookresearch/dinov3
 - Dataset DUTS: https://saliencydetection.net/duts/
-- Dataset DUT-OMRON: https://saliencydetection.net/dut-omron/
 - Dataset HRSOD: https://github.com/yi94code/HRSOD
 - Dataset UHRSD (PGNet): https://github.com/iCVTEAM/PGNet
+- Dataset DUT-OMRON: https://saliencydetection.net/dut-omron/
 - Paper HRSOD (ICCV 2019): https://arxiv.org/abs/1908.07274
 - Paper UHRSD (CVPR 2022): https://arxiv.org/abs/2204.05041
 - Paper DUTS (CVPR 2017): https://openaccess.thecvf.com/content_cvpr_2017/html/Wang_Learning_to_Detect_CVPR_2017_paper.html

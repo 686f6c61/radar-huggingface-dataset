@@ -5,7 +5,7 @@
   "author": "Convergent-ch",
   "url": "https://huggingface.co/Convergent-ch/Arkonium-2.0-Nano",
   "created_at": "2026-12-02T16:48:14.000Z",
-  "updated_at": "2026-12-02T16:48:18.000Z",
+  "updated_at": "2026-12-07T11:57:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Unlimited-SVG es un modelo multimodal desarrollado por Baidu que convierte imagenes en graficos vectoriales SVG editables. La version aqui descrita es una cuantizacion GGUF publicada por el usuario Me-Daniel bajo el identificador `Me-Daniel/Unlimited-SVG-2GB-GGUF`, pensada para su uso con llama.cpp. El modelo parte de `baidu/Unlimited-SVG` y conserva la tarea original: recibir una imagen (y opcionalmente texto) y generar el codigo SVG que la reproduce.
+Unlimited-SVG-2GB-GGUF es una cuantizacion GGUF del modelo baidu/Unlimited-SVG, un modelo multimodal de Baidu disenado para redibujar cualquier imagen de entrada como un SVG editable. El autor de esta cuantizacion es Me-Daniel, que publica el archivo bajo licencia MIT orientado a su uso con llama.cpp. El modelo resuelve el problema de la vectorizacion automatica de imagenes (iconos, emojis, diagramas, graficos, fotografias) generando codigo SVG como texto, lo que permite obtener resultados editables y escalables en lugar de mapas de bits.
 
-El modelo original cuenta con aproximadamente 2.934 millones de parametros (unos 2,9 mil millones) y una arquitectura de mezcla de expertos (MoE) segun se deduce de la model card, que menciona "64 routed experts per layer" y "704 experts" en total, junto con dos expertos compartidos por capa. La cuantizacion publicada ocupa unos 1,95 GB para el modelo de texto y 0,87 GB adicionales para el proyector de vision (`mmproj`), lo que permite ejecutarlo en hardware de consumo.
+La arquitectura subyacente es un transformer con mezcla de expertos (MoE): 64 expertos enrutados por capa mas dos expertos compartidos, con un total de 704 expertos, y 2.934.734.080 parametros totales. El pipeline declarado es image-text-to-text y el modelo incorpora un proyector de vision que procesa la imagen de entrada (1.057 tokens de vision en las pruebas del autor) y genera el SVG como secuencia de texto de hasta 8.192 tokens.
 
-La relevancia de esta ficha radica en que se trata de una cuantizacion optimizada especificamente para la tarea de image-to-SVG, con una metodologia de calibracion que incluye las imagenes en el prompt (no solo texto SVG), lo que segun el autor reduce la divergencia respecto al modelo original en comparacion con otras cuantizaciones del mismo tamano.
+La relevancia de esta ficha esta en que el autor documenta de forma poco habitual una comparativa de cuantizaciones midiendo la divergencia KL respecto al modelo BF16 sobre 30 imagenes reservadas, con resultados que superan a otras cuantizaciones del mismo tamano. El archivo pesa 1,95 GB (repo de 2,8 GB incluyendo el proyector de vision de 0,87 GB) y esta pensado para ejecutarse en llama.cpp en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con proyector de vision; transformer multimodal image-text-to-text |
-| Parametros totales | 2.934.734.080 (aprox. 2,9 mil millones) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), 64 expertos enrutados por capa mas 2 expertos compartidos (704 expertos en total) |
+| Parametros totales | 2.934.734.080 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona prompts de hasta 8.192 tokens y un tope de 12.288 tokens en pruebas de dibujo) |
-| Tipos de cuantizacion | GGUF cuantizado (mezcla de Q4, Q5_K, Q8_0 segun capa; archivo de 1,95 GB) |
+| Longitud de contexto | no disponible (las pruebas usan hasta 8.192 tokens de SVG mas 1.057 tokens de vision) |
+| Tipos de cuantizacion | GGUF mixta: expertos enrutados a 4-5 bits, atencion y expertos compartidos a 8 bits, capas de expertos sensibles en Q5_K o Q8_0; archivo de 1,95 GB |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors/BF16 |
+| Formato de pesos | GGUF (llama.cpp), con proyector de vision mmproj de 0,87 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `baidu/Unlimited-SVG` emplea una arquitectura de mezcla de expertos con 64 expertos enrutados por capa y dos expertos compartidos, ademas de un proyector de vision que procesa la imagen de entrada. La model card de la cuantizacion indica que el proyector de vision requiere una unica vista de 2048 x 2048, tal como la alimenta el codigo original de Baidu. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es un transformer con mezcla de expertos: cada capa contiene 64 expertos enrutados y dos expertos compartidos, lo que da 704 expertos en total. La tarea es image-to-SVG: el modelo recibe una imagen (procesada por un proyector de vision que la convierte en 1.057 tokens en la configuracion de prueba) y genera como salida el codigo SVG que redibuja esa imagen. El autor de la cuantizacion indica que el proyector de vision necesita la vista unica de 2048 x 2048 que alimenta el codigo propio de Baidu.
 
-La innovacion principal de esta cuantizacion reside en su estrategia de bits mixtos: los 64 expertos enrutados por capa se cuantizan a 4-5 bits, mientras que la atencion y los dos expertos compartidos se mantienen a 8 bits por ser 30-60 veces mas sensibles por GB ahorrado. Ademas, la matriz de importancia (imatrix) se calculo incluyendo la imagen en el prompt, de modo que los tokens de vision alcanzan todos los expertos y los 704 expertos reciben datos de calibracion suficientes. Segun el autor, esto reduce la KL un 13% respecto a una imatrix construida solo con texto SVG.
+El proceso de cuantizacion es la innovacion tecnica destacable de esta ficha. El autor bajo una parte del modelo a la vez y midio el dano por GB ahorrado: los 64 expertos enrutados por capa admiten 4-5 bits con poco coste, mientras que la atencion y los dos expertos compartidos cuestan entre 30 y 60 veces mas por GB, por lo que se mantienen a 8 bits y las capas de expertos mas sensibles pasan a Q5_K o Q8_0. Ademas, la matriz de importancia (imatrix) se calculo con la imagen incluida en el prompt, no solo con texto SVG, de modo que los 704 expertos reciben datos de calibracion suficientes; con el mismo esquema, esto dio un 13% menos de KL que la imatrix de Xylolabs (construida a partir de texto SVG) y un 7% menos que una imatrix construida con el mismo texto SVG sin imagenes, aunque esta segunda diferencia queda dentro del ruido. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de codigo SVG a partir de una imagen de entrada (image-to-SVG).
-- Redibujo de iconos, emoji, graficos de barras, diagramas tecnicos y fotografias como SVG editable.
+- Generacion de codigo SVG a partir de una imagen de entrada (image-to-SVG), con salida editable y escalable.
+- Redibujo de iconos, emojis, diagramas tecnicos, graficos de barras, graficos de sectores, diagramas de dispersion y fotografias (con simplificacion en el caso de fotos).
 - Procesamiento multimodal image-text-to-text: acepta imagen y texto en el prompt.
-- Generacion de SVG valido y cerrado en la mayoria de casos (45 de 55 SVGs validos en las pruebas del autor con decodificacion greedy).
-- Soporte de conversacion multi-turno segun la etiqueta "conversational" del repositorio.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- No se dispone de informacion sobre tool calling, function calling, agentes o modo thinking.
+- Generacion autoregresiva de secuencias largas de SVG (hasta 8.192 tokens en las pruebas del autor).
+- Inferencia en llama.cpp con soporte de decodificacion greedy.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision, audio u otras capacidades especiales: no disponible (unicamente vision como entrada de imagen).
 
 ## Casos de uso
 
-- Conversion de iconos y logotipos a SVG editable: el modelo recibe un icono rasterizado y genera el codigo SVG correspondiente, lo que permite a disenadores modificar colores, trazos y formas sin redibujar manualmente. Es adecuado porque en las pruebas del autor los iconos obtienen la KL mas baja (0.006).
-- Digitalizacion de diagramas tecnicos y planos acotados: a partir de una imagen de un diagrama con cotas, el modelo produce un SVG con las formas y etiquetas, util para documentacion tecnica o manuales. La model card advierte de que pueden aparecer marcas sueltas en los bordes.
-- Recreacion de graficos estadisticos como SVG: el modelo convierte graficos de barras o tartas en SVG editable, lo que facilita su inclusion en informes o presentaciones con estilos corporativos. En las pruebas, los graficos son el tipo de imagen con mayor divergencia (KL 0.021), por lo que requiere revision.
-- Generacion de ilustraciones vectoriales a partir de fotografias: el modelo simplifica fotografias en dibujos vectoriales, adecuado para ilustraciones de baja fidelidad o estilizadas. La KL en fotos es la mas baja (0.005), aunque la fidelidad al original es limitada por naturaleza.
-- Automatizacion de pipelines de diseno: integrado en llama.cpp, puede formar parte de un flujo que reciba imagenes de entrada y produzca archivos SVG para su posterior edicion en Inkscape o Illustrator, gracias a su formato GGUF y su bajo requisito de memoria.
-- Prototipado rapido en entornos con hardware limitado: al ocupar 1,95 GB el modelo de texto mas 0,87 GB el proyector, puede ejecutarse en equipos de consumo para experimentar con conversion image-to-SVG sin depender de servicios en la nube.
-- Educacion y demostraciones de modelos multimodales: su tamano reducido y licencia MIT lo hacen util para ensenar tecnicas de cuantizacion y modelos MoE en entornos academicos.
+- Vectorizacion de iconografia en diseno: dado un conjunto de iconos en PNG o JPG, el modelo genera SVG editables que se pueden retocar en Illustrator o Inkscape; el autor documenta buenos resultados en iconos (KL 0.006 frente a BF16 en su test).
+- Conversion de emojis a SVG para interfaces: util para equipos que necesitan emojis vectoriales coherentes en aplicaciones web o moviles, con resultados cercanos al original segun la comparativa del autor.
+- Digitalizacion de diagramas tecnicos: a partir de un diagrama de piezas acotado, el modelo produce un SVG editable; el autor advierte de que en diagramas pueden aparecer marcas sueltas en el borde izquierdo.
+- Recreacion de graficos estadisticos: para graficos de barras y de sectores, el modelo genera SVG que reproducen la estructura; en el test de dibujo libre el autor reporta 45 SVG validos de 55 intentos, con una similitud media SSIM de 0,765.
+- Prototipado rapido de ilustraciones vectoriales: en un pipeline de llama.cpp sobre hardware de consumo, se puede integrar en un flujo de generacion de assets para maquetas y presentaciones.
+- Simplificacion de fotografias a ilustracion vectorial: el modelo redibuja fotos como SVG simplificados; el autor muestra el ejemplo de un geiser con resultado valido aunque simplificado.
+- Evaluacion y comparacion de cuantizaciones: el propio autor usa el modelo para medir KL frente a BF16, lo que sirve como referencia metodologica para equipos que evaluan cuantizaciones de modelos MoE multimodales.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la evaluacion del autor de la cuantizacion, que mide la divergencia KL respecto al modelo BF16 original sobre 30 imagenes de prueba (iconos, emoji, graficos sinteticos, diagramas y fotografias de Wikimedia). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor publica una comparativa de divergencia KL respecto al modelo BF16 sobre 30 imagenes reservadas (menor es mejor), por tipo de imagen:
 
-| Metrica | Este archivo (1,95 GB) | Synchopate MaxQ-4bit (1,91 GB) | Xylolabs Q4_K_M (1,95 GB) | Xylolabs Q5_K_M (2,22 GB) | Synchopate MaxQ (2,38 GB) |
-|---|---|---|---|---|---|
-| KL en graficos | 0,021 | 0,040 | 0,087 | 0,026 | 0,009 |
-| KL en diagramas | 0,012 | 0,019 | 0,059 | 0,014 | 0,004 |
-| KL en emoji | 0,009 | 0,014 | 0,039 | 0,011 | 0,003 |
-| KL en iconos | 0,006 | 0,017 | 0,035 | 0,011 | 0,002 |
-| KL en fotos | 0,005 | 0,006 | 0,018 | 0,006 | 0,001 |
-| Concordancia top-1 con BF16 | 95,9% | 95,8% | 93,7% | 95,8% | 98,1% |
+| Metrica | Este archivo (1,95 GB) | Synchopate MaxQ-4bit (1,91 GB) | Xylolabs Q4_K_M (1,95 GB) | Nairod785 Q4_K_M (1,95 GB) | Xylolabs Q5_K_M (2,22 GB) | Synchopate MaxQ (2,38 GB) |
+|---|---|---|---|---|---|---|
+| Graficos | 0,021 | 0,040 | 0,087 | 0,087 | 0,026 | 0,009 |
+| Diagramas | 0,012 | 0,019 | 0,059 | 0,053 | 0,014 | 0,004 |
+| Emojis | 0,009 | 0,014 | 0,039 | 0,041 | 0,011 | 0,003 |
+| Iconos | 0,006 | 0,017 | 0,035 | 0,044 | 0,011 | 0,002 |
+| Fotos | 0,005 | 0,006 | 0,018 | 0,020 | 0,006 | 0,001 |
+| Concordancia top-1 con BF16 | 95,9% | 95,8% | 93,7% | 93,5% | 95,8% | 98,1% |
 
-En la prueba de dibujo autonomo sobre 55 imagenes, este archivo genero 45 SVGs validos con una similitud media SSIM de 0,765, frente a 43 SVGs validos y 0,735 de BF16, y 42 SVGs validos y 0,714 de Xylolabs Q4_K_M.
+Datos adicionales del autor: frente a Xylolabs Q4_K_M, el KL de este archivo es 0,22 veces el suyo (intervalo del 95%: 0,20 a 0,25, media geometrica sobre los cinco tipos de imagen) y menor en todos los tipos. Frente a Xylolabs Q5_K_M es 0,76 veces (0,70 a 0,84), con la diferencia no resuelta en diagramas. Frente a Synchopate MaxQ-4bit es 0,59 veces (0,56 a 0,62). El MaxQ de 2,38 GB es mas cercano: el KL de este archivo es 3,0 veces el suyo (2,7 a 3,4). En el test de dibujo libre (55 imagenes, greedy), este archivo produjo 45 SVG validos frente a 43 de BF16 y 42 de Xylolabs Q4_K_M, con similitud media SSIM de 0,765, 0,735 y 0,714 respectivamente; frente a Xylolabs Q4_K_M la diferencia es de +0,05 (intervalo del 95%: +0,01 a +0,11). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,95 GB para el modelo de texto cuantizado mas 0,87 GB para el proyector de vision, lo que suma unos 2,8 GB en total (sin contar el contexto KV).
-- Cabe en GPUs de consumo: si, en tarjetas con 4 GB o mas de VRAM, como GTX 1650, RTX 3050, RTX 4060 o superiores.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB; para mayor comodidad, 6-8 GB permiten contextos mas largos. En entornos profesionales, A100 o H100 no son necesarias para este tamano.
-- Opciones de despliegue: llama.cpp (libreria principal), Ollama (si se empaqueta el GGUF), y cualquier frontend compatible con GGUF. El proyector `mmproj` debe cargarse junto al modelo de texto.
-- Latencia y throughput: no disponibles. La model card menciona que en pruebas de dibujo se alcanzo el tope de 12.288 tokens en algunos casos, lo que sugiere generaciones largas para imagenes complejas.
+- VRAM estimada para inferencia: el archivo de texto pesa 1,95 GB y el proyector de vision 0,87 GB, lo que suma unos 2,8 GB de pesos; con overhead de contexto (hasta 8.192 tokens de SVG mas 1.057 tokens de vision) conviene reservar al menos 4-5 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente para el modelo cuantizado; en GPU de datacenter (A100, H100) el modelo ocupa una fraccion minima de memoria.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna de 6 GB o mas; tambien puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (soporte confirmado por el autor); Ollama no confirmado; vLLM y TGI no confirmados para este formato GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento (KL a BF16) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Me-Daniel/Unlimited-SVG-2GB-GGUF | ~2,9 mil millones (MoE) | no disponible | GGUF | MIT | Cuantizacion optimizada con imatrix basada en imagenes; 1,95 GB |
-| Synchopate MaxQ-4bit | ~2,9 mil millones (MoE) | no disponible | GGUF | no disponible | 1,91 GB; KL 0,0102 frente a 0,0067 de este archivo |
-| Xylolabs Q4_K_M | ~2,9 mil millones (MoE) | no disponible | GGUF | no disponible | 1,95 GB; KL 0,0278, peor en todas las categorias |
-| baidu/Unlimited-SVG (BF16) | ~2,9 mil millones (MoE) | no disponible | safetensors | MIT | Modelo original; referencia de calidad |
+| Unlimited-SVG-2GB-GGUF (este) | 2,93 B totales | no disponible | 0,0067 (media) | MIT | GGUF en HF |
+| Synchopate MaxQ-4bit | mismo modelo base | no disponible | 0,0102 | no disponible | GGUF en HF |
+| Xylolabs Q4_K_M | mismo modelo base | no disponible | 0,0278 | no disponible | GGUF en HF |
+| Xylolabs Q5_K_M | mismo modelo base | no disponible | 0,0083 | no disponible | GGUF en HF |
+| Synchopate MaxQ | mismo modelo base | no disponible | 0,0022 | no disponible | GGUF en HF |
+| Q8_0 | mismo modelo base | no disponible | 0,0006 | no disponible | GGUF en HF |
+
+Todas las alternativas comparadas son cuantizaciones del mismo modelo base baidu/Unlimited-SVG, por lo que la comparativa se centra en la fidelidad respecto a BF16 por tamano de archivo, no en capacidades distintas. No se dispone de informacion sobre modelos comparables de otros autores para la tarea image-to-SVG.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce divergencia respecto al modelo BF16 original: la KL media es 0,0067, con mayor perdida en graficos (0,021) que en fotos (0,005).
-- En diagramas tecnicos pueden aparecer marcas sueltas en los bordes, y en graficos puede colarse alguna palabra extra bajo el titulo, segun la model card.
-- En generacion autonoma, algunos SVG pueden quedar incompletos o entrar en bucles, especialmente en graficos y fotografias complejas; en las pruebas, 10 de 55 SVGs no fueron validos.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni comportamiento multilingue.
-- Riesgo de alucinacion en la interpretacion de la imagen: el modelo puede inventar elementos no presentes en la entrada.
-- La licencia MIT permite uso comercial, pero el modelo base es de Baidu y se desconoce si existen restricciones adicionales no reflejadas en la model card.
-- El proyector de vision requiere una unica vista de 2048 x 2048, lo que limita la resolucion de entrada y puede afectar a imagenes con detalles finos.
-- No se han publicado benchmarks estandar, por lo que la evaluacion se limita a metricas de divergencia y similitud de la propia model card.
+- El modelo puede generar SVG invalidos o incompletos: en el test de dibujo libre, 10 de 55 intentos no produjeron un SVG valido (bucles o salida sin cerrar antes del limite de tokens).
+- En diagramas tecnicos pueden aparecer marcas sueltas en el borde izquierdo y en graficos puede colarse una palabra extra bajo el titulo, segun los ejemplos del autor.
+- En fotografias el resultado es una simplificacion, no una reproduccion fiel.
+- El modelo necesita el proyector de vision (mmproj, 0,87 GB) y la vista unica de 2048 x 2048 del codigo de Baidu; no funciona solo con el archivo de texto.
+- La licencia es MIT, lo que permite uso comercial, pero se heredan las condiciones del modelo base baidu/Unlimited-SVG, que conviene verificar por separado.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo base.
+- El autor advierte de que las diferencias pequenas en dibujo greedy no deben interpretarse como mejoras reales frente a BF16.
+- No se dispone de datos de rendimiento en benchmarks estandar ni de latencia/throughput en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Me-Daniel/Unlimited-SVG-2GB-GGUF
+- Hugging Face del modelo cuantizado: https://huggingface.co/Me-Daniel/Unlimited-SVG-2GB-GGUF
 - Modelo base: https://huggingface.co/baidu/Unlimited-SVG
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

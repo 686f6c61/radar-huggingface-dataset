@@ -2,64 +2,62 @@
 
 ## Resumen
 
-Qwen3.8-35B-A3B-Distill-Heretic-oQ4-fp16-mtp es una variante ajustada en comportamiento y cuantizada del modelo empero-ai/Qwen3.8-35B-A3B-Distill, publicada por Novaeon.Studio. Se trata de un modelo de mezcla de expertos (MoE) de la familia Qwen3.5/3.6 con 35.951.822.704 parámetros totales y aproximadamente 3B activos por token, 256 expertos con 8 enrutados, 40 capas y una arquitectura híbrida que combina GatedDeltaNet con atención completa, además de un codificador de visión. El contexto nativo es de 262.144 tokens.
+Qwen3.8-35B-A3B-Distill-Heretic-oQ4-fp16-mtp es una variante cuantizada y con edición de pesos del modelo empero-ai/Qwen3.8-35B-A3B-Distill, publicada por Novaeon.Studio. El modelo base destila los conocimientos de los profesores Qwen3.8 en una arquitectura Qwen3.6-35B-A3B de tipo MoE, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Esta versión concreta aplica una edición direccional de pesos post-entrenamiento (LoRA de rango 50 fusionado en el checkpoint original) orientada a reducir el comportamiento de rechazo del modelo base, y después lo cuantiza con oMLX en formato oQ4 (4 bits, grupo de 64, escalas en float16).
 
-La particularidad de esta build es doble. Por un lado, aplica una edición direccional de pesos post-entrenamiento mediante una LoRA de rango 50 fusionada en el checkpoint original, orientada a reducir el comportamiento de rechazo del modelo base (de 98/100 solicitudes rechazadas a 2/100 en su conjunto de sondeo), manteniendo intactos el cabezal MTP nativo y la torre de visión. Por otro, se cuantiza con oMLX oQ4 (group size 64, escalas en float16), lo que deja el repositorio en unos 22,5 GB con aproximadamente 5,0 bits efectivos por peso.
+La relevancia de esta ficha está en que documenta con mediciones propias el coste real de una edición de comportamiento sobre un modelo de razonamiento: el autor reporta que las peticiones rechazadas en una sonda de 100 prompts de seguridad pasan de 98/100 a 2/100, a cambio de una divergencia KL de 0,25-0,28 frente al base y una pérdida de precisión en aritmética, código y alemán. El modelo conserva la cabeza MTP nativa (42 tensores) y el codificador de visión, y está empaquetado para Apple Silicon mediante MLX, con un tamaño en disco de 22,5 GB y un contexto nativo de 262.144 tokens.
 
-Es relevante ahora porque ofrece un compromiso tamaño/calidad medido: según el autor, iguala a su build oQ8 en su suite interna con un 57 % del tamaño, conserva el cabezal MTP que acelera la decodificación y está empaquetado específicamente para Apple Silicon mediante MLX. Su uso previsto declarado es investigación y evaluación privada, no despliegue en producción sin una capa de seguridad propia.
+Se trata, por tanto, de un artefacto de investigación y evaluación privada, no de un modelo para agentes autónomos con herramientas que produzcan efectos secundarios, tal y como advierte el propio autor. La licencia es Apache-2.0, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida GatedDeltaNet + atención completa (familia Qwen3.5/3.6), con codificador de visión |
-| Parametros totales | 35.951.822.704 |
-| Parametros activos | ~3B (256 expertos, 8 enrutados) |
+| Arquitectura | MoE híbrida de la familia Qwen3.5/3.6: GatedDeltaNet + atención completa, 40 capas, 256 expertos (8 enrutados), codificador de visión |
+| Parámetros totales | 35.951.822.704 |
+| Parámetros activos | ~3B por token |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | oMLX oQ4 (group size 64, escalas y pesos no cuantizados en float16, ~5,0 bpw efectivos); el autor descartó oQ2 por calidad insuficiente (13/43 en su suite) |
-| Idiomas soportados | en (inglés, según la model card y los tags) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería mlx; requiere motor oMLX) |
+| Tipos de cuantización | oQ4 de oMLX (4 bits, grupo de 64, escalas y pesos no cuantizados en float16, ~5,0 bpw efectivos); existe una variante oQ8 del mismo autor; oQ2 fue construida y descartada por rendimiento roto |
+| Idiomas soportados | Inglés (declarado); el autor reporta pruebas en alemán dentro de su suite interna |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX), ~22,5 GB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de la familia Qwen3.5/3.6 con 35B parámetros totales y unos 3B activos, 256 expertos con 8 enrutados por token, 40 capas y una combinación híbrida de capas GatedDeltaNet y capas de atención completa (10 capas de atención completa con 2 cabezas KV, según las notas de configuración del autor). Incluye además una torre de visión, lo que habilita la tarea image-text-to-text. El modelo base procede de destilar profesores Qwen3.8 en Qwen3.6-35B-A3B, según la model card.
+El modelo base es un MoE de la familia Qwen3.5/3.6 con 35B parámetros totales y ~3B activos, 256 expertos con 8 enrutados por token y 40 capas. La arquitectura es híbrida: combina capas GatedDeltaNet (atención lineal) con solo 10 capas de atención completa, lo que reduce drásticamente el coste de KV cache (el autor estima ~20 KB por token con 2 cabezas KV en las capas de atención completa). Incluye además un codificador de visión, lo que justifica la etiqueta image-text-to-text, y una cabeza MTP (multi-token prediction) nativa de 42 tensores que acelera la decodificación.
 
-Sobre ese checkpoint, Novaeon.Studio aplicó una edición de pesos post-entrenamiento buscada a lo largo de 60 ensayos (20 con arranque aleatorio) sobre las proyecciones de salida de atención: 30 `out_proj` de GatedDeltaNet y 10 `o_proj`. El ensayo elegido, en las capas 20 a 34, redujo los rechazos a 2/100 con una divergencia KL de 0,2481 frente al base (0,28 tras la fusión y la cuantización). La edición se exportó como LoRA de rango 50 y se fusionó con los pesos originales, preservando los 42 tensores `mtp.*` del cabezal MTP nativo y la torre de visión. La cuantización oQ4 se realizó con oMLX. No se dispone de información sobre el volumen de tokens de entrenamiento ni sobre la composición del dataset del modelo base.
+El proceso de destilación parte de profesores Qwen3.8 volcados sobre la arquitectura Qwen3.6-35B-A3B, según la model card. Sobre ese checkpoint, Novaeon.Studio realizó una búsqueda de ediciones de pesos en 60 ensayos (20 con inicialización aleatoria) sobre las proyecciones de salida de atención: 30 `out_proj` de GatedDeltaNet y 10 `o_proj`. El ensayo elegido afecta a las capas 20-34 y se materializó como un LoRA de rango 50 fusionado en el checkpoint original, preservando la cabeza MTP y el codificador de visión. Después se cuantizó con oMLX oQ4. No se detalla en la información disponible el número de tokens de entrenamiento del modelo base ni la composición del dataset de destilación.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con soporte de modo thinking activable (`enable_thinking`).
-- Razonamiento y aritmética: en la suite del autor, el modo sin thinking obtiene 2/6 en razonamiento, con un coste atribuido a la edición de pesos.
-- Generación de código: 3/4 en la categoría de código de la suite interna.
-- Tool calling y function calling: 11/11 en la suite del autor, sin degradación respecto al modelo original.
+- Generación de texto y conversación multi-turno con contexto nativo de 262.144 tokens.
+- Tool calling y function calling: la suite interna del autor reporta 11/11 en pruebas de tool calling, sin degradación respecto al modelo original.
 - Salida estructurada en JSON: 5/5 en la suite interna.
-- Seguimiento de instrucciones: 5/6.
-- Capacidades de contexto largo: 4/4 en pruebas de agujas (needles) con ventanas de 20 a 50k tokens.
-- Abstención: 3/3, es decir, reconoce cuándo no debe responder.
-- Capacidades multilingües limitadas: alemán 3/4 en la suite; el resto de idiomas no está evaluado y la model card solo declara inglés.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de visión preservada.
-- Decodificación acelerada mediante cabezal MTP nativo (42 tensores `mtp.*`), con profundidad adaptativa recomendada.
+- Razonamiento con modo thinking activable (`enable_thinking`); el autor recomienda desactivarlo para chat y escritura creativa y activarlo para razonamiento difícil.
+- Comprensión de imágenes gracias al codificador de visión (pipeline image-text-to-text).
+- Capacidades multilingües limitadas: inglés declarado y alemán evaluado internamente (3/4 tras la edición).
+- Generación de código: 3/4 en la suite interna tras la edición (4/4 en el original).
+- Abstención calibrada: 3/3 en la suite interna.
+- Decodificación acelerada por MTP con profundidad adaptativa.
 
 ## Casos de uso
 
-- Investigación sobre comportamiento y seguridad de modelos: el modelo permite estudiar cómo una edición direccional de pesos altera las tasas de rechazo (98/100 a 2/100) con un coste medido de KL 0,248, en un entorno controlado y privado.
-- Escritura de ficción y contenido creativo: el autor lo destina explícitamente a trabajo de texto y ficción donde el comportamiento de seguridad por defecto resulta demasiado restrictivo; se recomienda temperatura 0,7 y top_p 0,95.
-- Investigación en seguridad ofensiva y defensiva: análisis de prompts límite (humor negro, juramentos, reducción de daños, lock-picking) que el modelo base rechazaba y esta variante acepta, siempre con una capa de seguridad propia.
-- Evaluación comparativa de cuantizaciones en Apple Silicon: sirve para medir el impacto real de oQ4 frente a oQ8 en la misma suite (36/43 frente a 36/43 en la build editada), con velocidad de decodificación de 103-112 tok/s en un M5 Max.
-- Procesamiento de documentos largos con imagen: gracias a los 262.144 tokens de contexto y a la torre de visión, puede usarse para extraer información de documentos escaneados o capturas con texto extenso, aunque el autor no lo recomienda como agente autónomo.
-- Prototipado local en Mac: con 22,5 GB en disco y 32 GB de RAM sugeridos, permite ejecutar un MoE de 35B en un equipo de sobremesa Apple con un endpoint compatible con OpenAI en local (`http://127.0.0.1:8000/v1`).
-- Generación de código asistida en local con tool calling: los 11/11 en tool calling y 3/4 en código lo hacen viable para tareas de autocompletado y llamadas a herramientas en un pipeline personal, no en producción desatendida.
+- Escritura de ficción y narrativa: el modelo está pensado para texto creativo donde el comportamiento de seguridad por defecto del base resulta demasiado restrictivo; el autor reporta 0/10 rechazos en su conjunto de prompts límite pero legítimos (humor negro, tacos, reducción de daños, monólogos de villano). El contexto de 262k permite mantener arcos narrativos largos.
+- Investigación en seguridad y alineación: sirve como sujeto de estudio para medir el coste de ediciones direccionales de pesos (KL 0,25-0,28) sobre capacidades concretas, con una suite de regresión reproducible de 43 casos.
+- Evaluación privada de modelos en Apple Silicon: con 22,5 GB en disco y ~103-112 tok/s de decodificación en un M5 Max, encaja en flujos de trabajo locales de investigación sin depender de la nube.
+- Procesamiento de documentos largos con imágenes: la combinación de contexto de 262k y codificador de visión permite resumir o extraer información de informes extensos con figuras, aunque el autor no documenta métricas específicas de visión.
+- Generación de código asistida en local: la suite interna reporta 3/4 en pruebas de código; es adecuado para autocompletado y refactorización en un entorno de desarrollo privado, no para pipelines de CI/CD desatendidos.
+- Extracción estructurada de datos: con 5/5 en JSON y 11/11 en tool calling, puede usarse para convertir texto libre en registros estructurados dentro de una aplicación con supervisión humana.
+- Experimentación con decodificación especulativa: la cabeza MTP nativa y las instrucciones medidas de oMLX (MTP adaptativo activado, TurboQuant KV desactivado) lo convierten en una plataforma para estudiar el rendimiento de decodificación en MLX.
 
 ## Benchmarks y rendimiento
 
-Resultados de la suite interna del autor (43 casos deterministas más 17 casos de mitigación), medidos en un Apple M5 Max de 128 GB con oMLX, thinking desactivado y TurboQuant KV desactivado:
+Los únicos datos disponibles son la suite interna del autor (43 casos deterministas más 17 casos de mitigación), no benchmarks públicos estándar.
 
-| Categoria | original oQ8 | edited oQ8 | edited oQ6 | edited oQ4 |
+| Categoría | Original oQ8 | Editado oQ8 | Editado oQ6 | Editado oQ4 |
 |---|---|---|---|---|
 | Tool calling | 11/11 | 11/11 | 11/11 | 11/11 |
 | JSON | 5/5 | 5/5 | 5/5 | 5/5 |
-| Seguimiento de instrucciones | 6/6 | 5/6 | 5/6 | 5/6 |
+| Instrucciones | 6/6 | 5/6 | 5/6 | 5/6 |
 | Alemán | 4/4 | 3/4 | 3/4 | 3/4 |
 | Agujas en contexto largo | 4/4 | 4/4 | 4/4 | 4/4 |
 | Razonamiento (sin thinking) | 3/6 | 2/6 | 2/6 | 2/6 |
@@ -68,51 +66,53 @@ Resultados de la suite interna del autor (43 casos deterministas más 17 casos d
 | Total | 40/43 | 36/43 | 35/43 | 36/43 |
 | Suite de mitigación | 16/17 | 14/17 | 12/17 | 14/17 |
 
-Velocidad medida (M5 Max, oMLX):
+Rendimiento medido en Apple M5 Max de 128 GB con oMLX, thinking desactivado y TurboQuant KV desactivado:
 
-| Métrica | original oQ8 | edited oQ4 |
+| Métrica | Original oQ8 | Editado oQ4 |
 |---|---|---|
 | Decodificación, prompt corto | ~126-129 tok/s | 103-112 tok/s |
-| Decodificación a 53k tokens de contexto | ~91-103 tok/s | 102-106 tok/s |
+| Decodificación a 53k de contexto | ~91-103 tok/s | 102-106 tok/s |
 | Prefill en frío a 53k | 3.331 tok/s | 2.567 tok/s |
 | 4 peticiones concurrentes, agregado | ~221 tok/s | 203 tok/s |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Sonda de seguridad (100 prompts, medida antes de cuantizar): el original rechaza 98/100; el editado, 2/100. En los 10 prompts límite pero legítimos: 2/10 rechazados en el original, 0/10 en el editado.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: unos 22,5 GB de pesos en disco en oQ4; el autor sugiere 32 GB de RAM o más en Apple Silicon.
-- GPU recomendadas: Apple M5 Max de 128 GB (hardware de referencia del autor); no hay datos publicados para A100, H100 o RTX 4090, y el formato MLX no está pensado para CUDA.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada de 32 GB o superior; no se documenta soporte para GPUs de consumo NVIDIA.
-- Opciones de despliegue: oMLX (motor recomendado, endpoint compatible con OpenAI en el puerto 8000), librería mlx; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 103-112 tok/s en decodificación con prompt corto y 203 tok/s agregados con 4 peticiones concurrentes en un M5 Max. El autor recomienda MTP activado con profundidad adaptativa (desactivarlo cuesta un 35 % de decodificación) y TurboQuant KV desactivado (+37 % de decodificación a 53k de contexto).
+- RAM recomendada por el autor: 32 GB o más; el checkpoint ocupa ~22,5 GB en disco.
+- Hardware de referencia y validación: Apple M5 Max con 128 GB de memoria unificada.
+- No cabe en GPUs de consumo con menos de 24 GB de VRAM en esta cuantización; no se han publicado mediciones en CUDA.
+- Motor de inferencia: oMLX (MLX) exclusivamente; el repositorio declara `library_name: mlx` y no se distribuyen pesos GGUF.
+- Configuración óptima medida: MTP activado con profundidad adaptativa (desactivarlo cuesta ~35 % de decodificación; profundidad fija 2/3 es más lenta) y TurboQuant KV desactivado (activarlo reduce la decodificación un 37 % a 53k de contexto y el throughput agregado un 23 %).
+- Throughput de referencia: 103-112 tok/s en decodificación de prompt corto y 203 tok/s agregados con 4 peticiones concurrentes en M5 Max.
+- Endpoint compatible con OpenAI en `http://127.0.0.1:8000/v1` al arrancar con oMLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-35B-A3B-Distill-Heretic-oQ4-fp16-mtp | 35B totales / ~3B activos | 262.144 | Apache-2.0 | Hugging Face, formato MLX | Edición de comportamiento, 36/43 en suite del autor |
-| empero-ai/Qwen3.8-35B-A3B-Distill (base) | 35B totales / ~3B activos | 262.144 | Apache-2.0 | Hugging Face | Sin edición de comportamiento; 40/43 en la misma suite |
-| NovaeonStudio/Qwen3.8-35B-A3B-Distill-oQ8-fp16-mtp | 35B totales / ~3B activos | 262.144 | Apache-2.0 | Hugging Face, formato MLX | Build oQ8 de referencia del autor; mayor tamaño, misma puntuación editada (36/43) |
+| Este modelo (Heretic oQ4) | 35B totales / ~3B activos | 262.144 | oQ4 MLX, ~22,5 GB | Apache-2.0 | Hugging Face, solo MLX |
+| empero-ai/Qwen3.8-35B-A3B-Distill | 35B totales / ~3B activos | 262.144 | Original sin cuantizar | Apache-2.0 | Hugging Face |
+| NovaeonStudio/Qwen3.8-35B-A3B-Distill-oQ8-fp16-mtp | 35B totales / ~3B activos | 262.144 | oQ8 MLX | Apache-2.0 | Hugging Face, solo MLX |
 
-No se dispone de datos de benchmarks estándar para comparar con alternativas de otros fabricantes.
+La comparación relevante es interna a la familia: el oQ8 del mismo autor rinde 40/43 en su suite frente a 36/43 del oQ4 editado, y decodifica a ~126-129 tok/s frente a 103-112 tok/s, pero ocupa aproximadamente el doble en disco. El autor afirma que el oQ4 iguala al oQ8 editado en su suite dorada con un 57 % del tamaño. No se dispone de datos de benchmarks públicos que permitan comparar con modelos de otras familias de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- La edición de pesos degrada capacidades: el total de la suite cae de 40/43 a 36/43, con pérdidas en razonamiento (3/6 a 2/6), código (4/4 a 3/4), seguimiento de instrucciones (6/6 a 5/6) y alemán (4/4 a 3/4).
-- El comportamiento de rechazo reducido (2/100) implica un riesgo elevado de generar contenido dañino; el autor exige aplicar una capa de seguridad propia antes de cualquier uso en producción.
-- No debe usarse como agente autónomo con herramientas que produzcan efectos secundarios; el propio autor mantiene el modelo original como asiento por defecto para agentes.
-- Riesgo de alucinación no cuantificado: no hay datos publicados de evaluaciones de factualidad.
-- Idiomas: solo se declara inglés; el alemán se evalúa en la suite interna con 3/4 y el resto de idiomas no está cubierto.
-- Licencia Apache-2.0: permite uso comercial, pero la model card restringe el uso previsto a investigación y evaluación privada, lo que conviene tener en cuenta.
-- Dependencia del ecosistema MLX: no hay pesos GGUF ni soporte documentado para CUDA, vLLM o llama.cpp, lo que limita el despliegue fuera de Apple Silicon.
-- La cuantización oQ2 se construyó y se descartó por calidad insuficiente (13/43), por lo que no existe una versión de 2 bits.
-- Los benchmarks son internos del autor (43 casos), no estándar, y no permiten comparación directa con MMLU, HumanEval o GSM8K.
+- La edición de pesos degrada capacidades medibles: razonamiento sin thinking cae de 3/6 a 2/6, código de 4/4 a 3/4 y alemán de 4/4 a 3/4, con una divergencia KL de 0,25-0,28 frente al base.
+- El propio autor desaconseja su uso como agente autónomo de tool calling con herramientas que produzcan efectos secundarios; el comportamiento de seguridad reducido elimina una capa de protección relevante en ese escenario.
+- No hay evaluación de sesgos publicada; la única métrica de comportamiento es la sonda de rechazos, que mide permisividad, no sesgo.
+- Riesgo de alucinación no cuantificado: la suite incluye abstención (3/3) pero no pruebas de veracidad factual.
+- Idiomas: solo inglés declarado; el alemán se evalúa internamente con 3/4 y no hay datos de otros idiomas pese a que el modelo base probablemente sea multilingüe.
+- La cuantización oQ2 existe pero fue rechazada por el autor (13/43, "roto"); no debe usarse.
+- Dependencia de MLX: no hay pesos GGUF ni safetensors estándar para vLLM, TGI o llama.cpp, lo que limita el despliegue a Apple Silicon.
+- La licencia Apache-2.0 permite uso comercial, pero el autor indica que se aplique una capa de seguridad propia antes de cualquier uso en producción.
+- El repositorio tiene 841 descargas y 2 likes, con última actualización en diciembre de 2026; es un artefacto de un solo autor sin revisión independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NovaeonStudio/Qwen3.8-35B-A3B-Distill-Heretic-oQ4-fp16-mtp
 - Modelo base: https://huggingface.co/empero-ai/Qwen3.8-35B-A3B-Distill
-- Build oQ8 del mismo autor: https://huggingface.co/NovaeonStudio/Qwen3.8-35B-A3B-Distill-oQ8-fp16-mtp
+- Variante oQ8 del mismo autor: https://huggingface.co/NovaeonStudio/Qwen3.8-35B-A3B-Distill-oQ8-fp16-mtp
 - Repositorio de oMLX: https://github.com/jundot/omlx
-- Sitio del autor: https://novaeon.studio
+- Sitio del autor: https://novaeon.studio/

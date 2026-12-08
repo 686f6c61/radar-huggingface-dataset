@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Ornith 1.5 35B A3B Tenstorrent Tensix BFP4 es una version cuantizada del modelo de lenguaje Ornith-1.5-35B-A3B (desarrollado por ornith-ai), publicada por Xylolabs y optimizada especificamente para su ejecucion en aceleradores NPU de Tenstorrent con arquitectura Tensix mediante la pila de software tt-metal y ttnn. Se trata de una conversion de pesos, no de un modelo nuevo: el trabajo de Xylolabs consiste en aplicar cuantizacion de bloque en coma flotante (block floating point, BFP) para reducir el peso de los pesos y permitir su despliegue en hardware Tensix.
+Ornith-1.5-35B-A3B-Tenstorrent-Tensix-BFP4 es una cuantización del modelo de lenguaje Ornith-1.5-35B-A3B, desarrollada por Xylolabs y optimizada específicamente para su ejecución sobre aceleradores Tenstorrent Tensix (NPUs con arquitectura tt-metal/ttnn). Se trata de una conversión de pesos de tipo block floating point que emplea el formato bfloat4_b para las matrices de expertos enrutados y bfloat8_b para atención, expertos compartidos y cabeza LM, manteniendo el resto en bf16. El resultado ocupa 21,2 GB empaquetados frente a los 69,3 GB del repositorio completo, con una divergencia media de KL de 0,058 respecto al modelo BF16 original sobre 8.188 posiciones en inglés y coreano.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con aproximadamente 34.660 millones de parametros totales en el checkpoint safetensors (34,66 B), del que solo se conserva la parte de decodificacion de texto: los pesos de vision y de prediccion multi-token (MTP) se han omitido y el drafting especulativo esta deshabilitado. La cuantizacion resultante ocupa 21,218 GB empaquetados, frente a los aproximadamente 69,3 GB del repositorio completo, y emplea bfloat4_b para los expertos enrutados, bfloat8_b para atencion, expertos compartidos y cabeza LM, y bf16 para el resto.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 34.660.610.688 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (de ahí el sufijo A3B), heredero de componentes Qwen3.5 según declara la propia model card. Esta versión es exclusivamente de texto: se han omitido los pesos de visión y de decodificación especulativa (MTP), y el drafting está deshabilitado, por lo que no debe esperarse capacidad multimodal ni decodificación especulativa en esta variante.
 
-La relevancia de esta ficha radica en que demuestra el flujo de despliegue de un MoE de ~35 B en silicio no-GPU (Tenstorrent Tensix) con una perdida de fidelidad medible: la divergencia KL media frente a la referencia BF16 es de 0,058006 sobre 8.188 posiciones de texto en ingles y coreano, mejor que un Q4_K_M equivalente (0,079161). La licencia es MIT, lo que facilita su uso comercial, aunque hereda componentes de Qwen3.5 bajo Apache 2.0.
+La relevancia de esta ficha radica en que ejemplifica el ecosistema emergente de cuantizaciones específicas para hardware no-GPU (NPUs Tenstorrent), un nicho en crecimiento para despliegue de inferencia con bajo consumo energético. La licencia MIT del modelo base, con componentes Qwen3.5 bajo Apache 2.0, facilita su uso comercial, aunque la model card no proporciona información sobre benchmarks de calidad más allá de la métrica de KL ni sobre la longitud de contexto soportada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Ornith-1.5-35B-A3B, con componentes heredados de Qwen3.5) |
-| Parametros totales | 34.660.610.688 (~34,66 B) |
-| Parametros activos | no disponible (el modelo base es A3B, pero la model card no detalla el numero de parametros activos) |
+| Arquitectura | Transformer MoE (mezcla de expertos), base Ornith-1.5-35B-A3B con componentes Qwen3.5 |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | ~3.000 millones (sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4: bfloat4_b (expertos enrutados), bfloat8_b (atencion, expertos compartidos, LM head), bf16 (resto); referencia Q4_K_M comparada |
-| Idiomas soportados | en, ko (ingles y coreano) |
-| Licencia | MIT (componentes Qwen3.5 heredados bajo Apache 2.0) |
-| Formato de pesos | safetensors (carpeta text-bfp4/), empaquetado con pack_tensix.py para ttnn |
-| Tamano empaquetado | 21,218 GB (text-bfp4/); repo completo 69,3 GB |
-| Hardware objetivo | Tenstorrent Tensix (tt-metal, ttnn) |
-| Libreria | transformers (version 5.23.0 indicada), PyTorch |
-| Descargas / likes | 196 / 0 |
+| Tipos de cuantizacion | Block floating point: bfloat4_b (expertos enrutados), bfloat8_b (atención, expertos compartidos, LM head), bf16 (resto) |
+| Idiomas soportados | Inglés (en), coreano (ko) |
+| Licencia | MIT (modelo base); componentes Qwen3.5 bajo Apache 2.0; herramientas Xylolabs bajo Apache 2.0 |
+| Formato de pesos | safetensors (carpeta `text-bfp4/`), empaquetado para ttnn |
+| Tamano empaquetado | 21,218 GB |
+| Divergencia KL media vs BF16 | 0,058006 (sobre 8.188 posiciones en inglés/coreano) |
+| Libreria requerida | Transformers 5.23.0, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Ornith-1.5-35B-A3B, un transformer de mezcla de expertos (MoE). Xylolabs no reentrena ni hace ajuste fino: aplica cuantizacion post-entrenamiento de tipo block floating point (BFP) con su herramienta tensix-bfp-gptq v0.1.0. La estrategia de cuantizacion es selectiva por tipo de tensor: los expertos enrutados (routed experts) se cuantizan a bfloat4_b, mientras que las proyecciones de atencion, los expertos compartidos y la cabeza LM se mantienen en bfloat8_b, y el resto de pesos permanece en bf16. Esta asignacion busca preservar la precision en las capas mas sensibles (atencion y salida) mientras comprime el grueso de los parametros, que en un MoE son los expertos.
+El modelo base Ornith-1.5-35B-A3B es un transformer de mezcla de expertos con 34.660 millones de parámetros totales y en torno a 3.000 millones activos por token, lo que permite un coste de inferencia por token comparable a un modelo denso de ~3B pese a la capacidad total. La model card indica herencia de componentes Qwen3.5 (atención y bloques asociados) bajo Apache 2.0, mientras que el resto de la arquitectura y el entrenamiento corresponden a ornith-ai. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La validacion de fidelidad se realiza mediante divergencia KL frente al modelo BF16 original sobre 8.188 posiciones de texto crudo en ingles y coreano. El resultado (KL media 0,058006) se compara con un Q4_K_M emparejado (0,079161), lo que indica que la cuantizacion BFP4 de Xylolabs es mas fiel que esa referencia de 4 bits en el conjunto evaluado. La model card no detalla el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF/DPO; esa informacion corresponde al release original de ornith-ai. Tampoco se documentan innovaciones de decodificacion especulativa: de hecho, los pesos MTP se omiten y el drafting se desactiva en esta conversion.
+La contribución técnica de esta variante es la cuantización block floating point para Tensix: las matrices de los expertos enrutados se almacenan en bfloat4_b (4 bits por bloque con escala compartida) y las capas de atención, expertos compartidos y cabeza LM en bfloat8_b, manteniendo el resto en bf16. El empaquetado se realiza mediante las herramientas `pack_tensix.py` y `verify_grid.py` del repositorio tensix-bfp-gptq v0.1.0, que permiten la conversión a tensores ttnn con layout TILE y verificación de round-trip. Se han eliminado los pesos de visión y de MTP, y la decodificación especulativa (drafting) está deshabilitada, por lo que la aceleración por speculative decoding no está disponible en esta variante.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles y coreano (unico par de idiomas declarado).
-- Razonamiento y respuesta a instrucciones mediante plantilla de chat (apply_chat_template), con soporte de modo thinking desactivable (enable_thinking=False).
-- Ejecucion en hardware Tenstorrent Tensix mediante ttnn, con empaquetado de matrices de expertos en bfloat4_b y verificacion de round-trip.
-- Inferencia estandar en Transformers/PyTorch con dtype bfloat16 y device_map="auto".
-- Capacidad de vision: no disponible en esta conversion (pesos de vision omitidos).
-- Prediccion multi-token (MTP) y decodificacion especulativa: no disponibles (pesos omitidos, drafting deshabilitado).
-- Tool calling / function calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la model card.
+- Generación de texto autoregresiva en inglés y coreano, con plantilla de chat estilo Qwen (`apply_chat_template`) y control mediante el flag `enable_thinking`.
+- Razonamiento y generación de código heredados del modelo base Ornith-1.5-35B-A3B (no verificados de forma independiente en esta ficha).
+- Soporte de modo "thinking" (etiquetas think) activable o desactivable en la plantilla de chat, según el ejemplo de la model card.
+- Capacidad MoE con ~3B parámetros activos, lo que reduce el coste computacional por token frente a un denso de 35B.
+- Inferencia sobre NPUs Tenstorrent Tensix mediante ttnn, además de ejecución estándar en PyTorch/Transformers con `device_map="auto"`.
+- No incluye visión ni audio (pesos omitidos en esta variante).
+- No incluye decodificación especulativa (MTP omitido y drafting deshabilitado).
+- Soporte de tool calling y agentes: no confirmado en la información disponible para esta variante cuantizada.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: el caso principal es ejecutar un MoE de ~35 B en NPU Tensix usando tt-metal y ttnn, aprovechando la cuantizacion BFP4 para reducir el footprint a 21,2 GB y encajar en la memoria DRAM del dispositivo. Es adecuado porque los pesos ya estan empaquetados y verificados para ese backend.
-- Investigacion en cuantizacion BFP: el checkpoint sirve para reproducir y auditar el flujo de tensix-bfp-gptq, comparando la KL de 0,058006 frente a Q4_K_M (0,079161) y midiendo el impacto de bfloat4_b en los expertos frente a bfloat8_b en atencion.
-- Generacion de texto en ingles y coreano: chat multi-turno con plantilla de chat y modo thinking desactivable, util para asistentes en esos dos idiomas. La ventana de contexto no esta documentada, por lo que conviene validarla antes de usos con contexto largo.
-- Prototipado en Transformers: cargar text-bfp4/ con transformers 5.23.0 y PyTorch para validar respuestas antes de portar el modelo a ttnn, reduciendo el ciclo de iteracion entre desarrollo y hardware.
-- Benchmarking de hardware NPU: medir latencia y throughput de un MoE cuantizado en Tensix frente a GPU, usando el checkpoint como carga de trabajo representativa de un modelo de ~35 B.
-- Evaluacion de fidelidad de cuantizacion: usar el modelo como referencia para estudiar como afecta bfloat4_b a la calidad en tareas de texto en ingles y coreano, con la metrica KL ya publicada como linea base.
-- Integracion en pipelines de generacion de texto: al ser text-generation puro y licencia MIT, puede integrarse en servicios de generacion de texto donde el hardware objetivo sea Tensix o donde se requiera un checkpoint compacto de 21,2 GB.
+- Inferencia de texto en NPUs Tenstorrent: despliegue del modelo empaquetado en bfloat4_b/bfloat8_b sobre aceleradores Tensix para entornos con restricciones energéticas o de coste por vatio, aprovechando la reducción de 69,3 GB a 21,2 GB de pesos.
+- Servicio de chat multilingüe inglés-coreano: uso de la plantilla de chat con `enable_thinking=False` para respuestas directas en atención al cliente o asistentes internos, limitado a los dos idiomas declarados.
+- Generación de código en pipelines de desarrollo: integración vía Transformers 5.23.0 en herramientas de autocompletado o revisión, con la cautela de que el rendimiento en código no está validado en esta variante.
+- Prototipado de investigación en cuantización: uso del par de scripts `pack_tensix.py` y `verify_grid.py` para estudiar el impacto de bfloat4_b/bfloat8_b en calidad (KL 0,058) y comparar con otras estrategias de cuantización.
+- Evaluación de MoE de ~3B activos en hardware alternativo: banco de pruebas para medir throughput y latencia en Tensix frente a GPU, dado el tamaño manejable de 21,2 GB empaquetados.
+- Razonamiento con modo thinking controlable: tareas de análisis o resolución de problemas donde se active el modo thinking mediante la plantilla, desactivándolo para consultas simples y reducir latencia.
+- Despliegue en entornos con licencia permisiva: uso comercial interno gracias a la licencia MIT del modelo base y Apache 2.0 de los componentes heredados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica publicada es la divergencia KL frente a la referencia BF16:
+La model card solo publica la métrica de divergencia KL frente al modelo BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
 
-| Modelo / formato | Tamano empaquetado (GB) | KL media a BF16 (8.188 posiciones, en/ko) |
-|---|---|---|
-| Original BF16 (referencia) | no disponible | 0 |
-| text-bfp4/ (esta conversion) | 21,218 | 0,058006 |
-| Q4_K_M emparejado | no disponible | 0,079161 |
+| Metrica | Valor |
+|---|---|
+| Divergencia KL media vs BF16 | 0,058006 |
+| Posiciones evaluadas | 8.188 |
+| Idiomas de evaluacion | Inglés, coreano |
+| Tamano empaquetado | 21,218 GB |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria: el checkpoint empaquetado ocupa 21,218 GB; la carga en Transformers con dtype bfloat16 requiere espacio para pesos y activaciones, por lo que se recomienda al menos ~24 GB de memoria de acelerador para inferencia basica.
-- GPU recomendadas: no especificadas en la model card; por tamano, encaja en A100 40/80 GB, H100 y, con cuantizacion adicional o offload, en RTX 4090 (24 GB) de forma ajustada.
-- Cabe en consumer GPU: si, en RTX 4090 (24 GB) de forma ajustada; en GPUs de 16 GB no cabria sin offload o cuantizacion adicional.
-- Hardware objetivo principal: Tenstorrent Tensix (NPU), con pila tt-metal y ttnn; la model card incluye scripts pack_tensix.py y verify_grid.py para empaquetado y verificacion.
-- Opciones de despliegue: Transformers 5.23.0 + PyTorch (device_map="auto"); ttnn para Tensix. No se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en PyTorch: los pesos empaquetados suman 21,2 GB; en bf16 con `device_map="auto"` se requiere espacio adicional para activaciones y caché KV, por lo que se recomienda al menos 24-32 GB de memoria.
+- GPU recomendadas: A100 40/80 GB, H100, o GPUs consumer de 24 GB (RTX 3090, RTX 4090) con cuantización y offloading; no confirmado para GPUs de 16 GB.
+- NPUs objetivo: Tenstorrent Tensix (tt-metal/ttnn), con soporte nativo de bfloat4_b y bfloat8_b en layout TILE.
+- Cabe en GPU consumer: sí, en RTX 3090/4090 de 24 GB con gestión de memoria adecuada; en 16 GB requeriría offloading o cuantización adicional.
+- Opciones de despliegue: Transformers 5.23.0 + PyTorch; ttnn para Tensix; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B (base, BF16) | ~34,66 B | no disponible | BF16 safetensors | MIT | Hugging Face (ornith-ai) |
-| Esta conversion (BFP4 Tenstix) | ~34,66 B | no disponible | BFP4 (bfloat4_b / bfloat8_b) | MIT | Hugging Face (Xylolabs) |
-| Q4_K_M emparejado (referencia de cuantizacion) | ~34,66 B | no disponible | Q4_K_M | no disponible | no disponible |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Hardware objetivo | Notas |
+|---|---|---|---|---|---|---|
+| Ornith-1.5-35B-A3B-Tenstorrent-Tensix-BFP4 (este) | 34,66B | ~3B | no disponible | MIT | Tensix / GPU | Cuantización BFP4/BFP8, solo texto, KL 0,058 |
+| ornith-ai/Ornith-1.5-35B-A3B (base) | 34,66B | ~3B | no disponible | MIT | GPU | Pesos BF16 completos, incluye visión y MTP |
+| Qwen3.5 (componentes heredados) | no disponible | no disponible | no disponible | Apache 2.0 | GPU | Origen de atención y bloques según la model card |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento cualitativo frente a alternativas; la unica comparacion publicada es la KL frente a BF16 y Q4_K_M recogida en la seccion anterior.
+No se dispone de datos de benchmarks comparativos ni de otros modelos de la misma categoría en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una conversion cuantizada, no un modelo nuevo: hereda los sesgos y limitaciones del modelo base Ornith-1.5-35B-A3B, no documentados en esta model card.
-- Riesgo de alucinacion: inherente al modelo base; la cuantizacion BFP4 introduce una divergencia adicional (KL 0,058006) que puede degradar la fidelidad en tareas sensibles.
-- Solo texto: los pesos de vision y MTP se han omitido y el drafting esta deshabilitado, por lo que no hay capacidades multimodales ni decodificacion especulativa.
-- Idiomas limitados a ingles y coreano; no se declara soporte de castellano ni de otros idiomas.
-- Longitud de contexto no documentada; conviene verificarla antes de usos con contexto largo.
-- Dependencia de hardware: el checkpoint esta pensado para Tenstorrent Tensix (tt-metal/ttnn); su uso en GPU requiere la ruta de Transformers y no se garantiza el mismo rendimiento.
-- Requiere transformers 5.23.0 segun la model card; versiones distintas pueden no cargar los pesos correctamente.
-- Licencia MIT para el checkpoint, pero los componentes Qwen3.5 heredados mantienen Apache 2.0 y copyright de Alibaba Cloud; revisar NOTICE y UPSTREAM_QWEN_LICENSE antes de uso comercial.
-- No se documentan tool calling, soporte de agentes ni datos de entrenamiento (tokens, dataset, RLHF/DPO) en esta conversion.
+- Solo texto: los pesos de visión y de MTP se han omitido, por lo que no hay capacidades multimodales ni decodificación especulativa.
+- Idiomas limitados a inglés y coreano; no se garantiza calidad en castellano ni en otros idiomas.
+- La cuantización bfloat4_b en expertos enrutados introduce una divergencia media de KL de 0,058 frente a BF16, lo que puede degradar tareas sensibles a precisión (matemáticas, código, razonamiento largo).
+- No se han publicado benchmarks de tareas, por lo que el rendimiento real en MMLU, HumanEval o GSM8K es desconocido.
+- Longitud de contexto no documentada en esta variante; no asumir la del modelo base sin verificación.
+- Riesgo de alucinación inherente a modelos de lenguaje; no se documentan mitigaciones específicas.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Requiere Transformers 5.23.0 y, para Tensix, las herramientas ttnn y tensix-bfp-gptq v0.1.0; la compatibilidad con otras versiones no está garantizada.
+- La licencia MIT del modelo base convive con componentes Qwen3.5 bajo Apache 2.0; revisar `NOTICE` y `UPSTREAM_QWEN_LICENSE` antes de uso comercial.
+- El repositorio tiene 196 descargas y 0 likes en el momento de la consulta, lo que sugiere validación comunitaria escasa.
 
 ## Enlaces
 
-- Hugging Face (esta conversion): https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-Tenstorrent-Tensix-BFP4
+- Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Codigo tensix-bfp-gptq v0.1.0: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Herramientas (pack_tensix.py, verify_grid.py): https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Licencia del checkpoint: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-Tenstorrent-Tensix/blob/main/LICENSE
+- Repositorio de código tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Herramientas de empaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
+- Documentación Tenstorrent: https://docs.tenstorrent.com
+- Benchmarks comparativos: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-Tenstorrent-Tensix-BFP4/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-Tenstorrent-Tensix-BFP4/blob/main/LICENSE

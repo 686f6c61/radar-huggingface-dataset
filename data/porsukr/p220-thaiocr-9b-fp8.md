@@ -2,99 +2,101 @@
 
 ## Resumen
 
-P220-ThaiOCR-9B-FP8 es la variante cuantizada en FP8 dinámico de P220-ThaiOCR-9B, un modelo vision-lenguaje de 9.400 millones de parámetros especializado en documentos tailandeses. Lo desarrolla Porsuk Rungarunsrisuk y parte de Qwen/Qwen3.5-9B (licencia Apache-2.0), afinado con LoRA y posteriormente fusionado. El modelo resuelve la transcripción y comprensión de texto impreso y manuscrito, tablas, formularios, recibos, PDF gubernamentales y escaneos, devolviendo texto plano, Markdown o tablas HTML, además de responder preguntas sobre el contenido del documento sin reglas específicas por plantilla.
+P220-ThaiOCR-9B-FP8 es la versión cuantizada en FP8 dinámico de P220-ThaiOCR-9B, un modelo de visión-lenguaje de 9.410 millones de parámetros especializado en el reconocimiento y la comprensión de documentos tailandeses. Lo desarrolla Porsuk Rungarunsrisuk (usuario PorsukR en Hugging Face) y deriva del modelo base Qwen/Qwen3.5-9B, sobre el que se aplicó un ajuste fino con LoRA que después se fusionó con los pesos originales. La arquitectura es, por tanto, la de Qwen3.5, un transformer multimodal de tipo image-text-to-text empaquetado con la librería transformers.
 
-La relevancia actual del modelo radica en su rendimiento declarado en ThaiOCRBench: según el autor, obtiene la mejor media de 13 tareas entre los modelos abiertos comparados (0,674), por delante de Qwen3.6-35B-A3B (0,589) y OpenThai 2.0 27B, y supera a GPT-6 Luna; en tareas de transcripción se acerca a GPT-6.1 Sol. Esta variante FP8 está pensada para servir con vLLM en GPUs NVIDIA Ada o Hopper, con pesos en formato compressed-tensors y un tamaño de repositorio de 12,4 GB.
+El modelo resuelve un problema muy concreto: la digitalización fiable de documentos en tailandés, un idioma con escritura sin espacios entre palabras, abundantes diacríticos y una tradición tipográfica que complica el OCR convencional. P220 procesa texto impreso y manuscrito, tablas, formularios, recibos, PDF gubernamentales y escaneos, y devuelve texto plano, tablas en Markdown o HTML, o respuestas a preguntas sobre el contenido del documento sin necesidad de reglas o plantillas por tipo de documento.
 
-El modelo solo admite tailandés e inglés, opera con el modo "thinking" desactivado por defecto y está publicado bajo licencia Apache-2.0, lo que facilita su uso comercial. Su tamaño de 9B lo sitúa en un rango manejable para despliegues de OCR documental en producción sin depender de APIs cerradas.
+La relevancia actual del modelo está en sus resultados: según la model card, supera a todos los modelos abiertos probados en ThaiOCRBench, incluidos Qwen3.6-35B-A3B y OpenThai 2.0 27B, y también a GPT-6 Luna, además de situarse por encima de GPT-6.1 Sol en la media de las cinco tareas de transcripción. La versión FP8 está pensada para servir el modelo en vLLM sobre GPUs NVIDIA Ada y Hopper, con un tamaño de repositorio de 12,4 GB. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en transformer (Qwen3.5-9B, tag `qwen3_5`), con codificador de imagen y decodificador de lenguaje |
-| Parámetros totales | 9.409.813.744 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (`--max-model-len 32768` en el ejemplo de vLLM) |
-| Tipos de cuantización | FP8 dinámico (esta variante); el proyecto ofrece además BF16, W4A16 (INT4 weight-only), NVFP4 y GGUF (BF16, Q8_0, Q4_K_M, Q3_K_M, Q2_K) |
-| Idiomas soportados | Tailandés (th), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato compressed-tensors (FP8), compatible con transformers y vLLM |
+| Arquitectura | Transformer multimodal image-text-to-text (base Qwen3.5-9B, ajuste fino con LoRA fusionado) |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de despliegue usa `--max-model-len 32768` |
+| Tipos de cuantizacion | FP8 dinamico (esta version); el proyecto ofrece ademas BF16, W4A16, NVFP4 y GGUF (BF16, Q8_0, Q4_K_M, Q3_K_M, Q2_K) |
+| Idiomas soportados | Tailandes (th) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con compressed-tensors (FP8); existen variantes GGUF |
+| Tamano del repositorio | 12,4 GB |
+| Modo thinking | Desactivado por defecto en la plantilla de chat |
+| Fecha de creacion | 31 de octubre de 2026 (actualizado el 24 de noviembre de 2026, v1.1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un vision-lenguaje construido sobre Qwen3.5-9B, un transformer con codificador visual y decodificador de lenguaje. El autor indica que el ajuste se realizó con LoRA sobre el modelo base y que los adaptadores se fusionaron en los pesos finales. No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición exacta del dataset, más allá de que el objetivo era el OCR de documentos tailandeses (texto impreso y manuscrito, tablas, formularios, recibos, PDF y escaneos). Tampoco se especifica si hubo RLHF o DPO.
+P220-ThaiOCR-9B parte de Qwen/Qwen3.5-9B, un modelo de visión-lenguaje de 9B parámetros con licencia Apache 2.0. Sobre ese modelo base se realizó un ajuste fino con LoRA que posteriormente se fusionó en los pesos, de modo que la inferencia no requiere adaptadores adicionales. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, más allá de indicar que la versión v1.1 se reentrenó con un conjunto de datos mejorado y una receta de entrenamiento actualizada. Tampoco se documenta si hubo RLHF o DPO.
 
-La innovación técnica destacable está en el proceso de cuantización: las variantes de 4, 3 y 2 bits en GGUF usan una imatrix construida a partir de texto OCR tailandés, y W4A16 y NVFP4 se calibraron sobre el mismo texto, mientras que FP8 y GGUF Q8_0 no requieren calibración. Según el autor, todos los ficheros publicados se evaluaron sobre los conjuntos de validación completos. La variante FP8 es cuantización dinámica, sin calibración, y está empaquetada en formato compressed-tensors para su uso con vLLM. El modelo se entrenó y evaluó sin modo "thinking", y la plantilla de chat incluida lo desactiva por defecto.
+La innovación principal no está en la arquitectura, sino en el proceso de cuantización: cada archivo cuantizado se generó desde los pesos BF16 con el objetivo explícito de preservar la calidad en OCR tailandés. Los archivos GGUF de 4, 3 y 2 bits usan una imatrix construida a partir de texto OCR tailandés, y W4A16 y NVFP4 se calibraron sobre el mismo texto, mientras que FP8 y GGUF Q8_0 no requieren calibración. Según la model card, todos los archivos publicados se probaron sobre los conjuntos de validación completos. El modelo se entrenó y evaluó sin modo thinking, y la plantilla de chat incluida lo desactiva por defecto.
 
 ## Capacidades
 
-- Transcripción de texto impreso y manuscrito en tailandés, con salida en texto plano, Markdown o tablas HTML.
-- Comprensión de documentos: tablas, formularios, recibos, PDF gubernamentales y escaneos, sin reglas por plantilla.
-- Respuesta a preguntas sobre el contenido de un documento (información clave, clasificación, gráficos, diagramas).
-- Generación de salida estructurada (JSON de bloques de texto, encabezados y tablas) para páginas de PDF.
-- Capacidades multilingües limitadas a tailandés e inglés.
-- Entrada multimodal imagen-texto mediante el pipeline `image-text-to-text` y la API compatible con OpenAI de vLLM.
-- Modo conversacional multi-turno (tag `conversational`), con "thinking" desactivado por defecto y controlable mediante `chat_template_kwargs`.
-- No se documenta soporte de tool calling, function calling ni de agentes multi-paso en la información disponible.
+- Reconocimiento de texto impreso en tailandés, con una tasa de error de caracteres (CER) del 0,72 % en el conjunto ocr_th tras la versión v1.1.
+- Reconocimiento de texto manuscrito, con un CER del 16,8 % en el conjunto iapp en v1.1 (frente al 24,4 % de la versión anterior).
+- Transcripción de páginas completas a texto plano, Markdown o tablas HTML.
+- Comprensión de documentos: extracción de información clave, clasificación de documentos, interpretación de gráficos, diagramas e infografías.
+- Procesamiento de formularios, recibos, PDF gubernamentales y escaneos sin reglas por plantilla.
+- Respuesta a preguntas sobre el contenido de una imagen de documento (pipeline image-text-to-text conversacional).
+- Soporte bilingüe tailandés-inglés.
+- Compatible con la API de OpenAI a través de vLLM (`/v1/chat/completions`), lo que facilita su integración en pipelines existentes.
+- No se documenta en la información disponible soporte de tool calling, function calling, agentes multi-paso, audio ni otras modalidades más allá de imagen y texto.
 
 ## Casos de uso
 
-- Digitalización de archivos gubernamentales tailandeses: el modelo convierte PDF y escaneos en texto plano o JSON estructurado (bloques de texto, encabezados, tablas), lo que permite indexar y buscar en corpus administrativos sin definir plantillas por documento.
-- Automatización de cuentas y recibos: extracción de líneas de detalle, importes y fechas de recibos y facturas en tailandés para alimentar sistemas de contabilidad, gracias a su capacidad de parseo de tablas.
-- Procesamiento de formularios manuscritos: lectura de campos rellenados a mano en tailandés, útil en trámites bancarios, seguros o administración pública donde el OCR clásico falla con caligrafía.
-- Enriquecimiento de pipelines RAG: conversión de documentos escaneados a Markdown con tablas preservadas antes de la fragmentación e indexación, manteniendo la estructura semántica del original.
-- Atención al cliente sobre documentos: un asistente que recibe una imagen de un documento del usuario y responde preguntas sobre su contenido (importes, condiciones, clasificación), con contexto de 32.768 tokens para páginas densas.
-- Moderación y clasificación documental: categorización automática de documentos entrantes (tipo de formulario, organismo emisor, presencia de datos clave) mediante preguntas directas al modelo sobre la imagen.
-- Despliegue en infraestructura propia con vLLM: al ser FP8 y caber en GPUs Ada/Hopper, permite servir OCR a escala con la API compatible con OpenAI, sin dependencia de proveedores externos.
+- Digitalización masiva de archivos gubernamentales tailandeses: el modelo está evaluado específicamente sobre tres conjuntos de documentos del gobierno de Tailandia, donde supera a GPT-6.1 Sol según la model card, lo que lo hace adecuado para proyectos de archivística y administración pública que necesitan convertir PDF escaneados en texto estructurado.
+- Extracción de datos de recibos y facturas: con salida en JSON o Markdown, se puede usar para poblar sistemas de contabilidad y ERP a partir de fotografías o escaneos de recibos tailandeses, incluyendo tablas de importes e ítems.
+- Procesamiento de formularios manuscritos: la mejora en CER de manuscrito (16,8 % en v1.1) permite usarlo en la digitalización de formularios rellenados a mano, como solicitudes, encuestas o registros médicos.
+- Atención al cliente sobre documentos: al ser un modelo conversacional image-text-to-text, puede responder preguntas de un usuario sobre el contenido de una imagen (por ejemplo, "¿cuál es la fecha de vencimiento de este contrato?") en tailandés o inglés.
+- Digitalización de libros y prensa histórica: la combinación de OCR impreso de alta precisión y contexto de hasta 32.768 tokens en el ejemplo de despliegue permite procesar páginas densas con titulares, columnas y tablas en una sola pasada.
+- Automatización de back-office bancario y de seguros: clasificación y extracción de información de documentos de identidad, pólizas y extractos, con despliegue en vLLM sobre GPUs Ada o Hopper y cuantización FP8 para reducir el coste por página.
+- Integración en pipelines RAG documentales: la salida en Markdown o HTML facilita la indexación posterior de documentos tailandeses en sistemas de búsqueda semántica, manteniendo la estructura de tablas y encabezados.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card del autor. Todas las evaluaciones se ejecutaron en el mismo hardware y con el mismo código de puntuación; los modelos con dos ejecuciones se promediaron. En ThaiOCRBench (13 tareas, 2.808 ítems, mayor es mejor):
+Los datos disponibles en la model card son parciales: se mencionan resultados agregados de ThaiOCRBench y CER por conjunto, pero la tabla completa de las 13 tareas no está incluida en la información proporcionada.
 
-| Modelo | Media 13 tareas |
-|---|---|
-| GPT-6.1 Sol (cerrado, thinking low) | 0,738 |
-| **P220-ThaiOCR-9B** | **0,674** |
-| Qwen3.6-35B-A3B | 0,589 |
-| P110-ThaiOCR-4B | 0,572 |
-| Qwen3.5-9B (base) | 0,462 |
+| Benchmark / metrica | P220-ThaiOCR-9B v1.1 | P220-ThaiOCR-9B v1.0 | Referencia citada |
+|---|---|---|---|
+| ThaiOCRBench, media de 13 tareas | 0,696 | 0,674 | No disponible en detalle |
+| ThaiOCRBench, manuscrito | 0,546 | 0,475 | No disponible en detalle |
+| ThaiOCRBench, media de transcripcion (5 tareas) | 0,662 | No disponible | GPT-6.1 Sol: 0,652 |
+| CER manuscrito (iapp) | 16,8 % | 24,4 % | No disponible en detalle |
+| CER texto impreso (ocr_th) | 0,72 % | 1,35 % | No disponible en detalle |
 
-En las 5 tareas de transcripción, P220 obtiene una media de 0,635 frente a 0,652 de GPT-6.1 Sol: supera al modelo cerrado en reconocimiento de texto, parseo de tablas y parseo de documentos, y queda por debajo en OCR de página completa y manuscrito. La información proporcionada no incluye la tabla desglosada por tarea ni resultados de benchmarks generales como MMLU, HumanEval o GSM8K. El autor afirma además que el fichero GGUF Q2_K (3,9 GB) obtiene menor CER que P110-ThaiOCR-4B en BF16 y que la mayoría de modelos comparados, incluido GPT-6 Luna.
+Según la model card, P220 supera a GPT-6.1 Sol en la media de transcripción de ThaiOCRBench, en manuscrito, reconocimiento de texto, parsing de tablas, parsing de gráficos e infografías, y en los conjuntos openthaigpt crops y los tres conjuntos de documentos del gobierno tailandés. También afirma que supera a todos los modelos abiertos probados, incluidos Qwen3.6-35B-A3B y OpenThai 2.0 27B, y a GPT-6 Luna. No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K, que además quedan fuera del propósito del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para esta variante FP8: en torno a 10-12 GB solo para pesos (9,4B parámetros a 1 byte por parámetro, más overhead de escalas y metadatos de compressed-tensors); con caché KV para 32.768 tokens y procesamiento de imágenes conviene reservar 16-24 GB.
-- GPU recomendadas para FP8: NVIDIA Ada (L40S, RTX 4090) y Hopper (H100, H200). El autor indica FP8 para Ada/Hopper, W4A16 para Ampere, NVFP4 para Blackwell y GGUF para CPU, Mac u Ollama.
-- En GPU de consumo: la variante FP8 puede caber en una RTX 4090 (24 GB) con contexto moderado; para GPUs con menos VRAM o sin soporte FP8, usar las variantes GGUF Q4_K_M o Q3_K_M/Q2_K.
-- Opciones de despliegue: vLLM (probado con vLLM 0.29.0 y transformers 5.17.0) mediante `vllm serve PorsukR/P220-ThaiOCR-9B-FP8 --max-model-len 32768`; llama.cpp u Ollama con los ficheros GGUF; la librería transformers también está soportada.
+- VRAM estimada para FP8: los pesos ocupan aproximadamente 9,4 GB en FP8 (12,4 GB de repositorio incluyen otros artefactos), por lo que se necesita margen adicional para la caché KV y las imágenes; con contexto de 32.768 tokens conviene reservar al menos 24 GB en total.
+- GPUs recomendadas para esta versión: NVIDIA Ada (L4, L40S, RTX 4090) y Hopper (H100, H200). Para Blackwell existe la variante NVFP4; para Ampere, la W4A16; para CPU, Mac u Ollama, la GGUF.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con FP8 y contexto moderado; para GPUs con menos memoria, la variante GGUF Q4_K_M o Q3_K_M es la opción indicada por el autor.
+- Despliegue: vLLM (probado con vLLM 0.29.0 y transformers 5.17.0), con el comando `vllm serve PorsukR/P220-ThaiOCR-9B-FP8 --max-model-len 32768`; también hay archivos GGUF para llama.cpp y Ollama.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ThaiOCRBench (13 tareas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ThaiOCRBench (media 13 tareas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **P220-ThaiOCR-9B-FP8** | 9,4B | 32.768 | 0,674 | Apache-2.0 | Hugging Face (BF16, FP8, W4A16, NVFP4, GGUF) |
-| Qwen3.6-35B-A3B | 35B (MoE) | no disponible | 0,589 | no disponible | no disponible |
-| P110-ThaiOCR-4B | 4B | no disponible | 0,572 | no disponible | Hugging Face (BF16 y cuantizaciones) |
-| Qwen3.5-9B (base) | 9B | no disponible | 0,462 | Apache-2.0 | Hugging Face |
-| GPT-6.1 Sol | cerrado | no disponible | 0,738 | propietaria | API |
-| GPT-6 Luna | cerrado | no disponible | no disponible (por debajo de P220 según el autor) | propietaria | API |
+| P220-ThaiOCR-9B-FP8 | 9,41 B | No disponible (ejemplo con 32.768) | 0,696 (v1.1) | Apache 2.0 | Hugging Face, varias cuantizaciones |
+| Qwen3.6-35B-A3B | 35 B (MoE) | No disponible | Inferior a P220 segun la model card | No disponible en la informacion | No disponible en la informacion |
+| OpenThai 2.0 27B | 27 B | No disponible | Inferior a P220 segun la model card | No disponible en la informacion | No disponible en la informacion |
+| GPT-6.1 Sol (cerrado) | No disponible | No disponible | 0,652 en media de transcripcion (5 tareas) | Propietaria | API |
+| GPT-6 Luna (cerrado) | No disponible | No disponible | Inferior a P220 segun la model card | Propietaria | API |
 
-P220 destaca por ofrecer la mejor media entre los modelos abiertos comparados con solo 9,4B parámetros, por delante de un MoE de 35B, y por publicar variantes para todos los rangos de hardware con licencia Apache-2.0.
+La comparación se basa exclusivamente en las afirmaciones de la model card; no se dispone de los resultados numéricos completos de los modelos competidores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a tailandés e inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- Riesgo de repeticiones descontroladas: el ejemplo del autor fija `max_tokens=4096` para "detener una repetición desbocada poco frecuente"; en páginas muy densas hay que subir el límite.
-- El modo "thinking" está desactivado por defecto y el modelo se entrenó sin él; activarlo no aporta mejoras documentadas.
-- Solo se han publicado resultados en ThaiOCRBench; no hay benchmarks generales (MMLU, HumanEval, GSM8K) ni evaluaciones independientes.
-- Los datos de benchmarks proceden del propio autor, con posibles sesgos de selección de prompts y configuración; GPT-6.1 Sol se ejecutó con thinking en nivel bajo y el resto sin thinking, lo que limita la comparación directa.
-- En ThaiOCRBench, 15 de los 2.808 ítems fueron filtrados por la API de Luna y puntuados como 0, lo que afecta ligeramente a la comparativa con modelos cerrados.
-- No se documentan sesgos específicos, pero al estar especializado en documentos tailandeses puede heredar sesgos del corpus de entrenamiento y del modelo base.
-- Riesgo de alucinación en campos poco legibles o manuscritos difíciles; para producción conviene validar la salida estructurada (por ejemplo, el JSON de página) y aplicar comprobaciones de esquema.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden imponer obligaciones adicionales no detalladas en la información disponible.
-- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en pipelines que dependan de function calling.
+- El modelo está especializado en tailandés e inglés; su rendimiento en otros idiomas no está documentado y previsiblemente será muy inferior.
+- El modo thinking está desactivado por defecto y el modelo se entrenó sin él; activarlo no aporta mejoras y puede degradar la salida.
+- La model card advierte de que existe una rara repetición descontrolada en la generación, por lo que recomienda fijar `max_tokens` (4096 en el ejemplo) y elevarlo solo en páginas muy densas.
+- Riesgo de alucinación inherente a los modelos generativos: en tareas de transcripción, el prompt recomendado insiste en no resumir, no omitir y no añadir explicaciones, lo que sugiere que sin instrucciones estrictas el modelo puede parafrasear.
+- Los benchmarks de la model card fueron ejecutados por el propio autor; no se dispone de una evaluación independiente en la información proporcionada.
+- El modelo base Qwen3.5-9B y el ajuste fino pueden arrastrar sesgos presentes en los datos de entrenamiento, no documentados en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base Qwen3.5-9B.
+- El repositorio tiene solo 46 descargas y 0 likes en el momento de la consulta, lo que indica una adopción todavía muy limitada y poca validación por parte de la comunidad.
+- La fecha de creación (octubre de 2026) y las referencias a GPT-6.1 Sol y GPT-6 Luna sitúan el modelo en un contexto temporal que conviene contrastar antes de usarlo como referencia en producción.
 
 ## Enlaces
 
@@ -103,7 +105,6 @@ P220 destaca por ofrecer la mejor media entre los modelos abiertos comparados co
 - Variante W4A16: https://huggingface.co/PorsukR/P220-ThaiOCR-9B-W4A16
 - Variante NVFP4: https://huggingface.co/PorsukR/P220-ThaiOCR-9B-NVFP4
 - Variante GGUF: https://huggingface.co/PorsukR/P220-ThaiOCR-9B-GGUF
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset ThaiOCRBench: https://huggingface.co/datasets/typhoon-ai/ThaiOCRBench
-- Repositorio de vLLM: https://github.com/vllm-project/vllm
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-9B
+- Dataset ThaiOCRBench: https://huggingface.co/datasets/typhoon-ai/ (referencia incompleta en la información proporcionada)
+- CHANGELOG del proyecto: no disponible como enlace directo en la información proporcionada

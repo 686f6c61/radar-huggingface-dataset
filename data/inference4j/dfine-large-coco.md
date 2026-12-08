@@ -2,92 +2,94 @@
 
 ## Resumen
 
-D-FINE Large (COCO) en formato ONNX es la exportación del detector de objetos D-FINE Large desarrollado por el grupo USTC (Universidad de Ciencia y Tecnología de China), publicado originalmente por Peng et al. bajo el nombre de "Redefine Bounding Box Regression for DETR-based Object Detection". Este repositorio concreto, mantenido por `inference4j`, empaqueta los pesos en ONNX para su uso con la librería Java homónima de inferencia, sin dependencia de PyTorch en tiempo de ejecución.
+D-FINE Large (COCO) en formato ONNX es la exportación del detector de objetos D-FINE en su variante *large*, entrenado sobre el conjunto COCO 2017 con 80 clases. D-FINE, acrónimo de *Redefine Bounding Box Regression for DETR-based Object Detection*, es un trabajo del grupo de Peng et al. en la USTC que reformula la regresión de cajas del DETR para mejorar precisión y velocidad de convergencia. Este repositorio concreto es un espejo sin modificaciones del export de `onnx-community`, publicado por `inference4j` para su uso desde una librería de inferencia en Java.
 
-El modelo resuelve detección de objetos sobre las 80 clases de COCO con una arquitectura transformer tipo DETR, sin necesidad de supresión no máxima (NMS) en el post-procesado, lo que simplifica los pipelines de despliegue. Reporta un COCO AP de 54,0 en val2017 según los autores originales, una cifra competitiva frente a detectores YOLO de tamaño similar.
+El modelo resuelve detección de objetos genérica en imágenes RGB de 640×640 píxeles, devolviendo hasta 300 detecciones con logits por clase y cajas normalizadas. Su interés principal es la licencia Apache-2.0: ofrece una alternativa comercialmente permisiva y no copyleft frente a detectores YOLO (YOLOv8, YOLO26) que se distribuyen bajo AGPL-3.0, lo que simplifica su integración en productos propietarios.
 
-Su relevancia actual radica en la licencia Apache-2.0: ofrece una alternativa comercialmente permisiva y no copyleft a YOLOv8 y YOLO26, que se distribuyen bajo AGPL-3.0. El repositorio ocupa 0,1 GB y está pensado para integración en aplicaciones Java mediante `DetrDetector.dfineLarge()`.
+Arquitectónicamente es un transformer detector de la familia DETR, sin Non-Maximum Suppression en post-proceso, con un tamaño de repositorio de 0,1 GB en formato ONNX. No se dispone de información sobre el número exacto de parámetros en la model card proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | D-FINE Large (detector transformer basado en DETR) |
+| Arquitectura | D-FINE Large (transformer detector de la familia DETR) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 640x640) |
-| Tipos de cuantizacion | no disponible (el repo contiene pesos ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (modelo de visión, entrada fija 640×640) |
+| Tipos de cuantizacion | no disponible (el repositorio contiene pesos ONNX; no se detallan variantes cuantizadas) |
+| Idiomas soportados | no disponible (tarea de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-D-FINE es un detector basado en DETR (Detection Transformer) que reformula la regresión de cajas delimitadoras. La variante Large emplea un backbone y un decoder transformer que predicen directamente un conjunto fijo de 300 detecciones por imagen, eliminando la necesidad de NMS. La entrada es un tensor `pixel_values` de forma `[batch, 3, 640, 640]` en RGB, normalizado a 0-1 con redimensionado bilineal (sin letterbox). La salida consta de `logits` de forma `[batch, 300, 80]` (logits crudos a los que hay que aplicar sigmoid) y `pred_boxes` de forma `[batch, 300, 4]` en formato normalizado `[cx, cy, w, h]`.
+D-FINE es un detector basado en transformer de la estirpe DETR. La innovación central del trabajo original es la redefinición de la regresión de cajas delimitadoras: en lugar de predecir directamente las coordenadas, el modelo reformula la tarea para estabilizar y acelerar el entrenamiento del decodificador DETR, mejorando la calidad de las cajas predichas. El export ONNX mantiene la arquitectura completa del detector, con entrada `pixel_values` de forma `[batch, 3, 640, 640]` en RGB normalizado a 0-1 (redimensionado bilineal, sin letterbox) y dos salidas: `logits` de forma `[batch, 300, 80]` (logits crudos, requieren sigmoide) y `pred_boxes` de forma `[batch, 300, 4]` en formato normalizado `[cx, cy, w, h]`.
 
-El entrenamiento se realizó sobre el conjunto COCO con sus 80 clases, según reportan los autores originales. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un detector). La innovación técnica destacable es la reformulación de la regresión de cajas que da nombre al modelo, orientada a mejorar la precisión de localización en detectores DETR. El repositorio es una conversión a ONNX del modelo PyTorch original, realizada por `onnx-community` y replicada por `inference4j` para su librería Java.
+El entrenamiento se realizó sobre COCO 2017 con 80 clases. No se detalla en la información disponible el número de tokens o imágenes de entrenamiento, la composición exacta del dataset más allá de COCO, ni si se aplicaron etapas de refinamiento posteriores. El post-proceso recomendado consiste en convertir `[cx, cy, w, h]` a `[x1, y1, x2, y2]` escalado a las dimensiones de la imagen y filtrar por umbral de confianza superior a 0,5; no se requiere NMS.
 
 ## Capacidades
 
-- Detección de objetos en imágenes para las 80 clases de COCO (persona, vehículo, animales, mobiliario, electrodomésticos, etc.).
-- Predicción directa de 300 cajas por imagen con sus puntuaciones de clase, sin post-procesado NMS.
-- Salida de logits crudos y cajas normalizadas, lo que permite umbralizar la confianza (por ejemplo, > 0,5) según el caso de uso.
-- Inferencia en Java mediante la librería `inference4j` (clase `DetrDetector.dfineLarge()`), sin dependencia de PyTorch.
-- Ejecución sobre runtime ONNX, lo que facilita el despliegue en entornos JVM y en servicios sin stack de Python.
-- No soporta tool calling, agentes, razonamiento multi-paso, ni capacidades multilingües, de audio o de visión generativa: es un detector puro.
+- Detección de objetos en imágenes RGB con 80 clases del estándar COCO (personas, vehículos, animales, mobiliario, alimentos, etc.).
+- Salida de hasta 300 detecciones por imagen con puntuación por clase y caja delimitadora.
+- Inferencia sin Non-Maximum Suppression, lo que simplifica el pipeline de post-proceso.
+- Ejecución en formato ONNX, compatible con runtimes ONNX (ONNX Runtime, entre otros) y con la librería Java inference4j mediante `DetrDetector.dfineLarge()`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo puramente visual de detección.
+- No dispone de capacidades multilingües ni de procesamiento de lenguaje natural.
+- No se documentan capacidades adicionales como segmentación, pose o clasificación de imagen completa.
 
 ## Casos de uso
 
-- Moderación de imágenes en aplicaciones Java: el modelo puede detectar personas, vehículos u objetos sensibles en fotos subidas por usuarios, integrándose directamente en el backend JVM mediante `inference4j` sin necesidad de un microservicio Python.
-- Análisis de tráfico urbano: con entrada 640x640 y 300 detecciones por imagen, es adecuado para contar vehículos y peatones en fotogramas de cámaras de vigilancia, filtrando por umbral de confianza.
-- Automatización de inventario en retail: detección de productos y estanterías en fotografías de tienda, aprovechando la licencia Apache-2.0 para uso comercial sin obligaciones copyleft.
-- Procesamiento por lotes de imágenes en pipelines de datos: al no requerir NMS, el post-procesado es trivial (conversión de `[cx, cy, w, h]` a `[x1, y1, x2, y2]` y filtrado por score), lo que simplifica la vectorización en lotes.
-- Sistemas de asistencia a la conducción en prototipos: detección de peatones, señales y vehículos en imágenes de cámara, con la ventaja de una licencia permisiva frente a alternativas AGPL.
-- Indexado y etiquetado automático de archivos multimedia: generación de metadatos de objetos presentes en una fototeca, ejecutable en JVM dentro de herramientas de gestión documental.
-- Integración en aplicaciones de escritorio o Android basadas en Java: el formato ONNX y la librería `inference4j` permiten desplegar el detector en entornos sin Python, aunque el rendimiento dependerá del runtime ONNX disponible.
+- Moderación de contenido visual: el detector puede filtrar imágenes que contengan personas, armas u objetos sensibles antes de su publicación, aprovechando su licencia Apache-2.0 para integrarse en plataformas propietarias sin obligaciones copyleft.
+- Analítica de videovigilancia: procesar fotogramas de cámaras de seguridad para contar personas o vehículos en escenas urbanas, con post-proceso directo por umbral de confianza y sin NMS.
+- Inventario y logística: detectar productos o palés en imágenes de almacén para tareas de control de stock, usando las 80 clases COCO o afinando el modelo sobre un dataset propio.
+- Automoción y conducción asistida: identificar peatones, vehículos, señales y semáforos en imágenes de cámara frontal, como componente de un pipeline de percepción.
+- Procesamiento de imágenes en aplicaciones Java: integrar detección de objetos en servicios backend con JVM mediante inference4j, sin depender de Python en producción.
+- Análisis de imágenes en investigación: servir como baseline reproducible para comparar detectores DETR frente a YOLO en experimentos académicos, con pesos ONNX estables y licencia permisiva.
+- Pre-etiquetado de datasets: generar cajas candidatas automáticamente para acelerar el etiquetado humano en proyectos de visión por computador.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Fuente |
-|---|---|---|
-| COCO AP (val2017) | 54,0 | Reportado por los autores de D-FINE |
+| Benchmark | Resultado |
+|---|---|
+| COCO AP (val2017) | 54,0 |
 
-No se han publicado en la información disponible resultados adicionales de benchmarks (AP50, AP75, AP small/medium/large, latencia o throughput) para esta exportación ONNX concreta. Los 54,0 de COCO AP corresponden al modelo original según los autores, no a una medición independiente de esta conversión.
+El dato de COCO AP procede de los autores originales de D-FINE, según indica la model card. No se han publicado en la información disponible resultados desglosados por categoría, latencia ni throughput para este export ONNX concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,1 GB, lo que sugiere que los pesos en ONNX caben holgadamente en GPUs de consumo, aunque no se documenta la huella exacta en memoria durante la inferencia.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio (0,1 GB) y la resolución de entrada (640x640), es plausible su ejecución en GPUs de consumo como RTX 3060 o superiores, pero no hay datos oficiales que lo confirmen.
-- ¿Cabe en GPU de consumo? No confirmado oficialmente; el tamaño de los pesos sugiere que sí, pero se desconoce el consumo real de memoria del runtime ONNX.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime) y la librería Java `inference4j` mediante `DetrDetector.dfineLarge()`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de objetos).
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 0,1 GB, por lo que los pesos en FP32 ocupan del orden de 100 MB y la inferencia con batch pequeño requiere pocos cientos de MB adicionales para activaciones.
+- GPU recomendadas: no se especifican en la model card. Por tamaño, cualquier GPU con al menos 2-4 GB de VRAM debería poder ejecutar el modelo en FP32 con batch 1.
+- Cabe en GPU de consumo: previsiblemente sí, en tarjetas como RTX 3060, RTX 4060 o superiores, aunque no se confirma con datos oficiales.
+- Opciones de despliegue: ONNX Runtime (principal), inference4j para Java; no se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de detección.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | COCO AP | Licencia | Formato |
+| Modelo | Arquitectura | Parámetros | Contexto / entrada | COCO AP | Licencia |
 |---|---|---|---|---|---|
-| D-FINE Large (este) | no disponible | imagen 640x640 | 54,0 | Apache-2.0 | ONNX |
-| YOLOv8 (variante grande) | no disponible en la información | imagen (resolución configurable) | no disponible | AGPL-3.0 | PyTorch, ONNX, etc. |
-| YOLO26 | no disponible en la información | imagen (resolución configurable) | no disponible | AGPL-3.0 | no disponible |
+| D-FINE Large (este modelo) | Transformer DETR | no disponible | 640×640 | 54,0 | Apache-2.0 |
+| YOLOv8 (variantes grandes) | CNN | no disponible en esta ficha | entrada configurable | no disponible | AGPL-3.0 |
+| YOLO26 | CNN | no disponible en esta ficha | entrada configurable | no disponible | AGPL-3.0 |
+| DETR original | Transformer DETR | no disponible en esta ficha | 800×1333 típico | no disponible | Apache-2.0 |
 
-La comparativa se limita a lo que la model card menciona explícitamente: D-FINE Large se presenta como alternativa permisiva (Apache-2.0) a YOLOv8 y YOLO26 (AGPL-3.0). No se dispone en la información proporcionada de cifras de parámetros, contexto ni benchmarks de los modelos YOLO para una comparación cuantitativa rigurosa.
+La comparativa se limita a lo indicado en la model card: D-FINE se presenta como alternativa no copyleft a YOLOv8 y YOLO26, cuya licencia AGPL-3.0 restringe el uso comercial cerrado. No se dispone de cifras de parámetros ni de AP de los competidores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de visión puro: no procesa lenguaje, no soporta tool calling ni agentes; cualquier uso conversacional requeriría combinarlo con otro modelo.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre COCO, hereda los sesgos de representación de dicho dataset (posible infrarrepresentación de ciertas culturas, contextos y condiciones de iluminación).
-- Riesgo de alucinación: en detección de objetos se traduce en falsos positivos y cajas mal localizadas; el umbral de confianza (> 0,5 sugerido) debe calibrarse según la aplicación.
-- Limitaciones de idioma: no aplica, pero tampoco hay soporte multilingüe por ser un detector.
-- Restricciones de licencia: Apache-2.0 permite uso comercial sin obligaciones copyleft, pero conviene verificar la licencia del modelo original de USTC y de la conversión de `onnx-community`, ya que la cadena de procedencia debe respetarse.
-- Caveat de producción: los 54,0 de COCO AP son la cifra reportada por los autores del modelo original, no una medición de esta exportación ONNX; la conversión podría introducir pequeñas diferencias numéricas.
-- Sin datos de latencia, throughput ni huella de memoria: es necesario medir en el hardware objetivo antes de comprometerse a un despliegue en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria de esta conversión concreta.
+- Solo detecta las 80 clases de COCO; objetos fuera de ese vocabulario no se reconocerán correctamente.
+- Entrada fija de 640×640 con redimensionado bilineal sin letterbox: objetos muy pequeños o con relaciones de aspecto extremas pueden degradarse.
+- Es un modelo de visión sin capacidades de lenguaje, razonamiento ni tool calling; no debe confundirse con un modelo generativo.
+- No se documentan sesgos específicos, pero al entrenarse sobre COCO hereda los desequilibrios de ese dataset (por ejemplo, sobrerrepresentación de escenas cotidianas y de determinadas categorías).
+- Riesgo de falsos positivos y negativos inherente a la detección; el umbral de 0,5 es una recomendación, no un valor óptimo universal.
+- No se dispone de información sobre cuantizaciones ni sobre rendimiento verificado del export ONNX frente al modelo PyTorch original.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda conservar los avisos de atribución del trabajo original (USTC / Peng et al.).
+- El repositorio tiene solo 50 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/inference4j/dfine-large-coco
-- Modelo original en USTC: https://huggingface.co/ustc-community/dfine-large-coco
-- Conversión ONNX de onnx-community: https://huggingface.co/onnx-community/dfine_l_coco-ONNX
-- Repositorio GitHub de D-FINE: https://github.com/Peterande/D-FINE
+- Repositorio Hugging Face: https://huggingface.co/inference4j/dfine-large-coco
+- Modelo original: https://huggingface.co/ustc-community/dfine-large-coco
+- Export ONNX de referencia: https://huggingface.co/onnx-community/dfine_l_coco-ONNX
+- Repositorio de código D-FINE: https://github.com/Peterande/D-FINE
 - Librería inference4j: https://github.com/inference4j/inference4j
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

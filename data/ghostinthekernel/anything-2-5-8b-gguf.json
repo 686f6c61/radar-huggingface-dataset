@@ -46,21 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ghostinthekernel/Anything-1.5-3B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/ghostinthekernel/Anything-1.5-3B-GGUF",
-      "snippet": "Machine learning model with 3B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "ghostinthekernel (Ariel Scott) - Hugging Face",
-      "url": "https://huggingface.co/ghostinthekernel",
-      "snippet": "6 days ago · User profile of Ariel Scott on Hugging Face"
-    },
-    {
-      "title": "Import an LLM into AnythingLLM ~ AnythingLLM",
-      "url": "https://docs.anythingllm.com/import-custom-models",
-      "snippet": "Oct 26, 2026 · Now you can select and save this model as your LLM! You can also import any GGUF repo from Hugging Face from …Read more"
-    }
-  ]
+  "sources": []
 }

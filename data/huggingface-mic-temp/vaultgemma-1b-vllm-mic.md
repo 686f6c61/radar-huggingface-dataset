@@ -2,86 +2,91 @@
 
 ## Resumen
 
-`vaultgemma-1b-vllm-mic` es un artefacto de prueba (fixture) publicado por la cuenta `huggingface-mic-temp` para validar la integración de `google/vaultgemma-1b` con vLLM dentro del programa MIC (Model Integration Contract) de Hugging Face. No es un modelo entrenado ni utilizable para inferencia real: se trata de una versión reducida artificialmente del checkpoint original, con pesos aleatorios y una configuración mínima, diseñada exclusivamente para comprobar que las expectativas de contrato (procesador, tokenizador, nombres de tensores, tipos de datos) se cumplen de forma reproducible.
+vaultgemma-1b-vllm-mic es un artefacto de prueba (fixture) publicado por la cuenta huggingface-mic-temp, derivado del modelo google/vaultgemma-1b. No es un modelo utilizable: se trata de una version reducida artificialmente que conserva la arquitectura VaultGemmaForCausalLM pero con solo 2 capas y pesos aleatorios (semilla 17), generada para validar contratos de integracion con vLLM y el backend de Transformers. Su interes no es funcional sino de ingenieria: sirve como banco de pruebas reproducible para pipelines de integracion y verificacion de expectativas de framework.
 
-El fixture conserva la arquitectura declarada del modelo base, `VaultGemmaForCausalLM`, pero reduce el número de capas ocultas a 2, lo que da como resultado 16.466.240 parámetros. Los ficheros de procesador (`generation_config.json`, `special_tokens_map.json`, `tokenizer.model`, `tokenizer_config.json`) se copian byte a byte desde `google/vaultgemma-1b`, de modo que el tokenizador y la configuración de generación son idénticos a los del modelo real. Los pesos, en cambio, son aleatorios (semilla 17) y se guardan en bfloat16.
+El repositorio empaqueta pesos reducidos, ejemplos de uso ejecutables y un directorio de expectativas de framework en un unico lugar, con un manifiesto de contrato (integration.json) y procedencia de la fixture (build.json). La reduccion se realizo con la regla generica de sweep.py del proyecto transformers-mic, que rebaja num_hidden_layers a 2 manteniendo nombres de tensores identicos al checkpoint real.
 
-Su relevancia es puramente de ingeniería: permite a los mantenedores de transformers y de vLLM ejecutar pruebas de integración rápidas y deterministas sin descargar ni cargar el checkpoint completo de VaultGemma-1B. Está etiquetado como `test-artifact` precisamente para excluirlo de búsquedas de modelos candidatos a uso real.
+Es relevante ahora porque permite a desarrolladores de infraestructura probar integraciones de vLLM sin descargar ni ejecutar el modelo completo de 1B, reduciendo coste y tiempo de CI. Los 16,5 millones de parametros del fixture son un subconjunto estructural, no una capacidad real del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VaultGemmaForCausalLM (transformer decoder-only, configuración reducida a 2 capas ocultas) |
-| Parametros totales | 16.466.240 |
+| Arquitectura | VaultGemmaForCausalLM (transformer decoder-only, config reducida a 2 capas) |
+| Parametros totales | 16.466.240 (fixture reducido; el modelo base google/vaultgemma-1b tiene ~1B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; verificados finitos en float32, bfloat16 y float16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El fixture replica la clase `VaultGemmaForCausalLM` del modelo base `google/vaultgemma-1b`, pero con una configuración reducida mediante la regla genérica de `sweep.py` del repositorio `transformers-mic`, que fija `num_hidden_layers` en 2. Los nombres de los tensores coinciden con los del checkpoint real y el conjunto de parámetros es completo para esa configuración reducida, de modo que el grafo computacional es estructuralmente equivalente al del modelo original, solo que mucho más pequeño.
+El fixture reutiliza la clase VaultGemmaForCausalLM del modelo base, un transformer decoder-only, pero con una configuracion reducida: num_hidden_layers = 2. Los nombres de tensores coinciden exactamente con los del checkpoint real google/vaultgemma-1b, lo que permite sustituir unos por otros en pruebas de carga y ejecucion sin cambiar el codigo de integracion. Los ficheros de procesador (generation_config.json, special_tokens_map.json, tokenizer.model, tokenizer_config.json) se copiaron byte a byte desde el modelo base.
 
-No hubo entrenamiento. Los pesos son aleatorios con semilla 17 y se validaron mediante una puerta de sensibilidad a la entrada: cada perturbación de las entradas del contrato desplazó los logits al menos 0,001 (el caso más débil, `attention_mask:all_ones`, produjo 0,386), lo que se consideró suficiente para no requerir ajuste. Los ficheros de procesador se copiaron byte a byte desde `google/vaultgemma-1b`. El modelo se guardó en bfloat16, el dtype con el que carga por defecto el checkpoint original, y se verificó que es finito en float32, bfloat16 y float16 tanto en forward como en loss y gradientes. La clave de fixture `15eca153fb35` agrupa todos los checkpoints cuyos ficheros de procesador son idénticos y cuya configuración coincide tras el proceso de reducción.
+No hubo entrenamiento. Los pesos son aleatorios (semilla 17) y se aceptaron tras superar una puerta de sensibilidad a la entrada: cada perturbacion de las entradas del contrato movia los logits al menos 0,001 (el caso mas debil, attention_mask:all_ones, dio 0,386). Se guardo en bfloat16, el dtype por defecto del modelo base, y se verifico que forward, loss y gradientes son finitos en float32, bfloat16 y float16. La clave de fixture 15eca153fb35 agrupa todos los checkpoints con ficheros de procesador identicos y config coincidente tras la reduccion.
 
 ## Capacidades
 
-- No es un modelo funcional: no genera texto coherente ni resuelve tareas de razonamiento, código o matemáticas.
-- Sirve como fixture de integración para validar la carga del modelo, el tokenizador y la configuración de generación en transformers y vLLM.
-- Permite comprobar la equivalencia de nombres de tensores y la compatibilidad de dtype (bfloat16) con el checkpoint real.
-- Valida la sensibilidad de las entradas del contrato (perturbaciones de logits) en pruebas automatizadas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
-- No dispone de capacidades multilingües verificables más allá de las que herede el tokenizador copiado, que no se documentan en la información disponible.
+- No es un modelo funcional: los pesos son aleatorios y no producen texto coherente.
+- Sirve como fixture de integracion para validar contratos de vLLM con backend Transformers.
+- Permite comprobar carga de safetensors, mapeo de nombres de tensores y compatibilidad de config.
+- Valida la sensibilidad de las entradas del contrato mediante la puerta de perturbacion de logits.
+- Verifica estabilidad numerica (forward, loss, gradientes) en float32, bfloat16 y float16.
+- Reproduce el pipeline de reduccion de modelos del proyecto transformers-mic.
+- No soporta tool calling, agentes, vision, audio ni modo thinking de forma real.
 
 ## Casos de uso
 
-- Pruebas de integración en CI para transformers: cargar el fixture y verificar que `VaultGemmaForCausalLM` se instancia, ejecuta forward y produce logits finitos sin descargar el checkpoint completo de 1B.
-- Validación de contratos de tokenizador: comprobar que `tokenizer.model`, `special_tokens_map.json` y `tokenizer_config.json` se procesan igual que en `google/vaultgemma-1b`, ya que son copias byte a byte.
-- Pruebas de compatibilidad con vLLM: usar el fixture para verificar el pipeline de carga y el mapeo de tensores antes de pasar al modelo real, reduciendo tiempos de CI y consumo de memoria.
-- Verificación de estabilidad numérica: ejecutar forward, loss y gradientes en float32, bfloat16 y float16 para detectar NaN o infinitos en cambios de código del framework.
-- Regresión de nombres de tensores: comparar el estado del fixture con el del checkpoint real para detectar renombrados o eliminaciones accidentales de parámetros.
-- Desarrollo de herramientas de reducción de modelos: servir como ejemplo reproducible del proceso `sweep.py` y de `build_fixtures.py` para generar nuevos fixtures a partir de otros checkpoints.
+- CI de integraciones vLLM: ejecutar pruebas de carga y generacion con el fixture en lugar del modelo de 1B, reduciendo tiempo y recursos en pipelines de integracion continua.
+- Validacion de contratos de framework: comprobar que el backend Transformers de vLLM respeta las expectativas documentadas en integrations/vllm/transformers/expectations sin depender de pesos reales.
+- Pruebas de compatibilidad de tokenizer: verificar que los ficheros de procesador copiados byte a byte desde google/vaultgemma-1b se cargan correctamente en el stack de inferencia.
+- Desarrollo de herramientas de reduccion de modelos: usar build.json y sweep.py como referencia para construir fixtures de otros checkpoints con la misma regla generica.
+- Verificacion numerica de dtypes: comprobar que forward, loss y gradientes son finitos en float32, bfloat16 y float16 antes de desplegar el modelo real.
+- Reproducibilidad de artefactos: reconstruir la fixture con python example/build_fixtures.py --fixture vaultgemma-1b-vllm-mic y comparar hashes registrados en build.json.
+- Formacion de equipos de infraestructura: disponer de un ejemplo minimo y documentado de como empaquetar pesos, uso y expectativas en un solo repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de prueba con pesos aleatorios, cualquier métrica de calidad (MMLU, HumanEval, GSM8K) carecería de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de prueba con pesos aleatorios, los benchmarks no serian representativos del modelo base google/vaultgemma-1b.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (16,5 M de parámetros, aproximadamente 33 MB de pesos) más el overhead del runtime y del tokenizador.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; sirve para pruebas en CPU y en GPUs de gama baja.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
-- Opciones de despliegue: vLLM (objetivo declarado del fixture), transformers con `VaultGemmaForCausalLM`; no se documenta soporte para llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; al ser un modelo de 2 capas con pesos aleatorios, las cifras no serían representativas del modelo real.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (16,5M parametros, ~33 MB de pesos) mas overhead de runtime.
+- GPU recomendadas: cualquier GPU consumer o integrada con soporte bfloat16 o float16; no requiere A100 ni H100.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para pruebas de CI.
+- Opciones de despliegue: vLLM con backend Transformers (objetivo del contrato), ademas de carga directa con Transformers.
+- Latencia y throughput: no disponibles; al ser un fixture de 2 capas, los tiempos no son representativos del modelo real.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vaultgemma-1b-vllm-mic | 16,5 M | no disponible | Fixture de integracion (test-artifact) | no disponible | Hugging Face (repo de prueba) |
-| google/vaultgemma-1b | no disponible | no disponible | Modelo base real de generacion de texto | no disponible | Hugging Face |
-| Otros fixtures de transformers-mic | variable (reducidos) | no disponible | Pruebas de contrato de integracion | no disponible | Hugging Face (cuenta huggingface-mic-temp) |
+| vaultgemma-1b-vllm-mic | 16,5M (fixture) | no disponible | Fixture de integracion vLLM | no disponible | Hugging Face |
+| google/vaultgemma-1b | ~1B | no disponible | Modelo base real | no disponible | Hugging Face |
+| Otros fixtures de transformers-mic | variable (reducidos) | no disponible | Pruebas de contrato de framework | no disponible | Hugging Face (cuenta huggingface-mic-temp) |
 
-No se dispone de datos suficientes para comparar rendimiento, ya que el fixture no es un modelo funcional y el modelo base no aporta métricas en la información proporcionada.
+No se dispone de datos de rendimiento comparables, ya que el fixture no es un modelo funcional y el modelo base no aporta metricas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: los pesos son aleatorios y la salida no tiene significado semántico.
-- Etiquetado como `test-artifact` para excluirlo de búsquedas de modelos candidatos; no debe desplegarse en producción.
-- La licencia no está declarada en la información disponible, por lo que no se puede confirmar el uso comercial.
-- La configuración reducida (2 capas) no representa el comportamiento del checkpoint `google/vaultgemma-1b` completo.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0,0 GB reportado, lo que refleja su carácter de artefacto interno.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque el modelo no genera contenido real.
-- Cualquier prueba de rendimiento o calidad realizada sobre este fixture no es extrapolable al modelo base.
+- No es un modelo utilizable: los pesos son aleatorios y las salidas carecen de sentido.
+- Etiquetado como test-artifact para excluirlo de busquedas de modelos candidatos; no debe usarse en produccion.
+- Licencia no especificada: verificar la del modelo base google/vaultgemma-1b antes de cualquier uso derivado.
+- Idiomas no declarados; no hay garantia de comportamiento multilingue.
+- Longitud de contexto no disponible; la config reducida a 2 capas no refleja la del modelo base.
+- Los benchmarks y metricas de calidad no aplican; cualquier evaluacion debe hacerse sobre google/vaultgemma-1b.
+- El repositorio no incluye todos los ficheros generados; algunos deben reconstruirse con build_fixtures.py.
 
 ## Enlaces
 
-- [Hugging Face: huggingface-mic-temp/vaultgemma-1b-vllm-mic](https://huggingface.co/huggingface-mic-temp/vaultgemma-1b-vllm-mic)
-- [Modelo base: google/vaultgemma-1b](https://huggingface.co/google/vaultgemma-1b)
-- [Repositorio transformers-mic](https://github.com/huggingface/transformers-mic)
-- [Script de reduccion sweep.py](https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py)
-- [Script de construccion build_fixtures.py](https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py)
-- [Explicacion del proceso de reduccion](https://huggingface-mic-mic-coverage.static.hf.space/shrink/vaultgemma-1b-vllm-mic.html)
+- Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/vaultgemma-1b-vllm-mic
+- Modelo base: https://huggingface.co/google/vaultgemma-1b
+- Procedencia de la fixture (build.json): https://huggingface.co/huggingface-mic-temp/vaultgemma-1b-vllm-mic/blob/main/build.json
+- Manifiesto de contrato (integration.json): https://huggingface.co/huggingface-mic-temp/vaultgemma-1b-vllm-mic/blob/main/integration.json
+- Uso con vLLM (backend Transformers): https://huggingface.co/huggingface-mic-temp/vaultgemma-1b-vllm-mic/blob/main/integrations/vllm/transformers/usage.md
+- Expectativas de vLLM: https://huggingface.co/huggingface-mic-temp/vaultgemma-1b-vllm-mic/tree/main/integrations/vllm/transformers/expectations
+- Documentacion del proceso de reduccion: https://huggingface-mic-mic-coverage.static.hf.space/shrink/vaultgemma-1b-vllm-mic.html
+- Repositorio transformers-mic (sweep.py): https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Script de construccion de fixtures: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py

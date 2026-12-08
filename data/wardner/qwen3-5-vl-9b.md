@@ -2,97 +2,85 @@
 
 ## Resumen
 
-Qwen3.5-VL-9B es un artefacto de despliegue para hardware de borde publicado por el usuario wardner en Hugging Face, derivado del modelo multimodal Qwen3.5-9B de Alibaba Qwen. No se trata de los pesos originales en safetensors, sino de una conversión a formato RKNN y RKLLM destinada a ejecutarse sobre dos tarjetas coprocesadoras Rockchip RK182x con un host RK3588. El repositorio incluye los grafos RKNN, los ficheros de pesos asociados, la tabla de embeddings en fp16, el tokenizador en GGUF y un manifiesto de worker (`qwen3.5-vl-9b.json`) que describe cómo cargarlo en el runtime wdnwebui.
+Qwen3.5-VL-9B es un modelo de lenguaje y vision (VLM) de tipo Qwen, distribuido por el usuario wardner en formato convertido para el acelerador NPU RK182x de Rockchip. No se trata de los pesos originales del modelo, sino de artefactos de despliegue (grafos RKNN y pesos empaquetados) generados para ejecutar el modelo sobre hardware de borde basado en RK3588 con tarjetas de computo RK182x. El modelo resuelve el problema de ejecutar inferencia multimodal (texto, imagen y tool calling) en dispositivos de borde de bajo consumo, fuera de GPUs convencionales.
 
-El modelo cubre tres capacidades declaradas: chat de texto, chat con visión y tool calling. La distribución está segmentada en dos mitades (`seg0` y `seg1`) que deben residir simultáneamente en las dos tarjetas RK182x, con un peso total de 6,87 GB y una estimación de memoria de unos 7000 MB. El tiempo de inicialización declarado es de aproximadamente 60 segundos.
+La distribucion es de tipo "dos segmentos" (seg0/seg1): requiere simultaneamente dos tarjetas coprocesadoras RK182x (#0 y #1) para funcionar. El paquete incluye tambien un manifiesto de worker (`qwen3.5-vl-9b.json`) pensado para la interfaz web wdnwebui, que gestiona el despliegue y la habilitacion del modelo. El tamano total de pesos es de 6,89 GB y la estimacion de memoria de ejecucion ronda los 7900 MB, con un tiempo de inicializacion aproximado de 60 segundos.
 
-Su relevancia es acotada pero específica: permite llevar un VLM de 9B parámetros a una plataforma embebida Rockchip con aceleración NPU, algo que los formatos estándar (safetensors, GGUF) no permiten directamente en ese hardware. La licencia Apache 2.0 del modelo upstream se mantiene, aunque los ficheros publicados son derivados convertidos, no los pesos originales.
+Por su naturaleza, es relevante para desarrolladores que trabajan en IA de borde (edge AI) sobre plataformas Rockchip y necesitan capacidades multimodales y de tool calling en un dispositivo embebido. La licencia declarada es Apache 2.0, aunque los ficheros aqui publicados son derivados convertidos a RKNN, no los pesos originales sin modificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-9B, multimodal texto+visión; artefactos en grafos RKNN segmentados) |
-| Parametros totales | 9B (según denominación del modelo base) |
+| Arquitectura | no disponible (modelo base Qwen de tipo VLM; artefactos RKNN convertidos) |
+| Parametros totales | no disponible (el nombre sugiere 9B, sin confirmar en la informacion) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos empaquetados para RKNN; embeddings en fp16) |
-| Idiomas soportados | no disponible (la model card está en inglés y chino simplificado, sin listado de idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | RKNN (grafos `.rknn`) + ficheros `.weight` propietarios de RKLLM, embeddings `.embed.bin` en fp16, tokenizador `.tokenizer.gguf` |
-| Tamano total de pesos | 6,87 GB |
-| Memoria estimada en runtime | ~7000 MB |
-| Tarjetas requeridas | 2 x Rockchip RK182x |
-| Host | RK3588 |
-| Runtime | RKLLM + RKNN (wdnwebui) |
-| Tiempo de inicializacion | ~60 s |
+| Tipos de cuantizacion | no disponible (pesos empaquetados en formato propietario RKNN; embedding en fp16) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (derivados RKNN; ver LICENSE y NOTICE) |
+| Formato de pesos | RKNN (grafos) + `.weight` empaquetados; tokenizer en GGUF (GPT-2 BPE + ByteLevel); embedding en `.bin` fp16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineación (RLHF/DPO) del modelo base Qwen3.5-9B en la documentación proporcionada. La model card del repositorio de wardner describe exclusivamente el empaquetado para despliegue, no el diseño del modelo.
+No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de transformer, numero de capas, atencion, etc.) ni sobre los datos de entrenamiento, el numero de tokens o si hubo fases de RLHF/DPO. La model card describe exclusivamente los artefactos de despliegue, no el entrenamiento del modelo original.
 
-Lo que sí se documenta es la estructura del artefacto: el modelo se divide en dos segmentos (`seg0` con 2307,4 MB de pesos y `seg1` con 2395,6 MB), cada uno con su grafo RKNN de 48,8 MB y 42,5 MB respectivamente, pensados para ejecutarse en paralelo sobre dos tarjetas RK182x (generación de 1,82 TOPS). El componente de visión ocupa 286,4 MB de pesos más un grafo de 6,9 MB. La tabla de embeddings se distribuye aparte en fp16 (1940,0 MB) y el tokenizador es un GGUF de 10,4 MB con BPE estilo GPT-2 y ByteLevel. No se detalla si el modelo base emplea atención lineal, decodificación especulativa u otras innovaciones.
+Lo que si se detalla es la estructura de despliegue: el modelo se divide en dos segmentos (seg0 y seg1) que se ejecutan sobre dos tarjetas RK182x, mas un grafo independiente para la parte de vision. Los grafos RKNN se acompanan de ficheros de pesos separados (`.weight`), y la tabla de embeddings se entrega en fp16. El tokenizer se distribuye en formato GGUF con BPE de GPT-2 y ByteLevel. El pipeline usa RKLLM junto con RKNN como runtime, y el manifiesto del worker (`qwen3.5-vl-9b.json`) declara las capacidades y los valores por defecto de muestreo.
 
 ## Capacidades
 
-- Generación de texto conversacional (`swcap_text_chat`).
-- Comprensión de imágenes y diálogo multimodal (`swcap_vision_chat`).
-- Llamada a herramientas / function calling (`swcap_tool_call`).
-- Ejecución en hardware de borde Rockchip RK182x con host RK3588.
-- Integración con el runtime wdnwebui mediante manifiesto de worker (`qwen3_5_vl_9b`).
-- Soporte de verificación de integridad mediante SHA-256 (`SHA256SUMS`).
-- No se documentan capacidades de audio, thinking mode explícito ni otros modos especiales.
+- Generacion de texto conversacional (capacidad `swcap_text_chat`).
+- Conversacion con vision: procesamiento de imagenes junto con texto (capacidad `swcap_vision_chat`).
+- Tool calling / function calling (capacidad `swcap_tool_call`).
+- Ejecucion en dispositivo de borde sobre NPU RK182x con host RK3588.
+- Integracion con la interfaz wdnwebui mediante manifiesto de worker.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Visión artificial en dispositivos embebidos: el modelo puede procesar imágenes y responder en lenguaje natural directamente sobre un host RK3588 con dos tarjetas RK182x, sin depender de la nube. Es adecuado para inspección visual en línea de producción o robótica de borde.
-- Asistente conversacional local con contexto visual: en quioscos, paneles industriales o terminales de atención presencial, el modelo gestiona diálogo multi-turno combinando texto e imagen, con una inicialización de ~60 s que permite dejarlo residente.
-- Automatización con tool calling en entornos aislados: al soportar `swcap_tool_call`, puede orquestar acciones sobre sistemas locales (bases de datos, actuadores, APIs internas) sin conexión a internet, útil en entornos OT o instalaciones sin red.
-- Digitalización documental en el dispositivo: extracción de información de facturas, albaranes o formularios capturados con cámara y conversión a texto estructurado mediante el canal de visión y el chat de texto.
-- Control de calidad con descripciones en lenguaje natural: dado que el modelo reside en el propio equipo, puede generar informes descriptivos de defectos detectados en imágenes sin enviar datos fuera de la planta.
-- Prototipado de producto de borde: el manifiesto `qwen3.5-vl-9b.json` y la integración con wdnwebui permiten desplegar y validar rápidamente un VLM de 9B en un prototipo basado en RK3588 antes de industrializar la solución.
-- Accesibilidad asistida por cámara: aplicación de escritorio o terminal que describe el entorno a partir de la cámara en tiempo real, ejecutándose íntegramente en local.
+- Asistencia visual en dispositivos de borde: el modelo puede describir o interpretar imagenes capturadas por camaras conectadas a un RK3588, adecuado para inspeccion o accesibilidad en entornos sin GPU.
+- Automatizacion industrial embebida: uso de vision chat para leer paneles o etiquetas en una linea de produccion y devolver texto estructurado, aprovechando el bajo consumo de la NPU RK182x.
+- Agentes locales con tool calling: integracion del modelo en un flujo de agente que invoca funciones del dispositivo (sensores, actuadores) gracias a la capacidad `swcap_tool_call`.
+- Chat multimodal en kioscos o terminales: conversaciones texto-imagen en puntos de atencion al publico desplegados sobre hardware Rockchip, sin depender de la nube.
+- Procesamiento de documentos con imagen: extraccion de informacion de capturas o fotografias de documentos en un dispositivo de borde, combinando vision y generacion de texto.
+- Prototipado de IA de borde: banco de pruebas para desarrolladores que evaluan el rendimiento de VLMs en RK182x antes de pasar a produccion, con verificacion de integridad mediante SHA-256.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada en runtime: ~7000 MB según el manifiesto del worker.
-- Tarjetas necesarias: 2 x Rockchip RK182x (obligatorio, el modelo es de dos segmentos y ocupa ambas).
-- Host: Rockchip RK3588.
-- No cabe en GPU de consumo convencional (RTX 4090, etc.) en este formato: los artefactos son RKNN/RKLLM específicos para NPU Rockchip.
-- Opciones de despliegue: runtime RKLLM + RKNN a través de wdnwebui; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI con estos ficheros.
-- Tiempo de inicialización: ~60 s.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: 7,4 GB de repositorio (6,87 GB de pesos).
+- Memoria estimada de ejecucion: aproximadamente 7900 MB.
+- Tarjetas de computo requeridas: 2 x RK182x (obligatoriamente #0 y #1).
+- Plataforma host: RK3588.
+- Tiempo de inicializacion: aproximadamente 60 segundos.
+- Tamano total de pesos: 6,89 GB (repositorio de 7,8 GB).
+- GPU de consumo (RTX 4090, etc.): no aplica; el modelo esta empaquetado para NPU Rockchip, no para GPU convencional.
+- Opciones de despliegue: RKLLM + RKNN sobre RK182x, gestionado mediante wdnwebui (manifiesto `qwen3.5-vl-9b.json`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Hardware objetivo | Licencia |
-|---|---|---|---|---|---|
-| wardner/Qwen3.5-VL-9B | 9B | no disponible | RKNN + RKLLM | RK3588 + 2x RK182x | Apache 2.0 |
-| Qwen/Qwen3.5-9B (upstream) | 9B | no disponible | no disponible | GPU convencional | no disponible en la información |
-| Alternativas de borde comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La información proporcionada solo permite comparar con el modelo upstream Qwen3.5-9B, del que únicamente se conoce la referencia en Hugging Face y el tamaño nominal. No se dispone de datos de rendimiento, contexto ni licencia del upstream en esta búsqueda, por lo que la comparativa cuantitativa no es posible.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (VLM empaquetados para RK182x) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene derivados convertidos a RKNN, no los pesos originales del modelo Qwen3.5-9B; no son intercambiables con el modelo upstream.
-- Requiere obligatoriamente dos tarjetas RK182x y un host RK3588: no es desplegable en GPU estándar ni en CPU.
-- El runtime es RKLLM + RKNN con wdnwebui; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- No se especifican la longitud de contexto, los idiomas soportados ni los tipos de cuantización, lo que dificulta evaluar su idoneidad para casos concretos.
-- No hay benchmarks publicados ni métricas de calidad, latencia o throughput; el rendimiento real es desconocido.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de fidelidad multimodal.
-- No se detallan sesgos conocidos ni evaluaciones de seguridad del modelo base.
-- La licencia Apache 2.0 se hereda del modelo upstream, pero los artefactos publicados son derivados; conviene revisar `LICENSE` y `NOTICE` antes de uso comercial.
-- El repositorio tiene 36 descargas y 0 likes en el momento de la consulta, con muy poca validación comunitaria.
-- La model card está en chino e inglés; no hay documentación en castellano.
-- Se recomienda verificar `SHA256SUMS` antes del despliegue, tal como indica el autor.
+- Requiere obligatoriamente dos tarjetas RK182x; no funciona con una sola ni sobre GPU convencional.
+- Los ficheros son derivados convertidos a RKNN, no los pesos originales de Qwen; el comportamiento puede diferir del modelo upstream.
+- La longitud de contexto, los idiomas soportados y los parametros exactos no estan documentados en la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Los detalles de muestreo, capacidades y efectos secundarios se remiten al campo `notes` del manifiesto, no incluido en la informacion.
+- Antes del despliegue debe verificarse la integridad con `sha256sum -c SHA256SUMS`; todas las entradas deben reportar `OK`.
+- Uso comercial: la licencia declarada es Apache 2.0, pero conviene revisar LICENSE y NOTICE por tratarse de derivados.
+- El acceso a huggingface.co puede requerir un mirror (`HF_ENDPOINT`) en redes con interceptacion DNS.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wardner/Qwen3.5-VL-9B
-- Modelo upstream Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Hugging Face: https://huggingface.co/wardner/Qwen3.5-VL-9B
+- Mirror de descarga: https://hf-mirror.com
+- Manifiesto del worker: `qwen3.5-vl-9b.json` (incluido en el repositorio)
+- Licencia: LICENSE (incluido en el repositorio)
+- Aviso legal: NOTICE (incluido en el repositorio)

@@ -2,76 +2,90 @@
 
 ## Resumen
 
-El modelo `akash1702-eng/qwen2.5-1.5b-unlearned-adapter` es un adaptador LoRA (Low-Rank Adaptation) creado mediante PEFT sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`. Su propósito declarado es el "unlearning" (desaprendizaje), una técnica que busca eliminar conocimientos o comportamientos específicos de un modelo ya entrenado, aunque la model card no detalla qué información se pretende eliminar ni el método utilizado. El autor es `akash1702-uno`, sin información adicional sobre su afiliación o contexto.
+El modelo `akash1702-eng/qwen2.5-1.5b-unlearned-adapter` es un adaptador LoRA (PEFT) publicado en Hugging Face por el usuario akash1702-eng. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion que debe cargarse sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. El nombre sugiere un proceso de "unlearning" (desaprendizaje) aplicado sobre el modelo base, una tecnica orientada a eliminar del modelo ciertos conocimientos, conductas o capacidades no deseadas sin reentrenar desde cero.
 
-El adaptador se distribuye como un repositorio PEFT con pesos en formato `safetensors`, con cero descargas y cero likes, y su model card está prácticamente vacía (solo incluye la plantilla estándar de Hugging Face). Su relevancia radica en ser un ejemplo de aplicación de técnicas de unlearning sobre una familia de modelos abiertos como Qwen, pero la ausencia de documentación limita su uso práctico directo. El modelo base Qwen2.5-1.5B-Instruct es un transformer decoder-only con 1.500 millones de parámetros, entrenado con hasta 18 trillones de tokens y con una ventana de contexto de 128K tokens, lo que condiciona las capacidades del adaptador.
+El modelo base, Qwen2.5-1.5B-Instruct, es un transformer decoder-only de 1.500 millones de parametros desarrollado por Alibaba Qwen, con una ventana de contexto nativa de 32.768 tokens y capacidades de chat, generacion de codigo y razonamiento basico. El adaptador hereda por tanto la arquitectura y las capacidades del base, y solo modifica un subconjunto de pesos mediante la tecnica LoRA.
 
-## Especificaciones técnicas
+La relevancia de esta ficha es limitada pero informativa: la model card esta practicamente vacia (plantilla por defecto de Hugging Face sin rellenar), el repositorio pesa 0,0 GB (lo que sugiere que los pesos del adaptador pueden no estar subidos o son de tamano minimo), la licencia no esta declarada y no hay benchmarks ni documentacion tecnica. Se trata por tanto de un artefacto experimental o de un trabajo en curso, no de un modelo listo para produccion.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen2.5-1.5B-Instruct (transformer decoder-only) |
-| Parametros totales | No disponible (el adaptador LoRA añade un número reducido de parámetros, pero no se indica) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 128.000 tokens (heredada del modelo base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en precisión completa; el modelo base puede cuantizarse por separado) |
-| Idiomas soportados | No disponible (el modelo base soporta múltiples idiomas, pero el adaptador no especifica restricciones) |
-| Licencia | No disponible para el adaptador; el modelo base Qwen2.5-1.5B-Instruct está bajo licencia Apache 2.0 |
-| Formato de pesos | `safetensors` (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.500 millones (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (el base soporta principalmente ingles y chino, con cobertura parcial de otros idiomas) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un módulo LoRA que se aplica a las capas del modelo base `Qwen/Qwen2.5-1.5B-Instruct`. El modelo base es un transformer causal (decoder-only) con arquitectura estándar de Qwen2.5: atención multi-cabeza, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). Qwen2.5-1.5B-Instruct se entrenó con hasta 18 trillones de tokens en un corpus multilingüe y se ajustó con instrucciones, pero los detalles de entrenamiento del adaptador (datos, hiperparámetros, régimen de entrenamiento) no se documentan en la model card. No se menciona el uso de RLHF, DPO ni ninguna técnica de alineación específica para el adaptador. La única información técnica es que se usó la librería PEFT en su versión 0.19.1 y el adaptador se guardó en formato LoRA con pesos en `safetensors`.
+El adaptador se implementa mediante PEFT (version 0.19.1 segun la model card) y emplea la tecnica LoRA, que congela los pesos del modelo base e inserta matrices de bajo rango en determinadas capas para ajustar el comportamiento con un coste computacional reducido. El modelo base Qwen2.5-1.5B-Instruct es un transformer decoder-only con atencion por ventanas deslizantes, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE), entrenado por Alibaba sobre un corpus multilingue de varios billones de tokens con fases de preentrenamiento y ajuste por instrucciones.
+
+No se dispone de informacion sobre el proceso de "unlearning" aplicado: ni el dataset utilizado, ni el numero de pasos, ni la funcion de perdida, ni los hiperparametros de LoRA (rango, alpha, dropout, modulos objetivo). La model card no documenta ningun detalle de entrenamiento, evaluacion o infraestructura. Tampoco se especifica si el adaptador fue entrenado para eliminar sesgos, conocimiento factual concreto, capacidades peligrosas o algun otro tipo de informacion. El tag `arxiv:1910.09700` hace referencia al paper de Lacoste et al. sobre impacto ambiental, no a un paper propio del modelo.
 
 ## Capacidades
 
-- No se documentan capacidades específicas del adaptador. Al ser un adaptador LoRA sobre el modelo base, hereda las capacidades de Qwen2.5-1.5B-Instruct: generación de texto, razonamiento básico, generación de código, matemáticas y soporte multilingüe, aunque con la degradación esperada por su tamaño (1.500 millones de parámetros).
-- El nombre del adaptador sugiere que ha sido entrenado para "desaprender" ciertos contenidos o comportamientos, pero no se especifica qué conocimientos se eliminan, ni si conserva intactas las capacidades generales del modelo base.
-- No se informa de soporte de tool calling, function calling, agentes ni modos de pensamiento extendido (thinking mode). El modelo base Qwen2.5-1.5B-Instruct tampoco incluye soporte nativo de vision o audio; es exclusivamente textual.
+- Generacion de texto conversacional: heredada del modelo base Qwen2.5-1.5B-Instruct, con soporte de dialogos multi-turno.
+- Razonamiento basico y matematicas elementales: capacidades propias de un modelo de 1.5B, limitadas en comparacion con modelos de mayor tamano.
+- Generacion de codigo: el modelo base tiene competencia basica en lenguajes populares (Python, JavaScript, etc.).
+- Soporte de tool calling: el modelo base Qwen2.5-Instruct soporta function calling estructurado; se desconoce si el adaptador preserva esta capacidad.
+- Capacidades multilingues: el base cubre principalmente ingles y chino, con soporte parcial de otros idiomas; el efecto del adaptador sobre esta cobertura es desconocido.
+- Efecto del "unlearning": no documentado; se desconoce que capacidades o conocimientos han sido eliminados o degradados.
 
 ## Casos de uso
 
-- Investigación en unlearning: el adaptador puede servir como punto de partida para estudiar técnicas de eliminación de conocimientos específicos en modelos generativos, por ejemplo, para mitigar sesgos o eliminar información protegida por derechos de autor.
-- Evaluación de robustez: se puede usar para analizar cómo afecta el unlearning al rendimiento general del modelo en tareas de generación de texto, comparando con el modelo base sin el adaptador.
-- Desarrollo de pipelines de desaprendizaje: como ejemplo de integración de LoRA con PEFT, puede utilizarse para probar flujos de trabajo que apliquen unlearning a modelos de producción.
-- Auditoría de modelos: en entornos corporativos, el adaptador podría utilizarse para probar si un modelo puede "olvidar" datos sensibles o sesgos no deseados, aunque no hay evidencia de su eficacia.
-- Investigación académica: para comparar el rendimiento de distintos adaptadores de unlearning sobre el mismo modelo base, siempre que se documente el método de entrenamiento.
-- Prototipado rápido: dado su tamaño reducido (el adaptador es pequeño), puede cargarse fácilmente con `transformers` y `peft` en entornos con recursos limitados para experimentar con la técnica.
+- Investigacion sobre desaprendizaje (machine unlearning): el adaptador puede servir como objeto de estudio para analizar como afecta un proceso de unlearning a un modelo pequeno, comparando respuestas antes y despues de aplicar el adaptador.
+- Experimentacion con PEFT: util para desarrolladores que quieran inspeccionar la estructura de un adaptador LoRA sobre Qwen2.5-1.5B y entender como se cargan y fusionan los pesos.
+- Pruebas de alineacion y seguridad: si el unlearning se aplico para eliminar contenido danino, el adaptador podria evaluarse como capa de mitigacion, aunque sin documentacion no es recomendable confiar en el.
+- Prototipado de bajo coste: el modelo base de 1.5B cabe en GPU consumer y permite iterar rapidamente en entornos con recursos limitados.
+- Educacion y demos: ejemplo didactico de como se publica un adaptador LoRA en Hugging Face y como se integra con `transformers` y `peft`.
+- Analisis de reproducibilidad: caso de estudio sobre model cards incompletas y sus implicaciones para la trazabilidad de artefactos de IA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como MMLU, HumanEval, GSM8K ni ninguna comparación con otros modelos o adaptadores. Por lo tanto, no es posible evaluar el rendimiento del adaptador en tareas estándar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluacion alguna, y no hay datos sobre el efecto del adaptador en metricas como MMLU, HumanEval, GSM8K o similares.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA añade una sobrecarga mínima de memoria, pero el modelo base Qwen2.5-1.5B-Instruct requiere al menos 3 GB de VRAM para cargarse en FP16 (aproximadamente 3.1 GB). En cuantización de 4 bits (GPTQ o AWQ), la VRAM se reduce a alrededor de 1.5-2 GB.
-- Es viable en GPUs de consumo como una RTX 3060 (12 GB), RTX 4060 (8 GB) o RTX 4090 (24 GB). También puede ejecutarse en CPU con 16 GB de RAM, aunque con latencia elevada.
-- Para desplegar con el adaptador, se recomienda usar `transformers` con `PEFT` y `accelerate`. Para inferencia optimizada, se puede cargar el modelo base cuantizado con `vLLM` o `llama.cpp` y aplicar el adaptador mediante la integración de `PEFT` (aunque no está garantizada la compatibilidad en todos los backends).
-- El throughput típico del modelo base en una RTX 4090 es de aproximadamente 50-70 tokens por segundo con batch de 1, pero el adaptador puede reducir ligeramente la velocidad por la sobrecarga de LoRA. No hay datos específicos del adaptador.
+- VRAM estimada para inferencia del modelo base: aproximadamente 3 GB en fp16 (1.5B parametros), unos 1,5 GB en cuantizacion de 8 bits y alrededor de 1 GB en 4 bits.
+- VRAM adicional para el adaptador: despreciable (los adaptadores LoRA suelen ocupar decenas de MB), aunque el tamano exacto no esta disponible.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.) es suficiente para el base en fp16; para cuantizacion 4 bits basta con 2 GB.
+- GPU profesionales: A100, H100 o L40S no son necesarias para este tamano, salvo para entrenamiento o evaluacion a gran escala.
+- Opciones de despliegue: `transformers` + `peft` (carga del adaptador), llama.cpp/Ollama (requiere fusionar el adaptador con el base y convertir a GGUF), vLLM (soporta LoRA dinamico), TGI (soporta adaptadores PEFT).
+- Latencia y throughput: no disponibles; dependen del hardware y del backend. En una RTX 4090 se puede esperar un throughput alto (decenas de tokens por segundo) para un modelo de 1.5B, pero no hay mediciones publicadas para este adaptador.
 
 ## Comparativa con modelos similares
 
-No se dispone de información para comparar el adaptador con otros modelos de la misma categoría. La única referencia directa es el modelo base `Qwen/Qwen2.5-1.5B-Instruct`, del cual hereda todas las características. No se han encontrado adaptadores de unlearning comparables en la búsqueda web, por lo que la comparativa se limita al modelo base:
-
-| Modelo | Parametros | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen2.5-1.5B-Instruct (base) | 1.5B | 128K | Apache 2.0 | safetensors |
-| Adaptador unlearned (este) | LoRA (no disponible) | 128K (heredado) | No disponible | safetensors (PEFT) |
+| akash1702-eng/qwen2.5-1.5b-unlearned-adapter | 1.5B (base) + LoRA | 32.768 | no disponible | Hugging Face (45 descargas) |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado |
+| meta-llama/Llama-3.2-1B-Instruct | 1.2B | 128.000 | Llama 3.2 Community License | Hugging Face |
+| google/gemma-2-2b-it | 2.6B | 8.192 | Gemma Terms of Use | Hugging Face |
+
+El adaptador no aporta mejoras documentadas frente al base; su interes es experimental. Frente a alternativas como Llama-3.2-1B-Instruct o Gemma-2-2b-it, el base Qwen2.5-1.5B-Instruct es competitivo en tareas de chat y codigo, pero el adaptador no ha sido evaluado.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica qué conocimientos se han eliminado, ni el método de entrenamiento, ni los datos usados. Esto impide evaluar la fiabilidad del adaptador.
-- La licencia del adaptador no está declarada. Aunque el modelo base es Apache 2.0, el adaptador podría tener restricciones no documentadas; se recomienda contactar al autor antes de usar en producción.
-- Riesgo de alucinación y de comportamientos erráticos: el unlearning puede degradar el rendimiento del modelo base, generando respuestas incoherentes o con pérdida de capacidades generales.
-- No se aportan datos de sesgos ni de mitigación de riesgos. La model card no incluye información sobre sesgos conocidos del adaptador.
-- El adaptador está pensado para investigación; no hay evidencia de su idoneidad para aplicaciones comerciales o críticas.
-- La compatibilidad con el modelo base es completa, pero el adaptador solo funciona si se carga correctamente con la librería `PEFT` y la versión de `transformers` adecuada.
+- Model card vacia: no hay informacion sobre el proceso de entrenamiento, los datos utilizados ni los objetivos del unlearning.
+- Licencia no declarada: no se puede garantizar el uso comercial; ademas, la licencia del adaptador debe ser compatible con la del modelo base (Apache 2.0 en Qwen2.5-1.5B-Instruct).
+- Repositorio de 0,0 GB: es posible que los pesos del adaptador no esten realmente subidos o que el repositorio este incompleto; conviene verificar antes de usarlo.
+- Riesgo de alucinacion: inherente al modelo base de 1.5B, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Efectos del unlearning desconocidos: podria degradar capacidades no deseadas o, por el contrario, eliminar informacion legitima; sin evaluacion no es posible saberlo.
+- Sesgos: heredados del modelo base Qwen2.5, que puede reflejar sesgos de sus datos de entrenamiento (principalmente ingles y chino).
+- Idiomas: cobertura limitada fuera de ingles y chino; el espanol no esta garantizado como idioma de calidad.
+- Sin soporte de la comunidad: 0 likes y 45 descargas indican que el modelo no ha sido validado por terceros.
+- No apto para produccion sin evaluacion previa: la ausencia de benchmarks y de documentacion desaconseja su uso en entornos reales.
 
 ## Enlaces
 
-- Página del adaptador en Hugging Face: https://huggingface.co/akash1702-uno/qwen2.5-1.5b-unlearned-adapter
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Modelo base Qwen2.5-1.5B (no instruct): https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Documentación de Qwen2.5 en Ollama: https://ollama.com/library/qwen2.5:1.5b
-
-No se encontraron papers, blogs ni demos asociados al adaptador en la búsqueda web.
+- Hugging Face: https://huggingface.co/akash1702-eng/qwen2.5-1.5b-unlearned-adapter
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Repositorio Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Paper de referencia sobre impacto ambiental (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental: https://mlco2.github.io/impact
+- Documentacion de PEFT: https://huggingface.co/docs/peft

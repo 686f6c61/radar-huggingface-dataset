@@ -2,102 +2,126 @@
 
 ## Resumen
 
-Reforge-1.5B es un adaptador LoRA entrenado sobre Qwen2.5-Coder-1.5B-Instruct para la reparación de funciones Python. Lo desarrolla AryanSudhirDev y se distribuye bajo licencia Apache 2.0. El modelo recibe código Python con errores junto con una descripción del comportamiento esperado y genera una propuesta de función corregida, preservando nombres, firmas y requisitos declarados. Es un especialista en reparación, no una mejora general de codificación.
+Reforge-1.5B es un adaptador LoRA (Low-Rank Adaptation) construido sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct, desarrollado por AryanSudhirDev. No se trata de un modelo fundacional nuevo, sino de un especialista en reparación de código Python: recibe una función con errores junto con una descripción del comportamiento esperado y propone una versión corregida que intenta preservar nombres, firmas y requisitos declarados. El repositorio de Hugging Face se publica bajo el identificador `AryanSudhirDev/chronos-2-de-lu-pregate`, aunque la model card lo denomina internamente Reforge-1.5B.
 
-El repositorio nació originalmente con el identificador `chronos-2-de-lu-pregate` y contenía un modelo de predicción de precios eléctricos basado en Chronos. El autor lo renombró a `Reforge-1.5B` y sustituyó el contenido por este adaptador de reparación de código; la versión anterior de Chronos sigue accesible en una revisión concreta del repositorio. Esta ficha describe exclusivamente el adaptador de reparación.
+El adaptador contiene 119.477.664 parámetros en formato safetensors (aproximadamente 0,5 GB de repositorio) y se carga sobre el checkpoint fijado del modelo base en la revisión `2e1fd397ee46e1388853d2af2c993145b0f1098a`. La arquitectura subyacente es la del transformer decoder-only de Qwen2.5-Coder-1.5B, con una ventana de contexto heredada del modelo base (32.768 tokens según la familia Qwen2.5, aunque la model card no la declara explícitamente para este adaptador).
 
-El adaptador tiene 119.477.664 parámetros (los del modelo base Qwen2.5-Coder-1.5B-Instruct, ya que el adaptador LoRA añade un conjunto reducido de pesos) y un tamaño de repositorio de 0,5 GB. La model card documenta resultados mixtos: mejoras en paneles de desarrollo de reparación y un retroceso severo en HumanEval externo, por lo que el autor lo presenta explícitamente como un checkpoint de investigación retenido y no como un reemplazo general del modelo base.
+Su relevancia radica en que demuestra una mejora medible y acotada sobre el modelo base en tareas de reparación de código, con un incremento de +5,67 puntos porcentuales en el endpoint estricto MBPP+ sobre el cohorte primario de 282 tareas, y una reducción del 75,91% en tokens de salida generados. Los resultados son provisionales y no han sido validados con `integrity_accepted=true`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con adaptador LoRA (rank 8, alpha 16, dropout 0) sobre proyecciones q/k/v/o |
-| Parametros totales | 119.477.664 (modelo base Qwen2.5-Coder-1.5B-Instruct; el adaptador LoRA añade un conjunto reducido de pesos) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como especificación formal; el helper de inferencia impone un techo de prompt de 3072 tokens y un máximo de 384 tokens nuevos |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el helper usa float32 en CPU y bfloat16 en MPS) |
-| Idiomas soportados | inglés (según la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors) + archivos de tokenizer copiados del base |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-1.5B-Instruct |
+| Parametros totales | 119.477.664 (adaptador LoRA); el base Qwen2.5-Coder-1.5B tiene ~1.500 millones |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no declarada en la model card; el base Qwen2.5 soporta hasta 32.768 tokens (dato del modelo base, no confirmado para el adaptador) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion estandar de Qwen2.5) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA via PEFT) |
+| Libreria | peft |
+| Modelo base | Qwen/Qwen2.5-Coder-1.5B-Instruct |
+| Revision fijada del base | 2e1fd397ee46e1388853d2af2c993145b0f1098a |
+| Checkpoint | balanced-short-v1-seed42-01, paso 120 |
+| Tamano del repositorio | 0,5 GB |
+| Pipeline | text-generation |
+| Descargas | 6172 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2. El entrenamiento LoRA usa rank 8, alpha 16, dropout 0, y se aplica sobre las proyecciones de atención q, k, v y o. La revisión del modelo base está fijada al commit `2e1fd397ee46e1388853d2af2c993145b0f1098a`. El entrenamiento usó semilla 42 y 120 actualizaciones (steps); el checkpoint retenido es `balanced-short-v1-seed42-01` en el paso 120.
+Reforge-1.5B es un adaptador LoRA de bajo rango entrenado sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2.5. El adaptador no modifica la arquitectura del base; añade matrices de bajo rango a determinadas capas para especializar el comportamiento en reparación de código Python. El repositorio incluye el adaptador y el tokenizer, pero no los pesos completos del base, que se descargan por separado desde el checkpoint fijado.
 
-Los datos de entrenamiento son ejemplos sintéticos autorales de reparación de código Python, según indica la model card. No se especifica el número de tokens ni la composición detallada del dataset. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación posteriores al ajuste supervisado. El autor advierte que los paneles de desarrollo reutilizados incluyen ejemplos correlacionados y no constituyen una confirmación independiente de generalización. No se distribuyen cuerpos de tareas de benchmark, tests privados, entradas ocultas ni respuestas canónicas. El helper de inferencia emplea decodificación greedy, semilla 42, un máximo de 384 tokens nuevos y un techo de prompt de 3072 tokens, rechazando entradas largas en lugar de truncarlas silenciosamente.
+La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. Sí indica que el checkpoint seleccionado corresponde a la receta `balanced-short-v1-seed42-01` en el paso 120, y que durante el desarrollo se emplearon paneles de evaluación propios (72 tareas de reparación autoradas, 72 tareas públicas y una criba de 24 tareas MBPP+). El entrenamiento parece orientado a producir respuestas más cortas: en la evaluación comparativa el adaptador generó 24.815 tokens frente a 103.010 del base, sin que ninguna respuesta alcanzara el límite de 384 tokens (frente a 63 del base). No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de propuestas de reparación de funciones Python a partir de código defectuoso y una descripción del comportamiento esperado.
-- Preservación de nombres de función, firmas y requisitos declarados en el prompt.
-- Generación de texto conversacional mediante la plantilla de chat user/assistant del tokenizer.
-- Especialización en reparación de código, no en generación general de código ni en otras tareas de programación.
-- No se documenta soporte de tool calling ni function calling.
+- Reparación de código Python: recibe una función con errores y una descripción del comportamiento esperado, y propone una función corregida que preserva nombres, firmas y requisitos.
+- Generación de texto conversacional (heredada del base Qwen2.5-Coder-Instruct).
+- Generación de código Python en general, aunque el adaptador está especializado en reparación y no debe considerarse una mejora general de codificación.
+- Salidas más concisas: produce respuestas notablemente más cortas que el base en tareas de reparación, sin alcanzar el límite de 384 tokens en la evaluación realizada.
+- No se documenta soporte de tool calling ni function calling específico del adaptador.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües no disponibles; la model card indica inglés.
+- Capacidades multilingües limitadas al inglés (`language: en`).
 - No se documentan capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Reparación asistida de funciones Python en desarrollo: dado un fragmento defectuoso y una descripción del comportamiento esperado, el modelo propone una función corregida que conserva la firma original, útil como borrador para revisión humana.
-- Revisión de parches en pipelines internos: integrado como generador de propuestas que un revisor o un conjunto de tests valida antes de aplicar cambios, sin ejecución automática del código generado.
-- Soporte a tareas de docencia o formación: el modelo puede generar correcciones de ejercicios de Python con errores, siempre que un instructor valide la salida.
-- Exploración de técnicas de ajuste fino con PEFT: el adaptador sirve como ejemplo reproducible de LoRA rank 8 sobre Qwen2.5-Coder-1.5B-Instruct con pesos y metadatos publicados.
-- Reproducción de experimentos de reparación de código: el repositorio incluye `results.json` y `training_metadata.json` para auditar los resultados registrados y las condiciones de evaluación.
-- Evaluación de regresiones en modelos ajustados: el caso documentado de caída en HumanEval externo (de 107/164 a 21/164) sirve como referencia para diseñar protocolos de validación antes de desplegar adaptadores especializados.
+- Reparación asistida de funciones Python en el editor: el adaptador recibe el código defectuoso y una descripción del comportamiento esperado, y devuelve una propuesta corregida que el desarrollador revisa antes de aplicar. Es adecuado porque mantiene firmas y nombres originales, lo que reduce el riesgo de romper llamadas existentes.
+- Revisión de parches en pipelines de CI: integrado como paso previo a la revisión humana, puede generar una propuesta de corrección para tests que fallan, con la ventaja de que sus respuestas son cortas (sin alcanzar el límite de 384 tokens en la evaluación) y por tanto baratas de procesar.
+- Docencia y formación en Python: dado un fragmento con errores y una explicación del objetivo, el modelo propone una versión corregida que el estudiante puede comparar con la suya, aprovechando que el adaptador fue entrenado específicamente para preservar los requisitos declarados.
+- Migración de código legacy: para funciones con bugs conocidos y comportamiento documentado, el adaptador puede generar una propuesta de corrección que respete la interfaz original, útil en bases de código donde cambiar firmas es costoso.
+- Generación de candidatos de parche en herramientas de análisis estático: el adaptador puede alimentar un sistema que combine sus propuestas con las de otros modelos o con verificación automática de tests, dado su bajo coste de inferencia (24.815 tokens para 378 tareas frente a 103.010 del base).
+- Prototipado rápido en local: al ser un adaptador de 0,5 GB sobre un base de 1,5B, puede ejecutarse en CPU o en Apple Silicon con MPS en bfloat16, lo que permite experimentar sin GPU dedicada, según el helper `inference.py` incluido.
 
 ## Benchmarks y rendimiento
 
-Resultados registrados por el autor para este checkpoint exacto. Los paneles de desarrollo reutilizan ejemplos correlacionados y no son confirmación independiente de generalización.
+Resultados provisionales de noviembre de 2026 sobre MBPP y MBPP+, con decodificación greedy, máximo 384 tokens nuevos, techo de prompt de 3072 tokens, semilla 42 y MPS bfloat16 en un Mac local. El estado es provisional: `integrity_accepted=false`.
 
-| Condición | Base aprobado | Adaptador aprobado |
-|---|---:|---:|
-| Reparación autoral de desarrollo, 72 tareas | 34/72 | 65/72 |
-| Desarrollo público, 72 tareas, solo las tres aserciones originales | 39/72 | 44/72 |
-| Pantalla de desarrollo MBPP+ público pequeño, 24 tareas | 10/24 | 14/24 |
-| HumanEval Original externo, 164 tareas | 107/164 | 21/164 |
-| HumanEval+ estricto externo (base AND plus), 164 tareas | 100/164 | 18/164 |
+| Cohorte | Endpoint | Qwen base | Reforge | Cambio (pp) | Cambio relativo | Tareas ganadas / perdidas |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Primario, 282 tareas | Strict MBPP+ | 149/282 (52,84%) | 165/282 (58,51%) | +5,67 | +10,74% | 38 / 22 |
+| Primario, 282 tareas | MBPP original | 182/282 (64,54%) | 194/282 (68,79%) | +4,26 | +6,59% | 41 / 29 |
+| Todas, 378 tareas | Strict MBPP+ | 200/378 (52,91%) | 219/378 (57,94%) | +5,03 | +9,50% | 49 / 30 |
+| Todas, 378 tareas | MBPP original | 240/378 (63,49%) | 253/378 (66,93%) | +3,44 | +5,42% | 52 / 39 |
+| Solapamiento de desarrollo, 96 tareas | Strict MBPP+ | 51/96 (53,12%) | 54/96 (56,25%) | +3,12 | +5,88% | 11 / 8 |
+| Solapamiento de desarrollo, 96 tareas | MBPP original | 58/96 (60,42%) | 59/96 (61,46%) | +1,04 | +1,72% | 11 / 10 |
 
-La evaluación externa en HumanEval se realizó con decodificación greedy de 768 tokens y límites de sandbox local de 60 segundos de CPU, 65 segundos de reloj y 4096 MiB de RSS muestreado por grupo; no es paridad exacta con la CLI oficial ni con leaderboards. El autor señala posible solapamiento con datos públicos de preentrenamiento y que las revisiones estáticas finitas no prueban corrección ni no interferencia. No se formulan afirmaciones de significancia estadística, mecanismo de entrenamiento aislado ni preparación para despliegue.
+Longitud de respuesta en la misma ejecución:
+
+| Medida | Qwen base | Reforge |
+| --- | ---: | ---: |
+| Tokens de salida, 378 respuestas | 103.010 | 24.815 |
+| Respuestas que alcanzan el límite de 384 tokens | 63 | 0 |
+| Respuestas vacías | 0 | 0 |
+| Tiempo de generación (incluye carga) | 7354,970 s | 1571,488 s |
+
+Resultados de desarrollo del checkpoint (paneles usados repetidamente durante el desarrollo, no son evidencia held-out):
+
+| Panel de desarrollo | Qwen base | Reforge | Cambio |
+| --- | ---: | ---: | --- |
+| Tareas de reparación autoradas, 72 | 34/72 (47,22%) | 65/72 (90,28%) | +31 tareas, +43,06 pp, +91,18% relativo |
+| Tareas públicas, 72, solo tres aserciones originales | 39/72 (54,17%) | 44/72 (61,11%) | +5 tareas, +6,94 pp, +12,82% relativo |
+| Criba pequeña MBPP+, 24 | 10/24 (41,67%) | 14/24 (58,33%) | +4 tareas, +16,67 pp, +40,00% relativo |
+
+La model card indica que los resultados de HumanEval muestran una caída grande para este checkpoint, pero no proporciona las cifras en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio contiene solo el adaptador (0,5 GB) y el tokenizer; la primera carga descarga los pesos del modelo base Qwen2.5-Coder-1.5B-Instruct.
-- El helper de inferencia permite CPU (float32) y Apple Silicon MPS (bfloat16).
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del base (1,5B parámetros) es viable en GPUs de consumo, pero el autor no publica cifras.
-- GPUs recomendadas: no disponible en la información proporcionada.
-- Opciones de despliegue documentadas: Transformers + PEFT y el helper `inference.py` del repositorio. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El adaptador ocupa 0,5 GB; los pesos del base Qwen2.5-Coder-1.5B se descargan aparte (aproximadamente 3 GB en fp16, menos en cuantización de 8 o 4 bits).
+- Inferencia en CPU con float32 y en Apple Silicon con MPS en bfloat16, según el helper `inference.py` incluido.
+- Cabe en GPU consumer: un base de 1,5B en fp16 requiere del orden de 3-4 GB de VRAM, por lo que es viable en RTX 3060, RTX 4060, RTX 4090 y similares. No se dispone de cifras oficiales de VRAM en la model card.
+- Opciones de despliegue documentadas: Transformers + PEFT (carga del adaptador sobre el base) y el helper `inference.py` con soporte de `--device cpu`, `--device mps` y `--offline`.
+- No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput: la model card reporta 1571,488 s para 378 tareas en MPS bfloat16 (incluyendo carga del modelo), frente a 7354,970 s del base, pero advierte que son observaciones de una ejecución no controlada y no una medición de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Reforge-1.5B (este) | 119.477.664 (base 1,5B) | no disponible (techo de prompt 3072 tokens en el helper) | Adaptador LoRA de reparación Python | Apache 2.0 | Hugging Face, pesos safetensors |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1,5B | no disponible en esta información | Modelo general de código e instrucciones | Apache 2.0 | Hugging Face |
-| Alternativas de reparación de código de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| Reforge-1.5B (este) | 119,5 M de adaptador LoRA sobre base de ~1,5B | no declarado (base hasta 32.768) | Reparación de código Python | apache-2.0 | Hugging Face, PEFT |
+| Qwen2.5-Coder-1.5B-Instruct (base) | ~1,5B | 32.768 | Codificación general e instrucciones | apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct | ~7B | 32.768 | Codificación general | apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de terceros ni de otras alternativas de reparación comparables en la información proporcionada. La comparación directa con el base en HumanEval muestra una regresión severa del adaptador (21/164 frente a 107/164), por lo que no debe considerarse una mejora general sobre Qwen2.5-Coder-1.5B-Instruct.
+La comparación directa más relevante es con su propio modelo base: en el cohorte primario estricto MBPP+, Reforge obtiene 165/282 frente a 149/282 del base (+5,67 pp), con un 75,91% menos de tokens de salida. No se dispone de datos comparativos con otros adaptadores de reparación de código en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Regresión severa documentada en HumanEval externo: el adaptador pasa 21/164 tareas frente a 107/164 del base.
-- Los paneles de desarrollo incluyen ejemplos correlacionados y no constituyen evidencia independiente de generalización.
-- Entrenado sobre ejemplos sintéticos autorales; no se establece como mejora general de codificación.
-- Las salidas requieren revisión humana; el helper imprime código y nunca lo ejecuta ni sobrescribe el archivo de entrada.
-- Posible solapamiento con datos públicos de preentrenamiento en la evaluación.
-- Idiomas soportados limitados al inglés según la model card.
-- No se documentan sesgos específicos ni tasas de alucinación.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no avala preparación para despliegue en producción.
-- El repositorio fue renombrado desde `chronos-2-de-lu-pregate`; los resultados de predicción de precios eléctricos de la versión anterior no aplican a este modelo.
-- No se distribuyen tests privados, entradas ocultas ni respuestas canónicas, lo que limita la reproducción exacta de los benchmarks.
-- La evaluación MBPP+ `assessment03` corresponde a un adaptador diferente y sus puntuaciones no deben atribuirse a este checkpoint.
+- Los resultados de benchmarks son provisionales: la revisión del código generado está pendiente y la ejecución se registra con `integrity_accepted=false`. No deben tratarse como evidencia validada.
+- Los paneles de desarrollo se usaron repetidamente para elegir la receta, contienen ejemplos correlacionados y no son evidencia held-out.
+- La model card reporta una caída grande en HumanEval para este checkpoint, sin cifras disponibles; el adaptador no es una mejora general de codificación.
+- El adaptador está especializado en reparación de código Python y no debe usarse como sustituto general del modelo base para otras tareas de programación.
+- Toda reparación propuesta requiere revisión humana antes de su uso; el helper `inference.py` solo genera texto, nunca ejecuta código ni sobrescribe el archivo de entrada.
+- Idioma limitado al inglés (`language: en`); no se declaran capacidades multilingües.
+- No se documentan sesgos conocidos ni tasas de alucinación específicas.
+- El identificador del repositorio (`chronos-2-de-lu-pregate`) no coincide con el nombre usado en la model card (Reforge-1.5B), lo que puede generar confusión al descargar o referenciar el modelo.
+- La licencia apache-2.0 permite uso comercial, pero debe verificarse también la licencia del modelo base Qwen2.5-Coder-1.5B-Instruct.
+- No se incluye servicio de inferencia alojado ni API de pago; el despliegue requiere descargar el base y cargar el adaptador localmente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AryanSudhirDev/Reforge-1.5B
-- URL antigua (redirige): https://huggingface.co/AryanSudhirDev/chronos-2-de-lu-pregate
-- Revisión de la versión anterior de Chronos: https://huggingface.co/AryanSudhirDev/Reforge-1.5B/tree/9ffcc6a064d27eb2c7657d3763554782710ceaca
+- Repositorio Hugging Face: https://huggingface.co/AryanSudhirDev/chronos-2-de-lu-pregate
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
 - Revisión fijada del base: `2e1fd397ee46e1388853d2af2c993145b0f1098a`
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

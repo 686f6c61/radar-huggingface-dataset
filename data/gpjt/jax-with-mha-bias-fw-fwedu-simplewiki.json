@@ -43,5 +43,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Clouded Leopard - National Geographic",
+      "url": "https://www.nationalgeographic.com/animals/mammals/facts/clouded-leopard",
+      "snippet": "Clouded leopards have short, powerful legs equipped with rotating rear ankles that allow them to safely downclimb in a headfirst …Read more"
+    }
+  ]
 }

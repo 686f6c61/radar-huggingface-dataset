@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Marshall136/ISOM5160-Monzo-Security-Intent",
+  "slug": "marshall136-isom5160-monzo-security-intent",
+  "author": "Marshall136",
+  "url": "https://huggingface.co/Marshall136/ISOM5160-Monzo-Security-Intent",
+  "created_at": "2026-12-08T04:02:15.000Z",
+  "updated_at": "2026-12-08T04:08:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "en",
+    "dataset:PolyAI/banking77",
+    "base_model:sentence-transformers/paraphrase-MiniLM-L3-v2",
+    "base_model:finetune:sentence-transformers/paraphrase-MiniLM-L3-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 17392904,
+  "parameters_human": "17.4M",
+  "storage_bytes": 69578072,
+  "storage_human": "70 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/paraphrase-MiniLM-L3-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

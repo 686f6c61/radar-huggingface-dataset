@@ -2,104 +2,108 @@
 
 ## Resumen
 
-ZygAI DS v0.1 es un paquete de modelos de lenguaje en miniatura disenado para ejecutarse de forma completamente offline en una Nintendo DS Lite (ARM9 a 67 MHz, 4 MB de RAM, sin unidad de coma flotante), arrancado desde un flashcart tipo R4. Lo desarrolla Manikineko LLC / ZygAI y combina un modelo GRU de caracteres para preguntas y respuestas con varios modelos TinyStories de estilo Llama (transformers) para generar cuentos cortos, ademas de modelos n-gram de caracteres. El repositorio contiene la aplicacion compilada (`.nds`) y los pesos en un formato propio (`.zym`) listos para copiar a una microSD.
+ZygAI DS v0.3 es un paquete de modelos de lenguaje y una aplicación homebrew para Nintendo DS Lite, desarrollado por Manikineko LLC (ZygAI). Su objetivo es ejecutar generación de texto e interacción conversacional completamente offline en hardware extremadamente limitado: un ARM9 a 67 MHz con 4 MB de RAM y sin unidad de coma flotante, arrancando desde un flashcart tipo R4. El repositorio incluye la aplicación compilada (`.nds`) y varios modelos en formato propio `.zym`, listos para copiar a una tarjeta microSD.
 
-El interes tecnico del proyecto reside en la ingenieria de inferencia: todo el calculo es entero (pesos int8 con una escala por fila, activaciones de 16 y 32 bits, tablas de punto fijo para log2/exp2 y sigmoide) porque el ARM9 carece de FPU. Los transformers de cuentos (7 capas y 4096-token BPE en el caso de eeny; 5 capas y 512-token BPE en stories260K) se convirtieron desde sus pesos originales en coma flotante a int8 con perdida minima de calidad. El contexto esta limitado a 512 tokens y el idioma soportado es unicamente el ingles.
+El sistema combina varias aproximaciones: una GRU de caracteres de 512 unidades y 916K parámetros (int8, 1,1 MB), dos transformers estilo Llama de TinyStories (eeny 999K de sprapp, 7 capas, y stories260K de Karpathy, 5 capas), y modelos n-gram de caracteres de orden 24, 12 y 6 para respuestas rápidas y etiquetas de herramienta. Además, incorpora una enciclopedia de 234.022 artículos de Simple English Wikipedia en un fichero de 141 MB con búsqueda por índice de palabras.
 
-Es relevante como demostracion de "IA en el dispositivo" en hardware de 1990-2000: modelos por debajo del millon de parametros que caben en 4 MB de RAM y responden a velocidad de tecleo humano. No es un modelo para producir: es una pieza de retro-computing y homebrew.
+La relevancia del proyecto es fundamentalmente técnica y divulgativa: demuestra que es posible desplegar inferencia de modelos lingüísticos, búsqueda RAG y uso de herramientas en un dispositivo de 2004 sin conexión. No compite con modelos de propósito general, sino que explora los límites del retro-computing y del despliegue on-device extremo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GRU de caracteres (512 unidades) y transformers estilo Llama (RMSNorm, RoPE, GQA, SwiGLU); n-gram de caracteres |
-| Parametros totales | GRU: 916K; eeny: 999K; stories260K: 260K (aprox.); n-gram: sin parametros neuronales |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (tope de contexto en la app) |
-| Tipos de cuantizacion | int8 con una escala por fila; activaciones int16/int32; solo enteros |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 (stories260K: MIT) |
-| Formato de pesos | `.zym` (formato propio); app `.nds`; paquete `.zip` en el repo |
+| Arquitectura | GRU de caracteres (gru512), transformers estilo Llama (eeny, stories260K), n-gram de caracteres (orden 24, 12 y 6) |
+| Parametros totales | 916K (gru512); eeny 999K; stories260K; n-gram: no disponible en parámetros |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelos de caracteres y transformers diminutos; sin ventana documentada) |
+| Tipos de cuantizacion | int8 en todos los modelos neuronales; n-gram sin cuantización |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 (modelos propios y eeny); MIT (stories260K); CC BY-SA 4.0 (enciclopedia facts.zkb) |
+| Formato de pesos | `.zym` (formato propio); aplicación `.nds`; enciclopedia `.zkb` |
 
 ## Arquitectura y entrenamiento
 
-El componente de preguntas y respuestas es una GRU de caracteres de 512 unidades (916K parametros) entrenada sobre unos 400 temas escritos especificamente para el proyecto (el propio bot, la DS, charla informal, chistes y hechos simples). Los modelos de cuentos son transformers de estilo Llama con RMSNorm, RoPE, grouped-query attention y SwiGLU, con tokenizador BPE que tambien se ejecuta en la DS; eeny tiene 7 capas y vocabulario de 4096 tokens, y stories260K tiene 5 capas y vocabulario de 512 tokens. Ambos derivan de TinyStories (`roneneldan/TinyStories`) y de los TinyLlama de Karpathy. Los modelos n-gram de caracteres (orden 24, 6 y 12) completan el conjunto.
+El paquete no es un único modelo, sino un conjunto heterogéneo. `gru512.zym` es una GRU de caracteres de 512 unidades (916K parámetros) cuantizada a int8, entrenada presumiblemente sobre TinyStories y datos conversacionales; es el modelo con el que arranca la aplicación y responde a preguntas. `stories-eeny.zym` y `stories260k.zym` son transformers estilo Llama de 7 y 5 capas respectivamente, derivados de los TinyStories de Karpathy y de sprapp, con tokenizadores BPE de 4.096 y 512 tokens, también en int8. Los modelos n-gram de caracteres (orden 24, 12 y 6) se usan para respuestas instantáneas y para emitir etiquetas de herramienta.
 
-La innovacion principal es la implementacion de inferencia enteramente entera para un procesador sin FPU: pesos int8 con escala por fila, tablas de punto fijo para softmax, temperatura y sigmoide, y bucles internos ejecutados desde la ITCM del ARM9. La conversion a int8 conserva la calidad: stories260K pasa de 0.692 a 0.697 bits/token y eeny de 0.700 a 0.716. No se documenta el uso de RLHF ni DPO; el entrenamiento de los modelos de cuentos es el original de sus autores. La temperatura es ajustable entre 0.3 y 2.0.
+Los datasets citados en la model card son `roneneldan/TinyStories`, `AdvancedDataIntelligence/glm5.2-general-distill` y `wikimedia/wikipedia`. No se documentan el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO. La innovación principal no está en el entrenamiento, sino en la ingeniería de despliegue: inferencia int8 sin FPU, síntesis de voz por formantes a 11 kHz con aritmética entera, búsqueda en enciclopedia en 10 ms sobre hardware real y un sistema de 47 etiquetas de herramienta (hora, fecha, calculadora, conversión de unidades, primos, conteo de letras, notas y cronómetro).
 
 ## Capacidades
 
-- Generacion de texto para preguntas y respuestas sobre un dominio cerrado de unos 400 temas (el bot, la DS, charla, chistes, hechos simples).
-- Generacion de cuentos cortos infantiles al estilo TinyStories (continuacion de texto, no instrucciones).
-- Modelos n-gram para respuestas pegadas al texto de entrenamiento (orden 24) o remezclas caoticas (orden 6).
-- Ejecucion completamente offline en hardware DS, sin conexion de red.
-- Interfaz tactil con teclado en pantalla, cambio de modelo con SELECT, control de temperatura con L/R y semilla reproducible con START.
-- Benchmark integrado que anade tokens/s a `zygai/bench.txt` con el boton Y.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento. Solo ingles y ASCII plano.
+- Generación de texto conversacional breve en inglés mediante la GRU de 512 unidades.
+- Generación de cuentos infantiles cortos con los transformers TinyStories (eeny y stories260K).
+- Respuestas enciclopédicas mediante búsqueda RAG sobre 234.022 artículos de Simple English Wikipedia, con respuesta en unos 10 ms en DS Lite real.
+- Seguimiento de conversación: preguntas de seguimiento ("Where does it live?", "Tell me more"), pronombres y retorno al tema ("go back", "what were we talking about?").
+- Corrección de erratas en las consultas ("what is a girafe").
+- Desambiguación de entidades ("what is windows" pregunta "Which Windows do you mean?").
+- 47 etiquetas de herramienta: hora y fecha del reloj de la DS, nombre y cumpleaños de los ajustes, calculadora, conversión de unidades, comprobación de primos, conteo de letras, notas persistentes y cronómetro.
+- Síntesis de voz integrada (formant synthesizer a 11 kHz, solo enteros, sin ficheros externos) para leer la última respuesta.
+- Funcionamiento totalmente offline, sin conexión de red.
+- No soporta visión, audio de entrada, tool calling genérico ni razonamiento multi-paso complejo.
 
 ## Casos de uso
 
-- Demostracion educativa de inferencia en hardware limitado: usar la DS Lite para mostrar en clase como un modelo int8 de menos de un millon de parametros cabe en 4 MB de RAM y responde a velocidad de tecleo.
-- Proyecto de homebrew y retro-computing: integrar el `.nds` en una coleccion de flashcart R4 como ejemplo de aplicacion de IA en consola, con el paquete de 3.4 MB listo para copiar.
-- Generador de cuentos infantiles offline: los modelos eeny y stories260K continuan historias a partir de "Once upon a time", utiles como juguete educativo sin pantalla conectada.
-- Prueba de concepto de cuantizacion int8: comparar la perplejidad en bits/token de las versiones int8 frente a los pesos float originales (0.697 vs 0.692 en stories260K) para validar tecnicas de cuantizacion.
-- Banco de pruebas de tokenizadores BPE en dispositivos sin FPU: verificar que un tokenizador de 4096 tokens funciona en el ARM9 a 67 MHz.
-- Demostracion de Q&A de dominio cerrado: evaluar el comportamiento de una GRU de 916K parametros en preguntas entrenadas (92% de acierto inicial), reformuladas (29%) y con erratas (47%).
-- Base para experimentos de n-gram en consola: usar `ngram-sharp` y `ngram-wild` para estudiar la diferencia entre respuestas fieles y remezclas caoticas sin coste de computo.
+- Demostración educativa de inferencia de modelos de lenguaje en hardware de 2004: útil en docencia sobre sistemas empotrados y optimización extrema, ya que ejecuta una GRU int8 en un ARM9 a 67 MHz sin FPU.
+- Consulta enciclopédica offline en dispositivos retro: la búsqueda sobre Simple English Wikipedia responde en 10 ms en DS Lite real, adecuada para aplicaciones de consulta sin red en entornos con conectividad limitada.
+- Generación de cuentos infantiles en una consola portátil: los modelos TinyStories producen historias cortas a 41-55 caracteres por segundo, apropiado para aplicaciones lúdicas infantiles sin conexión.
+- Asistente personal básico con herramientas: las 47 etiquetas permiten consultar hora, fecha, hacer cálculos, convertir unidades o tomar notas desde la consola, sin depender de servicios externos.
+- Accesibilidad mediante voz: la síntesis de formantes lee las respuestas en voz alta, útil para usuarios con dificultades de lectura en pantallas pequeñas.
+- Investigación en despliegue on-device extremo: sirve como banco de pruebas para técnicas de cuantización int8, modelos n-gram y RAG con índices mínimos en dispositivos con 4 MB de RAM.
+- Prototipado de interfaces conversacionales con teclado táctil y pantalla doble: el sistema de preguntas de seguimiento y respuestas rápidas es un ejemplo de UX conversacional de bajo coste computacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos publicados son metricas internas del autor:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de velocidad en hardware real y en emulador:
 
 | Metrica | Valor |
 |---|---|
-| GRU: acierto en preguntas entrenadas | 92% |
-| GRU: acierto en preguntas reformuladas no vistas | 29% |
-| GRU: acierto en preguntas con erratas | 47% |
-| stories260K int8: bits/token | 0.697 (float original: 0.692) |
-| eeny int8: bits/token | 0.716 (float original: 0.700) |
-| Velocidad GRU en DS Lite (est.) | aprox. 12 caracteres/s |
-| Velocidad eeny en DS Lite (est.) | aprox. 31 caracteres/s |
-| Velocidad stories260K en DS Lite (est.) | aprox. 43 caracteres/s |
-| Velocidad n-gram | instantanea (limitada por el efecto de tecleo a 180 caracteres/s) |
+| Velocidad gru512 (DS Lite) | 16 caracteres/s |
+| Velocidad stories-eeny (DS Lite) | 41 caracteres/s |
+| Velocidad stories260K (DS Lite) | 55 caracteres/s |
+| Busqueda en enciclopedia (DS Lite) | 10 ms por consulta |
+| Respuesta enciclopédica con errata (DS Lite) | ~28 ms |
+| Modelos n-gram | instantáneo |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; se ejecuta en la RAM de la DS (4 MB) con modelos de 220 KB a 1.6 MB.
-- Hardware objetivo: Nintendo DS Lite (ARM9 a 67 MHz, sin FPU) con flashcart tipo R4 y microSD; probado en R4i Gold Pro con R4iMenu 4.3.
-- Emulador: melonDS 1.1, probado con todos los modelos.
-- No probado en otros flashcarts, DSi ni 3DS; al ser un programa en modo DS, deberia funcionar en modo DS de esas consolas.
-- Opciones de despliegue: copiar `ZygAI-DS.nds` y la carpeta `zygai/` en la raiz de la microSD; el menu del flashcart debe parchear el driver DLDI (o hacerlo manualmente con `dlditool`). Sin SD, la app usa un n-gram de orden 12 integrado de 220 KB.
-- Latencia y throughput: ver tabla de benchmarks; los modelos de cuentos se ralentizan hasta aproximadamente la mitad cerca de 400 tokens.
+- Hardware objetivo: Nintendo DS Lite (ARM9 a 67 MHz, 4 MB de RAM, sin FPU), arrancando desde flashcart tipo R4 con microSD.
+- RAM necesaria: los modelos ocupan entre 300 KB y 1,8 MB; la enciclopedia requiere 141 MB en la tarjeta SD.
+- Almacenamiento: paquete de 63 MB comprimido, 147 MB descomprimido, más la enciclopedia de 141 MB.
+- No requiere GPU ni acelerador; toda la inferencia es en CPU int8.
+- Despliegue: aplicación `.nds` con driver DLDI para acceso a SD; también ejecutable en el emulador melonDS.
+- La síntesis de voz solo se ha probado en melonDS, no en DS Lite real según la model card.
+- Latencia: respuestas enciclopédicas en decenas de milisegundos; generación de texto a 16-55 caracteres por segundo según modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia |
-|---|---|---|---|---|
-| ZygAI DS (GRU) | 916K | 512 tokens | Nintendo DS (4 MB RAM) | Apache-2.0 |
-| ZygAI DS (eeny) | 999K | 512 tokens | Nintendo DS (4 MB RAM) | Apache-2.0 |
-| stories260K (Karpathy) | 260K aprox. | 512 tokens | CPU/GPU convencional | MIT |
-| eeny-tinystories-999k (sprapp) | 999K | no disponible | CPU/GPU convencional | Apache-2.0 |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ZygAI DS v0.3 (gru512) | 916K | no disponible | Nintendo DS Lite | Apache-2.0 | Hugging Face |
+| eeny 999K (sprapp) | 999K | no disponible | TinyStories, propósito general | Apache-2.0 | Hugging Face |
+| stories260K (Karpathy) | 260K | no disponible | TinyStories, propósito general | MIT | Hugging Face |
+| Modelos TinyStories de referencia | 1M-15M | no disponible | CPU/GPU convencional | variable | Hugging Face |
 
-La comparativa se limita a los modelos base del propio proyecto; no hay datos de benchmarks comparables con modelos de mayor escala en la informacion disponible.
+La comparativa directa es limitada porque ZygAI DS es un paquete de despliegue para hardware específico, no un modelo de propósito general. Frente a los TinyStories originales, la diferencia principal es la cuantización int8, el formato `.zym` y la integración con RAG y herramientas en la consola.
 
 ## Limitaciones y advertencias
 
-- Solo ingles; la pantalla de la DS muestra ASCII plano, por lo que comillas tipograficas y guiones aparecen como equivalentes ASCII.
-- La GRU responde con fluidez pero inventa hechos fuera de su dominio de unos 400 temas: menos de un millon de parametros aprende el estilo, no los hechos.
-- Los modelos de cuentos no responden preguntas ni siguen instrucciones; solo continuan texto al estilo TinyStories.
-- Contexto limitado a 512 tokens y velocidad de generacion baja (12-43 caracteres/s), con ralentizacion a medida que crece la historia.
-- Riesgo alto de alucinacion en cualquier consulta fuera del dominio entrenado.
-- No hay datos publicados sobre sesgos; al entrenarse con TinyStories y un conjunto propio de temas, cabe esperar sesgos del corpus original.
-- Requiere parcheo DLDI del `.nds` si el menu del flashcart no lo hace automaticamente; sin SD solo funciona el n-gram integrado.
-- No probado en otros flashcarts, DSi ni 3DS.
-- Licencia Apache-2.0 permite uso comercial del codigo y pesos del proyecto, pero stories260K es MIT y los modelos base conservan sus propias licencias.
+- Los modelos neuronales son extremadamente pequeños (916K-999K parámetros) y su calidad de generación es muy limitada; la GRU produce respuestas breves y los transformers solo cuentos infantiles.
+- El idioma soportado es únicamente inglés; no hay capacidades multilingües.
+- Riesgo alto de alucinación en las respuestas generadas por la GRU y los n-gram; las respuestas enciclopédicas dependen de la calidad de Simple English Wikipedia.
+- La síntesis de voz no se ha probado en hardware real, solo en el emulador melonDS.
+- El formato `.zym` es propietario y no compatible con herramientas estándar como llama.cpp, vLLM u Ollama.
+- La licencia Apache-2.0 permite uso comercial de los modelos propios, pero la enciclopedia `facts.zkb` es CC BY-SA 4.0 y requiere atribución y compartir igual.
+- El modelo base stories260K es MIT, pero el resto del paquete tiene licencias distintas que deben respetarse por separado.
+- Requiere un flashcart con soporte DLDI; sin SD la aplicación usa un modelo n-gram interno de menor calidad.
+- No dispone de tool calling genérico ni de razonamiento multi-paso; las herramientas son etiquetas predefinidas.
+- No se documentan sesgos específicos, pero al entrenar sobre TinyStories y Wikipedia en inglés simple, el conocimiento del mundo es muy reducido y sesgado hacia ese corpus.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZygAI/ZygAI-DS
-- Paquete para microSD: https://huggingface.co/ZygAI/ZygAI-DS/resolve/main/ZygAI-DS-sdcard.zip
-- Modelo base eeny: https://huggingface.co/sprapp/eeny-tinystories-999k
-- Modelo base tinyllamas: https://huggingface.co/karpathy/tinyllamas
+- Descarga del paquete SD: https://huggingface.co/ZygAI/ZygAI-DS/resolve/main/ZygAI-DS-sdcard.zip
+- Web del proyecto: https://manikineko.com
+- Modelo base eeny 999K: https://huggingface.co/sprapp/eeny-tinystories-999k
+- Modelo base tinyllamas (Karpathy): https://huggingface.co/karpathy/tinyllamas
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
 - Dataset glm5.2-general-distill: https://huggingface.co/datasets/AdvancedDataIntelligence/glm5.2-general-distill
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

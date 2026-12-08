@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenRAL/rskill-smolvla-franka_panda-maniskill3",
+  "renamed_at": "2026-12-08T04:45:35.271Z",
   "benchmarks": [],
   "sources": [
     {

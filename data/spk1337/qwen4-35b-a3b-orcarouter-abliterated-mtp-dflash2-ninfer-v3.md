@@ -2,110 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OrcaRouter-Abliterated-MTP-DFlash2-NInfer-v3 es una conversión comunitaria del modelo Qwen4-35B-A3B, desarrollada por el usuario SPK1337, orientada a la inferencia local en una única GPU RTX 4090 de 24 GB. No se trata de un lanzamiento oficial de Qwen, sino de un artefacto optimizado para el runtime propietario NInfer v3, que combina cuantización mixta, decodificación especulativa nativa (MTP y DFlash2) y descarga de expertos a memoria del sistema.
+Qwen4-35B-A3B OrcaRouter Abliterated MTP + DFlash2 es una conversión comunitaria del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario SPK1337. Se distribuye como artefacto nativo del runtime NInfer v3, no como checkpoint de Transformers ni como GGUF estándar, y está optimizada específicamente para inferencia local en una única GPU RTX 4090 de 24 GB mediante offloading de expertos a memoria del sistema. El modelo base es un MoE de 35B parámetros totales con 3B activos, orientado a generación de texto.
 
-El modelo parte de una arquitectura MoE de 35 000 millones de parámetros totales con aproximadamente 3 000 millones activos por token (de ahí el sufijo A3B), lo que permite un throughput elevado en hardware de consumo. La conversión incluye además un proceso de "abliteration" (eliminación de mecanismos de rechazo) y un enrutador de expertos modificado ("OrcaRouter"), lo que da lugar a una variante sin censura. El artefacto es solo de texto: no incluye torre de visión.
+La conversión incorpora dos innovaciones destacables: decodificación especulativa nativa mediante MTP (multi-token prediction) y DFlash2 con cuantización Q8_0, además de una variante "abliterated" que elimina los mecanismos de rechazo del modelo original, resultando en un modelo sin censura. El autor reporta hasta 199,9 tokens/s en una RTX 4090 con prompts cortos de código, aunque estas cifras son medidas históricas específicas del artefacto y no evaluaciones sostenidas de calidad o contexto largo.
 
-Su relevancia radica en que demuestra la viabilidad de ejecutar un MoE de 35B en una GPU de consumo con velocidades de decodificación cercanas a 200 tokens por segundo, gracias a la combinación de decodificación especulativa y offload de expertos a RAM. Los pesos se distribuyen en dos variantes listas para ejecutar (MTP y DFlash2 Q8_0), no en formato GGUF ni Transformers.
+Es relevante para desarrolladores que quieran ejecutar un MoE de 35B en hardware consumer con latencia baja, aceptando las limitaciones de un runtime propietario (NInfer), un formato de pesos no estándar y la ausencia de verificación independiente de los binarios publicados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) |
-| Parámetros totales | 35 000 millones (35B) |
-| Parámetros activos | ~3 000 millones (3B) |
-| Longitud de contexto | Hasta 131 072 tokens configurable (8K, 32K, 64K, 128K) |
-| Tipos de cuantización | Bloques GGUF mixtos de origen (IQ4_XS, Q4_K, Q5_K, Q8_0 y otros); tabla n-gram nativa IQ4_NL; KV cache en int8 o rk4v4 |
-| Idiomas soportados | No disponible |
-| Licencia | Mixta por componentes (mixed-component-licensing), marcada como "other" |
-| Formato de pesos | Artefactos propietarios NInfer v3 (`.ninfer`), no GGUF ni safetensors |
+| Arquitectura | MoE transformer (basado en Qwen4-35B-A3B) con decodificación especulativa MTP y DFlash2 |
+| Parametros totales | 35B (heredado del modelo base) |
+| Parametros activos | 3B (heredado del modelo base) |
+| Longitud de contexto | Hasta 131072 tokens configurable en runtime (limitado por memoria) |
+| Tipos de cuantizacion | Bloques GGUF mixtos originales (IQ4_XS, Q4_K, Q5_K, Q8_0 y otros); DFlash2 en Q8_0; tabla n-gram IQ4_NL nativa |
+| Idiomas soportados | no disponible |
+| Licencia | mixed-component-licensing (other) |
+| Formato de pesos | `.ninfer` (artefacto nativo NInfer v3, no GGUF ni safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de 35B parámetros totales y unos 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente. La conversión de SPK1337 preserva los pesos del modelo objetivo y añade un bloque MTP (multi-token prediction) nativo para decodificación especulativa, además de soporte para DFlash2 con cuantización Q8_0 en el borrador especulativo.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts de 35B parámetros totales y 3B activos por token. La conversión de SPK1337 no reentrena el modelo: parte de los pesos del modelo base y los reempaqueta en el formato nativo `.ninfer`, preservando el bloque MTP nativo y aplicando modificaciones de "abliteration" para eliminar los comportamientos de rechazo. El artefacto DFlash2 Q8_0 conserva los pesos del modelo objetivo y el bloque MTP nativo, permitiendo seleccionar el método especulativo en tiempo de ejecución.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base, ya que la model card no los detalla. La innovación técnica principal de esta conversión es el pipeline de inferencia: decodificación especulativa con MTP o DFlash2, offload de expertos a memoria del host (con caché configurable), residencia de la tabla n-gram en disco o RAM, y caché KV en int8 o rk4v4. El proceso de "abliteration" elimina los mecanismos de rechazo del modelo base, y el "OrcaRouter" modifica el enrutamiento de expertos.
+La innovación técnica principal es la integración de decodificación especulativa en dos modalidades: MTP nativo (con `--draft-tokens 3`) y DFlash2 Q8_0 (con `--draft-tokens 6` y `--draft-min-p 0.6`). El runtime NInfer v0.1.15 Stable soporta offloading de expertos a host (`--expert-residency host`), caché de expertos configurable (`--expert-cache-mib 12000`), residencia de la tabla n-gram en disco o RAM, y tipos de KV cache int8 o rk4v4 para contexto largo. No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
 - Generación de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Generación de código, con ejemplos en la model card orientados a funciones Python y análisis de complejidad.
-- Decodificación especulativa nativa mediante MTP (multi-token prediction) y DFlash2 con borrador Q8_0.
-- Servidor compatible con la API de OpenAI (`/v1`) para integración local.
-- Configuración flexible de contexto (hasta 131 072 tokens) con distintos tipos de caché KV.
-- Modo sin censura ("uncensored") gracias al proceso de abliteration.
-- Solo texto: no incluye torre de visión en el artefacto de origen.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de código y explicación de complejidad algorítmica (el prompt de ejemplo del autor es una función Python para fusionar listas ordenadas).
+- Decodificación especulativa configurable en runtime (MTP o DFlash2) para acelerar la generación.
+- Modo sin censura ("abliterated"): elimina los rechazos del modelo original, lo que permite respuestas sin filtros de seguridad.
+- Soporte de contexto largo configurable hasta 131072 tokens, sujeto a memoria disponible.
+- Servidor compatible con API OpenAI (`ninfer-serve.exe`, base URL `http://127.0.0.1:8080/v1`).
+- Solo texto: el artefacto fuente no incluye torre de visión, aunque el runtime NInfer menciona soporte de visión para artefactos compatibles.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistencia de código en local: el modelo puede generar y explicar funciones (por ejemplo, fusionar listas ordenadas y analizar su complejidad) ejecutándose íntegramente en una RTX 4090, sin depender de servicios en la nube.
-- Servidor de inferencia personal con API OpenAI: mediante `ninfer-serve.exe` se expone un endpoint compatible en `http://127.0.0.1:8080/v1`, útil para conectar herramientas y clientes existentes.
-- Procesamiento de documentos largos: con contexto configurable hasta 131 072 tokens y caché KV en rk4v4, permite resumir o analizar corpus extensos en una sola pasada.
-- Generación de alto throughput para prototipado: con hasta ~200 tokens/s en decodificación, es adecuado para iterar rápidamente sobre prompts y flujos de generación.
-- Experimentación con decodificación especulativa: permite comparar MTP frente a DFlash2 y ajustar drafts, caché de expertos y residencia n-gram para medir impacto en latencia.
-- Investigación sobre alineación y censura: la variante abliterated sirve para estudiar el comportamiento del modelo sin mecanismos de rechazo en entornos controlados.
-- Despliegue en estaciones de trabajo con una sola GPU: el offload de expertos a RAM permite ejecutar un MoE de 35B en 24 GB de VRAM con 64 GB de RAM de sistema.
+- Asistencia de código en local: el modelo puede generar funciones y explicar su complejidad (el ejemplo del autor es una función Python para fusionar listas ordenadas), aprovechando la decodificación especulativa para reducir latencia en una RTX 4090.
+- Prototipado de aplicaciones con API OpenAI local: mediante `ninfer-serve.exe` se expone un endpoint compatible con OpenAI en `http://127.0.0.1:8080/v1`, lo que permite integrar el modelo en herramientas que ya hablan ese protocolo sin cambiar el código cliente.
+- Procesamiento de documentos largos: con `--max-context 131072` y KV cache en rk4v4 o int8, se pueden analizar contratos, informes o codebases extensos en una sola pasada, siempre que la memoria del sistema lo permita.
+- Investigación sobre decodificación especulativa: el artefacto permite comparar MTP frente a DFlash2 Q8_0 con distintos números de draft tokens y umbrales de probabilidad, útil para estudiar el trade-off entre velocidad y calidad.
+- Generación de contenido sin filtros: para casos donde se requiere ausencia de rechazos (escritura creativa, simulación de personajes, análisis de contenido sensible), la variante abliterated evita las negativas del modelo original, con las advertencias éticas y legales correspondientes.
+- Despliegue en estaciones de trabajo con una sola GPU consumer: equipos con RTX 4090 y 64 GB de RAM pueden ejecutar un MoE de 35B con offloading de expertos, sin necesidad de GPUs de datacenter.
+- Evaluación de runtimes alternativos: útil para equipos que comparan NInfer con vLLM, llama.cpp u Ollama en términos de throughput y facilidad de despliegue en hardware consumer.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son mediciones de velocidad de inferencia en una RTX 4090 (24 GB), Ryzen 9 9950X3D, 64 GB DDR5, Windows y CUDA 13.4.92, con un prompt corto de 36 tokens y hasta 128 tokens generados, una sola ejecución por configuración. No se aportan evaluaciones de calidad, seguridad ni contexto largo sostenido.
+El autor publica mediciones de velocidad (no de calidad) en una RTX 4090 24 GB, Ryzen 9 9950X3D, 64 GB DDR5, Windows y CUDA 13.4.92, con un prompt corto de código de 36 tokens y hasta 128 tokens generados, una sola petición y una ejecución por configuración.
 
-| Spec | Drafts | Contexto | KV | Caché expertos (MiB) | N-gram RAM (MiB) | Decode t/s | Prefill t/s | VRAM libre (GiB) |
-|---|---:|---:|---|---:|---:|---:|---:|---:|
-| mtp | 3 | 8 192 | int8 | 12000 | 0 | 148,6 | 294,6 | 4,85 |
-| mtp | 3 | 32 768 | int8 | 12000 | 0 | 147,4 | 339,6 | 2,99 |
-| mtp | 3 | 65 536 | int8 | 12000 | 0 | 149,6 | 331,9 | 2,88 |
-| mtp | 3 | 131 072 | int8 | 12000 | 0 | 145,8 | 310,0 | 2,76 |
-| dflash2 | 4 | 8 192 | int8 | 12000 | 0 | 175,6 | 314,4 | 4,54 |
-| dflash2 | 6 | 8 192 | int8 | 12000 | 0 | 184,2 | 303,3 | 4,51 |
-| dflash2 | 6 | 8 192 | int8 | 14000 | 0 | 197,6 | 329,9 | 2,60 |
-| dflash2 | 6 | 8 192 | int8 | 12000 | 4096 | 199,9 | 305,6 | 4,50 |
-| dflash2 | 6 | 8 192 | int8 | 12000 | 8192 | 196,7 | 317,5 | 4,49 |
-| dflash2 | 6 | 8 192 | int8 | 14000 | 4096 | 190,3 | 331,3 | 2,54 |
-| dflash2 | 6 | 131 072 | rk4v4 | 12000 | 4096 | 180,1 | 317,7 | 2,70 |
+| Configuracion | Metrica reportada |
+|---|---|
+| MTP (draft-tokens 3) | Hasta 199,9 tokens/s (cifra global del autor) |
+| DFlash2 Q8_0 (draft-tokens 6, draft-min-p 0.6) | Máxima velocidad medida según el autor |
+| Contexto 128K (DFlash2, kv-dtype rk4v4) | Configuración soportada, sin cifra de throughput publicada |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. El autor indica explícitamente que no se reclama evaluación de calidad, seguridad, visión ni contexto largo sostenido, y que las cifras son específicas del artefacto y no afirmaciones de velocidad de v0.1.15.
 
 ## Requisitos de hardware
 
-- VRAM: 24 GB en una RTX 4090 con offload de expertos al host; la VRAM libre tras el arranque oscila entre 2,5 y 4,9 GiB según configuración.
-- RAM del sistema: 64 GB DDR5 en el equipo de pruebas; la caché de expertos en host se configura a 12 000 o 14 000 MiB.
-- GPU recomendadas: RTX 4090 (24 GB) es el objetivo declarado; no se documentan otras GPU.
-- GPU de consumo: sí, cabe en una RTX 4090 mediante offload de expertos.
-- Almacenamiento: los artefactos pesan 33,29 GB (MTP) y 33,83 GB (DFlash2 Q8_0); el repo completo ocupa 67,1 GB. Se recomienda residencia n-gram en disco con 4096 MiB de RAM.
-- Despliegue: runtime NInfer v3 (requiere compilación compatible con Qwen4; la v0.1.10 de RTX4090 no es compatible). Incluye CLI (`ninfer.exe`) y servidor OpenAI-compatible (`ninfer-serve.exe`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decodificación entre 145,8 y 199,9 t/s y prefill entre 294,6 y 339,6 t/s según configuración (mediciones de una sola ejecución).
+- VRAM: 24 GB en una RTX 4090, con offloading de expertos a RAM del sistema (`--expert-residency host`) y caché de expertos de 12000 MiB.
+- RAM del sistema: 64 GB DDR5 en la configuración de referencia del autor; la residencia de la tabla n-gram puede ir a disco (`--ngram-residency disk`) con 4096 MiB en RAM.
+- GPU recomendadas: RTX 4090 (SM89) es el objetivo declarado; no se documenta soporte para A100, H100 ni otras GPU en la información disponible.
+- Cabe en GPU consumer: sí, en RTX 4090 de 24 GB con offloading; no se confirma en GPU con menos VRAM.
+- Opciones de despliegue: runtime NInfer v0.1.15 Stable (Windows y Linux, CUDA 12.9/13.4) mediante `ninfer.exe` o `ninfer-serve.exe` con API compatible OpenAI. No se soporta vLLM, llama.cpp, Ollama ni TGI para este formato `.ninfer`.
+- Almacenamiento: el archivo MTP ocupa 33,29 GB y el DFlash2 Q8_0 33,83 GB; el repositorio completo son 67,1 GB.
+- Latencia y throughput: hasta 199,9 tokens/s en RTX 4090 según el autor, con las salvedades metodológicas indicadas en la sección de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (NInfer v3) | 35B totales / 3B activos | Hasta 131 072 | Mixta por componentes | `.ninfer` | Optimizado para RTX 4090, sin censura, decodificación especulativa |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | No disponible | Modelo base oficial; sin abliteration ni optimizaciones NInfer |
-| Qwen4-35B-A3B-Uncensored-MTP-DFlash2-Vision-NInfer-v3 (SPK1337) | 35B totales / 3B activos | No disponible | Mixta por componentes | `.ninfer` | Variante del mismo autor con torre de visión |
+| Qwen4-35B-A3B OrcaRouter Abliterated (este) | 35B totales / 3B activos | Hasta 131072 configurable | `.ninfer` / NInfer v3 | mixed-component-licensing | Hugging Face, 1775 descargas |
+| Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible | Safetensors / Transformers | licencia Qwen (no disponible en detalle) | Hugging Face oficial |
+| Qwen4-35B-A3B Uncensored Unsloth NInfer v3 (mismo autor) | 35B totales / 3B activos | no disponible | `.ninfer` / NInfer v3 | no disponible | Hugging Face, variantes IQ3_S e IQ4_XS |
 
 No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto propietario: requiere el runtime NInfer v3; no es cargable en Transformers, llama.cpp, vLLM ni Ollama.
-- Solo texto: no incluye torre de visión, pese a que exista una variante separada con visión del mismo autor.
-- Proceso de abliteration: elimina mecanismos de rechazo, lo que incrementa el riesgo de generar contenido inapropiado o dañino; no apto para producción sin filtros adicionales.
-- Licencia mixta por componentes ("other"): es necesario revisar los términos de cada componente antes de un uso comercial.
-- Benchmarks limitados: una sola ejecución por configuración, prompt corto y sin evaluación de calidad, seguridad ni contexto largo sostenido; los resultados pueden variar con el muestreo y la caché.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad ni de sesgos.
-- Idiomas soportados no documentados: no se garantiza cobertura multilingüe.
-- Contexto: los valores de 131 072 tokens son techos configurados, no longitudes de prompt realmente ocupadas en las pruebas.
-- Conversión comunitaria no oficial: sin soporte de Qwen ni garantías de mantenimiento.
+- La variante "abliterated" elimina los rechazos de seguridad del modelo original; puede generar contenido dañino, ofensivo o ilegal sin filtros. Requiere mitigaciones externas en producción.
+- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de fidelidad factual en esta conversión.
+- Las cifras de rendimiento (199,9 tokens/s) provienen de una única ejecución con un prompt corto de 36 tokens y 128 tokens generados; no son representativas de contexto largo ni de cargas sostenidas.
+- Los binarios v0.1.15 publicados no han sido verificados de forma independiente en GPU según el propio autor; solo la fuente fusionada pasó pruebas locales.
+- El formato `.ninfer` es propietario del runtime NInfer; no es portable a vLLM, llama.cpp, Ollama ni TGI, lo que limita la integración y crea dependencia del proyecto de un único autor.
+- El runtime NInfer v0.1.10 o anterior no soporta Qwen4; se requiere v0.1.15 Stable.
+- Idiomas soportados no disponibles; el artefacto fuente es solo texto y no incluye torre de visión.
+- La licencia "mixed-component-licensing" es poco clara y puede imponer restricciones adicionales para uso comercial; conviene revisar los términos de cada componente (modelo base, runtime y tabla n-gram).
+- El modelo tiene 35B parámetros totales; aunque solo active 3B por token, el offloading de expertos a RAM implica latencia dependiente del ancho de banda de memoria del sistema.
+- No se han publicado evaluaciones de seguridad, sesgos ni robustez para esta conversión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SPK1337/Qwen4-35B-A3B-OrcaRouter-Abliterated-MTP-DFlash2-NInfer-v3
-- Proyecto NInfer RTX 4090: https://github.com/spk-c/ninfer-all-rtx4090
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante con visión (Heretic): https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-MTP-DFlash2-Vision-NInfer-v3
-- Checksums: SHA256SUMS (en el repositorio del modelo)
-- Benchmarks estructurados: benchmarks.json (en el repositorio del modelo)
+- Repositorio del proyecto NInfer RTX 4090: https://github.com/spk-c/ninfer-all-rtx4090
+- Release NInfer v0.1.15 Stable: https://github.com/spk-c/ninfer-all-rtx4090/releases/tag/rtx4090-v0.1.15
+- Guía de configuración de Qwen4 en NInfer: https://spk-c.github.io/ninfer-all-rtx4090/qwen4.html
+- Variante Uncensored Unsloth NInfer v3: https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-Unsloth-NInfer-v3
+- Notas de benchmarks V2: https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-Unsloth-NInfer-v3/blob/main/BENCHMARKS-V2.md
+- Checksums SHA256: https://huggingface.co/SPK1337/Qwen4-35B-A3B-OrcaRouter-Abliterated-MTP-DFlash2-NInfer-v3/blob/main/SHA256SUMS

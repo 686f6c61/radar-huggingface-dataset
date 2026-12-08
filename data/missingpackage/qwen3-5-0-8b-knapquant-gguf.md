@@ -2,114 +2,100 @@
 
 ## Resumen
 
-`MissingPackage/Qwen3.5-0.8B-knapquant-GGUF` es un repositorio de cuantizaciones GGUF de precisión mixta del modelo base `Qwen/Qwen3.5-0.8B` (752.393.024 parámetros, aproximadamente 0,75 B), publicado por el usuario MissingPackage. No introduce pesos nuevos ni un entrenamiento propio: reempaqueta el modelo original de Qwen en ficheros GGUF listos para llama.cpp, Ollama o LM Studio.
+Qwen3.5-0.8B-knapquant-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen3.5-0.8B, publicada por el usuario MissingPackage. No se trata de un modelo nuevo, sino de una recompresion del modelo base de Qwen (752.393.024 parametros reales en safetensors) en la que el tipo de cuantizacion de cada tensor se elige mediante una busqueda end-to-end bajo un presupuesto de bytes, en lugar de aplicar un esquema K-quant uniforme.
 
-El problema que aborda es la asignación óptima del presupuesto de bits por tensor. En lugar de aplicar un tipo de cuantización uniforme, el autor cuantiza cada tensor en todos los tipos disponibles (de IQ2_XXS a Q8_0) usando la importance matrix de Unsloth, convierte el error de cada opción en un KL predicho mediante coeficientes por tipo de tensor y resuelve un problema de mochila exacto (knapsack) bajo un presupuesto de bytes. Después refina los pesos de la FFN en su propio formato GGUF con GSQ, manteniendo el mismo tamaño de fichero.
+El interes practico esta en el metodo: cada tensor se cuantiza primero a todos los tipos disponibles (de IQ2_XXS a Q8_0) con la importance matrix de Unsloth y `llama-quantize` estandar, se refina con GPTQ y GSQ en el FFN, y finalmente una busqueda RCO selecciona un candidato por tensor minimizando la divergencia KL del modelo completo sobre texto de calibracion. El resultado son ficheros del mismo tamano que los Unsloth Dynamic equivalentes pero con mejor retencion de calidad en el tramo bajo de bits.
 
-El resultado son tres ficheros de 338 MB, 417 MB y 492 MB que ocupan exactamente lo mismo que los ficheros Unsloth Dynamic de tamaños equivalentes, pero con un KL de divergencia claramente inferior en el rango bajo (0,190 frente a 1,171 en el fichero más pequeño). Es relevante para despliegues en el borde y en hardware muy limitado, donde la diferencia entre un modelo de 338 MB que degrada y uno que conserva GSM8K a 28,2 puntos frente a 0,2 es determinante.
+Es relevante ahora porque el tramo sub-1B es el que mas sufre con cuantizaciones agresivas: en el fichero de 338 MB la version Unsloth colapsa en GSM8K (0,2 puntos) mientras la de este repositorio mantiene 32,0. Para despliegues en CPU, movil o dispositivos embebidos, esa diferencia es la que separa un modelo usable de uno que no lo es.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio solo documenta la cuantización; el modelo base es `Qwen/Qwen3.5-0.8B`) |
-| Parámetros totales | 752.393.024 (0,75 B aproximadamente) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de uso documentado (`llama-server -c 32768`); el máximo del modelo base no se especifica |
-| Tipos de cuantización | GGUF de precisión mixta por tensor, con tipos entre IQ2_XXS y Q8_0; ficheros publicados a 3,60 bpw, 4,44 bpw y 5,23 bpw |
+| Arquitectura | no disponible (modelo base Qwen3.5-0.8B; el repositorio solo distribuye GGUF cuantizados) |
+| Parametros totales | 752.393.024 (safetensors del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de uso (`-c 32768`); el maximo nativo del base no se detalla |
+| Tipos de cuantizacion | GGUF mixta por tensor: 3,59 bpw (338 MB), 4,44 bpw (417 MB), 5,23 bpw (492 MB); candidatos por tensor de IQ2_XXS a Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada de Qwen3.5-0.8B) |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
-| Tamaño del repositorio | 1,2 GB |
-| Variantes publicadas | `Qwen3.5-0.8B-knapquant-3.5bpw.gguf` (338 MB, 3,60 bpw), `Qwen3.5-0.8B-knapquant-4.4bpw.gguf` (417 MB, 4,44 bpw), `Qwen3.5-0.8B-knapquant-5.2bpw.gguf` (492 MB, 5,23 bpw) |
-| Variante recomendada | `Qwen3.5-0.8B-knapquant-5.2bpw.gguf` |
-| Modo thinking | desactivado por defecto; se activa con `chat_template_kwargs: {"enable_thinking": true}` |
-| Modalidad | solo texto (sin proyector de visión) |
+| Licencia | apache-2.0 (heredada de Qwen3.5-0.8B) |
+| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo; parte de los pesos de `Qwen/Qwen3.5-0.8B` y produce cuantizaciones GGUF. La model card no describe la arquitectura del modelo base (número de capas, cabezas de atención, tipo de atención ni composición del dataset de preentrenamiento), por lo que esos datos no están disponibles en la información consultada.
+El repositorio no entrena ningun modelo: parte de Qwen/Qwen3.5-0.8B y produce tres ficheros GGUF. El pipeline de cuantizacion tiene cinco pasos descritos en la model card: cuantizacion de cada tensor a todos los tipos con la importance matrix de Unsloth y `llama-quantize` estandar; refinado GPTQ de cada tipo K-quant e IQ4_XS en formato GGUF al mismo numero de bytes; una mochila exacta sobre una KL predicha por tipo de tensor para fijar la asignacion inicial y el presupuesto de bytes; busqueda RCO de ISTA-DASLab (arXiv 2605.00649, codigo sin modificar) que elige un candidato por tensor, refinado o no, minimizando la KL del modelo completo sobre texto de calibracion (web, chat, matematicas, codigo); y finalmente refinado in situ del FFN con GPTQ y despues GSQ (arXiv 2604.18556). Los mapas de tipos estan en `type-maps/` y el codigo en github.com/MissingPackage/knapquant.
 
-La innovación técnica está en el método de cuantización, implementado en `github.com/MissingPackage/knapquant`. Cada tensor se cuantiza con todos los tipos soportados (IQ2_XXS a Q8_0) empleando la importance matrix de Unsloth; un coeficiente por tipo de tensor transforma el error de cuantización en un KL predicho; a continuación, un algoritmo de mochila exacto elige un único tipo por tensor bajo el presupuesto de bytes objetivo. En una segunda fase, los pesos de la FFN se refinan in situ en formato GGUF mediante GSQ (el mismo enfoque que GSQ-RCO de ISTA-DASLab), sin modificar el tamaño del fichero. Los mapas de tipos resultantes se publican en `type-maps/`. Las evaluaciones de KL se realizaron con la build `6c84c7d` de llama.cpp, sobre wikitext-2 test con 240 fragmentos de 512 tokens (`llama-perplexity --kl-divergence`). No consta uso de RLHF ni DPO en este repositorio, ya que no hay ajuste fino posterior a la cuantización.
+La innovacion esta en la granularidad de la decision: no se elige un tipo global para todo el modelo, sino que la asignacion se optimiza por tensor bajo una restriccion de bytes totales, con la KL medida sobre el modelo completo como funcion objetivo. El autor reporta que los ficheros tienen el mismo tamano que los Unsloth Dynamic equivalentes, lo que permite una comparacion directa a igualdad de presupuesto. No se detalla la composicion del dataset de entrenamiento del modelo base ni si hubo RLHF o DPO; esa informacion corresponde a la model card de Qwen.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` y el `pipeline_tag: text-generation` confirman el uso previsto para diálogo y generación libre.
-- Razonamiento aritmético básico: en el fichero recomendado (5,2 bpw) obtiene 49,2 puntos en las 500 primeras preguntas de GSM8K con thinking desactivado, frente a 54,6 del modelo en bf16.
-- Modo thinking opcional: el razonamiento extendido se activa por petición mediante `chat_template_kwargs: {"enable_thinking": true}`; por defecto está desactivado.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse en infraestructuras de inferencia compatibles con GGUF.
-- Despliegue en el borde: los ficheros de 338 MB a 492 MB están pensados explícitamente para dispositivos con recursos limitados (etiqueta `edge`).
-- Capacidades multilingües: no documentadas en la model card; dependen del modelo base y no se declaran idiomas.
-- Tool calling / function calling: no documentado en la información disponible.
-- Agentes y razonamiento multi-paso: no documentado específicamente, más allá del modo thinking.
-- Visión y audio: no soportados; la model card indica explícitamente "Text only: no vision projector".
+- Generacion de texto conversacional en un modelo de 0,75B parametros, orientado a despliegue en el borde.
+- Modo thinking opcional: desactivado por defecto, se activa con `chat_template_kwargs: {"enable_thinking": true}` en la peticion.
+- Razonamiento aritmetico basico: el autor reporta 52,4 puntos en GSM8K con el fichero de 5,2 bpw y thinking desactivado.
+- Solo texto: no incluye proyector de vision.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el autor no declara idiomas.
 
 ## Casos de uso
 
-- Asistentes conversacionales embebidos en dispositivos: con ficheros de 338 a 492 MB y el ejemplo `llama-server -m ... -ngl 99 -c 32768`, el modelo cabe en teléfonos, Raspberry Pi o mini-PC sin GPU dedicada y permite mantener conversaciones multi-turno con una ventana de hasta 32.768 tokens.
-- Inferencia en el borde sin conectividad: al ser GGUF y funcionar con llama.cpp en CPU, es adecuado para aplicaciones de campo, kioscos o entornos industriales aislados donde no hay acceso a APIs en la nube.
-- Clasificación y resumen de texto en local: el fichero de 4,4 bpw mantiene 45,2 puntos de media en las cinco tareas evaluadas (HellaSwag, Winogrande, ARC easy, ARC challenge, MMLU), suficiente para tareas de etiquetado y resumen sobre textos cortos con coste computacional mínimo.
-- Prototipado rápido de aplicaciones LLM: el fichero de 5,2 bpw se descarga y arranca en segundos (`hf download` más `llama-server`), lo que reduce el ciclo de iteración en desarrollo frente a modelos de mayor tamaño.
-- Investigación sobre cuantización: los mapas de tipos en `type-maps/` y el código de knapquant permiten reproducir y comparar la asignación por tensor frente a esquemas uniformes o Unsloth Dynamic del mismo tamaño.
-- Preprocesado de prompts en pipelines de agentes: por su bajo consumo, puede actuar como modelo auxiliar que normaliza, reescribe o filtra consultas antes de enviarlas a un modelo mayor, reduciendo el coste por token en el modelo principal.
-- Generación de código asistida en entornos con recursos mínimos: hereda la capacidad del modelo base para completar código, aunque no hay benchmarks de HumanEval publicados en este repositorio para cuantificar la degradación.
-- Evaluación comparativa de esquemas de compresión: los datos de KL y GSM8K publicados permiten usar el repositorio como referencia a la hora de decidir entre precisión y tamaño en despliegues reales.
+- Inferencia en movil y dispositivos embebidos: el fichero de 338 MB cabe en el almacenamiento y la memoria de un telefono de gama media; con 3,59 bpw se obtiene un modelo conversacional funcional donde un IQ2_XXS convencional falla en tareas de calculo.
+- Asistente local en CPU sin GPU: con llama.cpp y `-ngl 0` el fichero de 492 MB se ejecuta en cualquier portatil moderno; util para prototipos offline que no pueden enviar datos a la nube.
+- Clasificacion y extraccion de informacion en pipelines por lotes: el contexto de 32.768 tokens permite procesar documentos completos en una sola pasada para tareas de etiquetado o resumen extractivo, donde la latencia no es critica.
+- Filtrado previo en un sistema de dos etapas: usar el 0,8B cuantizado como primera pasada para descartar consultas triviales o enrutar peticiones, reservando un modelo mayor para los casos complejos.
+- Razonamiento aritmetico de un solo paso: con GSM8K en 52,4 puntos en el fichero de 5,2 bpw, es viable para calculos encadenados simples en asistentes de compras o gestion de gastos, siempre con verificacion posterior.
+- Experimentacion con tecnicas de cuantizacion: los mapas de tipos en `type-maps/` y el codigo de knapquant permiten reproducir el metodo sobre otros modelos y comparar asignaciones por tensor frente a esquemas uniformes.
+- Generacion de texto en entornos con memoria muy restringida: el fichero de 417 MB (4,44 bpw) ofrece un compromiso intermedio con 49,0 puntos en GSM8K, adecuado para dispositivos con menos de 1 GB de RAM disponible para el modelo.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados comparando cada fichero knapquant con el fichero público Unsloth del mismo tamaño (formato "knapquant / mismo tamaño Unsloth"). La media de 5 tareas agrega HellaSwag, Winogrande, ARC easy, ARC challenge y MMLU. GSM8K usa las primeras 500 preguntas del conjunto de test, con thinking desactivado, temperature 0,7, top_p 0,8, top_k 20, presence penalty 1,5 y un límite de 4.096 tokens.
+Datos publicados por el autor, medidos con llama.cpp `6c84c7d`. En cada celda, el primer valor corresponde a este repositorio y el segundo al fichero Unsloth publico del mismo tamano. La columna "5 tasks" es la media de HellaSwag, Winogrande, ARC easy, ARC challenge y MMLU.
 
-| Fichero | Tamaño | bpw | KL vs bf16 (menor es mejor) | Media 5 tareas | GSM8K |
-|---|---|---|---|---|---|
-| bf16 (referencia) | no disponible | no disponible | 0 | 45,8 | 54,6 |
-| knapquant 3.5bpw / Unsloth UD-IQ2_XXS | 338 MB | 3,60 | 0,190 / 1,171 | 42,6 / 35,9 | 28,2 / 0,2 |
-| knapquant 4.4bpw / Unsloth UD-Q2_K_XL | 417 MB | 4,44 | 0,054 / 0,355 | 45,2 / 40,5 | 46,6 / 3,0 |
-| knapquant 5.2bpw / Unsloth UD-Q3_K_XL | 492 MB | 5,23 | 0,026 / 0,080 | 44,7 / 44,3 | 49,2 / 38,8 |
+| Tamano | KL desde bf16 (menor es mejor) | 5 tasks (mayor es mejor) | GSM8K (mayor es mejor) |
+|---|---|---|---|
+| bf16 | 0 | 45,8 | 54,6 |
+| 338 MB (3,59 bpw) | 0,188 / 1,171 | 42,7 / 35,9 | 32,0 / 0,2 |
+| 417 MB (4,44 bpw) | 0,052 / 0,355 | 43,8 / 40,5 | 49,0 / 3,0 |
+| 492 MB (5,23 bpw) | 0,023 / 0,080 | 45,8 / 44,3 | 52,4 / 38,8 |
 
-La model card señala que los dos ficheros Unsloth de menor tamaño entran en bucle (388 y 206 de 500 generaciones respectivamente), lo que explica los valores anómalos de 0,2 y 3,0 en GSM8K. No se han publicado resultados de MMLU desagregado, HumanEval ni otros benchmarks en la información disponible.
+Detalles de medicion: la KL se calcula sobre wikitext-2 test con 240 fragmentos de 512 tokens mediante `llama-perplexity --kl-divergence`. GSM8K usa los primeros 500 problemas de test con thinking desactivado y el muestreo recomendado por Qwen y Unsloth (temperatura 0,7, top_p 0,8, top_k 20, presence penalty 1,5, limite de 4096 tokens). El autor senala que los dos ficheros Unsloth pequenos entran en bucle (388 y 206 de 500 generaciones), mientras que el fichero de 338 MB de este repositorio lo hace en 64 casos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para los pesos: entre 338 MB (3,5 bpw) y 492 MB (5,2 bpw) de pesos, más el overhead del runtime de llama.cpp; en la práctica, el modelo completo se sirve con menos de 1 GB de memoria para contextos cortos.
-- Caché KV: el tamaño a 32.768 tokens depende del número de capas y cabezas del modelo base, dato no documentado en este repositorio. Con contextos largos es previsible que la caché supere el tamaño de los propios pesos.
-- GPU recomendadas: no se requiere ninguna GPU dedicada. Con `-ngl 99` se descargan todas las capas a GPU, por lo que basta con cualquier GPU con 2 GB o más de VRAM (por ejemplo, GTX 1050, RTX 3050 o iGPU con memoria compartida). Aceleradores como A100 o H100 son innecesarios y quedan sobredimensionados para 0,75 B de parámetros.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual y también en GPU integradas; funciona igualmente en modo CPU puro.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-quantize`), Ollama, LM Studio y cualquier runtime compatible con GGUF. El repositorio está etiquetado como `endpoints_compatible`.
-- Latencia y throughput: no disponibles. No se publican medidas de tokens por segundo ni de latencia en la información consultada.
-- Ejemplo de arranque documentado: `llama-server -m Qwen3.5-0.8B-knapquant-5.2bpw.gguf -ngl 99 -c 32768`.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero mas el contexto. El fichero de 338 MB exige en torno a 0,5-0,7 GB con contexto corto; el de 492 MB, en torno a 0,8-1,2 GB; con 32.768 tokens de contexto la cache KV anade una cantidad dependiente de la configuracion de atencion del modelo base, no detallada por el autor.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM sirve; una RTX 4090 o A100 esta sobredimensionada para este modelo y solo tiene sentido si se ejecuta en paralelo con otros procesos.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, y tambien en iGPU y en CPU pura.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama, LM Studio y cualquier runtime compatible con GGUF. El tag `endpoints_compatible` del repositorio sugiere compatibilidad con endpoints alojados.
+- Latencia y throughput: no disponibles. El autor no publica mediciones de velocidad; en CPU, un modelo de 0,75B a 3-5 bpw suele generar decenas de tokens por segundo en hardware moderno, pero es una estimacion no verificada en esta ficha.
 
 ## Comparativa con modelos similares
 
-La comparación más directa la ofrecen los propios ficheros de referencia del mismo tamaño publicados por Unsloth, ya que el objetivo declarado del autor es igualar su tamaño con mejor calidad de cuantización. No se dispone de datos de otros modelos de 0,8 B en la información proporcionada.
-
-| Alternativa | Tamaño | KL vs bf16 | Media 5 tareas | GSM8K | Notas |
+| Modelo | Parametros | Contexto | GSM8K | Licencia | Formato |
 |---|---|---|---|---|---|
-| knapquant 5.2bpw (recomendado) | 492 MB | 0,026 | 44,7 | 49,2 | Tipo por tensor elegido por knapsack + refinado GSQ en la FFN |
-| Unsloth UD-Q3_K_XL | 492 MB | 0,080 | 44,3 | 38,8 | Mismo tamaño exacto; peor KL y GSM8K que knapquant |
-| knapquant 4.4bpw | 417 MB | 0,054 | 45,2 | 46,6 | Mismo tamaño que Unsloth UD-Q2_K_XL |
-| Unsloth UD-Q2_K_XL | 417 MB | 0,355 | 40,5 | 3,0 | El fichero entra en bucle en 206 de 500 generaciones |
-| knapquant 3.5bpw | 338 MB | 0,190 | 42,6 | 28,2 | Mismo tamaño que Unsloth UD-IQ2_XXS |
-| Unsloth UD-IQ2_XXS | 338 MB | 1,171 | 35,9 | 0,2 | El fichero entra en bucle en 388 de 500 generaciones |
-| Qwen3.5-0.8B bf16 | no disponible | 0 | 45,8 | 54,6 | Referencia sin cuantizar del modelo base |
-| Qwen3.5-4B-knapquant-GGUF | no disponible | no disponible | no disponible | no disponible | Variante mayor de la misma familia, publicada por el mismo autor |
+| Qwen3.5-0.8B-knapquant 5,2 bpw | 752 M | 32.768 (ejemplo) | 52,4 | apache-2.0 | GGUF |
+| Qwen3.5-0.8B Unsloth UD-Q3_K_XL (mismo tamano) | 752 M | no disponible | 38,8 | apache-2.0 | GGUF |
+| Qwen3.5-0.8B bf16 | 752 M | no disponible | 54,6 | apache-2.0 | safetensors |
+
+La comparacion directa a igualdad de tamano es la que aporta el autor: a 492 MB, la diferencia en GSM8K es de 13,6 puntos a favor de knapquant y la KL se reduce de 0,080 a 0,023. Frente al bf16, el fichero de 5,2 bpw pierde 2,2 puntos en GSM8K y 0 puntos en la media de 5 tasks. No se dispone de datos de otros modelos de la misma categoria (por ejemplo, alternativas sub-1B de otras familias) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeño: con 0,75 B de parámetros, la capacidad de razonamiento y de conocimiento factual es limitada; degrada en tareas que exigen contexto amplio o múltiples pasos de razonamiento.
-- Degradación por cuantización: incluso el fichero recomendado baja de 54,6 a 49,2 en GSM8K respecto a bf16. Los ficheros de 3,5 y 4,4 bpw pierden bastante más (28,2 y 46,6 respectivamente).
-- Riesgo de bucles degenerativos: los ficheros equivalentes de Unsloth del mismo tamaño entran en bucle en un porcentaje elevado de generaciones de GSM8K; conviene verificar el comportamiento del fichero elegido con muestreos largos antes de llevarlo a producción.
-- Alucinación: no se publican tasas de alucinación ni evaluaciones de veracidad; al ser un modelo de 0,75 B, la probabilidad de inventar hechos es alta en dominios especializados.
-- Idioma: no se declaran idiomas soportados. La calidad fuera del inglés y del chino no está documentada y debería validarse empíricamente antes de usarlo en producción en castellano.
-- Solo texto: no hay proyector de visión ni capacidades multimodales.
-- Thinking desactivado por defecto: si la aplicación necesita razonamiento extendido, hay que activarlo explícitamente con `chat_template_kwargs`, con el coste de latencia asociado.
-- Estado del repositorio: creado el 26 de septiembre de 2026, sin descargas ni valoraciones en el momento de la consulta; es una cuantización de la comunidad sin validación externa amplia.
-- Licencia: Apache 2.0 heredada de Qwen3.5-0.8B, que permite uso comercial, pero conviene revisar la licencia del modelo base enlazada por el autor, ya que es la que rige sobre los pesos originales. La importance matrix empleada pertenece a Unsloth.
-- Reproducibilidad: las evaluaciones se hicieron con una build concreta de llama.cpp (`6c84c7d`); los resultados pueden variar con otras versiones del runtime.
+- Solo texto: no hay proyector de vision, por lo que no puede procesar imagenes.
+- El modo thinking esta desactivado por defecto; sin activarlo explicitamente, las tareas que requieren razonamiento encadenado rinden por debajo de lo esperado.
+- En el fichero de 338 MB el modelo sigue entrando en bucle en 64 de 500 generaciones de GSM8K, aunque muy por debajo de los 388 y 206 de las alternativas Unsloth del mismo tamano.
+- La perdida de calidad respecto a bf16 es medible en el tramo bajo: 0,188 de KL a 3,59 bpw y 22,6 puntos de caida en GSM8K.
+- Riesgo de alucinacion: inherente a un modelo de 0,75B; no se publican evaluaciones de factualidad ni de sesgos.
+- Idiomas soportados no declarados; no se debe asumir un rendimiento multilingue equivalente al de modelos mayores de la misma familia.
+- Licencia apache-2.0 heredada del base, permisiva para uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo cuantizado en produccion.
+- El metodo depende de la importance matrix de Unsloth y de la calibracion con texto de web, chat, matematicas y codigo; el rendimiento fuera de esos dominios no esta evaluado.
+- Los ficheros se publicaron en septiembre de 2026 y el repositorio tiene 378 descargas y 0 likes, por lo que la validacion por parte de la comunidad es todavia escasa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/MissingPackage/Qwen3.5-0.8B-knapquant-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
-- Variante de 4B de la misma familia: https://huggingface.co/MissingPackage/Qwen3.5-4B-knapquant-GGUF
-- Código del método knapquant: https://github.com/MissingPackage/knapquant
-- Mapas de tipos por tensor: carpeta `type-maps/` dentro del repositorio de Hugging Face
+- Version de 4B de la misma familia: https://huggingface.co/MissingPackage/Qwen3.5-4B-knapquant-GGUF
+- Codigo del metodo knapquant: https://github.com/MissingPackage/knapquant
+- Paper de la busqueda RCO: https://arxiv.org/abs/2605.00649
+- Paper de GSQ: https://arxiv.org/abs/2604.18556

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "geodesic-research/vea_study_30b_filtered_base_unfiltered_sft",
+  "slug": "geodesic-research-vea_study_30b_filtered_base_unfiltered_sft",
+  "author": "geodesic-research",
+  "url": "https://huggingface.co/geodesic-research/vea_study_30b_filtered_base_unfiltered_sft",
+  "created_at": "2026-11-01T15:45:07.000Z",
+  "updated_at": "2026-12-07T22:34:54.000Z",
+  "license": "nvidia-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "nemotron_h",
+    "nemotron-h",
+    "moe",
+    "metagaming-filtering",
+    "eval-awareness",
+    "geodesic",
+    "reasoning",
+    "en",
+    "base_model:geodesic-research/vea_study_30b_filtered_base",
+    "base_model:finetune:geodesic-research/vea_study_30b_filtered_base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 65,
+  "trending_score": 0,
+  "parameters": 31577937344,
+  "parameters_human": "31.58B",
+  "storage_bytes": 315800522524,
+  "storage_human": "315.8 GB",
+  "context_length": null,
+  "base_model": "geodesic-research/vea_study_30b_filtered_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

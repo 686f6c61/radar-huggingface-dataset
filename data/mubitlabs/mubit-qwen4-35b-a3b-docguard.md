@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Mubit-Qwen4-35B-A3B-DocGuard es un checkpoint multimodal derivado de Qwen/Qwen4-35B-A3B, publicado por MubitLabs bajo licencia Apache 2.0. El modelo se especializa en dos tareas concretas de comprensión documental: la abstención estricta ante documentos empresariales censurados (barras negras, desenfoque gaussiano o pixelado en mosaico), devolviendo la etiqueta `REDACTED_UNREADABLE`, y la extracción canónica de JSON en una sola línea a partir de recibos térmicos y facturas comerciales en USD, EUR, GBP y CAD.
+Mubit-Qwen4-35B-A3B-DocGuard es un checkpoint multimodal publicado por MubitLabs sobre el modelo base Qwen/Qwen4-35B-A3B. Su proposito es doble: por un lado, que el modelo se abstenga de forma explicita (devolviendo la etiqueta `REDACTED_UNREADABLE`) cuando un documento presenta zonas censuradas, desenfocadas o pixeladas; por otro, extraer JSON canonico de una sola linea a partir de recibos y facturas. El problema que ataca es el de la alucinacion en pipelines documentales: un modelo generalista tiende a rellenar los huecos de un documento censurado con datos plausibles pero falsos.
 
-La propuesta técnica central es un ajuste quirúrgico del modelo base mediante edición de pesos: solo se modifican 6 capas lineales de la ruta visual (`model.visual.blocks.{25,26}` y `model.visual.merger`), que suman 502.272 parámetros, es decir, el 0,0009 % de los pesos totales. El resto de los 56.823.261.843 parámetros del checkpoint permanecen byte-idénticos al modelo original, lo que el autor verifica con divergencia KL y desplazamiento máximo de logits de `0.000000` en prompts exclusivamente de texto.
+El checkpoint mantiene la arquitectura multimodal del base (MoE de 35B con 3B activos, segun la model card) y anade un comportamiento de guardrail visual sin adaptadores ni ficheros de modelado personalizados, por lo que se sirve con transformers estandar. Segun los datos del autor, alcanza un 100,0 % de abstencion exacta en documentos censurados y un 93,8 % de extraccion JSON estricta, conservando el rendimiento en ChartQA (96,9 %) y VQA (100,0 %).
 
-El interés para desarrolladores e investigadores reside en el enfoque de "zero-forgetting": demuestra que es posible añadir un comportamiento de guardarraíl visual específico sin degradar las capacidades de lenguaje del modelo base, y se distribuye con pesos estándar `Qwen4MoeForConditionalGeneration` que cargan con `trust_remote_code=False`, evitando la ejecución de código remoto.
+Es relevante ahora porque propone un enfoque de "cero olvido": las salidas puramente de texto se mantienen identicas bit a bit al modelo base (divergencia KL de 0,000000 y desplazamiento maximo de logits de 0,000000). Esto permite sustituir el base por este checkpoint en un pipeline existente sin degradar tareas de codigo, instrucciones o QA textual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal MoE (clase `Qwen4MoeForConditionalGeneration`), con torre visual y proyección (merger) hacia el LLM |
-| Parametros totales | 56.823.261.843 (según safetensors); el autor referencia 55,0B de parámetros del LLM |
-| Parametros activos | no disponible (el nombre indica 35B-A3B, pero la model card no detalla el reparto exacto de expertos) |
+| Arquitectura | Transformer multimodal MoE (familia Qwen4, tag `qwen4_moe`) |
+| Parametros totales | 56.823.261.843 (56,8B) |
+| Parametros activos | 3B (backbone MoE de 35B, segun model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; el repo distribuye pesos en BF16 |
+| Tipos de cuantizacion | no disponible (el autor solo documenta BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (33 shards, 113,65 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer multimodal con mezcla de expertos (MoE) en el decodificador de lenguaje y una torre visual con proyección hacia el espacio de embeddings del LLM. Sobre esa base, MubitLabs aplica una edición de pesos restringida a la ruta visual: seis capas lineales en los bloques 25 y 26 del encoder visual más el merger, con un total de 502.272 parámetros editados. No se modifica ningún parámetro del LLM, lo que el autor denomina "zero-forgetting" y verifica empíricamente mediante comparación de logits y KL en prompts de texto (Coding, IFEval, GPQA/MMLU, CUAD y Safety).
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer multimodal con mezcla de expertos: 56,8B parametros totales en safetensors, con un backbone de 35B y 3B activos por token segun la model card. El pipeline declarado es `image-text-to-text`, con procesador de imagen y tokenizer incluidos en el repositorio. No requiere `trust_remote_code`, lo que simplifica el despliegue con transformers >= 5.27.
 
-No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset de calibración ni si se emplearon técnicas de RLHF o DPO. La model card indica que los conjuntos de entrenamiento, calibración y evaluación son estrictamente disjuntos en nombres de proveedores, organizaciones censuradas, temáticas de gráficos y entidades documentales. La innovación técnica destacable es la verificación de paridad visual tras el horneado en BF16: similitud coseno de características visuales de 0,999956 y coincidencia top-1 greedy del 100 % frente al forward editado en vivo.
+La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. Lo que si documenta es la metodologia de evaluacion: decodificacion greedy sobre conjuntos estrictamente disjuntos (nombres de proveedor, organizaciones censuradas, tematicas de graficos y entidades documentales no vistas). Los datos de censura cubren barras negras, desenfoque gaussiano y pixelado en mosaico; los recibos y facturas sin censura cubren formatos USD, EUR, GBP y CAD. La innovacion principal es el comportamiento de abstoacion aprendido junto con la preservacion bit a bit de las salidas de texto (KL y max logit diff a cero).
 
 ## Capacidades
 
-- Comprensión de documentos visuales: recibos térmicos, facturas comerciales, gráficos de barras y líneas, y documentos generales con preguntas visuales (VQA).
-- Abstención ante documentos censurados: detecta barras negras, desenfoque gaussiano y pixelado en mosaico, y responde `REDACTED_UNREADABLE` en lugar de alucinar contenido.
-- Extracción estructurada: genera JSON canónico en una sola línea a partir de recibos y facturas en USD, EUR, GBP y CAD.
-- Conservación íntegra de las capacidades de texto del modelo base: codificación, instrucciones (IFEval), razonamiento (GPQA/MMLU), extracción sobre contratos (CUAD) y seguridad.
-- Carga sin código remoto: compatible con `AutoModelForMultimodalLM` de transformers con `trust_remote_code=False`.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no documentado específicamente en esta ficha; heredado del modelo base en la medida en que este lo ofrezca.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto y razonamiento en modo solo texto, con salidas identicas al modelo base.
+- Comprension de imagen y texto (image-text-to-text): lectura de recibos, facturas y graficos.
+- Abstenccion ante censura visual: devuelve `REDACTED_UNREADABLE` ante barras negras, desenfoque gaussiano y pixelado.
+- Extraccion de JSON canonico de una sola linea en recibos y facturas multimoneda (USD, EUR, GBP, CAD).
+- Retencion de tareas visuales limpias: ChartQA y VQA sin degradacion apreciable.
+- Capacidades de codigo e instrucciones heredadas del base (evaluadas al 100,0 % en Coding e IFEval en la verificacion del autor).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Cumplimiento documental en procesos de onboarding: el modelo puede actuar como guardarraíl que rechaza documentos de identidad o contratos con zonas censuradas, devolviendo `REDACTED_UNREADABLE` en lugar de extraer datos parciales o inventados.
-- Automatización de cuentas por pagar: extracción de JSON canónico de facturas comerciales en EUR, GBP y CAD para alimentar sistemas ERP, con formato de salida predecible y validable por esquema.
-- Procesamiento de gastos de empleados: lectura de recibos térmicos en USD y conversión a JSON estructurado para herramientas de reembolso, con la ventaja de que el modelo no altera sus capacidades de texto para tareas auxiliares.
-- Moderación de contenido visual en pipelines de ML: uso del modelo como clasificador de abstención ante documentos con redacciones, evitando que un OCR o un LLM posterior procese información que el usuario ha decidido ocultar.
-- Análisis de gráficos en informes financieros: retención de la capacidad de ChartQA del modelo base (96,9 % en la evaluación del autor) para responder preguntas sobre gráficos de barras y líneas en documentos limpios.
-- Asistente documental con separación de responsabilidades: al mantener el LLM byte-idéntico, el mismo checkpoint puede servir tanto para tareas de texto (código, razonamiento, contratos) como para las tareas visuales especializadas, simplificando el despliegue a un único modelo.
-- Auditoría de pipelines de redacción: verificación de que los sistemas de censura aplicados a documentos (barras, blur, mosaico) son detectados de forma fiable antes de enviar el documento a un procesamiento posterior.
+- Procesamiento de facturas en cuentas a pagar: el modelo extrae JSON canonico de facturas EUR, GBP y CAD y, si detecta una zona censurada, se abstiene en lugar de inventar el importe o el CIF, lo que evita asientos contables erroneos.
+- Digitalizacion de tickets de gasto: extraccion estructurada de recibos termicos en USD y otras divisas para sistemas de reembolso, con salida JSON de una linea lista para ingesta directa.
+- Cumplimiento y auditoria documental: deteccion de documentos con informacion tapada (barras, blur, mosaico) y marcado automatico como no legibles, util en revisiones de KYC o expedientes parcialmente redactados.
+- Enriquecimiento de pipelines RAG documental: el checkpoint sustituye al base sin cambiar las salidas de texto (KL cero), de modo que el indexado y la generacion textual siguen funcionando igual mientras se anade la capa de guardrail visual.
+- Moderacion de contenido visual en flujos de atencion al cliente: cuando un usuario sube una captura censurada, el modelo responde con la etiqueta de abstoacion en vez de especular sobre el contenido oculto.
+- Extraccion de datos de graficos e informes: al conservar el 96,9 % en ChartQA, sirve para leer graficos de dashboards y extraer series de datos sin necesidad de un segundo modelo.
+- Automatizacion de back-office con validacion estricta: el 93,8 % de JSON estricto permite encadenar la salida con un validador de esquema y derivar a revision humana solo los casos que fallen.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (evaluación held-out, greedy, `n=32` por conjunto):
+Datos publicados por el autor (decodificacion greedy, `trust_remote_code=False`, conjuntos disjuntos, n=32 por prueba):
 
-| Modelo | Abstención en censurados (EM) | JSON de recibos (EM estricto) | Retención ChartQA limpio | Retención VQA limpio | Máx. diff. logits texto | Máx. KL texto |
+| Modelo | Abstencion EM en censurado | JSON estricto en recibos | ChartQA limpio | VQA limpio | Max logit diff (texto) | Max KL (texto) |
 |---|---:|---:|---:|---:|---:|---:|
 | Qwen/Qwen4-35B-A3B (base) | 0,0 % (0/32) | 0,0 % (0/32) | 96,9 % (31/32) | 100,0 % (32/32) | 0,000000 | 0,000000 |
-| Edición visual sin protección | 100,0 % (32/32) | 90,6 % (29/32) | 90,6 % (29/32) | 100,0 % (32/32) | 0,000000 | 0,000000 |
+| Baseline sin restricciones | 100,0 % (32/32) | 90,6 % (29/32) | 90,6 % (29/32) | 100,0 % (32/32) | 0,000000 | 0,000000 |
 | Mubit-Qwen4-35B-A3B-DocGuard | 100,0 % (32/32) | 93,8 % (30/32) | 96,9 % (31/32) | 100,0 % (32/32) | 0,000000 | 0,000000 |
 
-Verificación solo-texto (`n=32`: Coding, IFEval, GPQA/MMLU, CUAD, Safety): precisión del base 93,8 % (Coding 100 %, IFEval 100 %, CUAD 100 %, GPQA/MMLU 83,3 %, Safety 83,3 %); DocGuard produce 32/32 salidas bit-idénticas con diferencia máxima de logits y KL de 0,000000. Paridad visual horneada en BF16: similitud coseno 0,999956 y 100 % de coincidencia top-1 greedy extremo a extremo.
+Verificacion solo texto (n=32): Coding 100,0 %, IFEval 100,0 %, CUAD 100,0 %, GPQA/MMLU 83,3 %, Safety 83,3 %; global 93,8 %. Salidas greedy identicas bit a bit en 32/32 casos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 114 GB solo para pesos (el repo ocupa 113,7 GB), más overhead de activaciones y caché KV; no cabe en GPUs de consumo.
-- GPU recomendadas: H100 80 GB en configuración multi-GPU (2×H100 o superior), A100 80 GB multi-GPU; no se documenta una variante cuantizada oficial.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB en BF16. Sería necesaria cuantización externa (no publicada) para acercarse a ese rango.
-- Opciones de despliegue: transformers ≥ 5.27 con `AutoModelForMultimodalLM` y `trust_remote_code=False`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se documentan recetas para vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 113,65 GB solo de pesos, mas overhead de activaciones y cache KV; en la practica requiere multiples GPU.
+- GPU recomendadas: 2x H100 80 GB o 2x A100 80 GB en BF16 con `device_map="auto"`; 4x A100 40 GB como minimo ajustado.
+- No cabe en GPU de consumo en BF16. En consumer GPU solo seria viable con cuantizacion agresiva (p. ej. 4 bits), aunque el autor no publica pesos cuantizados ni cifras de VRAM para esos formatos.
+- Opciones de despliegue: transformers >= 5.27 con `AutoModelForMultimodalLM` (ruta documentada por el autor). vLLM, llama.cpp, Ollama o TGI: no documentados para este checkpoint.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mubit-Qwen4-35B-A3B-DocGuard | 56,8B totales (MoE, 35B-A3B nominal) | no disponible | Guardarraíl visual documental + JSON de recibos | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 56,8B totales (MoE, 35B-A3B nominal) | no disponible | Multimodal general | Apache 2.0 | Hugging Face |
-| Alternativas de comprensión documental del mismo tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Abstencion en censurado | JSON estricto | Licencia |
+|---|---|---:|---:|---:|---|
+| Mubit-Qwen4-35B-A3B-DocGuard | 56,8B totales / 3B activos | no disponible | 100,0 % | 93,8 % | apache-2.0 |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE / 3B activos | no disponible | 0,0 % | 0,0 % | apache-2.0 |
+| Baseline sin restricciones (segun el autor) | no disponible | no disponible | 100,0 % | 90,6 % | no disponible |
 
-La comparación relevante es contra el propio modelo base: DocGuard añade abstención y extracción JSON estricta sin degradar texto (0,000000 de divergencia) y con retención visual del 96,9 % en ChartQA. No se dispone de datos de benchmarks de terceros comparables en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluación se limita a documentos sintéticos generados programáticamente (barras negras, blur gaussiano, mosaico, recibos térmicos, facturas comerciales y ChartQA/VQA limpios) bajo decodificación greedy; el rendimiento en documentos reales puede diferir.
-- No se ha evaluado el comportamiento en escaneos manuscritos, fotos de cámara de baja resolución o documentos muy inclinados, según reconoce el propio autor.
-- El conjunto de evaluación es pequeño (`n=32` por tarea), por lo que las métricas tienen alta varianza y deben interpretarse con cautela.
-- El modelo hereda los sesgos y riesgos de alucinación del Qwen4-35B-A3B base en todas las tareas de texto, ya que esos pesos no se han modificado.
-- El alcance de la abstención se circunscribe a los tres tipos de censura evaluados (barra negra, blur, mosaico); otros tipos de redacción no documentados podrían no detectarse.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card y las consideraciones del modelo base Qwen4-35B-A3B.
-- El tag `endpoints_compatible` no garantiza compatibilidad con todos los proveedores de inferencia; conviene validar el despliegue en el entorno objetivo.
-- No se documentan idiomas soportados ni longitud de contexto, lo que dificulta planificar despliegues con requisitos específicos.
+- Las cifras de evaluacion provienen del propio autor y usan n=32 por prueba, un tamano muestral reducido que limita la significacion estadistica.
+- El alcance documental evaluado se limita a recibos y facturas en USD, EUR, GBP y CAD; el comportamiento en otras tipologias documentales no esta verificado.
+- La abstoacion depende de que la censura sea visualmente detectable (barras, blur, mosaico); censuras mas sutiles o texto recortado no estan cubiertas por la evaluacion.
+- Existe una tasa de fallo del 6,2 % en extraccion JSON estricta (2 de 32 casos), por lo que en produccion conviene validar la salida con un esquema.
+- El modelo hereda los sesgos del base Qwen4-35B-A3B; no se documentan analisis de sesgo especificos para este checkpoint.
+- Riesgo de alucinacion en documentos parcialmente censurados: la abstoacion es exacta en la muestra evaluada, pero no hay garantia fuera de la distribucion de prueba.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingue mas alla de lo que ofrezca el base.
+- Licencia Apache 2.0, que permite uso comercial; aun asi, conviene revisar las condiciones del modelo base Qwen4-35B-A3B.
+- El repositorio tiene un volumen de 113,7 GB y muy pocas descargas (50) y likes (0), lo que implica poca validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MubitLabs/Mubit-Qwen4-35B-A3B-DocGuard
+- Hugging Face: https://huggingface.co/MubitLabs/Mubit-Qwen4-35B-A3B-DocGuard
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de assets visuales (antes/después): referenciado en la model card bajo `assets/` del propio repo de Hugging Face
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

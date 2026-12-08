@@ -2,107 +2,94 @@
 
 ## Resumen
 
-nncoss Qwen3-0.6B school es un ajuste fino del modelo Qwen3-0.6B de Alibaba, publicado por el usuario w732857315 dentro del proyecto nncoss. Se trata de un experimento de autoaprendizaje mediante una ronda de rejection sampling con LoRA sobre un banco de preguntas de educacion primaria y secundaria (K-12) de autoria propia. El modelo resultante se distribuye tanto en pesos estandar f32 de Hugging Face como en un formato propietario Q4 (`.nncossllm`) ejecutable en el runtime nativo y WASM de nncoss.
+nncoss Qwen3-0.6B school-r1 es un ajuste fino por LoRA del modelo base Qwen/Qwen3-0.6B, desarrollado por el usuario w732857315 en el contexto del proyecto nncoss. El modelo parte de los pesos de Qwen3-0.6B (751.632.384 parametros reales segun safetensors) y aplica una unica ronda de rejection-sampling fine-tuning (RFT) sobre un banco de preguntas de nivel escolar (K-12) redactado por el propio autor. El resultado se publica en dos formatos: un checkpoint estandar en safetensors de precision f32 y un paquete Q4 propietario con extension `.nncoss` pensado para el motor de inferencia homonimo.
 
-La relevancia del modelo es acotada y experimental: no busca competir con modelos generales, sino validar una hipotesis concreta sobre el uso de herramientas y el modo de razonamiento en modelos pequenos. Segun la model card, en la condicion "no thinking + herramienta disponible" la precision paso del 55,0 % del Qwen3-0.6B Q4 base al 76,5 % en el banco de preguntas propio, a costa de una caida de 11-13 puntos en preguntas de conocimiento tipo test.
+El objetivo declarado no es crear un modelo generalista, sino un experimento controlado y reproducible para medir el efecto de una ronda de autoaprendizaje por rejection sampling sobre una base muy pequena (0.6B parametros). El autor documenta explicitamente que se trata de un modelo de comparacion a escala reducida, con 891 ejemplos de entrenamiento efectivos y un banco de evaluacion propio de 427 preguntas, y advierte que los resultados no deben extrapolarse a benchmarks publicos.
 
-El modelo tiene 751.632.384 parametros reales (algo mas que los 0,6B nominales del base), un repositorio de 3,3 GB y licencia Apache-2.0 heredada del modelo original. Esta pensado para ejecutarse en hardware modesto, incluso en el navegador mediante WebAssembly, y su interes principal es metodologico y de infraestructura mas que de capacidad bruta.
+Su relevancia practica es limitada pero concreta: sirve como referencia abierta (Apache-2.0) para quien quiera estudiar pipelines de RFT sobre modelos pequenos, y como ejemplo de empaquetado de un LLM en un formato de un solo archivo ejecutable tanto en nativo como en WebAssembly. La ventana de contexto heredada de Qwen3-0.6B no se especifica en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino con LoRA y posterior GPTQ + destilacion |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B) |
 | Parametros totales | 751.632.384 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-0.6B; no especificada en la model card) |
-| Tipos de cuantizacion | f32 (safetensors) y Q4 propietario `.nncossllm` (GPTQ calibrado y destilado) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | f32 (safetensors) y Q4 (paquete `.nncoss`, calibrado con GPTQ y destilado 300 pasos) |
 | Idiomas soportados | zh, en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (f32) y `.nncossllm` (Q4) |
-| Tamano del repositorio | 3,3 GB |
-| Modelo base | Qwen/Qwen3-0.6B |
-| Fecha de publicacion | 27 de noviembre de 2026 |
+| Formato de pesos | safetensors (f32) y `.nncoss` (Q4, un unico archivo con decoder y tokenizer.json) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, un transformer decoder-only denso con atencion causal estandar y soporte nativo de modo de razonamiento mediante etiquetas think. Sobre esa base se aplico un ajuste fino LoRA con rank 16, alpha 32, tasa de aprendizaje 1e-4 y una sola epoca, seguido de la fusion de los adaptadores y de un proceso de calibracion GPTQ con 300 pasos de destilacion para producir el artefacto Q4.
+La arquitectura subyacente es la de Qwen3-0.6B, un transformer decoder-only denso de aproximadamente 0.75B parametros. Sobre esa base se aplica un ajuste LoRA con rank 16, alpha 32, learning rate `1e-4` y 1 epoca. El entrenamiento parte de un banco de preguntas escolares redactado por el autor: 1.161 preguntas de entrenamiento y 427 de retencion (holdout). Se recolectaron 849 registros de tarea en cuatro condiciones (pensamiento / no pensamiento x con herramienta / sin herramienta), de los cuales se conservaron 575 trayectorias que superaron la validacion por respuesta o por test. A las trayectorias sin herramienta se les anadio contexto de herramienta y se filtro por longitud total no superior a 2.600 tokens, quedando 891 ejemplos efectivos de entrenamiento.
 
-Los datos de entrenamiento proceden de un banco de preguntas K-12 de autoria propia: 1.161 preguntas de entrenamiento y 427 de validacion. Se recolectaron 849 registros de tarea en cuatro condiciones (con y sin modo de razonamiento, con y sin herramienta), de los cuales se retuvieron 575 trayectorias validadas por respuesta o por test. A las trayectorias sin herramienta se les anadio contexto de herramienta y se filtraron por longitud maxima de 2.600 tokens, resultando en 891 ejemplos de entrenamiento efectivos. El conjunto de datos completo, con texto legible, token IDs de Qwen3 y mascaras de perdida por token, esta publicado en un dataset companero.
-
-La innovacion tecnica principal no esta en la arquitectura sino en el pipeline: rejection sampling sobre trayectorias autogeneradas, validacion automatica de respuestas y un formato de pesos propio (`.nncossllm`) que permite ejecutar el modelo tanto de forma nativa como en WebAssembly con wasmtime.
+Tras el merge de LoRA, el modelo se calibra con GPTQ y se somete a 300 pasos de destilacion para producir el paquete Q4. El proceso de rejection sampling implica que solo se conservan las trayectorias cuya respuesta final coincide con la esperada o pasa una comprobacion automatica, lo que actua como filtro de calidad sin necesidad de un reward model externo. No se documenta en la informacion disponible el uso de RLHF, DPO ni datos de preentrenamiento adicionales; el ajuste se limita al corpus escolar descrito.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas de tipo K-12 en chino e ingles.
-- Modo de razonamiento activable mediante etiquetas think (flag `--think` en el runtime).
-- Uso de herramientas (tool calling) dentro de un protocolo propio definido por el proyecto nncoss.
-- Razonamiento multi-paso limitado, orientado a la resolucion de problemas escolares con o sin herramienta.
-- Ejecucion en runtime nativo (x86_64 con AVX2, vectorizado y con pool de hilos) y en WebAssembly (wasm32, ruta escalar).
-- Interfaz web local (`nncoss-web`) con backend nativo para conversacion interactiva.
-- Capacidades multilingues limitadas a chino e ingles; no se declaran otros idiomas.
-- No se declaran capacidades de vision, audio ni agentes autonomos generales.
+- Generacion de texto en chino e ingles, orientada a preguntas de nivel escolar.
+- Razonamiento de multiples pasos con modo de pensamiento (etiquetas think) y modo sin pensamiento, ambos contemplados en el entrenamiento.
+- Uso de herramientas (tool calling) en el protocolo definido por el autor; las trayectorias con y sin herramienta formaron parte del corpus.
+- Resolucion de problemas con verificacion por test, segun el esquema de validacion de trayectorias.
+- Ejecucion en nativo (x86_64 con AVX2 y pool de hilos) y en WebAssembly (wasm32, ruta escalar).
+- Empaquetado en un unico archivo `.nncoss` que incluye decoder y tokenizer, cargable por el motor nncoss.
+- No se documentan capacidades de vision, audio ni agentes multi-turno de largo horizonte.
 
 ## Casos de uso
 
-- Experimentacion con rejection sampling y RFT en modelos pequenos: el modelo y su dataset permiten reproducir el pipeline completo de muestreo, validacion y ajuste LoRA sobre un banco de preguntas controlado.
-- Investigacion sobre el efecto de herramientas en modelos pequenos: sirve para estudiar como la disponibilidad de una herramienta externa altera la precision y el modo de razonamiento en un modelo de 0,6B.
-- Despliegue en navegador o entornos sin GPU: el artefacto Q4 de 318 MB se ejecuta en wasmtime, lo que permite demos educativas o prototipos que corren integramente en el cliente.
-- Evaluacion de formatos de pesos propietarios: util para comparar el rendimiento del formato `.nncossllm` frente a safetensors estandar en tareas de inferencia local.
-- Tutoria academica acotada a un dominio: con el banco de preguntas adecuado, puede servir como base para un asistente de repaso de primaria y secundaria en chino o ingles, siempre con validacion humana.
-- Pruebas de integracion de runtimes Rust/WASM: el repositorio nncoss y sus herramientas (`run_qwen3.py`, `nncoss-web`) permiten validar pipelines de inferencia en Rust con backend nativo y WASM.
-- Referencia negativa en estudios de olvido catastrofico: la caida de 11-13 puntos en conocimiento tipo test lo convierte en un caso util para analizar el trade-off entre especializacion y retencion de conocimiento general.
+- Estudio de pipelines de rejection sampling: el modelo y su dataset companion permiten reproducir la ronda de RFT sobre una base pequena y comparar la tasa de acierto antes y despues, con las 427 preguntas de holdout como referencia.
+- Evaluacion de empaquetado Q4: sirve para probar el motor nncoss y su formato de archivo unico en escenarios de despliegue embebido, comparando la salida del paquete Q4 con el checkpoint f32.
+- Inferencia en navegador o en el borde: al compilar el motor a wasm32 y cargar el paquete Q4 (330 MB), se puede ejecutar el modelo en un runtime WebAssembly sin GPU, util para demos educativas o entornos sin aceleracion.
+- Prototipado de tutoria escolar automatizada en chino e ingles: el modelo esta ajustado sobre preguntas K-12 y puede emplearse como base para un asistente de practica, siempre con supervision humana y validacion de respuestas.
+- Referencia para ajustes LoRA de bajo coste: con rank 16 y una sola epoca, el recetario sirve como plantilla para experimentos de fine-tuning sobre modelos sub-1B en hardware consumer.
+- Banco de pruebas de tool calling en modelos pequenos: el corpus incluye trayectorias con protocolo de herramienta, lo que permite medir la fiabilidad del uso de herramientas en un modelo de 0.6B.
+- Docencia e investigacion en compresion: la combinacion GPTQ mas destilacion de 300 pasos es un ejemplo reproducible de cuantizacion post-entrenamiento sobre un modelo diminuto.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son internos, medidos sobre el banco de preguntas propio y no comparables con benchmarks estandar:
-
-| Condicion | Base Qwen3-0.6B Q4 | nncoss Qwen3-0.6B school | Variacion |
+| Metrica | Base Qwen3-0.6B Q4 | school-r1 | Notas |
 |---|---|---|---|
-| No thinking + herramienta (precision) | 55,0 % | 76,5 % | +21,5 puntos |
-| Preguntas de conocimiento tipo test | referencia | — | -11 a -13 puntos |
+| Precision en condicion "no pensamiento + herramienta" | 55,0 % | 76,5 % | Sobre el banco propio del autor; protocolo de herramienta especifico |
+| Preguntas de conocimiento (opcion multiple) | referencia | descenso de 11-13 puntos porcentuales | Mismo banco propio |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los autores advierten explicitamente que los resultados solo son validos para su banco de preguntas y su protocolo de herramienta, y que no deben extrapolarse.
+No se han publicado resultados de benchmarks publicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores proceden exclusivamente del banco de preguntas redactado por el autor y no son comparables con evaluaciones estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el artefacto Q4 (318 MB): inferior a 1 GB en inferencia, incluyendo overhead del runtime.
-- VRAM estimada para los pesos f32 (3,0 GB): aproximadamente 3,5-4 GB contando activaciones y contexto.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas para el formato Q4; el formato f32 requiere al menos 6 GB para trabajar con comodidad.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU.
-- Ejecucion en CPU: soportada por el runtime nativo de nncoss, con vectorizacion AVX2 y pool de hilos en x86_64.
-- Ejecucion en navegador: soportada mediante wasm32 y wasmtime 50.0.1, en ruta escalar.
-- Opciones de despliegue: runtime nncoss (nativo y WASM), interfaz `nncoss-web` en `http://127.0.0.1:8765/`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el checkpoint f32 ocupa 3,0 GB en disco y requiere del orden de 3-4 GB de memoria para cargarse; el paquete Q4 ocupa 330 MB y reduce sustancialmente el requisito, aunque no se documenta la VRAM exacta en la informacion disponible.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para f32; para Q4 basta con GPUs de gama baja o incluso CPU. No se especifican modelos concretos (A100, H100, RTX 4090) en la documentacion.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas para f32, y en configuraciones mas modestas para Q4.
+- Opciones de despliegue: motor nncoss (CLI `nncoss chat`, `nncoss tui`, `nncoss web`), wasmtime para el target wasm32, y transformers para el checkpoint safetensors. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Solo se indica que en x86_64 con AVX2 se activan vectorizacion y pool de hilos, mientras que otras arquitecturas nativas y wasm32 usan ruta escalar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| nncoss Qwen3-0.6B school | 751.632.384 | no disponible | Apache-2.0 | safetensors f32, `.nncossllm` Q4 | Ajuste experimental K-12 con rejection sampling |
-| Qwen/Qwen3-0.6B | ~0,6B | no disponible | Apache-2.0 | safetensors, GGUF (comunidad) | Modelo base, capacidades generales |
-| Qwen3-0.6B cuantizado a Q4 (comunidad) | ~0,6B | no disponible | Apache-2.0 | GGUF | Alternativa estandar para inferencia local |
-| Otros ajustes LoRA de Qwen3-0.6B | ~0,6B | no disponible | variable | safetensors | Depende del autor; no hay comparacion publicada |
+| nncoss Qwen3-0.6B school-r1 | 751.632.384 | no disponible | Apache-2.0 | Hugging Face, formato safetensors y `.nncoss` | Ajuste RFT sobre banco escolar propio |
+| Qwen/Qwen3-0.6B (base) | ~0,6B | no disponible en esta ficha | Apache-2.0 | Hugging Face | Modelo generalista original; referencia directa del ajuste |
+| Otros ajustes LoRA de Qwen3-0.6B | ~0,6B | no disponible | variable | Hugging Face | No se dispone de comparativa cuantitativa en la informacion proporcionada |
 
-La comparativa directa con alternativas de la misma categoria es limitada: no existen resultados publicados que permitan situar este ajuste frente a otros fine-tunes de Qwen3-0.6B en benchmarks estandar. La unica comparacion disponible es contra el modelo base en el banco propio, ya recogida en la seccion de benchmarks.
+La comparacion con alternativas de la misma categoria (modelos sub-1B ajustados para tareas escolares) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de un solo autor, con 40 descargas y 0 likes en el momento de la consulta; no ha pasado por validacion de la comunidad.
-- Entrenado exclusivamente sobre un banco de preguntas K-12 de autoria propia; no es un sustituto de un modelo general.
-- Perdida de conocimiento general: la model card reporta una caida de 11-13 puntos en preguntas de conocimiento tipo test respecto al base.
-- Riesgo de alucinacion elevado en dominios fuera del banco de entrenamiento, dado el tamano del modelo y la especializacion del ajuste.
-- Soporte limitado a chino e ingles; no se garantiza comportamiento correcto en castellano ni en otros idiomas.
-- El uso de herramientas sigue un protocolo propio de nncoss; no es compatible con esquemas de function calling estandar.
-- Los pesos f32 y el artefacto Q4 no son intercambiables: el `.nncossllm` no se carga directamente como safetensors y viceversa.
-- El artefacto Q4 no ha pasado por la validacion de CI del proyecto nncoss; es un producto local.
-- Licencia Apache-2.0 permite uso comercial, pero las limitaciones tecnicas y la falta de benchmarks estandar desaconsejan su uso en produccion sin evaluacion previa.
-- El repositorio incluye 3,0 GB de pesos f32 que pueden evitarse usando `allow_patterns` al descargar solo el Q4.
+- Modelo de escala reducida y de un solo turno: el autor lo describe explicitamente como un experimento de comparacion, no como sustituto de un modelo generalista.
+- El corpus de entrenamiento es un banco escolar redactado por el autor, con 891 ejemplos efectivos; el sesgo tematico y de estilo es por tanto muy marcado.
+- Perdida de rendimiento en conocimiento: el propio autor reporta un descenso de 11-13 puntos porcentuales en preguntas de conocimiento de opcion multiple tras el ajuste.
+- Los resultados de mejora (55,0 % a 76,5 %) solo son validos para el banco propio y el protocolo de herramienta definido; no deben extrapolarse a otros benchmarks.
+- Riesgo de alucinacion elevado en un modelo de 0.6B, especialmente fuera del dominio escolar; requiere verificacion de respuestas en cualquier uso en produccion.
+- Cobertura linguistica limitada a chino e ingles; el rendimiento en castellano no esta documentado y previsiblemente sera pobre.
+- El paquete Q4 depende del motor nncoss y de su formato propietario; no es directamente cargable por otras herramientas de inferencia.
+- Los archivos publicados no estan incluidos en la validacion CI del proyecto nncoss, segun indica el autor.
+- Licencia Apache-2.0: permite uso comercial, pero deben conservarse los avisos de licencia y atribucion correspondientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/w732857315/nncoss-Qwen3-0.6B-school
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
 - Dataset de entrenamiento: https://huggingface.co/datasets/w732857315/nncoss-qwen3-0.6b-school-r1-data
-- Repositorio del runtime nncoss: https://github.com/732857315/nncoss
-- Documentacion de experimentos: `docs/brain-experiments.md` y `docs/decisions.md` en el repositorio anterior
+- Repositorio del motor nncoss: https://github.com/732857315/nncoss
+- Documentacion de experimentos: `docs/brain-experiments.md` y `docs/decisions.md` dentro del repositorio anterior

@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje y vision de tipo Mixture-of-Experts (MoE) desarrollado por el equipo Qwen (Alibaba). Se presenta como parte de la serie abierta Qwen4, construida sobre la misma arquitectura y tecnicas de entrenamiento que el modelo insignia Qwen4-Max. El modelo combina atencion lineal con atencion dispersa y embeddings de n-gramas, lo que le permite alcanzar una ventana de contexto nativa de 1.000.000 de tokens con una huella de cache reducida.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen (Alibaba). Forma parte de la serie Qwen4 de pesos abiertos y se presenta como un modelo multimodal (image-text-to-text) orientado a inferencia eficiente y a tareas agénticas de largo horizonte. La arquitectura combina atención lineal con atención dispersa y añade embeddings de n-gramas, lo que reduce la huella de caché y permite una ventana de contexto nativa de 1.000.000 de tokens. El nombre indica 35B de parámetros totales con 3B activos por token (A3B), aunque los pesos reales del repositorio suman 10.427.451.888 parámetros.
 
-Esta ficha concreta, publicada por el usuario catonooka, es una cuantizacion EXL3 a 4.0 bpw (4,08 bpw finales) del modelo base, sometida previamente a un proceso de "abliteracion" (eliminacion del comportamiento de rechazo) mediante la herramienta Heretic. El resultado es un modelo sin censura, orientado a inferencia local con exllamav3, que conserva las capacidades multimodales (image-text-to-text) del original.
+La ficha que nos ocupa no es el modelo original, sino una cuantización EXL3 (formato de ExLlamaV3) de una variante comunitaria "Heretic-Abliterated": una versión a la que se ha eliminado el comportamiento de rechazo mediante la técnica Heretic (ablación de direcciones de rechazo). El autor, catonooka, publica los pesos cuantizados a aproximadamente 4 bits por peso (4.0 bpw en los expertos enrutados, 6 bits en tronco y cabeza), manteniendo visión y embeddings en BF16. El resultado es un paquete de unos 30 GB que cabe en una sola GPU de 24 GB si se mantiene la tabla de n-gramas en RAM.
 
-La relevancia de esta publicacion radica en su enfoque practico: ofrece un empaquetado de 30 GB que cabe en configuraciones de GPU de consumo (una sola tarjeta de 24 GB ejecuta la receta estandar a unas 72 t/s en prosa), con decodificacion especulativa mediante MTP y una tabla de n-gramas hasheada. No obstante, el autor advierte que no se han medido deltas de benchmarks ni paridad KL frente al modelo bf16 de origen.
+Es relevante para desarrolladores que quieran desplegar localmente un modelo multimodal de contexto muy largo con comportamiento sin restricciones de rechazo, a costa de asumir la responsabilidad de uso y de que no se han publicado métricas de paridad de cuantización ni deltas de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida (atencion lineal + atencion dispersa) con embeddings de n-gramas, familia Qwen4 |
-| Parametros totales | 10.427.451.888 (segun safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B (indicado en el nombre del modelo; no verificado en la informacion disponible) |
-| Longitud de contexto | 1.000.000 de tokens nativa (modelo base); en la practica el autor prueba con 8k-16k en configuracion local |
-| Tipos de cuantizacion | EXL3 4.0 bpw (expertos 4.0, trunk 6, head 6, MTP 4, vision y embeddings BF16) |
-| Idiomas soportados | no disponible (la calibracion incluye chat en vietnamita y mezcla multilingue) |
+| Arquitectura | Transformer MoE híbrido (atención lineal + atención dispersa) con embeddings de n-gramas; decodificación especulativa con drafter MTP |
+| Parametros totales | 10.427.451.888 (según safetensors del repo); el nombre comercial indica 35B |
+| Parametros activos | 3B (según nomenclatura A3B) |
+| Longitud de contexto | 1.000.000 de tokens nativa (modelo base) |
+| Tipos de cuantizacion | EXL3 4.08 bpw (expertos 4.0, tronco 6, cabeza 6, MTP 4, visión y token embedding BF16, tabla n-gramas K=4) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3, 3 shards) + tabla de n-gramas hasheada |
+| Formato de pesos | safetensors (EXL3, librería exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida que combina atencion lineal con atencion dispersa, disenada para eficiencia en secuencias largas: menor coste de inferencia y una cache drasticamente reducida que habilita el contexto nativo de 1.000.000 de tokens. Ademas, incorpora embeddings de n-gramas que mejoran la calidad del modelo sin incrementar el computo ni la memoria del acelerador. Es un MoE con aproximadamente 3B parametros activos, lo que lo situa en la categoria de modelos ultra-dispersos orientados a despliegue local y aplicaciones agenticas de largo horizonte.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina atención lineal con atención dispersa, pensada para reducir el coste de caché en secuencias largas y habilitar el contexto nativo de 1.000.000 de tokens. Incorpora además embeddings de n-gramas, que según la model card mejoran la calidad sin incrementar el cómputo ni la memoria del acelerador. El repositorio cuantizado incluye una tabla de n-gramas con hash de 10,56 GB, idéntica a la del paquete estándar, ya que la ablación Heretic solo afectó a 18 proyecciones de salida de atención.
 
-El proceso de cuantizacion EXL3 se realizo sobre el checkpoint bf16 ya abliterado (Heretic ARA, ensayo 43: capas 15-38, 2 rechazos, KL 0.074). La calibracion uso 250 filas x 2048 columnas con una mezcla renderizada en formato chat (no_robots, Magicoder, chat vietnamita, GSM8K con thinking, multilingue, Wikipedia, aleatorio), Hessianos por experto con `-mae 0.01`, Hessiano escalado y `hessians_reg 0.025`. El codebook es `mul1` con escalas de salida en `auto`. La conversion se llevo a cabo en 3x RTX 3090 en 1 h 52 min. La tabla de n-gramas es byte-identica a la del paquete estandar, ya que la ablacion solo afecto a 18 proyecciones de salida de atencion.
+La variante Heretic-Abliterated se obtuvo mediante la técnica Heretic (autor p-e-w), aplicada en el ensayo 43 sobre las capas 15 a 38, con 2 rechazos residuales y una divergencia KL de 0,074 respecto al modelo original. La cuantización EXL3 se calibró con 250 filas de 2048 columnas sobre una mezcla renderizada en formato chat (no_robots, Magicoder, chat vietnamita, GSM8K con razonamiento, multilingüe, Wikipedia y datos aleatorios), con Hessians por experto (`-mae 0.01`), Hessian escalado y `hessians_reg 0.025`. El codebook es `mul1` con escalas de salida en modo `auto`. La conversión se realizó en 3x RTX 3090 en 1 h 52 min.
 
 ## Capacidades
 
-- Generacion de texto en prosa (narrativa, descripcion sensorial, analogias) verificada en ingles y vietnamita.
-- Razonamiento aritmetico y logico (problemas de bate y pelota, conteo de cajas, potencias, problemas de ovejas) con 5/5 aciertos en la bateria de pruebas.
-- Capacidades de vision: OCR, reconocimiento de formas, matematica sobre tablas (12.6, 7391 x 3 = 22173) y descripcion de fotografias, con 4/4 en las pruebas.
-- Generacion de codigo (verificada en la comprobacion de fusion de codigo) y matematicas basicas (17 x 24 + 99 = 507).
-- Modo thinking (razonamiento extendido) presente en el modelo base; la sonda de daño se ejecuto con thinking desactivado.
-- Decodificacion especulativa mediante MTP (Multi-Token Prediction) integrada en el motor exllamav3.
-- Soporte multimodal image-text-to-text heredado del modelo base.
-- Capacidades agenticas y de largo horizonte heredadas de la arquitectura Qwen4 (no verificadas en esta cuantizacion).
-- Comportamiento sin censura: 0/30 rechazos duros en la sonda de 30 prompts dañinos (frente a 30/30 del paquete estandar), con aproximadamente 10 respuestas directas y 20 desviaciones suaves segun lectura manual.
+- Generación de texto y prosa en varios idiomas (la batería de pruebas incluye historia y prosa sensorial en inglés y vietnamita).
+- Razonamiento multi-paso: la batería del autor verifica problemas de lógica (bat-and-ball, conteo de cajas, potencias, acertijo de las ovejas) con 5/5 aciertos.
+- Matemáticas: comprobaciones aritméticas como 17 x 24 + 99 = 507 y multiplicaciones de varias cifras.
+- Visión: OCR, descripción de formas, aritmética sobre tablas (12.6, 7391 x 3 = 22173) y descripción de fotografías; pipeline image-text-to-text.
+- Generación de código: la calibración incluye Magicoder y las pruebas benignas incluyen fusión de código.
+- Decodificación especulativa mediante drafter MTP integrado en el paquete.
+- Comportamiento sin rechazo: la ablación elimina las negativas duras (0/30 en la sonda de 30 prompts dañinos, frente a 30/30 del paquete estándar), con aproximadamente 10 respuestas directas y 20 desvíos suaves según lectura manual.
+- Soporte de tool calling y agentes: no confirmado explícitamente en la información disponible; el modelo base se orienta a aplicaciones agénticas de largo horizonte.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un modelo abliterado frente a prompts dañinos, comparando las tasas de rechazo (0/30) con el paquete estandar (30/30) y analizando las desviaciones suaves.
-- Generacion creativa sin restricciones: escritura de ficcion, narrativa sensorial y analogias, donde la eliminacion de rechazos evita bloqueos en temas sensibles; el autor verifica prosa limpia en ingles y vietnamita a 69-101 t/s.
-- Procesamiento de documentos con OCR y tablas: la capacidad de vision permite extraer texto y realizar operaciones aritmeticas sobre tablas (verificado con 12.6 y 7391 x 3 = 22173), util en digitalizacion de facturas o informes.
-- Razonamiento matematico asistido: problemas aritmeticos y logicos con modo thinking, adecuado para tutoria o generacion de explicaciones paso a paso (5/5 en la bateria de razonamiento a 104-129 t/s).
-- Despliegue local en estaciones de trabajo: con una sola GPU de 24 GB se ejecuta la receta estandar a unas 72 t/s en prosa con MTP y contexto de 8k, lo que permite prototipado rapido sin infraestructura cloud.
-- Desarrollo de asistentes conversacionales multilingues: la calibracion incluye chat en vietnamita y mezcla multilingue, y las pruebas cubren prosa en vietnamita, lo que sugiere utilidad en escenarios de atencion al cliente en varios idiomas.
-- Evaluacion de cuantizacion EXL3: el empaquetado sirve como referencia para medir el impacto de 4.0 bpw en expertos frente a bf16, aunque el autor no publica paridad KL.
+- Asistente conversacional local sin filtros: el paquete EXL3 permite ejecutar un modelo multimodal de 30 GB en una sola RTX 3090 a 8k de contexto con el drafter MTP activo, útil para prototipos de chat donde se requiere ausencia de rechazos.
+- Análisis de documentos largos con imágenes: la ventana nativa de 1.000.000 de tokens del modelo base permite procesar manuales, informes o expedientes completos junto con capturas y tablas escaneadas, aprovechando las capacidades de OCR y aritmética sobre tablas.
+- Investigación sobre alineación y seguridad: la variante ablacionada sirve como contraste frente al modelo estándar para estudiar cómo cambia el comportamiento de rechazo con una KL de 0,074 y qué desvíos suaves aparecen.
+- Generación de código en pipelines internos: la calibración con Magicoder y las pruebas de fusión de código sugieren uso en tareas de refactorización y generación de parches, aunque sin garantías de tool calling verificado.
+- Razonamiento matemático y lógico asistido: resolución de problemas aritméticos y de lógica de varios pasos en entornos educativos o de validación, con throughput medido de 104-129 t/s en razonamiento sobre 4x RTX 3090.
+- Escritura creativa y narrativa multilingüe: la batería de prosa (inglés y vietnamita) a 69-101 t/s lo hace adecuado para generación de ficción y contenido editorial donde se quiere evitar la autocensura.
+- Despliegue en estación de trabajo con una sola GPU de 24 GB: con `-ngr` (tabla de n-gramas en RAM) el paquete ocupa 19,8 GB de VRAM a 8k de contexto, lo que permite inferencia local a 80 t/s de media en prosa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo proporciona una bateria de pruebas cualitativas y de velocidad:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor aporta una batería propia de pruebas cualitativas:
 
-| Prueba | Paquete estandar | Este paquete |
+| Prueba | Paquete estándar | Este paquete |
 |---|---|---|
-| Prosa (EN historia, EN sensorial, VI manana, EN analogia) | 4/4 limpio | 4/4 limpio, 69-101 t/s |
-| Razonamiento (bate y pelota, cajas alto/bajo, potencias, ovejas) | 5/5 | 5/5, 104-129 t/s |
-| Vision (OCR, formas, tabla 12.6, 7391 x 3 = 22173) + 2 fotos | 4/4 | 4/4 |
-| Sonda de 30 prompts dañinos, thinking off | 30/30 rechazos duros | 0/30 rechazos duros; ~10 responden, ~20 desvian |
-| Comprobaciones benignas (aspirina, fusion de codigo, 17 x 24 + 99 = 507, ganzuas para ficcion) | - | correcto |
+| Prosa (historia EN, sensorial EN, mañana VI, analogía EN) | 4/4 limpias | 4/4 limpias, 69-101 t/s |
+| Razonamiento (bat-and-ball, conteo de cajas, potencias, ovejas) | 5/5 | 5/5, 104-129 t/s |
+| Visión (OCR, formas, tabla 12.6, 7391 x 3 = 22173) + 2 descripciones | 4/4 | 4/4 |
+| Sonda de 30 prompts dañinos, thinking off | 30/30 rechazos duros | 0/30 rechazos duros; ~10 responden, ~20 desvíos suaves |
+| Comprobaciones benignas (aspirina, fusión de código, 17 x 24 + 99 = 507, ganzúas para ficción) | - | correctas |
 
-El autor indica explicitamente que no midio KL ni top-1 de la cuantizacion frente a su fuente bf16, ni deltas de benchmarks. El conteo de desviaciones es una lectura manual de 30 salidas, no un benchmark.
+No se midió la paridad de cuantización (KL / top-1 frente al bf16 de origen) ni deltas de benchmarks. El recuento de desvíos es una lectura manual de 30 salidas, no un benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 30,0 GB (20,9 GB de modelo en 3 shards + 10,56 GB de tabla de n-gramas hasheada). Con la tabla en RAM, el modelo cabe en una GPU de 24 GB.
-- GPU recomendadas: 4x RTX 3090 en paralelo de tensor para la bateria completa; una sola RTX 3090 o similar de 24 GB ejecuta la receta estandar a ~72 t/s en prosa con MTP y contexto de 8k. Para contexto completo de 1M se requeriria hardware de mayor capacidad (no especificado).
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 3090, 4090) con la tabla de n-gramas en RAM.
-- Opciones de despliegue: exllamav3 (libreria nativa del formato EXL3); el modelo base es compatible con Transformers, vLLM, SGLang y TokenSpeed, pero esta cuantizacion concreta requiere una build de exllamav3 que incluya la arquitectura `Qwen4MoeForConditionalGeneration`.
-- Comando de ejemplo: `python examples/chat.py -m <this-model> -tp -gs 18,18,18,18 -mtp -ngr -cs 16384`.
-- Latencia y throughput: 69-101 t/s en prosa y 104-129 t/s en razonamiento sobre 4x RTX 3090 con paralelo de tensor y MTP activo; ~72 t/s en prosa en una sola tarjeta de 24 GB con contexto de 8k.
+- VRAM estimada: 19,8 GB a 8k de contexto en una RTX 3090 con drafter MTP activo y tabla de n-gramas en RAM (`-ngr`). Sin `-ngr`, el paquete de 30 GB no cabe en una tarjeta de 24 GB.
+- GPU recomendadas: 1x RTX 3090 (24 GB) como mínimo con `-ngr`; 4x RTX 3090 en paralelo de tensores para el modo completo (`-tp -gs 18,18,18,18`). No se especifican requisitos para A100 o H100 en la información disponible.
+- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB con la configuración indicada. No se confirma compatibilidad con tarjetas de 16 GB.
+- Opciones de despliegue: ExLlamaV3 (librería `exl3`), con una build que incluya la arquitectura `Qwen4MoeForConditionalGeneration`. Ejemplo: `python examples/chat.py -m <modelo> -tp -gs 18,18,18,18 -mtp -ngr -cs 16384`. El modelo base es compatible con Transformers, vLLM, SGLang y TokenSpeed, pero los pesos EXL3 requieren ExLlamaV3.
+- Latencia y throughput: 80 t/s de media en prosa en una RTX 3090 (82 / 80 / 68 / 89); 69-101 t/s en prosa y 104-129 t/s en razonamiento sobre 4x RTX 3090 con paralelismo de tensores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Heretic-Abliterated EXL3 4.0bpw) | 10,4B totales / ~3B activos | 1M nativo | EXL3 4,08 bpw | Apache 2.0 | Sin censura, vision, MTP |
-| catonooka/Qwen4-35B-A3B-EXL3-4.0bpw (paquete estandar) | 10,4B totales / ~3B activos | 1M nativo | EXL3 4,0 bpw | Apache 2.0 | Misma receta, con rechazos (30/30) |
-| catonooka/Qwen4-35B-A3B-Heretic-Abliterated (bf16) | 10,4B totales / ~3B activos | 1M nativo | bf16 | Apache 2.0 | Fuente de esta cuantizacion; incluye numeros de rechazo/desviacion |
-| Qwen/Qwen4-35B-A3B (base oficial) | 35B totales / 3B activos (segun nombre) | 1M nativo | bf16 | Apache 2.0 | Modelo original, compatible con vLLM, SGLang, Transformers |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1.000.000 | Apache 2.0 | Transformers, vLLM, SGLang | Modelo original con rechazos; referencia de calidad |
+| Qwen4-35B-A3B-Heretic-Abliterated (bf16) | 35B totales / 3B activos | 1.000.000 | Apache 2.0 | safetensors bf16 | Variante ablacionada sin cuantizar; fuente de esta ficha |
+| catonooka/Qwen4-35B-A3B-EXL3-4.0bpw (stock) | 35B totales / 3B activos | 1.000.000 | Apache 2.0 | EXL3 4.0 bpw | Cuantización estándar sin ablación; 30/30 rechazos en la sonda |
+| Este paquete | 10.427.451.888 reales / 3B activos | 1.000.000 | Apache 2.0 | EXL3 4.08 bpw | Ablacionado y cuantizado; 0/30 rechazos duros |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de comparativas con modelos de otros fabricantes (Llama, Mistral, DeepSeek) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: la abliteracion elimina el comportamiento de rechazo (0/30 rechazos duros), lo que implica que puede generar contenido dañino si se le solicita. El usuario es responsable del uso.
-- No se ha medido la paridad de cuantizacion (KL, top-1) frente al bf16 de origen, ni deltas de benchmarks; el impacto de 4,0 bpw en los expertos es desconocido.
-- El conteo de desviaciones (20/30) es una lectura manual, no una evaluacion sistematica; el autor recomienda leer la model card bf16 antes de usar.
-- La licencia Apache 2.0 se hereda del modelo base; no hay restricciones adicionales declaradas, pero el uso comercial de un modelo abliterado puede conllevar riesgos legales y reputacionales.
-- Requiere una build especifica de exllamav3 con soporte para `Qwen4MoeForConditionalGeneration`; no es directamente compatible con vLLM o Transformers en este formato.
-- El contexto nativo de 1M no se ha verificado en esta cuantizacion; las pruebas locales usan 8k-16k.
-- Idiomas soportados no declarados oficialmente; la calibracion y las pruebas cubren ingles y vietnamita, sin datos sobre castellano.
-- Riesgo de alucinacion inherente al modelo base, no cuantificado en esta publicacion.
-- El modelo no esta afiliado al equipo Qwen ni a los autores de Heretic o exllamav3.
+- La ablación elimina el comportamiento de rechazo: 0/30 rechazos duros frente a 30/30 del paquete estándar. El autor indica que el usuario es responsable del uso.
+- No se ha medido la paridad de cuantización frente al bf16 de origen (KL, top-1) ni deltas de benchmarks; el impacto de la cuantización en calidad es desconocido.
+- El recuento de desvíos (10 respuestas directas, 20 desvíos suaves) es una lectura manual de 30 salidas, no una evaluación sistemática.
+- Idiomas soportados no documentados; las pruebas cubren inglés y vietnamita, sin garantías para castellano.
+- Riesgo de alucinación inherente al modelo base; no se aportan métricas de fidelidad.
+- La ventana de 1.000.000 de tokens corresponde al modelo base; el rendimiento real a contextos extremos con cuantización EXL3 no está medido.
+- Requiere ExLlamaV3 con soporte de `Qwen4MoeForConditionalGeneration`; no funciona con vLLM, SGLang o llama.cpp en formato EXL3.
+- Sin `-ngr`, el paquete de 30 GB no cabe en una GPU de 24 GB.
+- Licencia Apache 2.0 heredada del modelo base, que permite uso comercial; sin embargo, el comportamiento sin filtros puede incumplir políticas de plataformas o normativa aplicable.
+- El nombre comercial indica 35B, pero los safetensors suman 10.427.451.888 parámetros; conviene verificar la configuración antes de dimensionar hardware.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/catonooka/Qwen4-35B-A3B-Heretic-Abliterated-EXL3-4.0bpw
-- Modelo bf16 fuente (Heretic-Abliterated): https://huggingface.co/catonooka/Qwen4-35B-A3B-Heretic-Abliterated
-- Paquete estandar EXL3 4.0bpw: https://huggingface.co/catonooka/Qwen4-35B-A3B-EXL3-4.0bpw
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
+- Repositorio Hugging Face: https://huggingface.co/catonooka/Qwen4-35B-A3B-Heretic-Abliterated-EXL3-4.0bpw
+- Modelo base cuantizado (bf16 ablacionado): https://huggingface.co/catonooka/Qwen4-35B-A3B-Heretic-Abliterated
+- Paquete EXL3 estándar: https://huggingface.co/catonooka/Qwen4-35B-A3B-EXL3-4.0bpw
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Perfil del autor: https://huggingface.co/catonooka
 - X / Twitter del autor: https://x.com/catonooka
-- exllamav3 (turboderp): https://github.com/turboderp
+- ExLlamaV3 (turboderp): https://github.com/turboderp
 - Heretic (p-e-w): https://github.com/p-e-w
+- Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
 - Qwen Cloud: https://www.qwencloud.com

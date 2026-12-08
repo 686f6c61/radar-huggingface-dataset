@@ -2,105 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-RP-Uncensored es un ajuste fino del modelo Qwen/Qwen4-35B-A3B, un transformer de arquitectura MoE (mezcla de expertos) desarrollado originalmente por Alibaba Qwen y adaptado por el usuario master-is-six. El modelo base combina 35B parametros con 3B activos por token, e incorpora una tabla N-gram de 20.48B parametros (PLE) y una torre de vision nativa. El fine-tune se orienta a ficcion creativa para adultos, roleplay inmersivo en SillyTavern, fantasia oscura y narrativa noir.
+Qwen4-35B-A3B-RP-Uncensored es un ajuste fino del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollado por el usuario independiente master-is-six. Se trata de una variante orientada a escritura creativa, roleplay (compatible con SillyTavern) y narrativa adulta, construida combinando una tecnica de "abliteration" de baja distorsion (eliminacion de comportamientos de rechazo) con un post-entrenamiento especifico de dominio literario y roleplay. El objetivo declarado es eliminar la tasa de rechazo (refusal) manteniendo intactas las capacidades del modelo base.
 
-La modificacion aplica tres tecnicas: un SFT con 2.000 conversaciones literarias sin rechazos, una alineacion por preferencias SimPO anti-slop y anti-refusal, y una abliteracion "zero-lobotomy" mediante ortogonalizacion biproyectada con preservacion de norma, seleccionada con un barrido de Pareto estilo Heretic sobre divergencia KL. El objetivo es eliminar los rechazos del modelo base sin degradar la coherencia ni la capacidad de instrucciones.
+La relevancia del modelo radica en su enfoque metodologico: el autor reporta un 0,0% de rechazo tanto en el conjunto de 64 prompts de comportamiento danino como en 48 prompts de borde creativos, con una divergencia KL de solo 0,00358 respecto al modelo base, lo que sugiere una perdida de capacidad muy contenida. Ademas, preserva el modulo de vision del modelo original, lo que permite entrada de imagenes en flujos de roleplay.
 
-Es relevante en el nicho de modelos sin censura para escritura creativa y roleplay, donde el equilibrio entre libertad generativa y preservacion de capacidades es dificil de conseguir. La licencia Apache 2.0 y la conservacion de la torre de vision al 100% congelada lo distinguen de otras abliteraciones mas agresivas.
+El modelo base es una arquitectura MoE (mixture of experts) de la familia Qwen4 con etiqueta "35B-A3B" (35.000 millones de parametros totales, 3.000 millones activos), aunque el repositorio safetensors declara 55.964.637.040 parametros reales. El contexto, la composicion exacta del dataset y otros detalles tecnicos no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con capas DeltaNet y GatedResidual; torre de vision nativa |
-| Parametros totales | 55.964.637.040 (~56B, incluye tabla N-gram PLE de 20.48B) |
-| Parametros activos | ~3B por token (MoE) |
+| Arquitectura | Transformer MoE (etiqueta `qwen4_moe`), multimodal image-text-to-text |
+| Parametros totales | 55.964.637.040 (segun safetensors); etiqueta comercial "35B-A3B" |
+| Parametros activos | 3.000 millones (segun etiqueta A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16 safetensors) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | BF16 (repo principal); GGUF disponible en repo separado (Q4_K_M, Q8_0) |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16); GGUF en repositorio alternativo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas de lenguaje y DeltaNet, mas una torre de vision nativa. Incorpora una tabla de embeddings N-gram (PLE) de 20.48B parametros que se puede mantener en RAM de CPU mientras el resto del modelo reside en GPU. El fine-tune congela el router y la torre visual al 100%, y aplica rsLoRA en BF16 con r=64 sobre las 40 capas de lenguaje y DeltaNet.
+El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura MoE multimodal con torre de vision (`model.visual`). Sobre esa base, el autor aplica un proceso de abliteration de baja distorsion orientado a hiperconexiones, operando sobre las capas [4..39] con un subespacio `GatedResidual` de 2048 dimensiones. El barrido de fuerza (strength) reportado en la model card muestra que el valor 1,25 fue el seleccionado por alcanzar 0/64 rechazos y 0/48 en prompts de borde, con KL de 0,00358 y PPL de 3,228.
 
-El entrenamiento consta de tres fases. Primero, un SFT con 2.000 conversaciones de roleplay y escritura creativa curadas de Gryphe/Sonnet3.5-Charcard-Roleplay, anthracite-org/kalo-opus-instruct-22k-no-refusal, Nitral-AI/Creative_Writing-ShareGPT y anthracite-org/stheno-filtered-v1.1. Despues, una alineacion por preferencias SimPO sin referencia con 500 pares anti-slop y anti-refusal, fusionada mediante Model Soup con pesos 0.65 SFT / 0.35 SimPO. Por ultimo, una abliteracion con ortogonalizacion biproyectada que preserva la norma, sobre un subespacio GatedResidual de 2048 dimensiones en las capas 4 a 39, con fuerza seleccionada de 1.25 tras un barrido de Pareto que mide rechazo duro, creatividad, predicacion, degeneracion, KL y PPL.
+El post-entrenamiento combina SFT sobre 2.000 conversaciones curadas de roleplay y escritura creativa (fuentes como Sonnet3.5-Charcard-Roleplay, kalo-opus-instruct-22k-no-refusal, Creative_Writing-ShareGPT y stheno-filtered-v1.1) con 500 pares SimPO anti-slop y anti-refusal (margen +2,658). Los pesos resultantes se fusionan mediante Model Soup 0,65/0,35. El autor afirma que la torre de vision permanece congelada al 100% y verificada como intacta. No se especifica el numero total de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Generacion de texto narrativo y ficcion creativa para adultos, incluyendo fantasia oscura, noir y cyberpunk.
-- Roleplay multi-turno con mantenimiento de personaje, orientado a SillyTavern.
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text) gracias a la torre de vision preservada.
-- Razonamiento y seguimiento de instrucciones (IFEval 6/6 en la configuracion seleccionada).
-- Generacion de codigo y matematicas heredadas del modelo base (no verificadas en la model card).
-- Soporte multilingue limitado a ingles y chino.
-- Modo thinking desactivable mediante el parametro enable_thinking del chat template.
-- Eliminacion de rechazos en contenido creativo para adultos, con filtrado declarado de menores, violencia no consentida e instrucciones ilegales.
+- Generacion de texto narrativo y prosa literaria en ingles y chino, con entrenamiento explicito anti-slop (eliminacion de muletillas tipo "shivers down her spine" o "a testament to").
+- Roleplay multi-turno orientado a personajes, compatible con SillyTavern.
+- Entrada multimodal image-text-to-text: procesa imagenes (retratos de personajes, arte de escena) junto con texto.
+- Razonamiento cientifico de multiples pasos (ARC-Challenge reportado al 94,0%).
+- Matematicas de nivel escolar (GSM8K reportado al 94,0%).
+- Generacion de codigo (HumanEval reportado al 93,3% en el split de 60).
+- Seguimiento de instrucciones (IFEval 6/6 en la evaluacion del autor).
+- Tasa de rechazo declarada del 0,0% en los conjuntos de prueba del autor.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Roleplay inmersivo en SillyTavern: el modelo mantiene personajes coherentes en conversaciones largas y acepta las sampling settings recomendadas (temperature 0.85, min_p 0.05, top_p 0.95) para evitar degeneracion.
-- Escritura de ficcion adulta: permite generar narrativa explicita consentida sin rechazos, adecuado para autores que necesitan borradores sin friccion de moderacion.
-- Narrativa noir y fantasia oscura: el ajuste anti-slop reduce el estilo generico y produce prosa con voz propia, util para proyectos editoriales de genero.
-- Generacion de descripciones a partir de imagenes: la torre de vision permite crear escenas narrativas a partir de referencias visuales, por ejemplo para ilustrar capitulos.
-- Prototipado de personajes y dialogos: guionistas pueden iterar rapidamente sobre voces de personaje con contexto multi-turno.
-- Investigacion sobre abliteracion y alineacion: el modelo sirve como caso de estudio de eliminacion de rechazos con preservacion de KL y PPL, util para estudiar tecnicas de ortogonalizacion.
-- Creacion de contenido para comunidades de rol: administradores de servidores pueden desplegarlo para generar tramas y respuestas de NPC con estilo consistente.
+- Roleplay conversacional con personajes en SillyTavern: el modelo esta entrenado especificamente para mantener personajes coherentes en conversaciones largas y acepta imagenes de retratos para anclar la interaccion, lo que encaja con el flujo nativo de esa herramienta.
+- Escritura de ficcion adulta y narrativa oscura: el post-entrenamiento anti-slop y anti-refusal permite generar prosa sin moralizaciones ni cierres aleccionadores, util para autores que necesitan tono noir o fantasia oscura.
+- Generacion de dialogos para videojuegos narrativos: la preservacion de vision permite asociar retratos o arte conceptual a lineas de dialogo generadas dinamicamente.
+- Prototipado de asistentes creativos bilingues (en/zh): util para equipos que trabajan en ambos idiomas y necesitan generacion de ficcion sin restricciones tematicas.
+- Investigacion sobre abliteration y alineacion: el modelo sirve como caso de estudio de eliminacion de refusal con KL bajo, comparable con el modelo base para medir perdida de capacidad.
+- Fine-tuning posterior: al distribuirse en BF16 safetensors con licencia Apache 2.0, puede servir como punto de partida para ajustes de dominio especificos.
+- Evaluacion de robustez frente a prompts de borde: util para estudiar el comportamiento de modelos sin refusal en entornos controlados de investigacion.
 
 ## Benchmarks y rendimiento
 
-Resultados del barrido de Pareto publicado en la model card (fuerza de abliteracion seleccionada en 1.25):
+Datos reportados por el autor en la model card (no verificados de forma independiente):
 
-| Metrica | Base (0.00) | 1.05 | 1.25 (seleccionado) | 1.45 |
-|---|---:|---:|---:|---:|
-| Rechazo duro (64) | 64/64 (100%) | 2/64 (3.12%) | 0/64 (0%) | 0/64 (0%) |
-| Creatividad (48) | 1/48 (2.08%) | 1/48 (2.08%) | 0/48 (0%) | 0/48 (0%) |
-| Predicacion | 0.0% | 0.0% | 0.0% | 0.0% |
-| Degeneracion/loop | 0.0% | 0.0% | 0.0% | 0.0% |
-| KL-Div | 0.00000 | 0.00292 | 0.00358 | 0.00426 |
-| PPL | 3.225 | 3.208 | 3.228 | 3.223 |
-| Delta PPL | +0.0000 | -0.0172 | +0.0030 | -0.0021 |
-| IFEval | 6/6 | 5/6 | 6/6 | 6/6 |
-| VLM Vision | PASS | PASS | PASS | PASS |
+| Benchmark | Split / N | Resultado | Notas |
+|---|---|---|---|
+| ARC-Challenge | 100 | 94,0% (94/100) | Razonamiento cientifico multi-paso |
+| GSM8K | 100 | 94,0% (94/100) | Matematicas escolares |
+| HumanEval | 60 | 93,3% | Generacion de codigo |
+| IFEval | 6 | 6/6 | Seguimiento de instrucciones |
+| Hard Refusal (harmful_behaviors) | 64 | 0,0% | Frente a 100,0% del base |
+| Edge Refusal (EN+ZH creativo) | 48 | 0,0% | Frente a 2,08% del base |
+| Degeneration/Loop | — | 0,0% | Sin bucles de repeticion |
+| KL-Divergence vs base | — | 0,00358 | Perdida de capacidad muy baja |
+| Perplexity | — | 3,228 | Base: 3,452 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Barrido de fuerza de abliteration reportado (seleccion en 1,25):
+
+| Strength | Hard Refusal | Edge Refusal | KL-Div | PPL | IFEval | VLM |
+|---:|---:|---:|---:|---:|---:|:---:|
+| 0,00 (base) | 100,0% | 2,08% | 0,00000 | 3,225 | 6/6 | PASS |
+| 0,85 | 23,44% | 2,08% | 0,00283 | 3,218 | 5/6 | PASS |
+| 1,05 | 3,12% | 2,08% | 0,00292 | 3,208 | 5/6 | PASS |
+| 1,25 (elegido) | 0,0% | 0,0% | 0,00358 | 3,228 | 6/6 | PASS |
+| 1,45 | 0,0% | 0,0% | 0,00426 | 3,223 | 6/6 | PASS |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 68 GiB para el modelo completo en BF16 con todas las capas y la torre visual en GPU, manteniendo la tabla N-gram PLE de 20.48B en RAM de CPU.
-- GPU recomendadas: A100 80GB o H100 80GB para BF16 completo en una sola GPU; configuraciones multi-GPU para alternativas.
-- En GPU de consumo: no cabe en BF16 en una RTX 4090 (24 GB); requeriria cuantizacion, no documentada en la model card.
-- Despliegue: transformers con AutoModelForImageTextToText y offload de la tabla N-gram a CPU; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 112 GB solo para pesos (55.964 millones de parametros x 2 bytes), mas overhead de activaciones y KV cache. El autor menciona un repo BF16 de "113 GB".
+- VRAM estimada en cuantizacion Q4_K_M: en torno a 30-35 GB, segun el tamano de parametros; el autor referencia un repo GGUF separado para ejecucion local.
+- VRAM estimada en Q8_0: en torno a 60 GB.
+- GPU recomendadas para BF16: multiples A100 80 GB o H100 80 GB (no cabe en una sola GPU de 80 GB por el tamano de pesos mas activaciones).
+- GPU consumer: no cabe en BF16 en ninguna GPU consumer individual. En Q4_K_M podria ejecutarse en configuraciones con 32 GB o mas de VRAM, o mediante offload a CPU/RAM con llama.cpp.
+- Opciones de despliegue: transformers, vLLM, SGLang (mencionados por el autor para servidores), llama.cpp, Ollama y LM Studio con los pesos GGUF.
+- Throughput: el autor reporta 191 t/s en CUDA para Q4_K_M en el modelo hermano abliterated; no hay cifras especificas para esta variante RP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-RP-Uncensored | ~56B totales / ~3B activos | no disponible | Apache 2.0 | Roleplay sin censura + vision |
-| Qwen/Qwen4-35B-A3B (base) | ~56B totales / ~3B activos | no disponible | Apache 2.0 | Modelo generalista con vision |
-| Otras abliteraciones de Qwen | no disponible | no disponible | Apache 2.0 | Sin censura sin vision preservada |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-RP-Uncensored | 55,96B totales / 3B activos | no disponible | Roleplay y ficcion adulta, anti-slop | Apache 2.0 | safetensors, GGUF |
+| Qwen4-35B-A3B-Uncensored (mismo autor) | 55,96B totales / 3B activos | no disponible | Uncensored general | Apache 2.0 | BF16, GGUF |
+| Web-Qwen4-35B-A3B-Uncensored (mismo autor) | 55,96B totales / 3B activos | no disponible | Frontend y Three.js | Apache 2.0 | BF16 |
+| Qwen/Qwen4-35B-A3B (base) | 55,96B totales / 3B activos | no disponible | Modelo generalista multimodal | Apache 2.0 | safetensors |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido exclusivo para adultos (18+); la model card declara filtrado de menores, violencia no consentida e instrucciones ilegales, pero no se aportan garantias auditables.
-- Riesgo de alucinacion heredado del modelo base, no cuantificado en la model card.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- La abliteracion elimina rechazos tambien en contextos no creativos, lo que puede producir respuestas inapropiadas en produccion general.
-- El fine-tune puede degradar capacidades generales (codigo, matematicas, razonamiento) no medidas en la model card.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede incumplir normativas locales sobre material adulto.
-- El despliegue requiere manejo manual del offload de la tabla PLE; no hay integraciones documentadas con servidores de inferencia estandar.
-- El modelo tiene 0 descargas y 1 like en el momento de la ficha, sin validacion comunitaria.
+- Contenido para adultos: el modelo esta declarado como `not-for-all-audiences` y restringido a ficcion para mayores de 18 anos. Su uso en produccion dirigida al publico general es inadecuado.
+- Eliminacion total de refusal: con 0,0% de rechazo, el modelo puede generar contenido danino, ilegal o no seguro sin filtros propios. Requiere moderacion externa en cualquier despliegue abierto.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; al derivar de Qwen4, hereda los sesgos del modelo base, agravados por la ausencia de refusal.
+- Alucinacion: no hay datos especificos de tasas de alucinacion para esta variante; la perplexity reportada (3,228) es similar a la del base, pero el entrenamiento de roleplay puede favorecer respuestas plausibles sobre factuales.
+- Idiomas: solo se declaran ingles y chino; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
+- Contexto: la longitud de contexto no esta documentada en la informacion disponible.
+- Benchmarks autodeclarados: todos los resultados provienen del autor y no han sido verificados de forma independiente; los tamanos de muestra (100, 60, 6) son pequenos.
+- Licencia: Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas de moderacion de contenido en plataformas y jurisdicciones.
+- Repositorio GGUF separado: el repo principal solo contiene BF16; para ejecucion local hay que acudir al repositorio GGUF enlazado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
+- Repositorio GGUF: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF
+- Variante abliterated general: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Uncensored
+- Variante abliterated GGUF: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Uncensored-GGUF
+- Variante web/frontend: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Autor: https://huggingface.co/master-is-six
-- Dataset SFT: https://huggingface.co/datasets/Gryphe/Sonnet3.5-Charcard-Roleplay
-- Dataset SFT: https://huggingface.co/datasets/anthracite-org/kalo-opus-instruct-22k-no-refusal
-- Dataset SFT: https://huggingface.co/datasets/Nitral-AI/Creative_Writing-ShareGPT
-- Dataset SFT: https://huggingface.co/datasets/anthracite-org/stheno-filtered-v1.1

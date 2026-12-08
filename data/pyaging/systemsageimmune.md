@@ -2,82 +2,85 @@
 
 ## Resumen
 
-systemsageimmune es un reloj epigenético (aging clock) desarrollado por el equipo de pyaging como componente del sistema "Systems Age", una puntuación de metilación de ADN en sangre total que cuantifica la heterogeneidad del envejecimiento a través de 11 sistemas fisiológicos. Este modelo concreto se centra en el sistema inmunitario: predice la edad biológica inmune a partir de datos de metilación de ADN (DNAm) obtenidos de sangre periférica.
+systemsageimmune es el componente inmunitario de Systems Age, un reloj biologico de envejecimiento construido sobre datos de metilacion de ADN en sangre completa. Lo desarrolla el grupo de Sehgal, Markov, Qin y colaboradores, y se distribuye empaquetado para la libreria pyaging. El modelo estima una "edad biologica del sistema inmunitario" a partir de un perfil de metilacion, devuelta en una escala asimilable a anos, y forma parte de un conjunto de once puntuaciones que cubren distintos sistemas fisiologicos.
 
-El modelo fue entrenado utilizando biomarcadores del sistema inmunitario y datos de mortalidad, y devuelve una estimación en una escala similar a la edad cronológica. Está diseñado para su uso con la librería Python `pyaging`, que permite integrar fácilmente este reloj en pipelines de análisis de datos de metilación. Su relevancia radica en que ofrece una medida específica del envejecimiento inmunitario, un factor clave en la salud general y la longevidad, y puede ser utilizado en estudios de envejecimiento, epidemiología y medicina de precisión.
+A diferencia de un LLM, no es un modelo generativo: es un estimador estadistico compuesto por un analisis de componentes principales (PCA) seguido de una regresion elastic net, entrenado contra biomarcadores inmunitarios y mortalidad. Su relevancia radica en que permite cuantificar la heterogeneidad del envejecimiento por sistema en lugar de ofrecer una unica edad cronologica o epigenetica global, lo que resulta util en investigacion traslacional y estudios epidemiologicos.
 
-La arquitectura subyacente combina análisis de componentes principales (PCA) con regresión elastic net, una metodología establecida en el campo de los relojes epigenéticos. El modelo está disponible bajo licencia BSD-3-Clause, lo que permite su uso comercial y académico con atribución.
+El repositorio ocupa 8,1 GB y esta etiquetado con licencia MIT, aunque la propia model card advierte de que los pesos conservan los terminos de los autores originales y quedan restringidos a uso en investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PCA + regresión elastic net |
-| Parametros totales | no disponible (modelo de regresión con coeficientes, no es una red neuronal) |
+| Arquitectura | PCA + regresion elastic net |
+| Parametros totales | no disponible (no es una red neuronal; el numero de coeficientes depende de las componentes PCA retenidas, no publicado en la informacion disponible) |
 | Parametros activos | no aplica |
 | Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no aplica |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (probablemente archivos de coeficientes o pickle, no especificado) |
+| Tipos de cuantizacion | no disponible (no aplica a un modelo lineal) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Licencia | MIT para el software; pesos restringidos a uso en investigacion segun los terminos de los autores |
+| Formato de pesos | artefacto pyaging (pesos serializados para la libreria pyaging); no disponible el detalle exacto del contenedor |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la metodología clásica de los relojes epigenéticos: se parte de los niveles de metilación en sitios CpG específicos del genoma, se reduce la dimensionalidad mediante PCA y se aplica una regresión elastic net para predecir la variable objetivo (en este caso, la edad biológica inmune). El entrenamiento se realizó utilizando biomarcadores del sistema inmunitario y datos de mortalidad, lo que permite que la puntuación resultante refleje no solo la edad cronológica sino también el estado funcional del sistema inmune. No se dispone de información detallada sobre el número de sitios CpG utilizados, el tamaño del conjunto de entrenamiento o el proceso de validación en la documentación proporcionada.
+El modelo no es un transformer ni una red neuronal profunda. El pipeline consiste en una reduccion de dimensionalidad mediante PCA sobre las betas de metilacion de ADN, seguida de una regresion elastic net que combina regularizacion L1 y L2 para seleccionar y ponderar las componentes predictoras. La salida se calibra contra biomarcadores del sistema inmunitario y senales de mortalidad, y se transforma a una escala tipo edad.
 
-El modelo fue publicado en 2025 como parte del artículo "Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems" en la revista Nature Aging. La implementación está integrada en la librería `pyaging`, que facilita su uso mediante una llamada directa a la función `predict_age`.
+El entrenamiento se realizo sobre sangre completa de Homo sapiens (whole blood DNAm), segun la model card. No se detalla en la informacion disponible el numero de muestras, la composicion exacta del dataset, ni si hubo etapas de validacion externa mas alla de las descritas en la publicacion de Nature Aging (2025). La innovacion principal es conceptual: descomponer la edad biologica en once sistemas fisiologicos evaluables con un unico test de metilacion sanguinea.
 
 ## Capacidades
 
-- Predicción de la edad biológica del sistema inmunitario a partir de datos de metilación de ADN en sangre total.
-- Escala de salida similar a la edad cronológica, interpretable directamente.
-- Integración con la librería `pyaging` para su uso en pipelines de análisis de metilación.
-- Diseñado para estudios de envejecimiento, evaluación de riesgo de mortalidad y monitoreo de salud.
-- No es un modelo de lenguaje ni tiene capacidades de generación de texto, visión o audio.
+- Prediccion de edad biologica del sistema inmunitario a partir de matrices de metilacion de ADN en sangre completa.
+- Integracion nativa con pyaging mediante `pya.pred.predict_age(adata, ["systemsageimmune"])`.
+- Opera sobre objetos AnnData, lo que facilita su inclusion en pipelines de analisis single-cell y bulk ya existentes en Python.
+- Salida en escala tipo edad, comparable entre los distintos relojes del catalogo Systems Age.
+- No realiza generacion de texto, razonamiento, codigo, vision ni tool calling.
+- No soporta agentes, multi-step reasoning ni capacidades multilingues.
+- No dispone de modo thinking ni de ninguna capacidad generativa.
 
 ## Casos de uso
 
-- Investigación en envejecimiento: los investigadores pueden utilizar systemsageimmune para evaluar la edad biológica inmune de cohortes de individuos y correlacionarla con otros marcadores de salud o enfermedades relacionadas con la edad.
-- Epidemiología de la mortalidad: dado que el entrenamiento incluyó datos de mortalidad, el modelo puede emplearse para estimar el riesgo de mortalidad asociado al envejecimiento inmunitario en estudios poblacionales.
-- Medicina de precisión: en entornos clínicos, la puntuación del sistema inmune puede complementar otros biomarcadores para personalizar intervenciones de salud o evaluar la respuesta a terapias inmunomoduladoras.
-- Estudios longitudinales: el modelo permite monitorizar cambios en la edad biológica inmune a lo largo del tiempo, útil para evaluar el impacto de intervenciones (dieta, ejercicio, fármacos) sobre el envejecimiento.
-- Validación de biomarcadores: puede servir como referencia para comparar nuevos relojes epigenéticos o para validar la relevancia de sitios CpG específicos en el envejecimiento inmune.
-- Análisis de datos de metilación existentes: dado que requiere solo datos de metilación de sangre total, se puede aplicar a conjuntos de datos públicos (GEO, TCGA) para reanalizar muestras sin necesidad de nuevos experimentos.
+- Estudios epidemiologicos de envejecimiento: aplicar el reloj a cohortes con datos de metilacion sanguinea para estratificar individuos segun su edad inmunitaria y correlacionarla con desenlaces clinicos.
+- Investigacion en inmunosenescencia: comparar la edad inmunitaria estimada con marcadores citometricos (subpoblaciones de linfocitos T, ratio CD4/CD8) para validar hipotesis sobre deterioro del sistema inmune.
+- Analisis de intervenciones: evaluar si una intervencion (dieta, ejercicio, farmacos) modifica la edad inmunitaria estimada antes y despues del tratamiento en un ensayo piloto.
+- Reposicionamiento de datos publicos: reprocesar matrices de metilacion de repositorios como GEO con pyaging para generar una variable adicional de edad inmunitaria sin coste experimental.
+- Estudios multi-sistema: combinar esta puntuacion con los otros diez relojes de Systems Age para construir un perfil de heterogeneidad del envejecimiento por individuo.
+- Control de calidad en biobancos: usar la desviacion entre edad cronologica y edad inmunitaria como senal de alerta en muestras con fenotipo inmunitario atipico.
+- Docencia y formacion en bioinformatica: ejemplo reproducible de pipeline PCA mas elastic net aplicado a datos omicos con la infraestructura de pyaging.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se proporcionan métricas de precisión, correlación con edad cronológica, error absoluto medio (MAE) o comparaciones con otros relojes en la model card de Hugging Face.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de correlacion con edad cronologica, error absoluto medio ni comparaciones cuantitativas con otros relojes inmunitarios. La publicacion de referencia (Nature Aging, 2025) es la fuente donde deberian consultarse estas cifras.
 
 ## Requisitos de hardware
 
-- El modelo es ligero: al ser una regresión sobre componentes principales, no requiere GPU. Se puede ejecutar en cualquier CPU moderna.
-- El repositorio tiene un tamaño de 2.0 GB, lo que sugiere que incluye archivos de pesos o datos auxiliares, pero la inferencia es computacionalmente trivial.
-- Se recomienda disponer de al menos 4 GB de RAM para cargar los datos de metilación y el modelo en memoria.
-- El despliegue se realiza mediante la librería `pyaging` en Python; no se requieren frameworks de inferencia como vLLM u Ollama.
-- La latencia es del orden de milisegundos por muestra una vez cargado el modelo.
+- VRAM: no aplica; la inferencia es CPU-bound y no requiere GPU.
+- GPU recomendadas: ninguna. El calculo es una proyeccion PCA y una combinacion lineal de coeficientes.
+- Cabe en cualquier equipo consumer: el cuello de botella es la memoria RAM necesaria para cargar la matriz de metilacion (tipicamente decenas de miles de CpGs por muestra), no el modelo.
+- Despliegue: mediante la libreria pyaging en Python; no hay soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput: no disponibles de forma oficial; en la practica, la prediccion sobre una matriz AnnData de tamanio moderado se resuelve en segundos en CPU, dominada por el preprocesado de las betas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tejido | Variable objetivo | Año | Licencia |
+| Modelo | Tipo | Predice | Tejido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| systemsageimmune | PCA + elastic net | Sangre total | Edad biológica inmune | 2025 | BSD-3-Clause |
-| PhenoAge | Elastic net | Sangre total | Edad fenotípica (mortalidad) | 2018 | no disponible |
-| GrimAge | Elastic net | Sangre total | Esperanza de vida | 2019 | no disponible |
-| Hannum | Elastic net | Sangre total | Edad cronológica | 2013 | no disponible |
+| systemsageimmune | PCA + elastic net | Edad biologica del sistema inmunitario | Sangre completa | MIT (pesos restringidos a investigacion) | Hugging Face, via pyaging |
+| Relojes epigeneticos clasicos (Horvath, Hannum) | Elastic net sobre CpGs | Edad epigenetica global | Multiples tejidos / sangre | Variable segun implementacion | Ampliamente disponibles |
+| Otros componentes de Systems Age | PCA + elastic net | Edad de otros sistemas fisiologicos | Sangre completa | Misma politica | Hugging Face, via pyaging |
 
-La comparación directa no es posible sin datos de rendimiento, pero se observa que systemsageimmune se distingue por su enfoque específico en el sistema inmunitario, mientras que los otros relojes son más generales. La licencia BSD-3-Clause es más permisiva que las de algunos competidores, lo que facilita su uso comercial.
+No se dispone en la informacion proporcionada de una comparacion cuantitativa de rendimiento frente a estos relojes.
 
 ## Limitaciones y advertencias
 
-- Solo está validado para Homo sapiens y para muestras de sangre total; no es aplicable a otros tejidos o especies sin recalibración.
-- Requiere datos de metilación de ADN de alta calidad, obtenidos mediante arrays (por ejemplo, Illumina 450K o EPIC). La calidad de la predicción depende de la normalización y preprocesamiento de los datos.
-- El modelo no es causal: la edad biológica inmune estimada es un correlato estadístico, no una medida directa de la función inmune.
-- No se han publicado métricas de precisión en la documentación disponible, por lo que su rendimiento en poblaciones distintas a las de entrenamiento es incierto.
-- La licencia BSD-3-Clause permite uso comercial, pero se debe citar el trabajo original en publicaciones derivadas.
-- No hay soporte para otros tipos de datos (expresión génica, proteínas, etc.) ni para modelos multimodales.
+- Restriccion de uso: aunque el repositorio declara licencia MIT, la model card especifica que los pesos conservan los terminos de los autores y quedan limitados a investigacion. No debe asumirse uso comercial libre.
+- Sesgo poblacional: no se detalla la composicion demografica del conjunto de entrenamiento; es previsible que el rendimiento se degrade en poblaciones subrepresentadas.
+- Especificidad de tejido: el modelo esta entrenado exclusivamente en sangre completa; su aplicacion a otros tejidos no esta validada.
+- Dependencia de plataforma: los resultados dependen de la normalizacion y el preprocesado de las betas de metilacion; cambios en el pipeline pueden alterar las predicciones.
+- Interpretacion: la salida es una estimacion estadistica en escala tipo edad, no una medida clinica validada; no debe usarse para diagnostico ni decision terapeutica.
+- Sin benchmarks publicos en la informacion disponible: no es posible evaluar su error esperado sin acudir a la publicacion original.
+- Mantenimiento: el repositorio tiene pocas descargas y ningun "me gusta", lo que sugiere una comunidad reducida y menor probabilidad de soporte o actualizaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pyaging/systemsageimmune
-- Paper: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. Nature Aging, 5, 1880–1896. DOI: https://doi.org/10.1038/s43587-025-00958-3
-- Documentación de pyaging: https://pyaging.readthedocs.io
+- Catalogo de relojes pyaging: https://pyaging.readthedocs.io
+- Publicacion: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. Nature Aging, 5, 1880-1896. https://doi.org/10.1038/s43587-025-00958-3

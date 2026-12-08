@@ -2,95 +2,88 @@
 
 ## Resumen
 
-GNNM-BumbleCore-300M (nombre completo GajahMada GNNM BumbleCore 300M, release 2.8.3) es un modelo de lenguaje decoder-only de aproximadamente 303 millones de parametros entrenables, desarrollado por el autor independiente Hoedhud dentro del proyecto GajahMada. Se presenta como un "hito fundacional soberano" orientado al indonesio y a un conjunto multilingue limitado (ingles, malayo, javanes y sondanes), con una ventana de contexto de 2048 tokens y un vocabulario de 32 000 entradas basado en BPE byte-level sin perdida.
+GNNM BumbleCore 300M es un modelo de lenguaje de tipo decoder-only desarrollado por Hoedhud dentro del ecosistema GajahMada, una iniciativa orientada a construir infraestructura de IA "soberana" para Indonesia. Se trata de un transformer nativo con atención de consultas agrupadas (GQA), RoPE, RMSNorm pre-norm y SwiGLU, implementado fuera del formato estándar de Hugging Face `transformers`, por lo que requiere su propio motor de inferencia (`GNNMInferenceEngine`). El modelo tiene 303,35 millones de parámetros entrenables (336,1 millones según los tensores almacenados) y una ventana de contexto de 2048 tokens.
 
-La arquitectura es un transformer decoder-only propio (RMSNorm pre-norm, RoPE, GQA con 16 cabezas de consulta y 4 de clave/valor, SwiGLU y gradient checkpointing) que **no** sigue el formato estandar de Hugging Face `transformers`; requiere la libreria propietaria `gajahmada-gnnm` y su motor de inferencia `GNNMInferenceEngine`. El modelo se distribuye en safetensors y en formato nativo `model.pt`, con paridad numerica verificada entre ambos artefactos.
+Su relevancia actual es limitada pero concreta: es un hito de fundación ligero para lenguas indonesias y del sudeste asiático (indonesio, inglés, malayo, javanés y sondanés), con una licencia Apache 2.0 permisiva y un pipeline de gobernanza de datos documentado. No obstante, el entrenamiento está incompleto: solo se han procesado 153,3 millones de tokens de un presupuesto objetivo de 3.276,8 millones, con una pérdida de validación de 2,9274 y sin benchmarks de producción publicados.
 
-Su relevancia actual es limitada pero ilustrativa: es un ejemplo de pipeline de gobernanza de datos (clasificacion de licencias en seis niveles, redaccion de PII, deduplicacion por SHA-256 y SimHash) aplicado a un modelo pequeno de dominio linguistico regional. No obstante, el entrenamiento esta incompleto: solo se han procesado 26,87 millones de tokens de un presupuesto objetivo de 3276,8 millones (menos del 1 %), con una perdida de validacion de 5,90179, y no hay benchmarks publicados.
+El modelo se distribuye con pesos en `safetensors` y `model.pt` con paridad verificada (`max_logit_diff = 0.0`), y su vocabulario es un BPE a nivel de bytes de 32.000 entradas (`gnnm-bpe-v1`). Es, en la práctica, un artefacto de investigación y un paso intermedio hacia un modelo mayor, no una herramienta lista para producción general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only nativo GNNM (pre-norm RMSNorm + RoPE + GQA + SwiGLU + gradient checkpointing) |
-| Parametros totales | 336.118.784 (safetensors); 303.350.784 entrenables segun model card |
+| Parametros totales | 336.118.784 (safetensors); 303.350.784 entrenables según model card |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible (solo safetensors y `model.pt` en precision nativa) |
-| Idiomas soportados | Indonesio (id), ingles (en), malayo (ms), javanes (jv), sondanes (su) |
-| Licencia | Apache 2.0 (modelo y codigo); documentacion bajo CC BY 4.0 |
-| Formato de pesos | `model.safetensors` + `model.pt` nativo |
-| Capas / hidden / cabezas (Q:KV) / FFN | 24 / 1024 / 16:4 / 2816 |
-| Vocabulario | 32 000 (BPE byte-level `gnnm-bpe-v1`) |
-| Tamano del repo | 67,0 GB |
-| Libreria | `gajahmada-gnnm` (no compatible con `transformers` AutoModel) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | indonesio (id), inglés (en), malayo (ms), javanés (jv), sondanés (su) |
+| Licencia | Apache 2.0 (modelo y código); documentación CC BY 4.0 |
+| Formato de pesos | safetensors + model.pt nativo (paridad verificada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un transformer decoder-only de 24 capas con dimension oculta de 1024, 16 cabezas de atencion con 4 cabezas KV (GQA, ratio 4:1) y FFN de 2816 dimensiones. Usa RMSNorm en configuracion pre-norm, embeddings posicionales rotatorios (RoPE), activacion SwiGLU y gradient checkpointing para reducir el coste de memoria durante el entrenamiento. No es un modelo MoE ni hibrido SSM: es un transformer denso convencional con implementacion propia, lo que implica que no se puede cargar con `AutoModelForCausalLM` y requiere el motor `GNNMInferenceEngine` del repositorio `github.com/hoed/gajahmada-ai`.
+La arquitectura es un transformer decoder-only de 24 capas con dimensión oculta de 1024, 16 cabezas de consulta y 4 de clave/valor (GQA 16:4), y una capa feed-forward de 2816 dimensiones. Emplea RMSNorm en configuración pre-norm, RoPE para codificación posicional, activación SwiGLU y gradient checkpointing durante el entrenamiento. No es compatible con `AutoModel` de Hugging Face: la carga debe hacerse mediante `gajahmada_ai.gnnm.inference.GNNMInferenceEngine`, lo que limita su integración con el ecosistema estándar (vLLM, TGI, llama.cpp, Ollama).
 
-El corpus de preentrenamiento objetivo es de 3 276 800 000 tokens con una mezcla declarada: indonesio 40 %, multilingue EN/MS/JV/SU 20 %, razonamiento logico y matematico 15 %, enciclopedico y factual 15 % y programacion (Python/JS/TS/C++/SQL) 10 %, con un tope del 55 % para cualquier fuente unica. El pipeline de gobernanza incluye clasificacion de licencias en seis niveles, evidencia de aprobacion sellada, registro SQLite WAL de nueve estados, normalizacion Unicode NFC, redaccion de PII y deduplicacion cruzada por SHA-256 y SimHash de 64 bits. El SFT soporta cuatro formatos (instruction/response, question/answer, messages multi-turno y conversations ShareGPT) con enmascaramiento de prompt a -100.
-
-El estado real del entrenamiento es el dato mas relevante: paso global 760, 26 869 760 tokens procesados frente a los 3 276 800 000 objetivo (0,82 % del presupuesto), perdida de validacion 5,90179 y estado `TRAINED_WITH_PROVENANCE` en fase de preentrenamiento. Es decir, el modelo esta muy lejos de la convergencia y su utilidad practica es hoy marginal.
+El entrenamiento se realizó sobre un presupuesto objetivo de 3.276.800.000 tokens con una mezcla de pretraining documentada: 40% indonesio, 20% multilingüe (en/ms/jv/su), 15% razonamiento lógico y matemático, 15% conocimiento enciclopédico y factual, y 10% programación (Python, JS, TS, C++, SQL), con un tope del 55% para dominancia de fuente única. El pipeline de gobernanza incluye clasificación de licencias en 6 niveles, redacción de PII, normalización Unicode NFC, filtrado de calidad y deduplicación con SHA-256 y SimHash de 64 bits. El estado real es parcial: 4.619 pasos globales, 153,3 millones de tokens procesados (4,7% del presupuesto) y pérdida de validación de 2,9274, con reanudación desde estado exacto de GPU (`--resume auto`). Se documenta soporte SFT en cuatro formatos (instruction/response, question/answer, messages multi-turno y ShareGPT conversations) con enmascaramiento de prompt a -100, aunque no se especifica si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en indonesio, ingles, malayo, javanes y sondanes, con calidad limitada por el entrenamiento incompleto.
-- Razonamiento logico y matematico basico, segun la mezcla de datos declarada (15 % del corpus objetivo), aunque sin evaluacion publicada.
-- Generacion de codigo en Python, JavaScript, TypeScript, C++ y SQL (10 % del corpus objetivo), sin benchmarks que lo respalden.
-- Soporte de formato SFT para instruccion-respuesta, pregunta-respuesta y conversaciones multi-turno (ShareGPT), lo que permite afinado supervisado posterior.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso.
-- Sin capacidades de vision, audio ni modo "thinking" (no se mencionan etiquetas think en la model card).
-- Multilingue limitado a los cinco idiomas listados; no hay cobertura declarada de castellano.
+- Generación de texto autoregresiva en indonesio, inglés, malayo, javanés y sondanés.
+- Razonamiento lógico y matemático básico, según la composición del corpus (15% del presupuesto).
+- Generación de código en Python, JavaScript, TypeScript, C++ y SQL (10% del corpus).
+- Conocimiento factual enciclopédico (15% del corpus), sujeto a verificación externa.
+- Soporte de formatos SFT para instrucciones, pares pregunta/respuesta y conversaciones multi-turno.
+- Tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre gobernanza de datos: el pipeline de adquisicion y curacion (clasificacion de licencias, redaccion de PII, deduplicacion) es reutilizable como referencia metodologica para construir corpus de dominio regional, independientemente de la calidad del modelo resultante.
-- Prototipado de asistentes en indonesio: permite experimentar con generacion de texto y formato instruccion en un idioma con poca representacion en modelos abiertos, aunque la calidad sera baja por el subentrenamiento.
-- Pruebas de integracion de la libreria `gajahmada-gnnm`: sirve para validar el motor de inferencia propio, la paridad safetensors/`model.pt` y el flujo de exportacion antes de escalar a modelos mayores del mismo proyecto.
-- Fine-tuning supervisado de demostracion: al soportar cuatro formatos SFT con enmascaramiento de prompt, es util como banco de pruebas de pipelines de ajuste en un modelo de 300M que cabe en una sola GPU.
-- Educacion y divulgacion: ejemplo didactico de arquitectura decoder-only moderna (RoPE, GQA, SwiGLU, RMSNorm) implementada desde cero, util para explicar cada componente con codigo propio.
-- Experimentos de linguistica computacional en javanes y sondanes: permite medir la degradacion de un modelo pequeno en lenguas de bajos recursos y comparar con modelos multilingues mayores.
-- Base para modelos "soberanos" de dominio: punto de partida para continuar el preentrenamiento con el presupuesto completo de 3276,8 millones de tokens mediante reanudacion exacta (`--resume auto`).
+- Investigación sobre modelos fundacionales para lenguas indonesias: sirve como punto de partida reproducible para estudiar tokenización BPE a nivel de bytes y ajuste en id/ms/jv/su con un presupuesto computacional modesto.
+- Generación de texto asistida en indonesio para prototipos internos: adecuado para borradores de contenido breve (menos de 2048 tokens) donde la latencia y el coste importan más que la precisión factual.
+- Clasificación y etiquetado de texto multilingüe del sudeste asiático: con ajuste fino SFT sobre pares instruction/response, puede adaptarse a tareas de extracción o categorización en malayo y javanés.
+- Generación de fragmentos de código en entornos de desarrollo: útil para autocompletar funciones cortas en Python o SQL dentro de herramientas internas, siempre con revisión humana.
+- Base para experimentos de destilación o comparación de arquitecturas: su implementación nativa (RMSNorm, RoPE, GQA, SwiGLU) permite estudiar variantes sin depender de `transformers`.
+- Fine-tuning educativo y docencia: el tamaño de 303M y la licencia Apache 2.0 facilitan su uso en cursos de entrenamiento de LLM y en la reproducción de pipelines de gobernanza de datos.
+- Verificación de pipelines de exportación de pesos: la paridad `safetensors`/`model.pt` con `max_logit_diff = 0.0` lo convierte en un caso de prueba útil para validar herramientas de conversión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "No production benchmark results attached yet" y solo reporta perdida de validacion de 5,90179 en el paso global 760, un valor que no es comparable con metricas estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay resultados de benchmark de producción adjuntos y que el entrenamiento sigue en curso (153,3M de 3.276,8M tokens, pérdida de validación 2,9274).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision nativa (fp32): aproximadamente 1,3 GB para 336M parametros, mas overhead de activaciones y KV cache (2048 tokens, 4 cabezas KV, 24 capas, dimension 1024: KV cache muy reducido, del orden de decenas de MB).
-- En fp16/bf16: alrededor de 0,7 GB de pesos; en int8: unos 0,35 GB; en int4: unos 0,2 GB. No se distribuyen pesos cuantizados oficiales.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU con suficiente RAM.
-- GPU recomendadas para entrenamiento o fine-tuning: RTX 4090 (24 GB) o A100/H100 si se reanuda el preentrenamiento completo; para inferencia basta una GPU de 4-8 GB.
-- Opciones de despliegue: exclusivamente el motor nativo `GNNMInferenceEngine` de la libreria `gajahmada-gnnm`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un formato `transformers` estandar.
-- Latencia y throughput: no disponibles. Para un modelo de 300M en una GPU moderna se esperaria un throughput alto, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB en FP32 (336M parámetros × 4 bytes) y alrededor de 0,7 GB en FP16/BF16; el estado de optimizador no se incluye en los artefactos exportados.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradamente suficientes.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: únicamente el motor nativo `gajahmada_ai.gnnm.inference.GNNMInferenceEngine`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; no se publican mediciones. Con 24 capas y contexto de 2048, se espera un throughput alto en GPU consumer, pero no hay cifras verificables.
+- Tamaño del repositorio: 483,8 GB, muy superior al peso del modelo, lo que sugiere artefactos auxiliares (checkpoints, estados de optimizador o datasets) que deben revisarse antes de descargar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / ecosistema |
 |---|---|---|---|---|---|
-| GNNM-BumbleCore-300M | 303M entrenables / 336M totales | 2048 | id, en, ms, jv, su | Apache 2.0 | HF, requiere libreria propia |
-| Qwen2.5-0.5B | 494M | 32 768 | multilingue amplio | Apache 2.0 | HF, `transformers`, vLLM, llama.cpp |
-| SmolLM2-360M | 362M | 8192 | principalmente ingles | Apache 2.0 | HF, `transformers`, llama.cpp |
-| Gemma 2 2B | 2,6B | 8192 | multilingue | Gemma license | HF, ecosistema amplio |
+| GNNM BumbleCore 300M | 303M entrenables / 336M almacenados | 2.048 | id, en, ms, jv, su | Apache 2.0 | Nativo GNNM, motor propio |
+| Qwen2.5-0.5B | 494M | 32.768 | multilingüe amplio | Apache 2.0 | transformers, GGUF, vLLM |
+| Gemma 2 2B | 2.600M | 8.192 | multilingüe amplio | Gemma license | transformers, GGUF, vLLM |
+| SmolLM2-360M | 362M | 8.192 | principalmente inglés | Apache 2.0 | transformers, GGUF, llama.cpp |
 
-La comparacion es desfavorable en todos los ejes tecnicos salvo en la cobertura especifica de javanes y sondanes: los modelos citados tienen contextos entre 4 y 16 veces mayores, ecosistema de despliegue estandar y, en el caso de Qwen2.5 y SmolLM2, entrenamiento completo con benchmarks publicados. GNNM-BumbleCore-300M solo se justifica por su valor como artefacto de investigacion y por el pipeline de gobernanza asociado. No se dispone de datos de rendimiento comparativo porque el autor no ha publicado evaluaciones.
+La comparación es desfavorable en contexto (2.048 frente a 8.192-32.768), ecosistema (sin soporte estándar) y madurez de entrenamiento (4,7% del presupuesto). Su ventaja diferencial es la cobertura específica de javanés y sondanés y una licencia Apache 2.0 sin restricciones adicionales.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento severamente incompleto: 26,87 millones de tokens procesados sobre un objetivo de 3276,8 millones (0,82 %), con perdida de validacion de 5,90179. La calidad de generacion sera muy baja y no apta para produccion.
-- Riesgo elevado de alucinacion: el propio autor recomienda verificar las afirmaciones factuales contra su arquitectura de conocimiento hibrida (FAISS CPU + SQLite WAL + grafo de conocimiento), lo que implica que el modelo por si solo no es fiable.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en ninguna tarea.
-- Contexto muy corto (2048 tokens) para casos de uso modernos que requieren conversaciones largas o documentos extensos.
-- Cobertura linguistica limitada: no incluye castellano; el multilingue se restringe a cinco idiomas del sudeste asiatico y el ingles.
-- Incompatibilidad con el ecosistema estandar: no carga con `transformers`, vLLM, llama.cpp ni Ollama; requiere la libreria `gajahmada-gnnm`, lo que complica el despliegue y la portabilidad.
-- Repositorio de 67 GB para un modelo de 336M parametros, lo que sugiere artefactos auxiliares o estados de entrenamiento voluminosos; conviene revisar el contenido antes de descargarlo.
-- Licencia Apache 2.0 permisiva para uso comercial, pero la documentacion y el whitepaper estan bajo CC BY 4.0, que exige atribucion.
-- Descargo legal explicito del autor: las salidas son solo para referencia tecnica e informativa y no constituyen asesoramiento juridico.
-- Sesgos no evaluados: no hay analisis de sesgos publicado; el corpus esta dominado por indonesio (40 %) y fuentes enciclopedicas, lo que puede introducir sesgos culturales y factuales no medidos.
-- Fecha de creacion en Hugging Face (2026-11-27) posterior a la fecha actual de referencia habitual; conviene verificar la autenticidad y procedencia del repositorio.
+- Entrenamiento incompleto: solo 153,3M de 3.276,8M tokens objetivo (4,7%), con pérdida de validación de 2,9274; la calidad esperada es propia de un checkpoint intermedio.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni tareas multilingües.
+- Riesgo elevado de alucinación: la model card recomienda verificar afirmaciones factuales contra la arquitectura de conocimiento híbrida del ecosistema (FAISS + SQLite WAL + grafo de conocimiento).
+- Contexto muy corto (2.048 tokens): inadecuado para documentos largos, conversaciones extensas o análisis de repositorios.
+- Integración limitada: no funciona con `transformers`, vLLM, llama.cpp, Ollama ni TGI; requiere el motor propietario `GNNMInferenceEngine`.
+- Idiomas: cobertura declarada de cinco lenguas, pero sin evaluación de calidad por idioma; el javanés y el sondanés probablemente tengan representación limitada en el corpus efectivamente procesado.
+- Sesgos: no se documentan evaluaciones de sesgo, toxicidad ni robustez; el corpus incluye fuentes de Hugging Face con gobernanza de licencias, pero no se detallan análisis de sesgo demográfico o cultural.
+- Licencia: Apache 2.0 permite uso comercial, pero la documentación y el whitepaper están bajo CC BY 4.0 y el autor incluye un descargo legal que excluye el uso como asesoramiento jurídico.
+- Tamaño del repositorio (483,8 GB) desproporcionado respecto al modelo: riesgo de descargas costosas y de confusión sobre qué artefactos son necesarios para inferencia.
+- Fecha de creación futura (2026-11-27) en los metadatos de Hugging Face: inconsistencia que conviene verificar antes de integrar el modelo en cualquier pipeline.
 
 ## Enlaces
 

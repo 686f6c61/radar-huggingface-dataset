@@ -48,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Pls help with LoRA adapters for Qwen4-35b : r/Qwen_AI - Reddit",
+      "url": "https://www.reddit.com/r/Qwen_AI/comments/1yf2ltm/pls_help_with_lora_adapters_for_qwen435b/",
+      "snippet": "vor 11 Stunden ... A range of community LoRA and specialized adapters has emerged on Hugging Face for Qwen/Qwen4-35B-A3B , mostly targeting style/slop cleanup, ..."
+    }
+  ]
 }

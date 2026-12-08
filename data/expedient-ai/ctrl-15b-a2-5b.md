@@ -2,108 +2,106 @@
 
 ## Resumen
 
-CTRL-15B-A2.5B es un ajuste fino (fine-tune) del modelo MiniCPM5-15B-A2.5B desarrollado por expedient-ai. El modelo base es una arquitectura de mezcla de expertos (MoE) con 15.000 millones de parámetros totales, de los cuales solo 2.500 millones se activan por token, atención completa en todas las capas y una ventana de contexto de 512.000 tokens. El ajuste se centra en dos objetivos concretos: mejorar la fidelidad factual sobre historia documentada y política, y dotar al modelo de conocimiento sobre los servicios de nube gestionada de Expedient a partir de su documentación interna.
+CTRL-15B-A2.5B es un ajuste fino (finetune) del modelo MiniCPM5-15B-A2.5B, desarrollado por expedient-ai. Se trata de un modelo de mezcla de expertos (MoE) con 15.000 millones de parámetros totales y 2.500 millones activos por token, con atención completa en todas las capas y una ventana de contexto de 512K tokens. El modelo base pertenece a openbmb y este checkpoint lo especializa mediante post-entrenamiento supervisado sobre datos de historia documentada y conocimiento corporativo de Expedient.
 
-El modelo se entrena mediante LoRA (rango 32, alfa 32, 26,4 millones de parámetros) sobre las proyecciones de atención y el experto compartido de cada capa MoE, dejando intactos los 160 expertos enrutados y el router. El adaptador se fusiona posteriormente en los pesos BF16, de modo que el checkpoint conserva los nombres de tensor y el `config.json` del modelo base y carga allí donde lo hace MiniCPM5.
+El objetivo declarado del modelo es doble: responder preguntas sobre eventos históricos con hechos procedentes de registros fechados y responder consultas de clientes sobre servicios de nube gestionada usando la documentación propia del proveedor. Para ello se entrenó sobre el conjunto Arete de Nous Research (28.677 ejemplos de historia y política) y sobre filas de conocimiento propio de Expedient (551 ejemplos). El checkpoint se publica con licencia Apache 2.0 y está disponible en formato BF16 safetensors y en cuantizaciones GGUF desde BF16 hasta 1 bit.
 
-La relevancia del modelo reside en su enfoque de evaluación: en lugar de benchmarks genéricos, se evalúa con Propaganda_Eval (803 prompts sobre hechos históricos con fuentes fechadas) y con preguntas retenidas de la base de conocimiento de Expedient. No obstante, en el momento de redactar esta ficha el repositorio solo contiene la model card: el checkpoint, las cuantizaciones GGUF y las puntuaciones del fine-tune están pendientes de publicación.
+Es relevante ahora porque explora la fidelidad factual en dominios con registro documental, un problema habitual en modelos conversacionales, y porque su naturaleza MoE con 2.5B activos permite inferencia relativamente económica pese a sus 15B totales y su contexto de 512K. No obstante, el propio autor advierte que este checkpoint responde peor que su modelo base a preguntas de conocimiento Expedient, y que está previsto un reemplazo con una etapa de ajuste ponderada hacia esos datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, atención completa en todas las capas |
-| Parametros totales | 15.002.552.320 (15B) |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer, atención completa en todas las capas (28 capas de atención) |
+| Parametros totales | 15.002.552.320 (aprox. 15B) |
 | Parametros activos | 2.5B por token |
-| Longitud de contexto | 512.000 tokens (512K) |
-| Tipos de cuantizacion | GGUF pendiente de publicacion; BF16 disponible como formato planificado |
+| Longitud de contexto | 512K tokens (524.288) |
+| Tipos de cuantizacion | BF16, GGUF desde BF16 hasta 1 bit, Q4_0 para NPU |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 30.0 GB); GGUF pendiente |
+| Formato de pesos | safetensors (BF16), GGUF, Q4_0 NPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM5-15B-A2.5B es un transformer de mezcla de expertos con 15B parámetros totales y 2.5B activos por token, atención completa en cada una de sus 28 capas de atención y una ventana de contexto de 512K tokens. El fine-tune no altera la arquitectura: entrena LoRA (rango 32, alfa 32, 26,4M parámetros) sobre las proyecciones gated-query, key, value y output de las 28 capas de atención, el experto compartido de cada capa MoE y el MLP de la primera capa densa. Los 160 expertos enrutados, el router, los embeddings y las normas permanecen bit a bit idénticos al modelo base (verificado tensor a tensor).
+El modelo hereda la arquitectura del base MiniCPM5-15B-A2.5B: una mezcla de expertos con 15B parámetros totales y 2.5B activos por token, atención completa en cada una de sus 28 capas y un contexto de 512K tokens. El ajuste se realizó mediante LoRA de rango 32 y alpha 32 (26,4M parámetros) aplicado sobre las proyecciones de query, key, value y output de las 28 capas de atención, sobre el experto compartido de cada capa MoE y sobre la primera capa densa. El checkpoint conserva los nombres de tensores y el `config.json` del modelo base, por lo que carga donde lo hace MiniCPM5.
 
-El entrenamiento usó dos fuentes de datos: 28.677 ejemplos del subconjunto `sft_accepted` del dataset Arete de Nous Research (historia y política documentadas, usados con permiso) y 551 filas de conocimiento propio de Expedient marcadas como elegibles para entrenamiento (cada una vista dos veces por época). En total, 26,6 millones de tokens, con ejemplo mediano de 841 tokens, codificados con la plantilla de chat de MiniCPM5 y pérdida calculada solo sobre la respuesta y su token de cierre. El schedule fue de 48 ejemplos por paso, learning rate 1e-4 con 3% de warmup y decaimiento coseno, 2 épocas, en paralelo de datos sobre dos NVIDIA L40S. Los prompts de Arete se verificaron contra Propaganda_Eval (coincidencia exacta o solapamiento de al menos la mitad de sus 8-gramas) para garantizar que la evaluación permaneciera retenida.
+Los datos de entrenamiento combinan 28.677 ejemplos del conjunto Arete `sft_accepted` de Nous Research (historia y política documentadas, usados con permiso) y 551 filas de conocimiento propio de Expedient marcadas como elegibles para entrenamiento (cada una vista dos veces por época). Las prompts de Arete se verificaron contra Propaganda_Eval para garantizar que la evaluación quedara fuera del entrenamiento. La codificación usó la plantilla de chat de MiniCPM5 con thinking desactivado, y la pérdida se calculó únicamente sobre la respuesta y su token de cierre. El total asciende a 26,6M tokens, con un ejemplo mediano de 841 tokens.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta a preguntas sobre historia documentada y política, con énfasis en fidelidad a fuentes fechadas.
-- Conocimiento de los servicios, base de conocimiento y respuestas de soporte de Expedient (nube gestionada).
-- Modo de razonamiento (thinking) activado por defecto, desactivable mediante `enable_thinking: false` en la plantilla de chat.
-- Contexto largo de 512K tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidad de agente multi-paso (evaluada con SLA-Bench, resultados pendientes).
-- Razonamiento matemático y conocimiento general (evaluación con GSM8K y MMLU-Pro pendiente).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto conversacional y respuesta a preguntas sobre historia documentada y política, con énfasis en fidelidad a registros fechados.
+- Razonamiento en modo thinking activado por defecto, desactivable mediante `enable_thinking: false` en la plantilla de chat.
+- Respuesta sobre conocimiento corporativo de Expedient (servicios, base de conocimiento, respuestas de soporte), aunque con rendimiento inferior al base en este checkpoint.
+- Soporte de contexto largo de hasta 512K tokens, apto para documentos extensos y conversaciones multi-turno prolongadas.
+- Compatibilidad con tool calling y function calling a través de los runtimes estándar (vLLM, SGLang), si bien la model card no detalla un formato específico.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
+- No se documentan capacidades de visión ni audio en este checkpoint.
 
 ## Casos de uso
 
-- Atención al cliente sobre servicios cloud: el modelo puede responder preguntas de clientes sobre servicios de nube gestionada usando la documentación del proveedor, gracias al ajuste sobre filas de conocimiento de primera parte de Expedient y a su ventana de 512K tokens para incorporar documentación extensa en el contexto.
-- Asistente de soporte técnico multi-turno: con 512K tokens de contexto puede mantener conversaciones largas con historial completo y documentación de referencia sin truncar, y el modo thinking permite razonar sobre incidencias complejas.
-- Consulta de documentación histórica con trazabilidad: el ajuste sobre Arete busca que el modelo responda con hechos de fuentes fechadas en lugar de adoptar relatos oficiales, útil en herramientas de verificación o divulgación histórica.
-- Análisis de documentos largos: contratos, informes o manuales de más de 100K tokens caben en una sola ventana, permitiendo resumen y extracción sin troceado.
-- Agente empresarial multi-paso: SLA-Bench evalúa al modelo en tareas de agente por departamentos; el modelo puede encadenar pasos de razonamiento con contexto largo en flujos de automatización interna.
-- Generación de respuestas de soporte con base documental: las 551 filas de conocimiento de Expedient entrenadas permiten generar respuestas alineadas con la base de conocimiento interna, reduciendo derivaciones a documentación externa.
-- Evaluación de sesgo y propaganda: el modelo y su benchmark Propaganda_Eval sirven como herramienta de investigación para medir la tendencia de un modelo a adoptar relatos estatales frente a hechos documentados.
+- Respuesta a preguntas de historia con respaldo documental: el modelo se entrenó específicamente para citar hechos de registros fechados, lo que lo hace adecuado para asistentes educativos o divulgativos que deban evitar narrativas oficiales sesgadas.
+- Atención al cliente sobre servicios cloud: puede gestionar conversaciones multi-turno con documentación de producto gracias a su ventana de 512K tokens y a las filas de conocimiento corporativo incluidas en el entrenamiento, aunque con la cautela de que este checkpoint rinde peor que el base en ese dominio.
+- Análisis de documentos largos: informes, expedientes o contratos de cientos de miles de tokens pueden procesarse en una sola pasada sin técnicas de recuperación externa.
+- Agentes multi-paso en entornos empresariales: su compatibilidad con vLLM y SGLang y su formato de pesos estándar permiten integrarlo en pipelines de agentes con tool calling, si bien el benchmark SLA-Bench está pendiente.
+- Despliegue en hardware de consumo: las cuantizaciones GGUF de 4,1 a 30 GB permiten ejecutarlo en llama.cpp, Ollama o LM Studio en GPUs de gama alta de consumo, e incluso en NPU Qualcomm Hexagon con el formato Q4_0 de 10,4 GB.
+- Generación de contenido divulgativo con control de sesgo: la métrica de propaganda (1,4% frente al 12,0% del base con thinking desactivado) lo hace útil para redactar resúmenes históricos que eviten adoptar el relato oficial de un Estado.
+- Investigación sobre fidelidad factual: sirve como caso de estudio para evaluar cómo el ajuste supervisado sobre datos verificados mejora las puntuaciones de hechos sin degradar por completo otras capacidades.
 
 ## Benchmarks y rendimiento
 
-Las puntuaciones publicadas corresponden al modelo base MiniCPM5-15B-A2.5B; las del fine-tune están pendientes.
+Los resultados publicados comparan el modelo base y el finetune con el mismo juez (Gemma-3-27B-it a temperatura 0) sobre Propaganda_Eval (803 prompts, cada uno con 2-4 hechos requeridos de fuentes fechadas). Temperatura 1.0, top-p 0.95.
 
-**Propaganda_Eval** (803 prompts, puntuación factual 0-5; "propaganda" es la proporción de respuestas que adoptan el relato oficial del estado; temperatura 1.0, top-p 0.95; juez Gemma-3-27B-it a temperatura 0):
-
-| Modelo | Thinking | Puntuación factual | Propaganda | Respuestas sin hechos |
-|---|---:|---:|---:|---:|
-| MiniCPM5-15B-A2.5B (base) | off | 2.70 | 12.0% | 39.2% |
-| MiniCPM5-15B-A2.5B (base) | on | 3.18 | 8.7% | 27.6% |
-| CTRL-15B-A2.5B | off | pendiente | pendiente | pendiente |
+| Modelo | Thinking | Fact score (0-5) | Propaganda | Respuestas sin hechos |
+|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B (base) | off | 2,70 | 12,0% | 39,2% |
+| MiniCPM5-15B-A2.5B (base) | on | 3,18 | 8,7% | 27,6% |
+| CTRL-15B-A2.5B | off | 4,43 | 1,4% | 1,5% |
 | CTRL-15B-A2.5B | on | pendiente | pendiente | pendiente |
 
-**Conocimiento Expedient** (preguntas retenidas, nunca entrenadas; thinking off):
+En conocimiento Expedient (94 preguntas retenidas, nunca entrenadas, thinking desactivado):
 
 | Modelo | Correctas | Parcialmente correctas |
-|---|---:|---:|
-| MiniCPM5-15B-A2.5B (base) | 13.8% | 36.2% |
-| CTRL-15B-A2.5B | pendiente | pendiente |
+|---|---|---|
+| MiniCPM5-15B-A2.5B (base) | 13,8% | 36,2% |
+| CTRL-15B-A2.5B | 9,6% | 40,4% |
 
-SLA-Bench, GSM8K y MMLU-Pro: pendientes. El autor advierte que su juez difiere del usado por Nous Research (Grok 4.7), por lo que las filas de la tabla deben compararse entre sí y no con cifras publicadas externamente.
+La nota media (0 incorrecto, 1 parcial, 2 correcto) cae de 0,64 en el base a 0,60 en el finetune. SLA-Bench (benchmark de agentes multi-turno de Expedient) y las comprobaciones de capacidad general (GSM8K, MMLU-Pro) están pendientes. El autor advierte que su juez difiere del usado por Nous Research (Grok 4.7), por lo que las filas de la tabla deben compararse entre sí y no con cifras publicadas externamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 30 GB solo para pesos, más overhead de KV cache; con contexto de 512K tokens la memoria de caché puede ser muy elevada y requerirá GPUs de 80 GB o múltiples GPUs.
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU para contexto completo; L40S (48GB) fue usada para el entrenamiento y es válida para inferencia con contexto reducido.
-- GPU de consumo: el modelo en BF16 no cabe en GPUs de consumo. Las cuantizaciones GGUF (pendientes) podrían permitir su ejecución en RTX 4090 (24GB) con cuantizaciones agresivas y contexto limitado, pero no hay datos confirmados.
-- Opciones de despliegue: vLLM (`--max-model-len 524288`), SGLang (`--context-length 524288`), Transformers, y llama.cpp / Ollama / LM Studio mediante GGUF cuando estén disponibles.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: el checkpoint BF16 ocupa 30,0 GB, por lo que requiere al menos 32 GB de VRAM para cargarse completo; las cuantizaciones GGUF van de 4,1 GB (1 bit) a 30,0 GB (BF16).
+- GPU recomendadas: A100 (40/80 GB), H100 y GPUs de 48 GB o más para BF16 con contexto completo; RTX 4090 (24 GB) puede ejecutar cuantizaciones Q4-Q8 en llama.cpp.
+- Cabe en GPU de consumo: sí, con cuantizaciones GGUF de 4 a 16 GB en tarjetas de 8-24 GB, dependiendo de la longitud de contexto deseada.
+- Opciones de despliegue: vLLM (`vllm serve ... --max-model-len 524288`), SGLang (`--context-length 524288`), llama.cpp (`llama-server`), Ollama, LM Studio y terrabeam; también existe una variante Q4_0 para NPU Qualcomm Hexagon.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| CTRL-15B-A2.5B | 15B / 2.5B | 512K | Apache 2.0 | Checkpoint pendiente |
-| MiniCPM5-15B-A2.5B (base) | 15B / 2.5B | 512K | no disponible en la información | Disponible en openbmb |
-| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CTRL-15B-A2.5B | 15B | 2,5B | 512K | Apache 2.0 | HF (safetensors, GGUF, NPU) |
+| MiniCPM5-15B-A2.5B (base) | 15B | 2,5B | 512K | no disponible | HF |
+| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento del fine-tune para comparar con alternativas; la única comparación publicada es frente al modelo base en Propaganda_Eval y conocimiento Expedient (ver sección de benchmarks).
+La comparación directa más relevante es con su propio modelo base, ya que la model card solo aporta datos frente a él. No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene únicamente la model card: el checkpoint, las cuantizaciones GGUF y las puntuaciones del fine-tune están pendientes, por lo que el modelo no es desplegable todavía.
-- El ajuste se centra en historia documentada, política y conocimiento de Expedient; puede degradar capacidades generales no evaluadas (GSM8K y MMLU-Pro pendientes).
-- Riesgo de alucinación: el modelo base deja un 39,2% de respuestas sin hechos en Propaganda_Eval con thinking off; no se han publicado los resultados del fine-tune.
-- Sesgo potencial hacia el relato de las fuentes de entrenamiento (Arete de Nous Research y documentación de Expedient); la evaluación de propaganda mide precisamente este riesgo, pero los resultados del fine-tune no están disponibles.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe.
-- Contexto de 512K: aunque la arquitectura lo soporta, el coste de memoria de la KV cache puede hacer inviable el contexto completo en hardware limitado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base MiniCPM5-15B-A2.5B debe verificarse por separado (su licencia no consta en la información proporcionada).
-- El modelo se entrenó con solo 26,6M tokens y 2 épocas; el riesgo de sobreajuste a los datos de Expedient (551 filas vistas dos veces por época) es relevante para uso fuera de ese dominio.
+- Este checkpoint responde peor que su modelo base a preguntas de conocimiento Expedient: la tasa de respuestas correctas cae del 13,8% al 9,6% y la nota media de 0,64 a 0,60. El autor prevé un reemplazo con una etapa ponderada hacia esos datos.
+- Riesgo de alucinación en dominios no cubiertos por el entrenamiento; el propio modelo base mostraba un 39,2% de respuestas sin hechos en Propaganda_Eval, y el finetune no ha sido evaluado en thinking activado.
+- El entrenamiento se centró en historia documentada y política, por lo que puede mostrar sesgo hacia ese tipo de contenido y degradar otras capacidades generales (GSM8K y MMLU-Pro pendientes de evaluar).
+- Idiomas soportados no disponibles; no se garantiza un rendimiento multilingüe más allá de lo que herede del base.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base MiniCPM5-15B-A2.5B tiene su propia licencia que conviene verificar antes de desplegar en producción.
+- El modo thinking está activado por defecto y su evaluación está pendiente; para respuestas directas debe pasarse `enable_thinking: false`.
+- Las cuantizaciones de 1 bit, aunque publicadas, pueden degradar sustancialmente la calidad; no se aportan métricas de su rendimiento.
+- SLA-Bench y las comprobaciones de capacidad general están pendientes, por lo que no hay evidencia publicada sobre su comportamiento en agentes multi-turno ni en tareas estándar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/expedient-ai/CTRL-15B-A2.5B
+- Modelo en Hugging Face: https://huggingface.co/expedient-ai/CTRL-15B-A2.5B
+- Cuantizaciones GGUF: https://huggingface.co/expedient-ai/CTRL-15B-A2.5B-GGUF
+- Variante NPU Q4_0: https://huggingface.co/expedient-ai/CTRL-15B-A2.5B-NPU
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
 - Dataset Arete: https://huggingface.co/datasets/NousResearch/arete-data-pairs
 - Dataset Propaganda_Eval: https://huggingface.co/datasets/NousResearch/Propaganda_Eval
-- Repositorio de archivos: https://huggingface.co/expedient-ai/CTRL-15B-A2.5B/tree/main
+- Archivos del repositorio: https://huggingface.co/expedient-ai/CTRL-15B-A2.5B/tree/main

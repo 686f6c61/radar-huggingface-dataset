@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "jeonghyeon00/Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE-MTP-Updated",
+  "slug": "jeonghyeon00-qwen4-35b-a3b-uncensored-w4a16-fp8ple-mtp-updated",
+  "author": "jeonghyeon00",
+  "url": "https://huggingface.co/jeonghyeon00/Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE-MTP-Updated",
+  "created_at": "2026-12-07T22:47:04.000Z",
+  "updated_at": "2026-12-07T22:56:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "qwen4",
+    "uncensored",
+    "w4a16",
+    "compressed-tensors",
+    "mtp",
+    "speculative-decoding",
+    "vllm",
+    "moe",
+    "image-text-to-text",
+    "base_model:OpenUncensored/Qwen4-35B-A3B-Uncensored",
+    "base_model:quantized:OpenUncensored/Qwen4-35B-A3B-Uncensored",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 45735054438,
+  "storage_human": "45.7 GB",
+  "context_length": null,
+  "base_model": "OpenUncensored/Qwen4-35B-A3B-Uncensored, Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE, Qwen/Qwen4-35B-A3B-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "MEOVV Members Profile (Updated!)",
+      "url": "https://kprofiles.com/meovv-members-profile/",
+      "snippet": "MEOVV (미야오) is a 5-member South Korean girl group under THEBLACKLABEL, consisting of Sooin, Gawon, Anna, Narin, and …Read more"
+    }
+  ]
+}

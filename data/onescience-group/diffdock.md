@@ -2,71 +2,83 @@
 
 ## Resumen
 
-DiffDock es un modelo de difusión para el acoplamiento molecular proteína-ligando, propuesto por Corso et al. y publicado por el grupo OneScience. Aborda el docking como un problema de modelado generativo: dado un receptor proteico y un ligando de molécula pequeña, modela conjuntamente los grados de libertad traslacionales, rotacionales y torsionales del ligando mediante procesos de difusión en los grupos SO(3)/SE(3), generando así conformaciones de unión candidatas. Este enfoque difiere de los métodos tradicionales de docking basados en búsqueda o minimización, y resulta especialmente relevante para el descubrimiento de fármacos y el cribado virtual, donde la generación rápida de poses plausibles es crítica.
+DiffDock es un modelo generativo de difusion para el acoplamiento molecular (docking) proteina-ligando, propuesto originalmente por Corso et al. y empaquetado en Hugging Face por OneScience-Group dentro de su ecosistema AI4S (inteligencia artificial para la ciencia). El modelo aborda el docking como un problema de modelado generativo: dada una proteina receptora y un ligando de molecula pequena, genera conformaciones de union candidatas modelando conjuntamente los grados de libertad traslacionales, rotacionales y torsionales del ligando mediante procesos de difusion sobre los grupos SO(3) y SE(3).
 
-El modelo está diseñado para soportar acoplamiento de un solo complejo, acoplamiento por lotes, evaluación de datasets y reordenamiento de conformaciones mediante un modelo de confianza adicional. En el momento de redactar esta ficha, los pesos y los conjuntos de datos de entrenamiento no están disponibles públicamente; el repositorio incluye únicamente código fuente, configuraciones y ejemplos de entrada. Se espera que los pesos se suban próximamente a Hugging Face, y que se habilite la descarga por línea de comandos. La licencia es MIT, lo que permite uso comercial y modificación sin restricciones significativas.
+El repositorio publicado no contiene pesos preentrenados ni datasets en el momento de la consulta; la model card indica explicitamente que los pesos y datos se subiran proximamente. El paquete actual incluye codigo fuente, ficheros de configuracion y ficheros de entrada de ejemplo, lo que permite entrenar el modelo de score desde cero sobre PDBBind o MOAD y ejecutar el pipeline completo de muestreo y evaluacion.
+
+La relevancia de este empaquetado radica en su integracion con el entorno OneScience, que facilita el despliegue sobre GPUs NVIDIA y DCUs Hygon mediante una unica instalacion (`onescience[bio]`). No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni el volumen de datos de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión sobre SO(3)/SE(3) (no se detalla la red subyacente) |
+| Arquitectura | Modelo de difusion generativa sobre SO(3)/SE(3) con red de score (detalles de capas no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica, es un modelo de docking molecular) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (para documentación y configuraciones) |
+| Idiomas soportados | en (interfaz y documentacion) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (aún no se publican pesos) |
+| Formato de pesos | checkpoints PyTorch (`.pt`); no se publican pesos preentrenados en la actualidad |
 
 ## Arquitectura y entrenamiento
 
-La model card describe DiffDock como un modelo de difusión que opera sobre los grados de libertad del ligando: traslación (en R3), rotación (en SO(3)) y torsiones (en el toro). El proceso de difusión genera conformaciones de unión de forma iterativa, partiendo de ruido y refinando hacia poses válidas. No se especifican detalles de la arquitectura interna (p. ej., si usa redes neuronales equivariantes, grafos moleculares, etc.), ni se proporcionan datos sobre el conjunto de entrenamiento, número de tokens o técnicas de alineación como RLHF o DPO. El entrenamiento se realiza sobre los datasets PDBBind y MOAD, según se menciona en los casos de uso, pero no se ofrecen cifras concretas de volumen o composición. La única innovación técnica destacable es el uso de difusión sobre grupos de Lie para modelar la geometría del docking, un enfoque que ya fue introducido en el artículo original de Corso et al. (2022).
+DiffDock formula el docking como generacion condicionada: el ligando se representa con sus coordenadas y angulos de torsion, y un proceso de difusion aprende a transformar ruido en conformaciones de union plausibles. La red de score opera sobre las simetrias SO(3) (rotaciones) y SE(3) (rotaciones mas traslaciones), usando capas equivariantes (dependencias `e3nn`, `torch-scatter`, `torch-cluster`). El pipeline incluye un modelo de score para el muestreo y un modelo de confianza opcional para reordenar las conformaciones generadas.
+
+El entrenamiento se realiza sobre datos procesados de PDBBind o MOAD, configurables en `configs/training.yml` mediante las rutas `data.pdbbind_dir`, `data.moad_dir`, `data.split_train` y `data.split_val`. No se especifican en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon etapas de RLHF o DPO (no aplicables en el contexto de docking). La evaluacion admite integracion opcional con GNINA para minimizacion de energia y calculo de metricas como RMSD.
 
 ## Capacidades
 
-- Acoplamiento molecular de un solo complejo: dado un fichero PDB de la proteína y un ligando en formato SMILES, SDF o MOL2, genera conformaciones de unión candidatas en formato SDF.
-- Acoplamiento molecular por lotes: procesa un CSV con proteínas, ligandos y nombres de complejos, produciendo conformaciones muestreadas en lote.
-- Entrenamiento del modelo de score: permite entrenar el modelo de difusión a partir de datos procesados de PDBBind o MOAD, generando un checkpoint del modelo.
-- Reordenamiento de conformaciones: utiliza un modelo de confianza adicional para clasificar y seleccionar las poses generadas.
-- Evaluación de datasets: calcula métricas como RMSD sobre resultados de muestreo en conjuntos de validación o test, con integración opcional de GNINA para minimización de energía.
-- Integración con entornos de programación AI4S: se puede usar a través de OneCode, un entorno online de programación científica, o mediante instalación manual con dependencias estándar (PyTorch, PyTorch Geometric, RDKit, OpenBabel, e3nn, etc.).
+- Generacion de conformaciones de union proteina-ligando mediante muestreo por difusion.
+- Docking de complejo unico a partir de un fichero PDB de proteina y un ligando en SMILES, SDF o MOL2, con salida en SDF.
+- Docking por lotes a partir de un CSV con columnas `complex_name`, `protein_path`, `ligand_description` y `protein_sequence`.
+- Reordenacion de conformaciones mediante un modelo de confianza adicional (confidence rerank).
+- Evaluacion de resultados sobre conjuntos de validacion o test, con metricas como RMSD e integracion opcional con GNINA.
+- Entrenamiento del modelo de score desde cero sobre PDBBind o MOAD.
+- Ejecucion sobre GPU NVIDIA o DCU Hygon (DTK 25.04.2 o superior); CPU solo para comprobaciones de conectividad.
 
 ## Casos de uso
 
-- Descubrimiento de fármacos: DiffDock puede generar poses de unión de ligandos candidatos a una proteína diana, acelerando la identificación de compuestos líderes en etapas tempranas de investigación.
-- Cribado virtual: el modo de acoplamiento por lotes permite evaluar miles de ligandos contra una misma proteína, priorizando aquellos con mejores puntuaciones de confianza para experimentos posteriores.
-- Optimización de ligandos: al generar múltiples conformaciones, los investigadores pueden analizar la flexibilidad del ligando y diseñar análogos con mejor complementariedad estructural.
-- Validación de resultados experimentales: las poses generadas pueden compararse con estructuras cristalográficas (si existen) para verificar la precisión del modelo en sistemas específicos.
-- Entrenamiento y fine-tuning: el código permite entrenar el modelo de score sobre datasets propios (PDBBind, MOAD), lo que posibilita adaptarlo a familias de proteínas o tipos de ligandos particulares.
-- Integración en pipelines de modelado molecular: al ser una herramienta de línea de comandos, puede incorporarse en flujos automatizados de simulación o aprendizaje automático, por ejemplo, como generador de poses iniciales para dinámica molecular.
+- Descubrimiento de farmacos temprano: dado un receptor diana y una biblioteca de ligandos en SMILES, generar conformaciones de union candidatas para priorizar compuestos antes de simulaciones de dinamica molecular costosas.
+- Reposicionamiento de farmacos: ejecutar docking por lotes con un CSV de ligandos conocidos frente a una nueva diana, usando el modelo de confianza para ordenar los resultados.
+- Filtrado virtual de bibliotecas quimicas: procesar grandes conjuntos de moleculas mediante el modo batch y conservar solo las conformaciones con mayor puntuacion de confianza para etapas posteriores.
+- Validacion de poses en publicaciones: comparar las conformaciones generadas frente a estructuras cristalograficas y calcular RMSD para evaluar la calidad del muestreo.
+- Entrenamiento especializado: reentrenar el modelo de score sobre un subconjunto de PDBBind o MOAD relevante para una familia proteica concreta.
+- Integracion en pipelines AI4S: usar el entorno OneScience para encadenar docking, evaluacion con GNINA y analisis posterior dentro de un flujo reproducible en clusters con DCU Hygon.
+- Docencia e investigacion metodologica: reproducir el pipeline completo de difusion sobre SO(3)/SE(3) con datos de ejemplo incluidos en el paquete.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como RMSD, tasa de éxito o comparaciones con otros métodos de docking. Se recomienda consultar el artículo original de Corso et al. (2022) para datos de rendimiento, pero no se dispone de ellos en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda ejecutar en GPU o DCU (procesador de Hygon). La CPU es viable solo para comprobaciones de conectividad, pero resulta lenta.
-- No se especifica la VRAM mínima ni el número de GPUs necesarias. Dado que el modelo es de difusión y trabaja con grafos moleculares, se espera que requiera al menos 8-16 GB de VRAM, pero este dato no está confirmado.
-- Para usuarios de DCU, se requiere instalar DTK (versión 25.04.2 o superior) y activar el entorno CUDA correspondiente.
-- Opciones de despliegue: el código se ejecuta mediante scripts (`train.sh`, `infer.sh`) y requiere un entorno Python con las dependencias listadas. No se mencionan integraciones con vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- La latencia y el throughput dependen del hardware y del número de pasos de difusión, pero no se proporcionan cifras.
+- VRAM estimada para inferencia: no disponible (no se publican pesos ni tamano del modelo).
+- GPU recomendadas: NVIDIA GPU o DCU Hygon; se recomienda ejecucion en GPU/DCU frente a CPU, que resulta lenta.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: instalacion manual con `pip install onescience[bio]` (indice de OneScience) sobre Python 3.11; dependencias PyTorch, PyTorch Geometric, RDKit, OpenBabel, e3nn, torch-scatter, torch-cluster, NumPy, SciPy, tqdm y PyYAML. Para evaluacion con minimizacion de energia se requiere instalar `gnina` por separado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la información proporcionada. Otros métodos de docking como AutoDock Vina o Glide son herramientas tradicionales basadas en búsqueda, no modelos generativos de difusión, por lo que una comparación directa requeriría datos de benchmarks que no están disponibles.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Pesos publicados |
+|---|---|---|---|---|---|
+| DiffDock (OneScience) | Difusion sobre SO(3)/SE(3) | no disponible | no disponible | MIT | No (anunciados como proximos) |
+| Alternativas de docking generativo (p. ej. EquiBind, TankBind) | Modelos geometricos de docking | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos comparativos de rendimiento en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos del modelo no están disponibles actualmente; el repositorio solo contiene código y ejemplos. No se puede utilizar el modelo en producción hasta que se publiquen los checkpoints.
-- No se proporcionan datos sobre sesgos o alucinaciones, pero al ser un modelo generativo, las poses generadas pueden ser químicamente inviables o geométricamente incorrectas si el modelo no está bien entrenado o los datos de entrada son inadecuados.
-- La precisión del docking depende en gran medida de la calidad de los datos de entrenamiento (PDBBind, MOAD) y de la preparación de las estructuras (procesamiento de la proteína, protonación, etc.). Un preprocesado deficiente puede degradar los resultados.
-- La licencia MIT permite uso comercial, pero la ausencia de pesos limita su aplicabilidad práctica hasta que se publiquen.
-- El modelo está documentado solo en inglés; la comunidad hispanohablante deberá traducir la documentación o recurrir a fuentes secundarias.
-- Para evaluación con GNINA, es necesario instalar esta herramienta por separado, lo que añade una dependencia adicional.
+- El repositorio no incluye pesos preentrenados ni datasets; para muestrear o evaluar es necesario entrenar el modelo o aportar checkpoints externos con su `model_parameters.yml`.
+- La model card advierte que los pesos y datos se subiran "proximamente", sin fecha concreta.
+- El uso en CPU es posible pero lento; el diseno asume GPU o DCU.
+- La evaluacion con GNINA requiere una instalacion externa adicional.
+- La licencia MIT permite uso comercial, pero la ausencia de pesos publicados limita la explotacion inmediata.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de dominio especificas en la informacion disponible.
+- Los resultados de docking generativo requieren validacion experimental; no deben interpretarse como predicciones definitivas de afinidad.
 
 ## Enlaces
 
-- [Hugging Face: OneScience-Group/DiffDock](https://huggingface.co/OneScience-Group/DiffDock)
-- [Entorno OneCode (acceso online)](https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home)
+- Hugging Face: https://huggingface.co/OneScience-Group/DiffDock
+- Entorno OneCode (AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

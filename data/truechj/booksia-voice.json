@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "truechj/booksia-voice",
+  "slug": "truechj-booksia-voice",
+  "author": "truechj",
+  "url": "https://huggingface.co/truechj/booksia-voice",
+  "created_at": "2026-12-08T02:52:12.000Z",
+  "updated_at": "2026-12-08T02:52:18.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "supertonic",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "supertonic",
+    "onnx",
+    "text-to-speech",
+    "ko",
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 398075273,
+  "storage_human": "398 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,103 +2,103 @@
 
 ## Resumen
 
-HomeIMG-1.2B-PL-EN-epoch46 es un generador de imágenes texto-a-imagen bilingüe (polaco e inglés) desarrollado por el usuario independiente cpral. Se trata de un denoiser DiT (Diffusion Transformer) de 1.246.802.432 parámetros entrenado desde cero sobre 8 tarjetas RTX 3090 Ti domésticas, condicionado por un modelo de lenguaje MoE de 4B congelado (Poziomka-Baza) a través de un refiner entrenable de 72,1M de parámetros. El modelo está diseñado para generar imágenes en resoluciones bajas y medias (64 a 512 px) con un currículum de resolución progresivo.
+HomeIMG-1.2B-PL-EN-epoch46 es un modelo de generación de imágenes texto-a-imagen bilingüe (polaco e inglés) desarrollado por el usuario cpral y entrenado desde cero en hardware doméstico: 8 tarjetas RTX 3090 Ti. Se trata de un denoiser de arquitectura Diffusion Transformer (DiT) de 1,246 mil millones de parámetros, condicionado por un modelo de lenguaje MoE congelado de 4B (Poziomka-Baza) a través de un refinador entrenable de 72,1M de parámetros.
 
-La relevancia de este modelo radica en su enfoque técnico: emplea flow matching con rectified flow y posiciones RoPE aleatorias en estilo RPE-2D (Hou et al., 2025) desde la etapa de 128 px, lo que permite generar imágenes coherentes en resoluciones superiores a las de entrenamiento (384 y 512 px) sin un entrenamiento específico en esas resoluciones. El modelo alcanza un val/loss de 0,6067 en 256 px, el mejor resultado de la familia HomeIMG hasta la fecha.
+El modelo cierra el currículum de resolución 64 → 96 → 128 → 256 px. Esta versión (epoch46) continúa el entrenamiento de epoch43 durante 3 épocas adicionales a 256×256 px, introduciendo posiciones RoPE aleatorias en el estilo RPE-2D que permiten generar imágenes coherentes a 384 y 512 px sin haber sido entrenado en esas resoluciones. Alcanza el mejor val/loss registrado en la familia HomeIMG: 0,6067 a 256 px.
 
-El repositorio incluye el text encoder completo (Poziomka, 4,1 GB en bf16 con expertos en int8) y su tokenizer, por lo que es autocontenido. Está publicado bajo licencia Apache 2.0 y se integra con la librería diffusers mediante el pipeline personalizado `AuroraIMG2Pipeline`. El modelo se distribuye como un checkpoint de fine-tuning sobre `cpral/HomeIMG-1.2B-PL-EN-epoch43`.
+Es relevante porque demuestra que es posible entrenar un generador de imágenes bilingüe competitivo con recursos de consumo, y porque su enfoque de generalización de resolución mediante RPE-2D evita el colapso típico de los modelos de difusión cuando se les pide resoluciones fuera de distribución. La licencia Apache 2.0 facilita su reutilización comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con flow matching / rectified flow, condicionado por text encoder MoE congelado y refiner entrenable |
-| Parámetros totales | 1.246.802.432 (denoiser); refiner adicional de 72,1M; text encoder Poziomka de 4B congelado |
-| Parámetros activos | No disponible (el denoiser no es MoE; el text encoder Poziomka es MoE de 4B pero está congelado) |
-| Longitud de contexto | No disponible (modelo de imagen; no aplica ventana de contexto textual de forma directa) |
-| Tipos de cuantización | bf16 (entrenamiento e inferencia); expertos del text encoder en int8; no se documentan otras cuantizaciones |
-| Idiomas soportados | Polaco (pl), inglés (en) |
+| Arquitectura | Diffusion Transformer (DiT) con flow matching (rectified flow) y condicionamiento por modelo de lenguaje MoE congelado |
+| Parametros totales | 1.246.802.432 (denoiser DiT) + 72,1M (refiner entrenable); el condicionador Poziomka-Baza (4B) está congelado |
+| Parametros activos | No aplica al denoiser (no es MoE); el condicionador Poziomka-Baza es un MoE de 4B |
+| Longitud de contexto | No disponible (modelo de imagen; sin ventana de contexto textual definida) |
+| Tipos de cuantizacion | No disponible (pesos en bf16 según el entrenamiento; no se documentan cuantizaciones publicadas) |
+| Idiomas soportados | Polaco (pl) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (diffusers); repo de 9,9 GB |
+| Formato de pesos | safetensors (librería diffusers, pipeline AuroraIMG2Pipeline) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Diffusion Transformer (DiT) que actúa como denoiser dentro de un esquema de flow matching con rectified flow. El objetivo de entrenamiento es `z_t = (1−t)·x + t·ε` con target `ε − x`, MSE, `t ~ logit-normal(0, 1)`, sin desplazamiento de schedule, y un 10% de prompts sustituidos por vacío. El denoiser está condicionado por el modelo de lenguaje Poziomka-Baza (MoE polaco-inglés de 4B, congelado, expertos en int8) mediante un refiner entrenable de 72,1M de parámetros. No se emplea REPA.
+El modelo es un denoiser DiT de 1,24B parámetros que opera sobre latentes de 256 px y está condicionado por Poziomka-Baza, un modelo de lenguaje MoE polaco-inglés de 4B congelado durante todo el entrenamiento, conectado mediante un refiner entrenable de 72,1M. El objetivo de entrenamiento es rectified flow con `z_t = (1−t)·x + t·ε`, predicción de `ε − x` y pérdida MSE, con t muestreado de una logit-normal(0,1), sin desplazamiento de horario y con un 10% de prompts sustituidos por vacío. No se emplea REPA.
 
-El entrenamiento siguió un currículum de resolución progresivo: 12 épocas a 64 px, 6 a 96 px, 3 a 128 px y 3 a 256 px, cada etapa partiendo de los pesos EMA de la anterior. Desde la etapa de 128 px se usan posiciones RoPE aleatorias en estilo RPE-2D: para cada eje se muestrean 16 enteros distintos de 0 a 63, ordenados, y la rejilla es su producto cartesiano, de modo que el modelo aprende el orden de los tokens y no distancias fijas. Además se aplica micro-condicionamiento (tamaño original, recorte y resolución destino como 8 números en píxeles, codificados con sinusoides tipo SDXL y un MLP pequeño con salida inicializada a cero) sumado al embedding de tiempo; los recortes solo se usaron en la etapa de 128 px (ventanas de 128×128 px extraídas de latentes de 256 px). Los datos provienen de `QLNI/FLUX-Reason-6M-flux2-latents` (5,88 millones de imágenes a 256 px), con captions en un 50% en polaco. La etapa final supuso 3 épocas, 8750 pasos × 2016 = 17,6 millones de muestras, con optimizador MuLoCo (7 réplicas promediadas cada 64 pasos), Muon (CMuon, lr 3e-3, momentum en bf16, Newton-Schulz cada 3 pasos) y AdamW para el resto. El entrenamiento se realizó en 8× RTX 3090 Ti en bf16, con 7 tarjetas entrenando y una calculando Poziomka, a unas 260 imágenes/s y aproximadamente 18 horas.
+La innovación técnica principal es el uso de posiciones RoPE aleatorias en estilo RPE-2D (Hou et al., 2025) a partir del etapa de 128 px: cada muestra recibe posiciones aleatorias por eje (16 enteros distintos de 0–63, ordenados, con rejilla como producto cartesiano), de modo que el modelo aprende el orden de los tokens en lugar de distancias fijas. Esto le permite generalizar a 384 y 512 px sin entrenamiento en esas resoluciones. Además se emplea micro-acondicionamiento (tamaño original, marco del crop y resolución destino como 8 números en píxeles, con sinusoides tipo SDXL y un MLP pequeño de salida inicializada a cero) sumado al embedding de tiempo. Los datos provienen de QLNI/FLUX-Reason-6M-flux2-latents (5,88 millones de imágenes a 256 px), con captions en un 50% en polaco (cpral/FLUX-Reason-6M-captions-pl). El entrenamiento usó 8× RTX 3090 Ti en bf16 (7 GPUs entrenando, 1 calculando Poziomka), optimizador MuLoCo con 7 réplicas promediadas cada 64 pasos, Muon (CMuon, lr 3e-3, momentum en bf16, Newton-Schulz cada 3 pasos) y AdamW para el resto. Este etapa supuso 3 épocas, 8750 pasos × 2016 = 17,6 millones de muestras, a unas 260 imágenes/s durante aproximadamente 18 horas.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen bilingüe polaco-inglés.
-- Generación en resolución de entrenamiento de 256×256 px con calidad óptima.
-- Generación en resoluciones superiores a la de entrenamiento (384 y 512 px) con imágenes coherentes y un objeto principal y un horizonte, gracias a las posiciones RoPE aleatorias RPE-2D.
-- Generación en resolución inferior (128 px), aunque con calidad claramente inferior a 256 px.
-- Condicionamiento mediante captions en polaco o inglés, con captions de entrenamiento en un 50% en polaco.
-- Soporte de muestreo con 50 pasos de Euler y CFG 3,0 según la model card; pesos EMA disponibles.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking (es un modelo de generación de imágenes, no un LLM conversacional).
+- Generación de imágenes texto-a-imagen a partir de prompts en polaco e inglés.
+- Generación a resoluciones de 128, 256, 384 y 512 px, con coherencia notable en 384 y 512 px pese a no haber sido entrenado en esas resoluciones.
+- Comprensión de captions detallados (entrenado sobre FLUX-Reason-6M, un dataset de captions ricos en razonamiento).
+- Condicionamiento semántico mediante un modelo de lenguaje MoE de 4B, lo que aporta comprensión lingüística bilingüe profunda.
+- Soporte de generación con CFG (classifier-free guidance) y muestreo con solver de Euler (50 pasos, CFG 3,0 en los ejemplos publicados).
+- Uso de pesos EMA para inferencia.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Generación de ilustraciones y conceptos a 256 px para prototipado rápido: el modelo produce imágenes coherentes en su resolución de entrenamiento con 50 pasos de Euler y CFG 3,0, adecuado para iterar ideas en pipelines de diseño.
-- Generación de imágenes en polaco: al estar entrenado con un 50% de captions en polaco y usar un text encoder polaco-inglés, permite escribir prompts directamente en polaco sin traducción previa, algo poco habitual en modelos texto-a-imagen.
-- Pruebas de investigación sobre generalización de resolución: las posiciones RoPE aleatorias RPE-2D permiten estudiar cómo un modelo entrenado a 256 px generaliza a 384 y 512 px, útil para experimentos académicos sobre extrapolación de resolución en DiT.
-- Generación de imágenes a 512 px para fondos y escenas simples: la model card reporta imágenes nítidas y coherentes con un objeto principal y un horizonte, adecuadas para escenas sencillas aunque con riesgo de duplicaciones.
-- Fine-tuning sobre un dominio concreto: al ser un checkpoint Apache 2.0 con repo autocontenido (text encoder y tokenizer incluidos), sirve como base para ajustar un generador bilingüe a un estilo o dominio específico en hardware de consumo.
-- Reproducción de experimentos de entrenamiento doméstico: el código de entrenamiento publicado (`train_pp.py`) y el currículum documentado permiten replicar el pipeline en GPUs de consumo (8× RTX 3090 Ti), útil para investigadores con presupuesto limitado.
-- Generación de imágenes a 128 px para miniaturas o previews: aunque la calidad es inferior a 256 px, el modelo puede producir previews rápidas en resoluciones bajas dentro de un pipeline de generación por etapas.
+- Generación de ilustraciones bilingües para publicaciones: el modelo acepta prompts en polaco e inglés, lo que permite crear contenido visual para audiencias de ambos idiomas sin traducir previamente las descripciones.
+- Prototipado rápido de conceptos visuales a 256 px: con 1,24B parámetros y pesos bf16, puede ejecutarse en GPUs de consumo para iterar sobre ideas antes de pasar a un modelo mayor.
+- Generación de imágenes a 512 px sin reentrenamiento: gracias a las posiciones RPE-2D, el pipeline puede producir imágenes de mayor resolución que la de entrenamiento, útil para thumbnails, banners o mockups.
+- Investigación en generalización de resolución: sirve como caso de estudio reproducible (código público en GitHub) para estudiar cómo las posiciones RoPE aleatorias afectan a la extrapolación de resolución en modelos de difusión.
+- Educación y divulgación: al estar entrenado desde cero en 8 GPUs domésticas y con licencia Apache 2.0, es un ejemplo accesible para explicar arquitecturas DiT, flow matching y entrenamiento distribuido.
+- Generación de datasets sintéticos controlados: el modelo puede producir imágenes con un objeto principal y un horizonte definido, útil para aumentar datos en tareas de visión por computador con requisitos de composición simples.
+- Aplicaciones móviles: existe una integración publicada en Nightmare Mobile para Android, lo que permite desplegar generación de imágenes en dispositivos móviles.
 
 ## Benchmarks y rendimiento
 
-La model card reporta val/loss (velocity MSE sobre 4096 imágenes reservadas a 256 px, captions en inglés, ruido y t fijos) comparado con versiones anteriores de la familia:
+Los únicos datos publicados son de val/loss (velocity MSE sobre 4096 imágenes reservadas, captions en inglés, ruido y t fijos) a 256 px:
 
 | Modelo | val/loss (256 px) |
 |---|---|
 | HomeIMG-641M-PL-EN-epoch19 | 0,6277 |
 | HomeIMG-1.2B-PL-EN-epoch22 | 0,6170 |
-| HomeIMG-1.2B-PL-EN-epoch46 (EMA, este repo) | 0,6067 |
+| HomeIMG-1.2B-PL-EN-epoch46 (EMA) | 0,6067 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, FID, FD-DINOv2) en la información disponible. La model card indica explícitamente que FD-DINOv2 no fue medido.
+El autor indica que FD-DINOv2 no fue medido. No se han publicado resultados de benchmarks estándar (FID, CLIP score, MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10 GB según la model card (repo de 9,9 GB, con text encoder Poziomka de 4,1 GB en bf16 y expertos en int8).
-- GPU recomendadas: RTX 3090 Ti (usadas en entrenamiento), así como GPUs con al menos 10-12 GB de VRAM; A100 y H100 son compatibles pero sobredimensionadas para un modelo de 1,2B.
-- Cabe en GPU de consumo: sí, en RTX 3090, 3090 Ti, 4080, 4090 y modelos con 12 GB o más de VRAM; en GPUs de 8 GB requeriría cuantización adicional no documentada.
-- Opciones de despliegue: diffusers con `AutoencoderKLFlux2` y el pipeline personalizado `AuroraIMG2Pipeline` (custom_code); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión).
-- Latencia y throughput: no disponible para inferencia; en entrenamiento se reportan unas 260 imágenes/s con 8× RTX 3090 Ti en bf16.
+- VRAM estimada para inferencia: los pesos del denoiser (1,24B) en bf16 ocupan aproximadamente 2,5 GB; sumando el condicionador Poziomka-Baza (4B) y el refiner (72,1M), el total en bf16 ronda los 10–11 GB. El tamaño del repositorio es de 9,9 GB.
+- GPU recomendadas: RTX 3090 Ti (usada en entrenamiento), RTX 4090, A100 o H100 para mayor throughput. Una GPU de consumo con 12–16 GB de VRAM debería ser suficiente para inferencia en bf16.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3090, RTX 4090, RTX 4080 y GPUs con 12 GB o más, siempre que se cargue el pipeline completo en bf16.
+- Opciones de despliegue: diffusers con el pipeline AuroraIMG2Pipeline (requiere custom_code), y la aplicación Nightmare Mobile para Android. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de imagen).
+- Latencia y throughput: no se publican datos de latencia de inferencia. En entrenamiento se alcanzaron unas 260 imágenes/s con 8× RTX 3090 Ti, pero no es un dato trasladable a inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución | Idiomas | Licencia | Contexto / notas |
-|---|---|---|---|---|---|
-| HomeIMG-1.2B-PL-EN-epoch46 | 1,25B (denoiser) + 4B (text encoder congelado) | 64–512 px (entrenado a 256 px) | pl, en | Apache 2.0 | val/loss 0,6067 a 256 px; bilingüe polaco-inglés |
-| HomeIMG-1.2B-PL-EN-epoch22 | 1,2B | 256 px | pl, en | Apache 2.0 | val/loss 0,6170 a 256 px; versión anterior de la misma familia |
-| HomeIMG-641M-PL-EN-epoch19 | 641M | 256 px | pl, en | Apache 2.0 | val/loss 0,6277 a 256 px; versión más pequeña de la familia |
-| Modelos texto-a-imagen de propósito general (p. ej. SDXL, FLUX) | No disponible en la información proporcionada | No disponible | Principalmente inglés | Varía | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parámetros | Contexto/resolución | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HomeIMG-1.2B-PL-EN-epoch46 | 1,24B (denoiser) + 4B (condicionador congelado) | Entrenado a 256 px; genera hasta 512 px | Apache 2.0 | Hugging Face (diffusers) |
+| HomeIMG-1.2B-PL-EN-epoch22 | 1,24B | 256 px | Apache 2.0 | Hugging Face |
+| HomeIMG-641M-PL-EN-epoch19 | 641M | 256 px | Apache 2.0 | Hugging Face |
+| Stable Diffusion 1.5 | ~860M (UNet) | 512 px | CreativeML OpenRAIL-M | Hugging Face |
 
-No se dispone de comparaciones con modelos de otras familias en la información proporcionada.
+La comparación con SD 1.5 es orientativa por tamaño y tarea; no se dispone de benchmarks comunes (FID, CLIP) que permitan una comparación cuantitativa rigurosa. El autor no publica comparaciones con modelos externos.
 
 ## Limitaciones y advertencias
 
-- Resolución de entrenamiento limitada a 256 px; a 128 px la calidad es claramente inferior y a 384-512 px aparecen duplicaciones de objetos (por ejemplo, dos astronautas a caballo a 384 px o cuatro niños en lugar de dos a 512 px).
-- Riesgo de alucinación visual y de composiciones incoherentes en escenas complejas, especialmente fuera de la resolución de entrenamiento.
-- Sesgos conocidos: no documentados en la información proporcionada; al entrenarse sobre FLUX-Reason-6M pueden heredarse sesgos del dataset original.
-- Limitaciones de idioma: solo polaco e inglés; no se documenta soporte de otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Poziomka-Baza y los datasets de entrenamiento pueden tener sus propias condiciones que deben verificarse.
-- Requiere diffusers con `AutoencoderKLFlux2` y código personalizado (`AuroraIMG2Pipeline`), lo que puede complicar el despliegue en entornos estándar.
-- El modelo se distribuye como checkpoint de fine-tuning sobre epoch43; no se documenta una evaluación independiente de sesgos ni de seguridad.
-- Sin métricas estándar de calidad de imagen (FID, FD-DINOv2) publicadas, lo que limita la comparación objetiva con otros generadores.
+- El modelo está entrenado solo en polaco e inglés; otros idiomas no están soportados de forma fiable.
+- A 128 px el rendimiento es claramente inferior al de 256 px, con objetos menos legibles, pese a haber sido entrenado previamente en esa resolución.
+- A 384 y 512 px se observan repeticiones menores (por ejemplo, dos astronautas a caballo en 384 px o cuatro niños en lugar de dos en 512 px).
+- Riesgo de alucinación visual: al ser un modelo generativo, puede producir composiciones incoherentes o elementos no solicitados, especialmente con prompts complejos.
+- No se han publicado evaluaciones de sesgos; al entrenarse sobre FLUX-Reason-6M, puede heredar sesgos de representación de ese dataset.
+- El modelo requiere código personalizado (custom_code) y el pipeline AuroraIMG2Pipeline, lo que puede complicar su integración en flujos estándar de diffusers.
+- No se documentan cuantizaciones oficiales; el uso en bf16 es el único formato validado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- El número de descargas (49) y likes (0) es muy bajo, lo que sugiere poca validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch46
-- Modelo base (epoch43): https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch43
-- Text encoder Poziomka-Baza: https://huggingface.co/cpral/Poziomka-Baza-2026-09-05
+- Modelo base epoch43: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch43
+- Condicionador Poziomka-Baza: https://huggingface.co/cpral/Poziomka-Baza-2026-09-05
+- Modelo anterior epoch22: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch22
+- Modelo anterior epoch19: https://huggingface.co/cpral/HomeIMG-641M-PL-EN-epoch19
 - Dataset de latentes: https://huggingface.co/datasets/QLNI/FLUX-Reason-6M-flux2-latents
 - Dataset de captions en polaco: https://huggingface.co/datasets/cpral/FLUX-Reason-6M-captions-pl
 - Paper RPE-2D: https://arxiv.org/abs/2503.18719
 - Código de entrenamiento: https://github.com/adamo1139/trenowanie_generatora_obrazkow
-- Versión anterior epoch22: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch22
-- Versión anterior epoch19 (641M): https://huggingface.co/cpral/HomeIMG-641M-PL-EN-epoch19
-- Versión anterior epoch34: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch34
-- Versión anterior epoch40: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch40
+- Aplicación Android Nightmare Mobile: https://github.com/adamo1139/nightmare-mobile-HomeIMG/releases

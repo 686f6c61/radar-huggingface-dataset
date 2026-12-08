@@ -2,94 +2,117 @@
 
 ## Resumen
 
-Folio Antiqua line ranker es un modelo convolucional ligero (403 KB) desarrollado por Folio Kestrel que puntúa recortes de líneas de texto de libros suecos antiguos para identificar candidatas a contener tipografía Antiqua (romana) dentro de obras predominantemente impresas en Fraktur (gótica). No es un modelo generativo ni un OCR: recibe una imagen de línea en escala de grises y devuelve una puntuación que ordena las líneas por probabilidad de contener un cambio de tipografía relevante para investigadores de humanidades digitales.
+Folio Antiqua line ranker es un modelo ONNX de muy pequeno tamano (403 KB) desarrollado por el usuario foliokestrel, disenado para una tarea muy especifica dentro de las humanidades digitales: identificar lineas de texto impreso en tipos romanos (Antiqua) dentro de libros suecos antiguos predominantemente compuestos en letra gotica (Fraktur). El modelo puntua recortes de lineas a partir de sus pixeles y devuelve una puntuacion que indica la probabilidad de que esa linea contenga texto en tipo romano, lo que permite priorizar que lineas revisar manualmente en busca de un cambio tipografico.
 
-El modelo se distribuye en formato ONNX y está diseñado para ejecutarse en CPU, lo que facilita su integración en flujos de revisión de colecciones digitalizadas sin necesidad de GPU. Se entrenó desde cero sobre 3.582 líneas alineadas de 26 obras del corpus *Swedish fraktur 1626–1816*, distribuido por Språkbanken y digitalizado por la Biblioteca de la Universidad de Gotemburgo.
+No se trata de un modelo de lenguaje generativo ni de un OCR completo, sino de un clasificador de imagenes de lineas de texto. Su relevancia radica en que automatiza una tarea de cribado (triage) sobre colecciones historicas digitalizadas: en lugar de que un investigador revise cientos de escaneos pagina a pagina, el modelo ordena las lineas candidatas para que la revision humana se concentre en las mas probables. Incluye ademas herramientas complementarias de CPU para localizar palabras y sugerir terminos de busqueda OCR.
 
-Su relevancia radica en un caso de uso muy específico: reducir el esfuerzo de revisión manual en proyectos de análisis tipográfico histórico. Según la evaluación del autor, revisar el quinto superior de líneas mejor puntuadas por obra permitió encontrar 178 de 333 líneas marcadas como Antiqua, frente a 83 con la heurística de relación ancho-altura.
+El modelo esta entrenado y evaluado especificamente sobre corpus suecos (lengua `sv`), con ejemplos procedentes de publicaciones como *Then Swanska Argus* y libros gotemburgueses del siglo XVIII. Su licencia CC-BY-4.0 permite uso comercial con atribucion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional (CNN) entrenada desde cero |
-| Parámetros totales | no disponible (pesos ONNX de 403 KB) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: una imagen de línea recortada) |
-| Tipos de cuantización | no disponible (exportación ONNX para CPU) |
+| Arquitectura | no disponible (modelo ONNX de vision, clasificador de recortes de linea) |
+| Parametros totales | no disponible (peso del artefacto: 403 KB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada: imagen de recorte de linea) |
+| Tipos de cuantizacion | no disponible (formato ONNX para CPU) |
 | Idiomas soportados | sueco (sv) |
-| Licencia | CC BY 4.0 (pesos y datos); código Apache-2.0 |
-| Formato de pesos | ONNX (model.onnx) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional entrenada desde cero, no un transformer. Consume únicamente píxeles en escala de grises de un recorte de línea y produce una puntuación escalar. El entrenamiento se realizó sobre 3.582 líneas alineadas procedentes de 26 obras, con un conjunto de validación de 850 líneas de seis obras; se seleccionó la época 16. Una línea se etiqueta como positiva si contiene al menos dos caracteres alfabéticos marcados explícitamente como Antiqua; se excluyeron asignaciones tipográficas ambiguas y casos de una sola letra en Antiqua.
+La model card no detalla la arquitectura interna de la red ni el proceso de entrenamiento (composicion del dataset, numero de ejemplos, funcion de perdida). Lo que si se describe es su funcionamiento: el modelo recibe un recorte de una linea de texto y produce una puntuacion a partir de sus pixeles. La puntuacion pertenece a la linea completa, no a palabras individuales; es el revisor humano quien localiza la palabra concreta y decide como codificarla. El modelo puede realzar una linea predominantemente Fraktur si contiene una frase latina corta o una unica palabra en tipo romano.
 
-El OCR del lector de periódicos de Folio se utilizó para emparejar las líneas de texto con las cajas detectadas en los escaneos. La inferencia en CPU concuerda con la inferencia en PyTorch para una sola línea con una diferencia máxima de 0,000014 en todas las imágenes de prueba. El modelo no procesa texto ni contexto lingüístico: solo píxeles.
+El paquete se complementa con componentes auxiliares de CPU: un puntero opcional que devuelve una columna de pixeles horizontal como punto de partida de lectura, y un lector que localiza cajas de linea, propone palabras y genera hojas de revision imprimibles. Las evaluaciones publicadas miden el rendimiento de estos componentes sobre escaneos reales, no metricas de entrenamiento del clasificador.
 
 ## Capacidades
 
-- Puntuación de recortes de línea de imagen en escala de grises para detectar presencia de tipografía Antiqua.
-- Ordenación (ranking) de líneas por probabilidad de contener un cambio de tipografía, agrupando por obra.
-- Emparejamiento de escaneos completos por SHA-256 y verificación de dimensiones, devolviendo número de línea original (base 1) y rectángulo en píxeles.
-- Integración con el lector de libros suecos de Folio mediante JSONL comprimido de lecturas por página.
-- Uso embebido en Python pasando una imagen Pillow al puntuador CPU.
-- Ejecución offline tras la descarga de los archivos de inferencia.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- Puntuacion de lineas: asigna una puntuacion a cada recorte de linea segun la probabilidad de contener tipo romano (Antiqua) frente a gotico (Fraktur).
+- Ranking de recortes: ordena las lineas de una pagina o coleccion para priorizar la revision humana.
+- Deteccion de palabras en tipo romano: mediante puntuacion de recortes de palabras OCR individuales, puede localizar palabras romanicas dentro de una linea.
+- Sugerencia de terminos de busqueda OCR: propone una palabra o termino para usar como consulta de busqueda en el texto reconocido.
+- Puntero de localizacion: devuelve una columna de pixeles horizontal como punto de inicio de lectura dentro de un recorte.
+- Procesamiento en navegador: disponible como ranker web que funciona en el dispositivo del usuario.
+- Kit offline: incluye scripts en Python para localizar lineas, proponer palabras y generar hojas de revision.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Revisión de colecciones digitalizadas de libros suecos antiguos: el modelo ordena las líneas de cada obra para que el investigador inspeccione primero las más probables de contener Antiqua, reduciendo el número de recortes a revisar manualmente.
-- Análisis de transición tipográfica Fraktur-Antiqua: permite localizar líneas mixtas o con palabras romanas aisladas (por ejemplo, *atmospher* o *vasa mortifera*) dentro de páginas predominantemente góticas.
-- Integración en pipelines de humanidades digitales: se puede encadenar tras el OCR y la detección de líneas para priorizar la revisión humana en lotes grandes de escaneos.
-- Auditoría de calidad de transcripciones: al devolver la caja en píxeles y el número de línea, facilita la verificación cruzada entre transcripción y facsímil.
-- Investigación sobre tipografía histórica: permite cuantificar la proporción de líneas con Antiqua por obra o por período dentro del corpus de entrenamiento y colecciones similares.
-- Despliegue en entornos sin GPU: al ejecutarse en CPU y pesar 403 KB, es adecuado para servidores modestos, portátiles de investigadores o entornos air-gapped.
+- Cribado de colecciones historicas digitalizadas: dado un lote de escaneos de libros suecos antiguos, el modelo puntua y ordena las lineas para que el investigador revise primero las mas probables de contener tipo romano, reduciendo el volumen de revision manual.
+- Estudio del cambio tipografico (Fraktur a Antiqua): permite localizar los primeros usos de tipo romano dentro de obras predominantemente goticas, un indicador relevante en historia de la imprenta y de la lengua sueca.
+- Generacion de hojas de revision imprimibles: el kit offline produce un HTML con las palabras subrayadas sobre los pixeles originales, util para verificar grafias contra el escaneo fisico.
+- Sugerencia de terminos de busqueda para OCR: en pipelines de reconocimiento de texto historico, el modelo propone un termino exacto que puede usarse como consulta para localizar ocurrencias en el corpus reconocido.
+- Verificacion de grafias dudosas: con la comparacion opcional contra Tesseract en sueco, el modelo ofrece un segundo candidato en la misma columna (por ejemplo, *Fabriqueurens* frente a una lectura erronea), ayudando a validar transcripciones.
+- Analisis de disposicion de pagina en prensa historica: con PAGE XML de archivo y un PNG correspondiente, el modelo ayuda a comparar disposiciones y detectar problemas como la fusion de columnas en el conteo automatico de lineas.
+- Investigacion en humanidades digitales reproducible: los scripts y evaluaciones publicadas permiten replicar los estudios sobre corpus concretos (Argus, libros de Gotemburgo) con tiempos de procesado medidos en CPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de evaluación sobre 1.070 líneas alineadas de ocho obras reservadas, revisando el quinto superior de líneas por obra (218 líneas revisadas en total):
+La model card reporta resultados de evaluacion sobre tareas concretas (no benchmarks estandar de NLP). Se recogen a continuacion los datos publicados:
 
-| Obra reservada | Líneas alineadas | Líneas Antiqua | Líneas revisadas | Encontradas por el modelo | Encontradas por relación ancho-altura |
-|---|---:|---:|---:|---:|---:|
-| 100859 | 102 | 49 | 21 | 20 | 11 |
-| 100860 | 134 | 74 | 27 | 27 | 16 |
-| 100866 | 143 | 87 | 29 | 29 | 20 |
-| 100869 | 149 | 42 | 30 | 30 | 12 |
-| 100882 | 107 | 9 | 22 | 9 | 4 |
-| 100958 | 146 | 4 | 30 | 4 | 0 |
-| 100982 | 148 | 34 | 30 | 30 | 9 |
-| 100989 | 141 | 34 | 29 | 29 | 11 |
+| Evaluacion | Resultado |
+|---|---|
+| Palabras romanicas confirmadas visualmente en 8 escaneos de Argus | 17 palabras confirmadas en 24 sugerencias |
+| Puntero en recortes de Argus (Antiqua de hasta la mitad del ancho) | acierto en 38 de 44 recortes |
+| Puntero en 4 lineas de tipo mixto de cada uno de 8 libros de Gotemburgo | acierto en 31 de 32 recortes |
+| Recuperacion de grafia marcada en 40 paginas de libro (una palabra de cada una de tres lineas) | 80 de 120 inspecciones; 18 selecciones en lineas sin coincidencia de origen |
+| Tiempo mediano por pagina en benchmark de CPU (40 paginas) | de 0,71 s a 0,19 s con la opcion de tres lineas |
+| Termino de busqueda OCR exacto en lineas de libro | 232 de 285 lineas |
+| Termino de busqueda OCR exacto en detecciones de Argus | 20 de 40 detecciones mejor clasificadas |
+| Palabra sugerida frente a termino marcado (285 lineas de tipo mixto) | 231 aciertos, frente a 74 de la palabra mas cercana al centro |
+| Recuperacion de termino transcrito visualmente en 8 escaneos de Argus | 35 de 59 lineas positivas |
+| Termino exacto entre las cinco lineas mejor clasificadas por escaneo (Argus) | 19 de 40 inspecciones |
+| Intervalos marcados con hasta tres palabras por linea (59 detecciones de Argus) | 61 de 69 intervalos; 43 de 111 pares linea/termino exactos |
 
-En total, el modelo encontró 178 de 333 líneas marcadas como Antiqua (frente a 83 con la heurística de relación ancho-altura) y 172 de las 317 líneas de tipo mixto. Revisar solo el quinto superior dejaría sin detectar 155 líneas marcadas. En una auditoría ciega de 32 recortes de ocho páginas, 14 de 16 recortes mejor puntuados tenían Antiqua visible; ambos errores provinieron de la misma página.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo pesa 403 KB y está exportado a ONNX para ejecución en CPU.
-- No requiere GPU; no se han publicado requisitos de VRAM porque no aplica.
-- Despliegue mediante el script `rank_lines.py` incluido en el repositorio, con Python 3.10+ y dependencias en `requirements.txt`.
-- Uso embebido mediante la clase `AntiquaRanker` de `rank_lines.py` sobre imágenes Pillow.
-- Descarga de archivos con la CLI de Hugging Face (`hf download`); funciona offline tras la descarga.
-- No se han publicado datos de latencia ni throughput.
+- Inferencia en CPU: el modelo principal pesa 403 KB y esta en formato ONNX, disenado para ejecutarse en CPU sin GPU.
+- VRAM: no requiere GPU; el consumo de memoria es minimo (orden de decenas de MB incluyendo el runtime).
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
+- Cabe en cualquier equipo consumer: portatil, servidor modesto o incluso navegador (el ranker web funciona en el dispositivo).
+- Despliegue: ONNX Runtime para el modelo; scripts Python incluidos en el kit offline (`rank_page_words.py`, `word_review_sheet.py`, `suggest_word.py`); version web estatica en Hugging Face Spaces.
+- Latencia: mediana de 0,19 s por pagina en el benchmark de CPU de 40 paginas con la opcion de tres lineas (frente a 0,71 s con la opcion anterior).
+- Throughput: no disponible de forma agregada; depende del numero de lineas por pagina y del componente de deteccion de lineas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un modelo muy específico de ranking de líneas para análisis tipográfico histórico, sin alternativas directas identificadas en la información disponible.
+No se dispone de informacion sobre modelos directamente comparables en la documentacion proporcionada. Se trata de un modelo especializado y de nicho (clasificador de lineas historicas suecas) sin equivalentes publicos identificados en la informacion disponible. Como referencia cualitativa, se menciona Tesseract en sueco como herramienta complementaria para comparacion de grafias, pero no como alternativa equivalente.
+
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Folio Antiqua line ranker | no disponible (403 KB) | no aplica | Clasificacion de lineas historicas | CC-BY-4.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las puntuaciones no están calibradas y no se ha validado ningún umbral entre libros; se recomienda agrupar las páginas por obra antes de ordenar.
-- El rendimiento en otras colecciones, manuscritos, impresión moderna y otros idiomas no se ha medido.
-- Las etiquetas de evaluación requieren una coincidencia única entre OCR y una línea fuente con doble codificación; las líneas difíciles, no detectadas o mal segmentadas están infrarrepresentadas.
-- Revisar solo el quinto superior de líneas por obra deja sin detectar una parte significativa de las líneas marcadas (155 de 333 en la evaluación).
-- El modelo solo procesa píxeles en escala de grises; no interpreta texto, por lo que no puede localizar la palabra concreta ni codificarla.
-- El modelo está entrenado únicamente para sueco histórico con tipografía Fraktur/Antiqua; no es un OCR ni un modelo multilingüe.
-- Licencia CC BY 4.0 para pesos, ejemplos, asignaciones y datos de evaluación; el código es Apache-2.0. Se debe atribuir el uso conforme a la licencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación externa por parte de la comunidad.
+- Ambito linguistico restringido: entrenado y evaluado sobre corpus suecos; no hay evidencia de generalizacion a otros idiomas o tradiciones tipograficas.
+- Tarea acotada: no es un OCR ni un modelo de lenguaje; solo puntua lineas y propone palabras. La localizacion exacta de la palabra y su codificacion recaen en el revisor humano.
+- Tasa de error no despreciable: en las evaluaciones publicadas hay falsos positivos y fallos (por ejemplo, 18 de 120 selecciones en lineas sin coincidencia de origen; 7 de 24 sugerencias de Argus no confirmadas).
+- Dependencia de componentes externos: la deteccion de lineas y la segmentacion de palabras afectan al resultado; la model card advierte que un conteo automatico casi correcto puede fusionar columnas impresas.
+- Riesgo de sesgo de dominio: el rendimiento puede degradarse en escaneos con calidad, tipografia o disposicion distintos a los corpus de evaluacion.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; es necesario citar al autor y la licencia.
+- Sin garantias de produccion: el modelo parece ser un artefacto de investigacion con documentacion de evaluacion detallada, pero sin pipeline de soporte ni versionado formal.
+- Fecha de creacion futura en los metadatos (2026-12-05): conviene verificar la vigencia y el mantenimiento del repositorio antes de integrarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foliokestrel/folio-antiqua-line-ranker
-- Lector OCR de libros suecos de Folio (batch JSONL): https://huggingface.co/foliokestrel/folio-swedish-newspaper-ocr/tree/main/early-books
-- Colección fuente *Svensk fraktur 1626–1816*: https://sprakbanken.se/en/resources/svensk-fraktur-1626-1816
-- DOI del dataset: https://doi.org/10.23695/5sme-7437
+- Ranker en navegador: https://foliokestrel-swedish-newspaper-lines.static.hf.space/antiqua/index.html
+- Lector de pagina completa: https://foliokestrel-swedish-newspaper-lines.static.hf.space/antiqua/page.html
+- Visor Argus (palabra *Hermline*): https://foliokestrel-swedish-newspaper-lines.static.hf.space/argus/type.html#68-11
+- Kit offline (ZIP): https://huggingface.co/foliokestrel/folio-antiqua-line-ranker/resolve/main/antiqua-word-reader.zip
+- Evaluacion de recortes Argus: evaluation/scan-only-argus/cards.md
+- Evaluacion de disposicion en prensa: evaluation/newspaper-line-layout/README.md
+- Evaluacion del puntero (Argus): evaluation/argus-location/README.md
+- Evaluacion del puntero (libros): evaluation/book-location/README.md
+- Evaluacion de cola de palabras por imagen: evaluation/image-word-queue/README.md
+- Evaluacion de palabras en paginas de libro: evaluation/book-page-words/README.md
+- Benchmark de velocidad en CPU: evaluation/page-word-speed/README.md
+- Evaluacion de palabras en navegador: evaluation/browser-words/README.md
+- Estudio de recuperacion de palabras: evaluation/word-recovery/README.md
+- Evaluacion de palabras en Argus: evaluation/argus-words/README.md
+- Evaluacion de palabras alternativas (Tesseract): evaluation/alternate-words/README.md

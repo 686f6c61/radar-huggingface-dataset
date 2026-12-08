@@ -2,78 +2,93 @@
 
 ## Resumen
 
-LFM2.5-VL-3B es un modelo de visión y lenguaje desarrollado por Liquid AI, diseñado específicamente para su ejecución en dispositivos de borde (edge). Con una arquitectura híbrida que combina el modelo de lenguaje LFM2.5-2.6B con un codificador de visión SigLIP2 NaFlex de 400 millones de parámetros, alcanza un total aproximado de 3,1 mil millones de parámetros. Su principal valor reside en su capacidad para comprender pantallas digitales (web, móvil y escritorio), anclar objetos a coordenadas, extraer información de documentos y gráficos, y ejecutar llamadas a herramientas tanto a partir de texto como de imágenes, todo ello con baja latencia y pensado para entornos con recursos limitados.
+LFM2.5-VL-3B-MLX-oQ8e es una cuantización mixta del modelo multimodal LFM2.5-VL-3B de Liquid AI, publicada por el usuario brainworkup. Se distribuye en formato MLX (Apple Silicon) y emplea la herramienta oQ (oMLX v0.7.3) para aplicar cuantización de precisión mixta: la mayor parte de los pesos (86,344 %) se almacena en 8 bits afín con grupo de 64, mientras que el 13,656 % restante se mantiene en BF16 para preservar la fidelidad de las capas más sensibles. El resultado es un checkpoint de 3.123.483.888 parámetros con un promedio efectivo de 9,524 bits por peso y un almacenamiento total de 3,463 GiB.
 
-La versión que se analiza aquí, `brainworkup/LFM2.5-VL-3B-MLX-oQ8e`, es una cuantización de 8 bits realizada con la herramienta oQ (oMLX v0.6.2) en formato MLX. Esta conversión reduce el tamaño del modelo y lo hace adecuado para su uso con el ecosistema MLX de Apple, permitiendo una inferencia eficiente en hardware de Apple Silicon. Aunque la cuantización mantiene las capacidades funcionales del modelo original, se debe tener en cuenta que la licencia del modelo base no está especificada, lo que condiciona su uso comercial.
+El modelo combina un componente de lenguaje de 2.697B parámetros con un codificador visual de 0.426B, lo que lo sitúa en la categoría de modelos visión-lenguaje compactos. Su interés práctico radica en que permite ejecutar inferencia multimodal en hardware Apple Silicon con un consumo de memoria moderado, algo relevante para desarrolladores que trabajan en local sin acceso a GPUs de datacenter.
 
-## Especificaciones técnicas
+No obstante, conviene subrayar que esta ficha describe una cuantización de terceros, no el modelo original. La model card publicada es extremadamente escueta: no incluye información sobre arquitectura interna, datos de entrenamiento, benchmarks, licencia ni idiomas soportados. Todo lo que no aparece en la información proporcionada se marca como "no disponible".
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model híbrido: backbone de lenguaje LFM2.5-2.6B + encoder de visión SigLIP2 NaFlex (400M) |
-| Parametros totales | 3,1 mil millones (modelo original); el safetensors cuantizado muestra 1.185.060.080 elementos (posible conteo de tensores cuantizados) |
-| Parametros activos | No aplicable (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la información consultada |
-| Tipos de cuantizacion | 8 bits (Q8), group size 64 (formato MLX) |
-| Idiomas soportados | No disponibles (se presume inglés por el modelo base, pero no se especifica) |
-| Licencia | No disponible |
-| Formato de pesos | MLX safetensors (cuantización oQ) |
+| Arquitectura | lfm2_vl (modelo visión-lenguaje; detalle interno no disponible) |
+| Parametros totales | 3.123.483.888 (3,123B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit afín grupo 64 (86,344 % de los pesos) + BF16 (13,656 %); promedio efectivo 9,524 bits/peso |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (MLX), cuantización oQ |
+| Tamano del repo | 7,5 GB |
+| Almacenamiento del checkpoint | 3,463 GiB (3,719 GB) |
+| Desglose: modelo de lenguaje | 2,697B parámetros, 2,669 GiB |
+| Desglose: visión | 0,426B parámetros, 0,794 GiB |
+| Libreria | mlx |
+| Herramienta de cuantizacion | oQ (oMLX v0.7.3) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo original LFM2.5-VL-3B se basa en el modelo de lenguaje LFM2.5-2.6B, que emplea una arquitectura de tipo transformer con atención lineal (SSM) según la información publicada por Liquid AI. El encoder visual es SigLIP2 NaFlex, que procesa imágenes de alta resolución y las integra con el texto para tareas de visión-lenguaje. El modelo ha sido entrenado específicamente para comprensión de pantallas, grounding de objetos, análisis de documentos y gráficos, y función de llamada de herramientas, con un enfoque en la inferencia de baja latencia tanto en el dispositivo como en la nube.
+La información disponible identifica el tag de arquitectura `lfm2_vl`, lo que indica un modelo multimodal que acopla un backbone de lenguaje con un codificador visual. El desglose de pesos confirma esta separación: 2.697B parámetros corresponden al modelo de lenguaje y 0.426B al componente de visión. No se dispone de detalles sobre el tipo de transformer, el mecanismo de atención, la estrategia de fusión multimodal ni la resolución de imagen soportada.
 
-No se dispone de detalles sobre el volumen de datos de entrenamiento, el proceso de ajuste (RLHF, DPO, etc.) ni las innovaciones técnicas específicas más allá de la combinación de los módulos mencionados. La cuantización oQ de 8 bits con group size 64 no altera la arquitectura, pero reduce la precisión numérica para optimizar la velocidad y el uso de memoria.
+Respecto al entrenamiento, la model card no documenta el número de tokens, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Tampoco se indica qué parte del checkpoint original se mantuvo en BF16 durante la cuantización ni el criterio de selección de capas sensibles aplicado por oQ. La única innovación técnica documentada es el propio esquema de cuantización mixta: asignar 8 bits a la mayoría de tensores y preservar BF16 en un subconjunto reducido para limitar la degradación de calidad.
 
 ## Capacidades
 
-- Comprensión de pantallas digitales: puede interpretar interfaces web, móviles y de escritorio, identificando elementos visuales y su ubicación.
-- Grounding de objetos: anota objetos a coordenadas dentro de una imagen, lo que permite interacciones espaciales precisas.
-- Análisis de documentos y gráficos: extrae información de documentos escaneados, tablas y gráficos complejos.
-- Función de llamada (function calling): puede invocar herramientas o APIs a partir de instrucciones en texto o imagen.
-- Respuesta directa: genera texto de respuesta de forma autoregresiva, sin pasos intermedios visibles, para minimizar la latencia.
-- Multimodal: acepta entrada de imagen y texto, produce salida de texto.
+- Procesamiento de imagen y texto de forma conjunta, según el tag de arquitectura `lfm2_vl` y la presencia de un módulo visual de 0.426B parámetros.
+- Generación de texto condicionada por entrada visual (descripción de imágenes, respuesta a preguntas sobre contenido gráfico), aunque no se detallan capacidades específicas en la model card.
+- Ejecución en Apple Silicon mediante MLX, con soporte nativo de pesos cuantizados.
+- Capacidades de tool calling, agentes, razonamiento multi-paso, matemáticas o código: no disponibles en la información proporcionada.
+- Soporte multilingüe: no disponible.
+- Modo thinking, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Automatización de tareas en dispositivos móviles: el modelo puede interpretar capturas de pantalla y ejecutar acciones como responder mensajes, rellenar formularios o navegar por aplicaciones, gracias a su comprensión de pantallas y función de llamada.
-- Asistente de accesibilidad: ayuda a personas con discapacidad visual describiendo el contenido de la pantalla y los elementos interactivos en tiempo real, con baja latencia para uso continuo en un smartphone.
-- Extracción de datos de facturas y recibos: el modelo puede leer documentos y extraer campos clave (importes, fechas, proveedores) para su integración en sistemas de contabilidad, sin necesidad de OCR adicional.
-- Agentes de soporte técnico: integrado en un sistema de chat, puede analizar capturas de pantalla del usuario y proporcionar instrucciones paso a paso o ejecutar diagnósticos mediante herramientas.
-- Análisis de gráficos científicos: convierte gráficos de líneas o barras en texto descriptivo o en datos estructurados, útil para la investigación y la toma de decisiones.
-- Asistente de comercio electrónico: identifica productos en imágenes y realiza búsquedas o comparaciones de precios mediante funciones de llamada a APIs externas.
-- Interfaz de voz e imagen en dispositivos edge: desplegado en un dispositivo con Apple Silicon (gracias al formato MLX) para aplicaciones de realidad aumentada o asistencia visual en tiempo real.
+- Análisis de documentos escaneados en local: el modelo puede recibir una imagen de página y generar texto descriptivo o extractivo, ejecutándose íntegramente en un Mac sin enviar datos a servicios externos, lo que resulta adecuado para material confidencial.
+- Asistencia visual en entornos de desarrollo: integrado en un IDE o script de MLX, permite describir capturas de pantalla, diagramas de arquitectura o gráficos de resultados para acelerar la revisión de documentación técnica.
+- Prototipado rápido de aplicaciones multimodal en Apple Silicon: al ocupar 3,463 GiB, cabe en la memoria unificada de un MacBook con 16 GB y permite iterar sobre pipelines de visión-lenguaje sin infraestructura cloud.
+- Etiquetado semiautomático de imágenes: generación de descripciones y metadatos para conjuntos de datos de entrenamiento, con la ventaja de que el proceso corre en la máquina del investigador y facilita el cumplimiento de requisitos de privacidad.
+- Verificación de contenido gráfico en flujos de publicación: comprobación de que una imagen coincide con el texto que la acompaña antes de publicar, usando el modelo como filtro local de bajo coste.
+- Educación y accesibilidad: generación de descripciones alternativas de imágenes para lectores de pantalla, desplegable en un equipo de sobremesa con GPU integrada de Apple.
+- Investigación sobre cuantización: este checkpoint sirve como caso de estudio para medir el impacto de la cuantización mixta 8-bit/BF16 en tareas visión-lenguaje, comparándolo con el modelo original en BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de cifras de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos en las fuentes consultadas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo cuantizado en 8 bits ocupa aproximadamente 1,18 GB de memoria (según el safetensors), aunque el tamaño del repositorio es de 3,7 GB (posiblemente incluya archivos adicionales). Para la inferencia, se estima que la VRAM necesaria es de unos 2-4 GB, dependiendo de la resolución de la imagen de entrada.
-- Diseñado para dispositivos de borde: puede ejecutarse en smartphones, tabletas y ordenadores de bajo consumo, especialmente con el framework MLX en Apple Silicon.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, RTX 3050, RTX 3060, M1/M2/M3 de Apple) puede alojar el modelo. En CPU, también es viable, aunque la latencia será mayor.
-- Opciones de despliegue: MLX (para Apple), ONNX, GGUF, TGI, vLLM (según la documentación de Liquid AI). La versión MLX es específica para Apple.
-- Latencia y rendimiento: no se han publicado cifras concretas, pero se enfatiza la baja latencia para el uso en tiempo real.
+- VRAM o memoria unificada estimada: 3,463 GiB solo para los pesos; con overhead de ejecución (KV cache, buffers de activación, procesamiento de imagen) es razonable reservar entre 5 y 7 GB.
+- Hardware objetivo: Apple Silicon con MLX. Cabe en equipos con 16 GB de memoria unificada; con 8 GB el margen es muy ajustado y depende de la resolución de imagen y la longitud de contexto.
+- GPUs NVIDIA (A100, H100, RTX 4090): no aplicables directamente, ya que el checkpoint está en formato MLX y no en safetensors estándar de PyTorch ni GGUF.
+- Opciones de despliegue: `mlx-lm` y el ecosistema oMLX. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas directas con otros modelos de visión de lenguaje de tamaño similar (como Phi-3.5-vision, Qwen2-VL-2B o PaliGemma-3B) en la información proporcionada. No se pueden ofrecer datos cuantitativos de rendimiento relativo. La comparativa se limita a indicar que LFM2.5-VL-3B se posiciona como una alternativa de 3B con enfoque en comprensión de pantallas y llamadas a herramientas, mientras que los modelos citados pueden tener otros puntos fuertes.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| LFM2.5-VL-3B-MLX-oQ8e (este) | 3,123B | no disponible | MLX safetensors cuantizado | no disponible | Cuantización de terceros, 9,524 bits/peso efectivos |
+| LFM2.5-VL-3B (original) | 3,123B (presumiblemente) | no disponible | no disponible | no disponible | Modelo base de Liquid AI; datos no verificados en esta búsqueda |
+| Alternativas de ~3B visión-lenguaje | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados para establecer una comparación rigurosa |
+
+No se dispone de información suficiente para comparar parámetros, contexto, rendimiento o licencia con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La licencia del modelo no está especificada, lo que genera incertidumbre sobre el uso comercial y la redistribución. Se debe contactar con Liquid AI para obtener términos claros.
-- El modelo está optimizado para comprensión de pantallas y documentos; puede no rendir igual en tareas generales de visión como la descripción de escenas naturales.
-- No se han publicado datos sobre idiomas soportados; es probable que esté limitado al inglés, lo que restringe su uso en otros idiomas.
-- El modelo puede presentar alucinaciones en la generación de texto, especialmente al describir imágenes o documentos complejos.
-- La cuantización de 8 bits puede degradar ligeramente la precisión en comparación con el modelo original en tareas de alto detalle, aunque es adecuada para aplicaciones de borde.
-- No se dispone de información sobre la longitud de contexto máxima, lo que limita el uso en conversaciones muy largas o documentos extensos.
-- El modelo es relativamente pequeño (3B), por lo que su rendimiento en tareas de razonamiento complejo o conocimiento general puede ser inferior a modelos más grandes.
+- La model card no especifica licencia. No se puede asumir uso comercial permitido; es imprescindible consultar la licencia del modelo original LFM2.5-VL-3B de Liquid AI antes de cualquier despliegue en producción.
+- Se trata de una cuantización de terceros con 43 descargas y 0 likes: no hay validación comunitaria ni evidencia publicada de que la calidad se mantenga respecto al checkpoint en BF16.
+- El esquema mixto deja un 13,656 % de los pesos en BF16, pero no se documenta qué capas se preservaron ni si el módulo visual sufrió degradación, algo crítico en tareas de percepción fina (OCR, lectura de gráficos).
+- Riesgo de alucinación: no cuantificado. En modelos visión-lenguaje pequeños es habitual que se inventen detalles de imágenes poco nítidas o con texto denso.
+- Idiomas soportados no documentados; no se puede garantizar un rendimiento aceptable en castellano.
+- Longitud de contexto desconocida, lo que impide planificar casos de uso con documentos largos o conversaciones multi-turno extensas.
+- Formato MLX exclusivo: no es portable a GPUs NVIDIA ni a entornos de servidor convencionales sin reconversión.
+- El repositorio ocupa 7,5 GB frente a los 3,463 GiB del checkpoint, probablemente por artefactos adicionales; conviene revisar los archivos antes de descargar.
+- Ausencia total de benchmarks: cualquier decisión de adopción debería acompañarse de una evaluación propia sobre el caso de uso concreto.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/brainworkup/LFM2.5-VL-3B-MLX-oQ8e
-- Blog de Liquid AI sobre LFM2.5-VL-3B: https://www.liquid.ai/blog/lfm2-5-vl-3b
-- Documentación oficial de Liquid AI: https://docs.liquid.ai/lfm/models/lfm25-vl-3b
-- Artículo de MarkTechPost: https://www.marktechpost.com/2026/08/13/liquid-ai-lfm2-5-vl-3b-on-device-vision-language-model/
-- Blog de Orcarouter: https://www.orcarouter.ai/blog/lfm2-5-vl-3b-explained
+- Modelo en Hugging Face: https://huggingface.co/brainworkup/LFM2.5-VL-3B-MLX-oQ8e
+- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx
+- Modelo base LFM2.5-VL-3B de Liquid AI: no disponible en la información proporcionada
+- Paper, blog o demo oficial: no disponible en la información proporcionada

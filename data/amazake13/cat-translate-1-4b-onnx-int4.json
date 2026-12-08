@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "amazake13/CAT-Translate-1.4b-onnx-int4",
+  "slug": "amazake13-cat-translate-1-4b-onnx-int4",
+  "author": "amazake13",
+  "url": "https://huggingface.co/amazake13/CAT-Translate-1.4b-onnx-int4",
+  "created_at": "2026-12-07T17:49:51.000Z",
+  "updated_at": "2026-12-07T17:52:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "onnxruntime-genai",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "onnxruntime-genai",
+    "onnx",
+    "int4",
+    "translation",
+    "ja",
+    "en",
+    "base_model:cyberagent/CAT-Translate-1.4b",
+    "base_model:quantized:cyberagent/CAT-Translate-1.4b",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1728047478,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "cyberagent/CAT-Translate-1.4b",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

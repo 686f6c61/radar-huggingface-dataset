@@ -2,87 +2,96 @@
 
 ## Resumen
 
-happy_cat es un clasificador de imagenes binario desarrollado por el usuario wiz-io que distingue si un gato aparece contento o triste en una fotografia. Se trata de un fine-tuning del modelo google/vit-base-patch16-224-in21k, un Vision Transformer base preentrenado en ImageNet-21k, adaptado a la tarea especifica de clasificacion de emociones felinas. El modelo se distribuye a traves de Hugging Face con la libreria transformers y el pipeline image-classification.
+happy_cat es un clasificador de imágenes binario que determina si un gato parece feliz o triste. Lo publica el usuario wiz-io en Hugging Face y se construye sobre la base de un Vision Transformer preentrenado, google/vit-base-patch16-224-in21k, del que congela todas las capas y entrena únicamente una cabeza de clasificación lineal sobre las características extraídas. El modelo tiene 85.800.194 parámetros y ocupa 0,3 GB en el repositorio, lo que lo convierte en un artefacto ligero y fácil de desplegar.
 
-La relevancia de esta ficha es limitada en terminos practicos: el repositorio no contiene pesos publicados en el momento de la consulta. Segun la propia model card, el Space asociado (wiz-io/cat_mode) entrena el modelo en su primer arranque y sube los pesos al repositorio, sustituyendo la tarjeta por una que incluya la precision de test. Por tanto, se trata de un artefacto en estado embrionario, con cero descargas y cero likes, sin resultados de evaluacion publicados.
+El interés de esta ficha no está en el rendimiento, sino en su valor como ejemplo didáctico de ajuste de un ViT con muy pocos datos: 480 imágenes de entrenamiento y 120 de test, con una precisión del 93,8 % en entrenamiento y del 72,5 % en test. Esa brecha de más de 20 puntos indica sobreajuste claro y, junto con la advertencia del autor de que las etiquetas se generaron automáticamente, obliga a tratar el modelo como una prueba de concepto y no como una herramienta de producción.
 
-Arquitectonicamente hereda las caracteristicas del ViT-Base: parches de 16x16 pixeles sobre imagenes de 224x224, 12 capas de transformer y aproximadamente 86 millones de parametros. La licencia BSD permite uso comercial amplio, aunque la ausencia de pesos y de metricas hace que cualquier evaluacion seria quede pendiente de que el autor publique el modelo entrenado.
+No se trata, por tanto, de un modelo generativo ni de un modelo de lenguaje: es un clasificador de imágenes de dos clases, sin capacidades de texto, razonamiento, código ni tool calling. Su relevancia es la de un caso práctico de transferencia de aprendizaje sobre ViT para tareas de clasificación visual muy específicas y con presupuesto de datos mínimo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-Base, patch 16, resolucion 224) |
-| Parametros totales | aproximadamente 86 millones (heredados de google/vit-base-patch16-224-in21k) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (clasificacion de imagenes, sin componente linguistico) |
+| Arquitectura | Vision Transformer (ViT-Base, patch 16, resolución 224, preentrenado en ImageNet-21k) con cabeza de clasificación lineal |
+| Parámetros totales | 85.800.194 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 224x224 px) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (clasificación de imágenes, sin procesamiento de lenguaje) |
 | Licencia | BSD |
-| Formato de pesos | no disponible (los pesos no estan publicados en el repositorio) |
+| Formato de pesos | safetensors, compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/vit-base-patch16-224-in21k, un Vision Transformer que divide la imagen de entrada en parches de 16x16 pixeles, los proyecta linealmente a embeddings y los procesa con 12 capas de atencion multi-cabeza. La cabeza de clasificacion original de ImageNet-21k se sustituye por una cabeza binaria adaptada a la tarea contento/triste. El preentrenamiento en ImageNet-21k proporciona representaciones visuales genericas que el fine-tuning especializa en un dominio muy concreto.
+El modelo reutiliza el backbone de google/vit-base-patch16-224-in21k, un transformer de visión con parches de 16x16 píxeles sobre imágenes de 224x224 y 12 capas de encoder. Todas las capas del backbone permanecen congeladas: solo se entrena una cabeza de clasificación lineal que proyecta el vector CLS del ViT a dos clases (feliz, triste). Esta estrategia de linear probing reduce el coste de entrenamiento a minutos en una GPU de consumo y limita los parámetros entrenables a la dimensión de la cabeza.
 
-Los datos de entrenamiento provienen del dataset wiz-io/cat_images, referenciado en la model card. No se especifica el numero de imagenes, la composicion por clase, el regimen de aumentacion ni los hiperparametros de entrenamiento. Tampoco se documenta si hubo validacion cruzada, splitting o tecnicas de regularizacion. La model card indica explicitamente que los pesos no estan en el repositorio y que el Space wiz-io/cat_mode los genera en su primer arranque, lo que implica un proceso de entrenamiento automatizado pero no reproducible a partir de la informacion publicada.
+Los datos provienen del dataset wiz-io/cat_images, con 480 imágenes de entrenamiento y 120 de test, y las etiquetas se generaron de forma automática, según advierte el propio autor. No se documenta el número de tokens ni la composición detallada del dataset, ni si hubo aumento de datos, regularización o ajuste de hiperparámetros. El entrenamiento se ejecuta en el Space wiz-io/cat_mode, que también sirve una interfaz de demostración. No se mencionan innovaciones técnicas como decodificación especulativa, atención lineal ni RLHF/DPO; no aplican a esta categoría de modelo.
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes de gatos en dos categorias: contento y triste.
-- Inferencia sobre imagenes de 224x224 pixeles mediante el pipeline image-classification de transformers.
-- Compatibilidad con los endpoints de Hugging Face (etiqueta endpoints_compatible), lo que permite desplegarlo como API gestionada una vez existan los pesos.
-- No soporta generacion de texto, razonamiento, codigo ni matematicas.
+- Clasificación de imágenes en dos clases: predice si un gato parece feliz o triste.
+- Extracción de características visuales mediante el backbone ViT-Base preentrenado.
+- Integración directa con el pipeline image-classification de transformers.
+- Compatibilidad con endpoints de Hugging Face (etiqueta endpoints_compatible).
+- No soporta generación de texto, razonamiento, código ni matemáticas.
 - No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues relevantes: la salida se limita a etiquetas de clase.
-- No dispone de modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla de la clasificacion de imagen.
+- No tiene capacidades multilingües ni procesamiento de lenguaje.
+- No dispone de modo de razonamiento (thinking mode), visión general, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Filtrado de fotos en aplicaciones de mascotas: el modelo puede etiquetar automaticamente imagenes subidas por usuarios para separar las que muestran gatos contentos de las que muestran gatos tristes, util en galerias o feeds donde se quiera destacar contenido positivo.
-- Moderacion ligera en comunidades de mascotas: clasificar publicaciones con gatos y priorizar o agrupar las que reflejan bienestar animal, como apoyo a moderadores humanos.
-- Analisis de bienestar en refugios: procesar lotes de fotografias de gatos en adopcion para detectar patrones de expresion y complementar la evaluacion del personal del refugio, siempre con supervision humana.
-- Juguete educativo o demo de vision por computador: servir como ejemplo didactico de fine-tuning de un ViT sobre un dataset propio, util en cursos y talleres de aprendizaje automatico.
-- Etiquetado semi-automatico de datasets: preanotar imagenes de gatos con la etiqueta contento/triste para acelerar la revision manual en la construccion de datasets mayores.
-- Prototipos de aplicaciones moviles: integrar el modelo en una app que recomiende contenido segun el estado de animo aparente del gato, con la advertencia de que la precision real es desconocida al no haber pesos publicados.
+- Demostración educativa de linear probing sobre ViT: sirve para ilustrar en un curso o tutorial cómo congelar un backbone preentrenado y entrenar solo una cabeza de clasificación con 480 imágenes, midiendo la brecha entre train y test.
+- Prototipado rápido de clasificadores de atributos visuales: el mismo patrón (ViT congelado más cabeza lineal) se puede replicar para otras etiquetas subjetivas, como estado de ánimo de mascotas o calidad de una foto, antes de invertir en un ajuste completo.
+- Filtrado preliminar en un conjunto de imágenes de gatos: para separar candidatas "alegres" en un banco de imágenes o en una app de mascotas, aceptando la tasa de error del 27,5 % en test y con revisión humana posterior.
+- Prueba de integración del pipeline image-classification en una aplicación: al ser un modelo pequeño y con endpoints_compatible, permite validar el flujo de carga, inferencia y respuesta de la API sin coste de infraestructura.
+- Generación de datasets aumentados con etiquetas débiles: sus predicciones pueden usarse como pseudoetiquetas para prefiltrar imágenes antes de un etiquetado manual, siempre con verificación.
+- Ejemplo de despliegue en el Space wiz-io/cat_mode: sirve como referencia para montar una demo web de clasificación de imágenes con Gradio o Streamlit sobre un modelo de 0,3 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el Space asociado sustituira la tarjeta por una que incluya la precision de test, pero en el momento de la consulta no hay metricas de exactitud, F1, precision ni recall.
+Los únicos datos publicados por el autor son las métricas de precisión sobre los splits del dataset de entrenamiento:
+
+| Split | Imágenes | Precisión |
+|---|---|---|
+| train | 480 | 93,8 % |
+| test | 120 | 72,5 % |
+
+No se han publicado resultados de benchmarks estándar (ImageNet, MMLU, HumanEval, GSM8K u otros) en la información disponible. El test tiene solo 120 imágenes, por lo que el intervalo de confianza de la precisión del 72,5 % es amplio y la métrica debe interpretarse con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 350 MB en fp32 para los 86 millones de parametros del ViT-Base, mas el overhead de activaciones (del orden de 1 GB en total para lotes pequenos).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una NVIDIA T4, RTX 3060 o superior es mas que suficiente.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: transformers con pipeline image-classification, ONNX Runtime, TorchScript, o endpoints de Hugging Face. No se documenta soporte especifico para vLLM, llama.cpp ni Ollama, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles al no haber pesos publicados ni mediciones del autor.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,35 GB de pesos más activaciones de una imagen de 224x224, en torno a 1 GB en total.
+- VRAM estimada en fp16: alrededor de 0,2 GB de pesos; cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, aunque las de gama alta están sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: pipeline de transformers, Hugging Face Inference Endpoints, el Space wiz-io/cat_mode; no se documenta soporte específico para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por imagen en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tarea | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wiz-io/happy_cat | ~86 M | Clasificacion binaria gato contento/triste | no aplica | BSD | Pesos no publicados |
-| google/vit-base-patch16-224-in21k | ~86 M | Clasificacion ImageNet-21k (vision general) | no aplica | Apache 2.0 | Pesos publicos |
-| google/vit-base-patch16-224 | ~86 M | Clasificacion ImageNet-1k | no aplica | Apache 2.0 | Pesos publicos |
-| microsoft/resnet-50 | ~25 M | Clasificacion ImageNet-1k | no aplica | Apache 2.0 | Pesos publicos |
+| wiz-io/happy_cat | 85,8 M | Clasificación binaria de emoción en gatos | Imagen 224x224 | BSD | Hugging Face |
+| google/vit-base-patch16-224-in21k | 85,8 M | Extracción de características y clasificación ImageNet-21k | Imagen 224x224 | Apache 2.0 | Hugging Face |
+| google/vit-base-patch16-224 | 85,8 M | Clasificación ImageNet-1k (1000 clases) | Imagen 224x224 | Apache 2.0 | Hugging Face |
 
-La comparativa es estructural: happy_cat es un fine-tuning del primero de la lista y comparte su arquitectura, pero se diferencia en la tarea, la licencia (BSD frente a Apache 2.0) y, sobre todo, en la disponibilidad de pesos. No hay modelos publicos equivalentes para la tarea concreta de emocion felina en la informacion disponible.
+La comparación relevante es con el modelo base del que deriva: happy_cat comparte arquitectura y número de parámetros con google/vit-base-patch16-224-in21k, pero sustituye la cabeza de 21.000 clases por una de dos clases y cambia la licencia a BSD. Frente a un clasificador genérico de ImageNet, happy_cat está especializado en una etiqueta concreta y subjetiva, con el coste de un rendimiento en test notablemente inferior. No se conocen otros modelos públicos comparables específicos para emoción en gatos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Los pesos no estan publicados en el repositorio: el modelo no se puede ejecutar tal cual desde Hugging Face hasta que el Space wiz-io/cat_mode los genere y los suba.
-- No hay metricas de evaluacion publicadas: se desconoce la precision real, el equilibrio entre clases y el comportamiento ante imagenes fuera de distribucion.
-- Sesgos potenciales: el dataset wiz-io/cat_images no esta documentado, por lo que se desconocen sesgos de raza, color, iluminacion o encuadre que puedan afectar a las predicciones.
-- Riesgo de alucinacion conceptual: al ser un clasificador binario, siempre asignara una de las dos etiquetas aunque la imagen no muestre un gato o la expresion sea ambigua, sin mecanismo de absteccion documentado.
-- Limitaciones de idioma: no aplica, pero la salida se limita a etiquetas de clase sin explicabilidad.
-- Restricciones de licencia: la licencia BSD permite uso comercial, pero la falta de pesos y de documentacion de entrenamiento limita la trazabilidad para produccion.
-- Caveat importante: el proceso de entrenamiento descrito (entrenamiento en el primer arranque del Space) no es reproducible ni auditable a partir de la informacion publicada.
+- Sobreajuste evidente: 93,8 % en train frente a 72,5 % en test, una brecha de 21,3 puntos con solo 480 imágenes de entrenamiento.
+- Etiquetas generadas automáticamente: el propio autor advierte de que las etiquetas del dataset de origen se produjeron de forma automática, por lo que el modelo aprende y reproduce esos errores.
+- Conjunto de test muy pequeño (120 imágenes): la métrica del 72,5 % tiene un margen de error amplio y no es representativa de un uso general.
+- Subjetividad de la tarea: "feliz" y "triste" en gatos no son categorías objetivas; el modelo refleja el criterio del etiquetado automático, no una verdad biológica.
+- Dominio estrecho: solo gatos; no se ha validado con otras especies, razas, iluminaciones o encuadres.
+- Sin información sobre sesgos demográficos o de otro tipo, ni sobre robustez ante imágenes adversarias.
+- Licencia BSD: permite uso comercial con atribución, pero al derivar de un modelo Apache 2.0 conviene revisar las obligaciones de atribución del modelo base.
+- No apto para producción sin validación adicional: el autor lo describe explícitamente como un modelo de prueba pequeño.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wiz-io/happy_cat
-- Space asociado: https://huggingface.co/spaces/wiz-io/cat_mode
+- Modelo en Hugging Face: https://huggingface.co/wiz-io/happy_cat
 - Modelo base: https://huggingface.co/google/vit-base-patch16-224-in21k
-- Dataset: https://huggingface.co/datasets/wiz-io/cat_images
+- Dataset de entrenamiento: https://huggingface.co/datasets/wiz-io/cat_images
+- Space de entrenamiento y demo: https://huggingface.co/spaces/wiz-io/cat_mode

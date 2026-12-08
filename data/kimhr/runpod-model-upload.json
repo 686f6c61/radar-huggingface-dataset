@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "KimHR/runpod-model-upload",
+  "slug": "kimhr-runpod-model-upload",
+  "author": "KimHR",
+  "url": "https://huggingface.co/KimHR/runpod-model-upload",
+  "created_at": "2026-12-07T20:54:38.000Z",
+  "updated_at": "2026-12-07T21:07:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32762123264,
+  "parameters_human": "32.76B",
+  "storage_bytes": 65535751273,
+  "storage_human": "65.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

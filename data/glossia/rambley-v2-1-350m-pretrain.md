@@ -2,98 +2,108 @@
 
 ## Resumen
 
-Rambley-V2.1-350M-Pretrain es un modelo de lenguaje pequeño (aproximadamente 350 millones de parametros) preentrenado por el colectivo glossia. Se trata de un checkpoint intermedio de preentrenamiento: el autor indica que la version final base/midtrained es glossia/Rambley-V2.1-350M. El modelo se ha entrenado sobre unos 12,9 mil millones de tokens combinando datos educativos (DCLM-Edu), matematicos (UltraData-Math), transcripciones de YouTube filtradas, contenido de LibreTexts y un dataset propio (picl-text).
+Rambley-V2.1-350M-Pretrain es un modelo de lenguaje de tipo transformer decoder-only con 348.583.480 parámetros, desarrollado por el colectivo glossia. Se trata de un modelo base (pretrain) entrenado desde cero sobre aproximadamente 12.900 millones de tokens procedentes de DCLM-Edu, UltraData-Math, subconjuntos filtrados de Common Pile (YouTube y LibreTexts) y el dataset propio picl-text. El modelo se publica como paso intermedio antes del ajuste final (midtrain/base), disponible en glossia/Rambley-V2.1-350M.
 
-Su interes principal no es competir en capacidades generales, sino servir como plataforma de experimentacion arquitectonica. Incorpora varias tecnicas poco habituales: atencion con puertas a nivel de cabeza (headwise gated attention), attention sinks aprendidos, un patron de atencion mixto SWA:SWA:GQA con ventana deslizante de 128 tokens, embeddings posicionales HoPE y preentrenamiento a nivel de patch durante el 60% del presupuesto de tokens. El optimizador tambien es atipico, combinando Muon para matrices con AdamW para embeddings y normas. Es un modelo util para investigadores que quieran estudiar estas tecnicas en un modelo ligero y facil de ejecutar.
+La relevancia de este modelo no reside en su escala, sino en su arquitectura: incorpora innovaciones poco habituales en modelos de este tamaño, como atención con puertas por cabeza, sumideros de atención aprendidos, un patrón de atención híbrido SWA:SWA:GQA con ventana deslizante de 128 tokens, embeddings posicionales HoPE y un esquema de optimización dual con Muon y AdamW. Además, el 60% del presupuesto de tokens se dedicó a pretraining a nivel de parche, una técnica experimental que busca mejorar la eficiencia del aprendizaje.
 
-## Especificaciones tecnicas
+Con 2.048 tokens de contexto nativo y licencia CC BY-SA 4.0, el modelo está orientado a investigación y experimentación con arquitecturas eficientes de pequeño tamaño, más que a despliegues de producción generalistas. Su rendimiento en benchmarks de conocimiento y razonamiento es propio de un modelo de 350M en fase de pretraining.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con headwise gated attention, attention sinks aprendidos, patron SWA:SWA:GQA, HoPE |
-| Parametros totales | 348.583.480 |
-| Parametros activos | no disponible (no se indica arquitectura MoE) |
-| Longitud de contexto | 2048 tokens nativos |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16) |
-| Idiomas soportados | no disponible |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only con SwiGLU, headwise gated attention, attention sinks, patrón SWA:SWA:GQA y HoPE |
+| Parámetros totales | 348.583.480 |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 2.048 tokens (nativo); ventana deslizante de 128 tokens |
+| Tipos de cuantización | No disponible (pesos en bfloat16; safetensors) |
+| Idiomas soportados | No disponible |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | safetensors (custom_code; requiere cargar código propio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder de unos 349 millones de parametros con varias innovaciones arquitectonicas. Los MLP usan SwiGLU con un ratio intermedio de 2,5x. La atencion emplea un mecanismo de puertas a nivel de cabeza (headwise gated attention), elegido frente a la variante elementwise para ahorrar parametros en familias de modelos pequenas. Cada cabeza de atencion incorpora un attention sink aprendido, y el patron de atencion alterna SWA:SWA:GQA (dos capas de ventana deslizante por cada capa de GQA), forzando la ultima capa a GQA. El tamano de la ventana deslizante es de 128 tokens y las embeddings posicionales son de tipo HoPE, aplicadas tanto en las capas SWA como en las GQA.
+El modelo emplea un transformer decoder-only con MLPs SwiGLU de tamaño intermedio 2,5x, atención con puertas por cabeza (headwise en lugar de elementwise para ahorrar parámetros en las familias pequeñas), sumideros de atención aprendidos en cada cabeza y un patrón de atención SWA:SWA:GQA donde las dos primeras capas usan atención de ventana deslizante y la última se fuerza a GQA. La ventana deslizante es de 128 tokens y el contexto nativo de 2.048. Los embeddings posicionales son HoPE, aplicados tanto a capas SWA como GQA.
 
-El preentrenamiento uso aproximadamente 12,9 mil millones de tokens de HuggingFaceTB/dclm-edu, openbmb/UltraData-Math, common-pile/youtube_filtered, common-pile/libretexts_filtered y glossia/picl-text, con preentrenamiento a nivel de patch durante el 60% del presupuesto de tokens. Como optimizadores se emplearon Muon (LR 0,02) con restricciones de norma Hyperball para las matrices, y AdamW (LR 0,002, sin weight decay ni Hyperball) para embeddings, vectores y normas. No se menciona ningun postentrenamiento tipo RLHF o DPO, coherente con su naturaleza de checkpoint de preentrenamiento. El codigo de preentrenamiento se basa en un fork de OLMo-core disponible en https://code.allura.moe/fizz/OLMo-core.
+El entrenamiento consumió aproximadamente 12.900 millones de tokens con una mezcla de DCLM-Edu, UltraData-Math, common-pile/youtube_filtered, common-pile/libretexts_filtered y glossia/picl-text. El 60% del presupuesto de tokens se destinó a pretraining a nivel de parche. La optimización combina Muon con LR 0,02 y restricciones de norma de pesos Hyperball para matrices, y AdamW con LR 0,002 sin weight decay ni Hyperball para embeddings, vectores y normas. El código de pretraining está basado en OLMo-core (fork en code.allura.moe). No se documenta fase de RLHF, DPO ni ajuste por instrucciones en esta versión.
 
 ## Capacidades
 
-- Modelado de lenguaje basico como base model preentrenado: continuacion de texto y completado, sin ajuste por instrucciones.
-- Resolucion limitada de tareas de razonamiento comun (ARC, HellaSwag, PIQA) a niveles tipicos de modelos de ~350M.
-- Capacidades aritmeticas basicas de continuacion, evaluadas con arithmark-3 (34,90% de precision normalizada), con mejor rendimiento relativo en geometria de area y perimetro (55-58%).
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes, vision, audio ni thinking mode.
-- Capacidades multilingues: no disponible.
-- Al ser un checkpoint de preentrenamiento, esta pensado como base para continuar el entrenamiento o para investigacion arquitectonica, no para uso conversacional directo.
+- Generación de texto autoregresiva a nivel de modelo base: continuación de secuencias, no diálogo instruido.
+- Razonamiento matemático elemental: el benchmark arithmark-3 evalúa continuación de problemas de aritmética de primaria (sumas, restas, fracciones, geometría, medidas).
+- Comprensión lectora básica y sentido común: evaluado en ARC, HellaSwag y PIQA.
+- Capacidad multilingüe: no documentada; los datasets son mayoritariamente en inglés.
+- Tool calling / function calling: no soportado (modelo base sin ajuste).
+- Agentes y razonamiento multi-paso: no soportado de forma nativa.
+- Modo thinking, visión o audio: no disponible.
+- Eficiencia arquitectónica: SWA de 128 tokens y attention sinks permiten inferencia con memoria de atención reducida.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas de atencion: el modelo implementa headwise gated attention, attention sinks y HoPE, por lo que sirve como base reproducible para ablations y comparaciones de estas tecnicas en escala pequena.
-- Experimentacion con optimizadores: permite estudiar el comportamiento de Muon con restricciones Hyperball frente a AdamW en un modelo que se entrena en horas, no en semanas.
-- Base para midtraining o fine-tuning: al ser un checkpoint de preentrenamiento, se puede continuar el entrenamiento desde el o ajustarlo a dominios concretos (el dataset educativo y matematico sugiere afinidad con contenido academico basico).
-- Evaluacion de benchmarks ligeros: con solo 0,7 GB en bfloat16, es ideal para validar pipelines de evaluacion (lm-evaluation-harness, arithmark) rapidamente.
-- Educacion y docencia: su tamano permite ejecutarlo en portatiles para demostrar internas de transformers (ventanas deslizantes, GQA, attention sinks) con codigo accesible.
-- Prototipado de inferencia en CPU o hardware modesto: cabe comodamente en memoria de consumidor para probar cuantizacion, decodificacion especulativa con modelos mayores como draft model, o integraciones con llama.cpp.
+- Investigación en arquitecturas eficientes: el modelo sirve como banco de pruebas para estudiar el efecto de headwise gating, attention sinks y HoPE en modelos pequeños, comparando con variantes sin estas técnicas.
+- Experimentos de pretraining a nivel de parche: permite reproducir y analizar el impacto de dedicar el 60% de tokens a esta modalidad, ya que el código OLMo-core está publicado.
+- Fine-tuning académico con presupuesto reducido: con 348M parámetros y 0,7 GB de pesos, se puede ajustar en una sola GPU consumer para tareas de clasificación o generación de dominio específico.
+- Evaluación de técnicas de optimización: la combinación Muon + AdamW con Hyperball es replicable y el modelo sirve para medir su estabilidad y convergencia en escala pequeña.
+- Generación de texto educativo de dominio acotado: dado el peso de DCLM-Edu y UltraData-Math, es adecuado para continuar textos didácticos o problemas matemáticos elementales tras un fine-tuning específico.
+- Base para destilación: al ser un modelo base pequeño y con licencia permisiva (con atribución y share-alike), puede emplearse como estudiante en pipelines de destilación desde modelos mayores.
+- Prototipado rápido en local: su tamaño permite iterar en CPU o GPU de gama baja antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (0-shot, via lm-evaluation-harness):
+Resultados publicados en la model card (zero-shot, sin filtro):
 
-| Tarea | Metrica | Valor | Stderr |
+| Tarea | Métrica | Valor | Stderr |
 |---|---|---|---|
-| arc_challenge | acc | 21,50% | ± 1,20 |
-| arc_challenge | acc_norm | 24,23% | ± 1,25 |
-| arc_easy | acc | 50,76% | ± 1,03 |
-| arc_easy | acc_norm | 45,79% | ± 1,02 |
-| hellaswag | acc | 30,51% | ± 0,46 |
-| hellaswag | acc_norm | 34,14% | ± 0,47 |
-| piqa | acc | 64,04% | ± 1,12 |
-| piqa | acc_norm | 63,71% | ± 1,12 |
+| arc_challenge | acc | 0,2150 | ±0,0120 |
+| arc_challenge | acc_norm | 0,2423 | ±0,0125 |
+| arc_easy | acc | 0,5076 | ±0,0103 |
+| arc_easy | acc_norm | 0,4579 | ±0,0102 |
+| hellaswag | acc | 0,3051 | ±0,0046 |
+| hellaswag | acc_norm | 0,3414 | ±0,0047 |
+| piqa | acc | 0,6404 | ±0,0112 |
+| piqa | acc_norm | 0,6371 | ±0,0112 |
 
-Ademas, en arithmark-3 obtiene una precision de continuacion bruta del 34,80% y normalizada del 34,90%, con un throughput de evaluacion de 625,9 ejemplos/s. Destaca en geometry_area (55,77%) y geometry_perimeter (57,78%), con resultados peores en tareas de dos pasos (19-31%).
+Benchmark arithmark-3 (continuación de matemáticas de primaria): precisión bruta 34,80% (348/1000), normalizada por longitud 34,90% (349/1000). Por categoría destacan geometría de área (55,77%), perímetro (57,78%), multiplicación (51,35%) y tiempo (100,00%, con N=55); las más bajas son comparación (20,45%) y suma/resta en dos pasos (19,57%). No se han publicado comparaciones directas con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 0,7 GB en bfloat16 (348,6 millones de parametros x 2 bytes); menos de 0,5 GB con cuantizacion a 4 bits si se dispone de ella.
-- Ejecutable sin GPU dedicada: cualquier CPU moderna con 2-4 GB de RAM es suficiente; no se requiere A100, H100 ni similares.
-- Cabe sobradamente en GPUs de consumo (incluso una GTX 1060 o una RTX 3050 con 4 GB seria mas que suficiente).
-- Opciones de despliegue: no se documentan oficialmente; por formato safetensors y tamano, es compatible con PyTorch/Transformers con custom_code, y teoricamente convertible a GGUF para llama.cpp u Ollama (no se confirma soporte existente).
-- Latencia y throughput: no disponibles de forma oficial; la propia evaluacion del autor reporta 625,9 ejemplos/s en la tarea arithmark-3, lo que da una idea del bajo coste computacional.
+- VRAM estimada: en bfloat16, los pesos ocupan aproximadamente 0,7 GB; con overhead de activaciones y caché KV para 2.048 tokens, la inferencia cabe holgadamente en 2-3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son válidas, aunque para este tamaño las consumer son suficientes.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU dedicadas modernas e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: al usar `custom_code` y arquitectura no estándar, la carga requiere `trust_remote_code=True` en transformers; la compatibilidad con vLLM, llama.cpp, Ollama o TGI no está garantizada y no se documenta. Para conversión a GGUF sería necesario portar la arquitectura.
+- Latencia y throughput: no disponibles de forma oficial; el benchmark arithmark reporta 625,9 ejemplos/s en el entorno de evaluación del autor (tokenize 0,28 s, evaluate 1,60 s para 1.000 ejemplos), lo que da una idea del orden de magnitud en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| glossia/Rambley-V2.1-350M-Pretrain | 348,6M | 2048 | CC-BY-SA-4.0 | Checkpoint de preentrenamiento; arquitectura experimental (HoPE, gated attention, Muon) |
-| Qwen2.5-0.5B (referencia de categoria) | ~494M | 32.768 | Qwen Research / Apache-2.0 (variantes) | Modelo base maduro, multilingue, sin tecnicas experimentales |
-| SmolLM2-360M (referencia de categoria) | ~360M | 8.192 | Apache-2.0 | Entrenado con ~11T tokens (muy por encima de los 12,9B de Rambley), base para edge |
+| Rambley-V2.1-350M-Pretrain | 348,6M | 2.048 | CC BY-SA 4.0 | Arquitectura experimental, modelo base |
+| SmolLM2-360M | 362M | 8.192 | Apache 2.0 | Modelo base e instruct, ecosistema amplio |
+| Qwen2.5-0.5B | 494M | 32.768 | Apache 2.0 | Base e instruct, multilingüe |
+| Pythia-410M | 410M | 2.048 | Apache 2.0 | Base con checkpoints intermedios |
 
-Rambley es notablemente inferior en benchmarks frente a estos competidores debido a su presupuesto de entrenamiento muy reducido (~13B tokens frente a billones en los modelos comerciales), pero su valor esta en la experimentacion arquitectonica y la licencia CC-BY-SA-4.0, que exige comparticion igual en obras derivadas.
+La comparación de rendimiento con estos modelos no está disponible en la información proporcionada; los benchmarks publicados de Rambley no incluyen comparativas directas. En términos de contexto y ecosistema de despliegue, Rambley queda por detrás de SmolLM2 y Qwen2.5, mientras que su interés principal es arquitectónico.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de preentrenamiento, no un modelo instruido: no sigue instrucciones de forma fiable y producira texto de continuacion, no respuestas conversacionales.
-- Riesgo de alucinacion alto, tipico de modelos base pequenos con solo ~13B tokens de entrenamiento.
-- La ventana de atencion deslizante es de solo 128 tokens, lo que limita la memoria local efectiva pese al contexto nativo de 2048.
-- Idiomas soportados no especificados; la mezcla de datos sugiere predominio del ingles.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero obliga a compartir las obras derivadas bajo la misma licencia y a atribuir a los autores, lo cual puede ser restrictivo para productos cerrados.
-- Usa custom_code en Hugging Face, lo que requiere confiar en el codigo remoto del repositorio al cargarlo (trust_remote_code=True).
-- Popularidad muy baja (43 descargas, 1 like), por lo que el soporte comunitario y la documentacion son minimos.
-- La capacidad matematica es marginal: incluso en tareas de primaria, muchas categorias quedan por debajo del 35% de precision.
+- Es un modelo base sin ajuste por instrucciones: no sigue instrucciones ni mantiene diálogo de forma fiable.
+- Riesgo elevado de alucinación y de continuaciones incoherentes, especialmente fuera del dominio educativo y matemático.
+- Contexto nativo corto (2.048 tokens) y ventana deslizante de 128 tokens, lo que limita tareas de contexto largo.
+- Idiomas soportados no documentados; los datasets son mayoritariamente en inglés, por lo que el rendimiento en castellano es incierto.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero exige atribución y compartir obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
+- Requiere `trust_remote_code=True` por el uso de `custom_code`; conviene auditar el código antes de ejecutarlo en producción.
+- Compatibilidad limitada con herramientas estándar de inferencia (vLLM, llama.cpp, Ollama) al no ser una arquitectura convencional.
+- Sin datos publicados sobre sesgos, toxicidad o evaluación de seguridad; los datasets de Common Pile y DCLM pueden contener contenido no filtrado.
+- Modelo con muy pocas descargas (48) y un solo like en el momento de la consulta: ecosistema y soporte comunitario mínimos.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/glossia/Rambley-V2.1-350M-Pretrain
-- Version final (base/midtrained): https://hf.co/glossia/Rambley-V2.1-350M
-- Codigo de preentrenamiento (fork de OLMo-core): https://code.allura.moe/fizz/OLMo-core
-- Discord de la comunidad: https://discord.gg/6acXmq3yx2
-- Datasets de entrenamiento: HuggingFaceTB/dclm-edu, openbmb/UltraData-Math, common-pile/youtube_filtered, common-pile/libretexts_filtered, glossia/picl-text
+- Modelo en Hugging Face: https://huggingface.co/glossia/Rambley-V2.1-350M-Pretrain
+- Versión midtrain/base: https://hf.co/glossia/Rambley-V2.1-350M
+- Código de pretraining (OLMo-core fork): https://code.allura.moe/fizz/OLMo-core
+- Discord del autor: https://discord.gg/6acXmq3yx2
+- Dataset DCLM-Edu: https://huggingface.co/datasets/HuggingFaceTB/dclm-edu
+- Dataset UltraData-Math: https://huggingface.co/datasets/openbmb/UltraData-Math
+- Dataset Common Pile (YouTube filtrado): https://huggingface.co/datasets/common-pile/youtube_filtered
+- Dataset Common Pile (LibreTexts filtrado): https://huggingface.co/datasets/common-pile/libretexts_filtered
+- Dataset picl-text: https://huggingface.co/datasets/glossia/picl-text

@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Mistral-7B-Instruct-v0.3 es la tercera iteración del modelo instructivo de 7 mil millones de parámetros desarrollado originalmente por Mistral AI, distribuido en este repositorio por el usuario kjarni-ai bajo una licencia Apache 2.0. Se trata de un transformer decoder-only denso de 7.248.023.552 parámetros, pensado para tareas conversacionales, generación de texto, razonamiento y código, con una ventana de contexto ampliada respecto a versiones anteriores del mismo linaje.
+Mistral-7B-Instruct-v0.3 es un modelo de lenguaje de 7.248 millones de parametros desarrollado originalmente por Mistral AI en 2024. Se trata de la version 0.3 de su modelo instruct de 7B, que amplia el vocabulario a 32.768 tokens y anade soporte nativo de function calling. Esta ficha concreta corresponde al repositorio `kjarni-ai/Mistral-7B-Instruct-v0.3`, un rehosting sin modificaciones de los pesos originales, publicado por kjarni-ai para su uso con la libreria nativa Kjarni, que permite ejecutar el modelo localmente sin runtime de Python, servidor ni servicio en la nube.
 
-La relevancia de esta versión reside en su combinación de tamaño contenido (7B), licencia permisiva y compatibilidad con el ecosistema de despliegue estándar (safetensors, GGUF, endpoints compatibles). El repositorio incluye además un fichero de cuantización con técnica imatrix, lo que facilita su ejecución en hardware de consumo.
+El modelo resuelve tareas de generacion de texto conversacional, razonamiento e instruccion general, con una ventana de contexto de 32.768 tokens. Es relevante porque combina un tamano manejable (7B) con licencia Apache 2.0, lo que facilita su despliegue en produccion y su integracion en entornos con requisitos estrictos de privacidad o sin conectividad. La arquitectura es un transformer decoder-only denso, sin mezcla de expertos.
 
-No obstante, la model card de este repositorio concreto está marcada como "Card in progress" y no aporta detalles técnicos adicionales sobre entrenamiento, datos o evaluación. La información técnica disponible se limita a los metadatos del repositorio y a las características conocidas del linaje Mistral-7B-Instruct-v0.3.
+El repositorio incluye tanto los pesos completos en safetensors (identicos byte a byte a los de Mistral AI en la revision `c170c708c41dac9275d15a8fff4eca08d52bab71`) como una cuantizacion Q4_K_M en GGUF de bartowski, copiada sin cambios. El modelo descarga los pesos en el primer uso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (linaje Mistral 7B) |
-| Parámetros totales | 7.248.023.552 |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | GGUF (incluye fichero con técnica imatrix); otras no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only denso |
+| Parametros totales | 7.248.023.552 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q4_K_M (GGUF, de bartowski); pesos completos en safetensors |
+| Idiomas soportados | Principalmente ingles (no se detalla lista completa) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors (completo), GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de la familia Mistral 7B: un transformer decoder-only denso con atención por ventanas deslizantes (sliding window attention) y activación SwiGLU, tal como se define en el linaje original de Mistral AI. El recuento exacto de parámetros (7.248.023.552) coincide con el de Mistral-7B-v0.3 y sus variantes instructivas, lo que confirma que se trata de una redistribución de ese checkpoint y no de un modelo reentrenado desde cero.
+Mistral-7B-Instruct-v0.3 es un transformer decoder-only denso de 7.248 millones de parametros, sucesor de la familia Mistral 7B. La version 0.3 introduce dos cambios principales respecto a versiones anteriores: la ampliacion del vocabulario a 32.768 tokens y el soporte de function calling. La ventana de contexto es de 32.768 tokens.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO en esta versión concreta, más allá de lo que corresponde al linaje Mistral-7B-Instruct-v0.3 original. La model card del repositorio no aporta detalles adicionales.
+Los detalles concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada; la model card remite a la model card original de Mistral AI. Este repositorio de kjarni-ai no modifica el modelo: los pesos, configuracion y tokenizer son identicos a los originales. La unica diferencia es que se omiten `consolidated.safetensors` y `params.json`, y se sustituye la model card. La cuantizacion Q4_K_M procede de bartowski y se incluye sin alteraciones.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento y resolución de problemas de complejidad media.
-- Generación y explicación de código en lenguajes habituales.
-- Matemáticas básicas e intermedias.
-- Soporte de tool calling y function calling (heredado de la versión v0.3 del linaje).
-- Capacidad de razonamiento multi-paso y uso en pipelines de agentes.
-- Capacidades multilingües (idiomas concretos no disponibles en la información proporcionada).
-- Formato instructivo con plantilla de chat propia del linaje Mistral Instruct.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento e instruccion general.
+- Soporte de function calling / tool calling (introducido en la version 0.3).
+- Capacidad multilingue limitada, con mejor rendimiento en ingles.
+- Integracion con la libreria Kjarni en multiples lenguajes: linea de comandos, Python, Rust, C#, C++ (C++23) y Go.
+- Ejecucion local sin runtime de Python, servidor ni servicio en la nube.
+- Posibilidad de ejecucion en GPU o en CPU con pesos de 4 bits.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto suficiente para resolver consultas habituales, y su licencia Apache 2.0 permite integrarlo en productos comerciales sin restricciones adicionales.
-- Generación de código en producción: soporta tool calling, lo que permite conectarlo a pipelines de CI/CD o a entornos de desarrollo para autocompletar, explicar o refactorizar código.
-- Asistente de documentación técnica: con 7B de parámetros y cuantización GGUF, puede desplegarse en una sola GPU para generar y resumir documentación a partir de repositorios o wikis.
-- Prototipado rápido de agentes: su tamaño contenido y compatibilidad con endpoints estándar lo hacen adecuado para construir agentes multi-paso en fases de prueba sin grandes inversiones en infraestructura.
-- Clasificación y extracción de información: puede usarse para tareas de etiquetado, extracción de entidades y resumen estructurado en flujos por lotes.
-- Despliegue en local para desarrollo: gracias a los ficheros GGUF e imatrix, es viable ejecutarlo en estaciones de trabajo con GPU de consumo para pruebas de integración y evaluación de prompts.
-- Educación y tutoría: generación de explicaciones paso a paso en matemáticas y ciencias, con la ventaja de poder ejecutarse en infraestructura propia.
+- Asistente conversacional local: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32.768 tokens, adecuado para aplicaciones de escritorio o entornos sin conectividad donde la privacidad es critica.
+- Integracion en aplicaciones nativas: mediante la libreria Kjarni se puede incrustar el modelo en aplicaciones Rust, C#, C++ o Go sin depender de Python, lo que simplifica el despliegue en productos de escritorio.
+- Tool calling en pipelines automatizados: el soporte de function calling permite al modelo invocar herramientas externas, util para orquestar tareas como consultas a APIs o ejecucion de comandos.
+- Prototipado rapido en CPU: con los pesos Q4_K_M (4,4 GB) el modelo puede ejecutarse en equipos sin GPU dedicada, lo que facilita pruebas y desarrollo en portatiles.
+- Generacion de texto y resumenes: tareas de redaccion asistida, resumen de documentos y transformacion de texto en ingles, aprovechando la ventana de contexto extendida.
+- Educacion y experimentacion: al ser un modelo de 7B con licencia Apache 2.0 y pesos abiertos, es adecuado para investigacion, fine-tuning y experimentacion academica.
+- Atencion al cliente en local: despliegue en infraestructura propia para gestionar consultas con contexto largo sin enviar datos a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 14-15 GB (7.248 millones de parámetros × 2 bytes), más overhead de contexto.
-- VRAM estimada en cuantización de 8 bits: en torno a 8 GB.
-- VRAM estimada en cuantización de 4 bits (GGUF Q4): en torno a 4-5 GB.
-- GPU recomendadas para FP16: A100 40 GB, H100, L40S, RTX A6000.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en FP16 con margen; en RTX 3090/4080 (16 GB) en 8 bits; en RTX 3060/4060 Ti (8-12 GB) en 4 bits.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI, Transformers con safetensors, endpoints compatibles con la API de OpenAI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 14,5 GB para pesos completos en FP16; aproximadamente 4,4 GB para la cuantizacion Q4_K_M.
+- GPU recomendadas: no se especifican modelos concretos en la informacion. Por tamano, una GPU con 16 GB o mas (por ejemplo, RTX 4090, A100) puede alojar los pesos completos; una GPU con 6-8 GB puede alojar la cuantizacion Q4_K_M.
+- Cabe en GPU de consumo: si, con la cuantizacion Q4_K_M en GPUs con al menos 6 GB de VRAM; los pesos completos requieren GPUs de gama alta con 16 GB o mas.
+- Opciones de despliegue: libreria Kjarni (CLI, Python, Rust, C#, C++, Go); soporte de GPU mediante `--gpu` o `device="gpu"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Mistral-7B-Instruct-v0.3 (este repo) | 7.248 M | no disponible | Apache 2.0 | Hugging Face (safetensors, GGUF) |
-| Mistral-7B-Instruct-v0.2 | ~7.248 M | 32k (según linaje original) | Apache 2.0 | Hugging Face |
-| Llama-3.1-8B-Instruct | ~8.000 M | 128k | Llama 3.1 Community License | Hugging Face |
-| Qwen2.5-7B-Instruct | ~7.600 M | 32k (ampliable) | Apache 2.0 | Hugging Face |
+| Mistral-7B-Instruct-v0.3 (kjarni-ai) | 7.248 M | 32.768 | Apache 2.0 | Hugging Face, Kjarni |
+| Mistral-7B-Instruct-v0.3 (original) | 7.248 M | 32.768 | Apache 2.0 | Hugging Face |
+| Mistral-7B-Instruct-v0.2 | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-Nota: los datos de contexto y rendimiento de los modelos comparados corresponden a sus fichas oficiales; para este repositorio concreto no se dispone de esa información en la documentación proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La diferencia principal entre este repositorio y el original de Mistral AI es el empaquetado para Kjarni y la inclusion de la cuantizacion Q4_K_M; los pesos son identicos.
 
 ## Limitaciones y advertencias
 
-- La model card está incompleta ("Card in progress"), por lo que no hay garantías documentadas sobre el proceso de entrenamiento ni sobre evaluaciones de seguridad.
-- Riesgo de alucinación inherente a los modelos de 7B, especialmente en tareas de conocimiento factual especializado.
-- No se dispone de información sobre sesgos conocidos ni sobre evaluaciones de sesgo para esta distribución concreta.
-- La longitud de contexto no está documentada en este repositorio; conviene verificarla antes de usarla en producción con ventanas largas.
-- Los idiomas soportados no están especificados; el rendimiento en castellano puede ser inferior al de modelos entrenados explícitamente para ello.
-- Aunque la licencia es Apache 2.0, el usuario debe verificar que la redistribución cumple con las condiciones del linaje original de Mistral AI.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se han publicado benchmarks en este repositorio; el rendimiento debe evaluarse empíricamente antes de adoptarlo.
+- Sesgos conocidos: no se detallan en la informacion; la model card remite a la original de Mistral AI.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de esta escala; no se cuantifica en la informacion.
+- Limitaciones de contexto o idioma: el modelo funciona mejor en ingles; el soporte de otros idiomas es limitado. La ventana de contexto es de 32.768 tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion. Kjarni y este hosting no estan afiliados ni respaldados por Mistral AI.
+- Caveats para produccion: la cuantizacion Q4_K_M introduce perdida de precision respecto a los pesos completos; el rendimiento en CPU es inferior al de GPU. El modelo es de 2024 y puede quedar por detras de alternativas mas recientes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kjarni-ai/Mistral-7B-Instruct-v0.3
-- Modelo original de referencia (linaje): https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- Paper de Mistral 7B: https://arxiv.org/abs/2310.06825
+- Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/Mistral-7B-Instruct-v0.3
+- Modelo original: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
+- Cuantizacion de bartowski: https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF
+- Documentacion de Kjarni: https://kjarni.ai
+- Repositorio de Kjarni: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- Instalacion de Kjarni: https://github.com/kjarni-ai/kjarni#install

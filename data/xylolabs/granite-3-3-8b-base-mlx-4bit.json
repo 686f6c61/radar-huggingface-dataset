@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 8170835968,
   "parameters_human": "8.17B",
@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Clone App + 32-Bit Support + 64-Bit Support - Virtual ... - GameGuardian",
-      "url": "https://gameguardian.net/forum/files/file/1667-clone-app-32-bit-support-64-bit-support/",
-      "snippet": "Nov 9, 2019 · Clone App 64Bit Support.Core technology perfectly supports 64-bit APP to run multiple accounts. It’s quick, FREE and …"
-    }
-  ]
+  "sources": []
 }

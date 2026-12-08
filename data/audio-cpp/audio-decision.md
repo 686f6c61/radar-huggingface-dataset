@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Audio Decision es un repositorio de paquetes GGUF publicado por audio-cpp que agrupa dos modelos de decisión sobre audio listos para ejecutarse con la librería audio.cpp. No se trata de un modelo entrenado por el autor del repositorio, sino de una distribución de pesos ya existentes (Qwen-Audio-3.1-Jev-Tiny de FunAudioLLM y d1-Omni-2B de LiquidAI) convertidos a formatos BF16, F16 y Q8_0 para su uso en inferencia local. El repositorio raíz declara como modelo base Qwen-Audio-3.1-Jev-Tiny, un modelo de aproximadamente 1.728 millones de parámetros (1,7 B) según los metadatos de safetensors.
+Audio Decision es un repositorio de paquetes GGUF publicado por audio-cpp que agrupa modelos de decisión sobre audio compatibles con el motor de inferencia audio.cpp. El repositorio no contiene un modelo unico, sino dos paquetes independientes: Qwen-Audio-Jev Tiny (derivado de FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny) y d1-Omni-2B (derivado de LiquidAI/d1-Omni-2B). El modelo base declarado en la raiz es Qwen-Audio-3.1-Jev-Tiny, con unos 1.728.801.600 parametros segun los datos de safetensors.
 
-La relevancia de este paquete es fundamentalmente práctica: permite desplegar modelos de clasificación y decisión sobre audio en entornos con recursos limitados usando el ecosistema audio.cpp, sin depender de infraestructura en la nube. El pipeline declarado es audio-classification y las etiquetas incluyen decision-model, lo que sugiere un uso orientado a tareas de discriminación o selección sobre entradas de audio más que a generación abierta.
+El interes practico del repositorio esta en que ofrece los pesos ya empaquetados en GGUF en precisiones BF16, F16 y Q8_0, listos para ejecutarse con audio.cpp sin necesidad de conversion previa. Esto reduce la friccion para desplegar modelos de clasificacion y decision sobre audio en entornos locales o de borde, donde no se dispone de infraestructura de GPU de datacenter.
 
-La información pública disponible es muy escasa: el repositorio no registra descargas ni interacciones, no detalla idiomas soportados y la licencia es específica del modelo (CC BY-NC-SA 4.0 para el componente Qwen y licencia Liquid AI para d1-Omni). Cualquier evaluación debe hacerse consultando los repositorios upstream y la documentación de audio.cpp.
+Conviene subrayar que se trata de un repositorio de empaquetado y no de un modelo entrenado por audio-cpp: la autoria intelectual y las licencias corresponden a los modelos upstream. El tamano del repo (24,7 GB) refleja la suma de todas las precisiones y de ambos paquetes, no el peso de un unico fichero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen-Audio-3.1-Jev-Tiny; arquitectura interna no detallada en la informacion proporcionada) |
-| Parametros totales | 1.728.801.600 (1,7 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo de audio derivado de Qwen-Audio-3.1-Jev-Tiny; el paquete incluye tambien d1-Omni-2B) |
+| Parametros totales | 1.728.801.600 (dato de safetensors del modelo base declarado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, F16, Q8_0 |
+| Tipos de cuantizacion | BF16, F16 y Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | model-specific: CC BY-NC-SA 4.0 (Qwen-Audio-Jev Tiny) y Liquid AI license (d1-Omni-2B) |
-| Formato de pesos | GGUF (incluye mmproj GGUF para d1-Omni) |
+| Licencia | model-specific: Qwen-Audio-Jev Tiny bajo CC BY-NC-SA 4.0; d1-Omni-2B bajo licencia Liquid AI |
+| Formato de pesos | GGUF (empaquetado para audio.cpp; cada paquete d1-Omni es un GGUF autocontenido sin mmproj separado) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Qwen-Audio-3.1-Jev-Tiny en la documentación proporcionada. El repositorio es una distribución de pesos cuantizados, no un trabajo de entrenamiento: no se detallan tokens de entrenamiento, composición del dataset ni procesos de RLHF o DPO. La única información técnica concreta es que los pesos se ofrecen en tres precisiones (BF16, F16 y Q8_0) y que d1-Omni-2B requiere además un fichero mmproj GGUF, lo que indica un componente de proyección multimodal separado para el procesamiento de audio.
+No se dispone de informacion sobre la arquitectura interna, el volumen de datos de entrenamiento ni el proceso de alineacion (RLHF/DPO) en la informacion proporcionada. El repositorio es un artefacto de distribucion: toma checkpoints upstream (FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny y LiquidAI/d1-Omni-2B) y los reempaqueta en GGUF para el runtime audio.cpp. La unica innovacion tecnica documentada es el empaquetado autocontenido de d1-Omni, que evita el fichero mmproj separado habitual en los despliegues multimodales GGUF.
 
-La innovación técnica del paquete reside en el formato de empaquetado y la compatibilidad con audio.cpp, que permite ejecutar estos modelos fuera de frameworks de inferencia convencionales. Para detalles sobre la arquitectura del modelo original (posiblemente basada en Qwen con adaptación de audio) es necesario consultar el repositorio upstream FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny.
+Para conocer detalles de arquitectura y entrenamiento hay que consultar las model cards de los modelos upstream, enlazadas en la seccion de enlaces.
 
 ## Capacidades
 
-- Clasificación y decisión sobre entradas de audio (pipeline declarado: audio-classification).
-- Procesamiento multimodal audio-texto en el caso de d1-Omni-2B, que requiere el fichero mmproj para la proyección del encoder de audio.
-- Conversación (etiqueta conversational en los metadatos del repositorio).
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Ejecución local mediante la librería audio.cpp.
-- No se documentan capacidades de tool calling, agentes, matemáticas o generación de código en la información disponible.
+- Clasificacion y decision sobre audio: el pipeline declarado en Hugging Face es audio-classification.
+- Procesamiento de entrada de audio mediante el runtime audio.cpp.
+- Dos familias de modelo en un mismo repositorio: Qwen-Audio-Jev Tiny y d1-Omni-2B, lo que permite elegir segun el caso de uso.
+- Tres precisiones por modelo (BF16, F16, Q8_0) para ajustar calidad frente a huella de memoria.
+- Generacion de texto, tool calling, agentes o vision: no disponible en la informacion proporcionada para estos paquetes concretos.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Clasificación de eventos sonoros en local: el modelo puede etiquetar segmentos de audio (por ejemplo, detección de tipos de sonido en entornos domésticos o industriales) usando la cuantización Q8_0 para reducir requisitos de memoria.
-- Moderación de contenido en audio: integrado en un pipeline de audio.cpp, permite filtrar o clasificar clips antes de su publicación en plataformas, con inferencia en servidor sin dependencia de APIs externas.
-- Prototipado de asistentes de voz: la etiqueta conversational y el soporte de audio permiten construir demostraciones de diálogo por voz en entornos de investigación con recursos limitados.
-- Investigación académica sobre modelos de audio: la disponibilidad en BF16, F16 y Q8_0 facilita experimentos de cuantización comparando precisión frente a rendimiento en el mismo checkpoint.
-- Despliegue en dispositivos periféricos o edge: con 1,7 B de parámetros y cuantización Q8_0, el modelo es candidato para ejecutarse en hardware modesto mediante audio.cpp, útil en aplicaciones de monitorización continua de audio.
-- Evaluación comparativa de dos modelos de audio (Qwen-Audio-Jev Tiny frente a d1-Omni-2B) bajo el mismo runtime, para seleccionar el más adecuado en tareas de decisión sobre audio.
+- Clasificacion de eventos sonoros en local: desplegar el GGUF Q8_0 con audio.cpp en una maquina sin GPU dedicada para etiquetar fragmentos de audio en tiempo casi real.
+- Moderacion de contenido audiovisual: integrar el modelo en un pipeline que marque clips con categorias predefinidas antes de la revision humana, usando la precision F16 cuando se requiera mayor fidelidad.
+- Prototipado rapido de aplicaciones de audio: al estar ya en GGUF, se puede evaluar el modelo sin escribir scripts de conversion desde safetensors.
+- Investigacion comparativa de modelos de audio: el repositorio permite contrastar Qwen-Audio-Jev Tiny y d1-Omni-2B bajo el mismo runtime y las mismas precisiones.
+- Despliegue en dispositivos de borde: la variante Q8_0 reduce el peso del fichero y facilita su ejecucion en equipos con RAM limitada.
+- Evaluacion de licencias antes de produccion: disponer de ambos paquetes con sus ficheros LICENSE permite decidir que modelo encaja con un uso comercial (d1-Omni) o no comercial (Qwen-Audio-Jev Tiny, CC BY-NC-SA 4.0).
 
 ## Benchmarks y rendimiento
 
@@ -51,41 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con 1,7 B de parámetros, una cuantización Q8_0 ocuparía aproximadamente 1,7 GB de pesos, mientras que F16 rondaría 3,5 GB y BF16 un valor similar. Estas cifras son estimaciones a partir del número de parámetros y no datos publicados.
-- GPU recomendadas: no disponible en la documentación; por tamaño, cabría en GPUs de consumo con al menos 4-6 GB de VRAM para Q8_0, aunque no se confirma compatibilidad ni rendimiento.
-- Cabe en GPU de consumo: probablemente sí en cuantización Q8_0 según el tamaño de parámetros, sin confirmación oficial.
-- Opciones de despliegue: audio.cpp (librería declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; como referencia orientativa, un modelo de ~1,73 mil millones de parametros en BF16 ocupa en torno a 3,5 GB solo en pesos, y en Q8_0 alrededor de 1,8 GB, a lo que hay que sumar el coste del codificador de audio y el runtime.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: previsiblemente si para las variantes Q8_0 y F16 dado el tamano del modelo base, aunque no hay confirmacion en la informacion proporcionada.
+- Opciones de despliegue: audio.cpp (runtime oficial de estos paquetes). No se documenta soporte de vLLM, llama.cpp, Ollama o TGI para estos GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Audio Decision (Qwen-Audio-Jev Tiny, GGUF) | 1,7 B | no disponible | CC BY-NC-SA 4.0 | Hugging Face (audio-cpp) |
-| Qwen-Audio-3.1-Jev-Tiny (upstream) | 1,7 B (mismo checkpoint) | no disponible | no disponible en la informacion | Hugging Face (FunAudioLLM) |
-| d1-Omni-2B (incluido en el mismo repo) | 2 B (aprox.) | no disponible | Liquid AI license | Hugging Face (LiquidAI) |
-
-No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Audio Decision (Qwen-Audio-Jev Tiny) | ~1,73 B | no disponible | GGUF (BF16/F16/Q8_0) | CC BY-NC-SA 4.0 | Hugging Face, via audio.cpp |
+| Audio Decision (d1-Omni-2B) | ~2 B (por nombre) | no disponible | GGUF autocontenido | Liquid AI | Hugging Face, via audio.cpp |
+| FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny (upstream) | ~1,73 B | no disponible | safetensors | no disponible | Hugging Face |
+| LiquidAI/d1-Omni-2B (upstream) | ~2 B | no disponible | safetensors/GGUF | Liquid AI | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La licencia CC BY-NC-SA 4.0 del componente Qwen-Audio-Jev Tiny prohíbe el uso comercial y exige compartir bajo la misma licencia las obras derivadas; es un caveat crítico para producción.
-- d1-Omni-2B se distribuye bajo la licencia de Liquid AI, con condiciones propias que deben revisarse antes de cualquier despliegue.
-- El repositorio no documenta idiomas soportados, lo que impide garantizar cobertura multilingüe.
-- No hay información sobre sesgos, tasas de alucinación ni robustez frente a audio ruidoso.
-- Al ser un repositorio de cuantizaciones, la calidad puede degradarse respecto al checkpoint original, especialmente en Q8_0.
-- No se detallan requisitos de hardware ni rendimiento, por lo que el despliegue en producción requiere pruebas propias.
-- El repositorio no registra descargas ni validación de la comunidad, lo que reduce la confianza en su mantenimiento.
+- El repositorio es un empaquetado, no un modelo original: los fallos de calidad, sesgos y alucinaciones provienen de los checkpoints upstream y deben evaluarse alli.
+- La licencia del modelo base declarado (Qwen-Audio-Jev Tiny) es CC BY-NC-SA 4.0, lo que excluye el uso comercial sin permiso adicional.
+- d1-Omni-2B se rige por la licencia de Liquid AI, con condiciones propias que hay que revisar antes de desplegar.
+- No hay informacion sobre idiomas soportados, longitud de contexto ni rendimiento medido, lo que impide garantizar comportamiento en produccion.
+- El pipeline declarado es audio-classification; no se documentan capacidades generativas, de tool calling ni multimodales para estos paquetes.
+- El repositorio tiene 0 likes y fue creado y actualizado el mismo dia (2026-12-04), por lo que su madurez y mantenimiento a largo plazo no estan contrastados.
+- El tamano del repo (24,7 GB) incluye todas las precisiones y ambos modelos; descargar el repositorio completo puede no ser necesario y conviene bajar solo el directorio y la precision requeridos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/audio-cpp/Audio-Decision
-- Modelo base Qwen-Audio-3.1-Jev-Tiny: https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny
-- Paquetes GGUF de Qwen-Audio-Jev: https://huggingface.co/audio-cpp/Qwen-Audio-Jev-GGUF/tree/729aa487e16dec709b2e428d5b27ec331a330b42
-- d1-Omni-2B upstream: https://huggingface.co/LiquidAI/d1-Omni-2B
-- d1-Omni-2B GGUF: https://huggingface.co/LiquidAI/d1-Omni-2B-GGUF/tree/36707287af55fc9ab03e34bda6a6cc82075499b1
-- Repositorio audio.cpp: https://github.com/0xShug0/audio.cpp
-- Documentación Qwen-Audio-Jev en audio.cpp: https://github.com/0xShug0/audio.cpp/blob/main/docs/models/qwen_audio_jev.md
-- Documentación d1-Omni en audio.cpp: https://github.com/0xShug0/audio.cpp/blob/main/docs/models/lfm_d1_omni.md
-- Licencia Qwen-Audio-Jev Tiny: https://huggingface.co/audio-cpp/Audio-Decision/blob/main/qwen-audio-jev/LICENSE
-- Licencia d1-Omni-2B: https://huggingface.co/audio-cpp/Audio-Decision/blob/main/d1-omni/LICENSE
+- Repositorio en Hugging Face: https://huggingface.co/audio-cpp/Audio-Decision
+- Modelo base declarado: https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny
+- Modelo d1-Omni-2B upstream: https://huggingface.co/LiquidAI/d1-Omni-2B
+- Paquete GGUF de Qwen-Audio-Jev: https://huggingface.co/audio-cpp/Qwen-Audio-Jev-GGUF
+- Paquete GGUF de d1-Omni-2B: https://huggingface.co/LiquidAI/d1-Omni-2B-GGUF
+- Runtime audio.cpp: https://github.com/0xShug0/audio.cpp
+- Documentacion de Qwen-Audio-Jev en audio.cpp: https://github.com/0xShug0/audio.cpp/blob/main/docs/models/qwen_audio_jev.md
+- Documentacion de d1-Omni en audio.cpp: https://github.com/0xShug0/audio.cpp/blob/main/docs/models/lfm_d1_omni.md
+- Licencia de Qwen-Audio-Jev Tiny: https://huggingface.co/audio-cpp/Audio-Decision/blob/main/qwen-audio-jev/LICENSE
+- Licencia de d1-Omni-2B: https://huggingface.co/audio-cpp/Audio-Decision/blob/main/d1-omni/LICENSE

@@ -28,9 +28,9 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 15,
+  "likes": 17,
   "downloads_30d": 897,
-  "trending_score": 15,
+  "trending_score": 16,
   "parameters": 1507479406,
   "parameters_human": "1.51B",
   "storage_bytes": 3015053300,
@@ -53,7 +53,7 @@
     {
       "title": "Amazon.fr : livres, DVD, jeux vidéo, musique, high-tech, informatique ...",
       "url": "https://www.amazon.fr/",
-      "snippet": "Ventes Flash qui expirent bientôt Amazon Basics Cuillères à Soupe 20,3cm, Acier Inoxydable 18/0, Lavables au Lave-Vaisselle, Lot …Read more"
+      "snippet": "Conditions générales de vente Vos informations personnelles Cookies Annonces basées sur vos centres d’intérêt © 1996-2026, …Read more"
     },
     {
       "title": "Amazon.fr",
@@ -63,17 +63,17 @@
     {
       "title": "Amazon.com. Spend less. Smile more.",
       "url": "https://www.amazon.com/",
-      "snippet": "Groceries Beauty & Personal Care New Releases Amazon Haul Fashion Best Sellers Automotive"
-    },
-    {
-      "title": "Amazon.com.be: livres, jeux vidéo, musique, high-tech, informatique ...",
-      "url": "https://www.amazon.com.be/",
-      "snippet": "Informations légales Amazon Science Bienvenue sur Amazon.com.be Gagnez de l'argent avec Amazon Faites la promotion de vos …Read more"
+      "snippet": "Free shipping on millions of items. Get the best of Shopping and Entertainment with Prime. Enjoy low prices and great deals on the …Read more"
     },
     {
       "title": "Amazon Music | Écoutez des chansons, des podcasts et bien plus …",
       "url": "https://music.amazon.fr/",
       "snippet": "Recherchez et écoutez vos musique et podcasts préférés depuis un navigateur. Écoutez vos playlists préférées parmi plus de 100 M …Read more"
+    },
+    {
+      "title": "Connexion Amazon",
+      "url": "https://brandregistry.amazon.fr/",
+      "snippet": "En continuant, vous acceptez les conditions d'utilisation et de vente d'Amazon. Consultez notre déclaration de confidentialité, notre …Read more"
     }
   ]
 }

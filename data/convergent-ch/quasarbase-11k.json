@@ -5,7 +5,7 @@
   "author": "Convergent-ch",
   "url": "https://huggingface.co/Convergent-ch/QuasarBase-11K",
   "created_at": "2026-12-02T16:42:51.000Z",
-  "updated_at": "2026-12-02T16:42:56.000Z",
+  "updated_at": "2026-12-07T11:57:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 146,
+  "downloads_30d": 147,
   "trending_score": 0,
   "parameters": 10896,
   "parameters_human": "10896",

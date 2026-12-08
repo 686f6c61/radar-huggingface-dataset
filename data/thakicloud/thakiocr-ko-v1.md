@@ -2,102 +2,106 @@
 
 ## Resumen
 
-ThakiOCR-KO-v1 es un adaptador LoRA de rango 16 desarrollado por ThakiCloud sobre el modelo multimodal ATH-MaaS/OvisOCR3, orientado a la transcripcion de recortes de una sola palabra en coreano. El adaptador se aplica exclusivamente sobre las capas del decodificador, manteniendo congelados el vision tower y el merger vision-lenguaje del modelo base. Su proposito es reducir la tasa de error de caracter (CER) en reconocimiento de palabras coreanas, incluyendo escritura manuscrita, texto impreso y fotografias en exteriores.
+ThakiOCR-KO-v1 es un adaptador LoRA de rango 16 sobre el modelo multimodal ATH-MaaS/OvisOCR3, desarrollado por ThakiCloud para la transcripción de imágenes recortadas de palabras en coreano. El adaptador congela la torre de visión y el conector visión-lenguaje del modelo base, y solo entrena las capas del decodificador, con el objetivo de mejorar la precisión de reconocimiento de texto coreano (OCR) sin degradar las capacidades de estructura de documento que ya poseía el modelo original.
 
-La relevancia del modelo reside en su enfoque de seleccion conservador: ThakiCloud entreno dos variantes (M1 y M2) bajo una regla de seleccion preregistrada. Aunque M2 obtenia mejor CER (5,98 % frente a 7,78 %), degradaba la preservacion de estructura tabular por debajo de la tolerancia aceptada, por lo que se publica M1 como adaptador que no introduce regresiones en las tareas de estructura documental evaluadas. El resultado es una mejora del 69,2 % relativo en CER agrupado sobre un conjunto de desarrollo interno de 2.400 recortes.
+El modelo resuelve un problema concreto: el OCR de palabras coreanas aisladas, especialmente en escritura manuscrita y fotografías de exteriores, donde el modelo base presenta tasas de error de carácter (CER) elevadas. Según la model card, en un conjunto de desarrollo interno de 2.400 recortes de palabras, el adaptador reduce el CER agrupado del 25,28% al 7,78%, una reducción relativa del 69,2%. La relevancia actual radica en que demuestra que un ajuste fino ligero y selectivo puede mejorar sustancialmente el OCR de un modelo multimodal existente preservando su comportamiento en tareas de estructura documental.
 
-Se trata de una research preview, no de un producto final: el entrenamiento y la evaluacion se hicieron solo con recortes de palabra unica, y la generalizacion a nuevas personas, fuentes tipograficas o condiciones de captura no se ha validado. El adaptador requiere un protocolo de inferencia muy especifico (revision concreta del modelo base, prompt, tamano de imagen y decodificacion greedy) para reproducir los resultados reportados.
+Se trata de una vista previa de investigación (research preview), no de un producto final. El entrenamiento y la evaluación se realizaron exclusivamente con recortes de una sola palabra, y la generalización a nuevos escritores, fuentes o tipos de documento no se ha probado. El adaptador se distribuye con licencia Apache 2.0 y está pensado para usarse con una revisión concreta y fija del modelo base, junto con un protocolo de inferencia estrictamente definido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16) sobre decodificador de modelo multimodal image-text-to-text (base: ATH-MaaS/OvisOCR3) |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base no reporta cifra en la informacion disponible) |
+| Arquitectura | LoRA (rango 16) sobre decodificador de un modelo multimodal vision-lenguaje (base: OvisOCR3) |
+| Parametros totales | no disponible (el adaptador LoRA es ligero; el modelo base no reporta cifra en la informacion disponible) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (evaluado en fp32 con autocast bf16 en generacion) |
+| Tipos de cuantizacion | no disponible (la evaluacion se realizo con pesos base en fp32 y generacion bajo autocast bf16) |
 | Idiomas soportados | coreano (ko) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); modelo base en formato propio de OvisOCR3 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre ATH-MaaS/OvisOCR3, un modelo multimodal de tipo image-text-to-text. La intervencion de ThakiCloud consiste en un LoRA de rango 16 aplicado unicamente a las capas del decodificador; el vision tower y el merger vision-lenguaje permanecen congelados. Se entreno una segunda variante (M2) con LoRA tambien en el vision tower y un merger entrenable, que logro mejor reconocimiento de palabra pero incumplio la puerta de preservacion de estructura tabular (coincidencia exacta de estructura 0,80 frente a 0,98 del base en 50 paginas sinteticas selladas, con tolerancia 0,04); M2 no forma parte de este repositorio.
+El adaptador se construye sobre ATH-MaaS/OvisOCR3, un modelo multimodal de imagen a texto. La intervencion consiste en un LoRA de rango 16 aplicado exclusivamente a las capas del decodificador, manteniendo congelados la torre de visión y el conector visión-lenguaje (vision-language merger). Esta decision de diseno se tomo tras comparar dos variantes entrenadas con los mismos datos: M1 (este adaptador, solo decodificador) y M2 (LoRA en decodificador y torre de vision, mas un merger entrenable). M2 obtuvo mejor precision de reconocimiento de palabras (CER de desarrollo 5,98% frente a 7,78%), pero fallo la puerta de preservacion de estructura de tablas preinscrita (coincidencia exacta de estructura de tabla 0,80 frente a 0,98 del modelo base en 50 paginas sinteticas selladas, con tolerancia de 0,04). Por ello se selecciono M1 para preservar el rendimiento en estructura documental.
 
-Los datos de entrenamiento y evaluacion provienen de las mismas fuentes de dataset, con 2.400 recortes de desarrollo (600 por fuente: 605 de manuscrito, 91 de manuscrito de 15 escritores, 91 impresos y 105 fotografias en exteriores). La evaluacion de CER se realizo tras normalizacion NFC y eliminacion de espacios. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset ni si se emplearon tecnicas de RLHF o DPO.
+Los datos de entrenamiento y evaluacion provienen de las mismas fuentes de datos, con 2.400 recortes de palabras en el conjunto de desarrollo (600 por fuente): 605 de escritura manuscrita, 91 de escritura manuscrita de 15 escritores, 91 de texto impreso y 105 fotografias de exteriores. No se detalla en la informacion disponible el numero total de tokens de entrenamiento ni la composicion completa del dataset, ni si se emplearon tecnicas de RLHF o DPO. La evaluacion se realizo con decodificacion greedy, `max_new_tokens=64` y un prompt concreto (`prompts/plain_ocr.txt`) de la revision fija del modelo base.
 
 ## Capacidades
 
-- Transcripcion OCR de recortes de una sola palabra en coreano a texto.
-- Reconocimiento de escritura manuscrita coreana (CER 7,23 % en el subconjunto de 605 recortes manuscritos).
-- Reconocimiento de texto impreso coreano (CER 1,56 % en 91 recortes impresos).
-- Reconocimiento de texto en fotografias de exteriores (CER 7,97 % en 105 recortes).
-- Manejo de caracteres Hangul, digitos, Latin y puntuacion (CER por clase: 9,11 %, 0,85 %, 5,04 % y 4,14 % respectivamente).
-- Generacion con modo thinking desactivado (`enable_thinking=False`) segun el protocolo evaluado.
-- No se reporta soporte de tool calling, function calling, agentes ni multi-step reasoning en la informacion disponible.
+- Transcripcion de OCR de una sola palabra coreana a partir de un recorte RGB que contenga exactamente una palabra.
+- Reconocimiento de escritura manuscrita coreana, con mejora sustancial frente al modelo base (CER del 17,38% en el subconjunto de 15 escritores, frente al 66,89% del base).
+- Reconocimiento de texto impreso coreano (CER del 1,56% en el subconjunto de texto impreso).
+- Reconocimiento de texto en fotografias de exteriores (CER del 7,97%).
+- Manejo de clases de caracteres: hangul (CER 9,11%), digitos (0,85%), latin (5,04%) y puntuacion (4,14%).
+- Preservacion de las capacidades de estructura documental del modelo base (comprobado como ausencia de regresion en paginas sinteticas y en una suite de documentos coreanos de 849 elementos).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al coreano; no se reportan otras lenguas.
+- Modo thinking: la plantilla de chat se invoca con `enable_thinking=False`; no se evaluo el modo con etiquetas think.
 
 ## Casos de uso
 
-- Digitalizacion de formularios manuscritos: el adaptador puede transcribir recortes de palabras individuales extraidos de formularios escaneados, con CER de 7,23 % en manuscrito, adecuado para pre-rellenado asistido por humano.
-- Indexacion de archivos historicos coreanos: sobre recortes de palabra de documentos escaneados, permite generar metadatos textuales para busqueda, aunque requiere validacion humana por la ausencia de pruebas de generalizacion a nuevas fuentes.
-- Lectura de matriculas o etiquetas en fotografias: el CER de 7,97 % en fotografias de exteriores lo hace util para pipelines de captura movil con revision posterior.
-- Extraccion de campos en facturas y tickets coreanos: combinado con un detector de palabras, permite reconstruir campos de texto en documentos estructurados sin degradar la estructura tabular del modelo base.
-- Preprocesado para pipelines de OCR de pagina completa: al no introducir regresiones en las pruebas de estructura documental, puede integrarse como etapa de refinamiento de palabras sobre la salida de un OCR de linea.
-- Anotacion asistida en investigacion linguistica: util para generar transcripciones preliminares de corpus de escritura manuscrita coreana de 15 escritores, con CER de 17,38 % que exige correccion manual.
-- Prototipado de accesibilidad: transcripcion de palabras sueltas capturadas con camara para aplicaciones de lectura asistida en coreano.
+- Digitalizacion de formularios manuscritos coreanos: el adaptador transcribe recortes de palabras individuales extraidos de formularios, lo que permite convertir campos manuscritos en texto estructurado con un CER bajo en el subconjunto de escritura manuscrita (7,23% en 605 recortes).
+- Procesamiento de tickets y recibos en coreano: tras segmentar la imagen en palabras, el modelo reconoce digitos y texto impreso con alta precision (CER de digitos 0,85%), adecuado para extraer importes y conceptos.
+- Indexacion de archivos historicos manuscritos: para proyectos de patrimonio documental coreano, el adaptador mejora el reconocimiento de escritores no vistos en el conjunto de desarrollo (CER del 17,38% en 15 escritores), aunque con cautela por la falta de pruebas de generalizacion.
+- Lectura de carteles y rotulos en fotografias: el modelo reconoce texto en imagenes de exteriores (CER del 7,97%), util para aplicaciones de accesibilidad o traduccion de carteles.
+- Preprocesado en pipelines de OCR de pagina completa: el adaptador puede integrarse como etapa de reconocimiento de palabras tras un detector de texto, manteniendo la estructura documental del modelo base en las comprobaciones realizadas.
+- Anotacion asistida de corpus de OCR coreano: el adaptador reduce el esfuerzo de correccion manual al bajar el CER agrupado del 25,28% al 7,78% en el conjunto de desarrollo, lo que acelera la creacion de datasets etiquetados.
+- Investigacion en ajuste fino selectivo de modelos multimodales: sirve como referencia reproducible de como un LoRA solo en decodificador preserva mejor la estructura documental que un ajuste que incluye la torre de vision.
 
 ## Benchmarks y rendimiento
 
-CER tras normalizacion NFC y eliminacion de espacios. Menor es mejor.
+Resultados de CER (tasa de error de caracter) tras normalizacion NFC y eliminacion de espacios, sobre el conjunto de desarrollo de 2.400 recortes (600 por fuente). Menor es mejor.
 
-| Fuente | Base (OvisOCR3) | M1 (este adaptador) | M2 (no publicado) |
+| Fuente | Base (OvisOCR3) | M1 (este adaptador) | M2 (no liberado) |
 |---|---|---|---|
-| Agrupado | 25,28 % | 7,78 % | 5,98 % |
-| 605 manuscritos | 28,32 % | 7,23 % | 5,53 % |
-| 91 manuscritos (15 escritores) | 66,89 % | 17,38 % | 12,19 % |
-| 91 impresos | 6,28 % | 1,56 % | 1,66 % |
-| 105 fotografias exteriores | 13,23 % | 7,97 % | 6,47 % |
+| Agrupado | 25,28% | 7,78% | 5,98% |
+| 605 manuscritos | 28,32% | 7,23% | 5,53% |
+| 91 manuscritos (15 escritores) | 66,89% | 17,38% | 12,19% |
+| 91 impresos | 6,28% | 1,56% | 1,66% |
+| 105 fotos de exteriores | 13,23% | 7,97% | 6,47% |
 
-CER por clase de caracter (M1): Hangul 9,11 %, digitos 0,85 %, Latin 5,04 %, puntuacion 4,14 % (base: 18,87 %, 3,75 %, 22,30 %, 18,42 %). Latin cubre solo 42 recortes (139 caracteres).
+- M1 frente al base, emparejado sobre los mismos elementos: -17,50 pp agrupado (IC 95% -20,32 a -15,12). Todas las fuentes mejoran con un IC que excluye cero.
+- M2 frente a M1: -1,80 pp agrupado (IC 95% -2,43 a -1,14); en 91 manuscritos, -5,19 pp con bootstrap agrupado por escritor sobre 15 escritores (IC 95% -7,49 a -3,20).
 
-Diferencia pareada M1 frente a base: −17,50 pp agrupado (IC 95 % −20,32 a −15,12). M2 frente a M1: −1,80 pp agrupado (IC 95 % −2,43 a −1,14); en manuscrito de 91 recortes, −5,19 pp con bootstrap agrupado por escritor (IC 95 % −7,49 a −3,20).
+CER por clase de caracter (M1): hangul 9,11%, digitos 0,85%, latin 5,04%, puntuacion 4,14% (base: 18,87%, 3,75%, 22,30%, 18,42%). La clase latin solo cubre 42 recortes (139 caracteres).
 
-Comprobacion de no regresion en estructura documental (200 paginas sinteticas selladas, incluidas 50 de tablas, y una suite de 849 items de documentos coreanos): M1 no cae por debajo de las tolerancias preregistradas del modelo base. La informacion disponible no detalla el resto de cifras de esta tabla.
+Comprobacion de no regresion en estructura documental (paginas sinteticas selladas y suite de 849 elementos): los datos de la tabla de estructura documental estan incompletos en la informacion disponible; la model card solo indica que M1 no cayo por debajo de las tolerancias preinscritas del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,02 GiB de memoria pico medida con el adaptador sobre el modelo base en fp32 con autocast bf16, a batch size 1.
-- GPU recomendadas: el modelo se midio en una NVIDIA B200; el modelo base solo consumio 4,95 GiB pico, por lo que tarjetas consumer de gama alta con 8-12 GiB podrian alojarlo, aunque no se reportan pruebas en ellas.
-- Latencia medida (B200, batch 1, 2.400 recortes): mediana 0,210 s, p95 0,360 s con adaptador; 0,186 s y 0,310 s con el modelo base solo.
-- Opciones de despliegue: transformers >= 5.0 con peft >= 0.21 y torch; no se reportan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Requisito critico: fijar la revision `4833d5d2afa6e769ee933f024504d67ace80a24c` del modelo base, ya que su rama `main` ha cambiado desde el entrenamiento.
+- VRAM estimada para inferencia: 7,02 GiB de memoria pico medida en un solo GPU B200 con tamano de lote 1 sobre los 2.400 recortes de desarrollo (el modelo base solo consume 4,95 GiB en las mismas condiciones).
+- GPU recomendadas: la evaluacion se realizo en una B200; por el consumo de memoria (7 GiB), tambien cabe en GPU de consumo como RTX 4090 (24 GB) o RTX 3090 (24 GB), aunque no se reportan mediciones en esas tarjetas.
+- Cabe en GPU de consumo: si, segun el pico de memoria medido de 7,02 GiB; no se han publicado pruebas en GPU de gama media o baja.
+- Opciones de despliegue: la model card solo documenta el uso con `transformers>=5.0` y `peft>=0.21` en PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 0,210 s y p95 de 0,360 s por recorte a tamano de lote 1 (el modelo base: 0,186 s y 0,310 s). No se reporta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CER agrupado (dev) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThakiOCR-KO-v1 | no disponible (LoRA r16 sobre OvisOCR3) | no disponible | Adaptador OCR de palabra coreana | Apache-2.0 | Hugging Face |
-| ATH-MaaS/OvisOCR3 (base) | no disponible | no disponible | OCR multimodal image-text-to-text | no disponible en la informacion | Hugging Face |
-| ThakiOCR-KOEN-V1-Dense | 2,13 M | no disponible | OCR de linea coreano-ingles entrenado desde cero | Apache-2.0 | Hugging Face |
+| ThakiOCR-KO-v1 (M1) | LoRA rango 16 sobre OvisOCR3 | no disponible | 7,78% | Apache 2.0 | Hugging Face |
+| OvisOCR3 (base) | no disponible | no disponible | 25,28% | no disponible en la informacion | Hugging Face |
+| M2 (variante no liberada) | LoRA sobre decodificador y torre de vision | no disponible | 5,98% | no disponible | No liberado |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoria distintos de los reportados frente al modelo base.
+No se dispone de datos de otros modelos de OCR coreano comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Research preview: no es una version de produccion y no ha sido validada de forma independiente en OCR de pagina completa.
-- Entrenamiento y evaluacion realizados solo con recortes de una sola palabra; el rendimiento en documentos completos no esta verificado.
-- La comprobacion de estructura documental se limita a "sin regresion frente al base" en 200 paginas sinteticas selladas y 849 items de prueba; no garantiza comportamiento en documentos reales.
-- Generalizacion no probada a nuevos escritores, fuentes tipograficas, tipos de documento o condiciones de captura; el conjunto de desarrollo procede de las mismas fuentes que el entrenamiento.
-- El CER en manuscrito de escritores no vistos en el conjunto de desarrollo es del 17,38 %, lo que exige revision humana.
-- La cobertura de caracteres Latin es muy reducida (42 recortes, 139 caracteres), por lo que las cifras en esa clase son poco representativas.
-- Requiere un protocolo de inferencia exacto (prompt, revision del base, tamano de imagen, decodificacion greedy); otras configuraciones no fueron evaluadas y pueden degradar el resultado.
-- Riesgo de alucinacion y sesgos no cuantificados en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de validacion externa desaconseja su despliegue sin evaluacion propia.
+- Es una vista previa de investigacion, no un producto: el entrenamiento y la evaluacion usan exclusivamente recortes de una sola palabra; la calidad en OCR de pagina completa no se ha verificado de forma independiente.
+- La estructura documental solo se comprobo como "sin regresion frente al modelo base" en 200 paginas sinteticas selladas (incluidas 50 paginas de tablas) y una suite de documentos coreanos de 849 elementos; no es una garantia para documentos reales.
+- No se ha probado la generalizacion a nuevos escritores, fuentes, tipos de documento o condiciones de captura; el conjunto de desarrollo proviene de las mismas fuentes que los datos de entrenamiento, lo que puede inflar las metricas.
+- La clase latin solo cubre 42 recortes (139 caracteres), por lo que las metricas de esa clase son poco representativas.
+- El adaptador debe usarse con el protocolo exacto: revision fija `4833d5d2afa6e769ee933f024504d67ace80a24c` del modelo base, prompt `prompts/plain_ocr.txt`, plantilla de chat con `enable_thinking=False`, tamanos de imagen entre 448x448 y 2880x2880, decodificacion greedy y `max_new_tokens=64`. Otros prompts, tamanos o ajustes de muestreo no se evaluaron.
+- Riesgo de alucinacion: no se reporta una evaluacion especifica de alucinacion; al ser un modelo generativo de imagen a texto, existe riesgo de generar texto no presente en la imagen, especialmente en recortes de baja calidad.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base OvisOCR3, no detallada en la informacion proporcionada.
+- Para produccion: la revision del modelo base ha cambiado desde la evaluacion (`main` se ha movido), por lo que es imprescindible fijar la revision indicada para reproducir los resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThakiCloud/ThakiOCR-KO-v1
-- Modelo base: https://huggingface.co/ATH-MaaS/OvisOCR3
-- Blog de ThakiCloud sobre ThakiOCR A (ingles): https://thakicloud.com/tech-blog/en/research/thakiocr-a-small-korean-english-line-ocr/
-- Blog de ThakiCloud sobre ThakiOCR A (coreano): https://thakicloud.com/tech-blog/ko/research/thakiocr-a-small-korean-english-line-ocr/
+- Modelo base ATH-MaaS/OvisOCR3: https://huggingface.co/ATH-MaaS/OvisOCR3
+- Tarjeta del modelo en coreano: https://huggingface.co/ThakiCloud/ThakiOCR-KO-v1/blob/main/MODEL_CARD.ko.md
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

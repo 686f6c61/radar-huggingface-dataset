@@ -2,121 +2,97 @@
 
 ## Resumen
 
-Tashkeel-v3 es un modelo de diacritización (tashkeel) de árabe desarrollado por Ahmed Samir (usuario de Hugging Face `ahmedsamirtarjama`). Su tarea es la clasificación de tokens a nivel de carácter: recibe texto árabe sin vocales y devuelve el mismo texto con las harakat (fatha, damma, kasra, sukun, shadda, tanwin, etc.) insertadas correctamente. No es un modelo generativo, sino un etiquetador secuencial especializado.
+Tashkeel-v3 es un modelo de diacritización del árabe (tashkeel) desarrollado por ahmedsamirtarjama. Su tarea consiste en restaurar las marcas vocálicas (harakat) sobre texto árabe sin vocalizar, un paso imprescindible para desambiguar la pronunciación y el significado en aplicaciones de síntesis de voz, enseñanza del árabe y procesamiento lingüístico fino. No es un modelo generativo: es un modelo de etiquetado de tokens (token classification) construido sobre MARBERTv2, el encoder BERT en árabe de UBC-NLP, al que se añade una capa de decodificación estructurada de tipo CRF.
 
-Técnicamente combina un encoder transformer MARBERTv2 compartido con embeddings de morfema y posición, una capa BiLSTM bidireccional de 384 unidades por dirección, dos cabezas desacopladas (diacríticos internos de la raíz frente a terminaciones de caso o *i'rab*) y una capa final de Conditional Random Field lineal con matriz de transición de 15x15 y decodificación Viterbi global. El modelo suma 171.573.661 parámetros y se distribuye bajo licencia Apache-2.0 con pesos en safetensors y código personalizado (`custom_code`).
+El modelo cuenta con 171.573.661 parámetros totales y un repositorio de 2,7 GB en formato safetensors con código propio (custom_code), lo que implica que la arquitectura exacta y la capa CRF se cargan mediante `trust_remote_code`. Está especializado exclusivamente en árabe y se distribuye con licencia Apache 2.0, aunque el acceso está restringido en Hugging Face y exige aceptar las condiciones del autor.
 
-Su relevancia radica en dos cifras: el autor reporta 2,85 % DER / 7,91 % WER en el benchmark `Misraj/SadeedDiac-25` y 6,37 % DER / 17,39 % WER en el corpus fuera de dominio `Bisher/CATT_benchmark`, con una tasa de alucinación declarada del 0,00 % (preservación exacta de consonantes, dígitos y puntuación) y velocidades de 1.164 a 1.523 frases por segundo en una única GPU NVIDIA. Frente a LLMs generativos como GPT-4, Claude-3.7-Sonnet o Gemini-Flash-2.0, la ventaja declarada no es solo de precisión sino de coste computacional y de no alterar el texto de entrada.
+Su relevancia actual radica en que la diacritización automática sigue siendo un cuello de botella para TTS árabe de calidad, para la generación de material didáctico vocalizado y para pipelines de normalización lingüística. Los resultados declarados por el autor (DER total de 2,26 en SadeedDiac-25 y 4,98 en CATT) sitúan al modelo en un rango competitivo dentro de esta tarea especializada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer MARBERTv2 + BiLSTM (384x2) + dos cabezas desacopladas (stem / i'rab) + CRF lineal con decodificación Viterbi |
-| Parámetros totales | 171.573.661 (~171,6 M) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Árabe (`ar`): árabe estándar moderno, árabe clásico/coránico y discurso periodístico |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch), requiere `trust_remote_code=True` |
-| Pipeline | token-classification |
-| Tamaño del repositorio | 1,4 GB |
-| Fecha de creación | 2026-09-18 |
-| Última actualización | 2026-09-18 |
+| Arquitectura | Transformer encoder (BERT, base MARBERTv2) con cabeza de token classification y capa CRF |
+| Parametros totales | 171.573.661 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de MARBERTv2; no confirmada en la informacion proporcionada) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en el repositorio) |
+| Idiomas soportados | arabe (ar) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, con custom_code (requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se organiza en cuatro bloques. Primero, un encoder MARBERTv2 compartido que produce representaciones contextuales a nivel de subpalabra; en paralelo se inyectan embeddings de morfema y de posición. Segundo, una BiLSTM de 384 unidades por dirección que modela dependencias secuenciales sobre las representaciones del encoder. Tercero, dos cabezas de clasificación separadas: una para los diacríticos internos del lexema y otra para las terminaciones sintácticas de caso (*i'rab*), lo que separa la morfología derivacional de la flexiva. Cuarto, una capa CRF de cadena lineal con una matriz de transición de 15x15 que penaliza transiciones fonológicamente ilegales (tanwin consecutivo, geminaciones impropias, vocales de frontera no permitidas) y decodifica con Viterbi global sobre toda la frase, en lugar de decidir etiqueta a etiqueta.
+El modelo parte de UBC-NLP/MARBERTv2, un encoder BERT entrenado especificamente con grandes volúmenes de texto árabe y dialectal. Sobre esa base se añade una cabeza de clasificación por token que predice, para cada carácter, la marca diacrítica correspondiente (fatha, damma, kasra, sukun, shadda, tanwin, etc.), incluyendo las vocales de caso finales. La presencia de una capa CRF en la arquitectura (indicada en los tags del repositorio) permite modelar dependencias entre etiquetas consecutivas, lo que reduce secuencias de diacríticos inválidas y mejora la coherencia local de la vocalización.
 
-Los datos concretos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. El autor sí menciona segmentación a nivel de carácter con proyección sub-token y embeddings de segmentación proclítico/raíz/enclítico para desambiguar clíticos, lo que sugiere un preprocesado morfológico explícito. Otra innovación declarada es la garantía de preservación exacta de la entrada: el modelo no puede eliminar ni duplicar caracteres porque la tarea es de etiquetado alineado, no de generación libre.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del corpus, el uso de RLHF/DPO ni detalles del procedimiento de ajuste fino. El modelo se publica con código propio (`custom_code`), por lo que la definición exacta de la cabeza y del CRF debe consultarse en el repositorio. La referencia arXiv 2407.03236 aparece en los tags del modelo y probablemente documenta la metodología, pero su contenido no se ha verificado aquí.
 
 ## Capacidades
 
-- Diacritización completa de texto árabe: inserción de harakat a nivel de carácter sobre texto sin vocalizar.
-- Distinción entre diacríticos internos del lexema y terminaciones de caso (*i'rab*), gracias a las cabezas desacopladas.
-- Resolución de ambigüedad de clíticos y morfemas mediante embeddings de segmentación proclítico/raíz/enclítico.
-- Aplicación de restricciones fonotácticas globales mediante la matriz de transición CRF y decodificación Viterbi.
-- Preservación exacta de consonantes, dígitos y signos de puntuación: la model card declara 0,00 % de alucinación y cero tokens perdidos o repeticiones desbocadas.
-- Inferencia por lotes (*batching*), con `batch_size` configurable (el ejemplo usa 64).
-- Cobertura de registros: árabe estándar moderno, árabe clásico/coránico y discurso periodístico, según los ejemplos de la model card.
-- No dispone de tool calling, function calling, soporte de agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento: es un etiquetador de tokens, no un modelo de propósito general.
+- Diacritización de texto árabe no vocalizado a nivel de carácter, incluyendo vocales de caso finales.
+- Etiquetado de tokens con decodificación estructurada mediante CRF, que impone coherencia entre marcas adyacentes.
+- Salida alineada con la entrada carácter a carácter, apta para reconstruir el texto vocalizado sin cambios en el contenido léxico.
+- Manejo de texto árabe estándar moderno y, por la base MARBERTv2, cierta cobertura de variantes dialectales.
+- Integración en pipelines de NLP como tarea de `token-classification` con la API de Transformers.
+- No soporta generación de texto libre, tool calling, razonamiento multi-paso ni capacidades multimodales.
+- No dispone de modo de razonamiento explícito ni de etiquetas think.
 
 ## Casos de uso
 
-- Vocalización de corpus para TTS en árabe: los sistemas de síntesis de voz necesitan las harakat para pronunciar correctamente; Tashkeel-v3 puede vocalizar lotes de frases a más de 1.000 frases por segundo, suficiente para procesar corpus completos sin cuello de botella.
-- Preprocesado para pipelines de NLP árabe: la diacritización reduce la ambigüedad morfológica y mejora el rendimiento de analizadores sintácticos, lematizadores y sistemas de traducción automática que se entrenan sobre texto vocalizado.
-- Preparación de textos religiosos y clásicos: el modelo declara buen rendimiento en árabe coránico y clásico (la model card incluye un ejemplo del Corán), útil para editar o verificar vocalización en publicaciones digitales.
-- Corrección y normalización de transcripciones periodísticas: el corpus CATT corresponde a discurso de noticias; el modelo puede vocalizar titulares y cuerpos de noticia para archivos de medios o para subtitulado.
-- Enseñanza del árabe y materiales didácticos: generación automática de textos vocalizados para estudiantes, actividad costosa y propensa a errores cuando se hace manualmente.
-- Anotación asistida de datasets: uso del modelo como preanotador de harakat en corpus que después revisa un lingüista, reduciendo el coste de anotación manual a nivel de carácter.
-- Investigación en morfología árabe: las dos cabezas separadas permiten analizar por separado los errores en diacríticos internos y en terminaciones de caso, útil para estudiar fenómenos de *i'rab* en distintos registros.
-- Búsqueda y recuperación de información: normalizar el texto a una forma vocalizada puede mejorar la coincidencia en sistemas de búsqueda sobre corpus árabes heterogéneos.
+- Síntesis de voz en árabe (TTS): la vocalización previa del texto es necesaria para que el motor de voz pronuncie correctamente homógrafos como كتب (kataba/kitāb); el modelo proporciona la secuencia de harakat carácter a carácter que consume el front-end fonético.
+- Generación de material didáctico vocalizado: escuelas y plataformas de enseñanza del árabe pueden producir textos con diacríticos completos para niveles iniciales, donde la lectura sin vocalización es inviable.
+- Normalización en pipelines de búsqueda y recuperación: la diacritización permite indexar y comparar formas vocalizadas con no vocalizadas, mejorando la coincidencia en corpus mixtos.
+- Preprocesamiento para análisis morfológico y desambiguación léxica: las marcas de caso y voz aportan información gramatical que alimenta etiquetadores posteriores.
+- Lectura asistida y accesibilidad: aplicaciones que añaden vocalización a textos digitales para lectores con dificultades o para usuarios no nativos.
+- Enriquecimiento de corpus y anotación semiautomática: el modelo puede preanotar grandes volúmenes de texto árabe que después se revisan manualmente, reduciendo el coste de creación de datasets vocalizados.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en `Misraj/SadeedDiac-25` (1.200 frases). DER y WER son métricas de error: cuanto más bajo, mejor. CE indica que se contabilizan los errores de diacritización de la propia frase, no solo del subconjunto correcto.
+Resultados declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
-| Modelo / sistema | Frases evaluadas | Alucinación | DER total (CE) | DER morfológico | WER total (CE) | WER morfológico | Velocidad |
-|---|---|---|---|---|---|---|---|
-| Claude-3.7-Sonnet | 1.190 / 1.200 | 0,82 % | 1,39 % | 0,77 % | 4,67 % | 2,31 % | ~5 frases/s |
-| Tashkeel-v3 | 1.200 / 1.200 | 0,00 % | 2,85 % | 2,13 % | 7,91 % | 5,54 % | ~1.164 frases/s |
-| Tashkeel-v2 | 1.200 / 1.200 | 0,00 % | 2,85 % | 2,13 % | 8,02 % | 5,66 % | ~898 frases/s |
-| Gemini-Flash-2.0 | 1.186 / 1.200 | 1,17 % | 3,19 % | 2,38 % | 7,99 % | 5,50 % | ~20 frases/s |
-| Tashkeel-50M (v1) | 12 / 1.200 | ~99,0 % | 3,08 % | 2,26 % | 9,56 % | 6,77 % | ~25 frases/s |
-| GPT-4 | 1.188 / 1.200 | 1,02 % | 3,86 % | 3,86 % | 5,27 % | 10,93 % | ~10 frases/s |
-| Sadeed (paper) | 1.114 / 1.200 | 7,19 % | 7,29 % | 5,26 % | 13,74 % | 9,92 % | ~35 frases/s |
-| tash2 (50M) | 1.199 / 1.200 | 0,08 % | 15,29 % | 11,41 % | 24,36 % | 20,40 % | ~25 frases/s |
+| Dataset | Metrica | Valor |
+|---|---|---|
+| SadeedDiac-25 (Misraj/SadeedDiac-25) | Total DER (con vocales de caso) | 2,26 |
+| SadeedDiac-25 (Misraj/SadeedDiac-25) | Total WER (con vocales de caso) | 6,63 |
+| CATT benchmark (Bisher/CATT_benchmark) | Total DER (con vocales de caso) | 4,98 |
+| CATT benchmark (Bisher/CATT_benchmark) | Total WER (con vocales de caso) | 14,04 |
 
-Resultados fuera de dominio en `Bisher/CATT_benchmark` (742 frases):
-
-| Modelo / sistema | Frases evaluadas | Alucinación | DER total (CE) | DER morfológico | WER total (CE) | WER morfológico | Velocidad |
-|---|---|---|---|---|---|---|---|
-| Tashkeel-v3 | 742 / 742 | 0,00 % | 6,37 % | 5,33 % | 17,39 % | 14,84 % | ~1.523 frases/s |
-| Tashkeel-v2 | 742 / 742 | 0,00 % | 6,41 % | 5,35 % | 17,66 % | 15,01 % | ~1.470 frases/s |
-
-Advertencia: todas estas cifras proceden de la model card del autor y no se han verificado de forma independiente. Las puntuaciones de los LLM causales se calcularon únicamente sobre el subconjunto de generaciones sin alucinación, según la propia nota metodológica de la model card, lo que limita la comparabilidad directa. No se especifica el modelo de GPU empleado para medir las velocidades.
+No se han publicado en la información disponible resultados comparativos con otros modelos de diacritización en las mismas métricas.
 
 ## Requisitos de hardware
 
-- Al tratarse de un modelo de ~171,6 M de parámetros, la inferencia es muy ligera. Estimación orientativa (no publicada por el autor): en FP32 los pesos ocupan aproximadamente 0,7 GB de VRAM; en FP16/BF16, unos 0,35 GB. Añadiendo activaciones y estados del CRF/Viterbi, un presupuesto de 1 a 2 GB de VRAM es suficiente para lotes moderados.
-- Cabe con holgura en GPUs de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs con 4-6 GB de VRAM. También puede ejecutarse en CPU, aunque con menor throughput.
-- GPUs de datacenter (A100, H100, L40S) resultan útiles únicamente para servir lotes muy grandes en paralelo o para maximizar el throughput por segundo.
-- El flujo de despliegue documentado por el autor es PyTorch + `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)`, más la librería `pyarabic` para el pre/postprocesado. Requiere `torch`, `transformers` y `pyarabic`.
-- Despliegue con vLLM, llama.cpp, Ollama o TGI: no disponible en la información proporcionada. Son servidores orientados a modelos generativos, y este es un modelo de token-classification con código personalizado y decodificación Viterbi, por lo que la ruta natural es servir el modelo con `transformers` detrás de un servidor propio (por ejemplo FastAPI).
-- Latencia y throughput: según el autor, ~1.164 frases/s en `SadeedDiac-25` y ~1.523 frases/s en `CATT` en una sola GPU NVIDIA, con lotes de hasta 64 frases. El autor no indica qué GPU se usó.
+- VRAM estimada para inferencia en fp32: en torno a 0,7 GB solo para pesos (171,6 M de parámetros), más overhead de activaciones y del CRF; en la práctica, menos de 2 GB.
+- En fp16/bf16 los pesos ocupan aproximadamente 0,35 GB, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque para este tamaño las GPU de gama media son suficientes.
+- Cabe en CPU para inferencia por lotes pequeños, con latencia mayor pero viable dado el tamaño reducido.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` (necesario por el código propio y el CRF), TorchScript o exportación ONNX si se valida la compatibilidad de la capa CRF; vLLM, llama.cpp, Ollama y TGI no son adecuados porque el modelo no es generativo.
+- Throughput y latencia: no disponibles en la información proporcionada; al ser un encoder de 171 M de parámetros, se espera un procesamiento de miles de tokens por segundo en GPU, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Enfoque | DER (SadeedDiac-25) | Alucinación | Licencia |
-|---|---|---|---|---|---|---|
-| Tashkeel-v3 | Etiquetador (MARBERTv2 + BiLSTM + CRF) | 171,6 M | Diacritización supervisada a nivel de carácter | 2,85 % | 0,00 % | Apache-2.0 |
-| Tashkeel-v2 | Etiquetador (predecesor) | No disponible | Diacritización supervisada | 2,85 % | 0,00 % | No disponible |
-| Sadeed (paper) | Sistema publicado | No disponible | Diacritización con dataset propio | 7,29 % | 7,19 % | No disponible |
-| tash2 (50M) | Etiquetador pequeño | ~50 M | Diacritización ligera | 15,29 % | 0,08 % | No disponible |
-| GPT-4 / Claude-3.7-Sonnet / Gemini-Flash-2.0 | LLM generativo generalista | No disponible | Prompting en lenguaje natural | 3,86 % / 1,39 % / 3,19 % | 1,02 % / 0,82 % / 1,17 % | Propietarias |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Tashkeel-v3 | 171,6 M | Diacritizacion arabe (token classification) | no disponible | Apache 2.0 | Restringido (gated) |
+| Modelos de diacritizacion basados en MARBERTv2 | ~163 M (encoder base) | Diacritizacion arabe | no disponible | depende del autor | no disponible |
+| CATT (sistema de referencia del benchmark) | no disponible | Diacritizacion arabe | no disponible | no disponible | no disponible |
 
-La comparación con LLM generativos es asimétrica: Claude-3.7-Sonnet obtiene mejor DER cuando acierta, pero falla o alucina en torno al 1 % de las frases y es entre dos y tres órdenes de magnitud más lento (~5 frases/s frente a ~1.164 frases/s). Tashkeel-v3 y su predecesor v2 empatan en DER en el benchmark en dominio y solo se diferencian ligeramente en WER y en velocidad.
+No se dispone en la información proporcionada de datos suficientes para comparar parámetros, contexto y rendimiento con alternativas concretas de la misma categoría; la comparativa queda limitada a la referencia del benchmark CATT y a la base MARBERTv2.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo procesa árabe. No soporta ningún otro idioma.
-- Alcance restringido a diacritización: no genera texto libre, no responde preguntas, no hace tool calling ni razonamiento multi-paso. Usarlo fuera de su tarea producirá resultados sin sentido.
-- Longitud de contexto no documentada: se desconoce el máximo de tokens por frase o documento. Las velocidades reportadas son por frase, no por documento largo.
-- Caída de rendimiento fuera de dominio: el DER sube de 2,85 % en `SadeedDiac-25` a 6,37 % en `CATT` (discurso periodístico), y el WER de 7,91 % a 17,39 %. En registros alejados del entrenamiento (dialectos, redes sociales, texto técnico) el error podría ser mayor.
-- Cifras autodeclaradas: los benchmarks y la tasa de alucinación del 0,00 % provienen de la model card del autor; no consta verificación independiente ni publicación revisada por pares.
-- Comparabilidad limitada: los LLM se evaluaron solo sobre generaciones no alucinadas, de modo que sus métricas de error están sesgadas a la baja.
-- Código personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio del autor. Conviene auditar ese código antes de usarlo en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta y fecha de creación declarada en 2026-09-18: tracción y mantenimiento comunitario desconocidos.
-- Licencia Apache-2.0: permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de copyright y la licencia, y se documenten los cambios. No incluye garantías.
-- Riesgo de sesgo: no se han publicado análisis de sesgo. En diacritización, el sesgo se manifestaría como un peor rendimiento sistemático en variedades dialectales o en textos con préstamos y nombres propios.
-- Riesgo de alucinación: estructuralmente bajo, porque la tarea es de etiquetado alineado con la entrada y preserva cada carácter; el modo de fallo esperable es una haraka incorrecta o ausente, no texto inventado ni tokens perdidos.
-- En el ejemplo de código de la model card aparece `.cuda()`, que fallará si no hay GPU disponible o si se ejecuta en un entorno sin CUDA.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Requiere `trust_remote_code=True` por el uso de código propio y de la capa CRF; conviene auditar ese código antes de desplegarlo en producción.
+- Especializado exclusivamente en árabe; no procesa otros idiomas ni tareas generativas.
+- Riesgo de error en palabras ambiguas u homógrafas, en texto dialectal muy alejado del árabe estándar y en nombres propios o préstamos, donde la vocalización correcta depende del contexto.
+- Las métricas declaradas no están verificadas de forma independiente y proceden del propio autor.
+- No se documentan sesgos concretos en la información disponible; al tratarse de un modelo entrenado sobre corpus árabe, puede heredar los sesgos de dichas fuentes.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones adicionales del acceso gated deben revisarse antes de su explotación.
+- No apto para generación de texto, razonamiento, tool calling ni tareas multimodales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahmedsamirtarjama/Tashkeel-v3
-- Benchmark `Misraj/SadeedDiac-25`: https://huggingface.co/datasets/Misraj/SadeedDiac-25
-- Benchmark `Bisher/CATT_benchmark`: https://huggingface.co/datasets/Bisher/CATT_benchmark
-- Cita del autor (BibTeX, entrada incompleta en la model card): Ahmed Samir, "Tashkeel-v3: SOTA Arabic Diacritization with Morpheme-Aware MARBERT and Linear-Chain CRF", 2026.
-- Paper, repositorio de código, demo o blog adicionales: no disponible. La búsqueda web realizada no devolvió ningún resultado relacionado con el modelo; los enlaces obtenidos trataban sobre el Día Mundial de las Abejas y no guardan relación con esta ficha.
+- Hugging Face: https://huggingface.co/ahmedsamirtarjama/Tashkeel-v3
+- Modelo base MARBERTv2: https://huggingface.co/UBC-NLP/MARBERTv2
+- Dataset SadeedDiac-25: https://huggingface.co/datasets/Misraj/SadeedDiac-25
+- Benchmark CATT: https://huggingface.co/datasets/Bisher/CATT_benchmark
+- Paper referenciado en los tags: https://arxiv.org/abs/2407.03236

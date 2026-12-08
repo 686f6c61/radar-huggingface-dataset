@@ -2,99 +2,111 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo entrenado desde cero, sino una cuantizacion EXL3 de 4,90 bits por peso (bpw) del modelo Calandracas/Qwen3.8-27B-heretic-ara, que a su vez es una variante optimizada de Qwen/Qwen3.8-27B. La publica el usuario Calandracas bajo licencia Apache 2.0 y esta pensada para ejecutarse en runtimes compatibles con ExLlamaV3, como TabbyAPI. El objetivo es reducir el coste de memoria del modelo original manteniendo la fidelidad de salida respecto al source en bf16, medida como divergencia KL (KLD).
+Qwen3.8-27B-heretic-ara-exl3-SC-4.90bpw es una cuantización EXL3 de 4,90 bits por peso (bpw) del modelo Qwen3.8-27B-heretic-ara, una variante "abliterated" (decensurada) del Qwen3.8-27B de Alibaba. El autor de esta conversión es el usuario Calandracas, que aplica el pipeline de auto-calibración (SC) de ExLlamaV3 sobre la variante ARA publicada por Trohrbaugh. El objetivo es doble: por un lado, reducir el peso del modelo original de 27B a un formato de 4 bits que quepa en GPUs de consumo; por otro, eliminar los mecanismos de rechazo del modelo base mediante la técnica Arbitrary-Rank Ablation (ARA).
 
-El rasgo diferencial es el uso del pipeline de cuantizacion autocalibrada (SC) de ExLlamaV3: en lugar de aplicar una tasa de bits uniforme, se mide la sensibilidad de cada tensor mediante inyeccion de ruido con forma LDLQ y se resuelve una asignacion exacta de presupuesto a 4,5 bpw, promoviendo despues los tensores mas criticos a 6 bits. El resultado son 400 tensores cuantizados con tasas de 4 o 6 bits, lm_head a 8 bits, cabecera MTP a 4 bits y embeddings y torre de vision en bf16. La calibracion se hizo con una traza autogenerada de aproximadamente 726 000 tokens de salida conversacional y de razonamiento del propio modelo en 19 idiomas, en lugar del corpus web por defecto.
+El modelo base Qwen3.8-27B es un transformer denso de 27.000 millones de parámetros con arquitectura híbrida: combina capas de atención lineal Gated DeltaNet con capas de atención completa (Gated Attention), en un layout de 16 bloques que alternan ambos tipos. Incorpora además un codificador de visión nativo (es un modelo image-text-to-text) y una cabeza de predicción multi-token (MTP). El contexto nativo es de 262.144 tokens, extensible hasta 1.000.000.
 
-Es relevante ahora porque demuestra una via practica para servir modelos de ~27 000 millones de parametros en GPUs de consumo y en hardware AMD: el autor reporta mas de 90 tok/s en 2x RX 7900 XTX con MTP=4. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de estas cifras.
+La relevancia de esta ficha radica en que documenta una conversión de cuantización concreta, con métricas de calidad medidas (KLD frente al modelo en bf16) y un proceso de abliteración con parámetros reproducibles. No es un modelo oficial de Qwen, sino un artefacto de la comunidad orientado a despliegues en hardware AMD con ExLlamaV3 (TabbyAPI), y su licencia declarada es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (el repositorio es una cuantizacion; el identificador del modelo base sugiere una arquitectura transformer de la familia Qwen3.8, no confirmada) |
-| Parametros totales | aproximadamente 27 000 millones, deducido del identificador Qwen3.8-27B; no confirmado en la tarjeta |
-| Parametros activos | no disponible (no se indica si el modelo base es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 autocalibrada a 4,90 bpw medio: 160 tensores lineales a 4 bpw y 240 a 6 bpw, lm_head a 8 bpw, cabecera MTP a 4 bpw; embeddings y torre de vision en bf16 |
-| Idiomas soportados | no disponible como listado oficial; la traza de calibracion cubre 19 idiomas |
-| Licencia | apache-2.0 |
-| Formato de pesos | EXL3 (para runtimes compatibles con ExLlamaV3); no se especifica el formato de contenedor en la informacion disponible |
+| Arquitectura | Transformer denso híbrido con vision encoder: 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)); MTP head |
+| Parametros totales | 27B (modelo base); 9.953.637.616 parametros almacenados en safetensors (pesos cuantizados, no equivalentes a parametros densos) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.000.000 tokens |
+| Tipos de cuantizacion | EXL3 auto-calibrada (SC) a 4,90 bpw medios; tensores a 4, 6 u 8 bits (lm_head a 8 bpw, MTP a 4 bpw, vision tower y embeddings en bf16) |
+| Idiomas soportados | No disponibles en la informacion proporcionada (la calibracion uso un trace de 19 idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato EXL3, compatible con ExLlamaV3; no compatible con transformers estandar pese al tag de libreria) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no describe la arquitectura del modelo base Qwen3.8-27B ni el procedimiento de entrenamiento del modelo heretic-ara. Lo que si se deduce de la tarjeta es que el modelo original incorpora al menos dos componentes adicionales a un cuerpo transformer: una torre de vision, que se conserva en bf16 pero se declara como "text-only serving", y una cabecera MTP (multi-token prediction), cuantizada a 4 bpw. La presencia de una traza de calibracion con salidas "chat/reasoning" templadas indica que el modelo base esta ajustado para conversacion y razonamiento con plantillas propias. El significado de los sufijos "heretic" y "ara", y el detalle de que tipo de ajuste se aplico (si fue un fine-tune, una ablacion de direcciones de rechazo o un entrenamiento con RLHF/DPO), no se documenta en la informacion disponible.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida de atención: 64 capas organizadas en 16 bloques de cuatro capas cada uno, donde tres capas usan Gated DeltaNet (atención lineal con 48 cabezas para V y 16 para QK, dimensión de cabeza 128) y una capa usa Gated Attention completa (24 cabezas Q, 4 cabezas KV, dimensión 256, RoPE de 64 dimensiones). La dimensión oculta es 5120 y la FFN intermedia es 17.408. El vocabulario es de 248.320 tokens (padded). Se entrenó con predicción multi-token (MTP) en varios pasos, lo que permite decodificación especulativa nativa y acelera la generación.
 
-Lo que si esta plenamente documentado es el proceso de cuantizacion, que es la aportacion tecnica real de este repositorio. Se ejecuto la cadena sc_trace, sc_rfn_probe, sc_measure --shaped, sc_optimize y convert con las opciones -rcp y -cd. Primero se midio la sensibilidad de cada tensor en el modelo sin cuantizar mediante inyeccion de ruido con forma LDLQ y un objetivo de KLD contra la salida limpia, con amplitudes ancladas a una conversion previa a 4,5 bpw. Con esas medidas se resolvio una asignacion voraz exacta del presupuesto de bits a 4,5 bpw y despues se restringio a las tasas que mantienen activas las rutas de kernel rapidas por lotes y de MTP, lo que obligo a promover cinco tensores de K=5 a K=6. La compensacion LDLQ se calibro sobre la traza autogenerada de unos 726 000 tokens en 19 idiomas, en dominio, en lugar del mix de corpus web por defecto. El resultado medido es una KLD media de 0,004659 frente al source en bf16, frente a 0,005923 de la variante SC a 4,50 bpw antes de la promocion y 0,018280 de una EXL3 uniforme a 4,5 bpw con criterio ends-first.
+Sobre el modelo base, el autor aplicó la técnica ARA (Arbitrary-Rank Ablation) mediante un fork personalizado de Heretic v1.2.0, con ablación entre las capas 26 y 56, pesos de preservación de comportamiento bueno de 0,9432, de estímulo de comportamiento malo de 0,0009 y de sobrecorrección de 0,5038, con 10 vecinos. Posteriormente aplicó el pipeline SC de ExLlamaV3: `sc_trace`, `sc_rfn_probe`, `sc_measure --shaped`, `sc_optimize` y `convert -rcp -cd`. La calibración se hizo sobre un trace auto-generado de ~726.000 tokens de salida conversacional y de razonamiento del propio modelo en 19 idiomas, en lugar del corpus web por defecto. La asignación de bits por tensor se resolvió como una optimización greedy exacta con presupuesto de 4,5 bpw, y luego se promovieron 5 tensores de K=6 para mantener los kernels rápidos (solo tasas 4, 6 u 8 bits).
 
 ## Capacidades
 
-- Generacion de texto conversacional y de razonamiento: la traza de calibracion se construyo a partir de salidas templadas de chat y razonamiento del propio modelo, lo que confirma que el modelo base expone ese modo de uso.
-- Capacidades multimodales en el modelo base: existe una torre de vision en el checkpoint, aunque en este repositorio se mantiene en bf16 y se declara servicio solo de texto, por lo que la inferencia visual no esta soportada de facto.
-- Prediccion multi-token: la cabecera MTP se conserva cuantizada a 4 bpw y se uso para las mediciones de throughput, de modo que la decodificacion especulativa con MTP es una capacidad operativa en los runtimes compatibles.
-- Multilingue: la traza de calibracion abarca 19 idiomas, pero no se publica la lista ni la cobertura por idioma.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada como capacidad declarada; solo se menciona que la traza incluye salidas de razonamiento.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento activado por defecto y control flexible (`reasoning_effort`, `preserve_thinking`).
+- Comprensión de imágenes y vídeos de forma nativa (modelo vision-language), incluyendo diagramas STEM, documentos y vídeos de hasta una hora.
+- Generación y edición de código, con mejoras declaradas en tareas de programación y trabajo profesional.
+- Ejecución de agentes autónomos y tareas de horizonte largo, con manejo de retroalimentación del entorno.
+- Soporte de tool calling / function calling y de harnesses de desarrollo populares (según la model card del modelo base).
+- Capacidades multilingües (el trace de calibración cubre 19 idiomas; la lista oficial de idiomas no está disponible).
+- Decodificación especulativa mediante la cabeza MTP entrenada.
+- Capacidad de rechazo eliminada por abliteración: 0/100 rechazos frente a 99/100 del modelo original.
 
 ## Casos de uso
 
-- Despliegue de un modelo de ~27 000 millones de parametros en hardware de gama alta de consumo: al ocupar aproximadamente 4,90 bits por peso en el cuerpo, el checkpoint permite servir una clase de modelo que en bf16 requeriria del orden de 54 GB solo en pesos, en GPUs de 24 GB con contexto moderado.
-- Inferencia de alto rendimiento en AMD: el autor reporta mas de 90 tok/s en 2x RX 7900 XTX con MTP=4, lo que hace viable el uso en estaciones con GPUs RDNA3 bajo ROCm en lugar de CUDA.
-- Servicio de chat multiusuario con TabbyAPI: al conservar tasas de tensor restringidas a K=4 y K=6, se mantienen las rutas de kernel por lotes rapidas, lo que favorece escenarios de concurrencia moderada en un servidor de inferencia.
-- Generacion de razonamiento y texto largo en local: la calibracion en dominio sobre salidas de razonamiento del propio modelo reduce la degradacion en ese tipo de generaciones frente a una cuantizacion uniforme, segun la KLD medida.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio sirve como caso de referencia reproducible para comparar asignacion uniforme frente a asignacion por sensibilidad, con metricas KLD publicadas para tres configuraciones.
-- Sustitucion de un despliegue bf16 con restriccion de VRAM: cuando el modelo original ya funciona pero no cabe con el contexto necesario, esta version permite mantener el mismo runtime (ExLlamaV3) reduciendo la huella de memoria a costa de una KLD media de 0,004659.
-- Prototipado de aplicaciones multilingues: la calibracion cubre 19 idiomas, lo que reduce el riesgo de degradacion desproporcionada en idiomas no ingleses, aunque no se publica la lista de idiomas ni evaluaciones por idioma.
+- Asistencia conversacional sin restricciones de contenido: el proceso de abliteración elimina los rechazos (0/100), lo que lo hace adecuado para investigación sobre alineación, red teaming y estudios de comportamiento de modelos decensurados.
+- Procesamiento de documentos largos con imágenes: gracias a los 262.144 tokens de contexto nativo y al codificador de visión, puede analizar informes, contratos o papers con figuras y tablas en una sola pasada.
+- Análisis de vídeo de larga duración: la comprensión nativa de vídeo permite resumir o extraer información de grabaciones de hasta una hora, útil en auditoría de reuniones o monitorización.
+- Agentes autónomos de horizonte largo: el modelo base está optimizado para planificación autónoma y manejo de feedback del entorno, por lo que encaja en pipelines de automatización de tareas multi-paso con tool calling.
+- Generación de código en producción: puede integrarse en pipelines de CI/CD o asistentes de IDE que requieran contexto largo de repositorio y razonamiento sobre múltiples archivos.
+- Despliegue en hardware AMD de consumo/prosumer: al estar en formato EXL3 con tasas de tensor 4/6 bits, se ejecuta en ExLlamaV3 y TabbyAPI sobre GPUs como la RX 7900 XTX, con más de 90 tok/s medidos con MTP=4 en 2× RX 7900 XTX.
+- Investigación sobre cuantización: sirve como referencia reproducible de cuantización auto-calibrada, con métricas KLD publicadas y pipeline documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni metricas equivalentes). El unico dato cuantitativo de calidad es la divergencia KL frente al source en bf16, medida sobre 6 filas de 1024 tokens de la traza en dominio.
+Calidad de cuantización (KLD frente al modelo en bf16, 6×1024 tokens del trace in-domain):
 
-| Cuantizacion | KLD media vs bf16 |
+| Cuantizacion | KLD medio |
 |---|---|
 | EXL3 uniforme 4,5 bpw (ends-first) | 0,018280 |
-| SC 4,50 bpw (antes de la promocion K=5 a K=6) | 0,005923 |
-| SC 4,90 bpw (este repositorio) | 0,004659 |
+| SC 4,50 bpw (antes de la promocion K=5→6) | 0,005923 |
+| SC 4,90 bpw (este repo) | 0,004659 |
+
+Rendimiento de la abliteración:
+
+| Metrica | Este modelo | Qwen/Qwen3.8-27B original |
+|---|---|---|
+| Divergencia KL | 0,0535 | 0 (por definicion) |
+| Rechazos | 0/100 | 99/100 |
+
+Rendimiento de inferencia: más de 90 tok/s con MTP=4 en 2× RX 7900 XTX (dato del autor).
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible para este artefacto cuantizado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: aproximadamente 16,5 GB correspondientes al cuerpo cuantizado (27 000 millones de parametros a 4,90 bits por peso, es decir 0,6125 bytes por parametro). Es una estimacion aritmetica, no una cifra publicada por el autor.
-- Componentes adicionales en precision alta: embeddings y torre de vision en bf16 y lm_head a 8 bits suman varios gigabytes extra; no se publica el desglose exacto, por lo que el total real de pesos podria situarse en el entorno de 19 a 21 GB segun la configuracion del modelo base.
-- Cache KV: no disponible; condiciona la longitud de contexto alcanzable en una GPU de 24 GB.
-- GPU verificadas por el autor: 2x RX 7900 XTX (24 GB cada una), con las que se midieron mas de 90 tok/s con MTP=4.
-- GPUs plausibles por capacidad de memoria: RTX 4090, RTX 3090, RX 7900 XTX y tarjetas de 24 GB en adelante, siempre que el runtime EXL3 este disponible para la plataforma. No se han publicado mediciones para estas tarjetas.
-- Opciones de despliegue: ExLlamaV3 y runtimes compatibles como TabbyAPI. No se distribuye GGUF, por lo que llama.cpp y Ollama no pueden consumir el checkpoint tal cual sin una reconversion.
-- Latencia y throughput: mas de 90 tok/s en 2x RX 7900 XTX con MTP=4 (medicion del autor, sin datos de latencia por token ni de rendimiento en otras plataformas).
+- VRAM estimada: el repo ocupa 19,9 GB en disco; en inferencia EXL3 a 4,90 bpw se necesita aproximadamente esa cifra más overhead de contexto KV. Con contexto largo (262K tokens) el consumo de KV crece de forma significativa y puede requerir múltiples GPUs o cuantización del KV cache.
+- GPUs recomendadas: el autor reporta 2× RX 7900 XTX (48 GB combinados) para más de 90 tok/s con MTP=4. En el ecosistema NVIDIA, una RTX 4090 (24 GB) queda justa para el modelo solo, y una A100 40/80 GB o H100 ofrecen margen para contexto extendido.
+- Cabe en GPU de consumo: sí, en GPUs de 24 GB o más con contexto moderado; para contexto completo se recomienda 48 GB o más.
+- Opciones de despliegue: ExLlamaV3 y TabbyAPI (soporte nativo del formato EXL3); no es compatible directamente con vLLM, llama.cpp, Ollama o TGI en este formato, aunque el modelo base sí lo es en su formato original.
+- Latencia y throughput: más de 90 tok/s medidos en 2× RX 7900 XTX con MTP=4; no hay datos de latencia para otras configuraciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de otros modelos comparables (parametros, contexto, rendimiento o licencia) en la informacion proporcionada, por lo que la comparativa externa queda como no disponible. La unica comparacion documentada es interna, entre las tres configuraciones de cuantizacion evaluadas por el autor:
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Este modelo (Qwen3.8-27B-heretic-ara EXL3 SC 4.90bpw) | 27B (9,95B almacenados) | 262K (hasta 1M) | Apache 2.0 | EXL3 safetensors | Abliterado, calibracion SC, KLD 0,004659 |
+| Qwen/Qwen3.8-27B | 27B | 262K (hasta 1M) | Apache 2.0 | safetensors bf16 | Modelo base oficial, con rechazos (99/100) |
+| Trohrbaugh/Qwen3.8-27B-heretic-ara | 27B | 262K (hasta 1M) | Apache 2.0 | safetensors bf16 | Variante abliterada sin cuantizar, predecesora directa |
+| EXL3 uniforme 4,5 bpw del mismo modelo | 27B | 262K | Apache 2.0 | EXL3 | Referencia de cuantizacion, KLD 0,018280 |
 
-| Variante | bpw medio | KLD media vs bf16 | Notas |
-|---|---|---|---|
-| EXL3 uniforme 4,5 bpw (ends-first) | 4,5 | 0,018280 | Referencia de asignacion uniforme |
-| EXL3 SC 4,50 bpw | 4,50 | 0,005923 | Asignacion por sensibilidad, antes de la promocion K=5 a K=6 |
-| EXL3 SC 4,90 bpw (este repositorio) | 4,90 | 0,004659 | 160 tensores a 4 bpw, 240 a 6 bpw, lm_head a 8 bpw, MTP a 4 bpw |
+No se dispone de datos de benchmarks comparativos estándar entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Validacion nula por parte de la comunidad: 0 descargas y 0 likes en el momento de la consulta, sin evaluaciones independientes que confirmen la KLD reportada ni el throughput declarado.
-- Sesgos y comportamiento del modelo base: al ser una cuantizacion de una variante "heretic-ara", hereda cualquier modificacion de alineamiento que se haya aplicado en ese ajuste. El sufijo "heretic" no se explica en la tarjeta; si corresponde a una atenuacion del comportamiento de rechazo, el riesgo de generar contenido inapropiado o dañino aumenta y no hay evaluacion de seguridad publicada.
-- Riesgo de alucinacion: no se publica ninguna medicion de veracidad (TruthfulQA, tasas de alucinacion en resumen o RAG), por lo que el comportamiento en ese eje es desconocido y probablemente heredado del modelo base.
-- Degradacion por cuantizacion: aunque la KLD es baja, no es cero (0,004659). Los efectos son mas probables en tareas de contexto largo, razonamiento de muchos pasos, codigo de baja frecuencia y matematicas de precision. Los embeddings y la torre de vision permanecen en bf16, pero el cuerpo no.
-- Calibracion en dominio: la traza de calibracion son 726 000 tokens generados por el propio modelo. Esto optimiza la fidelidad en dominios parecidos a sus propias salidas y puede no representar dominios muy distintos (documentos legales, texto cientifico, corpus con jerga tecnica).
-- Idiomas: se mencionan 19 idiomas en la calibracion, pero no se publica la lista, el reparto de tokens por idioma ni evaluaciones por idioma. El rendimiento en idiomas poco representados es desconocido.
-- Contexto: la longitud de contexto soportada no se especifica, y el limite practico dependera de la cache KV y de la VRAM disponible.
-- Dependencia de runtime: el checkpoint esta atado a EXL3 y a ExLlamaV3/TabbyAPI. No hay GGUF, lo que descarta llama.cpp, Ollama y otras rutas de despliegue habituales, y reduce la portabilidad.
-- Restricciones de licencia: la tarjeta declara apache-2.0, lo que en principio permite uso comercial, pero conviene verificar la licencia del modelo base Qwen/Qwen3.8-27B y del intermedio heretic-ara, ya que una cuantizacion no puede relajar las condiciones de la obra derivada.
-- Uso multimodal: la torre de vision se conserva en el checkpoint pero el autor la declara para servicio solo de texto, por lo que no debe asumirse capacidad de vision en produccion.
-- Fechas: el repositorio esta creado y actualizado el 2026-10-13, con menos de un minuto entre ambos eventos, lo que sugiere una publicacion sin revision posterior.
+- Modelo decensurado: la abliteración elimina los rechazos, por lo que puede generar contenido inapropiado, ofensivo o peligroso; no es apto para aplicaciones de cara al público sin filtros adicionales.
+- La divergencia KL de 0,0535 respecto al original indica que la abliteración altera la distribución de salida de forma medible; puede degradar ligeramente capacidades en tareas sensibles.
+- Riesgo de alucinación inherente a los modelos de lenguaje; el modo de pensamiento activado por defecto puede incrementar la latencia y el consumo de tokens.
+- El formato EXL3 solo es compatible con ExLlamaV3 y TabbyAPI; no funciona con transformers estándar, vLLM, llama.cpp ni Ollama pese al tag `transformers` del repo.
+- El contexto completo de 262K-1M exige hardware significativo; en GPUs de consumo el contexto práctico es mucho menor.
+- La lista oficial de idiomas no está disponible; aunque la calibración cubrió 19 idiomas, no se garantiza un rendimiento uniforme en todos ellos.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterado; el cumplimiento normativo recae en el desplegador.
+- El número de descargas (47) y likes (0) indica poca validación comunitaria; conviene evaluar el modelo en el caso de uso concreto antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Calandracas/Qwen3.8-27B-heretic-ara-exl3-SC-4.90bpw
-- Modelo base intermedio (heretic-ara): https://huggingface.co/Calandracas/Qwen3.8-27B-heretic-ara
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
-- ExLlamaV3 (runtime recomendado): https://github.com/turboderp-org/exllamav3
-- TabbyAPI: mencionado en la tarjeta como runtime compatible, sin URL en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/Calandracas/Qwen3.8-27B-heretic-ara-exl3-SC-4.90bpw
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-27B
+- Variante abliterada sin cuantizar: https://huggingface.co/Trohrbaugh/Qwen3.8-27B-heretic-ara
+- Repositorio Heretic: https://github.com/p-e-w/heretic
+- Fork de Heretic usado: https://github.com/timrohrbaugh/heretic
+- Pull request de ARA: https://github.com/p-e-w/heretic/pull/211
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Qwen Cloud (servicio oficial): https://www.qwencloud.com
+- Overview de Qwen3.8-27B: https://www.qwencloud.com/models/qwen3.8-27b

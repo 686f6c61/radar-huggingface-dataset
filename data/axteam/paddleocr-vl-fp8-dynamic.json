@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "axteam/GLM-OCR-FP8-dynamic · Hugging Face",
-      "url": "https://huggingface.co/axteam/GLM-OCR-FP8-dynamic",
-      "snippet": "Image-Text-to-Text model with 1B parameters, built with Transformers. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "PaddleOCR-VL - Hugging Face",
-      "url": "https://huggingface.co/docs/transformers/v5.1.0/en/model_doc/paddleocr_vl",
-      "snippet": "PaddleOCR-VL is a SOTA and resource-efficient model tailored for document parsing. Its core component is PaddleOCR-VL-.9B, a compact yet powerful vision-language model (VLM) that integrates a NaViT-style dynamic resolution visual encoder with the ERNIE-4.5-0.3B language model to enable accurate element recognition."
-    },
-    {
-      "title": "Home - PaddleOCR Documentation",
-      "url": "https://www.paddleocr.ai/main/en/index.html",
-      "snippet": "PaddleOCR-VL - Multilingual Document Parsing via a 0.9B VLM The SOTA and resource-efficient model tailored for document parsing, that supports 109 languages and excels in recognizing complex elements (e.g., text, tables, formulas, and charts), while maintaining minimal resource consumption."
-    },
-    {
-      "title": "Model - PaddleOCR Documentation",
-      "url": "https://www.paddleocr.ai/v2.10.0/en/ppocr/model_list.html",
-      "snippet": "OCR Model List（V3, updated on 2022.4.28） Note Compared with model v2, the 3rd version of the detection model has an improvement in accuracy, and the 2.1 version of the recognition model has optimizations in accuracy and speed with CPU. Compared with models 1.1, which are trained with static graph programming paradigm, models 2.0 or higher are the dynamic graph trained version and achieve ..."
-    },
-    {
-      "title": "PaddleOCR-VL Architecture and Configuration",
-      "url": "https://deepwiki.com/PaddlePaddle/PaddleOCR/2.2.1-paddleocr-vl-architecture-and-configuration",
-      "snippet": "PaddleOCR-VL Architecture and Configuration Relevant source files Purpose and Scope This page documents the internal architecture of the PaddleOCR-VL pipeline, the design of its core Vision-Language Model (VLM), layout detection configurations, preprocessing options, feature modules, and parameter tuning."
-    }
-  ]
+  "sources": []
 }

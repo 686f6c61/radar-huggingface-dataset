@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLX-4bit-mtp es una cuantizacion de 4 bits en formato MLX del modelo Qwen4-35B-A3B, publicada por el usuario mbrown-uno (Unosquare) para su ejecucion en Apple Silicon. El modelo parte de los pesos ya cuantizados de Unsloth y anade la cabeza nativa de prediccion multi-token (MTP) procedente de la build oQ4e de mlx-community, de modo que el runtime omlx pueda aplicar decodificacion especulativa Lightning MTP. Es, por tanto, un artefacto de despliegue mas que un modelo entrenado desde cero: no se modifican los pesos del modelo base, solo se fusionan tensores y entradas de configuracion.
+Qwen4-35B-A3B-MLX-4bit-mtp es una cuantizacion de 4 bits en formato MLX del modelo Qwen4-35B-A3B del equipo Qwen, empaquetada por el usuario mbrown-uno para su ejecucion en Apple Silicon a traves del runtime omlx. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros nominales y 3.000 millones activos por token, segun la nomenclatura A3B, y admite entrada de texto e imagen con una ventana de contexto de hasta un millon de tokens. Los pesos cuantizados proceden del build de Unsloth y se complementan con una cabeza nativa de prediccion multi-token (MTP) tomada de un build de mlx-community, lo que habilita decodificacion especulativa Lightning MTP en omlx.
 
-El modelo base es un MoE multimodal de Qwen con 55.964.571.376 parametros totales en safetensors, de los cuales aproximadamente 3.000 millones estan activos por token (designacion A3B). Acepta entrada de texto e imagen y declara una ventana de contexto de 1 millon de tokens. La cuantizacion emplea 4 bits con grupo de 64 para el grueso de los pesos, 8 bits para embeddings, atencion y hyper-connections, y mantiene la tabla n-gram de 12,8 GB en SSD mediante mmap.
+La relevancia de esta ficha radica en que demuestra el estado del arte de la inferencia local en hardware de consumo de Apple: un modelo MoE de gran tamano con vision y contexto de 1M tokens que cabe en memoria unificada de 128 GB y alcanza entre 126 y 159 tokens por segundo con MTP activado. El repositorio incluye ajustes de configuracion especificos (entradas de cuantizacion `block_inject_weight` y conversion de normas RMS del cabezal MTP al convenio de mlx-lm) para que omlx 0.8.5 o superior pueda cargarlo correctamente.
 
-La relevancia de esta publicacion es practica: permite ejecutar un MoE multimodal de gran contexto en un Mac con memoria unificada, con 22,5 GB de pesos cargados en memoria y velocidades de 107-159 tokens por segundo en un M5 Max de 128 GB. Incluye correcciones especificas para que el checkpoint cargue en omlx 0.8.5, que la version publicada por Unsloth no supera tal cual.
+El modelo pesa 35,4 GB en disco y, con la tabla n-gram de 12,8 GB volcada a SSD mediante mmap, carga unos 22,5 GB de pesos en memoria mas la cache KV. La licencia es Apache-2.0, heredada de las tres fuentes (Qwen, Unsloth y mlx-community), lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Qwen4), con cabeza MTP y tabla n-gram; pesos en formato MLX |
-| Parametros totales | 55.964.571.376 |
-| Parametros activos | Aproximadamente 3.000 millones (designacion A3B del modelo base) |
-| Longitud de contexto | 1.000.000 tokens (segun model card) |
-| Tipos de cuantizacion | 4 bits g64 para el cuerpo; 8 bits en embeddings, atencion y hyper-connections; cabeza MTP con atencion y experto compartido en 8 bits, expertos enrutados en 4 bits, RMSNorm en F32 |
+| Arquitectura | Transformer MoE (qwen4_moe) con torre de vision y cabeza MTP |
+| Parametros totales | 55.964.571.376 (segun safetensors); nominal 35B-A3B |
+| Parametros activos | 3.000 millones (aproximado, segun nomenclatura A3B) |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | 4-bit g64 (grupo de 64), 8-bit en embeddings, atencion y hyper-connections; cabezal MTP: 8-bit atencion y experto compartido, 4-bit expertos enrutados, RMSNorm en F32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), repo de 35,4 GB |
-| Entrada | Texto e imagen (pipeline image-text-to-text) |
-| Runtime requerido | omlx >= 0.8.5 con Trust Remote Code |
-| Memoria en ejecucion | 22,5 GB de pesos con tabla n-gram en SSD, mas KV cache |
+| Formato de pesos | safetensors (MLX), mas ficheros Python de tokenizer y procesamiento |
+| Tamano en disco | 35,4 GB |
+| Memoria en carga | 22,5 GB de pesos (tabla n-gram en SSD) |
+| Runtime requerido | omlx >= 0.8.5 |
+| Cabeza MTP | mtp-weights.safetensors, 76 tensores, 486 MB |
+| Tabla n-gram | 12,8 GB, lectura por mmap desde SSD |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidad multimodal: incorpora una torre de vision y procesa texto e imagen. La variante aqui publicada no reentrena nada; toma los shards de `unsloth/Qwen4-35B-A3B-MLX-4bit` sin cambios byte a byte y les injerta la cabeza MTP del checkpoint `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` (76 tensores, 486 MB). La cabeza MTP anade prediccion multi-token para decodificacion especulativa: el modelo auxiliar propone varios tokens y el modelo principal los valida, aceptando entre el 65 % y el 84 % de los borradores.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con hyper-connections y una torre de vision integrada, disenado para entrada image-text-to-text. La variante aqui descrita no reentrena nada: parte de los shards cuantizados de Unsloth (receta 4-bit g64 con capas sensibles en 8-bit) y les anade la cabeza MTP procedente del build oQ4e de mlx-community, copiada tensor a tensor y con las normas RMS convertidas al convenio `1 + weight` que espera mlx-lm. El proceso de construccion se realizo con la herramienta interna `graft_mtp_head` de Unosquare.
 
-La innovacion tecnica del artefacto esta en dos ajustes de compatibilidad. Primero, se anaden 80 entradas `block_inject_weight` a la configuracion de cuantizacion: mlx-lm guarda las 4 filas de inyeccion de cada bloque hyper-connection dentro de `input_mix_weight_down` (260 = 256 + 4 filas), y omlx 0.8.5 las separa al cargar pero no encontraba sus bits, construyendo una capa de 4 bits para datos de 8 bits y fallando con un error de forma. Segundo, las normas RMS de la cabeza MTP se reescriben en la convencion de mlx-lm (`1 + weight`) en F32, ya que el checkpoint donante almacena el peso plano y, sin esta conversion, todos los borradores de la cabeza se rechazan. Ademas, la tabla n-gram de 12,8 GB se lee desde SSD por mmap (`qwen4_ple_ssd_offload`). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o las fases de RLHF/DPO del modelo base.
+La innovacion principal es la decodificacion especulativa nativa mediante la cabeza MTP, que redacta varios tokens por paso y los valida contra la distribucion del modelo principal. Segun el autor, la cabeza acepta entre el 65 % y el 84 % de los tokens redactados, y con decodificacion greedy el texto de salida es identico con MTP activado o desactivado. Ademas, la tabla n-gram de 12,8 GB puede mantenerse en SSD y leerse por mmap (`qwen4_ple_ssd_offload`), lo que reduce la huella en RAM a cambio de latencia de disco. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de hasta 1 millon de tokens.
-- Comprension de imagenes (pipeline image-text-to-text) mediante torre de vision.
-- Decodificacion especulativa MTP con aceptacion del 65-84 % de tokens borrador y salida identica a la decodificacion greedy sin MTP.
-- Razonamiento y generacion de codigo (validado con prompts de funciones Python en las pruebas de velocidad).
-- Procesamiento de documentos largos y resumenes de logs (probado con prompts de resumen de logs).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multi-turno con contexto de hasta 1M tokens.
+- Entrada multimodal image-text-to-text: procesa imagenes junto con texto mediante la torre de vision integrada.
+- Decodificacion especulativa Lightning MTP con aceptacion del 65-84 % de tokens redactados.
+- Generacion de codigo: el autor reporta pruebas con prompts de funciones Python.
+- Procesamiento de documentos largos y resumenes de logs.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponible.
 - Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo local en Mac: el modelo genera funciones Python a 159,4 tokens por segundo con MTP activo en un M5 Max, lo que permite integrarlo en editores y flujos de autocompletado sin conexion a la nube.
-- Analisis de imagenes y texto combinados: al aceptar entrada image-text-to-text, sirve para transcribir capturas, describir diagramas o responder preguntas sobre documentos escaneados en local.
-- Procesamiento de documentos de gran extension: con 1 millon de tokens de contexto, puede resumir o consultar manuales tecnicos, expedientes o bases de codigo completas en una sola pasada.
-- Resumen de logs y diagnostico de sistemas: las pruebas de la model card incluyen prompts de resumen de logs a 130,4 tokens por segundo con MTP, adecuado para pipelines de observabilidad en estaciones de trabajo Apple.
-- Prototipado de agentes con contexto largo: la ventana de 1M tokens permite mantener historiales de conversacion y resultados de herramientas extensos sin truncar, aunque el soporte de tool calling no esta documentado.
-- Desarrollo y evaluacion de tecnicas de decodificacion especulativa: el checkpoint sirve como banco de pruebas reproducible de MTP en omlx, con metricas de aceptacion y KLD publicadas frente a BF16.
-- Inferencia privada en hardware de escritorio: al ejecutarse integramente en Apple Silicon con pesos de 22,5 GB en memoria, permite desplegar un MoE multimodal sin GPU dedicada ni envio de datos a terceros.
+- Asistente de codigo en local para desarrolladores con Mac: el modelo genera funciones Python y otros lenguajes a 159 tokens por segundo con MTP activado en un M5 Max, suficiente para autocompletado interactivo y refactorizacion sin enviar codigo a la nube.
+- Analisis de documentos extensos: con 1M tokens de contexto, puede ingerir manuales tecnicos, contratos o bases de codigo completas en una sola pasada y responder preguntas sobre ellos sin fragmentacion.
+- Resumen de logs y diagnostico de incidentes: el autor incluye un caso de prueba especifico de resumen de logs; el modelo puede procesar salidas extensas de sistemas y extraer causas raiz en entornos donde los datos no pueden salir del portatil.
+- Procesamiento de capturas y diagramas: al aceptar entrada de imagen, sirve para extraer texto de capturas de pantalla, interpretar diagramas de arquitectura o describir interfaces en flujos de documentacion tecnica.
+- Prototipado de agentes conversacionales: la ventana de 1M tokens permite mantener historiales largos de conversacion con contexto de herramientas y documentos adjuntos, util para demos y validacion de producto antes de desplegar en servidor.
+- Investigacion en decodificacion especulativa: el repositorio publica metricas de divergencia KL y tasas de aceptacion MTP, lo que lo convierte en una referencia practica para estudiar el impacto de MTP en calidad y velocidad sobre hardware Apple.
+- Inferencia privada en entornos regulados: al ejecutarse integramente en un equipo local con licencia Apache-2.0, encaja en flujos donde no se permite enviar datos a APIs externas.
 
 ## Benchmarks y rendimiento
 
-Divergencia KL frente a BF16 `Qwen/Qwen4-35B-A3B` en 65.472 posiciones (WikiText-2 raw, 64 ventanas de 1.024 tokens), con perplexity BF16 de 8,109:
+Calidad frente a BF16 (divergencia KL de la distribucion next-token sobre 65.472 posiciones de WikiText-2 raw, 64 ventanas de 1.024 tokens; perplejidad BF16 de referencia 8,109):
 
-| Build | KLD media | Mediana | p90 | p99 | Acuerdo top-1 | Perplexity vs BF16 |
+| Build | KLD media | Mediana | p90 | p99 | Acuerdo top-1 | Perplejidad vs BF16 |
 |---|---|---|---|---|---|---|
 | Este repo (pesos Unsloth) | 0,0553 | 0,0189 | 0,118 | 0,607 | 90,53 % | +0,21 % |
 | mlx-community/Qwen4-35B-A3B-oQ4e-mtp | 0,0655 | 0,0236 | 0,138 | 0,731 | 89,88 % | +0,31 % |
 
-Velocidad en M5 Max de 128 GB con omlx 0.8.5, decodificacion greedy, mediana de 3 ejecuciones, 245-400 tokens generados:
+Velocidad en M5 Max de 128 GB con omlx 0.8.5, decodificacion greedy, mediana de 3 ejecuciones tras warm-up, 245-400 tokens generados:
 
 | Prompt | Este repo, MTP off | Este repo, MTP on | oQ4e, MTP off | oQ4e, MTP on |
 |---|---|---|---|---|
-| Codigo (funcion Python) | 110,4 | 159,4 | 109,6 | 143,4 |
-| Prosa (~250 palabras) | 109,5 | 126,9 | 109,2 | 126,8 |
-| Resumen de logs | 107,7 | 130,4 | 105,2 | 121,9 |
+| Codigo (funcion Python) | 110,4 tok/s | 159,4 tok/s | 109,6 tok/s | 143,4 tok/s |
+| Prosa (~250 palabras) | 109,5 tok/s | 126,9 tok/s | 109,2 tok/s | 126,8 tok/s |
+| Resumen de logs | 107,7 tok/s | 130,4 tok/s | 105,2 tok/s | 121,9 tok/s |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: 22,5 GB de pesos cargados con la tabla n-gram en SSD, mas el KV cache; el repo ocupa 35,4 GB en disco.
-- Hardware objetivo: Apple Silicon con memoria unificada; las mediciones publicadas corresponden a un M5 Max de 128 GB.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica, el formato MLX esta pensado para Apple Silicon; no hay datos de despliegue en CUDA.
-- Almacenamiento: se recomienda SSD interno, ya que la tabla n-gram de 12,8 GB se lee por mmap; desactivar `qwen4_ple_ssd_offload` la carga en RAM a cambio de mas memoria.
-- Despliegue: runtime omlx >= 0.8.5 con Trust Remote Code activado; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 107-159 tokens por segundo en M5 Max de 128 GB segun el tipo de prompt y MTP; latencia del primer token no disponible.
+- Memoria: 22,5 GB de pesos cargados en RAM mas cache KV, con la tabla n-gram de 12,8 GB en SSD. Sin volcado a SSD, la tabla ocupa RAM adicional.
+- Disco: 35,4 GB de pesos; se recomienda SSD interno por la lectura mmap de la tabla n-gram.
+- Hardware objetivo: Apple Silicon con memoria unificada. El autor valida en un M5 Max de 128 GB; no se especifican minimos oficiales, pero 64 GB de memoria unificada parece el umbral practico para pesos mas cache KV de contexto largo.
+- GPU NVIDIA: no soportado de forma nativa, ya que el formato es MLX y el runtime es omlx (especifico de Apple Silicon).
+- Despliegue: exclusivamente mediante omlx >= 0.8.5 con `trust_remote_code: true`, `mtp_enabled: true` y `qwen4_ple_ssd_offload: true`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su forma actual.
+- Throughput: 126-159 tokens por segundo con MTP activado en M5 Max de 128 GB, segun los prompts de prueba del autor.
+- Latencia: no se publican tiempos hasta el primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Este repo (Qwen4-35B-A3B MLX 4-bit + MTP) | 55,96 B totales, ~3 B activos | 1M | 4/8 bits MLX | Apache-2.0 | KLD media 0,0553; 159,4 tok/s en M5 Max con MTP |
-| mlx-community/Qwen4-35B-A3B-oQ4e-mtp | Mismo modelo base | 1M | 4 bits (oQ) | Apache-2.0 | KLD media 0,0655; 143,4 tok/s en M5 Max con MTP |
-| unsloth/Qwen4-35B-A3B-MLX-4bit | Mismo modelo base | 1M | 4 bits g64 | Apache-2.0 | Sin cabeza MTP; falla al cargar en omlx 0.8.5 segun la model card |
-| Qwen/Qwen4-35B-A3B (BF16) | 55,96 B totales, ~3 B activos | 1M | BF16 | Apache-2.0 | Referencia de calidad; perplexity 8,109 en WikiText-2 |
+| Este repo (Qwen4-35B-A3B MLX 4-bit MTP) | 35B-A3B (56B en safetensors) | 1M | 4-bit g64 + 8-bit selectivo | Apache-2.0 | Apple Silicon (omlx) |
+| mlx-community/Qwen4-35B-A3B-oQ4e-mtp | 35B-A3B | 1M | oQ4e | Apache-2.0 | Apple Silicon (omlx) |
+| unsloth/Qwen4-35B-A3B-MLX-4bit | 35B-A3B | 1M | 4-bit g64 + 8-bit selectivo | Apache-2.0 | Apple Silicon (mlx-lm/omlx) |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B-A3B | 1M | BF16 | Apache-2.0 | GPU NVIDIA / Apple Silicon |
+
+Frente al build oQ4e, este repositorio obtiene menor divergencia KL (0,0553 frente a 0,0655) y mayor velocidad con MTP (159,4 frente a 143,4 tok/s en codigo). Frente al build de Unsloth sin MTP, anade la cabeza de decodificacion especulativa y los ajustes de configuracion para omlx 0.8.5, con un incremento de velocidad de hasta el 44 % en generacion de codigo.
 
 ## Limitaciones y advertencias
 
-- Artefacto de cuantizacion, no un modelo nuevo: hereda todos los sesgos y limitaciones del Qwen4-35B-A3B original, sobre los que no se aporta informacion.
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de factualidad en la informacion disponible.
-- La cuantizacion de 4 bits introduce una divergencia medible frente a BF16 (KLD media 0,0553, acuerdo top-1 del 90,53 %), aceptable para uso local pero no identica al modelo completo.
-- Dependencia estricta de omlx >= 0.8.5 y de Trust Remote Code; otros runtimes MLX pueden no cargar el checkpoint por las entradas `block_inject_weight` y la convencion de normas de la cabeza MTP.
-- Solo probado en Apple Silicon; no hay datos de funcionamiento en CUDA ni en GPUs dedicadas.
-- La tabla n-gram en SSD exige almacenamiento interno y anade dependencia de E/S; en discos externos el rendimiento puede degradarse.
-- Idiomas soportados, soporte de tool calling y modo thinking no estan documentados en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los pesos de Unsloth y mlx-community, todos declarados Apache-2.0.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente por parte de la comunidad.
+- Requiere omlx 0.8.5 o superior y `trust_remote_code: true`; no funciona en otros runtimes sin conversion adicional.
+- El modelo solo se ejecuta en Apple Silicon; no hay soporte para CUDA ni ROCm en este formato.
+- La tabla n-gram en SSD introduce dependencia de la latencia de disco; el autor recomienda SSD interno y advierte de que un SSD externo degrada el rendimiento.
+- La cabeza MTP, aunque acelera la decodificacion, no mejora la calidad: con greedy el texto es identico, y su tasa de aceptacion (65-84 %) implica que parte del trabajo especulativo se descarta.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni cobertura idiomatica del modelo base en la documentacion proporcionada.
+- El repositorio tiene 0 likes y 154 descargas, por lo que la validacion comunitaria es practicamente nula; conviene verificar los pesos antes de usos en produccion.
+- La licencia Apache-2.0 permite uso comercial, pero al derivar de tres fuentes conviene revisar las condiciones de cada una por si alguna anade restricciones no reflejadas en la model card.
+- El rendimiento medido corresponde a un unico equipo (M5 Max, 128 GB); en configuraciones inferiores el throughput y la viabilidad de contexto largo pueden variar sustancialmente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mbrown-uno/Qwen4-35B-A3B-MLX-4bit-mtp
+- Repositorio Hugging Face: https://huggingface.co/mbrown-uno/Qwen4-35B-A3B-MLX-4bit-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pesos MLX de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-MLX-4bit
-- Checkpoint donante de la cabeza MTP: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+- Pesos 4-bit de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-MLX-4bit
+- Build oQ4e con MTP: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
 - Runtime omlx: https://github.com/jundot/omlx

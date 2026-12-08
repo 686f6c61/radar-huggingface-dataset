@@ -2,103 +2,99 @@
 
 ## Resumen
 
-`finvector/Test_bge_raw_finmodern_tri_merged` es un modelo de embeddings de frases (sentence-transformers) derivado de `BAAI/bge-m3` mediante fine-tuning supervisado con una pérdida `CachedMultipleNegativesRankingLoss` sobre un conjunto de datos de tripletas de tamaño muy reducido (70 ejemplos). Lo desarrolla el usuario finvector y está pensado para tareas de similitud semántica y extracción de características en el dominio financiero, a juzgar por los ejemplos de la model card (fragmentos de informes 10-K, goodwill, titulizaciones, acuerdos de compra de cuentas por cobrar).
+Test_bge_raw_finmodern_tri_merged es un modelo de embeddings de frases (sentence-transformers) desarrollado por finvector, obtenido mediante fine-tuning del modelo BAAI/bge-m3. Su propósito es generar representaciones vectoriales densas para tareas de similitud semántica, búsqueda y recuperación de información, con especial énfasis en texto financiero y documentación corporativa (informes 10-K, notas contables, memorias anuales).
 
-El modelo conserva la arquitectura subyacente de bge-m3, un transformer XLM-RoBERTa con 567.754.752 parámetros, y se distribuye en formato safetensors con un tamaño de repositorio de 1,2 GB. Su relevancia es limitada y experimental: se trata de un test de fine-tuning con pocos datos, cero descargas y cero likes en el momento de la ficha, por lo que debe considerarse un artefacto de investigación más que un modelo listo para producción.
+El modelo parte de la arquitectura XLM-RoBERTa de BGE-M3, con 567.754.752 parámetros totales, y se ha ajustado con la pérdida CachedMultipleNegativesRankingLoss sobre un conjunto de datos de tan solo 70 ejemplos, lo que sugiere un ajuste fino ligero orientado a un dominio concreto más que un reentrenamiento profundo. La licencia Apache 2.0 y el formato safetensors facilitan su integración en pipelines de producción.
 
-La licencia es Apache 2.0 y el pipeline declarado es `sentence-similarity`. El autor declara un único resultado de evaluación sobre un conjunto de tripletas propio, con una precisión coseno de 0,8667, no verificado de forma independiente.
+Es relevante ahora por dos motivos: la demanda creciente de embeddings especializados en dominios financieros, donde los modelos generalistas rinden peor por la densidad terminológica, y su compatibilidad con text-embeddings-inference y endpoints, lo que simplifica el despliegue como servicio. No obstante, su naturaleza experimental (nombre con prefijo "Test", 50 descargas, cero likes) aconseja tratarlo con cautela en entornos críticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa, base de BAAI/bge-m3) |
+| Arquitectura | XLM-RoBERTa (transformer encoder), base BAAI/bge-m3 |
 | Parametros totales | 567.754.752 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de bge-m3; no declarada en la model card) |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors; no se publican GGUF ni ONNX) |
-| Idiomas soportados | en (declarado); el modelo base bge-m3 es multilingue, pero el fine-tuning se ha hecho sobre datos en ingles |
+| Longitud de contexto | no disponible (BGE-M3 soporta hasta 8192 tokens, dato no confirmado para este modelo) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (segun model card) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Dimension de embedding | no disponible |
-| Funcion de perdida de entrenamiento | CachedMultipleNegativesRankingLoss |
-| Tamano del dataset de entrenamiento | 70 ejemplos |
-| Tamano del repositorio | 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `BAAI/bge-m3`, un encoder transformer basado en XLM-RoBERTa que produce embeddings densos de frases. El fine-tuning se realizó con la librería `sentence-transformers` y la pérdida `CachedMultipleNegativesRankingLoss`, una variante de contrastive learning con negativos en batch que cachea los embeddings para permitir batches efectivos grandes con memoria limitada. El conjunto de entrenamiento es extremadamente pequeño: 70 ejemplos en formato de tripletas (ancla, positivo, negativo), según la etiqueta `dataset_size:70` de la model card.
+El modelo hereda la arquitectura de BAAI/bge-m3, basada en un encoder transformer XLM-RoBERTa, diseñado para producir embeddings de frases y pasajes. BGE-M3, del que parte, es conocido por su capacidad multi-funcional (dense, sparse y multi-vector) y por soportar contextos largos, aunque esta ficha no confirma que el fine-tuning preserve todas esas capacidades; el pipeline declarado es sentence-similarity y la tarea feature-extraction.
 
-No se documentan en la información disponible ni el número de tokens de entrenamiento, ni la composición del corpus, ni si hubo etapas de RLHF/DPO (no aplicables a un modelo de embeddings). Tampoco se especifican innovaciones técnicas propias más allá del uso de la pérdida cacheada. El nombre del repositorio incluye el sufijo `_merged`, lo que sugiere una fusión de adaptadores o checkpoints, pero no se detalla el procedimiento en la model card.
+El ajuste fino se realizó con la función de pérdida CachedMultipleNegativesRankingLoss, típica en entrenamiento de embeddings con pares positivos y negativos en memoria, sobre un dataset de 70 ejemplos (dataset_size:70). Este volumen tan reducido indica un entrenamiento de especialización de dominio, probablemente sobre texto financiero, y no un reentrenamiento a gran escala. No se dispone de información sobre número de tokens de entrenamiento, composición del dataset ni si hubo etapas de RLHF o DPO; en modelos de embeddings estos procedimientos no suelen aplicarse.
 
 ## Capacidades
 
-- Generación de embeddings de frases para similitud semántica y búsqueda densa (pipeline `sentence-similarity`).
-- Extracción de características (`feature-extraction`) para usar como encoder en pipelines posteriores.
-- Recuperación de pasajes financieros: los ejemplos de la model card muestran pares ancla-positivo-negativo extraídos de informes anuales (10-K), notas sobre goodwill, titulizaciones y acuerdos de compra de cuentas por cobrar.
-- Compatibilidad declarada con Text Embeddings Inference (`text-embeddings-inference`) y con endpoints de Hugging Face (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
-- Soporte de agentes y razonamiento multi-step: no disponible.
-- Capacidades multilingües: no declaradas para este checkpoint; solo `en` en la model card.
-- Modo thinking, visión o audio: no disponible.
+- Generación de embeddings de frases y pasajes para similitud semántica.
+- Recuperación de información (retrieval) y búsqueda semántica sobre documentos.
+- Clasificación y agrupamiento (clustering) de textos mediante vectores densos.
+- Extracción de características (feature-extraction) para pipelines downstream.
+- Especialización aparente en dominio financiero y documentación corporativa.
+- Compatibilidad con text-embeddings-inference y endpoints de Hugging Face.
+- Soporte declarado únicamente de inglés; no se confirman capacidades multilingües pese a la base XLM-RoBERTa.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento (no aplica a un modelo de embeddings).
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus financieros: indexar fragmentos de informes 10-K y recuperar pasajes relevantes para una consulta en lenguaje natural, aprovechando el fine-tuning sobre vocabulario contable y de titulizaciones.
-- Deduplicación de documentos regulatorios: comparar embeddings de secciones de informes anuales para detectar pasajes repetidos o versiones casi idénticas entre ejercicios fiscales.
-- Clasificación zero-shot de fragmentos: usar la similitud coseno entre el embedding de un pasaje y descripciones de categorías (por ejemplo, "riesgo de crédito", "goodwill", "acuerdos de compra") para etiquetar documentos sin entrenamiento adicional.
-- Clustering de notas al pie y anexos: agrupar exhibiciones y referencias cruzadas de formularios SEC por temática para facilitar la revisión manual.
-- RAG sobre documentación financiera interna: servir como retriever en un pipeline de recuperación aumentada, siempre que se valide su calidad frente al bge-m3 original antes de desplegarlo.
-- Evaluación comparativa de retrievers: usar el checkpoint como baseline experimental en pruebas de fine-tuning con pocos datos, dado su reducido conjunto de entrenamiento (70 ejemplos).
-- Filtrado de candidatos en pipelines de extracción de entidades: pre-seleccionar pasajes candidatos antes de pasarlos a un modelo generativo de mayor coste.
+- Búsqueda semántica en informes financieros: indexar memorias anuales y formularios 10-K y recuperar pasajes relevantes por similitud, aprovechando el ajuste sobre texto contable.
+- Deduplicación de documentos corporativos: generar embeddings de cláusulas o secciones y detectar duplicados o versiones casi idénticas mediante umbrales de similitud coseno.
+- Clasificación de disclosures regulatorios: usar los vectores como entrada a un clasificador ligero para etiquetar notas al pie, riesgos o políticas contables.
+- Motor de recomendación de contenido financiero: emparejar consultas de usuarios con artículos o informes afines en un sistema de recomendación basado en embeddings.
+- Enriquecimiento de pipelines RAG: servir como retriever en arquitecturas de generación aumentada por recuperación sobre corpus financieros, con despliegue vía text-embeddings-inference.
+- Análisis de similitud entre ejercicios fiscales: comparar secciones de informes de distintos años para detectar cambios materiales en el lenguaje contable.
+- Filtrado de candidatos en revisión documental: priorizar pasajes relevantes antes de una revisión humana en procesos de auditoría o compliance.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados de forma independiente):
+Datos declarados por el autor en el model-index (no verificados):
 
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Triplet | triplet eval | Cosine Accuracy | 0,8667 |
+| Triplet | triplet eval | Cosine Accuracy | 0.8667 |
 
-No se han publicado en la información disponible resultados en MMLU, HumanEval, GSM8K, MTEB ni otros benchmarks estándar de embeddings. No se dispone de comparación numérica con el modelo base `BAAI/bge-m3` en el mismo conjunto de evaluación.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, etc.) en la información disponible; además, estos benchmarks no son aplicables a un modelo de embeddings.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,3 GB solo para pesos (567,7 M de parámetros × 4 bytes), más activaciones y overhead del runtime.
-- VRAM estimada en fp16/bf16: aproximadamente 1,1 GB para pesos; en int8, unos 0,6 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 en batches pequeños; A100, H100 o L4 para despliegues con alto throughput.
-- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4090 y superiores, incluso en fp32.
-- Opciones de despliegue: `sentence-transformers` (Python), Text Embeddings Inference (declarado compatible), Hugging Face Inference Endpoints (declarado compatible). No se publican pesos GGUF, por lo que llama.cpp u Ollama no son opciones directas sin conversión previa.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 2,3 GB solo para pesos (567 M parámetros × 4 bytes), más overhead de activaciones y tokenizador.
+- En fp16/bf16: alrededor de 1,2 GB de pesos, apto para GPUs de consumo.
+- Cabe en GPUs consumer como RTX 3060, RTX 4060, RTX 4090, así como en T4 y A10G para despliegue en cloud.
+- Para lotes grandes o contextos largos se recomiendan A100 o H100, aunque el tamaño del modelo no lo exige.
+- Opciones de despliegue: sentence-transformers (librería nativa), text-embeddings-inference, Hugging Face Inference Endpoints, y potencialmente ONNX si se exporta.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y del tamaño de lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| finvector/Test_bge_raw_finmodern_tri_merged | 567,7 M | no disponible | en | Apache 2.0 | Fine-tuning con 70 tripletas; 0 descargas; sin benchmarks estándar |
-| BAAI/bge-m3 | no disponible en esta ficha | no disponible en esta ficha | multilingue | MIT (según el modelo original; no confirmado en esta ficha) | Modelo base; soporta denso, disperso y multi-vector; ampliamente evaluado en MTEB |
-| BAAI/bge-large-en-v1.5 | no disponible en esta ficha | no disponible en esta ficha | en | MIT (según el modelo original; no confirmado en esta ficha) | Alternativa monolingüe en inglés con amplia adopción |
-| intfloat/e5-large-v2 | no disponible en esta ficha | no disponible en esta ficha | en | MIT (según el modelo original; no confirmado en esta ficha) | Retrieval denso con instrucciones de prefijo |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| finvector/Test_bge_raw_finmodern_tri_merged | 567,8 M | no disponible | Apache 2.0 | Fine-tuning ligero (70 ejemplos) sobre BGE-M3 |
+| BAAI/bge-m3 | ~568 M | 8192 tokens | MIT | Modelo base, multilingüe, dense+sparse+multi-vector |
+| BAAI/bge-large-en-v1.5 | ~335 M | 512 tokens | MIT | Embeddings en inglés, muy usado en retrieval |
+| intfloat/e5-large-v2 | ~335 M | 512 tokens | MIT | Embeddings en inglés, buen rendimiento general |
 
-Los datos del modelo base y de las alternativas no están incluidos en la información proporcionada; se indican como no disponibles para no inventar cifras. La comparación relevante es contra `BAAI/bge-m3`, del que este checkpoint es un fine-tuning: cualquier mejora en dominio financiero debería validarse empíricamente antes de preferirlo al original.
+La comparativa se basa en características públicas de los modelos citados; no se dispone de resultados de benchmarks comparativos directos para este fine-tuning.
 
 ## Limitaciones y advertencias
 
-- Conjunto de entrenamiento de solo 70 ejemplos: riesgo alto de sobreajuste y de degradación fuera del dominio financiero concreto de las tripletas.
-- Resultado de evaluación único (0,8667 de precisión coseno) sobre un conjunto de tripletas propio y no verificado; no es comparable con MTEB ni con benchmarks estándar.
-- Cero descargas y cero likes en el momento de la ficha: sin evidencia de uso en producción ni validación por terceros.
-- Idiomas: la model card declara únicamente `en`; no se garantiza buen rendimiento en castellano ni en otros idiomas aunque el modelo base sea multilingüe.
-- Longitud de contexto no declarada en la ficha; debe consultarse la del modelo base antes de usarlo con documentos largos.
-- Riesgo de sesgos heredados del corpus de entrenamiento del modelo base y del subconjunto financiero utilizado; no se documenta ninguna mitigación.
-- Riesgo de alucinación: no aplica directamente (no es generativo), pero la similitud coseno puede producir falsos positivos en recuperación; requiere umbrales calibrados.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado de bge-m3 conviene revisar también las condiciones del modelo base.
-- No se publican pesos en GGUF ni ONNX; el despliegue en entornos sin PyTorch o sin TEI requiere conversión manual.
+- Entrenado con solo 70 ejemplos: riesgo alto de sobreajuste y de generalización limitada fuera del dominio financiero.
+- El nombre incluye "Test", lo que sugiere un modelo experimental no validado para producción.
+- Solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado pese a la base multilingüe.
+- No se documenta la longitud máxima de contexto efectiva tras el fine-tuning; podría diferir de los 8192 tokens de BGE-M3.
+- No hay información sobre sesgos, evaluación de robustez ni pruebas de alucinación (no aplica generación, pero sí recuperación errónea).
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de BGE-M3 conviene revisar las condiciones del modelo base.
+- Ausencia de benchmarks independientes y de validación externa; el único dato (0,8667 de cosine accuracy) procede del propio autor y no está verificado.
+- Recomendable evaluar en el corpus objetivo antes de adoptarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/finvector/Test_bge_raw_finmodern_tri_merged
-- Modelo base: https://huggingface.co/BAAI/bge-m3
-- Paper de Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
-- Paper de Multiple Negatives Ranking (arXiv:2101.06983): https://arxiv.org/abs/2101.06983
+- Hugging Face: https://huggingface.co/finvector/Test_bge_raw_finmodern_tri_merged
+- Modelo base BGE-M3: https://huggingface.co/BAAI/bge-m3
+- Paper BGE-M3 (arXiv:2402.03216): https://arxiv.org/abs/2402.03216
+- Paper Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
+- Paper CachedMultipleNegativesRankingLoss / Multiple Negatives Ranking (arXiv:2101.06983): https://arxiv.org/abs/2101.06983
 - Librería sentence-transformers: https://www.sbert.net/
 - Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

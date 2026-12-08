@@ -33,12 +33,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 8,
   "trending_score": 0,
   "parameters": 22714371,
   "parameters_human": "22.7M",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 90869492,
+  "storage_human": "91 MB",
   "context_length": null,
   "base_model": "sentence-transformers/all-MiniLM-L6-v2",
   "formats": [

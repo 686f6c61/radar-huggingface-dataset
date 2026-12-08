@@ -2,144 +2,122 @@
 
 ## Resumen
 
-Suzu-UER6-PG200 es un modelo de lenguaje de pequeno tamano (47,26 millones de parametros) desarrollado por IzumiThe3rd, especializado en una tarea muy concreta: la reordenacion de candidatos y la busqueda de frases completas en motores de entrada de pinyin para chino simplificado. No es un modelo de proposito general ni genera texto abierto; recibe un contexto previo y un conjunto de candidatos bajo una misma codificacion pinyin y devuelve una puntuacion que permite reordenarlos. Se integra en motores de entrada como Rime a traves del proyecto suzu-ime.
+Suzu-UER6-PG200 es un modelo de lenguaje de pequeno tamano (47,3 millones de parametros) desarrollado por IzumiThe3rd, disenado especificamente para el ranking de candidatos y la busqueda de frases completas en motores de entrada de pinyin chino. No es un modelo conversacional ni de generacion general: su funcion es puntuar candidatos de texto dado un contexto previo y una entrada pinyin, para que un motor de entrada como Rime pueda reordenar sugerencias, generar candidatos de pinyin abreviado y resolver frases largas.
 
-El modelo parte del GPT-2 chino de 6 capas de UER (uer/gpt2-distil-chinese-cluecorpussmall) y aplica un proceso en dos fases: primero reduce el vocabulario a 5142 caracteres y continua el preentrenamiento sobre texto coloquial de foros (MNBVC: arbol de Pekin, Tianya, Zhihu), y despues realiza un ajuste fino de 200 pasos con la tarea de ranking de candidatos. El nombre PG200 refleja ese esquema ("preentrenamiento P, ajuste con palabras originales G, 200 pasos").
+El modelo parte del GPT-2 chino de 6 capas de UER (uer/gpt2-distil-chinese-cluecorpussmall) y aplica un proceso de continuacion de preentrenamiento sobre corpus de foros en chino (MNBVC: Beida Shudong, Tianya, Zhihu) seguido de un ajuste fino de 200 pasos con la funcion de perdida de ranking de candidatos. El nombre PG200 refleja ese diseno: preentrenamiento continuado (P) y ajuste fino con palabras originales (G) durante 200 pasos. Se distribuye unicamente como GGUF cuantizado en Q8_0 (52,8 MB), pensado para ejecucion en dispositivos moviles Android sin soporte i8mm y para equipos de escritorio con presupuesto de computo ajustado.
 
-Su relevancia practica radica en que esta pensado como modelo por defecto para dispositivos Android sin soporte i8mm: con un archivo GGUF Q8_0 de solo 52,8 MB y unos 159 MB de memoria residente, ofrece latencias P50 de 11 a 21 ms en un Snapdragon 8 Gen 2, lo que permite ejecutar busqueda de frases completas dentro del presupuesto de computo en tiempo real de un teclado movil.
+La relevancia actual del modelo reside en su nicho: es la opcion por defecto para dispositivos Android de gama media o antigua donde el modelo hermano de 12 capas (Suzu-UER12-PG100) no cumple los presupuestos de latencia. Con un consumo de memoria residente de aproximadamente 158 MB y latencias P50 de 11 ms en un Snapdragon 8 Gen 2, permite busqueda de frases completas en tiempo real dentro de un motor de entrada, algo que modelos de mayor tamano no pueden sostener en ese hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder), 6 capas, 768 dimensiones |
+| Arquitectura | GPT-2 (transformer decoder-only), 6 capas, 768 dimensiones |
 | Parametros totales | 47.264.256 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 30 caracteres de contexto previo mas el candidato |
-| Tipos de cuantizacion | Q8_0 (unico publicado) |
-| Idiomas soportados | chino simplificado (zh) |
-| Licencia | no disponible (el autor no la declara por ambiguedad de la licencia del modelo base UER) |
-| Formato de pesos | GGUF (suzu-uer6-pg200.q8_0.gguf) mas vocabulario en texto plano |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 30 caracteres de contexto previo + candidato (ventana de entrada fija) |
+| Tipos de cuantizacion | Q8_0 (unico formato publicado) |
+| Idiomas soportados | chino (zh) |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (suzu-uer6-pg200.q8_0.gguf), mas archivo de vocabulario .vocab.txt |
+| Vocabulario | 5142 caracteres (0 relleno, 1 desconocido, 2 inicio de frase) |
+| Modelo base | uer/gpt2-distil-chinese-cluecorpussmall (commit c98ef62) |
+| Tamano del repo | 0,1 GB |
+| SHA256 del GGUF | 28782d8df7edc0b8d2bb6133a941c153a63a5f22d463411fea2aef37c7f2b67a |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder tipo GPT-2 de 6 capas y 768 dimensiones, con un vocabulario a nivel de caracter de 5142 entradas (indice 0 relleno, 1 desconocido, 2 inicio de frase, equivalente al `[CLS]` de UER). El vocabulario original de BERT (21128 entradas) se recorto a la interseccion con el conjunto de caracteres de Suzu-2.x y los embeddings se reordenaron en consecuencia. La inferencia requiere que el cliente realice el mapeo caracter a indice de forma manual; no se usa el tokenizador de llama.cpp.
+La arquitectura es un transformer decoder-only estilo GPT-2 con 6 capas y 768 dimensiones de representacion, heredado del modelo destilado chino de UER. El vocabulario original de BERT (21.128 entradas) se recorto a la interseccion con el conjunto de caracteres de Suzu-2.x, quedando en 5.142 caracteres, y los embeddings se reordenaron segun el nuevo indice. El modelo no usa tokenizador de llama.cpp: el integrador debe mapear caracteres a indices con el archivo .vocab.txt proporcionado (una linea por caracter, numero de linea como identificador).
 
-El entrenamiento consta de dos fases. En la fase de preentrenamiento continuo se usaron 6,926 millones de ventanas de 32 a 64 caracteres (186 millones de caracteres) extraidas de MNBVC (arbol de Pekin, Tianya y Zhihu), con limpieza de citas, cabeceras, menciones y enlaces, y deduplicacion contra el conjunto de evaluacion. Se entreno con perdida de lenguaje pura, lotes de 64 ventanas, learning rate 3e-5 con calentamiento de 500 pasos y decaimiento coseno, durante 40000 pasos, seleccionando el paso 30000 (unos 52 millones de caracteres leidos). En la fase de ajuste fino se usaron 75000 problemas (60000 coloquiales de MNBVC y 15000 de generacion de candidatos de pinyin abreviado), con perdida de entropia cruzada a nivel de candidato mas una perdida de lenguaje sobre "contexto + respuesta" con peso 0,5, AdamW, learning rate 3e-5, lotes de 16 y seleccion del paso 200 de 1000. No se uso modelo profesor: una prueba de destilacion desde Qwen3.5-4B-Base sobre la variante de 12 capas empeoro el resultado en 2,0 puntos, por lo que se descarto.
+El entrenamiento se divide en dos fases. La primera es un preentrenamiento continuado sobre 692,6 millones de ventanas de 32 a 64 caracteres (1,86 millones de caracteres en total) extraidas de MNBVC (dos fragmentos de Beida Shudong, uno de Tianya y uno de Zhihu), con limpieza de citas, cabeceras de hilo, menciones, enlaces y marcas de imagen, y deduplicacion contra el conjunto de evaluacion. Se uso solo la perdida de lenguaje, 64 ventanas por paso, tasa de aprendizaje 3e-5 con calentamiento de 500 pasos y decaimiento coseno hasta el 10%, durante 40.000 pasos, seleccionando el paso 30.000 (unos 52 millones de caracteres leidos). La segunda fase es un ajuste fino de ranking con 75.000 problemas (60.000 de habla coloquial de MNBVC y 15.000 de las tareas de pinyin abreviado de Suzu-2.4), usando perdida de entropia cruzada a nivel de candidato mas una perdida de lenguaje sobre "contexto + respuesta" con peso 0,5, AdamW con tasa 3e-5, calentamiento de 200 pasos, decaimiento coseno a 6.000 pasos, lote de 16 problemas, 1.000 pasos y seleccion del paso 200. No se uso modelo profesor: en la variante de 12 capas, la destilacion desde Qwen3.5-4B-Base empeoro el resultado en 2,0 puntos frente al solo preentrenamiento continuado.
+
+La innovacion tecnica principal no esta en el modelo sino en su integracion: el sistema de inferencia puntua candidatos sumando las log-probabilidades de cada caracter del candidato condicionadas al contexto, y descarta candidatos con caracteres fuera del vocabulario. El modelo se distribuye con verificacion de integridad (SHA256 del GGUF y del vocabulario) y es intercambiable con Suzu-UER6-KD500 al compartir estructura y vocabulario.
 
 ## Capacidades
 
-- Puntuacion y reordenacion de candidatos de entrada pinyin: dado un contexto y un conjunto de candidatos bajo la misma codificacion, devuelve la suma de log-probabilidades de los caracteres del candidato.
-- Generacion de candidatos para pinyin abreviado (iniciales de silaba), usada para proponer palabras cortas.
-- Busqueda de frases completas sobre un grafo de palabras para entrada de frase entera tecla a tecla.
-- Modelado de lenguaje a nivel de caracter sobre chino coloquial de foros, aprovechado como senal auxiliar.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo de pensamiento.
-- No soporta vision ni audio.
-- Multilingue: no; unicamente chino simplificado.
-- Generacion de texto abierto: no contemplada por diseno.
+- Puntuacion de candidatos de pinyin: dado un contexto de hasta 30 caracteres y un conjunto de candidatos bajo la misma entrada pinyin, asigna una puntuacion (suma de log-probabilidades) que permite reordenarlos.
+- Generacion de candidatos de pinyin abreviado: soporta la generacion de candidatos para entradas de iniciales (简拼), usada en motores de entrada Rime.
+- Busqueda de frases completas: puntua secuencias completas para resolver entradas de frase larga en pinyin completo, con latencias compatibles con la escritura en tiempo real.
+- Modelado de lenguaje a nivel de caracter: al ser un GPT-2 causal, mantiene coherencia local en chino coloquial y de foro.
+- Sin soporte de tool calling ni function calling: no es un modelo de instrucciones ni de agentes.
+- Sin capacidades multimodales: solo texto, sin vision ni audio.
+- Sin modo de razonamiento explicito ni etiquetas think.
+- Multilingue: no; unicamente chino (zh), con vocabulario de 5.142 caracteres chinos.
+- Integracion con Rime: disenado para el motor de entrada Suzu (macOS y Android) y compatible con el ecosistema Rime.
 
 ## Casos de uso
 
-- Reordenacion de candidatos en teclados pinyin para moviles: el modelo puntua los candidatos de Rime y reordena la lista; con 159 MB de memoria residente y latencias P50 de 11 a 21 ms en un Snapdragon 8 Gen 2 encaja en el presupuesto de un teclado Android sin soporte i8mm.
-- Busqueda de frases completas en entrada de frase entera: en la evaluacion Neutral alcanza un 83,7 % de acierto en frases de chat largas y un 61,6 % en frases dificiles, frente al 61,1 % y 27,7 % sin asistencia de IA, lo que lo hace util para usuarios que escriben frases largas de una tirada.
-- Generacion de candidatos de pinyin abreviado: a partir de las iniciales de las silabas propone palabras completas y las puntua, lo que reduce las pulsaciones en escritura rapida.
-- Teclados para dispositivos de gama media o antiguos: al ser el modelo por defecto para Android sin i8mm, es la opcion indicada cuando no se dispone de aceleracion de CPU moderna.
-- Integracion en el ecosistema Rime: se puede incorporar mediante el proyecto suzu-ime y el paquete de configuracion rime-suzu, sustituyendo directamente a Suzu-UER6-KD500 sin cambios de estructura ni de vocabulario.
-- Aplicaciones de escritura en macOS y Windows: en un Apple M1 Pro con 4 hilos el coste por pulsacion es de 15,9 ms P50 para pinyin abreviado y 45,3 ms P50 para busqueda de frase completa, adecuado para escritorio.
-- Investigacion sobre modelos pequenos para tareas de ranking en entornos con recursos limitados: sirve como referencia reproducible (sha256 publicados, receta de entrenamiento detallada) para estudios de eficiencia en teclados.
+- Reordenacion de candidatos en motores de entrada Rime en Android: el modelo puntua los candidatos generados por el motor y reordena la lista; con 158 MB residentes y latencias P50 de 11 ms en Snapdragon 8 Gen 2, es adecuado para telefonos sin soporte i8mm donde el modelo de 12 capas no cumple el presupuesto de 80 ms por pulsacion.
+- Busqueda de frases completas en escritura pinyin: al escribir una frase larga en pinyin completo, el modelo puntua las posibles segmentaciones y selecciona la mas probable; en el conjunto de frases de chat alcanza un 82,3% de acierto en el primer candidato (frente al 61,1% sin IA) y un 61,9% en frases dificiles.
+- Generacion de candidatos de pinyin abreviado: para entradas de dos letras (iniciales), el modelo ordena 48 candidatos y acierta el primero en el 61,9% de los casos en el conjunto devclean, con mejora de 2,4 puntos sobre Suzu-UER6-KD500.
+- Integracion en el motor Suzu para macOS en equipos con recursos limitados: con latencias P50 de 12,3 ms en M1 Pro para pinyin abreviado, sirve como alternativa ligera al modelo de 12 capas cuando se prioriza el consumo de memoria (158 MB frente a 293 MB).
+- Correccion y desambiguacion de homofonos en textos coloquiales: el modelo, entrenado sobre foros (Beida Shudong, Tianya, Zhihu), puntua mejor las combinaciones de caracteres frecuentes en lenguaje informal, util para preprocesar o normalizar texto de entrada.
+- Filtrado y puntuacion de hipotesis en pipelines de ASR con salida pinyin: puede usarse como modelo de rescoring de n-best lists de reconocimiento de voz en chino, puntuando la secuencia de caracteres candidata contra el contexto previo.
+- Evaluacion de calidad de segmentacion en herramientas de procesamiento de texto chino: al proporcionar puntuaciones de log-probabilidad por caracter, sirve como metrica ligera para comparar segmentaciones o normalizaciones alternativas.
 
 ## Benchmarks y rendimiento
 
-Resultados en PyTorch a precision completa sobre devclean (2400 problemas de pinyin abreviado de dos letras, 48 candidatos cada uno):
+Resultados de la model card (precision en PyTorch a precision completa salvo donde se indica):
 
-| Grupo | Suzu-UER6-KD500 | Suzu-UER6-PG200 | Suzu-UER12-PG100 | Profesor Qwen3.5-4B-Base |
+| Evaluacion | Suzu-UER6-KD500 | Suzu-UER6-PG200 | Suzu-UER12-PG100 | Profesor Qwen3.5-4B-Base |
 |---|---:|---:|---:|---:|
-| Todos (2400) | 59,5 % | 61,9 % | 63,7 % | 60,0 % |
-| Arbol de Tsinghua | 61,9 % | 67,0 % | 69,4 % | 62,2 % |
-| Tianya | 56,4 % | 57,1 % | 59,8 % | 56,5 % |
-| Zhihu | 60,4 % | 61,6 % | 62,0 % | 61,1 % |
-| Contexto 2-3 caracteres | 50,7 % | 54,5 % | 56,7 % | 43,7 % |
-| Contexto mas de 10 caracteres | 65,7 % | 67,8 % | 69,8 % | 73,8 % |
+| Pinyin abreviado, devclean (2400) | 59,5% | 61,9% | 63,7% | 60,0% |
+| Pinyin abreviado, Beida Shudong | 61,9% | 67,0% | 69,4% | 62,2% |
+| Pinyin abreviado, Tianya | 56,4% | 57,1% | 59,8% | 56,5% |
+| Pinyin abreviado, Zhihu | 60,4% | 61,6% | 62,0% | 61,1% |
+| Contexto 2-3 caracteres | 50,7% | 54,5% | 56,7% | 43,7% |
+| Contexto 10+ caracteres | 65,7% | 67,8% | 69,8% | 73,8% |
+| Pinyin abreviado, Q8_0 en nucleo de inferencia | no disponible | 61,21% | no disponible | no disponible |
+| evalv2x (1600), Q8_0 | no disponible | 58,31% | no disponible | no disponible |
+| Pinyin completo, 1293 problemas | 92,81% | 93,43% | no disponible | no disponible |
+| Pinyin completo, caracter unico (74) | 85,14% | 87,84% | no disponible | no disponible |
+| Pinyin completo, multicharacter | 93,27% | 93,77% | no disponible | no disponible |
 
-Tras cuantizacion Q8_0 y sobre el nucleo de inferencia: 61,21 % en devclean (+2,46 puntos frente a Suzu-UER6-KD500) y 58,31 % en evalv2x (1600 problemas, +3,06 puntos).
+En el motor Suzu para macOS (1196 problemas de pinyin abreviado, primer candidato, v1.2.0): Suzu-UER6-PG200 53,9%, Suzu-UER12-PG100 56,0%, Suzu-UER6-KD500 49,8%, sin modelo 28,5%.
 
-Prueba de integracion en Suzu IME 1.1.0 (macOS, 1196 problemas de validacion, pinyin abreviado tecla a tecla):
-
-| Modelo | Primera opcion | Cambios de primera posicion | De ellos, erroneos |
-|---|---:|---:|---:|
-| Suzu-UER6-KD500 | 49,9 % | 427 | 3 |
-| Suzu-UER6-PG200 | 53,9 % | 540 | 7 |
-| Suzu-UER12-PG100 | 56,0 % | 562 | 8    |
-
-Entrada de frase completa (evaluacion Neutral, pinyin completo tecla a tecla):
-
-| Conjunto | Problemas | Sin IA | Suzu-UER6-PG200 | Suzu-UER12-PG100 |
-|---|---:|---:|---:|---:|
-| Frases de chat largas (v4) | 203 | 61,1 % | 83,7 % | 75,9 % |
-| Frases dificiles (v5 muestreado) | 593 | 27,7 % | 61,6 % | 53,8 % |
-
-Regresion de pinyin completo (1293 problemas homofonos, maximo 5 candidatos):
-
-| Grupo | Suzu-2.4 | Suzu-UER6-KD500 | Suzu-UER6-PG200 |
-|---|---:|---:|---:|
-| Todos | 92,73 % | 92,81 % | 93,43 % |
-| Caracter unico (74) | 81,08 % | 85,14 % | 87,84 % |
-| Multiples caracteres | 93,44 % | 93,27 % | 93,77 % |
-
-Latencia en ASUS Zenfone 10 (Snapdragon 8 Gen 2, i8mm, 2 hilos, 10 candidatos, media de dos rondas, en ms):
-
-| Escenario | PG200 P50 / P95 / P99 | PG100 P50 / P95 / P99 |
-|---|---|---|
-| Contexto en frio (30 caracteres) | 14,7 / 19,3 / 24,8 | 28,0 / 31,8 / 34,9 |
-| Cache activa, puntuacion y generacion | 16,2 / 19,3 / 21,2 | 26,4 / 31,0 / 33,8 |
-| Solo puntuacion | 11,2 / 14,2 / 17,8 | 18,7 / 21,7 / 23,4 |
-| Primera tecla tras 1,5 s de inactividad | 16,5 / 20,4 / 23,0 | 26,1 / 30,5 / 30,9 |
-| Entrada continua 60 s | 20,7 / 24,8 / 26,6 | 34,1 / 40,0 / 42,8 |
-
-Memoria residente: aproximadamente 159 MB (PG200) frente a 297 MB (PG100).
+En frases completas (conjunto Neutral): frases de chat (203 problemas) 82,3% con PG200 frente a 61,1% sin IA; frases dificiles (593 problemas) 61,9% frente a 27,7% sin IA.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el archivo GGUF Q8_0 ocupa 52,8 MB; el modelo completo en safetensors ronda los 95 MB (repo de 0,1 GB).
-- Memoria en ejecucion: unos 159 MB residentes en Android segun la medicion del autor.
-- GPU recomendadas: no requiere GPU; esta disenado para CPU. En moviles se beneficia de i8mm (el autor lo recomienda como modelo por defecto para dispositivos que no lo soportan).
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y en CPU de escritorio o movil, dado su tamano.
-- Opciones de despliegue: el autor publica el nucleo de inferencia propio integrado en suzu-ime; no se menciona soporte de vLLM, TGI ni llama.cpp (de hecho, la model card indica que no se usa el tokenizador de llama.cpp). Ollama no esta documentado.
-- Latencia y throughput: en Snapdragon 8 Gen 2 con 2 hilos, P50 de 11,2 ms para solo puntuacion y 20,7 ms en entrada continua; en Apple M1 Pro con 4 hilos, P50 de 15,9 ms para pinyin abreviado y 45,3 ms para busqueda de frase completa.
+- VRAM/RAM estimada para inferencia: aproximadamente 158 MB de memoria residente en Android con el modelo Q8_0 (52,8 MB de pesos mas estado de inferencia); en macOS, el consumo es similar al tratarse de un modelo de 47M de parametros.
+- GPU recomendadas: no requiere GPU; esta disenado para CPU. En Android se ejecuta en CPU con 4 hilos (3 para lotes pequenos) y en macOS con 6/4 hilos de lote dinamico.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) y en CPU movil; el cuello de botella es la latencia, no la memoria.
+- Opciones de despliegue: el modelo se integra en el motor Suzu (macOS y Android) mediante un nucleo de inferencia propio que no usa el tokenizador de llama.cpp; el formato GGUF Q8_0 es compatible con llama.cpp a nivel de formato, pero la model card especifica que la asignacion de caracteres a indices debe hacerse con el archivo .vocab.txt y no con el tokenizador de llama.cpp.
+- Latencia medida:
+  - Android (Snapdragon 8 Gen 2, 4 hilos, v1.2.0): contexto frio de 30 caracteres P50 11,1 ms / P99 15,7 ms; solo puntuacion P50 9,0 ms / P99 12,2 ms; primer caracter tras 1,5 s de inactividad P50 11,8 ms / P99 17,1 ms; entrada continua 60 s P50 14,8 ms / P99 19,7 ms.
+  - macOS (M1 Pro, v1.2.0): pinyin abreviado P50 12,3 ms / P99 24,2 ms; frase completa P50 5,7 ms / P99 10,7 ms (sin IA) y P50 12,3 ms / P99 24,2 ms con PG200 en pinyin abreviado.
+- Throughput: no disponible de forma explicita; la model card reporta latencias por pulsacion, no tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (devclean) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Suzu-UER6-PG200 | 47,26 M | 30 caracteres | 61,9 % (PyTorch), 61,21 % (Q8_0) | no disponible | Hugging Face, GGUF |
-| Suzu-UER6-KD500 | no disponible (misma estructura) | 30 caracteres | 59,5 % (PyTorch) | no disponible | Hugging Face |
-| Suzu-UER12-PG100 | no disponible (12 capas) | 30 caracteres | 63,7 % (PyTorch) | no disponible | Hugging Face |
-| Qwen3.5-4B-Base (profesor) | 4 000 M (aproximado) | no disponible | 60,0 % (PyTorch) | no disponible en la informacion | no disponible |
+| Modelo | Parametros | Contexto | Pinyin abreviado (devclean) | Frases de chat | Memoria residente (Android) | Licencia |
+|---|---:|---|---:|---:|---:|---|
+| Suzu-UER6-PG200 | 47,3M | 30 caracteres + candidato | 61,9% | 82,3% | ~158 MB | no disponible |
+| Suzu-UER6-KD500 | ~47M | 30 caracteres + candidato | 59,5% | 83,7% (v1.1.0) | ~159 MB | no disponible |
+| Suzu-UER12-PG100 | ~90M (12 capas) | 30 caracteres + candidato | 63,7% | 80,8% | ~293 MB | no disponible |
+| Qwen3.5-4B-Base (profesor) | 4B | no aplicable | 60,0% | no disponible | no aplicable | no disponible |
 
-El modelo de 6 capas sacrifica 1,8 puntos de precision en pinyin abreviado frente al de 12 capas, pero reduce el coste por puntuacion a aproximadamente el 59 % (1,7 veces mas rapido) y la memoria residente a casi la mitad. Frente al profesor de 4B supera la precision global en 2,0 puntos y pierde 6,0 puntos cuando el contexto supera los 10 caracteres.
+El modelo se situa entre Suzu-UER6-KD500 (su predecesor directo, con el que comparte estructura y vocabulario) y Suzu-UER12-PG100 (mayor precision en pinyin abreviado pero el doble de memoria y latencia). Frente al profesor Qwen3.5-4B-Base, el modelo pequeno es competitivo en contextos cortos (54,5% frente a 43,7% con 2-3 caracteres de contexto) y pierde en contextos largos (67,8% frente a 73,8%).
 
 ## Limitaciones y advertencias
 
-- Solo cubre chino simplificado y unicamente la tarea de reordenacion de candidatos, generacion de candidatos de pinyin abreviado y busqueda de frases; no sirve para generacion de texto abierto ni para otras tareas de NLP.
-- El contexto largo es su punto debil: con mas de 10 caracteres de contexto queda 6,0 puntos por debajo del profesor Qwen3.5-4B-Base.
-- El vocabulario de 5142 caracteres es unos 850 menor que el de Suzu-2.x; los candidatos con caracteres fuera de vocabulario no reciben puntuacion y se colocan al final en el orden original de Rime.
-- La mejora en los problemas de Tianya es de solo 0,7 puntos y el autor no ha identificado la causa.
-- Riesgo de contaminacion: el corpus de preentrenamiento de UER (CLUECorpusSmall) proviene de rastreo web y podria contener frases originales de Zhihu y Tianya, aunque los posts de Tsinghua no estan en la web publica.
-- Solo se entreno con una semilla; no se midio la variabilidad entre semillas.
-- La licencia no esta declarada por ambiguedad en la licencia de los pesos de UER, lo que impide confirmar el uso comercial. El codigo de UER-py es Apache-2.0, pero los pesos base no tienen licencia explicita.
-- El umbral de compuerta de primera posicion esta calibrado para la escala de esta familia (valor por defecto 1,5); al cambiar a Suzu-2.4 debe ajustarse a 2,5.
-- Las mediciones de latencia en Windows estan desactualizadas y pendientes de repetir con la aplicacion nativa.
-- El modelo no incluye tokenizador: el cliente debe implementar el mapeo caracter a indice a partir del archivo de vocabulario, con el riesgo de error que ello implica.
+- Licencia no disponible: la model card no especifica terminos de uso; no se puede asumir uso comercial sin consultar al autor.
+- Modelo de nicho: no es un modelo de proposito general; no genera texto libre ni responde instrucciones, solo puntua candidatos. Usarlo fuera de esa tarea dara resultados pobres.
+- Vocabulario cerrado de 5.142 caracteres: cualquier candidato con caracteres fuera de ese conjunto se marca como invalido, lo que limita su uso con texto que contenga caracteres poco frecuentes, simbolos o latin.
+- Entrenado sobre texto de foros (Beida Shudong, Tianya, Zhihu): puede reproducir sesgos, jerga y expresiones coloquiales de esos entornos, inadecuadas para contextos formales.
+- Riesgo de alucinacion: al ser un modelo de lenguaje, las puntuaciones pueden favorecer secuencias gramaticales pero incorrectas semanticamente; en la evaluacion de frases dificiles el acierto del primer candidato es del 61,9%, por lo que un 38,1% de las veces la primera opcion no es la correcta.
+- Dependencia de la implementacion: el integrador debe implementar el mapeo caracter-indice y el calculo de puntuacion; no es plug-and-play con llama.cpp estandar.
+- Solo chino: no soporta otros idiomas ni texto mixto chino-latin de forma fiable.
+- Contexto limitado a 30 caracteres previos: no mantiene contexto conversacional largo ni documentos extensos.
+- En frases de chat, la version v1.2.0 del motor retrocedio 1,4 puntos frente a v1.1.0 con este modelo (82,3% frente a 83,7%), aunque mejoro en frases dificiles (+0,3 puntos).
+- El rendimiento depende del hardware: en dispositivos sin i8mm y con menos de 4 nucleos, las latencias pueden superar el presupuesto de 80 ms por pulsacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IzumiThe3rd/Suzu-UER6-PG200
+- Modelo hermano de 12 capas: https://huggingface.co/IzumiThe3rd/Suzu-UER12-PG100
 - Modelo base UER: https://huggingface.co/uer/gpt2-distil-chinese-cluecorpussmall
-- Version de 12 capas: https://huggingface.co/IzumiThe3rd/Suzu-UER12-PG100
-- Integracion en el motor de entrada: https://github.com/1zumiii/suzu-ime
-- Configuracion y paquetes de diccionarios: https://github.com/1zumiii/rime-suzu
-- Documentacion del proyecto Suzu: https://github.com/1zumiii/Suzu
-- Repositorio UER-py: https://github.com/dbiir/UER-py
-- Evaluacion Neutral (benchmarks): https://github.com/dd1000001000/zhiyi_models/tree/e12053fe/benchmarks
 - Dataset MNBVC: https://huggingface.co/datasets/liwu/MNBVC
+- Benchmark Neutral (zhiyi_models): https://github.com/dd1000001000/zhiyi_models/tree/e12053fe/benchmarks
+- Repositorio Rime (motor de entrada): no disponible en la informacion proporcionada
+- Paper o blog del autor: no disponible en la informacion proporcionada

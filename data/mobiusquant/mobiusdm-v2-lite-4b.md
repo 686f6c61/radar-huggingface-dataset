@@ -2,108 +2,102 @@
 
 ## Resumen
 
-MobiusDM-v2-Lite-4B es un modelo de lenguaje especializado en razonamiento cuantitativo sobre series temporales financieras, desarrollado por MobiusQuant. Se construye mediante ajuste fino supervisado sobre Qwen/Qwen3-4B-Base y está diseñado para operar directamente sobre velas OHLCV en bruto (marcos temporales de 1 hora y 15 minutos) de un único activo, sin depender de indicadores técnicos externos ni de contexto entre activos. El modelo produce una evaluación estructurada de operaciones de trading en aproximadamente 30 segundos.
+MobiusDM-v2-Lite-4B es un modelo de lenguaje de 4.022 millones de parámetros desarrollado por MobiusQuant, una organización de investigación centrada en datos de mercado, indicadores cuantitativos y modelos fundacionales para trading. Se trata de un ajuste fino del modelo base Qwen/Qwen3-4B-Base orientado a una tarea muy concreta: el razonamiento cuantitativo sobre series temporales financieras, en concreto velas OHLCV crudas en dos marcos temporales (1H y 15M) de un único activo.
 
-La propuesta diferencial es el llamado "deep-think" financiero: el modelo genera un razonamiento paso a paso en etiquetas think, seguido de un informe cuantitativo conciso y, finalmente, un plan de ejecución en JSON de 21 campos con niveles de entrada, stop-loss, take-profit, tamaño de posición y probabilidades de acierto calibradas a 48 y 12 horas. Está pensado para traders individuales e investigadores que ejecutan modelos en GPU de consumo (6-12 GB de VRAM), de ahí la elección deliberada de una base de 4B parámetros en lugar de modelos de 8B o superiores.
+A diferencia de los modelos de propósito general, el modelo no recibe indicadores técnicos precalculados ni contexto de otros activos: consume directamente las velas y produce una evaluación estructurada de operación en aproximadamente 30 segundos. La salida se organiza en tres bloques: un razonamiento paso a paso (etiquetas think con el prefijo mobius), un informe cuantitativo conciso y un plan de ejecución en JSON de 21 campos con nivel de acción, dirección, tamaño, stop-loss, take-profit y probabilidades de acierto calibradas.
 
-Con licencia Apache 2.0, pesos en safetensors y compatibilidad con transformers y text-generation-inference, el modelo se posiciona como una alternativa abierta y ligera frente a soluciones propietarias de análisis técnico automatizado. Su repo ocupa 8,1 GB y acumula 403 descargas desde su publicación el 30 de noviembre de 2026.
+El modelo es relevante para desarrolladores e investigadores que quieran integrar evaluación de mercado asistida por IA sin dependencias externas de indicadores, con licencia Apache 2.0 y despliegue viable en una sola GPU de consumo. Su familia incluye una variante Pro con doble flujo (activo objetivo más BTC) para filtrado entre activos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-4B-Base) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3-4B-Base) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 nativo, 8-bit, 4-bit NF4 (mencionados en la model card) |
-| Idiomas soportados | chino (zh), ingles (en) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; se menciona inferencia nativa BF16 y motores como vLLM) |
+| Idiomas soportados | zh, en |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Modalidad de entrada | OHLCV de velas 1H y 15M (texto estructurado) |
-| Salida estructurada | JSON de 21 campos (decision_json) |
-| Tamano del repo | 8,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Base, un transformer decoder-only denso de 4.022 millones de parametros. Sobre esa base se aplica un ajuste fino supervisado orientado a la percepcion de velas OHLCV en bruto y a la generacion de tres bloques de salida encadenados: razonamiento en etiquetas think, informe cuantitativo y plan JSON estructurado. La model card no detalla el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion figura como no disponible.
+El modelo parte de Qwen/Qwen3-4B-Base, un transformer decoder-only de 4.022 millones de parámetros, y se ajusta de forma específica para percepción de velas OHLCV. La entrada multimodal se materializa como "soft tokens": 65 tokens que codifican las velas crudas de 1H y 15M de un único activo (aproximadamente 0,99 MB de representación). El modelo es invariante a escala respecto a la magnitud del precio, de modo que funciona igual con activos de precios muy dispares sin normalización manual.
 
-La innovacion tecnica principal es el tratamiento de las velas como modalidad de entrada de primera clase: el modelo es invariante a la escala de precios y no requiere preprocesado de indicadores tecnicos como RSI, MACD o medias moviles. Internamente aprende a deducir estructura de mercado, comportamiento volumen-precio, coste de volatilidad, probabilidades duales a 48 y 12 horas y retorno neto esperado antes de emitir una decision. El entrenamiento se centra en un unico activo por inferencia (single-coin), sin dependencia de BTC como contexto.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Sí describe el comportamiento entrenado en tres etapas de salida: razonamiento paso a paso (etiquetas think), informe cuantitativo y plan JSON estructurado de 21 campos autoconsistente. El modelo deduce el coste estimado de comisiones de ida y vuelta y filtra regímenes de baja ventaja con la acción NO_TRADE, lo que sugiere un entrenamiento orientado a disciplina de riesgo más que a maximizar frecuencia de operación.
 
 ## Capacidades
 
-- Generacion de razonamiento paso a paso sobre estructura de mercado en etiquetas think.
-- Emision de un informe cuantitativo conciso con regimenes de mercado, tasas de acierto calibradas y niveles de bracket estandar.
-- Salida de un plan de ejecucion JSON de 21 campos con nivel de accion (NO_TRADE, LIGHT, PASS, STRONG), direccion, tamano, stop-loss, take-profit y probabilidades calibradas.
-- Percepcion directa de velas OHLCV en bruto en marcos de 1H y 15M, sin indicadores externos.
-- Prediccion de probabilidades de acierto monotonas en horizontes de 48H (ratios 1:1, 1:1.5, 1:2) y 12H (ratios 1:1, 1:1.5).
-- Descuento del coste estimado de comisiones de ida y vuelta en el calculo de retorno neto.
-- Filtrado activo de regimenes de baja ventaja mediante la etiqueta NO_TRADE.
-- Generacion de texto en ingles y chino, con streaming token a token desde el primer segundo.
-- Compatibilidad con text-generation-inference y endpoints compatibles.
+- Generación de razonamiento multi-paso sobre estructura de mercado, comportamiento volumen-precio, coste de volatilidad, probabilidades en dos horizontes y retorno esperado neto.
+- Percepción directa de velas OHLCV crudas en 1H y 15M sin preprocesado de indicadores técnicos.
+- Predicción de probabilidades de acierto calibradas y monótonas en horizontes de 48H (ratios 1:1, 1:1.5, 1:2) y 12H (ratios 1:1, 1:1.5).
+- Salida estructurada en JSON de 21 campos con nivel de acción (NO_TRADE, LIGHT, PASS, STRONG), dirección, sizing, stop-loss y take-profit.
+- Generación de informe cuantitativo conciso con regímenes de mercado y disciplina de riesgo.
+- Soporte de streaming token a token desde el primer segundo.
+- Capacidades multilingües limitadas a chino e inglés.
+- No se documentan tool calling, function calling ni capacidades de agente generalistas en la información disponible.
 
 ## Casos de uso
 
-- Analisis tecnico automatizado de un activo: el modelo recibe las velas 1H y 15M en bruto y devuelve en unos 30 segundos una evaluacion estructurada con niveles de entrada, stop-loss y take-profit, util para traders que quieren una segunda opinion cuantitativa sin construir su propio pipeline de indicadores.
-- Filtrado de operaciones de baja ventaja: gracias a la etiqueta NO_TRADE y al descuento de comisiones, puede integrarse en un bot de ejecucion que descarte configuraciones de mercado sin ventaja estadistica y reduzca el sobretrading.
-- Escaneo de listas de seguimiento multi-simbolo: con el workbench mobiusdm-console, el modelo procesa varios activos en lote (menos de 4 segundos por moneda en modo batched) para priorizar cuales merecen atencion manual.
-- Investigacion cuantitativa reproducible: investigadores pueden usar el benchmark out-of-sample MobiusDM-Bench 2026 y el modelo como linea base para comparar estrategias de percepcion de velas en bruto frente a enfoques con indicadores.
-- Despliegue local en equipos de consumo: al caber en aproximadamente 3,5 GB de VRAM en 4-bit NF4, es viable en portatiles con RTX 3060, 4060 o 4070 y en Macs con Apple Silicon, lo que permite operar sin infraestructura de centro de datos.
-- Generacion de informes en ingles y chino para equipos distribuidos: la salida en prosa y el JSON estructurado facilitan la integracion en paneles web o APIs REST/SSE del workbench para equipos que trabajan en ambos idiomas.
-- Backtesting y validacion de planes de ejecucion: el JSON de 21 campos puede registrarse y compararse contra resultados reales de mercado para calibrar la confianza en las probabilidades emitidas por el modelo.
+- Evaluación de régimen de mercado en un único activo: el modelo consume las velas 1H y 15M y devuelve un dictamen estructurado con régimen, probabilidades y acción recomendada, útil para paneles de investigación que necesitan una segunda opinión automatizada sobre un gráfico.
+- Filtrado previo a la ejecución: integrado en un pipeline de trading, el JSON de 21 campos permite descartar operaciones de baja ventaja mediante NO_TRADE antes de que lleguen al motor de órdenes, reduciendo el sobreoperar.
+- Calibración de probabilidades para gestión de riesgo: las probabilidades de acierto en 48H y 12H pueden alimentar modelos de sizing y de asignación de capital, dado que el modelo descuenta el coste de comisiones de ida y vuelta.
+- Investigación cuantitativa reproducible: el benchmark ciego fuera de muestra de 2026 (N=200, 80 pares) y los informes estructurados permiten comparar estrategias y variantes del modelo de forma sistemática.
+- Despliegue local en estación de trabajo: con aproximadamente 34 segundos en BF16 nativo en una GPU de consumo y 12-15 segundos con vLLM, encaja en flujos de analista individual que no quieren depender de APIs externas.
+- Procesado por lotes de carteras: con menos de 4 segundos por moneda en modo batched, sirve para generar informes diarios de decenas de activos en una sola pasada.
+- Integración en consola web: la familia MobiusDM se ejecuta de forma nativa en MobiusDM-Console (v1.1.0+) con conmutación entre modelos en el navegador, lo que facilita demos y validación por parte de usuarios no técnicos.
 
 ## Benchmarks y rendimiento
 
-La model card menciona un benchmark out-of-sample denominado MobiusDM-Bench 2026, pero no incluye en la informacion proporcionada cifras numericas de MMLU, HumanEval, GSM8K ni de rendimiento financiero cuantificado. Los unicos datos de rendimiento disponibles son de latencia.
+El autor publica un benchmark ciego fuera de muestra de 2026 (MobiusDM-Bench-2026) con N=200 y 80 pares. Los resultados del modelo Lite son los siguientes:
 
 | Metrica | Valor |
 |---|---|
-| Latencia BF16 nativo en una GPU de consumo | ~34 segundos |
-| Latencia con vLLM | ~12-15 segundos |
-| Latencia en modo batched | menos de 4 segundos por moneda |
-| VRAM en BF16 | ~8,4 GB |
-| VRAM en 8-bit | ~5,2 GB |
-| VRAM en 4-bit NF4 | ~3,5 GB |
+| Mean AUC | 0,5756 |
+| Brier score | 0,2351 |
+| Operaciones activas | 39 |
+| Retorno medio por operación | +0,0624R |
+| Profit factor | 1,105 |
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+Como referencia, la variante Pro de la misma familia reporta 26 operaciones activas (13,0 %), +0,2208R, 50,0 % de win rate, PF 1,417 y +0,2801R de ventaja de filtrado. No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8,4 GB en BF16, 5,2 GB en 8-bit y 3,5 GB en 4-bit NF4.
-- GPU recomendadas: RTX 3060, 4060 y 4070 (escritorio y portatil) para cuantizacion 4-bit u 8-bit; A100 o H100 para despliegues de mayor throughput en BF16.
-- Cabe en GPU de consumo: si, en toda la gama RTX 30 y 40 con al menos 6 GB de VRAM en cuantizacion 4-bit, y en Apple Silicon.
-- Opciones de despliegue: transformers, text-generation-inference, vLLM y endpoints compatibles; el workbench mobiusdm-console ofrece APIs REST y SSE.
-- Latencia: aproximadamente 34 segundos en BF16 nativo en una GPU de consumo, 12-15 segundos con vLLM y menos de 4 segundos por moneda en modo batched.
-- Throughput: no disponible de forma agregada; el dato batched por moneda es el unico referencia disponible.
+- VRAM estimada para inferencia: aproximadamente 8-9 GB en BF16 para los 4.022 millones de parámetros más overhead; cuantizaciones de 8 bits o 4 bits reducirían el requisito, aunque no se documentan formatos publicados.
+- GPU recomendadas: una sola GPU de consumo es suficiente según el autor; para producción con vLLM se recomienda una GPU con al menos 16 GB (RTX 4090, L40S, A100).
+- Cabe en GPU de consumo: sí, el autor cita inferencia nativa BF16 en una única GPU de consumo.
+- Opciones de despliegue: transformers, vLLM, text-generation-inference (TGI) y endpoints compatibles; la consola oficial MobiusDM-Console ofrece despliegue en navegador.
+- Latencia y throughput: aproximadamente 34 segundos por activo en BF16 nativo en GPU de consumo, 12-15 segundos con vLLM y menos de 4 segundos por moneda en modo batched.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MobiusDM-v2-Lite-4B | 4,02B | no disponible | Razonamiento cuantitativo sobre OHLCV en bruto | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Base | 4B | no disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
-| Qwen3-8B | 8B | no disponible | Modelo generalista de mayor tamano | Apache 2.0 | Hugging Face |
-| Alternativas financieras especializadas | no disponible | no disponible | Analisis tecnico con indicadores | no disponible | no disponible |
+| MobiusDM-v2-Lite-4B | 4,02 B | no disponible | Velas OHLCV de un activo, 1H + 15M | Apache 2.0 | Hugging Face |
+| MobiusDM-v2-Pro-4B | no disponible | no disponible | Doble flujo: activo objetivo + BTC, 1H + 15M | no disponible | Hugging Face |
+| Qwen3-4B-Base | 4 B | no disponible | Modelo de lenguaje generalista | Apache 2.0 | Hugging Face |
 
-La comparacion directa con modelos financieros especializados no esta disponible en la informacion proporcionada. Frente a su base Qwen3-4B-Base, la diferencia es la especializacion en velas en bruto y la salida estructurada; frente a Qwen3-8B, la ventaja es el menor requisito de VRAM a costa de capacidad generalista.
+La comparación con modelos de propósito general no es directa, ya que MobiusDM-v2-Lite-4B está especializado en una tarea de percepción de series temporales financieras y no compite en benchmarks de lenguaje general. No se conocen en la información disponible otros modelos abiertos de tamaño similar entrenados específicamente sobre velas OHLCV crudas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: la model card no documenta sesgos especificos; al entrenarse sobre datos de mercado, puede heredar sesgos de los periodos y activos cubiertos.
-- Riesgo de alucinacion: las probabilidades de acierto y los niveles de bracket son predicciones del modelo, no garantias; el propio autor enfatiza la disciplina de riesgo y la etiqueta NO_TRADE, lo que sugiere que las salidas requieren validacion externa.
-- Limitaciones de contexto e idioma: solo soporta chino e ingles; la longitud de contexto no esta documentada, lo que limita la planificacion de entradas largas.
-- Alcance restringido: disenado para un unico activo por inferencia y sin contexto entre activos, por lo que no captura correlaciones de mercado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no constituye asesoramiento financiero y su uso en produccion con capital real exige validacion independiente.
-- Caveat de produccion: la latencia de aproximadamente 34 segundos en BF16 puede ser excesiva para estrategias de alta frecuencia; se recomienda vLLM o modo batched para escaneos.
-- Datos de entrenamiento no publicados: la ausencia de detalle sobre el dataset impide evaluar la cobertura de regimenes de mercado extremos.
+- Sesgos conocidos: no documentados por el autor; al entrenarse sobre datos de mercado históricos, puede heredar sesgos de régimen (por ejemplo, sobrerrepresentación de tendencias alcistas o de determinados pares).
+- Riesgo de alucinación: el modelo genera razonamiento en lenguaje natural y un JSON estructurado; aunque el formato sea autoconsistente, las justificaciones pueden no corresponder a una lógica causal real y las probabilidades calibradas no garantizan resultados futuros.
+- Limitaciones de contexto e idioma: solo se declaran chino e inglés, y no se especifica la longitud de contexto, lo que limita su uso en conversaciones largas o documentos extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no incluye garantías y el autor no ofrece avales de rendimiento en mercados reales.
+- Caveat para producción: los benchmarks publicados son del propio autor (N=200, 80 pares) y no han sido replicados de forma independiente; el rendimiento en vivo puede diferir del ciego fuera de muestra.
+- Dependencia de la calidad de los datos de entrada: la percepción de velas crudas exige OHLCV limpio y con marcas temporales consistentes; huecos o velas corruptas pueden degradar la salida sin aviso explícito.
+- No apto como asesor financiero: las salidas son material de investigación y no constituyen recomendación de inversión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MobiusQuant/MobiusDM-v2-Lite-4B
-- README en chino: https://huggingface.co/MobiusQuant/MobiusDM-v2-Lite-4B/blob/main/README_ZH.md
-- Web oficial: https://www.mobiusquant.ai
-- Repositorio del workbench: https://github.com/MobiusQuant/mobiusdm-console
+- Modelo en Hugging Face: https://huggingface.co/MobiusQuant/MobiusDM-v2-Lite-4B
+- Model card en chino: https://huggingface.co/MobiusQuant/MobiusDM-v2-Lite-4B/blob/main/README_ZH.md
+- Variante Pro: https://huggingface.co/MobiusQuant/MobiusDM-v2-Pro-4B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- Consola oficial: https://github.com/MobiusQuant/mobiusdm-console
+- Sitio web: https://www.mobiusquant.ai
 - Discord: https://discord.com/invite/eYR75gBq6Z
 - Telegram: https://t.me/+QsEYULjEJB8wZmVk
 - X (Twitter): https://x.com/MobiusQuantAI
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base

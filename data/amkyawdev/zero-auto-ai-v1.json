@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "amkyawdev/zero-auto-ai-v1",
+  "slug": "amkyawdev-zero-auto-ai-v1",
+  "author": "amkyawdev",
+  "url": "https://huggingface.co/amkyawdev/zero-auto-ai-v1",
+  "created_at": "2026-12-08T04:48:40.000Z",
+  "updated_at": "2026-12-08T04:48:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lidl Paris - Liste des magasins - bonial.fr",
+      "url": "https://www.bonial.fr/Magasins/Paris/Lidl/v-r1",
+      "snippet": "Retrouvez ici la liste de tous les magasins Lidl à Paris autour de vous. Choisissez un magasin pour accéder à son adresse et ses …Read more"
+    },
+    {
+      "title": "Lidl autour de moi : trouvez un magasin proche rapidement",
+      "url": "https://www.telephone.city/enseigne/lidl/",
+      "snippet": "Vous cherchez un Lidl autour de vous ? Accédez en quelques secondes aux magasins Lidl proches, avec leurs horaires, leur …Read more"
+    },
+    {
+      "title": "Magasins Lidl autour de moi : 1 648 adresses en France",
+      "url": "https://autour-de-moi.com/enseigne/lidl/",
+      "snippet": "Comment trouver le magasin Lidl le plus proche de chez moi ? Utilisez le bouton « Me géolocaliser » ou choisissez votre …Read more"
+    }
+  ]
+}

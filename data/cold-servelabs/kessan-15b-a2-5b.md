@@ -2,107 +2,110 @@
 
 ## Resumen
 
-Kessan-15B-A2.5B es un adaptador LoRA (PEFT) desarrollado por Cold-Serve Labs que se aplica sobre el modelo base `openbmb/MiniCPM5-15B-A2.5B`, un transformer MoE de 15B parámetros totales con 2,5B activos por token. El adaptador especializa el modelo en la lectura de informes financieros corporativos japoneses (有価証券報告書, presentados vía EDINET) y en análisis fundamental de acciones: cribado deep-value, cálculo de NCAV net-net, FCF yield y DCF a cinco años.
+Kessan-15B-A2.5B (決算) es un adaptador LoRA de tipo PEFT desarrollado por Cold-Serve Labs sobre el modelo base `openbmb/MiniCPM5-15B-A2.5B`, un transformer de mezcla de expertos (MoE) con 15B parámetros totales y 2,5B activos por token. El adaptador está especializado en la lectura de informes financieros corporativos japoneses (`有価証券報告書`, presentados vía EDINET) y en análisis fundamental de renta variable: cribado de valor profundo, cálculo de NCAV net-net, rendimiento de flujo de caja libre y modelos DCF a cinco años.
 
-El problema que aborda es concreto: los modelos generalistas pequeños filtran caracteres chinos simplificados en la prosa financiera japonesa (el autor reporta un 40,0% de casos en EDINET-Bench), generan respuestas excesivamente largas (794-1.092 tokens de media) que agotan el tiempo en el 32,5% de los informes de previsión de resultados, e inventan cifras de mercado (PER, PBR, precios objetivo DCF) cuando solo disponen del informe. Kessan corrige estos comportamientos preservando el tool calling nativo del modelo base.
+El modelo resuelve cuatro problemas concretos del modelo base en este dominio: filtración de caracteres chinos simplificados en texto financiero japonés (afectaba al 40,0% de los documentos en el benchmark EDINET-Bench), bucles de razonamiento largos que provocaban timeouts en el 32,5% de los casos, invención de cifras de mercado (PER, PBR, precios objetivo DCF) cuando no se proporcionaban, y contabilidad de yenes a 13 dígitos que requiere cálculo determinista. Para ello, el adaptador se acompaña de un conjunto de herramientas MCP en Python sin dependencias (`tools/kessan_mcp_tools.py`) que ejecutan los cálculos de forma auditable.
 
-El adaptador es notablemente ligero: 16,48 MB en formato GGUF o 33 MB en PEFT, y se distribuye bajo licencia Apache 2.0. Está pensado para ejecutarse en una única GPU de consumo de 12-16 GB de VRAM junto con el modelo base cuantizado a Q4_K_M (8,5 GiB), lo que permite cribados masivos de informes EDINET de forma local y sin coste marginal por token.
+El adaptador pesa solo 16,48 MB en formato GGUF o 33 MB en PEFT, lo que lo hace extremadamente ligero de distribuir. Combinado con el modelo base cuantizado a Q4_K_M (8,5 GiB), el conjunto completo ocupa aproximadamente 11,5 GiB de memoria a 8K de contexto, lo que permite su despliegue en GPU de consumo de 12-16 GB. La licencia es Apache 2.0 y los idiomas soportados son japonés e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE MiniCPM5-15B-A2.5B |
-| Parametros totales | 8.626.176 (adaptador); 15B en el modelo base |
-| Parametros activos | 2,5B por token (modelo base MoE) |
-| Longitud de contexto | 524K nativo en el modelo base; benchmarks locales medidos a 4.096-8.192 |
-| Tipos de cuantizacion | GGUF Q4_K_M para el base; adaptador GGUF de 16,48 MB y PEFT de 33 MB |
+| Arquitectura | MoE (mezcla de expertos) sobre transformer; adaptador LoRA/PEFT |
+| Parametros totales | 15B (modelo base); 8.626.176 parametros del adaptador (safetensors) |
+| Parametros activos | 2,5B por token (modelo base) |
+| Longitud de contexto | 524K nativo (modelo base); benchmarks locales medidos a 4.096-8.192 |
+| Tipos de cuantizacion | GGUF Q3_K_M a Q8_0 (repositorio hermano); LoRA en PEFT y GGUF |
 | Idiomas soportados | Japones (ja), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA), GGUF (adaptador y versión fusionada) |
+| Formato de pesos | safetensors (PEFT/LoRA), GGUF (adaptador y modelo base cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `openbmb/MiniCPM5-15B-A2.5B`, un modelo Mixture-of-Experts con 15B parámetros totales y 2,5B activos por token, que conserva su columna vertebral de razonamiento y su mecanismo nativo de tool calling basado en etiquetas XML de función. Kessan deja intactos todos los expertos enrutados y los embeddings del modelo base, por lo que la ventana de contexto larga (524K) y la capacidad de razonamiento subyacente se mantienen.
+El adaptador se aplica sobre `openbmb/MiniCPM5-15B-A2.5B`, un modelo MoE con 15B parámetros totales de los que 2,5B se activan por token, lo que reduce el coste computacional de inferencia manteniendo la capacidad del modelo completo. Kessan deja intactos los expertos enrutados y los embeddings del modelo base, de modo que la columna vertebral de contexto largo (524K nativo) permanece operativa. El adaptador es un LoRA de tipo PEFT que ajusta el comportamiento del modelo para el dominio financiero japonés sin alterar la arquitectura subyacente.
 
-El entrenamiento se realizó mediante fine-tuning supervisado (SFT) con un dataset propio, `Kessan-EDINET-Quant-SFT`, de 1.060 filas verificadas ("clean-room"). No se detalla en la información disponible el número de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO. La innovación principal es la corrección del sesgo de filtración de caracteres chinos simplificados en la escritura financiera japonesa y la reducción de la verbosidad, manteniendo el tool calling nativo (6/6 preservados; en 37 tareas de valoración difíciles invocó herramientas en 34, con 0 errores de ejecución).
+El entrenamiento se realizó mediante SFT (supervised fine-tuning) sobre un dataset de elaboración propia publicado por el autor: `Cold-ServeLabs/Kessan-EDINET-Quant-SFT`, con 1.060 filas. El modelo base incorpora tool calling nativo mediante etiquetas XML de función, capacidad que el adaptador preserva (6/6 invocaciones nativas correctas en las pruebas del autor). La innovación principal no reside en la arquitectura del adaptador sino en el ecosistema que lo acompaña: un conjunto de herramientas MCP en Python sin dependencias (`calc_edinet_metrics`, `calc_dcf_5y`, `run_python_math`, `fetch_jp_quote`, `read_ir_pdf`, `parse_minicpm5_tool_calls`) que externaliza los cálculos numéricos críticos a código determinista, evitando que el modelo improvise cifras contables.
 
 ## Capacidades
 
-- Lectura y comprensión de informes anuales japoneses (有価証券報告書) y documentos EDINET.
-- Análisis fundamental: cribado deep-value, cálculo de NCAV net-net, FCF yield y DCF a cinco años.
-- Generación de prosa financiera en japonés limpio, sin filtración de caracteres chinos simplificados (0/50 en JFinQA).
-- Respuestas más concisas que el modelo base (3x-5,8x más cortas).
-- Tool calling nativo mediante etiquetas XML de función, preservado del modelo base.
-- Integración con un toolkit Python de cero dependencias (`tools/kessan_mcp_tools.py`) para cálculos deterministas de valoración y datos de mercado.
-- Capacidades bilingües japonés-inglés: resúmenes estructurados en inglés junto a cálculos exactos.
-- Razonamiento multi-paso orientado a flujos de análisis de inversión.
+- Lectura y resumen de informes financieros corporativos japoneses (`有価証券報告書`) presentados vía EDINET, incluyendo tablas en unidades de `百万円`.
+- Análisis fundamental de renta variable: cribado de valor profundo, cálculo de NCAV net-net, rendimiento de flujo de caja libre y modelos DCF a cinco años.
+- Tool calling nativo mediante etiquetas XML de función, preservado del modelo base (6/6 en pruebas del autor).
+- Integración con herramientas MCP para cálculo determinista de métricas EDINET, DCF y matemáticas financieras.
+- Generación de prosa financiera en japonés limpio, sin filtración de caracteres chinos simplificados (0/50 fugas en JFinQA según el autor).
+- Respuestas concisas en preguntas financieras, con reducción de los bucles de razonamiento largos del modelo base.
+- Capacidades multilingües limitadas a japonés e inglés.
+- Soporte de contexto largo heredado del modelo base (524K nativo) para informes multi-ejercicio y sesiones de investigación agéntica extendidas.
 
 ## Casos de uso
 
-- Cribado masivo de informes EDINET: procesar 50-200 informes anuales japoneses en local y reducirlos a 3-5 finalistas con cifras NCAV, múltiplos y DCF auditadas por Python, gracias al bajo coste marginal y a la ventana de contexto larga.
-- Análisis de valor net-net: identificar empresas con balance net-net mediante el cálculo determinista de NCAV respaldado por el toolkit Python, evitando que el modelo invente cifras.
-- Inversión en valor en pequeñas y medianas capitalizadas japonesas: analizar reformas de gobernanza del TSE (PBR < 1x) y balances con alta caja a partir de las divulgaciones originales.
-- Pipeline de dos niveles con modelo en la nube: usar Kessan localmente para el cribado cuantitativo y entregar solo las fichas de finalistas limpias a un modelo frontera para el análisis cualitativo del foso competitivo y la tesis final.
-- Investigación con privacidad: mantener listas de seguimiento privadas, filtros de cribado personalizados y supuestos de valoración internos completamente offline en una GPU de consumo.
-- Asistente para inversores individuales japoneses: consultas sobre tablas financieras japonesas (JFinQA) con respuestas en japonés limpio y concisas en una única GPU.
-- Automatización de extracción de datos de informes: combinar la comprensión del informe con calculadoras Python deterministas para conversiones contables de 13-14 dígitos en yenes y DCF compuesto a cinco años.
+- Análisis de informes anuales EDINET: el modelo lee y resume `有価証券報告書` completos, extrayendo partidas contables y tablas en `百万円` con prosa japonesa limpia, lo que lo hace adecuado para equipos de análisis que procesan decenas de informes por ejercicio.
+- Cribado de valor profundo: combinado con `calc_edinet_metrics` y `fetch_jp_quote`, permite aplicar pantallas de cinco ratios y detectar candidatos net-net (NCAV) sobre el universo cotizado japonés, con cifras exactas y auditables en lugar de estimaciones en prosa.
+- Modelado DCF a cinco años: con la herramienta `calc_dcf_5y` adjunta, el modelo pasa de un 0,0% a un 100,0% (5/5) en tareas DCF del benchmark del autor, lo que lo hace viable para valoración fundamental reproducible.
+- Investigación agéntica multi-paso: gracias al contexto de 524K del modelo base y al tool calling nativo, puede encadenar lectura de PDF de relaciones con inversores (`read_ir_pdf`), consulta de cotizaciones (`fetch_jp_quote`) y cálculo de métricas en una sola sesión.
+- Despliegue local con privacidad: al caber en una GPU de consumo de 12-16 GB (RTX 4070/4080/5070) o en portátil con memoria unificada de 16 GB o más, permite procesar documentos financieros confidenciales sin enviarlos a la nube.
+- Generación de informes de análisis en japonés para equipos internacionales: el adaptador produce prosa financiera japonesa sin fugas de chino simplificado, lo que reduce la corrección manual en informes destinados a clientes nipones.
+- Automatización de extracción de datos contables: la combinación de comprensión de documentos y calculadora determinista permite construir pipelines que convierten informes EDINET en tablas de métricas normalizadas con trazabilidad de cada cifra.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Filtracion de caracteres chinos (JFinQA) | 0/50 |
-| Filtracion de caracteres chinos (EDINET-Bench, base) | 40,0% de informes |
-| Timeout en previsiones de resultados (EDINET-Bench, base) | 32,5% |
-| Longitud media de respuesta (base) | 794-1.092+ tokens |
-| Reduccion de longitud vs. base | 3x-5,8x mas corta |
-| Tool calling nativo preservado | 6/6 |
-| Invocacion de herramientas en tareas de valoracion | 34 de 37 |
-| Errores de ejecucion de herramientas | 0 |
-| Decodificacion (iGPU AMD Radeon 8060S, Vulkan llama.cpp) | 83-90 tok/s |
-| Prefill de prompt | hasta 1.585 tok/s |
+Datos publicados por el autor en la model card (no verificados de forma independiente):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Benchmark / tarea | Modelo base | Kessan (sin herramientas) | Kessan (con herramientas MCP) |
+|---|---|---|---|
+| JFinQA (precisión) | no disponible | 88,0% | no disponible |
+| Fugas de chino simplificado en EDINET-Bench | 40,0% de documentos | 0/50 en JFinQA | no disponible |
+| Timeouts en previsión de resultados EDINET-Bench | 32,5% | no disponible | no disponible |
+| Tareas duras de valoración EDINET (37 tareas), estricto | no disponible | 45,9% | 73,0% |
+| Tareas duras de valoración EDINET (37 tareas), matemáticas exactas | no disponible | no disponible | 78,4% |
+| DCF a 5 años | no disponible | 0,0% (0/5) | 100,0% (5/5) |
+| NCAV en inglés | no disponible | 80% (4/5) | 100% (5/5) |
+| Invocación de herramientas nativa | 6/6 | 6/6 | 34 de 37 tareas, 0 errores de ejecución |
+
+Rendimiento de decodificación medido por el autor en iGPU de portátil (AMD Radeon 8060S, Vulkan, llama.cpp): 83-90 tok/s de decodificación y hasta 1.585 tok/s de prefill de prompt.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 11,5 GiB en total a contexto de 8K (8,5 GiB del base Q4_K_M + 16,48 MB del adaptador LoRA + overhead).
-- GPU de consumo recomendadas: RTX 4070, 4080 o 5070 (12-16 GB de VRAM).
-- Portátiles con memoria unificada de 16 GB o más: Apple Silicon o AMD Strix Halo.
-- Cabe en GPU de consumo: sí, en tarjetas de 12-16 GB.
-- Opciones de despliegue: llama.cpp (probado con Vulkan en iGPU), GGUF fusionado independiente (9,02 GiB, sin necesidad de `--lora`), PEFT con la librería de Hugging Face.
-- Latencia y throughput: 83-90 tok/s de decodificación y hasta 1.585 tok/s de prefill en iGPU AMD Radeon 8060S con llama.cpp y Vulkan.
+- VRAM estimada: aproximadamente 11,5 GiB totales a 8K de contexto con el modelo base en Q4_K_M (8,5 GiB / 9,12 GB) más el adaptador (16,48 MB).
+- GPU de consumo compatibles: RTX 4070, RTX 4080, RTX 5070 (12-16 GB de VRAM); portátiles con memoria unificada de 16 GB o más (Apple Silicon, AMD Strix Halo).
+- GPU de datacenter: A100 y H100 no son necesarias para el tamaño cuantizado, pero permiten mayor contexto y throughput; no se han publicado cifras específicas para estas GPU.
+- Cabe en GPU de consumo: sí, en el rango de 12-16 GB con cuantización Q4_K_M.
+- Opciones de despliegue: llama.cpp (probado con backend Vulkan por el autor), formato GGUF Q3_K_M a Q8_0; el adaptador PEFT puede cargarse sobre el modelo base en frameworks compatibles con PEFT. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: 83-90 tok/s de decodificación y hasta 1.585 tok/s de prefill en iGPU de portátil según el autor; sin datos para GPU dedicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kessan-15B-A2.5B | 15B totales / 2,5B activos (LoRA) | 524K (base) | Finanzas japonesas EDINET | Apache 2.0 | Hugging Face |
-| MiniCPM5-15B-A2.5B (base) | 15B totales / 2,5B activos | 524K | Generalista | No disponible en la informacion | Hugging Face |
-| Modelos generalistas pequeños | Variable | Variable | Generalista | Variable | Variable |
+| Kessan-15B-A2.5B | 15B totales / 2,5B activos (LoRA) | 524K (base) | Finanzas japonesas (EDINET, DCF, NCAV) | Apache 2.0 | Hugging Face (adaptador y GGUF) |
+| MiniCPM5-15B-A2.5B (base) | 15B totales / 2,5B activos | 524K | Propósito general | no disponible en la información | Hugging Face (openbmb) |
+| Kessan-Tax-15B-A2.5B | 15B totales / 2,5B activos (LoRA) | 524K (base) | Fiscalidad personal japonesa (`確定申告`) | Apache 2.0 | Hugging Face (Cold-ServeLabs) |
 
-No se dispone en la información proporcionada de datos comparativos de rendimiento frente a alternativas especializadas en finanzas japonesas.
+No se dispone de datos de benchmarks comparativos con otros modelos financieros japoneses en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo cubre japonés e inglés; no se documenta soporte para otros idiomas.
-- Los benchmarks locales se midieron a contexto de 4.096-8.192 tokens, no a la ventana completa de 524K del modelo base.
-- El modelo puede inventar cifras de mercado (PER, PBR, precios objetivo) si solo dispone del informe; el autor recomienda emparejarlo con las calculadoras Python deterministas para evitar errores.
-- Riesgo de alucinación en cálculos financieros si se usa en prosa sin el toolkit de cálculo.
-- Licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base `openbmb/MiniCPM5-15B-A2.5B`, no detallada en la información disponible.
-- El modelo está orientado a análisis fundamental y lectura de informes; no sustituye asesoramiento financiero profesional.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es aún inexistente.
-- La fecha de creación del repositorio (2026-12-04) es posterior a la fecha actual, lo que conviene verificar antes de su uso en producción.
+- Los benchmarks publicados proceden del propio autor y no han sido verificados de forma independiente; deben interpretarse con cautela.
+- El adaptador está especializado en finanzas corporativas japonesas; su rendimiento en otros dominios o idiomas no está documentado y probablemente sea inferior al del modelo base.
+- Los idiomas soportados son únicamente japonés e inglés; no se ha validado su comportamiento en castellano ni en otras lenguas.
+- Riesgo de alucinación en cifras de mercado: el autor documenta que el modelo base inventa PER, PBR y precios objetivo DCF cuando no se le proporcionan datos; por ello el uso de las herramientas MCP es crítico para cualquier cifra contable o de valoración.
+- La contabilidad japonesa a 13-14 dígitos en yenes requiere cálculo determinista; no debe confiarse en la aritmética en prosa del modelo para cifras auditables.
+- Los benchmarks locales se midieron a contexto de 4.096-8.192 tokens, muy por debajo del máximo nativo de 524K; el rendimiento a contextos muy largos no está validado empíricamente.
+- El adaptador deja intactos los expertos y embeddings del modelo base, por lo que hereda los sesgos y limitaciones de este, que no se detallan en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
+- El modelo depende de un toolkit Python externo (`tools/kessan_mcp_tools.py`) para alcanzar los resultados de valoración reportados; sin él, el rendimiento cae notablemente (45,9% frente a 73,0% en tareas duras).
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/Cold-ServeLabs/Kessan-15B-A2.5B
-- GGUF fusionado independiente: https://huggingface.co/Cold-ServeLabs/Kessan-15B-A2.5B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Cold-ServeLabs/Kessan-15B-A2.5B
+- GGUFs cuantizados del modelo: https://huggingface.co/Cold-ServeLabs/Kessan-15B-A2.5B-GGUF
 - Dataset SFT: https://huggingface.co/datasets/Cold-ServeLabs/Kessan-EDINET-Quant-SFT
 - Colección Kessan: https://huggingface.co/collections/Cold-ServeLabs/kessan-6b12f752aebd9f0def6d16bd
+- Modelo hermano de fiscalidad personal: https://huggingface.co/Cold-ServeLabs/Kessan-Tax-15B-A2.5B-GGUF
+- LoRA de fiscalidad personal: https://huggingface.co/Cold-ServeLabs/Kessan-Tax-LoRA
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Sitio web: https://coldservelabs.com
-- GitHub: https://github.com/Cold-Serve-Labs
-- X: https://x.com/Coldservelabs
-- Ko-fi: https://ko-fi.com/coldservelabs
+- Sitio del autor: https://coldservelabs.com
+- GitHub del autor: https://github.com/Cold-Serve-Labs
+- X del autor: https://x.com/Coldservelabs
+- Apoyo al proyecto: https://ko-fi.com/coldservelabs

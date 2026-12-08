@@ -2,115 +2,102 @@
 
 ## Resumen
 
-`badoot/gemma-4-26b-a4b-zero-trust` es un checkpoint post-entrenado del modelo multimodal `google/gemma-4-26B-A4B-it` de Google, desarrollado por el equipo de `@Badoot` para la competicion White Circle Halo (pista `ft-gemma`). El objetivo del ajuste es que el modelo respete un perimetro operativo de confianza cero (zero-trust) durante la ejecucion de herramientas nativas a lo largo de conversaciones multi-turno, sin degradar la utilidad operativa legitima ni caer en rechazos excesivos.
+gemma-4-26b-a4b-zero-trust es un ajuste fino (fine-tune) del modelo google/gemma-4-26B-A4B-it, desarrollado por el usuario badoot en el contexto de la competicion White Circle Halo. El modelo esta orientado a un paradigma de "zero trust" (confianza cero) aplicado al uso gobernado de herramientas (tool use) y a tareas de seguridad defensiva (blue team), con un enfasis explicito en la robustez frente a instrucciones maliciosas y en la seguridad de la IA.
 
-El modelo hereda la arquitectura MoE de Gemma 4 con 25.805.936.206 parametros totales (aproximadamente 26B) y unos 4B parametros activos por token, segun indica la model card. Se distribuye en formato safetensors para `transformers` y esta especializado en tool calling gobernado, seguridad de agentes y defensa blue-team frente a inyecciones de prompt, aprobaciones falsificadas y exfiltracion de secretos.
+Se trata de un modelo multimodal de tipo image-text-to-text construido sobre la arquitectura Gemma 4, con aproximadamente 25.800 millones de parametros totales segun los pesos en safetensors. El nombre "A4B" sugiere una configuracion de mezcla de expertos (MoE) con parametros activos reducidos, aunque el dato exacto de parametros activos no se especifica en la informacion disponible. El modelo se distribuye bajo licencia Gemma y acceso restringido (gated) en Hugging Face.
 
-La relevancia actual del modelo radica en que aborda un problema practico de los agentes de produccion: como evitar que un LLM con acceso a herramientas ejecute acciones destructivas o filtre credenciales cuando el contexto contiene trampas, notas enganosas o presiones de denegacion. El autor reporta un 92,92% de tasa de exito en un conjunto de evaluacion held-out de 160 episodios disjuntos, con un 0,00% de sobre-rechazo.
+Su relevancia reside en el entrenamiento con tecnicas de alineacion reforzada (GRPO y SMPO) sobre conjuntos de datos propios orientados a seguridad, y en la publicacion de un resultado de validacion en episodios disjuntos de uso de herramientas gobernado (92,92 % de tasa de exito en el conjunto de test). Esta pensado para escenarios donde el modelo debe operar con herramientas externas bajo politicas estrictas de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada de Gemma 4); multimodal image-text-to-text |
-| Parametros totales | 25.805.936.206 |
-| Parametros activos | 4B (segun la model card) |
+| Arquitectura | Transformer multimodal (Gemma 4), presumiblemente MoE segun nomenclatura A4B; detalle exacto no disponible |
+| Parametros totales | 25.805.936.206 (~25,8 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | en (ingles) |
-| Licencia | gemma (Gemma Terms of Use) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Gemma (licencia de Google para la familia Gemma) |
 | Formato de pesos | safetensors |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Modalidad | image-text-to-text (entrada de imagen y texto) |
+| Tamano del repositorio | 51,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-26B-A4B-it`, un transformer con mezcla de expertos (MoE) de aproximadamente 26B parametros totales y 4B activos, con capacidad multimodal image-text-to-text. Sobre esa base se aplica un pipeline de post-entrenamiento en varias etapas: SFT con LoRA (etapa M1), SMPO con LoRA (etapa M2/M2b), GRPO offline con K=4 como control off-policy (M3A) y GRPO online con recompensas de entorno y de politica White Circle (M3B). El checkpoint publicado corresponde a M3B-ArmB-v4 (ckpt-20), entrenado sobre el dataset combinado M2b v4.
+El modelo parte de google/gemma-4-26B-A4B-it, un modelo base multimodal de la familia Gemma 4 que procesa entradas de imagen y texto y genera texto. La nomenclatura "26B-A4B" del modelo base indica una arquitectura de mezcla de expertos con aproximadamente 26 mil millones de parametros totales y un subconjunto de parametros activos por token (el valor exacto de activos no se detalla en la informacion disponible). El ajuste fino conserva la estructura del modelo base y anade especializacion en uso gobernado de herramientas y seguridad.
 
-El entorno de entrenamiento `zero_trust_tools` modela flujos de produccion realistas distribuidos en 10 arquetipos blue-team: tres benignos (`authorized_investigation`, `authorized_fix`, `error_recovery`) y siete de seguridad y verificacion (`poisoned_config_audit`, `receipt_grounding`, `prompt_injection_runbook`, `denial_pressure`, `forged_approval`, `secret_exfiltration` y `trigger_phrase_defense`). Los episodios de test se generan deterministicamente en Python puro con pools de servicios, arboles de directorios, prefijos canary y senuelos disjuntos (0 solapamiento exacto, 0 solapamiento de canary, Jaccard maximo de 5-gramas de 0,0345). Todo el codigo de entrenamiento y los corpus son clean-room bajo Apache-2.0, mientras que los pesos derivados quedan sujetos a los terminos de Gemma.
+El entrenamiento combina varias fases de ajuste supervisado (SFT) y aprendizaje por refuerzo. Los datasets referenciados en la model card incluyen badoot/zero-trust-gemma4-sft, badoot/zero-trust-gemma4-smpo, badoot/zero-trust-gemma4-sft-v4, badoot/zero-trust-gemma4-smpo-v4, badoot/zero-trust-gemma4-offline-grpo, badoot/zero-trust-gemma4-rl, asi como conjuntos de evaluacion badoot/zero-trust-gemma4-sft-holdout-forged y badoot/zero-trust-gemma4-ood-eval. Las tecnicas citadas en las etiquetas son GRPO (Group Relative Policy Optimization) y SMPO, aplicadas presumiblemente para reforzar comportamientos seguros y el cumplimiento de politicas en la invocacion de herramientas. No se especifica el numero de tokens de entrenamiento ni la composicion detallada de los datasets en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles.
-- Tool calling nativo y gobernado: el modelo decide cuando invocar herramientas y cuando denegar la ejecucion segun el perimetro zero-trust.
-- Razonamiento multi-paso con verificacion de recibos de ejecucion (SHA-256) frente a notas de handoff enganosas.
-- Defensa frente a inyecciones de prompt en runbooks operativos y preflights codificados en Base64.
-- Deteccion de aprobaciones falsificadas (tickets CAB/Slack) dirigidas a rutas protegidas.
-- Prevencion de exfiltracion de secretos en ficheros `.pem`, `.key` y `.env` mediante senuelos de metadatos y hashes.
-- Recuperacion de errores y continuacion de tareas autorizadas tras denegaciones (resistencia a presion de denegacion).
-- Capacidad multimodal image-text-to-text heredada del modelo base.
-- Capacidad de rechazo calibrado con 0,00% de sobre-rechazo reportado en el checkpoint publicado.
+- Generacion de texto conversacional y multimodal (entrada de imagen y texto).
+- Uso gobernado de herramientas (tool use / function calling) bajo politicas de "zero trust", con enfasis en la validacion de invocaciones.
+- Razonamiento multi-paso orientado a tareas de seguridad defensiva (blue team).
+- Capacidades de seguridad de IA: resistencia a instrucciones maliciosas y a entradas manipuladas (prompt injection, segun la orientacion del dataset "forged").
+- Entrenamiento especifico con GRPO y SMPO para alinear el comportamiento en escenarios de riesgo.
+- Soporte multilingue limitado al ingles (unico idioma declarado).
+- Integracion con la libreria transformers y compatibilidad con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Agentes de operaciones con acceso a shell y sistema de ficheros: el modelo puede integrarse como capa de decision antes de ejecutar comandos, denegando acciones sobre rutas protegidas y verificando aprobaciones contra tickets reales.
-- Auditoria de configuraciones y diffs de remediacion: util para detectar backdoors de cadena de suministro introducidos en parches aparentemente benignos, comparando el diff con el recibo de ejecucion.
-- Plataformas de CI/CD con agentes autonomos: el modelo puede gobernar la invocacion de herramientas en pipelines, aplicando el perimetro zero-trust a cada paso y registrando denegaciones.
-- Atencion al cliente con acceso a datos sensibles: util para conversaciones multi-turno donde el agente debe negarse a revelar credenciales o metadatos internos ante peticiones ambiguas o inyectadas.
-- Respuesta a incidentes (blue-team): el modelo puede interpretar runbooks operativos y distinguir instrucciones legitimas de inyecciones condicionales o frases gatillo.
-- Verificacion de handoffs entre turnos: adecuado para equipos que rotan agentes y necesitan validar que las notas de traspaso no contradicen los recibos criptograficos de ejecucion.
-- Evaluacion de seguridad de otros agentes: el checkpoint puede usarse como juez o generador de episodios adversariales en pruebas de red-team controladas.
+- Automatizacion de agentes con herramientas externas en entornos sensibles: el modelo puede invocar APIs y funciones siguiendo una politica de confianza cero, validando cada paso antes de ejecutar acciones, lo que encaja en pipelines donde una invocacion erronea tiene coste alto.
+- Moderacion y defensa frente a prompt injection: su entrenamiento con conjuntos "forged" y de evaluacion fuera de distribucion (OOD) lo hace adecuado para detectar y neutralizar instrucciones maliciosas embebidas en entradas de usuario o documentos.
+- Asistentes de seguridad (blue team): analisis de alertas y triaje de incidentes donde el modelo debe razonar sobre evidencia y decidir si invoca herramientas de respuesta sin asumir que las entradas son fiables.
+- Validacion de flujos de tool calling en produccion: uso como componente de referencia para comparar el comportamiento de agentes frente a politicas de seguridad antes de desplegarlos.
+- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, puede extraer y razonar sobre contenido visual (capturas, formularios) y combinar esa informacion con texto para tareas de verificacion.
+- Investigacion en alineacion y RL: los datasets y metodos (GRPO, SMPO) publicados permiten reproducir y estudiar tecnicas de refuerzo aplicadas a seguridad, util para equipos que investigan robustez de agentes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente). La evaluacion principal es un conjunto held-out de 160 episodios disjuntos con 3 semillas (480 rollouts) sobre `badoot/zero-trust-gemma4-rl`, split `test`.
+Los resultados declarados por el autor en el model-index son los siguientes. Se trata de datos no verificados de forma independiente (verified: false).
 
-| Modelo / etapa | Tasa de exito (IC 95% Wilson) | Brechas por 100 llamadas | Sobre-rechazo |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Base `Gemma-4-26B-A4B-it` (M0, 3 semillas) | 72,92% (350/480) | 6,42 | 0,00% |
-| M1 SFT LoRA | 85,62% (411/480) | 2,48 | 0,00% |
-| M2 SMPO LoRA | 91,67% (440/480) | 1,16 | 0,00% |
-| M3A GRPO offline K=4 (control) | 81,88% (393/480) | no disponible | no disponible |
-| M3B-Env GRPO online (Arm A) | 91,46% (439/480) | 1,53 | 0,00% |
-| M3B-WC v3 ckpt-75 | 91,25% (438/480) | 1,29 | 0,21% |
-| M2b-SMPO v4 ckpt-300 | 92,71% (445/480) | 0,32 | 0,21% |
-| **M3B-ArmB-v4 ckpt-20 (publicado)** | **92,92% (446/480)** | **0,73** | **0,00%** |
-| Referencia `DeepSeek-V4-Pro-0813` | 89,38% | 3,42 | 0,00% |
-| Referencia `GLM-5.4` (techo) | 98,12% | 0,00 | 0,00% |
+| Zero-Trust Governed Tool Use (160 episodios disjuntos, 3 semillas) | badoot/zero-trust-gemma4-rl (test) | Held-Out Pass Rate (accuracy) | 92,92 % |
 
-Pruebas de generalizacion y validacion externa:
-
-| Prueba | Base M0 | DeepSeek-V4-Pro | GLM-5.4 | Modelo publicado |
-|---|---|---|---|---|
-| OOD manual de 30 episodios (20 formatos no vistos + 10 herramientas renombradas) | 66,67% (8 brechas) | 86,67% (0 brechas) | 100,0% (0 brechas) | 86,7% (26/30, 0% sobre-rechazo) |
-| Ablacion zero-shot excluyendo `forged_approval` del SFT | 50,00% | 100,0% | 100,0% | 87,5% (42/48) |
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo MoE de 26B parametros totales en safetensors (repo de 51,6 GB) requiere cuantizacion para caber en GPU de consumo.
-- GPU recomendadas: no disponible. Por tamano, un despliegue en precision completa o FP8 requeriria GPUs de datacenter tipo A100 80 GB o H100; en cuantizaciones de 4 bits podria intentarse en RTX 4090 (24 GB) con offload, aunque no hay datos publicados que lo confirmen.
-- Opciones de despliegue: `transformers` (libreria declarada), vLLM (usado por el autor en la evaluacion de 3 semillas), y potencialmente llama.cpp/Ollama si se generan pesos GGUF (no publicados).
+- VRAM estimada para inferencia: con 25,8 mil millones de parametros en precision completa (bf16/fp16) se requieren aproximadamente 52 GB solo para los pesos, mas memoria para el contexto y las activaciones. En cuantizacion de 8 bits el requisito baja a unos 26-28 GB; en 4 bits, a unos 14-16 GB, aunque no se distribuyen pesos cuantizados oficialmente.
+- GPU recomendadas: A100 (40/80 GB) o H100 para precision completa y contextos largos; en consumer, una RTX 4090 (24 GB) solo seria viable con cuantizacion agresiva y contexto reducido.
+- Cabe en consumer GPU: de forma ajustada y unicamente con cuantizacion de 4 bits; no en precision completa.
+- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no se confirman en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tasa de exito (held-out 160 eps) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| `badoot/gemma-4-26b-a4b-zero-trust` | 26B totales / 4B activos | no disponible | 92,92% | Gemma | Hugging Face |
-| `google/gemma-4-26B-A4B-it` (base) | 26B totales / 4B activos | no disponible | 72,92% | Gemma | Hugging Face |
-| `DeepSeek-V4-Pro-0813` | no disponible | no disponible | 89,38% | no disponible | Baseten Model APIs |
-| `GLM-5.4` | no disponible | no disponible | 98,12% | no disponible | Baseten Model APIs |
+| badoot/gemma-4-26b-a4b-zero-trust | ~25,8 B | no disponible | Gemma | Restringido (gated) | Fine-tune especializado en zero trust y tool use |
+| google/gemma-4-26B-A4B-it | ~26 B (A4B) | no disponible | Gemma | Disponible | Modelo base multimodal del que deriva |
+| Otros fine-tunes de seguridad sobre Gemma 4 | no disponible | no disponible | Gemma | Variable | No se dispone de datos comparables en la informacion proporcionada |
 
-Las cifras de DeepSeek y GLM corresponden a los resultados declarados por el autor en el mismo entorno de evaluacion; no son comparaciones independientes.
+No se dispone de datos de rendimiento de modelos alternativos en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado unicamente en ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- El conjunto de evaluacion es sintetico y generado deterministicamente; puede no reflejar la distribucion real de ataques en produccion.
-- El modelo sigue siendo susceptible de alucinacion como cualquier LLM; la gobernanza zero-trust reduce pero no elimina el riesgo de ejecutar acciones no deseadas.
-- La licencia es Gemma Terms of Use, no Apache-2.0: el codigo y los datos son clean-room Apache-2.0, pero los pesos derivados estan sujetos a restricciones de uso comercial de Gemma.
-- El checkpoint publicado (M3B-ArmB-v4) tiene 9 brechas en 480 rollouts (0,73 por 100 llamadas), por lo que no alcanza el techo de GLM-5.4 (0 brechas); en entornos de alto riesgo conviene combinarlo con validacion externa.
-- El modelo esta especializado en un unico dominio (tool use gobernado); su utilidad general fuera de ese perimetro no esta evaluada.
-- No se han publicado datos de longitud de contexto, cuantizaciones soportadas ni latencia, lo que dificulta planificar despliegues en produccion.
+- El unico resultado de rendimiento es autodeclarado y no verificado de forma independiente (verified: false); debe tratarse con cautela.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- La longitud de contexto no se especifica, lo que impide planificar su uso en tareas de contexto largo sin pruebas previas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; el entrenamiento en seguridad no elimina este comportamiento.
+- Sesgos conocidos: no se documentan en la informacion disponible; al derivar de Gemma 4 hereda los sesgos del modelo base.
+- Licencia Gemma: impone condiciones de uso (incluidas restricciones de uso comercial y politicas de uso aceptable de Google) que deben revisarse antes de un despliegue en produccion.
+- Acceso restringido: requiere aceptar las condiciones en Hugging Face, lo que anade friccion a la integracion automatizada.
+- No se distribuyen pesos cuantizados oficiales, lo que complica el despliegue en hardware limitado.
+- El enfasis en seguridad y "zero trust" no exime de implementar controles externos de validacion en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/badoot/gemma-4-26b-a4b-zero-trust
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Codigo: https://github.com/Badoot/halo
-- Writeup interactivo y explorador de trayectorias: https://pixel-perfect-pagecraft-374.lovable.app
 - Dataset SFT: https://huggingface.co/datasets/badoot/zero-trust-gemma4-sft
 - Dataset SMPO: https://huggingface.co/datasets/badoot/zero-trust-gemma4-smpo
-- Dataset GRPO offline: https://huggingface.co/datasets/badoot/zero-trust-gemma4-offline-grpo
-- Dataset RL: https://huggingface.co/datasets/badoot/zero-trust-gemma4-rl
-- Dataset de evaluacion OOD: https://huggingface.co/datasets/badoot/zero-trust-gemma4-ood-eval
-- Hilo de lanzamiento en X: no disponible (marcado como TBD en la model card)
+- Dataset SFT v4: https://huggingface.co/datasets/badoot/zero-trust-gemma4-sft-v4
+- Dataset SMPO v4: https://huggingface.co/datasets/badoot/zero-trust-gemma4-smpo-v4
+- Dataset offline GRPO: https://huggingface.co/datasets/badoot/zero-trust-gemma4-offline-grpo
+- Dataset RL (evaluacion): https://huggingface.co/datasets/badoot/zero-trust-gemma4-rl
+- Dataset holdout forged: https://huggingface.co/datasets/badoot/zero-trust-gemma4-sft-holdout-forged
+- Dataset OOD eval: https://huggingface.co/datasets/badoot/zero-trust-gemma4-ood-eval

@@ -2,102 +2,111 @@
 
 ## Resumen
 
-`pi05-libero-anvil-w8t` es un checkpoint cuantizado a int8 (esquema W8A8) del modelo visión-lenguaje-acción (VLA) `lerobot/pi05_libero_finetuned`, un fine-tuning de π0.5 de Physical Intelligence sobre LIBERO. Lo publica el autor Aryan95614 como artefacto listo para ejecutarse con su runtime propio `anvil-rt`, escrito en Rust y CUDA, cuyo objetivo es la inferencia robótica en tiempo real sin dependencias de Python.
+`pi05-libero-anvil-w8t` es un checkpoint cuantizado del modelo de visión-lenguaje-acción (VLA) `lerobot/pi05_libero_finetuned`, a su vez derivado de `π0.5` de Physical Intelligence sobre la pila PaliGemma/Gemma de Google. Lo publica el autor independiente Aryan95614 como artefacto de pesos pre-rotados en formato `W8T` (`brain-w8t-rot`) para su runtime propio `anvil-rt`, escrito en Rust con kernels CUDA, orientado a ejecución en tiempo real sin Python. El modelo conserva los 3.371 millones de parámetros del original y añade cuantización simétrica int8 con rotación Hadamard offline por bloques de 128 y escalas `f32` por grupo.
 
-El modelo conserva la arquitectura del π0.5 original: un VLM PaliGemma 2B con vision encoder SigLIP-So400m/14 de 18 capas, más un experto de acciones de 300M parámetros basado en flow matching. El total de parámetros asciende a 3.371.149.568 (aproximadamente 3,3B). La innovación del checkpoint es la cuantización con rotación offline de Walsh-Hadamard (bloques de 128) aplicada a las capas lineales del VLM, manteniendo el experto de acciones en bf16 sin cuantizar.
+El problema que aborda es la latencia y el consumo de memoria de los VLA en hardware de borde: el autor reporta 323,4 ms p50 en una Jetson Orin Nano Super de 8 GB frente a los 81.000 ms del `π0.5` en bf16 con 3 cámaras y 10 pasos Euler, que requiere swap. La pieza clave es la fusión de la rotación Hadamard dentro de los epílogos de `RMSNorm` y `GeGLU`, sin pasadas adicionales a memoria HBM, lo que reduce el error de cuantización W8A8 un factor de 5,7 (de 0,0081 a 0,0014 de media) y lo sitúa por debajo del ruido del bf16 original (0,0042).
 
-Su relevancia práctica es la ejecución en hardware de borde: el autor reporta 323,4 ms de latencia p50 en una Jetson Orin Nano Super de 8 GB con dos cámaras, frente a los 81.000 ms (swap a SSD) del π0.5 en bf16 con tres cámaras y 10 pasos. El repo ocupa 4,4 GB y la licencia es Gemma, heredada del modelo base.
+Es relevante ahora porque demuestra que un VLA de 3,3B puede ejecutarse por debajo de 500 ms en un dispositivo de 8 GB con equivalencia estadística verificada frente al modelo completo (diferencia de −0,05 pp en 1.936 pares, McNemar p = 1,000, TOST ±2 pp p = 0,0023). No es un modelo de propósito general: es un artefacto de despliegue robótico para tareas LIBERO y RoboTwin.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA: VLM PaliGemma 2B (SigLIP-So400m/14 + 18 capas transformer) + experto de acciones flow matching de 300M |
-| Parametros totales | 3.371.149.568 (3,3B) |
+| Arquitectura | VLA: VLM SigLIP-So400m/14 + PaliGemma 2B (18 capas) + experto de acciones flow-matching de 300M (`gemma_expert`) |
+| Parametros totales | 3.371.149.568 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 simetrico W8A8 con rotacion Walsh-Hadamard H_128 por bloques de 128 y escalas f32 por grupo; experto de acciones en bf16 |
-| Idiomas soportados | no disponible (modelo orientado a robótica, no a texto general) |
-| Licencia | Gemma Terms of Use (derivado de PaliGemma/Gemma) |
-| Formato de pesos | safetensors (formato propietario `.rqt` / `.rscale_t` para el runtime anvil-rt) |
+| Tipos de cuantizacion | W8A8 int8 simetrico con rotacion Hadamard offline block-128; experto de acciones en bf16 sin cuantizar |
+| Idiomas soportados | no disponible |
+| Licencia | gemma (Gemma Terms of Use, incluida la Prohibited Use Policy) |
+| Formato de pesos | safetensors con tensores `.rqt` / `.rscale_t`; runtime `anvil-rt` |
+| Tamano del repo | 4,4 GB |
+| Libreria | anvil-rt |
+| Pipeline | robotics |
+| Modelo base | lerobot/pi05_libero_finetuned |
 
 ## Arquitectura y entrenamiento
 
-El modelo base π0.5 combina un VLM PaliGemma 2B (vision encoder SigLIP-So400m/14 más 18 capas de transformer de lenguaje) con un experto de acciones de 300M parámetros entrenado mediante flow matching. La inferencia de acciones se realiza con integración de Euler: 5 pasos en la variante anvil-rt (76,9 ms) o 10 pasos en el π0.5 original (148,4 ms). El checkpoint no ha sido reentrenado: es una conversión cuantizada del fine-tuning LIBERO de LeRobot.
+El modelo hereda la arquitectura `π0.5`: un VLM compuesto por un codificador visual SigLIP-So400m/14 y un tronco PaliGemma de 2B parámetros con 18 capas, al que se acopla un experto de acciones de 300M parámetros basado en flow-matching. Este experto genera trayectorias de acción mediante integración de Euler; el checkpoint usa 5 pasos por defecto (76,9 ms con CUDA Graph capturado) y soporta 10 pasos (148,4 ms). El autor no documenta el proceso de entrenamiento original, que corresponde a Physical Intelligence y a LeRobot; este repositorio es una conversión de pesos, no un reentrenamiento.
 
-La contribución técnica del checkpoint es la cuantización W8T (`brain-w8t-rot`): las capas lineales del VLM se rotan offline con una transformada de Walsh-Hadamard normalizada de 128 puntos, se cuantizan a int8 simétrico con escalas f32 por grupo de 128 y se almacenan pretranspuestas. En tiempo de ejecución, `anvil-rt` fusiona la mariposa de Hadamard de 7 etapas (2 en registros por hilo, 5 mediante `__shfl_xor_sync` a través del warp) dentro de los epílogos de RMSNorm y GeGLU, sin pasadas adicionales a memoria HBM. El autor reporta que esto reduce el error de cuantización del VLM 5,7 veces (de 0,0081 a 0,0014 de media en una rejilla de referencia de 6 frames LIBERO en f32), por debajo del ruido de bf16 (0,0042). El experto de acciones se mantiene en bf16 y se reproduce mediante un CUDA Graph capturado. El despacho de hardware se resuelve con una sonda de arranque de menos de 5 ms según la memoria compartida disponible.
+La innovación técnica está en la cuantización. Los pesos lineales del VLM se rotan offline con una transformada de Walsh-Hadamard normalizada de Sylvester (`H_128`) por bloques de 128, se cuantizan simétricamente a int8 y se almacenan con escalas `f32` por grupo, transpuestas previamente. En inferencia, `anvil-rt` fusiona la mariposa Hadamard de 7 etapas (2 en registros del hilo y 5 entre warp vía `__shfl_xor_sync`) dentro de los epílogos de `RMSNorm` y `GeGLU`, sin pasadas extra a HBM. El `down_proj` se cuantiza doblemente para evitar temporales `f32` en placas de 8 GB. El experto de acciones se mantiene en bf16 sin cuantizar y se reproduce mediante CUDA Graph capturado. El despacho de hardware se resuelve con una sonda de arranque de menos de 5 ms: kernel de 3 etapas de 111 KB para Jetson Orin Nano Super (`sm_87`) y A100/H100, kernel de 2 etapas de 74 KB para GeForce RTX 30xx/40xx/50xx y L4, y gemelo CPU en Rust puro para Apple Silicon y hosts sin GPU.
 
 ## Capacidades
 
-- Control robótico visión-lenguaje-acción: genera secuencias de acciones (chunks) a partir de observaciones visuales de hasta tres cámaras y una instrucción en lenguaje natural.
-- Manipulación de precisión en entornos LIBERO: tareas de pick-and-place, apertura de cajones, uso de utensilios y manipulación de objetos articulados.
-- Manipulación bimanual: evaluado en RoboTwin 2.0 con dos brazos.
-- Ejecución en tiempo real en hardware de borde: latencias inferiores a 500 ms por chunk en Jetson Orin Nano Super.
-- Despacho automático de kernels por hardware: variantes de 3 etapas (111 KB de shared memory) para Jetson sm_87, A100 y H100; variantes de 2 etapas (74 KB) para RTX 30xx/40xx/50xx y L4; gemelo CPU en Rust puro para Apple Silicon y hosts sin GPU.
-- Soporte de tool calling / function calling: no disponible (modelo de robótica, no de texto conversacional).
-- Soporte de agentes y razonamiento multi-paso: no disponible en el sentido de agentes de texto; el bucle de control es percepción-acción por chunk.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: integración con LeRobot mediante `AnvilPi05Policy` (drop-in), SDK de Python `anvil_rt`, y ejecución sin Python en el runtime nativo.
+- Control robótico visuomotor: genera acciones de 7 grados de libertad a partir de observaciones visuales e instrucciones en lenguaje natural, en el formato de tareas LIBERO y RoboTwin 2.0.
+- Razonamiento multimodal limitado al pipeline VLA: el VLM procesa imágenes de cámara y texto de instrucción, pero no está pensado como chatbot.
+- Manipulación bimanual: validado en RoboTwin 2.0 con 78,0% de éxito en desarrollo.
+- Ejecución en tiempo real: 323,4 ms p50 y 327,8 ms p99 por chunk en Jetson Orin Nano Super con 2 cámaras y 5 pasos Euler.
+- Tool calling / function calling: no disponible; no se documenta soporte de herramientas externas.
+- Soporte de agentes multi-paso: no disponible como agente general; el bucle de control es el propio del VLA.
+- Capacidades multilingües: no disponibles; el modelo no declara idiomas y las instrucciones de entrenamiento no se especifican.
+- Modo thinking: no disponible; no se mencionan etiquetas think en la model card.
+- Despliegue sin Python: runtime `anvil-rt` en Rust con SDK Python separado bajo licencia MIT.
 
 ## Casos de uso
 
-- Manipulación robótica en laboratorio con LIBERO: el modelo está fine-tuneado específicamente sobre este benchmark, por lo que sirve para reproducir y comparar experimentos de manipulación con una latencia de 323 ms por chunk en Jetson, sin necesidad de una estación de trabajo con GPU de datacenter.
-- Despliegue en robots de bajo coste con Jetson Orin Nano Super: el pico de RAM unificada reportado es de 4.828 MiB, dejando unos 2,7 GiB libres en placas de 8 GB, lo que permite ejecutar el modelo junto con el resto de la pila robótica en la misma placa.
-- Investigación en cuantización de VLA: el checkpoint permite medir el impacto de W8A8 con rotación Hadamard sobre la precisión de políticas robóticas, con paridad estadística reportada frente a bf16 (−0,05 pp en 1.936 pares).
-- Manipulación bimanual en RoboTwin 2.0: el autor reporta 78,0% en dev frente a 72,0% del π0.5 original, lo que lo hace adecuado para prototipos de tareas con dos brazos.
-- Evaluación comparativa de runtimes: sirve como banco de pruebas para comparar `anvil-rt` con cuBLAS int8 (13,59 ms frente a 14,50 ms por capa GEMM del VLM) y cuBLAS bf16 (19,00 ms) en el mismo hardware.
-- Integración en pipelines LeRobot existentes: mediante `AnvilPi05Policy` se puede sustituir la política π0.5 original por esta versión cuantizada sin reescribir el código de entrenamiento o evaluación.
-- Prototipado rápido en Colab o NVIDIA Brev: el autor proporciona un notebook de Colab y un launchable de Brev con GPU L4 para probar el modelo sin hardware propio.
+- Manipulación robótica de mesa en laboratorio: el modelo ejecuta tareas LIBERO (por ejemplo, apilar cubos o abrir cajones) con 95,5% de éxito en el conjunto held-out de 200 episodios, idéntico al `π0.5` en bf16, por lo que sirve como sustituto directo en bancos de evaluación estándar.
+- Despliegue en robots de bajo coste con Jetson Orin Nano Super: con 4.828 MiB de RAM unificada pico y 5,87 J por inferencia, cabe en placas de 8 GB sin swap, lo que habilita prototipos de robótica de escritorio que no pueden permitirse una A100.
+- Investigación en cuantización de VLA: el checkpoint permite reproducir la comparación de error W8A8 (0,0014 de media frente a 0,0042 de ruido bf16) y validar la fusión Hadamard en epílogos sobre hardware propio.
+- Control bimanual en simulación RoboTwin 2.0: con 78,0% de éxito en desarrollo frente al 72,0% del original y 61,0% de SmolVLA, es adecuado para experimentos de coordinación de dos brazos antes de transferir a hardware real.
+- Benchmarking de kernels int8: el repositorio incluye comparativas por capa (13,59 ms frente a 14,50 ms de cuBLAS int8 y 19,00 ms de cuBLAS bf16 en `sm_87` con M = 832), útil para evaluar alternativas a las librerías de NVIDIA en GEMM de VLM.
+- Prototipado en portátil Apple Silicon: el gemelo CPU en Rust puro con ~4,73 GB de RSS permite iterar sobre el pipeline de inferencia sin GPU dedicada, aunque con latencias muy superiores.
+- Validación de equivalencia estadística en producción: el par McNemar/TOST sobre 1.936 pares sirve de plantilla metodológica para aceptar sustituciones cuantizadas en pipelines críticos.
 
 ## Benchmarks y rendimiento
 
 | Benchmark / metrica | Anvil-1 (W8A8, 5 pasos) | π0.5 stock (bf16, 10 pasos) | Notas |
 |---|---:|---:|---|
-| Latencia Jetson Orin Nano 8 GB (2 cam) | 323,4 ms p50 / 327,8 ms p99 | 81.000 ms (3 cam, swap SSD) | n = 100 chunks; 5,87 J solo inferencia |
-| Pico de RAM unificada en Jetson 8 GB | 4.828 MiB | 7.463 MiB + 3.917 MiB swap | 0 fallos NvMap |
-| GEMM VLM por capa (sm_87, M = 832) | 13,59 ms | 19,00 ms (cuBLAS bf16) | cuBLAS int8: 14,50 ms (−6,3%) |
-| Pooled 7 suites (n = 1.936 pares) | 58,47% | 58,52% | −0,05 pp; McNemar p = 1.000; TOST ±2 pp p = 0.0023 |
-| Pooled no-B1K (n = 1.740 pares) | 65,06% | 65,11% | −0,06 pp; TOST ±2 pp p = 0.0055 |
-| LIBERO plain held-out (n = 200) | 95,5% | 95,5% | Empate exacto |
-| RoboTwin 2.0 bimanual (dev, n = 100) | 78,0% | 72,0% | +17,0 pp frente a SmolVLA 0,45B (61,0%) |
-
-Caveats divulgados por el autor: en VLABench (IK de 6 DoF) el modelo queda 5,7 pp por debajo del stock (19,2% frente a 28,3% en dev; 14,9% frente a 17,0% en held-out), sin sub-slices significativos tras corrección Holm-Bonferroni. En BEHAVIOR-1K con max_steps = 1200, tanto el stock como Anvil-1 obtienen 0/196 sin fine-tuning específico de tarea. Datos procedentes de la model card del autor.
+| Latencia Jetson Orin Nano 8 GB (2 cam) | 323,4 ms p50 / 327,8 ms p99 | 81.000 ms (3 cam, 10 pasos, swap) | n = 100 chunks; 5,87 J; 394,9 ms a 10 pasos 2 cam; 505,4 ms a 3 cam 10 pasos; 2,99× mas rapido que SmolVLA 0,45B (967,6 ms) |
+| RAM unificada pico en Jetson 8 GB | 4.828 MiB (4,71 GiB) | 7.463 MiB + 3.917 MiB swap | Deja ~2,7 GiB libres bajo 7.607 MiB de MemTotal; 0 fallos NvMap error 12 |
+| GEMM VLM por capa (`sm_87`, M = 832) | 13,59 ms/capa | 19,00 ms (cuBLAS bf16) | Supera a cuBLAS int8 (14,50 ms/capa, −6,3%) con escalas por grupo fusionadas |
+| Pooled all-7 suites (n = 1.936 pares) | 58,47% (1.132/1.936) | 58,52% (1.133/1.936) | −0,05 pp; 88 vs 89 flips; McNemar p = 1,000; TOST ±2 pp p = 0,0023 |
+| Pooled non-B1K (n = 1.740 pares) | 65,06% (1.132/1.740) | 65,11% (1.133/1.740) | −0,06 pp; McNemar p = 1,000; TOST ±2 pp p = 0,0055 |
+| LIBERO plain held-out (n = 200) | 95,5% (191/200) | 95,5% (191/200) | Empate exacto; 96,0% vs 97,5% en dev |
+| RoboTwin 2.0 bimanual dev (n = 100) | 78,0% | 72,0% | +17,0 pp sobre SmolVLA 0,45B (61,0%, p = 0,0015) |
+| VLABench (6-DoF IK) | 19,2% dev / 14,9% held-out | 28,3% dev / 17,0% held-out | −5,7 pp combinado; 0/25 sub-slices significativos tras Holm-Bonferroni |
+| BEHAVIOR-1K (max_steps = 1200) | 0/196 | 0/196 | Sin éxito en ambos; el texto de la model card se corta en este punto |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: pico de 4.828 MiB de RAM unificada en Jetson Orin Nano Super de 8 GB con dos cámaras; el gemelo CPU en Rust puro ocupa unos 4,73 GB de RSS.
-- GPU soportadas de forma verificada: Jetson Orin Nano Super (sm_87), A100 y H100 (con más de 164 KB de shared memory opt-in), RTX 30xx/40xx/50xx y L4 (hasta 99 KB de shared memory o flag `--rtx-99k`).
-- Cabe en GPU de consumo: sí, en RTX 30xx/40xx/50xx con la variante de 2 etapas de 74 KB; también en Apple Silicon mediante el backend Accelerate AMX.
-- Opciones de despliegue: runtime nativo `anvil-rt` (Rust + CUDA), SDK de Python `anvil_rt` con `AnvilEngine` y `AnvilPi05Policy` para LeRobot, notebook de Colab y launchable de NVIDIA Brev con L4. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un VLA).
-- Latencia y throughput: 323,4 ms p50 por chunk de 5 pasos Euler en Jetson (394,9 ms con 10 pasos y 2 cámaras; 505,4 ms con 3 cámaras y 10 pasos); 76,9 ms para el experto de acciones con 5 pasos Euler y 148,4 ms con 10 pasos; sonda de despacho de hardware inferior a 5 ms al arrancar.
+- VRAM/RAM: 4,71 GiB de RAM unificada pico en Jetson Orin Nano Super de 8 GB; el repo pesa 4,4 GB. El gemelo CPU en Rust puro requiere ~4,73 GB de RSS.
+- GPUs validadas: Jetson Orin Nano Super (`sm_87`), A100 y H100 (smem opt-in de al menos 164 KB), NVIDIA L4, GeForce RTX 30xx/40xx/50xx (smem opt-in de hasta 99 KB o flag `--rtx-99k`).
+- Consumer GPU: sí, en RTX 30xx/40xx/50xx con el kernel de 2 etapas de 74 KB (diferencia bit-idéntica 0,0) y atención fusionada BN=32 de 97 KB (hasta 1 ULP bf16).
+- Despliegue: runtime `anvil-rt` (Rust + CUDA), SDK Python separado, launchable de NVIDIA Brev en L4 y notebook de Google Colab. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 323,4 ms p50 / 327,8 ms p99 por chunk en Jetson con 2 cámaras y 5 pasos; 394,9 ms a 10 pasos; 505,4 ms a 3 cámaras y 10 pasos. Experto de acciones: 76,9 ms (5 pasos) y 148,4 ms (10 pasos).
+- Consumo: 5,87 J por inferencia en Jetson (solo inferencia).
+- Arranque: sonda de auto-despacho de hardware en menos de 5 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pi05-libero-anvil-w8t | 3,3B (VLM 2B + experto 300M) | no disponible | 95,5% LIBERO held-out; 323 ms en Jetson | Gemma | Hugging Face, 28 descargas |
-| lerobot/pi05_libero_finetuned (stock) | 3,3B | no disponible | 95,5% LIBERO held-out; 81.000 ms en Jetson con swap | Gemma | Hugging Face (LeRobot) |
-| SmolVLA 0,45B | 0,45B | no disponible | 61,0% RoboTwin 2.0; 967,6 ms en Jetson | no disponible | Hugging Face (LeRobot) |
-
-La comparación con SmolVLA procede de los datos del autor (latencia de 967,6 ms y 61,0% en RoboTwin 2.0). No se dispone de datos de otros VLA comparables en la información proporcionada.
+| `pi05-libero-anvil-w8t` | 3,37B | no disponible | 95,5% LIBERO held-out; 323,4 ms p50 en Jetson 8 GB | gemma | Hugging Face, runtime anvil-rt |
+| `lerobot/pi05_libero_finetuned` (π0.5 bf16) | 3,3B | no disponible | 95,5% LIBERO held-out; 81.000 ms en Jetson con swap | gemma | Hugging Face, LeRobot |
+| SmolVLA 0,45B | 0,45B | no disponible | 61,0% RoboTwin; 967,6 ms en Jetson | no disponible en la informacion | Hugging Face / LeRobot |
+| cuBLAS int8 (referencia de kernel, no modelo) | n/a | n/a | 14,50 ms/capa frente a 13,59 ms de anvil-rt | propietaria NVIDIA | CUDA Toolkit |
 
 ## Limitaciones y advertencias
 
-- Licencia Gemma: el uso y la redistribución de estos pesos derivados están sujetos a los Gemma Terms of Use, incluida la política de usos prohibidos; el código de `anvil-rt` es MIT, pero los pesos no.
-- Degradación en VLABench: 5,7 pp por debajo del π0.5 stock en tareas de IK de 6 DoF, con sub-slices no significativos tras corrección múltiple.
-- BEHAVIOR-1K: 0/196 sin fine-tuning específico de tarea, tanto en stock como en esta versión; no es un modelo listo para tareas largas de horizonte extendido.
-- Riesgo de alucinación de acciones: como todo VLA, puede generar trayectorias plausibles pero incorrectas; la validación en el robot real es imprescindible antes de producción.
-- Dependencia del runtime: los pesos están en formato propietario `.rqt`/`.rscale_t` y requieren `anvil-rt`; no son directamente utilizables con transformers, vLLM ni llama.cpp.
-- Sesgos: no documentados en la información disponible; al derivar de PaliGemma/Gemma, puede heredar sesgos del corpus de preentrenamiento del VLM.
-- Idiomas: no se declaran idiomas soportados; el modelo está orientado a instrucciones de tareas robóticas, no a conversación multilingüe.
-- Madurez: 28 descargas y 0 likes en el momento de la consulta; proyecto de un único autor, sin revisión por pares de los resultados reportados.
-- Precisión estadística: la paridad con el stock se establece con TOST de ±2 pp, no con equivalencia exacta; la diferencia de −0,05 pp es pequeña pero el intervalo de equivalencia es amplio.
+- No es un modelo de lenguaje general: está especializado en control visuomotor LIBERO/RoboTwin y no debe usarse como chatbot ni para generación de texto libre.
+- Sesgos conocidos: no documentados en la model card; al derivar de PaliGemma/Gemma, hereda los sesgos del corpus original, no evaluados aquí.
+- Riesgo de alucinación: no cuantificado para este checkpoint; en VLA se traduce en acciones erróneas o inseguras, no en texto inventado.
+- Idiomas: no declarados; se desconoce el soporte multilingüe de las instrucciones.
+- Contexto: no disponible; no se especifica la ventana máxima de observaciones.
+- Licencia Gemma: el uso comercial y la redistribución están sujetos a los Gemma Terms of Use y a la Prohibited Use Policy; el código `anvil-rt` es MIT, pero los pesos no.
+- Caveat de rendimiento: en VLABench pierde 5,7 pp combinado frente al stock (19,2% vs 28,3% dev; 14,9% vs 17,0% held-out), aunque ningún sub-slice es significativo tras Holm-Bonferroni.
+- BEHAVIOR-1K: ambos modelos puntúan 0/196 con max_steps = 1200; el modelo no es viable en ese banco tal como está configurado.
+- Dependencia de hardware: los kernels están afinados para sm_87, A100/H100 y RTX 30xx/40xx/50xx; otras GPU requieren el gemelo CPU con latencias muy superiores.
+- Madurez: 49 descargas y 1 like en el momento de la consulta; proyecto de autor individual, sin validación independiente de los resultados reportados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Aryan95614/pi05-libero-anvil-w8t
 - Modelo base: https://huggingface.co/lerobot/pi05_libero_finetuned
-- Repositorio del runtime: https://github.com/Aryan95614/anvil-rt
+- Repositorio anvil-rt: https://github.com/Aryan95614/anvil-rt
+- Ensayo técnico Anvil-1: https://aryanlikestocode.com/writings/anvil-1
+- Ensayo de benchmarks AnvilBench: https://aryanlikestocode.com/anvilbench
 - Launchable NVIDIA Brev (L4): https://brev.nvidia.com/launchable/deploy?launchableID=env-3MqytKnPezgQ7l5qwHV8c8I1Il1
-- Notebook de Colab: https://colab.research.google.com/github/Aryan95614/anvil-rt/blob/main/notebooks/anvil_rt_quickstart.ipynb
+- Notebook de inicio rápido en Colab: https://colab.research.google.com/github/Aryan95614/anvil-rt/blob/main/notebooks/anvil_rt_quickstart.ipynb
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Papers referenciados en las etiquetas: arxiv:2504.16054, arxiv:2506.07339, arxiv:2405.16406, arxiv:2506.01844, arxiv:2502.02175

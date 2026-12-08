@@ -5,7 +5,7 @@
   "author": "Convergent-ch",
   "url": "https://huggingface.co/Convergent-ch/Goofyix-1.0",
   "created_at": "2026-12-05T14:10:20.000Z",
-  "updated_at": "2026-12-05T14:11:29.000Z",
+  "updated_at": "2026-12-07T11:57:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 473,
+  "downloads_30d": 502,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",

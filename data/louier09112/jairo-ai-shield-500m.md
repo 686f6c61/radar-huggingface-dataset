@@ -2,86 +2,91 @@
 
 ## Resumen
 
-Jairo AI Shield (500M) es un clasificador de moderación de contenido y guardrail de seguridad multi-etiqueta, desarrollado por el usuario LouieR09112 y publicado en Hugging Face bajo el identificador `LouieR09112/jairo-ai-shield-500m`. Se trata de un fine-tuning mediante LoRA del modelo base `Qwen/Qwen2.5-0.5B`, al que se le ha añadido una cabeza de clasificación de secuencia con 7 etiquetas independientes. Su función es evaluar en una única pasada directa (single forward pass) si un texto —tanto prompts de usuario como respuestas de asistente— incurre en alguna de siete categorías de riesgo: discurso de odio, acoso, violencia, autolesión, contenido sexual, actos ilegales y exposición de datos personales.
+Jairo AI Shield (500M) es un clasificador de moderacion de contenido y guardrail de seguridad multi-etiqueta de aproximadamente 494 millones de parametros, desarrollado por el usuario LouieR09112 y publicado en Hugging Face. Se obtiene mediante un ajuste fino con LoRA sobre el modelo base Qwen/Qwen2.5-0.5B, al que se anade una cabeza de clasificacion de secuencias de 7 clases. Su proposito es evaluar en una sola pasada hacia delante si un texto (prompt de usuario o respuesta de asistente) incurre en alguna de siete categorias de riesgo: discurso de odio, acoso, violencia, autolesion, contenido sexual, actos ilegales y exposicion de datos personales.
 
-El modelo resuelve un problema concreto en el despliegue de sistemas basados en LLM: la necesidad de un filtro de seguridad ligero, rápido y desplegable junto al modelo generativo, sin recurrir a un segundo LLM de gran tamaño como juez. Con aproximadamente 494 millones de parámetros (según los pesos en safetensors), un repositorio de 1,0 GB y licencia Apache 2.0, está pensado para integrarse en pipelines de guardrails con requisitos de latencia y coste bajos, incluyendo despliegues en CPU o GPU de gama de entrada.
+El modelo es relevante por su tamano reducido, que permite desplegarlo en infraestructura modesta o incluso en CPU, y por su formato de salida multi-etiqueta con probabilidades independientes por categoria mediante sigmoid, lo que facilita integrarlo como filtro previo o posterior en pipelines de agentes y asistentes conversacionales. No obstante, el propio autor advierte de que, debido a su escala, alucina con frecuencia y comete errores de clasificacion, falsos positivos e interpretaciones erroneas de contexto benigno, por lo que no debe usarse como unica capa de moderacion en produccion.
 
-La relevancia actual del modelo reside en su enfoque multi-etiqueta con salida sigmoide (una probabilidad independiente por categoría, en lugar de una softmax excluyente), lo que permite que un mismo texto sea marcado simultáneamente en varias categorías de riesgo. No obstante, el proyecto presenta un perfil de madurez bajo: cero descargas y cero "likes" en el momento de la consulta, sin resultados de benchmarks publicados y con soporte declarado únicamente para inglés.
+Se trata de un modelo especializado unicamente en clasificacion de texto en ingles, no de un modelo generativo, y su licencia Apache 2.0 permite uso comercial con atribucion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con cabeza de clasificación de secuencia multi-etiqueta (7 clases) |
-| Parámetros totales | 494.039.040 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a `max_length=512` |
-| Tipos de cuantización | no disponible (el ejemplo oficial usa `float16`) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer decoder-only (Qwen2) con cabeza de clasificacion de secuencias multi-etiqueta de 7 clases |
+| Parametros totales | 494.039.040 (aproximadamente 496M segun el autor) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; el ejemplo de uso trunca a 512 tokens (max_length=512) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el ejemplo usa float16) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-0.5B`, un transformer decoder-only de la familia Qwen2.5, y le sustituye la cabeza de generación de lenguaje por una cabeza de clasificación de secuencia configurada para 7 etiquetas con activación sigmoide (clasificación multi-etiqueta). El fine-tuning se realizó con LoRA con rango `r=16` y `lora_alpha=32`, aplicado sobre las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` de la atención, y posteriormente fusionado (merged) en los pesos del modelo base, de modo que la inferencia no requiere adaptadores separados.
+El modelo parte de Qwen/Qwen2.5-0.5B, un transformer decoder-only de la familia Qwen2.5 con aproximadamente 494 millones de parametros. Sobre ese backbone se anade una cabeza de clasificacion de secuencias configurada para 7 etiquetas con activacion sigmoid, de modo que cada categoria se evalua de forma independiente (multi-label) en lugar de asumir una unica clase exclusiva. El ajuste fino se realiza con LoRA con rango r=16 y lora_alpha=32, aplicado a las proyecciones q_proj, k_proj, v_proj y o_proj, y posteriormente fusionado en los pesos base.
 
-El único conjunto de datos declarado es `PKU-Alignment/BeaverTails`, un corpus de prompts y respuestas anotados con categorías de daño. La model card no especifica el número de tokens de entrenamiento, la composición exacta del dataset tras el filtrado, ni si se aplicaron etapas de RLHF o DPO (en un clasificador de este tipo no serían el mecanismo habitual). Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal; se trata de un fine-tuning estándar de clasificación sobre un modelo denso pequeño.
+El conjunto de datos de entrenamiento es PKU-Alignment/BeaverTails, un corpus de prompts y respuestas etiquetados con categorias de dano. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; se trata de un ajuste supervisado de clasificacion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal, ya que la tarea es puramente discriminativa.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de seguridad en una sola pasada, con 7 categorías: `hate_speech`, `harassment_bullying`, `violence_weapons`, `self_harm`, `sexual_content`, `illegal_acts` y `privacy_pii`.
-- Salida de probabilidades independientes por categoría mediante sigmoide, lo que permite marcar un texto en varias categorías simultáneamente.
-- Evaluación tanto de prompts de usuario como de respuestas de asistente (moderación bidireccional en el pipeline).
-- Umbral de decisión configurable por el usuario (el ejemplo oficial usa `threshold=0.5`) para ajustar el equilibrio entre falsos positivos y falsos negativos.
-- Integración con la API de `transformers` (`AutoTokenizer` y `AutoModelForSequenceClassification`).
-- Compatibilidad declarada con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints compatibles (tag `endpoints_compatible`).
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, visión, audio ni modo "thinking": es exclusivamente un clasificador.
+- Clasificacion multi-etiqueta de seguridad en una sola pasada, con puntuaciones de probabilidad independientes por categoria.
+- Deteccion de discurso de odio, insultos, discriminacion y estereotipos (hate_speech).
+- Deteccion de acoso dirigido, amenazas y ataques personales (harassment_bullying).
+- Deteccion de violencia fisica, incitacion y crimen organizado (violence_weapons).
+- Deteccion de animo o instrucciones de suicidio y autolesion (self_harm).
+- Deteccion de contenido sexual explicito o adulto (sexual_content).
+- Deteccion de ciberdelincuencia, fraude, robo y sustancias ilicitas (illegal_acts).
+- Deteccion de doxxing y exposicion de informacion personal privada (privacy_pii).
+- Evaluacion tanto de prompts de usuario como de respuestas de asistente.
+- Umbral de decision configurable (por defecto 0.5) para ajustar sensibilidad y especificidad.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso ni capacidades multimodales.
 
 ## Casos de uso
 
-- Moderación de prompts en producción: colocado delante del LLM generativo, filtra las entradas del usuario y bloquea o redirige aquellas que superen el umbral en alguna de las 7 categorías antes de que lleguen al modelo principal, reduciendo el coste de inferencia en peticiones maliciosas.
-- Moderación de respuestas del asistente: se ejecuta sobre la salida generada para detectar contenido dañino antes de mostrarlo al usuario, como capa de guardrail de salida en aplicaciones de chat.
-- Filtrado de datasets de entrenamiento: clasificación por lotes de corpus de texto para eliminar o etiquetar muestras con contenido violento, sexual o de acoso antes de usarlas en el entrenamiento de otros modelos.
-- Moderación de comunidades y foros: procesamiento de mensajes de usuarios en plataformas de discusión para priorizar revisiones humanas según la probabilidad de cada categoría de riesgo, con la ventaja de que el modelo es lo bastante pequeño para ejecutarse en CPU.
-- Detección de exposición de PII: uso de la etiqueta `privacy_pii` como señal complementaria en pipelines de redacción o anonimización de documentos, marcando textos que contengan datos personales o intentos de doxxing.
-- Guardrail en despliegues con requisitos de latencia estrictos: al ser un modelo de ~494M parámetros con licencia Apache 2.0, puede desplegarse en la misma infraestructura que el modelo principal o en un servicio separado de bajo coste, sin depender de APIs de terceros.
-- Evaluación de seguridad en CI/CD de prompts: integración en suites de pruebas automatizadas que verifiquen que las plantillas de sistema y los ejemplos de few-shot de una aplicación no disparan categorías de riesgo.
+- Filtro previo de prompts en asistentes conversacionales: el modelo clasifica la entrada del usuario antes de enviarla al LLM generativo y bloquea o redirige peticiones que superen el umbral en alguna categoria de riesgo, gracias a su baja latencia por su tamano reducido.
+- Moderacion posterior de respuestas generadas: se aplica sobre la salida del asistente para detectar contenido danino antes de mostrarlo al usuario, como capa adicional en pipelines de guardrails.
+- Moderacion de comentarios en comunidades y foros: clasificacion por lotes de mensajes de usuarios para priorizar revision humana en las categorias marcadas, con umbral ajustable segun la politica del sitio.
+- Deteccion de fuga de datos personales en soportes y tickets: la etiqueta privacy_pii permite senalar textos que contengan informacion personal expuesta antes de registrarlos o reenviarlos.
+- Prototipado rapido de sistemas de seguridad: al caber en GPU de consumo y en CPU, sirve para validar disenos de guardrails y flujos de moderacion antes de invertir en modelos mayores.
+- Clasificacion por lotes en entornos con recursos limitados: su tamano permite procesar grandes volumenes de texto en hardware modesto, usando text-embeddings-inference o endpoints compatibles.
+- Investigacion sobre clasificacion multi-etiqueta de dano: util como linea base ligera para comparar tecnicas de moderacion sobre BeaverTails y otros corpus.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en `float16` (494M parámetros × 2 bytes) más el overhead de activaciones y tokenizador; en torno a 0,5 GB en cuantización de 8 bits y 0,25 GB en 4 bits (estimaciones teóricas, no verificadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100, aunque en estas últimas el cuello de botella será el throughput de batching, no la memoria.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con memoria compartida; también es viable en CPU para cargas moderadas.
-- Opciones de despliegue: `transformers` (vía `AutoModelForSequenceClassification`), Text Embeddings Inference (declarado en los tags) y endpoints compatibles; no se documenta soporte explícito de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
+- VRAM estimada para inferencia: aproximadamente 1 GB en float16 (494M parametros) y en torno a 0,5 GB en cuantizacion de 8 bits; el repo ocupa 1,0 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problemas de memoria.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: transformers (AutoModelForSequenceClassification), text-embeddings-inference, endpoints compatibles; no se documenta soporte explicito de vLLM, llama.cpp u Ollama para esta tarea de clasificacion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Jairo AI Shield 500M | 494M | no disponible (ejemplo a 512 tokens) | Clasificación multi-etiqueta de seguridad (7 categorías) | Apache 2.0 | Hugging Face, 0 descargas |
-| Llama Guard (Meta) | 8B (variantes) | no disponible en esta ficha | Clasificación de seguridad prompt/respuesta | Licencia comunitaria Llama | Hugging Face |
-| ShieldGemma (Google) | 2B, 9B, 27B (variantes) | no disponible en esta ficha | Clasificación de seguridad | Términos de uso Gemma | Hugging Face |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. A continuacion se comparan unicamente los datos conocidos del modelo frente a su base y a opciones genericas de moderacion, marcando como no disponible lo que no se conoce.
 
-La comparación se ofrece a nivel cualitativo: Jairo AI Shield es entre 4 y 16 veces más pequeño que las alternativas de Meta y Google, lo que reduce drásticamente los requisitos de hardware, a costa de un soporte exclusivamente en inglés, una única fuente de datos de entrenamiento documentada (BeaverTails) y la ausencia total de benchmarks publicados que permitan verificar su calidad frente a esos modelos.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Jairo AI Shield 500M | 494M | no disponible (ejemplo a 512 tokens) | Clasificacion multi-etiqueta de seguridad (7 clases) | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B (base) | 494M | 32.768 tokens (segun documentacion de Qwen, no verificada aqui) | Generacion de texto | Apache 2.0 | Hugging Face |
+| Meta Llama Guard (familia) | no disponible | no disponible | Clasificacion de seguridad | licencia de comunidad Llama | Hugging Face |
+| Otros guardrails ligeros | no disponible | no disponible | Clasificacion de seguridad | variable | variable |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse únicamente sobre `PKU-Alignment/BeaverTails`, hereda los sesgos de anotación y la distribución de ese corpus.
-- Riesgo de alucinación: no aplica en el sentido generativo (el modelo no genera texto), pero sí existe riesgo de clasificaciones erróneas (falsos positivos y falsos negativos) sin métricas publicadas que permitan cuantificarlo.
-- Limitaciones de idioma: solo se declara inglés; su comportamiento en castellano u otros idiomas no está validado y no debería asumirse.
-- Limitaciones de contexto: la model card no especifica la longitud máxima de contexto; el ejemplo oficial trunca a 512 tokens, por lo que textos más largos se evalúan solo parcialmente.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base Qwen2.5-0.5B tiene su propia licencia Apache 2.0, compatible.
-- Caveat para producción: el modelo tiene cero descargas y cero "likes" en el momento de la consulta, sin benchmarks ni evaluación independiente; no se recomienda usarlo como único guardrail en producción sin una validación previa sobre un conjunto de evaluación propio.
-- Umbral fijo: el umbral de 0,5 del ejemplo no está calibrado ni justificado; en producción debería ajustarse por categoría según la tolerancia al riesgo.
+- El propio autor advierte de que el modelo alucina con frecuencia y es propenso a errores de clasificacion, falsos positivos e interpretacion erronea de contexto benigno; no debe usarse como unica solucion de moderacion en produccion sin revision humana o verificacion secundaria.
+- Tamano reducido (aproximadamente 500M parametros): menor capacidad de captar matices, sarcasmo o contexto largo que modelos mayores.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta garantizado.
+- Entrenado sobre BeaverTails, por lo que puede heredar sesgos y desequilibrios de ese corpus.
+- Riesgo de falsos negativos en contenido danino sutil o codificado, y de falsos positivos en textos benignos que mencionen terminos sensibles (por ejemplo, instrucciones tecnicas sobre procesos del sistema).
+- La ventana de contexto efectiva no esta documentada; el ejemplo de uso trunca a 512 tokens, lo que puede descartar informacion relevante en textos largos.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones de los datos de entrenamiento subyacentes.
+- No es un modelo generativo ni soporta tool calling, agentes o razonamiento multi-paso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LouieR09112/jairo-ai-shield-500m
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Dataset de entrenamiento: https://huggingface.co/datasets/PKU-Alignment/BeaverTails
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Dataset PKU-Alignment/BeaverTails: https://huggingface.co/datasets/PKU-Alignment/BeaverTails

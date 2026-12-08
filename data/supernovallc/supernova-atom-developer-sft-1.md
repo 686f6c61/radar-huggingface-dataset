@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Supernova-Atom-Developer-SFT-1 es un modelo de lenguaje de tipo decoder-only Transformer desarrollado por Supernova AI and Software Foundations (organización Supernovallc) como parte de la familia Atom. Se trata de la etapa SFT-1 (supervised fine-tuning) del modelo base Supernova-Atom-Developer, orientada a instrucciones y tareas de programación. Su tamaño es muy reducido: 8.916.224 parámetros totales, con una dimensión oculta de 256, 6 capas y una ventana de contexto máxima de 512 tokens.
+Supernova-Atom-Developer-SFT-1 es un modelo de lenguaje experimental de tipo decoder-only desarrollado por Supernova AI and Software Foundations (Supernovallc), concebido como la etapa de ajuste supervisado (SFT) de la familia Supernova Atom Developer. Con 8.916.224 parámetros totales, se posiciona en la categoría de modelos ultraligeros orientados a instrucciones y generación de código, con un enfoque particular en lenguajes como TypeScript, Rust y Python.
 
-El modelo se presenta explícitamente como un lanzamiento de investigación experimental, no como un asistente de programación de propósito general fiable. La model card reconoce que los resultados en la mayoría de lenguajes son inconsistentes y que solo la generación básica de TypeScript mostró resultados prometedores en las pruebas cualitativas iniciales. Emplea un tokenizador propio con vocabulario de 16.000 tokens y una arquitectura con RoPE, RMSNorm, SwiGLU y embeddings atados.
+El modelo emplea una arquitectura Transformer decoder-only compacta con dimensión oculta de 256, 6 capas, 8 cabezas de atención y un tokenizador propio de 16.000 entradas. Su ventana de contexto es de solo 512 tokens, lo que restringe su uso a interacciones cortas y tareas acotadas. El modelo base es Supernova-Atom-Developer, sobre el que se aplicó una etapa de instruction tuning supervisado con un pipeline interno no divulgado.
 
-Su relevancia actual es limitada y de carácter exploratorio: sirve como banco de pruebas de bajo coste para estudiar instruction following en modelos minúsculos y para experimentar con arquitecturas compactas. No está pensado para producción ni para sustituir a asistentes de código establecidos. El estado de licencia de los pesos está bajo revisión según el propio autor, por lo que no debe asumirse Apache-2.0 para los pesos entrenados.
+La relevancia de este modelo reside en su carácter exploratorio y en su tamaño reducido, que permite ejecutarlo en hardware muy modesto, incluso en CPU. No obstante, el propio autor advierte que no está establecido como un asistente de programación fiable de propósito general y que los resultados en la mayoría de lenguajes fueron inconsistentes, mostrando solo una generación básica prometedora en TypeScript.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only Transformer |
+| Arquitectura | Transformer decoder-only |
 | Parametros totales | 8.916.224 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en precisión original) |
-| Idiomas soportados | inglés (en) |
-| Licencia | apache-2.0 declarada en metadatos, pero la model card indica que el estado de licencia de los pesos está bajo revisión y no debe asumirse Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors), con implementación propia en modeling_atom.py |
-| Dimensión oculta | 256 |
-| Capas del transformer | 6 |
-| Cabezas de atención | 8 |
-| Dimensión intermedia | 704 |
-| Tamaño de vocabulario | 16.000 |
-| Codificación posicional | RoPE |
-| Normalización | RMSNorm |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors en el repo) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 declarada en metadatos, pero el autor indica que el estado de licencia de los pesos está bajo revisión y no debe asumirse Apache-2.0 |
+| Formato de pesos | safetensors (model.safetensors), con implementación custom en modeling_atom.py |
+| Dimension oculta | 256 |
+| Capas transformer | 6 |
+| Cabezas de atencion | 8 |
+| Dimension intermedia | 704 |
+| Tamano de vocabulario | 16.000 |
+| Codificacion posicional | RoPE |
+| Normalizacion | RMSNorm |
 | Feed-forward | SwiGLU |
 | Embeddings | atados (tied) |
-| Tokenizador | propio (tokenizer.json) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer decoder-only compacto con 6 capas, dimensión oculta de 256, 8 cabezas de atención y dimensión intermedia de 704 en el bloque feed-forward con activación SwiGLU. Utiliza RMSNorm para la normalización, RoPE como codificación posicional y embeddings atados entre la capa de entrada y la cabeza de lenguaje (lm_head), lo que reduce el recuento de parámetros. La ventana de contexto máxima es de 512 tokens y el vocabulario es de 16.000 tokens con un tokenizador propio.
+El modelo sigue una arquitectura Transformer decoder-only con 6 capas, dimensión oculta de 256, 8 cabezas de atención y dimensión intermedia de 704 en el bloque feed-forward. Incorpora RoPE como codificación posicional, RMSNorm para normalización y SwiGLU como activación en la MLP. Los embeddings de entrada y la cabeza de lenguaje están atados (tied), lo que reduce el número de parámetros y es coherente con el total reportado de 8,9 millones. El tokenizador es propio, con un vocabulario de 16.000 entradas y tokens especiales como [BOS] y [EOS].
 
-El modelo es la etapa SFT-1 de instrucciones del modelo base Supernova-Atom-Developer. Según la model card, el ajuste supervisado se realizó con un pipeline de entrenamiento gestionado internamente, pero la selección de datos, el preprocesamiento y los procedimientos internos no se divulgan públicamente. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La evaluación cualitativa inicial cubrió Python, Rust, TypeScript, JavaScript, Julia, Bash, C#, Ruby, Java, Go, C++, SQL y Cypher, con resultados prometedores solo en TypeScript básico y resultados inconsistentes en el resto.
+El entrenamiento consistió en una etapa de instruction tuning supervisado (SFT-1) sobre el modelo base Supernova-Atom-Developer. El autor no divulga la composición del dataset, el número de tokens de entrenamiento ni los procedimientos internos de preprocesado. No se menciona el uso de RLHF, DPO ni técnicas de alineación adicionales. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal; la implementación es una versión estándar de Transformer con los componentes citados.
 
 ## Capacidades
 
-- Generación de texto e instrucciones en inglés, con formato de prompt `### Instruction:` / `### Response:`.
-- Generación de código en múltiples lenguajes (Python, Rust, TypeScript, JavaScript, Julia, Bash, C#, Ruby, Java, Go, C++, SQL, Cypher), aunque de forma inconsistente.
-- Mejor rendimiento relativo observado en generación básica de TypeScript según las pruebas del autor.
-- Decodificación autoregresiva con muestreo por temperatura y top-p (ajustes sugeridos: temperatura 0,1, top-p 0,95, máximo 256 tokens nuevos).
+- Generación de texto e instrucciones en inglés, con formato de prompt basado en `### Instruction:` y `### Response:`.
+- Generación de código en múltiples lenguajes: Python, Rust, TypeScript, JavaScript, Julia, Bash, C#, Ruby, Java, Go, C++, SQL y Cypher, según las pruebas cualitativas del autor.
+- Rendimiento relativamente mejor en TypeScript básico según las pruebas iniciales; resultados inconsistentes en el resto de lenguajes.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Sin capacidades multimodales (no visión, no audio).
-- Sin modo de razonamiento explícito (thinking mode).
-- Capacidad multilingüe limitada al inglés como idioma declarado.
+- Capacidades multilingües limitadas al inglés (idioma declarado: en).
+- No dispone de modo thinking, visión, audio ni otras capacidades especiales.
+- No se documenta soporte de system prompt ni plantillas de chat más allá del formato instruction/response.
 
 ## Casos de uso
 
-- Experimentación académica con modelos minúsculos: sirve como banco de pruebas para estudiar instruction following y pérdida de capacidades al reducir drásticamente el número de parámetros, dado su tamaño de 8,9 millones.
-- Prototipado de arquitecturas personalizadas: al incluir modeling_atom.py con una implementación propia, permite experimentar con RoPE, RMSNorm y SwiGLU en un entorno controlado y de bajo coste computacional.
-- Generación de fragmentos de TypeScript de ejemplo: es el único escenario con resultados prometedores según el autor, útil para borradores que luego se revisan manualmente.
-- Investigación sobre tokenizadores propios: su vocabulario de 16.000 tokens y tokenizador propio permiten estudiar el impacto del tokenizador en tareas de código.
-- Docencia y demostraciones: su reducido tamaño permite ejecutarlo en CPU o en GPU de gama baja para ilustrar el funcionamiento interno de un Transformer decoder-only.
-- Pruebas de pipelines de evaluación de código: puede integrarse como baseline débil en arneses de evaluación de generación de código para contrastar con modelos mayores.
-- Evaluación de robustez ante instrucciones: útil para estudiar cómo falla un modelo pequeño ante instrucciones ambiguas (confusión de lenguajes, repeticiones, respuestas truncadas).
+- Experimentación educativa con modelos de lenguaje ultraligeros: sirve para estudiar el comportamiento de un Transformer decoder-only de 8,9 M de parámetros en tareas de instrucción, con un coste computacional mínimo y posibilidad de ejecución en CPU.
+- Generación de snippets de TypeScript en prototipos: dado su mejor desempeño relativo en este lenguaje, puede emplearse para borradores de funciones o estructuras simples que el desarrollador revisará y probará después.
+- Pruebas de pipelines de instruction tuning: al ser una etapa SFT-1 documentada, resulta útil como referencia para comparar el efecto del ajuste supervisado sobre un modelo base en un dominio de código.
+- Generación de código de ejemplo en entornos docentes: para ilustrar patrones básicos en Python, Rust o Bash en contextos de formación, siempre con revisión humana y sin uso en producción.
+- Benchmarking de infraestructura de inferencia: su pequeño tamaño permite validar despliegues con llama.cpp, Ollama o scripts PyTorch personalizados antes de escalar a modelos mayores.
+- Investigación sobre tokenizadores personalizados: el modelo incluye un tokenizer.json propio de 16.000 entradas, útil para estudiar el impacto del vocabulario en la generación de código en modelos pequeños.
+- Pruebas de robustez y alucinación: por sus limitaciones conocidas (confusión de lenguajes, repeticiones, instrucciones malinterpretadas), puede emplearse como caso de estudio en evaluación de fiabilidad de modelos compactos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta evaluación cualitativa inicial sin métricas numéricas (MMLU, HumanEval, GSM8K u otras no aparecen). No se inventan cifras.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta pruebas cualitativas iniciales en 13 lenguajes de programación, con resultados prometedores en TypeScript básico e inconsistentes en el resto. No se proporcionan métricas como MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. Con 8,9 millones de parámetros en fp32 los pesos ocupan aproximadamente 36 MB; en fp16 unos 18 MB. El cuello de botella no es la memoria sino la implementación (el script de ejemplo usa decodificación token a token en Python puro).
-- GPU recomendadas: cualquier GPU moderna es sobredimensionada; una RTX 4090, A100 o H100 funcionan sin problema, pero también una GPU integrada o incluso CPU.
-- Cabe en cualquier GPU consumer, incluidas GTX 1050, RTX 2060 o superiores, y en CPU.
-- Opciones de despliegue: el autor proporciona un script PyTorch con safetensors, huggingface_hub y tokenizers. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; al usar una arquitectura y un tokenizador propios, la integración con esos motores requeriría portar modeling_atom.py.
-- Latencia y throughput: no disponibles de forma medida. La decodificación de ejemplo es autoregresiva token a token sin caché KV explícita en el script, lo que limita el throughput en la práctica.
+- VRAM estimada para inferencia: inferior a 100 MB en precisión completa (fp32), dado que el modelo tiene 8,9 M de parámetros; en la práctica cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; no requiere A100, H100 ni RTX 4090. Una GTX 1050, una iGPU moderna o incluso CPU son suficientes.
+- Cabe en cualquier GPU consumer y en la mayoría de sistemas embebidos con suficiente memoria para el runtime de PyTorch.
+- Opciones de despliegue: el autor proporciona un script PyTorch personalizado con `modeling_atom.py` y `safetensors`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al usar una arquitectura custom sería necesario convertirlo o portarlo.
+- Latencia y throughput estimados: no disponibles. Dado el tamaño, la generación token a token en CPU debería ser rápida, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Supernova-Atom-Developer-SFT-1 | 8,9 M | 512 | Apache-2.0 declarada, pesos bajo revisión | Hugging Face (Supernovallc) | Experimental, evaluación cualitativa escasa |
-| SmolLM-135M (HuggingFaceTB) | 135 M | 2.048 | Apache-2.0 | Hugging Face | Mayor tamaño y contexto, con benchmarks publicados |
-| Qwen2.5-Coder-0.5B | 0,5 B | 32.768 | Apache-2.0 | Hugging Face | Orientado a código, con benchmarks y soporte de tool calling |
-| TinyLlama-1.1B | 1,1 B | 2.048 | Apache-2.0 | Hugging Face | Modelo pequeño con benchmarks públicos |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Supernova-Atom-Developer-SFT-1 | 8,9 M | 512 | Apache-2.0 declarada, pesos bajo revisión | Hugging Face |
+| SmolLM-135M (HuggingFaceTB) | 135 M | 2.048 | Apache-2.0 | Hugging Face |
+| TinyLlama-1.1B | 1,1 B | 2.048 | Apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-0.5B | 0,5 B | 32.768 | Apache-2.0 | Hugging Face |
 
-La comparación es orientativa: los modelos alternativos son entre 15 y 100 veces mayores y disponen de contextos y evaluaciones públicas mucho más amplios. No se dispone de benchmarks del modelo Supernova que permitan una comparación cuantitativa directa.
+No se dispone de datos de rendimiento comparativo del modelo frente a estas alternativas. La comparación se limita a parámetros, contexto y licencia. Los modelos citados son alternativas de la misma categoría (modelos compactos orientados a código o instrucciones) y cuentan con documentación pública de benchmarks que el modelo de Supernova no ofrece.
 
 ## Limitaciones y advertencias
 
-- Puede generar código incorrecto o incompleto; el propio autor recomienda revisar y probar todo el código generado.
+- Puede generar código incorrecto o incompleto; el autor recomienda revisar y probar todo el código generado antes de usarlo.
 - Puede confundir lenguajes de programación entre sí.
 - Puede repetir código o producir respuestas sin terminar.
 - Puede malinterpretar instrucciones.
-- Ventana de contexto muy limitada (512 tokens), insuficiente para archivos de código medianos o conversaciones largas.
-- Solo declara inglés como idioma soportado; no hay capacidades multilingües documentadas.
-- El estado de licencia de los pesos está bajo revisión según la model card; no debe asumirse Apache-2.0 para los pesos entrenados, lo que afecta a su uso comercial.
-- Es un lanzamiento de investigación experimental, no un asistente de programación de propósito general fiable.
-- No se documentan sesgos concretos, pero al ser un modelo entrenado con datos no divulgados, no puede descartarse la presencia de sesgos en el corpus.
-- Riesgo de alucinación alto en un modelo de este tamaño, especialmente en código y afirmaciones factuales.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso, lo que limita su uso en pipelines automatizados.
-- La arquitectura y el tokenizador propios dificultan el despliegue con motores estándar (vLLM, llama.cpp, Ollama, TGI) sin trabajo de portabilidad.
+- Ventana de contexto muy limitada: 512 tokens, insuficiente para archivos de código medianos o conversaciones multi-turno largas.
+- Solo soporta inglés; no se documenta soporte de español ni otros idiomas.
+- Estado de licencia de los pesos bajo revisión: aunque los metadatos declaran apache-2.0, el autor advierte explícitamente que no debe asumirse Apache-2.0 para los pesos entrenados. Esto es un riesgo relevante para uso comercial.
+- Modelo experimental sin benchmarks publicados ni validación independiente; no apto para producción sin evaluación previa.
+- Requiere importar código custom (`modeling_atom.py`) con `trust_remote_code` implícito, lo que implica revisar el código antes de ejecutarlo.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado con datos no divulgados, no puede descartarse la presencia de sesgos en el corpus.
+- Riesgo de alucinación alto en tareas de código y en instrucciones ambiguas, dado el tamaño y las limitaciones reportadas por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Supernovallc/Supernova-Atom-Developer-SFT-1
 - Modelo base: https://huggingface.co/Supernovallc/Supernova-Atom-Developer
-- Organización en Hugging Face: https://huggingface.co/Supernovallc
-- No se han encontrado en la información proporcionada papers, blogs, repositorios ni demos adicionales.
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

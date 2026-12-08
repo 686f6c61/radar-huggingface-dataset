@@ -55,7 +55,7 @@
       "task": "Automatic Speech Recognition",
       "dataset": "canadian_english",
       "metric": "Wer",
-      "value": 12.705761316872428
+      "value": 7.253086419753087
     }
   ],
   "sources": []

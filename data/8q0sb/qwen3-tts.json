@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "perennialtech/qwen3-tts",
+  "renamed_at": "2026-12-08T02:13:00.140Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,100 +2,105 @@
 
 ## Resumen
 
-Este repositorio contiene un paquete de cuantización EXL3 a 3 bits por peso (3 bpw) del modelo DeepSeek-V4.1-Flash, empaquetado para su ejecución con el runtime NVIDIA HyperFlare sobre dos GPUs RTX PRO 6000 (arquitectura GB202) en configuración tensor-parallel 2 (TP2). El autor del empaquetado es sousekd, que parte del checkpoint EXL3 publicado por Diffbot y lo adapta al formato Flare con firmas de verificación de pesos y tablas Engram en memoria.
+DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2 es un paquete de pesos cuantizados a 3 bits por peso (3 bpw) del modelo DeepSeek-V4.1-Flash, publicado por el usuario sousekd sobre el checkpoint EXL3 de Diffbot. No se trata de un modelo entrenado desde cero, sino de una distribución de inferencia empaquetada para el runtime HyperFlare de NVIDIA, orientada a su ejecución en dos GPUs RTX PRO 6000 (arquitectura GB202, 96 GB cada una) mediante tensor parallelism de grado 2 (TP2). El modelo original DeepSeek-V4.1-Flash es multimodal (pipeline image-text-to-text) y está pensado para tareas de razonamiento, generación de texto y comprensión de imágenes.
 
-El modelo subyacente es DeepSeek-V4.1-Flash, un modelo multimodal (pipeline image-text-to-text) de la familia DeepSeek. El repositorio no documenta la arquitectura interna del modelo original ni el número real de parámetros; el dato de safetensors (13.309.977) corresponde al recuento de tensores del paquete cuantizado, no al número de parámetros del modelo. El tamaño del repo es de 337,2 GB y requiere unos 314 GiB de disco para su descarga sin enlaces simbólicos.
+La relevancia de este paquete es de ingeniería de despliegue: combina una cuantización EXL3 de 3 bpw con el runtime HyperFlare, que incluye decodificación especulativa con múltiples tokens de borrador (MTP), gestión de caché de prefijos en host, tablas Engram en RAM y planificación de prefill orientada a latencia. El resultado es un artefacto de 337,2 GB en el repositorio (unos 314 GiB de disco necesarios para la descarga) que permite servir el modelo en hardware profesional de gama alta, no en GPUs de consumo.
 
-La relevancia de este paquete es práctica: permite servir un modelo de gran tamaño en hardware de estación de trabajo profesional (2x RTX PRO 6000 de 96 GB) mediante cuantización agresiva a 3 bpw, decodificación especulativa MTP y caché de prefijo en host, con verificación criptográfica de los pesos en el arranque.
+El número de parámetros reportado en los safetensors (13.309.977) es inconsistente con el tamaño del repositorio y con el hecho de que el modelo base se sirve en dos GPUs de 96 GB a 3 bpw; se trata probablemente de un recuento parcial o de una convención de empaquetado del runtime, y no debe interpretarse como el tamaño real del modelo. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash; paquete de cuantización EXL3 para runtime HyperFlare) |
-| Parametros totales | no disponible (el recuento de safetensors, 13.309.977, corresponde a tensores del paquete, no a parámetros del modelo) |
+| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash; runtime HyperFlare con MTP) |
+| Parametros totales | 13.309.977 segun safetensors (dato inconsistente con el tamano del repo; no disponible el recuento real) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el runtime configura caché de prefijo de 8G en host, no la ventana del modelo) |
-| Tipos de cuantizacion | EXL3 a 3 bits por peso (3 bpw); el repo se etiqueta como 8-bit |
+| Longitud de contexto | no disponible (el runtime configura cache de prefijos de 8G en host; no equivale a la ventana de contexto) |
+| Tipos de cuantizacion | EXL3 a 3 bits por peso (3 bpw) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors en formato Flare (EXL3), con `publisher.json` para verificación de firmas |
+| Formato de pesos | safetensors (empaquetado con verificacion de firma del publisher) |
+| Pipeline | image-text-to-text (multimodal) |
+| Tamano del repositorio | 337,2 GB (unos 314 GiB de disco recomendados) |
+| Hardware objetivo | 2x NVIDIA RTX PRO 6000 (GB202), TP2 |
+| Runtime | NVIDIA HyperFlare + FlashInfer/b12x |
+| Modelo base | diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000 |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona información sobre la arquitectura del modelo base DeepSeek-V4.1-Flash en la documentación disponible: ni tipo de transformer, ni composición del dataset, ni si hubo RLHF o DPO. Lo que sí está documentado es la capa de empaquetado: cuantización EXL3 a 3 bpw realizada por Diffbot sobre el checkpoint original, reempaquetada por sousekd en formato Flare para el runtime NVIDIA HyperFlare con soporte de FlashInfer/b12x de Local Inference Lab.
+No se dispone de informacion sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo original DeepSeek-V4.1-Flash en la informacion proporcionada. Lo que si documenta la model card es la capa de despliegue: el paquete se construye sobre el checkpoint EXL3 de 3 bpw publicado por Diffbot, que a su vez cuantiza el modelo DeepSeek-V4.1-Flash. La receta de conversion TP2, el ajuste y los compromisos de memoria estan documentados en el repositorio de AzallazA citado en la model card.
 
-El paquete incorpora innovaciones de despliegue destacables: decodificación especulativa MTP (multi-token prediction) con `--mtp-draft-tokens 5`, verificación adaptativa con presupuesto máximo de 32 tokens y alpha 0.8; tablas Engram mantenidas en RAM; caché de prefijo en host con presupuesto de 8G y límite de disco a 0; y planificador con políticas `interactive` y orden TTFT `shortest`, además de fusión de cola de prefill y prefill de encoder. La build 20261124 incluye correcciones de checkpointing de caché de prefijo (cachefix de WynnD) que permiten reutilizar historial de conversación en turnos posteriores con herramientas.
+El runtime HyperFlare aporta varias innovaciones de inferencia: decodificacion especulativa con MTP (5 tokens de borrador por defecto, verificacion adaptativa con presupuesto maximo de 32 tokens y alpha 0,8), tablas Engram mantenidas en RAM, cache de prefijos en host con presupuesto de 8 GB y limite de disco a cero, planificacion de prefill orientada a menor time-to-first-token y fusion de colas de prefill. WynnD publico un backport de las correcciones de cache de prefijos que permite reutilizar el historial de conversacion en turnos posteriores con herramientas. No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline image-text-to-text).
-- Procesamiento de imagen y texto combinados (entrada image-text-to-text).
-- Soporte de tool calling y turnos de herramientas, con reutilización de historial gracias a la caché de prefijo corregida en la build 20261124.
-- Decodificación especulativa MTP para acelerar la generación.
-- Verificación criptográfica de pesos en el arranque (`--verify-weights`, `publisher.json`).
-- Despliegue como servidor compatible con API en el puerto 8000 (`--served-model-name DeepSeek-V4.1-Flash`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, visión o audio más allá del pipeline image-text-to-text: no disponible.
+- Generacion de texto y razonamiento: el pipeline declarado es image-text-to-text, por lo que se asume soporte de entrada multimodal, aunque la model card no detalla las capacidades concretas.
+- Comprension de imagenes: el tag image-text-to-text indica que el modelo acepta imagenes junto con texto.
+- Decodificacion especulativa MTP: el runtime activa multiples tokens de borrador con verificacion adaptativa, lo que acelera la generacion autoregresiva.
+- Cache de prefijos persistente: las correcciones de WynnD permiten reutilizar el historial de conversacion entre turnos, util en flujos con tool calling.
+- Soporte de tool calling y agentes: la model card menciona explicitamente "later tool turns" al describir la cache de prefijos, lo que implica uso en flujos de herramientas multi-turno.
+- Verificacion de integridad: el runtime comprueba firmas del publisher y puede verificar los pesos almacenados con `--verify-weights`.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Servicio de inferencia multimodal en estación de trabajo: el paquete está pensado para ejecutarse en 2x RTX PRO 6000 de 96 GB con el runtime HyperFlare, sirviendo un endpoint HTTP en el puerto 8000 apto para prototipos y demos internas con entrada de imagen y texto.
-- Asistentes con herramientas en producción de baja concurrencia: la corrección de caché de prefijo permite que los turnos posteriores de tool calling reutilicen el historial de conversación, lo que reduce el coste de prefill en flujos agénticos multi-paso.
-- Evaluación de modelos grandes en hardware profesional: al caber en dos GPUs de 96 GB con cuantización a 3 bpw, permite a equipos de investigación probar un modelo de la familia DeepSeek-V4.1 sin acceso a clústeres de datacenter.
-- Chat interactivo de baja latencia: el planificador `interactive` con orden TTFT `shortest` y la decodificación especulativa MTP están orientados a minimizar el tiempo hasta el primer token en cargas conversacionales.
-- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite extraer y razonar sobre contenido de capturas, diagramas o páginas escaneadas combinado con instrucciones textuales.
-- Despliegue verificado y auditable: el arranque con `--verify-weights` y la huella de clave de firma permiten integrar el modelo en entornos donde se exige comprobar la integridad de los pesos antes de servir tráfico.
+- Servicio de inferencia multimodal en infraestructura propia: el paquete esta disenado para dos RTX PRO 6000 con TP2, por lo que encaja en un nodo de servidor dedicado que sirva peticiones image-text-to-text a traves del endpoint HTTP del runtime HyperFlare en el puerto 8000.
+- Agentes con tool calling multi-turno: la cache de prefijos en host (8 GB) y las correcciones de checkpoint permiten reutilizar el historial de conversacion entre llamadas a herramientas, reduciendo el coste de reprocesar el contexto en cada turno.
+- Asistentes con contexto largo: la configuracion de cache de prefijos en host y la planificacion de prefill orientada a TTFT corto favorecen conversaciones largas donde importa la latencia del primer token.
+- Procesamiento por lotes de documentos con imagenes: al aceptar entradas image-text-to-text, puede emplearse para extraer informacion de capturas, formularios o documentos escaneados en pipelines internos.
+- Despliegue aislado y verificable: el flujo con `--verify-weights`, firma del publisher y `--offline` permite montar el modelo en entornos sin salida a Internet y con verificacion criptografica de los pesos, adecuado para entornos regulados.
+- Evaluacion e investigacion de cuantizacion: el paquete sirve como referencia reproducible para estudiar el impacto de EXL3 a 3 bpw y de la decodificacion especulativa MTP en calidad y latencia frente al checkpoint de origen.
+- Servicio interactivo de baja latencia: la politica de planificador `interactive` con orden TTFT mas corto prioriza la respuesta rapida en cargas conversacionales.
 
 ## Benchmarks y rendimiento
 
-El repositorio incluye un archivo BENCHMARKS.md, pero sus cifras no forman parte de la información proporcionada. No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza un archivo BENCHMARKS.md en el repositorio, pero su contenido no se incluye en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM: el paquete está diseñado para 2x RTX PRO 6000 de 96 GB (GB202) en TP2, es decir, 192 GB de VRAM totales.
-- GPU recomendadas: exclusivamente RTX PRO 6000 (GB202) según el autor; no se documenta compatibilidad con A100, H100 ni otras GPUs.
-- Consumer GPU: no cabe en GPUs de consumo; el tamaño del repo (337,2 GB) y los 314 GiB de disco requeridos lo excluyen.
-- Almacenamiento: unos 314 GiB de disco; descarga sin enlaces simbólicos (`HF_HUB_DISABLE_SYMLINKS=1`).
-- Memoria host: se recomienda mantener ambas tablas Engram en RAM y reservar 8G para caché de prefijo en host (`--prefix-cache-memory 8G`, `--prefix-cache-disk-limit 0`).
-- Despliegue: runtime NVIDIA HyperFlare mediante la imagen Docker `ghcr.io/wynnd/hyperflare-ds41-exl3:20261124-5ffe4d54-cachefix` (con digest SHA256 fijado); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Límite de pila CUDA configurado a 144 (`--cuda-stack-limit 144`) y `--ulimit memlock=-1:-1`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: el paquete esta pensado para 2 GPUs de 96 GB (RTX PRO 6000, GB202) en TP2; no se especifica el reparto exacto por GPU.
+- Almacenamiento: aproximadamente 314 GiB de disco para la descarga, sin enlaces simbolicos (`HF_HUB_DISABLE_SYMLINKS=1`).
+- Memoria de host: el runtime mantiene ambas tablas Engram en RAM y reserva 8 GB para la cache de prefijos en host; se recomienda `--ulimit memlock=-1:-1`.
+- GPU recomendadas: RTX PRO 6000 (GB202) en configuracion de dos unidades. No se documenta soporte para A100, H100 ni GPUs de consumo.
+- GPU de consumo: no cabe en GPUs de consumo; el modelo requiere hardware profesional de 96 GB por unidad y dos unidades en total.
+- Despliegue: imagen Docker `ghcr.io/wynnd/hyperflare-ds41-exl3:20261124-5ffe4d54-cachefix` sobre el runtime NVIDIA HyperFlare con FlashInfer/b12x. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles numericamente; el runtime expone opciones de planificacion (`--scheduler-policy interactive`, `--scheduler-ttft-order shortest`) y decodificacion especulativa MTP para reducir latencia, pero sin cifras publicadas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2 | no disponible | no disponible | EXL3 3 bpw | MIT | 2x RTX PRO 6000 96 GB |
-| diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000 | no disponible | no disponible | EXL3 3 bpw | no disponible en la información | 2x RTX PRO 6000 96 GB |
-| Paquete anterior 20261117 (mismo repo, revisión previa) | no disponible | no disponible | EXL3 3 bpw | MIT | 2x RTX PRO 6000 96 GB |
+| Este paquete (DeepSeek-V4.1-Flash EXL3 3 bpw HyperFlare) | no disponible | no disponible | EXL3 3 bpw | MIT | 2x RTX PRO 6000 (GB202) |
+| diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000 | no disponible | no disponible | EXL3 3 bpw | no disponible | 2x RTX PRO 6000 |
+| DeepSeek-V4.1-Flash (original) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones del modelo base que permitan una comparación sustantiva con alternativas de la misma categoría.
+No se dispone de datos de rendimiento ni de especificaciones del modelo original en la informacion proporcionada, por lo que la comparativa se limita a la cadena de derivacion del paquete.
 
 ## Limitaciones y advertencias
 
-- Cuantización agresiva a 3 bpw: es esperable cierta degradación de calidad frente al checkpoint original, aunque el repositorio no cuantifica esa pérdida.
-- El recuento de parámetros de safetensors (13.309.977) no refleja el tamaño del modelo; no debe interpretarse como un modelo pequeño.
-- Hardware muy específico: el paquete está construido para GB202 TP2 y el runtime HyperFlare; no hay garantía de funcionamiento en otras GPUs o runtimes.
-- Dependencia de una imagen Docker concreta con digest fijado; cambios de versión del runtime pueden romper la compatibilidad.
-- Requiere aceptar manualmente la clave de publicación (`67a70cc0...`) o usar los flags `--dangerously-approve-key` y `--dangerously-accept-publisher` en ejecuciones desatendidas.
-- El modo offline (`--offline`) exige descargar previamente el snapshot completo.
-- Idiomas soportados y sesgos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no documentado en la información disponible.
-- Licencia MIT declarada en el repo, pero el modelo base y el checkpoint de Diffbot pueden tener condiciones propias; conviene revisar LICENSE y NOTICE antes de uso comercial.
+- El recuento de parametros de los safetensors (13.309.977) es incompatible con un repositorio de 337,2 GB y con el despliegue en dos GPUs de 96 GB; no debe usarse como referencia del tamano real del modelo.
+- El paquete esta atado a un hardware muy concreto (2x RTX PRO 6000 GB202, TP2) y a un runtime especifico (HyperFlare). No es portable a otros backends sin reconversion.
+- Requiere aproximadamente 314 GiB de disco y descarga sin enlaces simbolicos; el espacio debe planificarse antes de iniciar.
+- El arranque interactivo solicita aprobacion de la clave del publisher; en modo desatendido hay que pasar `--dangerously-approve-key` y `--dangerously-accept-publisher`, lo que relaja las comprobaciones de confianza si no se usa un trust store persistente.
+- La licencia MIT se declara en el repositorio, pero se desconoce la licencia del modelo base DeepSeek-V4.1-Flash; conviene verificar los terminos del modelo original antes de un uso comercial.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion.
+- La cuantizacion a 3 bpw puede degradar la calidad respecto al modelo original; no se aportan datos comparativos en la informacion disponible.
+- La cache de prefijos en host esta limitada a 8 GB y el limite de disco a cero, lo que acota el historial reutilizable en conversaciones muy largas.
+- La informacion disponible no incluye datos de entrenamiento ni evaluaciones, por lo que no es posible valorar su comportamiento en dominios especificos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2
 - Checkpoint EXL3 de Diffbot: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000
-- Receta TP2 y guía de exportación de AzallazA: https://github.com/AzallazA/RTX-PRO-6000-TP3-Inference-Recipes/tree/bc4716dd66eff58151c2eccc60e77cb7c28fa327/DeepSeek-V4.1-Flash%20Hyperflare-tp2-exl3-20261124
-- Cachefix de WynnD: https://github.com/WynnD/hyperflare-inference/compare/5ffe4d54...ds41-20261124-cachefix
+- Receta TP2 y guia de exportacion de AzallazA: https://github.com/AzallazA/RTX-PRO-6000-TP3-Inference-Recipes/tree/bc4716dd66eff58151c2eccc60e77cb7c28fa327/DeepSeek-V4.1-Flash%20Hyperflare-tp2-exl3-20261124
 - Runtime NVIDIA HyperFlare: https://github.com/NVIDIA/hyperflare-inference
 - FlashInfer/b12x de Local Inference Lab: https://github.com/local-inference-lab/flashinfer
-- Fix de snapshot #534: https://github.com/WynnD/hyperflare-inference/commit/2ade67665ac3ca5df5ca90a7350c47847b41d875
+- Backport de cachefix de WynnD: https://github.com/WynnD/hyperflare-inference/compare/5ffe4d54...ds41-20261124-cachefix
+- Commit de correccion de snapshot: https://github.com/WynnD/hyperflare-inference/commit/2ade67665ac3ca5df5ca90a7350c47847b41d875
 - Backport de checkpoint-pricing: https://github.com/WynnD/hyperflare-inference/commit/63ea3fdaeebd922fb58af7f565b0997f9487f4a5
 - Benchmarks: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2/blob/main/BENCHMARKS.md
-- Notas de build: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2/blob/main/BUILD.md
+- Notas de construccion: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2/blob/main/BUILD.md
 - Licencia del modelo: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2/blob/20261124/LICENSE
 - Avisos de terceros: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2/blob/20261124/NOTICE
-- Paquete anterior 20261117: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2/blob/20261117/README.md
+- Paquete anterior (revision 20261117): https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-HyperFlare-GB202-TP2/blob/20261117/README.md
+- Paquete WARMIND DUO: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-WARMIND-DUO-HyperFlare-GB202-TP2

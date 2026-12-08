@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 46,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,19 +54,19 @@
       "snippet": "Chat, search, documents and API on European infrastructure powered by renewable energy. Your conversations stay out of model …"
     },
     {
-      "title": "GreenPT: privacy-first AI with measured energy and carbon",
-      "url": "https://greenpt.com/us",
-      "snippet": "Chat, search, documents and API with energy and carbon insights. Your conversations stay out of model training. Explore GreenPT …"
+      "title": "GreenPT : l’IA privée, aux énergies renouvelables",
+      "url": "https://greenpt.com/fr",
+      "snippet": "Chat, recherche, documents et API sur une infrastructure européenne renouvelable. Tes conversations n’entraînent aucun modèle. …"
     },
     {
-      "title": "GreenPT.AI - Sustainable and Privacy Friendly AI",
-      "url": "https://presentation.greenpt.eu/",
-      "snippet": "GreenPT is a sustainable AI platform powered by renewable energy. Privacy-first, EU-hosted, with full transparency on …"
+      "title": "GreenPT Search - Moteur de recherche durable",
+      "url": "https://search.greenpt.ai/fr",
+      "snippet": "Un moteur de recherche durable qui privilégie d'abord les résultats traditionnels, avec enrichissement IA optionnel à la demande."
     },
     {
-      "title": "GreenPT Chat: private AI for documents, ideas and work",
-      "url": "https://greenpt.com/chat",
-      "snippet": "Ask questions, analyse files and turn ideas into editable documents with GreenPT Chat. Reuse Skills, search the web and …"
+      "title": "Log in to GreenPT",
+      "url": "https://apps.greenpt.ai/",
+      "snippet": "Log in to GreenPT to open Chat, Researcher, Doc Analyser and Meetings. Privacy-first, GDPR-compliant AI on renewable European …"
     }
   ]
 }

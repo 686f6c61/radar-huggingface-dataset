@@ -2,136 +2,111 @@
 
 ## Resumen
 
-`mlboydaisuke/bekko-embedding-v1-a25m-LiteRT` es una conversión a LiteRT (formato `.tflite`) del modelo de embeddings multilingüe `hotchpotch/bekko-embedding-v1-a25m`, desarrollado por el usuario mlboydaisuke. El modelo original, creado por hotchpotch, es un modelo ultracompacto de recuperación semántica que emplea una arquitectura basada en ModernBERT con 123 millones de parámetros totales, de los cuales solo 25 millones son activos por token (el resto corresponde a la tabla de embeddings). Esta versión LiteRT está pensada para inferencia en dispositivos edge (móviles, IoT, navegadores) sin conexión, manteniendo una calidad de recuperación comparable a modelos con 3-10 veces más parámetros activos.
+bekko-embedding-v1-a25m-LiteRT es la conversión a LiteRT (`.tflite`) del modelo de embeddings `hotchpotch/bekko-embedding-v1-a25m`, publicada por el usuario mlboydaisuke. Se trata de un modelo de embeddings de frase ultraligero orientado a inferencia en dispositivo (on-device), pensado para recuperación de información y pipelines RAG que deben funcionar completamente offline sobre CPU. El modelo original deriva de la familia ModernBERT y produce vectores de 384 dimensiones con normalización L2 integrada en el grafo.
 
-La conversión integra dentro del grafo el mean pooling y la normalización L2, de modo que una única llamada produce el vector final listo para usar. No requiere prefijos `query:`/`passage:` (el modelo se entrena sin ellos). Se ofrecen dos variantes cuantizadas: `wi8fc` (int8 de rango dinámico sobre la tabla de embeddings y las capas fully connected) y `embt8` (solo la tabla de embeddings en int8, cómputo en float). Ambas son prácticamente idénticas en calidad a la referencia PyTorch, con una pérdida máxima de 0.003 en similitud coseno. El contexto máximo en esta versión es de 512 tokens (el original soporta 8192), suficiente para la mayoría de tareas de recuperación en dispositivo.
+El dato técnico más relevante es su reparto de parámetros: 123M totales, de los cuales solo 25M son activos por token, ya que el resto corresponde a la tabla de embeddings. Esta asimetría permite un modelo con vocabulario amplio y coste de cómputo reducido, algo adecuado para entornos con memoria y CPU limitadas. La conversión incluye mean pooling y normalización L2 dentro del grafo, de modo que una llamada devuelve directamente un embedding listo para comparar por producto escalar.
 
-## Especificaciones técnicas
+La relevancia actual reside en la combinación de tamaño reducido (artefacto de 142 MB en la variante int8 recomendada), soporte de más de 100 idiomas con especial solidez en japonés, y compatibilidad de espacio vectorial con el modelo PyTorch original, lo que permite indexar en servidor y consultar en dispositivo sin reconstruir el índice. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval) porque no es un modelo generativo, sino un encoder de recuperación.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder) |
-| Parametros totales | 123 millones |
-| Parametros activos | 25 millones por token (el resto es la tabla de embeddings) |
-| Longitud de contexto | 512 tokens (firmas estáticas de 64/128/256/512) |
-| Tipos de cuantizacion | int8 dynamic-range (wi8fc) y int8 solo tabla de embeddings (embt8) |
-| Idiomas soportados | Multilingüe (100+ idiomas, fuerte en japones) |
+| Arquitectura | Transformer encoder estilo ModernBERT (modelo base: hotchpotch/bekko-embedding-v1-a25m) |
+| Parametros totales | 123M |
+| Parametros activos | 25M por token (el resto corresponde a la tabla de embeddings) |
+| Longitud de contexto | 512 tokens en el grafo estático LiteRT (el modelo original admite 8192) |
+| Tipos de cuantizacion | int8 dynamic-range (FC + tabla de embeddings); tabla de embeddings int8 con cómputo float |
+| Idiomas soportados | Más de 100 idiomas, con rendimiento destacado en japonés |
 | Licencia | MIT |
-| Formato de pesos | TFLite / LiteRT (`.tflite`) |
+| Formato de pesos | `.tflite` (LiteRT); tokenizador disponible vía `transformers` desde el repo base |
+| Dimension de embedding | 384 (normalizado L2); truncable Matryoshka a 256 / 128 / 64 |
+| Firmas de entrada | `embed_64`, `embed_128`, `embed_256`, `embed_512` (batch 1, shapes estáticos) |
+| Tamano del artefacto | 142 MB (wi8fc, recomendado) / 214 MB (embt8) |
+| RAM pico al cargar | 225 MiB (wi8fc) / 575 MiB (embt8), con las cuatro firmas cargadas |
+| Prefijos de tarea | Ninguno (entrenado sin `query:` / `passage:`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `bekko-embedding-v1-a25m` emplea una arquitectura transformer encoder (ModernBERT) con un diseño de parámetros activos (Active Parameters, AP) como eje de eficiencia. De los 123M parámetros totales, solo 25M se activan por token; el resto corresponde a la tabla de embeddings, que no participa en el cómputo por token. Esta técnica, descrita en el paper "Bekko Embedding: Parameter-Efficient Multilingual Retrieval" (arXiv:2607.25180), permite reducir drásticamente el coste de inferencia sin sacrificar calidad de recuperación.
+El modelo subyacente es un encoder transformer de la familia ModernBERT, adaptado como sentence-transformer para producir embeddings de frase. La característica estructural más singular es la relación entre parámetros totales y activos: de los 123M parámetros, únicamente 25M participan en el cómputo por token, mientras que el grueso restante corresponde a la tabla de embeddings del vocabulario multilingüe. Esto reduce el coste de FLOPs por token a costa de un mayor peso en disco y memoria de la tabla.
 
-La versión LiteRT conserva la arquitectura y el comportamiento del modelo original, pero añade dentro del grafo las operaciones de mean pooling (sobre posiciones válidas) y normalización L2. Además, el padding se enmascara completamente, de modo que la salida es idéntica independientemente de la firma (64/128/256/512) utilizada. El modelo soporta truncación Matryoshka: se pueden tomar los primeros 256, 128 o 64 componentes del vector y re-normalizar, con una pérdida mínima (verificado en JSTS). No se dispone de información pública sobre el dataset de entrenamiento ni sobre el proceso de optimización (RLHF/DPO), por lo que esos datos se consideran no disponibles.
+La conversión a LiteRT aplica cuantización int8 en dos recetas: `wi8fc` cuantiza tanto las capas fully-connected como la tabla de embeddings (142 MB), mientras que `embt8` cuantiza solo la tabla y mantiene el cómputo en float (214 MB), siendo el análogo exacto de los artefactos ONNX/OpenVINO por defecto del repositorio original. El grafo incorpora mean pooling sobre posiciones válidas y normalización L2, y las posiciones de padding quedan completamente enmascaradas, de forma que el resultado es idéntico bit a bit independientemente de la firma utilizada. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de embeddings de texto multilingüe (100+ idiomas, con especial fortaleza en japonés).
-- Recuperación semántica y RAG: produce vectores de 384 dimensiones normalizados L2, listos para similitud coseno (producto escalar).
-- Truncación Matryoshka: permite reducir la dimensionalidad a 256/128/64 con re-normalización, manteniendo buena calidad.
-- Inferencia totalmente en CPU y sin conexión, gracias a LiteRT/TFLite.
-- Sin necesidad de prefijos `query:`/`passage:`; codifica texto plano en ambos lados.
-- Integración sencilla con el tokenizer de `transformers` y el intérprete `ai_edge_litert`.
-- Compatible con firmas estáticas de 64, 128, 256 y 512 tokens, con salida `float32 [1, 384]`.
+- Generación de embeddings de frase de 384 dimensiones, normalizados L2, listos para similitud coseno mediante producto escalar.
+- Recuperación de información y búsqueda semántica multilingüe (más de 100 idiomas), con rendimiento especialmente cuidado en japonés.
+- Soporte de truncamiento Matryoshka: los vectores pueden recortarse a 256, 128 o 64 dimensiones y renormalizarse, verificado sobre JSTS para todas las variantes.
+- Inferencia completamente offline en CPU, sin dependencia de red ni de aceleradores.
+- Compatibilidad de espacio vectorial con el modelo PyTorch de referencia: un índice construido con el modelo original puede consultarse con el artefacto int8.
+- Procesamiento por lotes de tamaño 1 con shapes estáticos en cuatro longitudes (64, 128, 256, 512), enrutando cada texto a la firma más pequeña que lo contenga.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de extracción de características.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones móviles offline: permite indexar documentos locales y buscar por similitud sin conexión, gracias al tamaño reducido (142 MB) y a la inferencia en CPU.
-- RAG en dispositivos edge: asistentes personales o chatbots que necesitan recuperar información de una base de conocimiento local sin depender de servidores.
-- Clasificación de textos multilingüe: usando los embeddings como características para un clasificador ligero (regresión logística, SVM) en entornos con recursos limitados.
-- Deduplicación de documentos: comparar embeddings para detectar duplicados o casi-duplicados en colecciones grandes, aprovechando la normalización L2 y la velocidad de cómputo.
-- Sistemas de recomendación basados en similitud: recomendar artículos, productos o contenidos según la proximidad coseno entre embeddings.
-- Análisis de sentimiento en varios idiomas: entrenar un clasificador simple sobre los embeddings generados por el modelo, que soporta 100+ idiomas.
-- Indexado y consulta de FAQs en dispositivos embebidos: responder preguntas frecuentes recuperando la respuesta más similar desde una base de pares pregunta-respuesta.
+- Búsqueda semántica en aplicaciones móviles: el artefacto de 142 MB y 225 MiB de RAM pico permite indexar y consultar documentación local en un teléfono o tableta sin conexión, usando similitud coseno sobre vectores de 384 dimensiones.
+- RAG en el borde con índice en servidor: los documentos se codifican con el modelo PyTorch en el backend y las consultas se resuelven en dispositivo con el artefacto int8, esquema validado con nDCG@10 de 0.9186 frente al control de 0.9179.
+- Asistentes de atención al cliente offline: la ausencia de prefijos de tarea simplifica la integración, ya que tanto consultas como pasajes se codifican como texto plano, y el modelo cubre conversaciones en más de 100 idiomas.
+- Deduplicación y agrupamiento de documentos en pipelines de ingesta: la normalización L2 integrada en el grafo permite comparar directamente las salidas y usar umbrales de similitud fijos sin preprocesado adicional.
+- Búsqueda multilingüe en catálogos japoneses: con JSTS en 0.8179 y capacidad de recuperación cross-lingual verificada, resulta adecuado para comercio electrónico o bases de conocimiento con contenido mixto japonés-inglés.
+- Filtrado previo en sistemas de recomendación de bajo consumo: la latencia de 23 ms en `embed_128` sobre un M4 Max con 16 hilos permite puntuar candidatos en tiempo real dentro de un proceso de aplicación.
+- Indexación de contenido con restricciones de memoria en dispositivos empotrados: la variante `embt8` con 575 MiB pico cubre escenarios donde se prioriza la fidelidad vectorial sobre el ahorro de RAM.
 
 ## Benchmarks y rendimiento
 
-La model card reporta evaluaciones de calidad frente a la referencia PyTorch fp32, así como medidas de velocidad y memoria. No se han publicado comparativas con otros modelos de embeddings en esta información.
+No se han publicado resultados de benchmarks generativos (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de generación. Los datos de evaluación facilitados son de recuperación y similitud semántica:
 
-**Calidad (JSTS, Spearman, 300 pares)**
-
-| Variante | 384 dims | 256 | 128 | 64 |
-|---|---|---|---|---|
-| PyTorch fp32 | 0.8175 | 0.8169 | 0.8190 | 0.8178 |
-| wi8fc | 0.8179 | 0.8174 | 0.8192 | 0.8173 |
-| embt8 | 0.8175 | 0.8167 | 0.8189 | 0.8176 |
-
-**Recuperación (JSQuAD, 150 preguntas, corpus de 800 párrafos)**
-
-| Variante | nDCG@10 | hit@1 |
-|---|---|---|
-| PyTorch fp32 | 0.9179 | 0.840 |
-| wi8fc | 0.9310 | 0.873 |
-| embt8 | 0.9179 | 0.840 |
-
-**Recuperación cruzada (documentos con PyTorch, consultas con int8)**
-
-| Configuración | nDCG@10 |
-|---|---|
-| Todo PyTorch (control) | 0.9179 |
-| PyTorch + wi8fc | 0.9186 |
-
-**Multilingüe (STS17, Spearman, 100 pares por par, variante wi8fc)**
-
-| Par | Valor |
-|---|---|
-| en-en | 0.886 |
-| ko-ko | 0.885 |
-| es-en | 0.767 |
-| en-ar | 0.733 |
-
-**Velocidad (CPU/XNNPACK, mediana de 10 ejecuciones, firmas al 75% de capacidad)**
-
-| Variante | Máquina | embed_128 | embed_512 |
+| Prueba | Referencia PyTorch fp32 | wi8fc (int8) | embt8 |
 |---|---|---|---|
-| wi8fc | M4 Max Mac, 16 hilos | 23 ms | 36 ms |
-| embt8 | M4 Max Mac, 16 hilos | 23 ms | 38 ms |
+| JSTS Spearman, 384 dims | 0.8175 | 0.8179 | 0.8175 |
+| JSTS Spearman, 256 dims | 0.8169 | 0.8174 | 0.8167 |
+| JSTS Spearman, 128 dims | 0.8190 | 0.8192 | 0.8189 |
+| JSTS Spearman, 64 dims | 0.8178 | 0.8173 | 0.8176 |
+| JSQuAD retrieval nDCG@10 | 0.9179 | 0.9310 | 0.9179 |
+| JSQuAD retrieval hit@1 | 0.840 | 0.873 | 0.840 |
+| STS17 en-en (100 pares) | referencia | 0.886 | no disponible |
+| STS17 ko-ko (100 pares) | referencia | 0.885 | no disponible |
+| STS17 es-en (100 pares) | referencia | 0.767 | no disponible |
+| STS17 en-ar (100 pares) | referencia | 0.733 | no disponible |
 
-**Memoria (pico de RAM al cargar las 4 firmas)**
-
-| Variante | Pico RAM |
-|---|---|
-| wi8fc | 225 MiB |
-| embt8 | 575 MiB |
+En latencia, medida en CPU con XNNPACK y mediana de 10 ejecuciones sobre firmas al 75% de ocupación en un M4 Max con 16 hilos: 23 ms para `embed_128` y 36 ms para `embed_512` en wi8fc; 23 ms y 38 ms respectivamente en embt8. El autor advierte que el corpus de JSQuAD es una submuestra y que con 150 consultas no se resuelven diferencias por debajo de un par de puntos porcentuales, por lo que la afirmación sostenible es "no peor que la referencia".
 
 ## Requisitos de hardware
 
-- No requiere GPU; funciona exclusivamente en CPU (XNNPACK).
-- Pico de RAM: 225 MiB para la variante wi8fc y 575 MiB para embt8 (con las cuatro firmas cargadas).
-- GPU recomendadas: ninguna, aunque se podría ejecutar en GPUs mediante TFLite con delegados, pero no está documentado.
-- Compatible con dispositivos edge: móviles (Android/iOS), Raspberry Pi, microcontroladores con soporte TFLite.
-- Opciones de despliegue: LiteRT (`ai_edge_litert`), también se puede usar con el runtime TFLite estándar.
-- Latencia: 23-38 ms por consulta en un M4 Max para longitudes de 128 y 512 tokens, respectivamente.
-- Tamaño del archivo: 142 MB (wi8fc) y 214 MB (embt8).
+- VRAM/RAM estimada: 225 MiB de pico en la variante wi8fc y 575 MiB en embt8, con las cuatro firmas cargadas simultáneamente.
+- La memoria escala con las firmas presentes en el fichero, no con las que se invocan: el intérprete asigna y empaqueta con XNNPACK todos los subgrafos al crear la instancia.
+- No requiere GPU: está diseñado para CPU con XNNPACK. Funciona en Apple Silicon (medido en M4 Max), x86 y ARM de consumo.
+- Cabe holgadamente en cualquier GPU de consumo y en dispositivos móviles; no se proporcionan datos de inferencia en GPU.
+- Opciones de despliegue: intérprete LiteRT (`ai_edge_litert.interpreter.Interpreter`) con `get_signature_runner`; tokenizador mediante `transformers.AutoTokenizer` desde el repositorio base.
+- Throughput: no disponible como métrica agregada; la latencia por embedding individual es de 23 a 38 ms según firma en el hardware citado.
+- Se construyó y midió una variante fp16 que no se distribuye: XNNPACK expande los pesos fp16 a fp32 por firma, alcanzando 2,4 GiB de pico.
 
 ## Comparativa con modelos similares
 
-No se dispone de benchmarks comparativos con otros modelos de embeddings en la información proporcionada. Sin embargo, se puede comparar con el modelo base original y con la versión a8m del mismo autor, así como con la versión GGUF.
+| Modelo | Parametros | Contexto | Dimension | Licencia | Formato / despliegue |
+|---|---|---|---|---|---|
+| bekko-embedding-v1-a25m-LiteRT | 123M totales, 25M activos | 512 en grafo (8192 en original) | 384, Matryoshka | MIT | `.tflite` on-device |
+| hotchpotch/bekko-embedding-v1-a25m (original) | 123M totales, 25M activos | 8192 | 384, Matryoshka | MIT | PyTorch / ONNX / OpenVINO |
+| Modelos de embeddings multilingües de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros activos | Contexto | Formato | Licencia |
-|---|---|---|---|---|
-| bekko-embedding-v1-a25m (original) | 25M | 8192 | PyTorch/ONNX/OpenVINO | MIT |
-| bekko-embedding-v1-a25m-LiteRT (wi8fc) | 25M | 512 (estático) | TFLite | MIT |
-| bekko-embedding-v1-a25m-GGUF | 25M | 8192 | GGUF | MIT |
-| bekko-embedding-v1-a8m | 8M | 8192 | PyTorch/ONNX | MIT |
-
-La versión LiteRT sacrifica contexto (512 vs 8192) a cambio de una inferencia en dispositivo más ligera. La variante wi8fc muestra incluso una ligera mejora en JSQuAD respecto a la referencia PyTorch (probablemente debido a la submuestra del corpus), mientras que embt8 es prácticamente idéntica.
+La comparación directa más pertinente es con el modelo base del que deriva: misma arquitectura, mismos parámetros y misma licencia, con la diferencia de que la versión LiteRT limita el contexto a 512 tokens por el grafo estático y gana portabilidad on-device. No se dispone en la información proporcionada de datos de benchmarks ni especificaciones de otros modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Contexto máximo de 512 tokens en esta versión; textos más largos deben trocearse y agregarse (por ejemplo, promediando o tomando el máximo de los embeddings).
-- El intérprete LiteRT empaqueta todas las firmas al crear el objeto, lo que incrementa el pico de memoria aunque solo se use una firma. La variante wi8fc es la más eficiente en RAM.
-- No se incluye una variante fp16 porque XNNPACK expande los pesos a fp32, lo que dispararía el uso de memoria (2.4 GiB).
-- Al ser un modelo de embeddings, no genera texto; el riesgo de alucinación se limita a posibles errores en la representación semántica de textos ambiguos o fuera del dominio de entrenamiento.
-- No se han publicado detalles sobre sesgos específicos del modelo, pero al ser multilingüe puede reflejar sesgos presentes en los datos de entrenamiento.
-- La licencia MIT permite uso comercial sin restricciones, pero se recomienda verificar los términos del modelo base original.
-- La calidad de recuperación puede degradarse en dominios muy especializados o con vocabulario técnico no presente en el entrenamiento.
+- Contexto limitado a 512 tokens en el artefacto LiteRT: los textos más largos deben trocearse y combinarse (media o máximo por fragmento), aunque el modelo original admite 8192.
+- El grafo estático calcula todas las posiciones de la firma elegida, por lo que conviene enrutar cada texto a la firma más pequeña que lo contenga para no desperdiciar cómputo.
+- La memoria pico depende de las firmas incluidas en el fichero y no de las utilizadas; cargar las cuatro implica el consumo completo indicado.
+- No es un modelo generativo: no produce texto, no razona en múltiples pasos y no soporta tool calling ni function calling.
+- Riesgo de alucinación no aplicable en sentido estricto, pero sí de recuperación incorrecta cuando la consulta cae fuera del dominio o del idioma cubierto; los resultados de STS17 es-en (0.767) y en-ar (0.733) son notablemente inferiores a los de en-en (0.886) y ko-ko (0.885).
+- Los números de JSQuAD proceden de un corpus submuestreado y de 150 consultas, por lo que no son comparables con benchmarks publicados.
+- No se han publicado datos sobre sesgos del modelo ni sobre la composición del dataset de entrenamiento en la información disponible.
+- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las condiciones del modelo base y de las dependencias de LiteRT en producción.
+- Las descargas del repositorio son muy bajas (50) y no consta validación externa, lo que desaconseja adoptarlo en producción sin una evaluación propia sobre el dominio objetivo.
 
 ## Enlaces
 
-- Modelo LiteRT en Hugging Face: https://huggingface.co/mlboydaisuke/bekko-embedding-v1-a25m-LiteRT
-- Modelo base original: https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m
-- Paper (arXiv): https://arxiv.org/html/2607.25180
-- Versión GGUF: https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m-GGUF
-- Página en Ollama: https://ollama.com/hotchpotch/bekko-embedding-v1-a25m
+- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/bekko-embedding-v1-a25m-LiteRT
+- Modelo base: https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m
+- LiteRT (documentación de Google AI Edge): https://ai.google.dev/edge/litert
+- JGLUE (benchmark de japonés, incluye JSTS): https://github.com/yahoojapan/JGLUE

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "alfstg/quantaor-web",
+  "slug": "alfstg-quantaor-web",
+  "author": "alfstg",
+  "url": "https://huggingface.co/alfstg/quantaor-web",
+  "created_at": "2026-12-08T01:35:47.000Z",
+  "updated_at": "2026-12-08T01:36:16.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "encrypted",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 470120937,
+  "storage_human": "470 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

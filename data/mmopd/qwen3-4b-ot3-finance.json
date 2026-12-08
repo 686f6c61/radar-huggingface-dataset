@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Powerland Aktie | PWLD Kurs | Realtime - Investing.com",
-      "url": "https://de.investing.com/equities/powerland",
-      "snippet": "Powerland Aktie (H: PWLD) und aktueller Kurs 0,300 - dazu Charts, News, Termine und Kursziele zu Powerland."
-    },
-    {
-      "title": "Powerland (PWLD) Finanzielle Zusammenfassung - Investing.com",
-      "url": "https://de.investing.com/equities/powerland-financial-summary",
-      "snippet": "PWLD Kennzahlen Keine Zeit für lange Berichte? Kein Problem – hier gibt’s den schnellen Überblick über die Finanzen von Powerland!"
-    },
-    {
-      "title": "PWLD Technical Analysis, RSI and Moving Averages - Investing.com",
-      "url": "https://www.investing.com/equities/powerland-technical",
-      "snippet": "Explore Powerland (PWLD) technical analysis, including RSI, 200-day and 50-day moving averages, and key indicators."
-    },
-    {
-      "title": "Powerland (PWLD) Stock Forecast & Price Target - Investing.com",
-      "url": "https://www.investing.com/equities/powerland-consensus-estimates",
-      "snippet": "Find the latest Powerland (PWLD) stock forecast, 12-month price target, predictions and analyst recommendations."
-    },
-    {
-      "title": "Powerland (PWLD) Live Chart - Investing.com IN",
-      "url": "https://in.investing.com/equities/powerland-chart",
-      "snippet": "View the live Powerland (PWLD) chart with real-time streaming data, candlestick and area views and technical indicators."
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "bascilly-pebble/Pebble-25M",
+  "slug": "bascilly-pebble-pebble-25m",
+  "author": "bascilly-pebble",
+  "url": "https://huggingface.co/bascilly-pebble/Pebble-25M",
+  "created_at": "2026-12-08T04:41:53.000Z",
+  "updated_at": "2026-12-08T04:43:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "pebble_25m",
+    "pebble",
+    "mamba2",
+    "bascilly-ai",
+    "bascilly-pebble",
+    "text-generation",
+    "custom_code",
+    "en",
+    "base_model:bascilly-ai/Pebble-25M",
+    "base_model:finetune:bascilly-ai/Pebble-25M",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 25731894,
+  "parameters_human": "25.7M",
+  "storage_bytes": 102933896,
+  "storage_human": "103 MB",
+  "context_length": null,
+  "base_model": "bascilly-ai/Pebble-25M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

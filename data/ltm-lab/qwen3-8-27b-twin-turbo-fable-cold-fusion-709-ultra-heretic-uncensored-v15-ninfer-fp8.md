@@ -2,110 +2,102 @@
 
 ## Resumen
 
-Este repositorio contiene un paquete de inferencia en formato `ninfer` del modelo `Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v15`, un fine-tune comunitario de la familia Qwen3.8 de 27B parámetros con capacidades multimodales (image-text-to-text) y sin censura alineada. El paquete lo publica LTM-Lab y está cuantizado en FP8 con escalado por filas, pensado para ejecutarse con el motor propietario ninfer sobre GPU NVIDIA Blackwell.
+Este repositorio contiene un paquete de inferencia en formato nativo `ninfer` del modelo `Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v15`, publicado por LTM-Lab. Se trata de una cuantización en FP8 (con escalado por filas) del modelo base del mismo autor, que a su vez deriva del modelo de DavidAU `Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored`, al que se le añade la denominada memoria episódica V15, una técnica que no requiere reentrenamiento. El paquete incluye el modelo de texto en FP8, el codificador de visión, decodificación especulativa MTP por defecto, un borrador DFlash2 alternativo y la cabeza de propuesta de ninfer.
 
-El modelo base incorpora la llamada "V15 episodic memory", un mecanismo de memoria episódica que, según la model card, no requiere entrenamiento adicional y se gestiona mediante un servicio auxiliar en Python que nunca carga los pesos. El paquete incluye además visión, decodificación especulativa MTP (por defecto), un borrador DFlash2 alternativo y la cabeza de propuesta de ninfer.
+El modelo resuelve el despliegue de un modelo multimodal de 27B parámetros con memoria episódica persistente y ventana de contexto de 262144 tokens sobre una única GPU Blackwell (RTX PRO 6000 de 96 GB), ofreciendo una API compatible con OpenAI Chat Completions/Responses y Anthropic Messages a través del servidor nativo `ninfer-serve`. La relevancia actual radica en que combina cuantización FP8, decodificación especulativa, visión y memoria persistente en un único artefacto listo para producción, algo poco habitual en modelos de este tamaño.
 
-Es relevante ahora porque demuestra un stack completo de inferencia de 27B multimodal con contexto de 262.144 tokens y concurrencia de 8 carriles sobre una única GPU profesional (RTX PRO 6000 de 96 GB), con métricas medidas y publicadas. No obstante, la dependencia de un motor propietario, de una GPU Blackwell y de un parche sobre un commit concreto limita seriamente su portabilidad.
+La licencia es Apache 2.0, lo que permite uso comercial, aunque el modelo se distribuye como un paquete propietario de `ninfer` (no en safetensors/GGUF estándar) y requiere hardware NVIDIA Blackwell con arquitectura `sm_120a`. El repositorio tiene 50 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy temprana.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.8) con memoria episódica V15 y decodificación especulativa MTP/DFlash2 |
-| Parámetros totales | 27B (según nomenclatura del modelo; no se detalla desglose) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | FP8 con escalado por filas (pesos); KV cache en FP8 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (familia Qwen3.8) con memoria episódica V15 y decodificación especulativa MTP/DFlash2 |
+| Parametros totales | 27B (según el nombre del modelo) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262144 tokens |
+| Tipos de cuantizacion | FP8 con escalado por filas (row-scaled FP8); KV cache en FP8 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (paquete propietario, 30,3 GB); configuración y tokenizer en JSON/Jinja |
-| Modalidades | Texto e imagen (image-text-to-text) |
-| Motor de inferencia | ninfer (commit `5a5c2c1` + parche V15) |
-| Hardware requerido | NVIDIA Blackwell `sm_120a` (medido en RTX PRO 6000 de 96 GB) |
-| Concurrencia máxima medida | 8 carriles |
+| Formato de pesos | Paquete nativo `.ninfer` (30.3 GB); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de la familia Qwen3.8 (27B parámetros) según la nomenclatura del autor, con soporte de visión. Sobre el modelo base, el fine-tune introduce la "V15 episodic memory", un mecanismo de memoria persistente que se ejecuta como servicio separado (`tools.v15_memoryd`) y que, según la model card, no requiere entrenamiento: el servicio lee los ficheros de configuración y el núcleo `modeling_qwen_dense_v15.py`, pero nunca carga los pesos. Los eventos de memoria se almacenan en disco (`--memory-home`) y se pueden desactivar por petición con `"memory": false`.
+El modelo es un transformer denso de 27B parámetros derivado de la familia Qwen3.8, según la nomenclatura del autor. Sobre esa base se aplica la técnica V15 de memoria episódica, que según la model card no requiere entrenamiento adicional: se implementa mediante configuración (`configuration_qwen_dense_v15.py`) y un núcleo de modelado específico (`modeling_qwen_dense_v15.py`), junto con marcadores de turno en el tokenizador y ajustes de memoria en `config.json`. El paquete FP8 se genera con escalado por filas para preservar precisión en la cuantización.
 
-El paquete incorpora dos backends de decodificación especulativa: MTP (Multi-Token Prediction, por defecto, con `--draft-tokens 3`) y DFlash2 (`--draft-tokens 7`), seleccionables al arrancar el servidor. También incluye una cabeza de propuesta propia de ninfer. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO en el fine-tune; la model card no los detalla.
+La innovación técnica principal es la combinación de memoria episódica persistente (almacén en formato FORMAT 6 sobre SQLite, con presupuesto de tokens de memoria configurable) con decodificación especulativa. El servidor soporta dos backends de especulación: MTP (Multi-Token Prediction) con 3 tokens borrador por defecto, y DFlash2 con 7 tokens borrador, seleccionable al arrancar. También incorpora una "cabeza de propuesta" propia de ninfer. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
-- Comprensión de imágenes (pipeline image-text-to-text); en las pruebas medidas identifica correctamente el contenido de una imagen.
-- Memoria episódica persistente entre sesiones: recuperación de hechos almacenados (6 de 6 hechos recordados en las pruebas) y respuesta a preguntas no relacionadas sin interferencia (4 de 4).
-- Decodificación especulativa para acelerar la generación (MTP y DFlash2).
-- Tool calling: en una de las pruebas de concurrencia el modelo respondió con una llamada a herramienta en lugar del número solicitado, lo que evidencia soporte de function calling.
-- Modo "uncensored": el fine-tune elimina total o parcialmente las capas de rechazo del modelo original.
-- Servidor compatible con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages.
-- Capacidad multilingüe: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno con memoria episódica persistente entre sesiones.
+- Procesamiento de imagen y texto (`image-text-to-text`): el paquete incluye visión y permite recall visual nativo (la model card documenta la recuperación de un objeto visto en una imagen en un chat posterior solo de texto).
+- Recuperación multi-hop sobre el almacén de memoria: la model card reporta mejora de 11/12 a 12/12 en preguntas de dos saltos con el lector MTP de 27B.
+- Decodificación especulativa configurable (MTP o DFlash2) para acelerar la generación.
+- Servidor con API compatible con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages.
+- Modo sin memoria: el paquete puede servirse como modelo ninfer plano omitiendo `--v15-memory` y `--v15-model-dir` o con `MEMORY=0`.
+- Control por petición de la memoria mediante `"memory": false` en la solicitud.
+- Modo "uncensored" según la nomenclatura del autor (sin filtros de alineación declarados).
+- Soporte de hasta 8 carriles (lanes) de concurrencia y capacidad de KV automática.
 
 ## Casos de uso
 
-- Asistentes conversacionales de largo recorrido: con 262.144 tokens de contexto y memoria episódica persistente, el modelo puede mantener el hilo de conversaciones extensas y recordar hechos entre sesiones, lo que encaja en asistentes personales o de soporte con historial duradero.
-- Procesamiento de documentos extensos con imágenes: la combinación de contexto largo y visión permite analizar informes, contratos o manuales con figuras en una sola pasada, sin trocear el documento.
-- Atención al cliente automatizada: el servidor expone APIs compatibles con OpenAI y Anthropic, de modo que se puede integrar en stacks existentes sin reescribir el cliente; la concurrencia de 8 carriles soporta varias conversaciones simultáneas.
-- Análisis de capturas y diagramas en pipelines técnicos: el soporte de visión permite extraer información de diagramas de arquitectura, gráficos o interfaces y volcarla a texto estructurado.
-- Investigación sobre alineación y contenido sin censura: al ser un fine-tune "heretic/uncensored", sirve para estudiar comportamientos del modelo sin capas de rechazo, con la advertencia de que requiere revisión humana en producción.
-- Agentes con memoria a largo plazo: la memoria episódica persistente en disco permite construir agentes que acumulan contexto entre ejecuciones, con la opción de desactivarla por petición cuando no se necesite.
-- Prototipado de inferencia de alto rendimiento en una sola GPU: con MTP y 8 carriles se midieron 69-112 tokens/s agregados con memoria y hasta 492 tokens/s sin memoria en pruebas previas, lo que permite validar cargas de trabajo antes de escalar.
+- Asistente conversacional con memoria persistente: el modelo puede recordar información de sesiones anteriores gracias al almacén episódico V15, adecuado para asistentes personales o de soporte que necesitan continuidad entre conversaciones.
+- Análisis de documentos e imágenes con recall posterior: un usuario puede subir una imagen o documento y consultar detalles más tarde en una sesión de solo texto, aprovechando la capacidad de recall visual nativo documentada.
+- Respuesta a preguntas multi-hop sobre bases de conocimiento: la recuperación multi-hop sobre el almacén FORMAT 6 permite resolver preguntas que requieren encadenar varios hechos, con la mejora de precisión reportada por el autor.
+- Despliegue de API compatible con OpenAI/Anthropic: el servidor `ninfer-serve` expone endpoints compatibles, lo que facilita integrarlo como backend en aplicaciones existentes sin reescribir clientes.
+- Generación acelerada en producción: la decodificación especulativa MTP o DFlash2 reduce la latencia en cargas de generación larga, útil para aplicaciones interactivas con requisitos de tiempo real.
+- Procesamiento multimodal en un único servidor: al incluir visión y texto en un mismo paquete FP8, se puede atender tanto consultas visuales como textuales con un solo despliegue en una GPU Blackwell.
+- Investigación sobre memoria episódica en LLM: el paquete permite experimentar con el almacén V15, cambiar namespace, rastrear votos (`--v15-trace`) y comparar configuraciones de memoria y especulación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí incluye mediciones de rendimiento del sistema en una RTX PRO 6000 Blackwell (96 GB), con contexto de 262.144 tokens, 8 carriles y KV en FP8:
+La model card no presenta una tabla de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Los únicos datos de rendimiento publicados son métricas internas de recuperación y recall:
 
-| Métrica | MTP (por defecto) | DFlash2 |
-|---|---|---|
-| Tiempo hasta listo | 121 s | 127 s |
-| Capacidad de KV cache (`auto`) | 1.648.128 tokens | 1.496.960 tokens |
-| Hechos recordados | 6 de 6 | 6 de 6 |
-| Preguntas no relacionadas respondidas | 4 de 4 | 4 de 4 |
-| 8 chats simultáneos | 7 de 8 (8 de 8 en segunda pasada) | 8 de 8 |
-| Hecho en prompt de 9.442 tokens | Encontrado | Encontrado |
-| Imagen identificada | Sí | Sí |
-| Servidor tras petición abortada | Vivo | Vivo |
-| Una respuesta de 320 tokens (con primer token) | 4,0-7,2 s (44-80 tokens/s) | 7,0-10,0 s (32-46 tokens/s) |
-| 8 respuestas de 200 tokens simultáneas | 69-112 tokens/s | 44-112 tokens/s |
-| Tokens redactados aceptados | 42-76 % | 2,3-4,3 % |
+| Prueba | Resultado reportado |
+|---|---|
+| Preguntas de dos saltos (6 actualizaciones + 6 multi-hop) | 11/12 → 12/12 con lector MTP de 27B |
+| Preguntas independientes con controles (10) | 7/10 → 8/10 (el modelo falló 2 ítems) |
+| Recall visual de taza roja en chat de solo texto | Recuperada correctamente (build anterior respondió azul acero) |
+| Recall visual de fiambrera verde | Recuperada correctamente |
 
-Pruebas adicionales de referencia: DFlash2 sin memoria alcanzó 51 tokens/s en una respuesta y 222-251 tokens/s con ocho simultáneas (0,8-2,0 % de aceptación); ninfer sin memoria con MTP midió 104 tokens/s en una respuesta y 492 tokens/s con ocho. La conclusión del autor es usar MTP, ya que el borrador de DFlash2 rara vez se acepta con este modelo.
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell con arquitectura `sm_120a` obligatoria; el paquete se compiló y midió en una RTX PRO 6000 de 96 GB.
-- El paquete ocupa 30,3 GB, pero el contexto completo de 262.144 tokens y 8 carriles requieren reservar KV cache en FP8 (capacidad medida de 1,5-1,6 millones de tokens con `--kv-capacity auto`), por lo que se necesita una GPU de gran memoria.
-- No cabe en GPUs de consumo convencionales (RTX 4090, 24 GB) por la combinación de requisito `sm_120a` y volumen de KV cache; no se han publicado pruebas en otras GPU.
-- Software: CUDA 13.0, CMake 3.28+, Ninja, FFmpeg (libavcodec, libavformat, libavutil, libswscale) y libcurl. Para el servicio de memoria, Python 3.12 con PyTorch CUDA y Transformers 5 (medido con torch 2.13.0+cu130 y Transformers 5.12.1).
-- Despliegue exclusivamente mediante ninfer compilado desde el repositorio `MerkyorLynn/ninfer-rollout` (commit `5a5c2c1`) con el parche `ninfer_v15.patch`. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; una respuesta de 320 tokens tarda 4,0-7,2 s con MTP y 7,0-10,0 s con DFlash2.
+- GPU obligatoria: NVIDIA Blackwell con arquitectura `sm_120a` (el paquete se compiló y midió en una RTX PRO 6000 de 96 GB).
+- VRAM estimada: el paquete FP8 ocupa 30.3 GB en disco; con KV cache FP8, contexto de 262144 tokens y 8 carriles, se midió en 96 GB. No se dispone de cifras de VRAM mínima exacta para configuraciones reducidas.
+- No cabe en GPUs consumer convencionales (RTX 4090, etc.) por requisito de arquitectura Blackwell `sm_120a` y por el tamaño del contexto/KV.
+- Despliegue mediante Docker (`lovewin10/ninfer-v15:5a5c2c1-cu13-v15`) o compilación desde fuente con CUDA 13.0, CMake 3.28+, Ninja, FFmpeg, libcurl y SQLite 3.
+- Opciones de servidor: `ninfer-serve` con flags `--vision`, `--spec mtp --draft-tokens 3` o `--spec dflash2 --draft-tokens 7`, `--kv-dtype fp8`, `--max-context 262144`, `--kv-capacity auto`, `--max-concurrency 8`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este modelo (FP8 ninfer) | 27B | 262.144 | Apache 2.0 | Solo motor ninfer, GPU Blackwell |
-| Modelo base BF16 (`LTM-Lab/...-v15`) | 27B | No disponible | Apache 2.0 | Pesos BF16 en Hugging Face |
-| `DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored` | 27B | No disponible | No disponible | Pesos en Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Este modelo (LTM-Lab FP8) | 27B | 262144 | Apache 2.0 | `.ninfer` (FP8) | Memoria episódica V15, visión, MTP/DFlash2, requiere Blackwell |
+| Modelo base BF16 (LTM-Lab v15) | 27B | no disponible | Apache 2.0 | safetensors (presumible) | Misma funcionalidad sin cuantizar; referencia de implementación |
+| DavidAU Qwen3.8-27B ... Uncensored | 27B | no disponible | no disponible | no disponible | Modelo del que deriva la versión V15 |
+| Qwen3.8-27B (familia original) | 27B | no disponible | no disponible | no disponible | Base de la familia; sin memoria episódica ni paquete ninfer |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de un motor propietario (ninfer) y de un parche sobre un commit concreto; no hay rutas de despliegue estándar (vLLM, llama.cpp, TGI).
-- Requiere GPU NVIDIA Blackwell (`sm_120a`); no funciona en generaciones anteriores ni en hardware de consumo habitual.
-- El modelo es "uncensored/heretic": carece de capas de rechazo, por lo que puede generar contenido dañino, ofensivo o inexacto sin filtros. Requiere moderación externa en cualquier despliegue público.
-- Riesgo de alucinación no cuantificado; no hay benchmarks académicos publicados que permitan estimarlo.
-- El fine-tune acumula múltiples capas de modificaciones comunitarias (TWIN-TURBO, Fable, Cold-Fusion, 709, ULTRA-HERETIC) sin documentación de los datos de entrenamiento ni del proceso de alineación.
-- Idiomas soportados no documentados; el comportamiento multilingüe no está verificado.
-- La memoria episódica persiste en disco y puede acumular datos sensibles; conviene gestionar el almacén (`--memory-home`) y su borrado.
-- DFlash2 rinde peor que MTP con este modelo (2,3-4,3 % de aceptación de tokens redactados frente a 42-76 %), por lo que no se recomienda su uso.
-- Aunque la licencia declarada es Apache 2.0, la cadena de modelos base y las condiciones de los fine-tunes intermedios no están verificadas; conviene revisarlas antes de uso comercial.
+- Requiere hardware NVIDIA Blackwell (`sm_120a`); no funciona en GPUs anteriores ni en CPU.
+- El formato `.ninfer` es propietario y no es compatible con vLLM, llama.cpp, Ollama ni TGI; el despliegue está atado al servidor `ninfer-serve` y a su parche V15 (commit upstream `5a5c2c1`).
+- La cuantización FP8 puede degradar ligeramente la precisión frente al modelo BF16 de referencia; no se han publicado comparativas de calidad.
+- El modelo se etiqueta como "uncensored" y "heretic", lo que implica ausencia de filtros de alineación; riesgo elevado de generar contenido inapropiado o dañino en producción.
+- Riesgo de alucinación inherente a modelos de 27B; la memoria episódica puede amplificar errores si el almacén contiene información incorrecta.
+- Idiomas soportados no documentados; no se garantiza calidad multilingüe fuera del inglés.
+- La memoria episódica requiere persistir el volumen (`/memory` en Docker) y un timeout de parada de 150 segundos para drenar escrituras; mal configurado puede provocar pérdida de datos.
+- Adopción muy temprana (50 descargas, 1 like) y nomenclatura no estándar; la trazabilidad del linaje del modelo base no está verificada de forma independiente.
+- La licencia Apache 2.0 cubre el paquete, pero el parche `ninfer-v15-patch/` tiene su propia licencia que debe revisarse por separado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v15-ninfer-FP8
-- Modelo base (BF16): https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v15
+- Modelo base V15: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v15
 - Modelo original de DavidAU: https://huggingface.co/DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored
-- Motor ninfer: https://github.com/MerkyorLynn/ninfer-rollout
+- Repositorio ninfer: https://github.com/MerkyorLynn/ninfer-rollout
+- Imagen Docker: `lovewin10/ninfer-v15:5a5c2c1-cu13-v15`

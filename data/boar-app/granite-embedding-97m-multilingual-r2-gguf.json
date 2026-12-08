@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "BOAR-App/granite-embedding-97m-multilingual-r2-GGUF",
+  "slug": "boar-app-granite-embedding-97m-multilingual-r2-gguf",
+  "author": "BOAR-App",
+  "url": "https://huggingface.co/BOAR-App/granite-embedding-97m-multilingual-r2-GGUF",
+  "created_at": "2026-12-07T21:58:02.000Z",
+  "updated_at": "2026-12-07T22:04:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": null,
+  "languages": [
+    "en",
+    "pt"
+  ],
+  "tags": [
+    "gguf",
+    "embeddings",
+    "sentence-similarity",
+    "en",
+    "pt",
+    "base_model:ibm-granite/granite-embedding-97m-multilingual-r2",
+    "base_model:quantized:ibm-granite/granite-embedding-97m-multilingual-r2",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 97441152,
+  "parameters_human": "97.4M",
+  "storage_bytes": 115060960,
+  "storage_human": "115 MB",
+  "context_length": 32768,
+  "base_model": "ibm-granite/granite-embedding-97m-multilingual-r2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

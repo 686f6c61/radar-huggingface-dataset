@@ -2,85 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AP-GGUF es una distribucion en formato GGUF del modelo Qwen4-35B-A3B, desarrollado por el equipo Qwen y cuantizado por AgentionAI. Se trata de un modelo de lenguaje de arquitectura mezcla de expertos (MoE) con 35.896.231.808 parametros totales y aproximadamente 3.000 millones de parametros activos por token, lo que le permite ofrecer la calidad de un modelo de 35B con el coste computacional de uno de 3B activos.
+Qwen4-35B-A3B-AP-GGUF es una colección de cuantizaciones GGUF del modelo Qwen4-35B-A3B, publicada por el usuario agentionai. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer de tipo mixture-of-experts (MoE) con 35.896.231.808 parámetros totales y aproximadamente 3B de parámetros activos por token, lo que le permite tener un coste de inferencia cercano al de un modelo denso de 3B pese a su tamaño total. Esta versión GGUF está pensada para ejecutarse en llama.cpp upstream (v1.1.1 o superior) sin forks ni flags especiales.
 
-Esta publicacion se centra en la cuantizacion Q8_0, una conversion directa de 8 bits de los pesos BF16 originales de Qwen, que sirve como referencia de calidad frente a las futuras cuantizaciones de menor tamano de AgentionAI (denominadas Agention Precision o AP). El repositorio incluye tres variantes: el archivo completo, un archivo sin la tabla de embeddings n-gram (noPLE) y la tabla n-gram por separado, lo que permite reducir la descarga de 55,86 GiB a 35,59 GiB mas 20,27 GiB segun necesidad.
+La relevancia de esta publicación radica en su enfoque de cuantización: el autor introduce variantes "AP" (AP-Q4_K_XL, AP-Q5_K_M, AP-Q6_K) que, según sus mediciones de divergencia KL frente a Q8_0, se mantienen más cerca del modelo de referencia que las cuantizaciones UD de unsloth, con archivos de pesos más pequeños. Además, el autor separa la tabla de embeddings n-gram (PLE) del resto de pesos en archivos independientes, de modo que más de un tercio del tamaño del repo (415,4 GB en total) corresponde a esa tabla, que puede descargarse aparte y cargarse con `--ple`.
 
-La relevancia de esta ficha radica en que el modelo esta disenado para ejecutarse en llama.cpp upstream (version v1.1.1 o superior) y ha sido probado de extremo a extremo en hardware AMD Ryzen AI Max (Strix Halo), lo que lo posiciona como una opcion practica para despliegue local de un MoE de 35B. La licencia Apache-2.0 facilita su uso comercial.
+El modelo conserva las capacidades del Qwen4-35B-A3B original: generación de texto conversacional, razonamiento con modo thinking activado por defecto, tool calling con salida estructurada en `tool_calls` y una capa de multi-token prediction (MTP) que llama.cpp omite salvo que se active el drafting. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer; incluye capa de prediccion multi-token (MTP) y tabla de embeddings n-gram (PLE) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) |
 | Parametros totales | 35.896.231.808 |
-| Parametros activos | Aproximadamente 3.000 millones por token (segun denominacion A3B) |
-| Longitud de contexto | 32.768 tokens (valor usado en las pruebas con `-c 32768`; el maximo del modelo base no se especifica en la informacion disponible) |
-| Tipos de cuantizacion | Q8_0 (8 bits); cuantizaciones AP de menor tamano anunciadas pero no publicadas aun |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | 32.768 tokens (configuración de prueba documentada; contexto nativo del modelo base no disponible) |
+| Tipos de cuantizacion | Q8_0, AP-Q6_K, AP-Q5_K_M, AP-Q4_K_XL (con y sin tabla PLE separada) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35.896 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste de inferencia manteniendo una capacidad de representacion propia de un modelo de 35B. Ademas, incorpora una capa de prediccion multi-token (MTP) que llama.cpp omite por defecto salvo que se active el modo de drafting, y una tabla de embeddings n-gram (PLE) que representa mas de un tercio del tamano del archivo completo.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.896.231.808 parámetros totales y unos 3B activos por token, lo que reduce el coste computacional por token a niveles de un modelo denso pequeño. Incluye una capa de multi-token prediction (MTP) que permite decodificación especulativa, y una tabla de embeddings n-gram (PLE) que en esta publicación GGUF se distribuye como archivo separado. La model card de esta versión no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo base y no están disponibles en la información proporcionada.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La cuantizacion Q8_0 es una conversion directa de 8 bits de los pesos BF16 originales, sin reentrenamiento. AgentionAI indica que las variantes AP de menor tamano se publicaran una vez superen sus controles de calidad frente al modelo original, medidos mediante perplejidad.
+El trabajo de agentionai se centra en la cuantización: Q8_0 es una conversión directa de los pesos BF16 de Qwen, mientras que las variantes AP (Q4_K_XL, Q5_K_M, Q6_K) se re-codificaron para minimizar la divergencia KL respecto a Q8_0. Según las mediciones del autor, AP-Q4_K_XL queda más cerca de Q8_0 que UD-Q4_K_XL de unsloth en cinco tipos de texto (held-out, código, transcripciones de tool calls, web y out-of-domain), con un archivo de pesos 1,6 GB menor; AP-Q6_K iguala o supera ligeramente a UD-Q6_K_XL en todas las categorías. La separación de la tabla PLE permite reducir la descarga sin alterar la perplejidad, según la comprobación del autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de prosa, segun las pruebas realizadas con prompts de codigo, prosa y llamada a herramientas.
-- Generacion de codigo: los 12 prompts de prueba incluyeron tareas de codigo resueltas correctamente.
-- Soporte de tool calling / function calling: las pruebas devolvieron una entrada `tool_calls` correctamente formada.
-- Modo de razonamiento (thinking) activado por defecto, con etiquetas think gestionadas por la plantilla Jinja (`--jinja`).
-- Prediccion multi-token (MTP) disponible en los pesos, activable mediante drafting en llama.cpp.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con modo thinking activado por defecto.
+- Razonamiento y resolución de problemas en modo extendido (thinking).
+- Generación de código, verificado en las pruebas del autor con prompts de código.
+- Tool calling / function calling con salida estructurada en entradas `tool_calls`, probado con `--jinja`.
+- Decodificación especulativa mediante la capa MTP incluida en el archivo (opcional en llama.cpp).
+- Capacidades multilingües: no detalladas en la información disponible.
+- Visión y audio: no disponibles en esta versión.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de 35B en estaciones de trabajo: gracias a la cuantizacion Q8_0 y al soporte de llama.cpp, el modelo puede ejecutarse en un equipo con AMD Ryzen AI Max (Strix Halo), como demuestra la propia prueba de AgentionAI, sin necesidad de GPUs de centro de datos.
-- Asistentes de codigo en el IDE: el modelo resuelve tareas de generacion de codigo y puede integrarse en flujos de autocompletado o revision, con la ventaja de que solo activa unos 3.000 millones de parametros por token.
-- Agentes con llamada a herramientas: el soporte verificado de `tool_calls` permite construir agentes que invoquen APIs externas, consulten bases de datos o ejecuten funciones dentro de un pipeline.
-- Atencion al cliente automatizada: la ventana de 32.768 tokens permite gestionar conversaciones multi-turno con historial extenso y documentacion de soporte adjunta.
-- Procesamiento de documentos largos: con 32k de contexto se pueden resumir o extraer informacion de informes, contratos o articulos sin truncar el contenido.
-- Razonamiento multi-paso: el modo thinking activado por defecto lo hace adecuado para tareas que requieren descomposicion de problemas, como analisis de datos o planificacion.
-- Prototipado e investigacion: al ser Apache-2.0 y ejecutable en llama.cpp, sirve para experimentar con arquitecturas MoE y tecnicas de cuantizacion sin coste de licencia.
+- Asistentes conversacionales de atención al cliente: el modelo gestiona diálogos multi-turno con 32k tokens de contexto y modo thinking, adecuado para resolver consultas que requieren razonamiento sobre historial largo.
+- Generación de código en pipelines de CI/CD: con tool calling estructurado y cuantización AP-Q4_K_XL de 23,1 GB de pesos, puede integrarse en flujos automatizados de revisión y parcheo de código en servidores con GPU de 24 GB o más.
+- Agentes autónomos con tool calling: la salida en `tool_calls` y el soporte de `--jinja` en llama.cpp permiten conectar el modelo a APIs externas y orquestadores de agentes.
+- Despliegue en hardware de consumo: la variante AP-Q4_K_XL sin PLE (21,51 GiB) más la tabla Q8_0 (20,27 GiB) permite ejecutar el modelo en estaciones con 48 GB de VRAM combinada, o en configuraciones con offload parcial a CPU.
+- Procesamiento de documentos largos: con 32k de contexto puede resumir, extraer y clasificar información de informes técnicos o contratos en una sola pasada.
+- Razonamiento matemático y análisis: el modo thinking por defecto favorece tareas de cálculo y deducción paso a paso en entornos de investigación.
+- Servidores de inferencia locales con llama.cpp: el formato GGUF estándar y la compatibilidad con llama-server permiten montar endpoints compatibles con la API de OpenAI sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion reportada por el autor es cualitativa: el 4 de diciembre de 2026, sobre llama.cpp upstream (v1.1.1 + 16 commits) y strix-llama.cpp, a 32k de contexto con `--jinja`, tanto el archivo completo como el archivo `-noPLE` con su tabla respondieron correctamente a los 12 prompts de prueba (codigo, prosa y una llamada a herramienta). El archivo `-noPLE` con su tabla obtuvo la misma perplejidad que el archivo completo en la comprobacion del autor.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de fidelidad de cuantización frente a Q8_0 (divergencia KL de la distribución del siguiente token y coincidencia del token top-1):
+
+| Texto | AP-Q5_K_M | AP-Q4_K_XL | unsloth UD-Q4_K_XL |
+|---|---:|---:|---:|
+| Held-out | 0,0250 | 0,0364 | 0,0391 |
+| Código | 0,0080 | 0,0127 | 0,0130 |
+| Transcripciones de tool calls | 0,1133 | 0,1258 | 0,1466 |
+| Web | 0,0167 | 0,0256 | 0,0278 |
+| Out-of-domain | 0,0206 | 0,0330 | 0,0346 |
+| Mismo token top-1 que Q8_0 (held-out) | 92,8% | 91,7% | no disponible |
+| Archivo de pesos (sin tabla n-gram) | 27,3 GB | 23,1 GB | ~24,7 GB |
+
+| Texto | AP-Q6_K | unsloth UD-Q6_K_XL |
+|---|---:|---:|
+| Held-out | 0,0219 | 0,0220 |
+| Código | 0,0065 | 0,0068 |
+| Transcripciones de tool calls | 0,1059 | 0,1077 |
+| Web | 0,0147 | 0,0147 |
+| Out-of-domain | 0,0183 | 0,0185 |
+| Mismo token top-1 que Q8_0 (held-out) | 93,2% | 93,1% |
+| Archivo de pesos (sin tabla n-gram) | 30,2 GB | ~30,5 GB |
+
+El autor señala que la mayor parte de la divergencia en la fila de tool calls proviene de las definiciones de herramientas del system prompt; excluyéndolas, AP-Q4_K_XL obtiene 0,0707 y AP-Q5_K_M 0,0659. Las pruebas funcionales (12 prompts para Q8_0, 3 para cada variante AP) se ejecutaron en llama.cpp upstream v1.1.1 + 16 commits y en strix-llama.cpp a 32k de contexto con `--jinja`, con respuestas correctas y tool calls bien formadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo completo Q8_0 ocupa 55,86 GiB, por lo que requiere al menos esa cantidad de memoria (VRAM o memoria unificada) para cargarse entero; el archivo `-noPLE` ocupa 35,59 GiB y la tabla PLE 20,27 GiB, que pueden cargarse por separado.
-- GPU recomendadas: no se especifican en la informacion disponible; el autor probo el modelo en AMD Ryzen AI Max (Strix Halo) con memoria unificada.
-- GPU de consumo: no se confirma compatibilidad con GPUs de consumo de 24 GB (RTX 4090) para el archivo completo; seria necesario recurrir a cuantizaciones AP de menor tamano aun no publicadas.
-- Opciones de despliegue: llama.cpp upstream v1.1.1 o superior (via `llama-server`), y strix-llama.cpp. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Parametros de ejecucion probados: `--jinja -ngl 999 -fa on -c 32768`.
+- VRAM estimada para inferencia: Q8_0 completo ~55,86 GiB; AP-Q6_K ~48,43 GiB; AP-Q5_K_M ~45,70 GiB; AP-Q4_K_XL ~41,78 GiB. Con la tabla PLE separada, los pesos bajan a 35,59 GiB (Q8_0), 30,2 GB (AP-Q6_K), 27,3 GB (AP-Q5_K_M) y 23,1 GB (AP-Q4_K_XL), más 20,27 GiB de tabla Q8_0.
+- GPU recomendadas: A100 80 GB o H100 para Q8_0 completo; A100 40 GB o dos RTX 4090 para las variantes AP con tabla separada.
+- GPU de consumo: AP-Q4_K_XL sin PLE (21,51 GiB) más tabla (20,27 GiB) requiere ~42 GiB, por lo que no cabe en una sola RTX 4090 de 24 GB; es viable con dos GPU de 24 GB o con offload parcial a CPU.
+- Opciones de despliegue: llama.cpp upstream v1.1.1 o superior (llama-server, llama-cli) y strix-llama.cpp; compatible con `-hfr`/`-hff` para descarga directa desde Hugging Face. No se documenta soporte de vLLM, TGI u Ollama en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos que permitan una comparacion rigurosa.
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-AP-GGUF (esta ficha) | 35,9B / ~3B | 32k (probado) | Apache 2.0 | GGUF | Cuantizaciones AP con menor divergencia KL que UD de unsloth según el autor |
+| Qwen4-35B-A3B (base) | 35,9B / ~3B | no disponible | Apache 2.0 | safetensors | Pesos BF16 originales; referencia Q8_0 para las mediciones |
+| Cuantizaciones UD de unsloth (Qwen4-35B-A3B) | 35,9B / ~3B | no disponible | Apache 2.0 | GGUF | Alternativa de cuantización; AP-Q4_K_XL la supera en KL con archivo 1,6 GB menor según el autor |
+
+No se dispone de datos de benchmarks de tareas que permitan comparar el rendimiento cualitativo con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La informacion sobre sesgos, idiomas soportados y datos de entrenamiento del modelo base no esta disponible, lo que impide evaluar riesgos de sesgo o cobertura linguistica.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- El contexto maximo real del modelo base no se especifica; las pruebas se realizaron a 32.768 tokens.
-- Solo se ha publicado la cuantizacion Q8_0; las cuantizaciones AP de menor tamano estan anunciadas pero no disponibles, lo que limita el despliegue en hardware con menos memoria.
-- Requiere llama.cpp v1.1.1 o superior; versiones anteriores (v1.1.0 y previas) no reconocen Qwen4.
-- El modelo base es Apache-2.0, por lo que el uso comercial esta permitido, pero conviene verificar los terminos del modelo base Qwen/Qwen4-35B-A3B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y AgentionAI se describe como un equipo de una sola persona, lo que puede afectar al mantenimiento y soporte.
-- La capa MTP se incluye en los pesos pero llama.cpp la omite salvo que se active el drafting, por lo que el rendimiento de decodificacion especulativa no esta garantizado por defecto.
+- No hay datos publicados de sesgos, toxicidad ni evaluación de alucinación en la información disponible; deben evaluarse antes de un despliegue en producción.
+- Los idiomas soportados no están documentados en esta publicación; el modelo base puede tener cobertura multilingüe, pero no se confirma aquí.
+- El contexto probado es de 32k tokens; no se especifica la ventana nativa máxima del modelo base.
+- Requiere llama.cpp v1.1.1 o superior: versiones anteriores no reconocen Qwen4 y fallarán al cargar.
+- El repo completo ocupa 415,4 GB; conviene descargar solo el archivo necesario. La variante sin PLE necesita cargar la tabla por separado con `--ple` o los resultados diferirán.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen4-35B-A3B deben verificarse por separado.
+- Las métricas de fidelidad de cuantización son mediciones del propio autor, no evaluaciones independientes.
+- El modo thinking está activado por defecto y aumenta la latencia y el consumo de tokens; debe desactivarse explícitamente si no se necesita.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- PR de soporte de Qwen4 en llama.cpp: PR #33626
-- Patrocinio en GitHub: https://github.com/sponsors/agentionai
-- X (Twitter) del autor: https://x.com/laurent_zw
-- Contacto: hello@agention.ai
+- llama.cpp (upstream): no disponible en la información proporcionada
+- strix-llama.cpp: no disponible en la información proporcionada
+- Cuantizaciones UD de unsloth para Qwen4-35B-A3B: no disponible en la información proporcionada

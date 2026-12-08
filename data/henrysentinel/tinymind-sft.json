@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 16,
+  "downloads_30d": 223,
   "trending_score": 0,
   "parameters": 134515008,
   "parameters_human": "134.5M",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "HenrySentinel/tinymind",
+  "renamed_at": "2026-12-08T03:35:37.060Z",
   "benchmarks": [],
   "sources": []
 }

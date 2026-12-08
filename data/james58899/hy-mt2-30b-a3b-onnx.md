@@ -2,82 +2,84 @@
 
 ## Resumen
 
-Hy-MT2-30B-A3B-ONNX es una conversión al formato ONNX del modelo de traducción Hy-MT2-30B-A3B de Tencent, publicada por el usuario james58899. El punto de partida es la cuantización int4 generada por Intel (Intel/Hy-MT2-30B-A3B-int4-AutoRound), de la que se preservan los pesos tal cual: la rejilla int4 simétrica con grupo de 128 se representa mediante operadores `MatMulNBits` y `QMoE` con bloque 128, mientras que el embedding, el `lm_head` y el router permanecen sin cuantizar. El resultado es un paquete de 16,3 GB listo para ejecutarse con onnxruntime.
+Hy-MT2 30B-A3B ONNX es una conversión al formato ONNX del modelo de traducción Hy-MT2 30B-A3B de Tencent, publicada por el usuario james58899. Parte de la cuantización int4 AutoRound de Intel y conserva los pesos en su rejilla int4 original, empaquetados como `MatMulNBits` y `QMoE` para su ejecución con onnxruntime. El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de 30 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, especializado en traducción automática.
 
-El modelo base es un MoE de 30B parámetros totales con 3B activos por token, especializado en traducción automática, lo que lo sitúa en la franja de modelos de traducción de gran calidad pero con un coste de inferencia contenido gracias a la activación dispersa. La conversión a ONNX amplía las opciones de despliegue más allá del ecosistema PyTorch, permitiendo integrarlo en runtimes ligeros y en pipelines que ya trabajan con onnxruntime.
+La relevancia de esta ficha radica en que ofrece una ruta de despliegue en ONNX con cuantización de 4 bits, lo que reduce el peso del repositorio a 31,6 GB y permite ejecutar un modelo MoE de traducción de gran tamaño en entornos con onnxruntime, incluida la ruta rápida de prefill para WebGPU. La conversión fue realizada con scripts generados por Claude, según advierte el propio autor, y no incluye garantías de validación, por lo que debe auditarse antes de su uso en producción.
 
-La relevancia de esta ficha es doble: por un lado documenta una alternativa de despliegue para un modelo de traducción de referencia; por otro, advierte de que la conversión fue generada con scripts asistidos por Claude y el propio autor recomienda verificar su corrección antes de usarla en producción.
+El modelo está pensado para pipelines de traducción multilingüe y conserva la licencia Apache 2.0 del modelo original. No se dispone de información sobre los idiomas concretos soportados ni sobre resultados de benchmarks en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atención por grupos (GQA) y caché KV |
-| Parametros totales | 30B (según el nombre del modelo base) |
-| Parametros activos | 3B por token (top-8 expertos, según la model card) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) |
+| Parametros totales | 30B (30 mil millones) |
+| Parametros activos | 3B (aproximadamente, top-8 expertos por token) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 simétrica con grupo de 128 (AutoRound); activaciones y caché KV en fp16; router en fp32 |
+| Tipos de cuantizacion | int4 (AutoRound, simetrica, grupo 128); activaciones y KV cache en fp16; router en fp32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (MatMulNBits / QMoE), tokenizer, chat template y configs incluidos |
+| Formato de pesos | ONNX (`MatMulNBits`, `QMoE`), tokenizer y config incluidos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy-MT2-30B-A3B es un transformer con mezcla de expertos: cada token activa los 8 expertos mejor puntuados según el router, que aplica sigmoide más sesgo de experto y normaliza los pesos resultantes. La conversión ONNX respeta esta estructura: los expertos se implementan con el operador `QMoE` de `com.microsoft` con bloque 128, el factor de escala del router se pliega en la proyección down y la atención utiliza `GroupQueryAttention` con caché KV en fp16. El decoder se entrega como un grafo fusionado (`decoder_model_merged_q4f16.onnx`) y el embedding como un grafo separado.
+El modelo base es un transformer de mezcla de expertos con 30B parámetros totales y unos 3B activos por token. En la conversión ONNX, los expertos se implementan con el operador `QMoE` de `com.microsoft`: se seleccionan los top-8 expertos por sigmoid más un sesgo de experto, se mezclan con la sigmoid normalizada (`router_weights`) y el factor de escala del router se pliega en la proyección down. El decoder incluye caché KV mediante `GroupQueryAttention`, con activaciones y caché en fp16 y router en fp32. La embedding, el `lm_head` y el router permanecen sin cuantizar.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el modelo original. La model card de esta conversión tampoco detalla el proceso de cuantización de Intel más allá de indicar que se trata de AutoRound int4 con rejilla simétrica y grupo de 128. La innovación técnica destacable de esta publicación es la propia conversión: scripts de exportación incluidos en `scripts/` (ejecutables con `python scripts/export.py <checkpoint dir> <out dir>`) y una representación de los expertos MoE mediante `QMoE` que evita descomprimir los pesos a fp16 en memoria.
+Los pesos se conservan en la rejilla int4 simétrica con grupo 128 de la cuantización AutoRound de Intel. En `MatMulNBits`, cada grupo de 128 se escribe como cuatro bloques de 32 que comparten su escala, que es el tamaño de bloque que requiere la ruta rápida de prefill para WebGPU; `QMoE` mantiene bloque 128. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Traducción automática: es la tarea declarada del pipeline (`translation`), orientada a traducción entre idiomas.
-- Generación de texto condicionada a la tarea de traducción, con plantilla de chat incluida en el repositorio.
-- Ejecución de los expertos MoE en int4 con router en fp32, lo que permite servir el modelo con requisitos de memoria reducidos.
-- Compatibilidad con onnxruntime y su ecosistema de ejecución (CPU y GPU según los execution providers disponibles).
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- El soporte multilingüe concreto no está detallado en la información disponible.
+- Traducción automática: es la tarea principal declarada en el pipeline (`translation`).
+- Generación de texto condicionada a la tarea de traducción.
+- Ejecución con onnxruntime, con soporte de caché KV para generación autorregresiva.
+- Ruta rápida de prefill para WebGPU gracias al empaquetado de bloques de 32 en `MatMulNBits`.
+- Capacidades multilingües: no se detallan los idiomas concretos en la información disponible.
+- Tool calling, agentes, visión, audio o modo de razonamiento: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Traducción de documentación técnica en pipelines de CI/CD: el grafo ONNX puede integrarse en un servicio de onnxruntime que traduzca ficheros Markdown o comentarios de código antes de publicarlos, aprovechando el formato portable del modelo.
-- Localización de interfaces de producto: el modelo puede generar traducciones de cadenas de UI en lote, con la ventaja de que el paquete ONNX se despliega sin dependencias de PyTorch.
-- Traducción de soporte al cliente: integrado en un backend de atención multilingüe, traduce mensajes entrantes y salientes manteniendo el contexto conversacional que permita la ventana del modelo base.
-- Servicio de traducción en infraestructura con onnxruntime ya desplegado: equipos que ya operan modelos ONNX pueden añadir este traductor sin introducir un stack de inferencia nuevo.
-- Traducción de contenidos editoriales y blogs: generación de versiones en otros idiomas de artículos y notas de prensa, con revisión humana posterior dado el riesgo de alucinación.
-- Investigación sobre cuantización y MoE: el repositorio sirve como referencia para estudiar cómo se representan expertos cuantizados int4 con `QMoE` y cómo afecta la cuantización a la calidad de traducción.
-- Evaluación comparativa de runtimes: permite medir latencia y throughput de onnxruntime frente a vLLM o llama.cpp con el mismo modelo base.
+- Traducción por lotes de documentación técnica: el modelo puede procesar textos largos en pipelines offline con onnxruntime, aprovechando la cuantización int4 para reducir requisitos de memoria frente al checkpoint original en fp16.
+- Servicio de traducción en el navegador o en el cliente: la ruta rápida de prefill para WebGPU permite desplegar la inferencia en entornos web con aceleración gráfica, adecuada para aplicaciones que requieren privacidad de datos.
+- Traducción integrada en herramientas de edición: al ejecutarse con onnxruntime, puede incrustarse en aplicaciones de escritorio o plugins que ya usan el ecosistema ONNX sin depender de frameworks de Python pesados.
+- Localización de contenido multilingüe: el modelo base está especializado en traducción, por lo que encaja en pipelines de localización de webs, aplicaciones y material de marketing.
+- Investigación en eficiencia de inferencia: la combinación de MoE con 3B activos y cuantización int4 lo convierte en un banco de pruebas para estudiar latencia y throughput en onnxruntime y WebGPU.
+- Evaluación de conversiones ONNX: útil para equipos que necesitan comparar el rendimiento de un modelo MoE de traducción en ONNX frente a otros runtimes, siempre tras validar la conversión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 16,3 GB, lo que da una cota inferior de memoria para cargar los pesos; a ello hay que sumar activaciones y caché KV en fp16.
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del paquete, se necesita al menos una GPU con 16-24 GB para acomodar pesos y estado de ejecución con comodidad.
-- GPU recomendadas: no especificadas por el autor; por tamaño, encajan GPUs de 24 GB o más (RTX 4090, A100, H100) y, con menos margen, GPUs de 16 GB.
-- Despliegue: onnxruntime con los execution providers correspondientes (CPU, CUDA, etc.); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este paquete ONNX.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el repositorio ocupa 31,6 GB; con activaciones y caché KV en fp16, se recomienda al menos 32-40 GB de memoria para inferencia cómoda, aunque el tamaño exacto depende de la longitud de contexto.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para despliegues de servidor; en consumer, RTX 4090 (24 GB) puede ser insuficiente para el modelo completo y requeriría particionado u offloading.
+- Cabe en consumer GPU: no de forma holgada; solo con técnicas de offloading o reduciendo el contexto.
+- Opciones de despliegue: onnxruntime (CPU, CUDA, WebGPU), con soporte de `MatMulNBits` y `QMoE`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| james58899/Hy-MT2-30B-A3B-ONNX | 30B totales / 3B activos | no disponible | ONNX int4 | Apache 2.0 | Conversión comunitaria; el autor pide verificar su corrección |
-| Intel/Hy-MT2-30B-A3B-int4-AutoRound | 30B totales / 3B activos | no disponible | PyTorch int4 | Apache 2.0 (hereda del base) | Cuantización oficial de referencia sobre la que se construye esta conversión |
-| tencent/Hy-MT2-30B-A3B | 30B totales / 3B activos | no disponible | safetensors | Apache 2.0 | Modelo original sin cuantizar; mayor huella de memoria |
+| Hy-MT2 30B-A3B ONNX (este) | 30B totales, 3B activos | no disponible | Apache 2.0 | ONNX int4 | Hugging Face |
+| tencent/Hy-MT2-30B-A3B | 30B totales, 3B activos | no disponible | Apache 2.0 | safetensors | Hugging Face |
+| Intel/Hy-MT2-30B-A3B-int4-AutoRound | 30B totales, 3B activos | no disponible | Apache 2.0 (hereda) | safetensors int4 | Hugging Face |
+
+No se dispone de datos de rendimiento comparado en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La conversión fue generada con scripts escritos por Claude y el propio autor advierte explícitamente de que se verifique antes de usarla; no hay garantía de corrección del grafo exportado.
-- Al ser una conversión comunitaria con 20 descargas y 0 likes, no cuenta con validación amplia de la comunidad.
-- La cuantización int4 puede degradar la calidad de traducción respecto al modelo original en fp16/bf16; no se aportan métricas que cuantifiquen esa pérdida.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en traducción de textos largos o dominios especializados.
-- No se documentan los idiomas soportados ni la longitud de contexto, lo que dificulta planificar su uso en documentos extensos.
-- La licencia Apache 2.0 permite uso comercial, pero la model card de Intel pide respetar la licencia del modelo original; conviene revisar ambas antes de desplegar.
-- El paquete depende de onnxruntime y de los operadores `com.microsoft` (`MatMulNBits`, `QMoE`, `GroupQueryAttention`), por lo que la portabilidad a otros runtimes es limitada.
+- La conversión fue realizada con scripts generados por Claude y el autor advierte explícitamente que debe verificarse antes de su uso; no hay garantía de validación.
+- Riesgo de alucinación y errores de traducción inherentes al modelo base, no evaluados en esta conversión.
+- No se detallan los idiomas soportados ni la longitud de contexto, lo que dificulta planificar despliegues multilingües.
+- La cuantización int4 puede degradar la calidad de traducción frente al checkpoint original en fp16; no se aportan métricas comparativas.
+- El uso comercial está permitido por la licencia Apache 2.0, pero la cuantización de Intel pide seguir la licencia del modelo original.
+- El tamaño del repositorio (31,6 GB) limita su despliegue en hardware de consumo.
+- No se han publicado benchmarks ni evaluaciones de calidad en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/james58899/Hy-MT2-30B-A3B-ONNX
-- Modelo base: https://huggingface.co/tencent/Hy-MT2-30B-A3B
-- Cuantización de origen: https://huggingface.co/Intel/Hy-MT2-30B-A3B-int4-AutoRound
+- [james58899/Hy-MT2-30B-A3B-ONNX en Hugging Face](https://huggingface.co/james58899/Hy-MT2-30B-A3B-ONNX)
+- [tencent/Hy-MT2-30B-A3B (modelo base)](https://huggingface.co/tencent/Hy-MT2-30B-A3B)
+- [Intel/Hy-MT2-30B-A3B-int4-AutoRound (cuantización de origen)](https://huggingface.co/Intel/Hy-MT2-30B-A3B-int4-AutoRound)
+- [Licencia Apache 2.0](https://huggingface.co/tencent/Hy-MT2-30B-A3B)

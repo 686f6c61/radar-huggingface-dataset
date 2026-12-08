@@ -2,90 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-9B-Lore-mxfp8-mlx es un modelo derivado de la familia Qwen 3.5/3.6, publicado por el usuario nightmedia en Hugging Face. Se trata de un merge y ajuste fino orientado a escritura creativa, narrativa de ficción y roleplay, construido sobre nightmedia/Qwen3.5-9B-Brainwaves-OneJev1.6 y con amazon/LAR-9B como modelo base declarado. El nombre indica pesos cuantizados en MXFP8 y formato MLX, pensados para ejecución en hardware Apple Silicon.
+Qwen3.5-9B-Lore-mxfp8-mlx es un merge experimental de tipo "model merge" publicado por nightmedia, un laboratorio independiente con sede en Montana (EE. UU.) que trabaja sobre un único MacBook Pro de 128 GB. El modelo combina dos componentes: nightmedia/Qwen3.5-9B-Brainwaves-OneJev1.6 (a su vez derivado de la familia Qwen3.5) y amazon/LAR-9B, y se distribuye cuantizado en formato mxfp8 para su uso con MLX en hardware Apple Silicon. Cuenta con 9.409.813.744 parámetros totales y un repositorio de 10,2 GB.
 
-El modelo combina etiquetas de razonamiento (chain-of-thought, long-cot), destilación de Claude 4.6, ajuste supervisado con LoRA y técnicas de mergekit y decodificación especulativa con multi-token prediction. Declara soporte de contexto largo (hasta 1M y 256k tokens según las etiquetas) y capacidades multimodales de image-text-to-text, aunque no se detalla la arquitectura exacta del componente visual.
+El objetivo declarado es doble: por un lado, conservar las capacidades de razonamiento, código y matemáticas de la rama Qwen3.5; por otro, incorporar el sesgo hacia escritura creativa, narrativa de ficción y roleplay que aporta el componente LAR-9B. El resultado se etiqueta como "image-text-to-text" en el pipeline de Hugging Face y declara soporte para inglés, chino, japonés y español.
 
-Es relevante para desarrolladores que buscan un modelo de ~9B parámetros especializado en generación literaria y conversacional, con licencia Apache 2.0 y disponibilidad en formato MLX para inferencia local en Mac. El acceso está restringido (gated) y el modelo no registra descargas ni likes en el momento de la consulta.
+La relevancia de esta ficha es acotada: se trata de un experimento de la comunidad, sin paper asociado, sin evaluación estándar publicada y con solo 83 descargas en el momento de la consulta. Resulta útil como caso de estudio de merges con mergekit y de cuantización mxfp8 sobre MLX, pero no debe tratarse como un modelo de producción sin validación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen 3.5/3.6); detalles no disponibles |
-| Parametros totales | 9B (según el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 1M tokens y 256k tokens según etiquetas; valor efectivo no confirmado |
-| Tipos de cuantizacion | MXFP8 (según el nombre); bf16 mencionado en etiquetas |
-| Idiomas soportados | inglés, chino, japonés, español |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX (mxfp8); otros formatos no disponibles |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5), merge de dos checkpoints |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | no disponible con verificacion; las etiquetas mencionan "1M context" y "256k context" |
+| Tipos de cuantizacion | mxfp8 (esta publicacion), q8-hi y bf16 (referenciados en la model card) |
+| Idiomas soportados | en, zh, ja, es |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 10,2 GB, libreria transformers, orientado a MLX) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna con detalle. Las etiquetas apuntan a un transformer de la familia Qwen 3.5/3.6, con pipeline image-text-to-text, lo que sugiere un componente multimodal de entrada de imagen y texto. El proceso de construcción incluye mergekit (merge de modelos), ajuste supervisado (SFT) con LoRA y destilación a partir de Claude 4.6 (claude-distillation). También se mencionan técnicas de decodificación especulativa y multi-token prediction, así como etiquetas think para razonamiento de cadena larga.
+La model card no documenta la arquitectura interna mas alla de la pertenencia a la familia Qwen3.5 y de la etiqueta qwen3_5 en los metadatos. Se trata de un merge construido con mergekit a partir de dos checkpoints: nightmedia/Qwen3.5-9B-Brainwaves-OneJev1.6 y amazon/LAR-9B. El primero es una variante afinada de Qwen3.5-9B con SFT y LoRA, segun las etiquetas del autor; el segundo aporta el componente creativo y narrativo. No se especifica el metodo exacto de merge (SLERP, TIES, DARE u otro), ni la proporcion de mezcla, ni el numero de tokens de entrenamiento.
 
-No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La información sobre el modelo base es ambigua: se declara amazon/LAR-9B como base_model y nightmedia/Qwen3.5-9B-Brainwaves-OneJev1.6 como modelo del que deriva, sin más detalles sobre la receta de entrenamiento.
+Las etiquetas del repositorio mencionan tecnicas de inferencia como multi-token-prediction y speculative-decoding, ademas de chain-of-thought y long-cot, pero no se aporta detalle tecnico sobre como se implementan ni sobre si el modelo base las soporta de forma nativa. Tampoco hay informacion sobre RLHF, DPO o composicion del dataset de entrenamiento. La model card incluye unicamente una tabla de evaluacion interna denominada "brainwaves" con tareas tipo ARC, BoolQ, HellaSwag, OpenBookQA, PIQA y Winogrande, ademas de perplejidad, memoria pico y tokens por segundo para distintas cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con cadena de pensamiento larga (long-cot, etiquetas think).
-- Escritura creativa: ficción, ciencia ficción, generación de tramas y subtramas, continuación de escenas, prosa vívida.
-- Roleplay y conversación multi-turno.
-- Capacidades multimodales de image-text-to-text (entrada de imagen y texto).
-- Soporte multilingüe en inglés, chino, japonés y español.
-- Ajuste para instrucciones (instruction-tuned) y uso conversacional.
-- Matemáticas y STEM según las etiquetas declaradas.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto conversacional e instruction-tuned, segun las etiquetas del autor.
+- Razonamiento con chain-of-thought y long-cot (etiquetas think mencionadas en los tags).
+- Codigo y matematicas: el autor etiqueta explicitamente coding, math y stem.
+- Escritura creativa: ficcion, generacion de trama y subtrama, continuacion de escenas, storytelling y ciencia ficcion en todos los generos.
+- Roleplay y conversacion multi-turno.
+- Capacidades multilingues declaradas en ingles, chino, japones y espanol.
+- Pipeline image-text-to-text declarado, aunque no se documenta que modulo de vision incorpora ni como se activa.
+- Soporte de tool calling y function calling: no disponible (no se menciona en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
 
 ## Casos de uso
 
-- Generación de ficción y narrativa: el modelo está ajustado específicamente para tramas, subtramas y continuación de escenas, por lo que encaja en herramientas de escritura asistida para autores.
-- Roleplay y personajes conversacionales: su ajuste conversacional y de prosa vívida lo hace adecuado para motores de chat con personajes persistentes.
-- Escritura creativa en español: al declarar soporte de español, puede emplearse en generación literaria y copy creativo en castellano, aunque la calidad real no está documentada.
-- Prototipado local en Apple Silicon: el formato MLX con MXFP8 permite ejecutar el modelo en Macs con memoria unificada, útil para desarrolladores que iteran sin GPU dedicada.
-- Asistencia a guionistas y worldbuilding: generación de escenas, diálogos y descripciones detalladas a partir de un contexto narrativo largo, aprovechando la ventana de contexto declarada.
-- Investigación en destilación y merges: al documentar destilación de Claude 4.6 y mergekit, sirve como caso de estudio para experimentos de ajuste y combinación de modelos.
-- Generación multimodal descriptiva: con pipeline image-text-to-text, puede emplearse para describir imágenes o generar texto a partir de ellas, aunque no se detalla la calidad.
+- Escritura de ficcion asistida: el merge incorpora el sesgo narrativo de LAR-9B, por lo que resulta adecuado para generar tramas, subtramas y continuaciones de escena con coherencia de genero; conviene validar la calidad con muestras propias antes de integrarlo en un flujo editorial.
+- Roleplay y personajes conversacionales: las etiquetas de roleplaying y conversational sugieren uso en prototipos de chatbots con personalidad, siempre con moderacion externa y sin exponerlo directamente a usuarios finales sin filtros.
+- Generacion de codigo en prototipos: al heredar la rama Qwen3.5, puede emplearse para autocompletar y explicar fragmentos en entornos de desarrollo locales sobre Apple Silicon con MLX, aunque no hay benchmarks de HumanEval publicados que respalden el rendimiento.
+- Razonamiento matematico y STEM en cuadernos locales: util para resolver problemas paso a paso en un Mac con 128 GB de memoria unificada, aprovechando el formato mxfp8 para reducir la huella de memoria a unos 16 GB.
+- Experimentacion con merges y cuantizacion: sirve como referencia practica para estudiar el efecto de mxfp8 frente a q8-hi y bf16 en perplejidad y velocidad, ya que la model card publica esas tres configuraciones.
+- Traduccion y asistencia multilingue entre en, zh, ja y es: uso viable en herramientas internas, con la advertencia de que no hay evaluacion de calidad por idioma.
+- Investigacion sobre destilacion y estilos: las etiquetas claude-distillation y distillation lo hacen interesante para estudiar como se transfieren estilos conversacionales en merges, no para producir contenido atribuido a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los unicos datos publicados son la tabla interna "brainwaves" del autor y las metricas de cuantizacion. No hay resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandar comparables.
+
+| Tarea | Qwen3.5-9B-Lore (mxfp8) | Brainwaves-OneJev1.6 (mxfp8) | amazon/LAR-9B (mxfp8) | Qwen3.5-9B Instruct (mxfp8) |
+|---|---|---|---|---|
+| ARC | 0,700 | 0,701 | 0,558 | 0,571 |
+| ARC-e | 0,876 | 0,880 | 0,711 | 0,719 |
+| BoolQ | 0,904 | 0,905 | 0,893 | 0,895 |
+| HellaSwag | 0,768 | 0,775 | 0,689 | 0,683 |
+| OpenBookQA | 0,512 | 0,518 | 0,440 | 0,426 |
+| PIQA | 0,801 | 0,804 | 0,768 | 0,770 |
+| Winogrande | 0,719 | 0,735 | 0,681 | 0,671 |
+
+| Cuantizacion | Perplejidad | Memoria pico | Tokens/s |
+|---|---|---|---|
+| bf16 | 4,093 ± 0,026 | 24,69 GB | 813 |
+| q8-hi | 4,096 ± 0,026 | 16,86 GB | 658 |
+| mxfp8 | 4,100 ± 0,026 | 16,02 GB | 662 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Para un modelo de 9B en bf16 se requieren aproximadamente 18 GB de memoria; en MXFP8 el requisito sería notablemente menor, pero no se confirma.
-- GPU recomendadas: no disponible. El formato MLX está orientado a Apple Silicon (M1/M2/M3/M4 con memoria unificada).
-- Cabe en GPU de consumo: probable en GPUs con 24 GB o más en cuantizaciones bajas, pero no confirmado.
-- Opciones de despliegue: MLX (formato nativo); vLLM, llama.cpp, Ollama y TGI no están confirmados para estos pesos.
-- Latencia y throughput: no disponibles.
+- VRAM o memoria unificada estimada: unos 16 GB en mxfp8 y q8-hi; unos 24,7 GB en bf16, segun las mediciones del autor.
+- Hardware de referencia: MacBook Pro de 128 GB con memoria unificada y soporte MLX; el autor no documenta pruebas en GPU NVIDIA.
+- GPU recomendadas: no disponible; no hay datos de despliegue en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: previsiblemente si en tarjetas con 24 GB o mas (RTX 3090, 4090) en cuantizaciones de 8 bits, pero no hay validacion publicada.
+- Opciones de despliegue: MLX es la via natural por el formato mxfp8; transformers aparece como libreria declarada. vLLM, llama.cpp, Ollama y TGI no estan documentados para este checkpoint.
+- Latencia y throughput: 662 tokens/s en mxfp8, 658 en q8-hi y 813 en bf16, medidos en el equipo del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-9B-Lore-mxfp8-mlx | 9B | hasta 1M (declarado) | Apache 2.0 | Hugging Face, gated, formato MLX |
-| Qwen2.5-7B-Instruct | 7B | 128k | Apache 2.0 | Hugging Face, abierto |
-| Llama 3.1 8B Instruct | 8B | 128k | Llama 3.1 Community | Hugging Face, gated |
-| Mistral 7B Instruct | 7B | 32k | Apache 2.0 | Hugging Face, abierto |
-
-No se dispone de datos de rendimiento comparativo para este modelo concreto.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-9B-Lore-mxfp8-mlx | 9,41 B | no verificado (tags: 256k/1M) | Apache 2.0 | Hugging Face, 83 descargas | Merge experimental, solo mxfp8 |
+| Qwen3.5-9B Instruct (base) | ~9 B | no disponible | Apache 2.0 | Hugging Face | Referencia del autor; mejor HellaSwag y Winogrande en mxfp8 |
+| amazon/LAR-9B | ~9 B | no disponible | no disponible | Hugging Face | Componente creativo del merge; peor en tareas de sentido comun |
+| Brainwaves-OneJev1.6 | ~9 B | no disponible | no disponible | Hugging Face | Componente principal; mejor perplejidad que el merge (4,115 frente a 4,100) |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
-- Sin descargas ni likes registrados: no hay evidencia de validación por parte de la comunidad.
-- Información técnica incompleta: no se detallan arquitectura, dataset, número de tokens ni proceso de alineación.
-- Riesgo de alucinación inherente a modelos generativos, especialmente en contextos largos y narrativa.
-- Sesgos no documentados: al derivar de destilación de Claude 4.6 y merges, pueden heredarse sesgos de los modelos originales.
-- Contexto declarado de hasta 1M tokens: no confirmado ni validado; el rendimiento en ventanas muy largas puede degradarse.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos base (amazon/LAR-9B y Qwen) por posibles restricciones adicionales.
-- Formato MLX limita el despliegue a ecosistema Apple salvo conversión manual.
-- Soporte de tool calling y agentes no confirmado.
+- Modelo experimental sin paper, sin evaluacion estandar y con muy poca traccion (83 descargas, 0 likes): no hay evidencia externa de calidad.
+- El merge degrada ligeramente las metricas del componente principal en HellaSwag (0,768 frente a 0,775) y Winogrande (0,719 frente a 0,735), y empeora la perplejidad (4,100 frente a 4,115 del componente, aunque la comparacion exacta depende de la configuracion).
+- La model card no documenta sesgos, filtros de seguridad ni evaluaciones de toxicidad; el sesgo hacia roleplay y ficcion puede aumentar el riesgo de contenido inapropiado sin moderacion externa.
+- Riesgo de alucinacion no cuantificado; al ser un merge de dos modelos con estilos distintos, puede producir respuestas inconsistentes o derivar hacia narrativa donde se espera precision factual.
+- El contexto declarado en las etiquetas (256k y 1M) no esta verificado ni se corresponde con una arquitectura documentada; no debe asumirse en produccion.
+- El soporte de vision implicito en el pipeline image-text-to-text no esta descrito; no hay garantia de que funcione.
+- La licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.5 y LAR-9B conviene revisar las condiciones de los modelos base antes de desplegar.
+- El formato mxfp8 esta orientado a MLX; usarlo fuera de Apple Silicon requiere conversion y no hay guia publicada.
+- El modelo incluye etiquetas de destilacion de Claude y Qwen3.6 que no se corresponden con la realidad verificable del checkpoint; tratarlas como ruido de metadata.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nightmedia/Qwen3.5-9B-Lore-mxfp8-mlx
-- Modelo base declarado: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-OneJev1.6
-- Modelo base adicional: https://huggingface.co/amazon/LAR-9B
+- Hugging Face: https://huggingface.co/nightmedia/Qwen3.5-9B-Lore-mxfp8-mlx
+- Modelo base principal: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-OneJev1.6
+- Modelo base secundario: https://huggingface.co/amazon/LAR-9B
+- Apoyo al autor: https://buymeacoffee.com/nightmedia

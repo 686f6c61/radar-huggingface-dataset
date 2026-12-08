@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "bascilly-pebble/Pebble-50M-beta",
+  "slug": "bascilly-pebble-pebble-50m-beta",
+  "author": "bascilly-pebble",
+  "url": "https://huggingface.co/bascilly-pebble/Pebble-50M-beta",
+  "created_at": "2026-12-08T04:48:09.000Z",
+  "updated_at": "2026-12-08T04:52:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "pebble_50m",
+    "pebble",
+    "mamba2",
+    "bascilly-ai",
+    "bascilly-pebble",
+    "text-generation",
+    "custom_code",
+    "en",
+    "base_model:bascilly-experimental/Pebble-50M-beta",
+    "base_model:finetune:bascilly-experimental/Pebble-50M-beta",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 61917360,
+  "parameters_human": "61.9M",
+  "storage_bytes": 248808377,
+  "storage_human": "249 MB",
+  "context_length": null,
+  "base_model": "bascilly-experimental/Pebble-50M-beta",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

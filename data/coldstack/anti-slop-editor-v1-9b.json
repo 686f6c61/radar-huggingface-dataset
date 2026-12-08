@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Coldstack/anti-slop-editor-v1-9b",
+  "slug": "coldstack-anti-slop-editor-v1-9b",
+  "author": "Coldstack",
+  "url": "https://huggingface.co/Coldstack/anti-slop-editor-v1-9b",
+  "created_at": "2026-12-08T03:39:06.000Z",
+  "updated_at": "2026-12-08T03:39:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "llama.cpp",
+    "coldstack",
+    "coldcartridge",
+    "writing",
+    "anti-slop",
+    "editing",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32243712,
+  "parameters_human": "32.2M",
+  "storage_bytes": 123275924,
+  "storage_human": "123 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}
