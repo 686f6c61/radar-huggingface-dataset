@@ -5,7 +5,7 @@
   "author": "voidful",
   "url": "https://huggingface.co/voidful/barbet-1b-base-agent-sft-tw-fullft",
   "created_at": "2026-06-23T09:55:00.000Z",
-  "updated_at": "2026-12-05T14:56:54.000Z",
+  "updated_at": "2026-12-07T16:10:38.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 381,
+  "downloads_30d": 461,
   "trending_score": 0,
   "parameters": 1264678904,
   "parameters_human": "1.26B",

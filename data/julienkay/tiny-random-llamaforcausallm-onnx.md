@@ -2,85 +2,87 @@
 
 ## Resumen
 
-`julienkay/tiny-random-LlamaForCausalLM-onnx` es un modelo de prueba (fixture) publicado por el desarrollador julienkay para validar el paquete de Unity `tools.doji.transformers`. No es un modelo entrenado ni pensado para uso productivo: se trata de un `LlamaForCausalLM` de 2 capas con pesos aleatorios, exportado a ONNX plano (opset 17, solo operadores estándar) y acompañado del tokenizador de `HuggingFaceTB/SmolLM2-135M-Instruct`. Su función es servir como caso de test reproducible para la infraestructura de inferencia de Unity, no para generar contenido útil.
+`julienkay/tiny-random-LlamaForCausalLM-onnx` es un modelo de prueba publicado por el desarrollador julienkay, consistente en un `LlamaForCausalLM` de solo 2 capas con pesos aleatorios y atencion de consultas agrupadas (GQA), exportado a ONNX plano con operaciones estandar y opset 17. No es un modelo entrenado: no ha visto datos y su salida es texto aleatorio. Su unica finalidad es servir como fixture de tests para el paquete de Unity [tools.doji.transformers](https://github.com/julienkay/tools.doji.transformers), que implementa inferencia de transformers dentro del motor Unity a traves de Unity Inference Engine.
 
-La relevancia del artefacto es puramente de ingeniería: ejemplifica el contrato de entradas y salidas que espera un runtime de inferencia causal con caché KV (las mismas entradas y salidas que los exports de `optimum`: `input_ids`, `attention_mask`, `position_ids`, `past_key_values.{i}.key/value` de entrada; `logits` y `present.{i}.key/value` de salida). Resulta útil para quien desarrolle o depure integraciones ONNX en Unity o en cualquier pipeline que consuma grafos ONNX con caché de atención y grouped-query attention.
+El interes tecnico del repositorio no esta en el modelo en si, sino en su rol como referencia de formato: reproduce exactamente la interfaz de entradas y salidas de las exportaciones de Optimum (`input_ids`, `attention_mask`, `position_ids`, `past_key_values.{i}.key/value` como entradas; `logits` y `present.{i}.key/value` como salidas), lo que permite validar el pipeline de inferencia sin depender de pesos reales ni de descargas grandes. El repositorio ocupa practicamente 0 GB y las descargas registradas son 43, coherente con su naturaleza de artefacto de test.
 
-Al estar generado con el script `tools/causal_lm/make_models.py tiny` del repositorio del paquete, el modelo es determinista en su construcción pero aleatorio en sus pesos: genera texto sin sentido por diseño. Cualquier evaluación de calidad, razonamiento o capacidades lingüísticas carece de sentido sobre este checkpoint.
+Adicionalmente, el repositorio incluye carpetas con tokenizers sin modificar de otros modelos (GPT-2, Qwen2.5, Phi-3 y CLIP) para las pruebas de tokenizacion del paquete. Este modelo no debe evaluarse como un modelo de lenguaje utilizable en produccion: es un componente de infraestructura de pruebas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama (`LlamaForCausalLM`), 2 capas, grouped-query attention |
-| Parametros totales | no disponible (modelo "tiny" con pesos aleatorios; el repo ocupa 0.0 GB) |
+| Arquitectura | Transformer decoder-only tipo Llama, 2 capas, con grouped-query attention (GQA) |
+| Parametros totales | no disponible (modelo "tiny" de test; el repo ocupa 0.0 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no declarada en la model card) |
-| Tipos de cuantizacion | no disponible (export ONNX en precisión original, sin variantes cuantizadas publicadas) |
-| Idiomas soportados | no disponible (el tokenizador es el de SmolLM2-135M-Instruct, pero el modelo no ha sido entrenado) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17, operadores estándar); tokenizador de SmolLM2-135M-Instruct |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (exportacion ONNX en precision original, sin cuantizacion declarada) |
+| Idiomas soportados | no disponible (los pesos son aleatorios; el tokenizer asociado es el de SmolLM2-135M-Instruct) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (opset 17, operaciones estandar), con tokenizers en formato Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder-only transformer de tipo Llama con solo 2 capas y atención de consultas agrupadas (GQA). El grafo ONNX se exportó con operadores estándar de opset 17, sin operadores personalizados, lo que maximiza la portabilidad entre runtimes. El modelo ejecuta tanto el prompt como cada token nuevo en un único grafo, gestionando la caché KV mediante las entradas `past_key_values.{i}.key/value` y las salidas `present.{i}.key/value`, con el mismo esquema de E/S que los exports de `optimum`. Las entradas son `input_ids`, `attention_mask` y `position_ids`; la salida principal son los `logits`.
+El modelo es un `LlamaForCausalLM` reducido a 2 capas con atencion de consultas agrupadas y pesos inicializados aleatoriamente. No ha sido entrenado con datos: no hay corpus, ni numero de tokens, ni fases de RLHF/DPO. La exportacion se realizo con el script `tools/causal_lm/make_models.py tiny` del repositorio del paquete, generando un grafo ONNX con operaciones estandar (sin operadores personalizados) y opset 17, pensado para ser consumido por Unity Inference Engine.
 
-No hubo entrenamiento: los pesos son aleatorios. No existe dataset, número de tokens, fase de preentrenamiento, ajuste supervisado, RLHF ni DPO asociados. La única "innovación" técnica relevante es la del propio artefacto como fixture: un grafo ONNX mínimo y portable que ejercita el camino completo de inferencia autorregresiva con caché KV, útil para tests de integración del runtime de Unity (`tools.doji.transformers`). El tokenizador se toma prestado de SmolLM2-135M-Instruct para que el pipeline de tokenización sea realista aunque el modelo no lo sea.
+La innovacion relevante es la fidelidad de la interfaz: el grafo acepta `input_ids`, `attention_mask`, `position_ids` y las claves/valores de cache (`past_key_values.{i}.key/value`), y devuelve `logits` y el cache actualizado (`present.{i}.key/value`), replicando el contrato de las exportaciones de Optimum. Esto permite ejecutar el prompt y cada token nuevo con el mismo modelo y validar la gestion de KV cache en el runtime de Unity. El tokenizer utilizado es el de `HuggingFaceTB/SmolLM2-135M-Instruct`, por lo que el vocabulario y las reglas de tokenizacion corresponden a ese modelo, no a los pesos aleatorios.
 
 ## Capacidades
 
-- Generación de texto autorregresiva con caché KV: implementa el bucle de decodificación token a token con reutilización de claves y valores.
-- Compatibilidad con el esquema de E/S de `optimum`: entradas `input_ids`, `attention_mask`, `position_ids`, `past_key_values.{i}.key/value`; salidas `logits`, `present.{i}.key/value`.
-- Grouped-query attention: el grafo ejercita GQA, lo que permite validar implementaciones de atención con distinto número de cabezas de query y de clave/valor.
-- Tokenización realista: usa el tokenizador de `HuggingFaceTB/SmolLM2-135M-Instruct`, por lo que el pipeline texto→ids→logits→texto es funcional de extremo a extremo.
-- Razonamiento, código, matemáticas, visión, audio: no disponible (el modelo no ha sido entrenado; su salida es texto aleatorio).
-- Tool calling / function calling: no soportado.
-- Capacidades de agente o razonamiento multi-paso: no soportadas.
-- Multilingüismo: no aplicable; el tokenizador cubre el vocabulario de SmolLM2 pero el modelo no produce lenguaje coherente.
+- Generacion de texto aleatorio: el modelo produce secuencias sin coherencia semantica, util solo para verificar que el pipeline de inferencia funciona de extremo a extremo.
+- Validacion de KV cache: permite comprobar la correcta propagacion de `past_key_values` y `present` entre pasos de decodificacion.
+- Prueba de exportacion ONNX: sirve como referencia de un grafo con operaciones estandar y opset 17 compatible con Unity Inference Engine.
+- Prueba de tokenizers: el repositorio incluye tokenizers de GPT-2, Qwen2.5, Phi-3 y CLIP para tests de tokenizacion del paquete.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- No tiene capacidades multilingues reales: el tokenizer subyacente es multilingue en la medida en que lo sea SmolLM2, pero los pesos no codifican ningun idioma.
 
 ## Casos de uso
 
-- Test de integración del runtime de Unity: sirve como fixture en la suite de `tools.doji.transformers` para verificar que el motor de inferencia carga grafos ONNX, gestiona la caché KV y produce logits con la forma esperada.
-- Validación de exportadores ONNX: permite comprobar que un pipeline de exportación (por ejemplo, basado en `optimum`) genera un grafo con el contrato de entradas y salidas correcto antes de aplicarlo a modelos reales.
-- Pruebas de regresión de decodificación autorregresiva: al ser determinista en construcción y pequeño, se puede usar para detectar cambios de comportamiento en el bucle de generación (gestión de `position_ids`, máscaras de atención y concatenación de caché) sin coste de cómputo.
-- Benchmarking de latencia de infraestructura: con 2 capas y pesos mínimos, mide el overhead del runtime (carga de grafo, asignación de buffers, orquestación) aislando el coste del modelo.
-- Desarrollo de kernels de atención con GQA: útil para validar implementaciones de atención agrupada en backends ONNX Runtime, Unity Inference Engine u otros, comparando formas y flujos de tensores.
-- Docencia y ejemplos reproducibles: sirve para ilustrar el formato de E/S de un `LlamaForCausalLM` exportado a ONNX sin necesidad de descargar checkpoints de varios gigabytes.
+- Test de integracion del runtime de Unity: se carga el ONNX en Unity Inference Engine para verificar que el grafo se importa, se ejecuta y devuelve logits con la forma esperada, sin coste de descarga ni requisitos de GPU.
+- Validacion de KV cache en decodificacion autoregresiva: se ejecuta el prompt y despues cada token nuevo reutilizando `past_key_values`, comprobando que las formas y los indices de capa son correctos.
+- Pruebas de regresion del exportador: el script `make_models.py tiny` genera este modelo como referencia; cualquier cambio en el exportador puede contrastarse contra este artefacto.
+- Test de tokenizers en CI: las carpetas `tokenizers/gpt2`, `tokenizers/qwen2_5`, `tokenizers/phi3` y `tokenizers/clip` permiten validar la implementacion de tokenizacion del paquete contra ficheros oficiales sin modificar.
+- Verificacion de compatibilidad de opset: al usar solo operaciones estandar de opset 17, sirve para comprobar que el runtime soporta el conjunto minimo de operadores necesario para un decoder Llama.
+- Docencia y prototipado de pipelines ONNX: util para demostrar el flujo completo de exportacion, carga y ejecucion de un causal LM en ONNX sin necesidad de pesos reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo con pesos aleatorios, cualquier métrica de calidad (MMLU, HumanEval, GSM8K) sería degenerada y no informativa.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K) carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; el repositorio ocupa 0.0 GB y el modelo tiene 2 capas, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) es más que suficiente. Para tests en CI, CPU es la opción habitual.
-- Cabe en consumer GPU: sí, en cualquier modelo; también en entornos sin GPU.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), Unity Inference Engine (objetivo declarado del artefacto), y cualquier runtime compatible con ONNX opset 17 y operadores estándar. No se publican pesos en GGUF ni safetensors, por lo que llama.cpp u Ollama no son aplicables directamente sin conversión.
-- Latencia y throughput estimados: no disponibles de forma publicada; por el tamaño (2 capas, pesos mínimos), la latencia estará dominada por el overhead del runtime y no por el cómputo del modelo.
+- VRAM estimada para inferencia: minima; el modelo tiene 2 capas y el repositorio ocupa 0.0 GB, por lo que cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se requiere GPU; cualquier iGPU o CPU es suficiente para los tests.
+- Cabe en consumer GPU: si, en cualquier modelo (RTX 4090, RTX 3060, etc.), aunque no es necesario.
+- Opciones de despliegue: ONNX Runtime, Unity Inference Engine (objetivo principal), y cualquier runtime compatible con ONNX opset 17. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este artefacto.
+- Latencia y throughput: no disponibles; al ser un modelo de 2 capas, la latencia sera del orden de microsegundos a milisegundos por token en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (fixtures ONNX para tests de inferencia). Como referencia de tokenizador, el modelo usa el de `HuggingFaceTB/SmolLM2-135M-Instruct`, pero no es un comparable funcional.
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| julienkay/tiny-random-LlamaForCausalLM-onnx | 2 capas, tamano no disponible | no disponible | Fixture de test ONNX para Unity | Apache-2.0 | Hugging Face |
+| HuggingFaceTB/SmolLM2-135M-Instruct | 135M | no disponible en la informacion | Modelo pequeno real para inferencia en dispositivo | Apache-2.0 | Hugging Face |
+| Modelos "tiny-random" de Hugging Face (p. ej. variantes de prueba de Llama) | variable, normalmente < 10M | no disponible | Tests de pipelines y tokenizers | variable | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Propósito |
-|---|---|---|---|---|
-| julienkay/tiny-random-LlamaForCausalLM-onnx | no disponible (tiny) | no disponible | Apache 2.0 | Fixture de test ONNX |
-| HuggingFaceTB/SmolLM2-135M-Instruct | 135M | no disponible en esta ficha | no disponible en esta ficha | Modelo instructivo real (solo comparte tokenizador) |
+La comparacion con SmolLM2-135M-Instruct es relevante porque este repositorio reutiliza su tokenizer; sin embargo, SmolLM2 es un modelo entrenado y este no. Frente a otros modelos "tiny-random", la diferencia es la exportacion ONNX explicita con contrato de Optimum y la inclusion de tokenizers de terceros para tests.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: el modelo no ha sido entrenado y genera texto sin sentido por diseño; no debe usarse para ninguna tarea de generación real.
-- No apto para producción: es un artefacto de test; desplegarlo para atender usuarios o generar contenido produciría resultados degenerados.
-- Sin datos de entrenamiento, idiomas ni contexto declarados: no es posible caracterizar su comportamiento lingüístico ni su ventana efectiva.
-- Riesgo de alucinación: total y estructural; la salida es aleatoria, no verificable ni fundamentada.
-- Sesgos: no evaluables, al no existir entrenamiento con datos reales.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero el uso comercial del modelo en sí carece de sentido por su naturaleza aleatoria; verificar además la licencia del tokenizador de SmolLM2-135M-Instruct si se redistribuye.
-- Dependencia de opset 17 y operadores estándar: la portabilidad es alta, pero runtimes que no soporten ese opset o el esquema de caché KV de `optimum` no podrán ejecutarlo.
-- El repositorio ocupa 0.0 GB según Hugging Face, lo que puede indicar que los archivos no están materializados o que el tamaño es inferior a la precisión de medida de la plataforma; conviene verificar la integridad de los ficheros antes de usarlo en CI.
+- Los pesos son aleatorios: el modelo no genera texto coherente y no debe usarse para ninguna tarea de NLP real.
+- No ha sido entrenado ni alineado; no hay garantia de comportamiento, sesgos medibles ni calidad.
+- No es apto para produccion, atencion al cliente, generacion de codigo ni ninguna aplicacion final.
+- La licencia Apache-2.0 permite uso comercial del artefacto, pero su unico uso razonable es como fixture de test.
+- Los tokenizers incluidos conservan la licencia de su origen (MIT para GPT-2, Phi-3 y CLIP; Apache-2.0 para Qwen2.5), por lo que deben respetarse esas licencias al reutilizarlos.
+- No se declaran idiomas soportados ni longitud de contexto; cualquier uso que dependa de estos parametros debe verificarse contra el grafo ONNX.
+- El repositorio fue creado y actualizado en noviembre de 2026 segun los metadatos; verificar la fecha antes de citarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/julienkay/tiny-random-LlamaForCausalLM-onnx
-- Repositorio del paquete de Unity: https://github.com/julienkay/tools.doji.transformers
-- Tokenizador de referencia: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Repositorio del paquete Unity: https://github.com/julienkay/tools.doji.transformers
+- Tokenizer de referencia: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Tokenizer GPT-2: https://huggingface.co/openai-community/gpt2
+- Tokenizer Qwen2.5: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Tokenizer Phi-3: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct
+- Tokenizer CLIP: https://huggingface.co/openai/clip-vit-base-patch32

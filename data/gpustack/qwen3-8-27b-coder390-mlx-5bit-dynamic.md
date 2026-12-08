@@ -2,87 +2,91 @@
 
 ## Resumen
 
-gpustack/Qwen3.8-27B-Coder390-MLX-5bit-dynamic es una cuantización dinámica de 5 bits calibrada con AWQ del modelo nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2, un modelo multimodal de 27.356 millones de parámetros orientado a código, razonamiento y comprensión de imágenes. Lo desarrolla gpustack como artefacto nativo para Apple Silicon, empaquetado para las librerías mlx-lm, mlx-vlm y mlx-dspark, con el objetivo de hacer viable en equipos Mac la inferencia de un modelo de este tamaño sin renunciar al torre de visión ni a la decodificación especulativa.
+`gpustack/Qwen3.8-27B-Coder390-MLX-5bit-dynamic` es una cuantizacion dinamica de 5 bits, calibrada con AWQ, del modelo multimodal `nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2`, publicada por el equipo de GPUStack. El checkpoint esta empaquetado de forma nativa para MLX, el framework de Apple, y esta pensado para ejecutarse en Apple Silicon mediante Genie, el motor de inferencia de un solo binario del mismo autor. El modelo base pertenece a la familia Qwen 3.8 (arquitectura `qwen3_5`), con 27.356.728.560 parametros totales y capacidad image-text-to-text.
 
-La pieza central es la estrategia de cuantización mixta: no se aplica un único ancho de bits, sino que las capas críticas (embeddings, lm_head, proyecciones de atención y módulos GDN) se mantienen en 8 bits, mientras que las proyecciones MLP interiores y algunas proyecciones de atención lineal bajan a 5 bits, y las partes sensibles (normalizaciones RMSNorm, parámetros de estado, convoluciones y todo el codificador visual) se preservan en BF16. El resultado son aproximadamente 19,80 GiB de pesos repartidos en cuatro shards, con un calibrado AWQ offline sobre 256 muestras.
+El objetivo de esta publicacion no es ofrecer un modelo nuevo, sino hacer viable en hardware de consumo Apple un modelo de ~27B con torre de vision completa en BF16. Para ello se aplica cuantizacion mixta por modulo: 8 bits en embeddings, `lm_head`, proyecciones de atencion y compuertas GDN; 6 bits en ciertas proyecciones de salida y en las capas MLP primera y ultima; 5 bits en el interior de las MLP y en las proyecciones `in_proj_qkv`/`in_proj_z`; y BF16 sin tocar en el codificador visual y en todos los pesos de normalizacion. El resultado son aproximadamente 19,80 GiB de pesos repartidos en 4 shards, frente a los 44,5 GB del repositorio completo (que incluye el drafter especulativo).
 
-Es relevante ahora porque demuestra una vía práctica de cuantización mixta consciente de la arquitectura para modelos multimodales grandes en el ecosistema MLX, incluyendo un borrador especulativo DFlash2-FP8 empaquetado que permite acelerar la generación en hardware Apple. La licencia Apache-2.0 del modelo base facilita su uso comercial, aunque el modelo original arrastra un linaje de ajustes muy específico que conviene auditar antes de producción.
+La relevancia actual es doble: por un lado, demuestra una receta de cuantizacion mixta con calibracion AWQ offline (256 muestras, `seq_len = 1024`, `group_size = 64`) sin operaciones extra en tiempo de ejecucion; por otro, incluye un borrador especulativo `DFlash2-FP8` empaquetado en `speculator/`, lo que permite decodificacion especulativa automatica en Genie. La licencia es Apache-2.0, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con atención lineal (GDN) y torre de visión; base Qwen3.5 (tag qwen3_5) |
-| Parametros totales | 27.356.728.560 |
+| Arquitectura | Transformer multimodal `qwen3_5` con capas GDN (`linear_attn`) y atencion completa (`self_attn`) |
+| Parametros totales | 27.356.728.560 (~27,36B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine mixta: 8 bits (Q8G64), 6 bits (Q6G64), 5 bits (Q5G64), BF16 preservado; group_size = 64; calibración AWQ |
+| Tipos de cuantizacion | MLX affine `group_size = 64` con precision mixta: Q8G64, Q6G64, Q5G64 y BF16; calibracion AWQ offline |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), 4 shards, ~19,80 GiB; incluye speculator/ DFlash2-FP8 |
+| Formato de pesos | safetensors (MLX), 4 shards, ~19,80 GiB; drafter `DFlash2-FP8` en `speculator/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura transformer multimodal con atención lineal de tipo GDN (gated delta network, por las referencias a `linear_attn` y `A_log`, `dt_bias`, `conv1d`), combinada con atención estándar (`self_attn.{q,k,v,o}_proj`) y una torre de visión (`model.visual.*`). El nombre del modelo base sugiere un pipeline de ajuste con SFT, RLOO (variante de RLHF) y decodificación especulativa MTP/DFlash2. No se dispone de datos sobre el número de tokens de entrenamiento ni la composición del dataset.
+El modelo base combina atencion clasica (`self_attn.{q,k,v,o}_proj`) con capas de atencion lineal del tipo GDN (`linear_attn.in_proj_a/b`, `in_proj_qkv`, `in_proj_z`, `out_proj`), lo que sugiere una arquitectura hibrida orientada a eficiencia en contextos largos. Incluye una torre de vision (`model.visual.*`) que se ha preservado integramente en BF16 durante la cuantizacion, de ahi su pipeline `image-text-to-text`. El nombre del modelo base sugiere un entrenamiento por SFT seguido de RLOO (RL con estimador de ventaja leave-one-out) y el uso de MTP (multi-token prediction) y DFlash2 como mecanismo de decodificacion especulativa.
 
-La aportación de esta ficha es la cuantización: calibración AWQ offline sobre 256 muestras con `seq_len = 1024` procedentes de bartowski-v3, con 128 de 128 grupos RMSNorm calibrados y sin operaciones extra en tiempo de ejecución. La asignación de precisión es por módulo: 162 módulos en 8 bits (embeddings, lm_head, proyecciones de atención y `linear_attn.in_proj_a/b`), 54 en 6 bits (proyecciones de salida de atención lineal y primeras/últimas capas MLP), 282 en 5 bits (MLP interiores y `linear_attn.in_proj_{qkv,z}`) y 686 tensores en BF16 (codificador visual, RMSNorm, `A_log`, `dt_bias`, `conv1d.weight`). Se incluye además un borrador especulativo DFlash2-FP8 para decodificación especulativa.
+La cuantizacion aplicada por GPUStack usa calibracion AWQ offline sobre 256 muestras de `bartowski-v3` con `seq_len = 1024`, calibrando 128 de 128 grupos RMSNorm, y pliega las escalas en los pesos para no anadir operaciones en runtime. La asignacion de precision es deliberada: se mantienen en 8 bits los modulos mas sensibles (embeddings, `lm_head`, proyecciones de atencion y compuertas GDN), en 6 bits las proyecciones de salida de atencion lineal y las MLP de las capas 0 y 63, y en 5 bits el resto de MLP internas y las proyecciones `in_proj_qkv`/`in_proj_z`. Los 686 tensores correspondientes a la torre visual, RMSNorm, `A_log`, `dt_bias` y `conv1d.weight` se conservan en BF16. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset del modelo original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de pensamiento eficiente (el nombre del modelo base incluye "EfficientThink", con etiquetas think).
-- Generación y comprensión de código (orientación "Coder390").
-- Comprensión de imágenes y texto-a-texto multimodal (pipeline image-text-to-text, torre de visión preservada en BF16).
-- Decodificación especulativa mediante el drafter DFlash2-FP8 empaquetado.
-- Inferencia nativa en Apple Silicon vía mlx-lm, mlx-vlm y mlx-dspark.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento con modo "thinking" eficiente (el nombre del modelo base incluye `EfficientThink`).
+- Generacion y razonamiento sobre codigo (`Coder390` en el nombre).
+- Comprension de imagenes y texto combinados (pipeline `image-text-to-text`, torre visual en BF16).
+- Decodificacion especulativa integrada mediante el drafter `DFlash2-FP8` incluido en `speculator/`.
+- Inferencia nativa en Apple Silicon a traves de MLX y del motor Genie.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia de código en local sobre Mac: usar mlx-lm para autocompletado y generación de funciones (por ejemplo, fusionar slices ordenados en Rust) aprovechando el empaquetado MLX y los pesos de ~19,80 GiB que caben en memoria unificada de equipos Apple de gama alta.
-- Análisis de capturas y diagramas técnicos: con mlx-vlm el modelo puede recibir una imagen y una pregunta y describir o razonar sobre ella, útil para revisar interfaces, diagramas de arquitectura o errores en pantalla.
-- Revisión de código con contexto visual: combinar una captura de un fallo de CI con el código fuente para diagnosticar el problema, aprovechando la naturaleza multimodal.
-- Prototipado de agentes de razonamiento en estación de trabajo: el modo de pensamiento eficiente y el drafter especulativo permiten iterar rápido en local sin depender de la nube.
-- Generación acelerada en Mac mediante decodificación especulativa: usar el speculator DFlash2-FP8 con mlx-dspark para reducir la latencia en tareas de generación larga.
-- Evaluación de cuantización mixta: servir como referencia para medir el impacto de la cuantización AWQ por módulo en calidad de código y visión frente al modelo BF16 original.
-- Despliegue en entornos de desarrollo con requisitos de privacidad: al ejecutarse en local, evita enviar código propietario a servicios externos.
+- Asistencia de programacion en local en un Mac Apple Silicon: el modelo puede generar y razonar sobre codigo en Python y otros lenguajes desde la CLI de Genie (`genie generate`) o mediante el servidor local (`genie serve`), sin depender de la nube.
+- Analisis de capturas de pantalla y diagramas: al conservar la torre visual en BF16, el modelo puede recibir imagenes junto con texto, lo que resulta util para explicar diagramas de arquitectura, revisar interfaces o transcribir codigo desde capturas.
+- Prototipado de agentes de codigo en estaciones de trabajo macOS: Genie expone un endpoint local que se puede consumir desde scripts o IDEs, y el drafter especulativo reduce la latencia en generacion larga.
+- Revision de codigo en pipelines locales de CI: el modelo puede integrarse como paso de pre-commit o de revision automatica en un Mac de desarrollo, aprovechando el contexto conversacional para explicar los cambios propuestos.
+- Experimentacion en investigacion de cuantizacion: el checkpoint sirve como referencia reproducible de una receta AWQ mixta (Q8/Q6/Q5/BF16) sobre un transformer hibrido con vision, util para comparar calidad frente al modelo original en BF16.
+- Educacion y demos offline: al ejecutarse en un solo equipo sin conexion, es adecuado para talleres o demos donde se quiere mostrar un modelo multimodal de ~27B en hardware de consumo.
+- Evaluacion de decodificacion especulativa: el drafter `DFlash2-FP8` empaquetado permite medir ganancias de throughput frente a decodificacion autoregresiva clasica en MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~19,80 GiB de pesos, más overhead de KV cache y activaciones; se recomienda un mínimo de 32 GB de memoria unificada y 48-64 GB para contexto largo.
-- Hardware objetivo: Apple Silicon (series M1/M2/M3/M4 Pro, Max y Ultra). No está pensado para GPU NVIDIA ni CUDA.
-- Cabe en GPU de consumo Apple de gama alta (M-series Max/Ultra); en modelos con 16 GB no es viable.
-- Opciones de despliegue: mlx-lm (texto), mlx-vlm (multimodal), mlx-dspark (decodificación especulativa con el drafter incluido).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Pesos cuantizados: ~19,80 GiB en 4 shards safetensors, mas el drafter `DFlash2-FP8` en `speculator/` (tamano del repo completo: 44,5 GB).
+- Hardware objetivo: Apple Silicon (macOS 14.0+ compatible, macOS 26.0+ recomendado). No esta pensado para GPU NVIDIA ni CUDA.
+- Memoria unificada: se necesita espacio para los ~19,80 GiB de pesos mas el contexto y el drafter; un Mac con 32 GB de memoria unificada es el minimo razonable, y 64 GB o mas deja margen para contextos largos y vision.
+- GPU dedicadas (A100, H100, RTX 4090): no aplicables, el formato es MLX y no se puede cargar en vLLM, TGI ni llama.cpp en su forma actual.
+- Opciones de despliegue: Genie (recomendado, `npm install -g --ignore-scripts @gpustack/genie`), con modos `serve`, `start`, `ps`, `logs`, `stop` y `generate`. Tambien se puede usar directamente con MLX / mlx-vlm.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la decodificacion especulativa con el drafter `DFlash2-FP8` esta pensada para reducirlos, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
 |---|---|---|---|---|---|
-| gpustack/Qwen3.8-27B-Coder390-MLX-5bit-dynamic | 27,36 B | no disponible | MLX safetensors 5-bit mixto | Apache-2.0 | Cuantización para Apple Silicon con visión BF16 |
-| Modelo base (nerkyor/Qwen3.8-27B-...) | 27,36 B | no disponible | BF16 | Apache-2.0 | Referencia sin cuantizar; mayor huella de memoria |
-| Otras cuantizaciones del mismo base | 27,36 B | no disponible | GGUF/AWQ (según disponibilidad) | Apache-2.0 | No verificadas en la información disponible |
+| gpustack/Qwen3.8-27B-Coder390-MLX-5bit-dynamic | ~27,36B | no disponible | MLX safetensors, Apple Silicon | Apache-2.0 | Cuantizacion mixta 5/6/8 bits + BF16 en vision; drafter incluido |
+| nerkyor/Qwen3.8-27B-Coder390-EfficientThink-... (modelo base) | ~27,36B | no disponible | safetensors BF16 | Apache-2.0 | Version sin cuantizar; mayor calidad pero mucho mas pesada |
+| Otros modelos de ~27B en MLX (p. ej. variantes Qwen de 27-32B) | variable | variable | MLX | variable | No se dispone de datos concretos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks ni de comparativas cuantitativas con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ejecutable en Apple Silicon mediante MLX; no es compatible con CUDA, vLLM, TGI ni llama.cpp.
-- La cuantización de 5 bits en módulos MLP puede degradar ligeramente la calidad frente al BF16 original; no se han publicado evaluaciones que lo cuantifiquen.
-- El modelo base tiene un linaje de ajustes muy específico y poco documentado (SFT, RLOO, MTP, DFlash2); conviene auditar su comportamiento antes de producción.
-- Riesgo de alucinación inherente a modelos de razonamiento y código; verificar salidas en contextos críticos.
-- Idiomas soportados y longitud de contexto no documentados; no asumir cobertura multilingüe amplia.
-- Licencia Apache-2.0 permite uso comercial, pero debe respetarse también la licencia y condiciones del modelo base.
-- El drafter especulativo DFlash2-FP8 añade complejidad operativa y debe validarse su coherencia con los pesos cuantizados.
+- La cuantizacion a 5 bits en el interior de las MLP puede degradar ligeramente la calidad frente al modelo base en BF16; no se aportan metricas de la perdida.
+- El modelo base tiene un nombre compuesto que sugiere un entrenamiento muy especifico (SFT + RLOO + MTP + DFlash2); no hay informacion publica sobre su dataset, por lo que no se pueden evaluar sesgos conocidos.
+- Riesgo de alucinacion inherente a los modelos generativos; especialmente relevante en tareas de codigo y en descripciones de imagenes.
+- Idiomas soportados no documentados: no se garantiza un rendimiento uniforme fuera del ingles y el chino, idiomas habituales en la familia Qwen.
+- Longitud de contexto no documentada: conviene verificar experimentalmente el limite real antes de usarlo en produccion con documentos largos.
+- Dependencia de Apple Silicon y de MLX: no es desplegable en CUDA, vLLM, TGI o llama.cpp en su formato actual, lo que limita su uso en infraestructura de servidores tradicional.
+- El motor Genie requiere Node.js 18+ y macOS 14.0+ (recomendado 26.0+); la instalacion con `--ignore-scripts` es la indicada por el autor.
+- Licencia Apache-2.0: permite uso comercial, pero se debe conservar el aviso de licencia y la atribucion al modelo original.
+- El repositorio pesa 44,5 GB aunque los pesos cuantizados sean ~19,80 GiB, por lo que la descarga requiere espacio en disco considerable.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gpustack/Qwen3.8-27B-Coder390-MLX-5bit-dynamic
+- Modelo en Hugging Face: https://huggingface.co/gpustack/Qwen3.8-27B-Coder390-MLX-5bit-dynamic
 - Modelo base: https://huggingface.co/nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2
+- Repositorio de Genie: https://github.com/gpustack/genie
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Librería mlx-lm: https://github.com/ml-explore/mlx-lm
-- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm

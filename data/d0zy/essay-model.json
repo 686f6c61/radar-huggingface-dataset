@@ -51,6 +51,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "IELTS Writing Task 2 overall band scoring",
+      "dataset": "IELTS Writing Task 2 Evaluation, held-out essays never used in training (n=1000)",
+      "metric": "MAE in bands (greedy decoding)",
+      "value": 1.003
+    },
+    {
+      "task": "IELTS Writing Task 2 overall band scoring",
+      "dataset": "IELTS Writing Task 2 Evaluation, held-out essays never used in training (n=1000)",
+      "metric": "Quadratic weighted kappa (greedy decoding)",
+      "value": 0.486
+    },
+    {
+      "task": "IELTS Writing Task 2 overall band scoring",
+      "dataset": "IELTS Writing Task 2 Evaluation, held-out essays never used in training (n=1000)",
+      "metric": "MAE in bands (expected-value scoring)",
+      "value": 0.936
+    },
+    {
+      "task": "IELTS Writing Task 2 overall band scoring",
+      "dataset": "IELTS Writing Task 2 Evaluation, held-out essays never used in training (n=1000)",
+      "metric": "Quadratic weighted kappa (expected-value scoring)",
+      "value": 0.465
+    }
+  ],
   "sources": []
 }

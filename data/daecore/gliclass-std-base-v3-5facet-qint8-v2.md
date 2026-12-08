@@ -2,94 +2,105 @@
 
 ## Resumen
 
-El modelo GLiClass Base v3, five-facet memory classifier, desarrollado por Daecore, es un clasificador de texto multi-etiqueta que etiqueta pasajes de notas de trabajo y documentación con cinco facetas independientes: `trap`, `decision`, `constraint`, `mechanism` y `procedure`. Se trata de un ajuste supervisado (fine-tune) del modelo `knowledgator/gliclass-base-v3.0`, entrenado sobre 59,886 pasajes etiquetados y distribuido como un paquete ONNX de 452.8 MB calificado para CPU, CUDA y DirectML.
+GLiClass Knowledge Classifier v2 es un modelo de clasificación de texto multietiqueta desarrollado por Daecore, obtenido mediante fine-tuning del checkpoint `knowledgator/gliclass-base-v3.0` (basado en DeBERTa-v3). Su tarea es etiquetar pasajes en inglés según cinco facetas de conocimiento: trampa, decisión, restricción, mecanismo y procedimiento. Para cada pasaje devuelve cinco puntuaciones calibradas independientes en una sola pasada, permitiendo que un mismo fragmento reciba varias etiquetas simultáneamente.
 
-La arquitectura combina un clasificador condicionado por etiquetas de una sola pasada (GLiClass) con un backbone DeBERTa-v3 base de 186.5 millones de parámetros y una ventana de contexto de 768 tokens por pasaje. El modelo resulta relevante en sistemas de memoria local-first, donde permite ponderar la evidencia por tipo durante la recuperación, y destaca por su mejora en precisión frente al clasificador anterior, con una ganancia de 0.1150 en precisión media macro.
+El modelo se distribuye como grafo ONNX cuantizado a int8 (452,8 MB), pensado para inferencia local en CPU, CUDA y, mediante el plugin WebGPU de ONNX Runtime, en Vulkan. La longitud de entrada está limitada a 768 tokens, incluidos los prompts de etiqueta que se anteponen al pasaje. La licencia es Apache-2.0 y el autor lo marca explícitamente como experimental, con la advertencia de que una versión posterior podría reemplazarlo.
+
+Su relevancia práctica está en la organización de notas, documentación y resultados de búsqueda: permite saber qué tipo de material contiene un fragmento (si advierte de un error, registra una decisión, impone una regla, explica un funcionamiento o describe pasos) sin recurrir a un modelo generativo. Sobre un panel de 1.300 pasajes generados, el fine-tune alcanza una precisión media macro de 0,9676 frente a 0,7709 del modelo base sin ajustar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLiClass single-pass label-conditioned classifier sobre backbone DeBERTa-v3 base |
-| Parametros totales | 186.5M |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | 768 tokens por pasaje |
-| Tipos de cuantizacion | INT8 con signo en la matriz de token-embedding; cuerpo del transformer en FP32 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`, opset 17) |
+| Arquitectura | Transformer encoder (DeBERTa-v3 base), clasificación multietiqueta GLiClass, exportado a ONNX |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 768 tokens (incluyendo los prompts de etiqueta) |
+| Tipos de cuantizacion | int8 (grafo ONNX cuantizado) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`model.onnx`), tokenizer en `tokenizer.json`, metadatos en `classifier-metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo usa GLiClass, un clasificador condicionado por etiquetas de una sola pasada, sobre un backbone DeBERTa-v3 base. Recibe un pasaje de hasta 768 tokens junto con cinco prompts de etiqueta (`trap`, `decision`, `constraint`, `mechanism`, `procedure`) y produce cinco posteriors independientes en el intervalo [0,1], escalados por temperatura por faceta. El artefacto serializado es un único archivo `model.onnx` de 452,812,018 bytes. La cuantización es parcial: la tabla de token-embeddings de 128k entradas, aproximadamente 98M parámetros, se almacena a un byte por peso, mientras que el cuerpo del transformer de 88M parámetros permanece en FP32. La cuantización INT8 de grafo completo no fue calificada.
+El modelo parte de `knowledgator/gliclass-base-v3.0`, un encoder DeBERTa-v3 adaptado al paradigma GLiClass para clasificación multietiqueta zero-shot. En este paradigma, las definiciones de las etiquetas se concatenan como prompts delante del texto de entrada, y el modelo puntúa cada etiqueta en una única pasada. El fine-tune de Daecore especializa ese comportamiento en cinco facetas concretas y añade una capa de calibración por temperatura más dos tablas de umbrales (`contract`, orientada a precisión, y `recall_leaning`, orientada a cobertura).
 
-El entrenamiento se realizó con 59,886 pasajes etiquetados, de los cuales 54,803 eran documentos generados y 5,083 procedían de la documentación del operador. Los documentos generados corresponden a organizaciones ficticias escritas como documentos completos (procedimientos, informes de incidentes, registros de decisiones, notas de diseño) y posteriormente procesados con el parser de producción. Las etiquetas fueron producidas por modelos de lenguaje (GPT-5.6) bajo un protocolo congelado, no por anotadores humanos; el entrenamiento usó una sesión de GPT-5.6 (Sol, razonamiento medio) con una auditoría cruzada de 400 filas por GPT-5.6 (Terra, alto) y un desempate Sol-high solo en desacuerdos semánticos. El ajuste final empleó weighted binary cross-entropy con un multiplicador 2.0 en hard negatives de solo mención, learning rate 2e-5, batch 4 con 8 pasos de acumulación, cuatro épocas y un promedio de pesos igual de los checkpoints de las épocas 2 a 4. No se aplicaron técnicas de RLHF ni DPO.
+El entrenamiento se realizó sobre pasajes en inglés etiquetados y se evaluó con 1.300 pasajes generados procedentes de tres familias documentales excluidas del conjunto de entrenamiento. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (poco habituales en modelos de clasificación). La revisión publicada añade compatibilidad con Vulkan en el grafo ONNX sin modificar pesos, prompts, calibración ni umbrales.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de pasajes de texto en cinco facetas: `trap` (errores, peligros, modos de fallo), `decision` (elecciones entre alternativas), `constraint` (reglas, políticas, invariantes), `mechanism` (explicación de funcionamiento) y `procedure` (pasos secuenciados para una tarea).
-- Genera cinco probabilidades independientes por pasaje, con escalado de temperatura por faceta.
-- Incluye dos vistas operativas de umbrales congeladas: `contract` y `recall_leaning`, para consumidores que necesitan una etiqueta dura.
-- Distingue entre pasajes que "realizan" una faceta y los que solo la "mencionan"; las menciones se tratan como negativos en entrenamiento y evaluación.
-- Diseñado para ejecutarse en CPU, CUDA y DirectML mediante ONNX Runtime.
-- No soporta tool calling, function calling ni razonamiento multi-paso; es un clasificador de texto puro.
-- Capacidades multilingües no disponibles.
-- No es un clasificador de seguridad, juez de factualidad ni detector de autoridad.
+- Clasificación multietiqueta de pasajes en inglés en cinco facetas: `trap`, `decision`, `constraint`, `mechanism` y `procedure`.
+- Puntuaciones calibradas independientes por faceta (no suman uno), con dos tablas de umbrales para convertir scores en etiquetas.
+- Distinción entre mencionar y ejecutar una acción: las menciones únicamente se etiquetan como negativas para la faceta correspondiente.
+- Etiquetado solapado: un mismo pasaje puede recibir varias facetas a la vez.
+- Inferencia local mediante ONNX Runtime 1.24.4 en CPU y CUDA, y en Vulkan a través del plugin WebGPU.
+- No soporta tool calling, agentes, generación de texto, visión ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Etiquetado de notas de trabajo en un sistema de memoria personal: el modelo clasifica cada pasaje en las cinco facetas, permitiendo que la recuperación pondere la evidencia por tipo, por ejemplo priorizando decisiones y restricciones sobre meras menciones.
-- Indexación de documentación técnica: al etiquetar procedimientos y mecanismos, facilita la búsqueda de instrucciones paso a paso o explicaciones de funcionamiento en manuales y guías.
-- Análisis de incidentes y registros de decisiones: identifica automáticamente pasajes que registran decisiones o trampas (trap), útil para revisiones post-mortem y auditorías internas.
-- Filtrado de fragmentos en pipelines de recuperación aumentada (RAG): el modelo puede clasificar fragmentos antes de enviarlos al generador, mejorando la relevancia del contexto al excluir pasajes irrelevantes o de baja utilidad.
-- Organización de bases de conocimiento corporativas: etiqueta restricciones, reglas o políticas en documentos, permitiendo consultas por tipo de información y facilitando el cumplimiento normativo.
-- Monitorización de documentación de proyectos: detecta cambios en procedimientos o restricciones a lo largo del tiempo, ayudando a mantener la documentación actualizada y a identificar inconsistencias.
-- Asistente de investigación: clasifica pasajes de papers o informes según si explican mecanismos o describen procedimientos, facilitando la extracción de metodologías y la comparación entre fuentes.
+- Organización de notas y documentación interna: el modelo etiqueta cada fragmento según su función (regla, decisión, advertencia, explicación o pasos), lo que permite agrupar y filtrar un corpus de notas técnicas sin intervención manual.
+- Triaje de resultados de búsqueda: dado un conjunto de pasajes recuperados, las cinco puntuaciones indican qué tipo de material ha devuelto el buscador, ayudando a decidir qué revisar primero.
+- Construcción de bases de conocimiento: al marcar qué pasajes contienen restricciones o decisiones, se pueden extraer automáticamente secciones normativas de manuales y políticas.
+- Detección de advertencias en documentación de ingeniería: la faceta `trap` identifica pasajes que avisan de errores o modos de fallo concretos, útil para generar listas de comprobación.
+- Enriquecimiento de pipelines de documentación: integrado como paso previo en un sistema de gestión documental, añade metadatos de faceta a cada sección antes de indexarla.
+- Análisis de manuales de procedimientos: la faceta `procedure` permite localizar instrucciones secuenciadas y separarlas de explicaciones de mecanismos o de reglas restrictivas.
+- Despliegue en entornos sin GPU: al ejecutarse en CPU con ONNX Runtime y ocupar unos 452,8 MB, puede incorporarse a herramientas de escritorio o servicios ligeros.
 
 ## Benchmarks y rendimiento
 
-La evaluación se realizó sobre un panel fijo de 1,300 filas extraído de tres familias de documentos no vistas durante el entrenamiento. Los resultados comparan este modelo con el clasificador anterior, cuyos detalles no se especifican.
+Evaluación sobre 1.300 pasajes generados de tres familias documentales excluidas del entrenamiento (media macro sobre las cinco facetas):
 
-| Metrica | Modelo actual | Clasificador anterior | Cambio |
-|---|---|---|---|
-| Precisión media macro | 0.9676 | 0.8526 | +0.1150 |
-| Precisión a 90% recall | 0.902 | 0.719 | +0.183 |
-| Precisión media (facet `decision`) | 0.914 | 0.678 | +0.236 |
-| Precisión media (facet `procedure`) | 0.958 | 0.817 | +0.141 |
+| Métrica | GLiClass upstream | Baseline TF-IDF + regresión logística | Fine-tune |
+|---|---:|---:|---:|
+| Average precision | 0,7709 | 0,9384 | 0,9676 |
+| Precisión con recall del 90 % | 66,11 % | 83,35 % | 90,21 % |
+| Precisión con recall del 95 % | 64,51 % | 78,62 % | 86,02 % |
 
-Todos los valores se refieren al acuerdo con etiquetas generadas por modelos de lenguaje bajo un protocolo congelado, no con anotaciones humanas. Los paneles de evaluación son documentos generados, no corpus reales del operador.
+Desglose por faceta (average precision):
+
+| Faceta | Pasajes resueltos | Prevalencia positiva | Upstream AP | Fine-tune AP |
+|---|---:|---:|---:|---:|
+| Trap | 1.300 | 71,77 % | 0,9028 | 0,9864 |
+| Decision | 1.299 | 46,04 % | 0,5219 | 0,9135 |
+| Constraint | 1.300 | 91,31 % | 0,9544 | 0,9986 |
+| Mechanism | 1.297 | 68,77 % | no disponible en el extracto | no disponible en el extracto |
+| Procedure | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
+
+No se han publicado resultados en benchmarks estándar (MMLU, GLUE, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del artefacto: 452.8 MB (ONNX). Estimación de memoria en inferencia: aproximadamente 450 MB para los pesos (98 MB de embeddings INT8 + 352 MB del cuerpo FP32), más overhead de activaciones y buffers; se recomienda al menos 1-2 GB de VRAM o RAM.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, como una RTX 3060 o superior, para ejecución en CUDA. En CPU, el modelo puede ejecutarse con ONNX Runtime sin requisitos especiales de GPU.
-- Compatible con consumer GPU de gama baja, siempre que se respete el límite de memoria.
-- Opciones de despliegue: ONNX Runtime en CPU, CUDA y DirectML. No se han publicado datos de latencia ni throughput.
-- No se han publicado requisitos oficiales de hardware; las cifras anteriores son estimaciones basadas en el tamaño y la cuantización del modelo.
+- Tamaño del paquete: aproximadamente 461,5 MB sin bibliotecas de runtime; el grafo ONNX ocupa 452,8 MB.
+- VRAM estimada para inferencia: no disponible con cifras exactas; por el tamaño del grafo int8, el modelo es apto para GPU de gama baja y para ejecución íntegra en CPU.
+- GPU recomendadas: no se especifican modelos concretos; el autor documenta ejecución en CPU, CUDA y Vulkan vía WebGPU.
+- Cabe en GPU de consumo: sí, por tamaño; no se detallan modelos concretos.
+- Opciones de despliegue: ONNX Runtime 1.24.4 (CPUExecutionProvider, CUDA y plugin WebGPU para Vulkan), con `tokenizers` y `numpy`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad | Rendimiento en la tarea |
 |---|---|---|---|---|---|
-| Daecore/gliclass-std-base-v3-5facet-qint8-v2 | 186.5M | 768 tokens | INT8 parcial (embeddings) + FP32 | Apache 2.0 | ONNX en Hugging Face |
-| knowledgator/gliclass-base-v3.0 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Clasificador anterior (no especificado) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Daecore/gliclass-std-base-v3-5facet-qint8-v2 | Clasificador multietiqueta ONNX int8 | 768 tokens | Apache-2.0 | Hugging Face | AP macro 0,9676 |
+| knowledgator/gliclass-base-v3.0 | Clasificador GLiClass zero-shot | no disponible | no disponible en la información | Hugging Face | AP macro 0,7709 (zero-shot) |
+| Baseline TF-IDF + regresión logística | Modelo lineal sobre características de palabras | no aplica | no aplica | Entrenado ad hoc | AP macro 0,9384 |
 
-No se dispone de información suficiente para comparar con otros modelos de la misma categoría más allá del modelo base y del clasificador anterior.
+No se dispone de datos de otros clasificadores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas de entrenamiento y evaluación fueron generadas por modelos de lenguaje (GPT-5.6), no por anotadores humanos; las puntuaciones miden acuerdo con ese instrumento, no con verdad humana.
-- Los paneles de evaluación son documentos generados, elegidos por su diversidad de dominios y formas; el comportamiento en documentos reales no relacionados no se ha medido.
-- No es un clasificador de seguridad, juez de factualidad ni detector de autoridad; no debe usarse para filtrar lo que un sistema de recuperación puede devolver.
-- La cuantización es parcial (INT8 solo en embeddings), lo que limita la reducción de tamaño y puede afectar al rendimiento en hardware de baja capacidad.
-- El modelo no soporta tool calling ni agentes; está limitado a clasificación de texto.
-- Los umbrales (`contract` y `recall_leaning`) son vistas congeladas y pueden no adaptarse a todos los casos de uso; la activación como valor por defecto es un paso separado.
-- No hay información sobre idiomas soportados; se asume que el modelo funciona en el idioma de los datos de entrenamiento, probablemente inglés.
+- Modelo marcado como experimental por el autor: es un fine-tune temprano de experimentos en curso y probablemente será sustituido por una versión posterior.
+- Los resultados proceden de datos de evaluación generados, no de un corpus real; no demuestran una mejora general sobre el modelo upstream.
+- Solo admite inglés; no hay soporte multilingüe declarado.
+- Ventana de 768 tokens que incluye los prompts de etiqueta, lo que reduce el texto útil por pasaje.
+- Las puntuaciones describen el contenido del pasaje, no su relevancia, veracidad ni autoridad; no deben usarse como filtro duro de recuperación.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y negativos en el etiquetado, especialmente en la faceta `decision`, con menor AP que el resto.
+- No se detallan sesgos conocidos ni la composición del dataset de entrenamiento, lo que dificulta evaluar su comportamiento en dominios distintos a los de entrenamiento.
+- Licencia Apache-2.0: permite uso comercial, pero conviene conservar los avisos de licencia y verificar las condiciones del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Daecore/gliclass-std-base-v3-5facet-qint8-v2
 - Modelo base: https://huggingface.co/knowledgator/gliclass-base-v3.0
-- Repositorio GLiClass: https://github.com/Knowledgator/GLiClass
-- Colección GLiClass-V3: https://huggingface.co/collections/knowledgator/gliclass-v3
+- Repositorio GLiClass de Knowledgator: https://github.com/knowledgator/GLiClass
+- ONNX Runtime: https://onnxruntime.ai/

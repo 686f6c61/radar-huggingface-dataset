@@ -2,109 +2,107 @@
 
 ## Resumen
 
-El repositorio AbdullahHedeya/muaalem-model-w2v2bert-384 aloja un modelo publicado en Hugging Face bajo la libreria transformers. La model card asociada es la plantilla automatica que genera la plataforma y no ha sido completada por el autor: todos los campos de descripcion, uso previsto, datos de entrenamiento, hiperparametros y evaluacion figuran como "[More Information Needed]". No hay, por tanto, documentacion tecnica verificable sobre el modelo.
+`muaalem-model-w2v2bert-384` es un modelo de clasificación fonética multinivel orientado al análisis de la recitación coránica (tajwid), desarrollado por AbdullahHedeya y publicado en Hugging Face. El modelo parte de un backbone acústico tipo wav2vec 2.0 (la nomenclatura "w2v2bert" sugiere una combinación de representaciones acústicas wav2vec 2.0 con capas de tipo BERT) y se entrena con una cabeza de clasificación multinivel CTC (`multi_level_ctc`) para predecir simultáneamente varias dimensiones fonéticas y de reglas de recitación.
 
-El identificador del repositorio aporta las unicas pistas disponibles. El fragmento "w2v2bert" es la convencion habitual para designar arquitecturas que combinan un codificador acustico Wav2Vec2 con un codificador de texto tipo BERT, un esquema popularizado por modelos de reconocimiento de habla como w2v-bert. El sufijo "384" coincide con el tamano de representacion oculto tipico de variantes compactas. El termino "muaalem" remite al arabe "mu'allim" (profesor o instructor), lo que sugiere un modelo orientado a evaluacion de pronunciacion o aprendizaje de lengua. Ninguna de estas lecturas esta confirmada por el autor.
+El modelo tiene 54.779.787 parámetros totales y un repositorio de 2,6 GB en formato safetensors, lo que indica pesos en precisión completa o media (no cuantizados). La model card indica que fue entrenado "from scratch on the None dataset", es decir, sin que el autor documentara la composición del corpus, y los resultados reportados corresponden a una pérdida de validación de 0,0142 y una métrica agregada "Average Per" de 0,0036 al final de 12 épocas.
 
-El modelo acumula 0 descargas y 0 "likes" y se publico el 4 de octubre de 2026, con la ultima actualizacion dos segundos despues de la creacion, lo que apunta a una subida automatica sin mantenimiento posterior. No hay endpoint de inferencia declarado ni pipeline asignado. En su estado actual, el repositorio no ofrece la informacion minima necesaria para evaluar el modelo, replicarlo o integrarlo en produccion.
+La relevancia actual del modelo es acotada y especializada: no es un modelo generativo de propósito general, sino un clasificador acústico-fonético para evaluar la pronunciación y la aplicación de reglas de tajwid en árabe coránico. Es útil para herramientas de enseñanza de recitación, corrección automática de pronunciación y sistemas de feedback fonético, pero su documentación es muy escasa y no declara licencia ni idiomas soportados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador "w2v2bert" sugiere una fusion Wav2Vec2 + BERT, sin confirmar por el autor) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible (no hay indicios de arquitectura MoE; sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Backbone acústico wav2vec 2.0 con capas tipo BERT y cabeza de clasificación multinivel CTC (`multi_level_ctc`) |
+| Parámetros totales | 54.779.787 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo acústico; la ventana depende del extractor de features, no documentada) |
+| Tipos de cuantización | no disponible (repo en safetensors, sin variantes GGUF/ONNX publicadas) |
+| Idiomas soportados | no disponible (por la naturaleza de las etiquetas, orientado a árabe coránico) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de tipo transformers; podria ser safetensors o pytorch bin, sin confirmar) |
-| Autor | AbdullahHedeya |
-| Libreria declarada | transformers |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-10-04 |
-| Ultima actualizacion | 2026-10-04 |
-| Descargas | 0 |
-| Likes | 0 |
-| Region | us |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura. La model card no rellena los apartados de "Model Architecture and Objective", "Training Data", "Training Procedure" ni "Training Hyperparameters", y no se enlaza ninguna publicacion, dataset o configuracion de entrenamiento. La unica referencia a un paper en las etiquetas del repositorio es el identificador arXiv 1910.09700, que corresponde al articulo de Lacoste et al. sobre estimacion de emisiones de carbono en aprendizaje automatico; aparece de forma automatica en la plantilla de Hugging Face y no describe el modelo.
+La arquitectura combina un frontend acústico basado en wav2vec 2.0, que procesa la señal de audio en bruto y produce representaciones latentes, con capas de tipo transformer/BERT que modelan el contexto, y una cabeza de clasificación multinivel CTC. La etiqueta `multi_level_ctc` indica que el modelo emite predicciones en paralelo para varias dimensiones fonéticas y de tajwid, no una única secuencia de fonemas. Las dimensiones reportadas en la evaluación son: Phonemes, Hams Or Jahr, Shidda Or Rakhawa, Tafkheem Or Taqeeq, Itbaq, Safeer, Qalqla, Tikraar, Tafashie, Istitala y Ghonna.
 
-Por la nomenclatura cabria esperar una arquitectura hibrida de dos torres: un codificador convolucional y transformer sobre audio (familia Wav2Vec2) seguido o fusionado con un codificador tipo BERT, con una dimension oculta de 384. Es una hipotesis razonable pero no verificada; no se dispone de datos sobre numero de tokens de entrenamiento, composicion del corpus, si hubo ajuste por instrucciones, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El entrenamiento se realizó con el `Trainer` de transformers (versión 5.9.0), PyTorch 2.12.0+cu130, Datasets 4.8.5 y Tokenizers 0.22.2. Los hiperparámetros declarados son: learning rate 5e-05, batch size de entrenamiento y evaluación de 16, semilla 42, optimizador AdamW (betas 0.9/0.999, epsilon 1e-08), scheduler constante con warmup del 20 %, y 12 épocas que corresponden a 145.572 pasos. No se documenta el número de tokens de audio, la composición del dataset, ni si hubo etapas de preentrenamiento adicionales o ajuste fino supervisado con alineamientos forzados. La model card indica explícitamente "trained from scratch on the None dataset", por lo que la procedencia de los datos no está disponible.
 
 ## Capacidades
 
-No hay ninguna capacidad documentada por el autor. Las capacidades que se enumeran a continuacion son hipotesis derivadas del identificador del repositorio y deben tratarse como no confirmadas:
-
-- Procesamiento de audio: la presencia de "w2v2" en el nombre sugiere entrada de senal de voz, probablemente a 16 kHz, aunque no se especifica la frecuencia de muestreo ni el preprocesador.
-- Representaciones de texto: el fragmento "bert" apunta a un codificador textual, lo que implicaria que el modelo consume texto ademas de audio o que produce representaciones conjuntas.
-- Reconocimiento de habla o evaluacion de pronunciacion: la combinacion de un codificador acustico con uno textual es tipica de tareas de transcripcion y de puntuacion de pronunciacion.
-- Soporte multilingue: no disponible. El termino "muaalem" sugiere arabe, pero no hay confirmacion.
-- Tool calling, function calling y agentes: no disponible y poco probable dado el tipo de arquitectura que sugiere el nombre.
-- Modo de razonamiento (thinking mode): no disponible.
-- Vision o generacion de imagen: no disponible.
+- Clasificación fonética multinivel de audio: predice fonemas y atributos articulatorios (hams/jahr, shidda/rakhawa, tafkheem/taqeeq, itbaq, safeer, qalqla, tikraar, tafashie, istitala, ghonna) sobre señal de voz.
+- Evaluación de reglas de tajwid: las dimensiones de salida corresponden a reglas clásicas de recitación coránica, lo que permite detectar errores de pronunciación.
+- Procesamiento de audio en bruto: al derivar de wav2vec 2.0, trabaja directamente sobre la forma de onda sin necesidad de features acústicas manuales.
+- Salida CTC alineada: la cabeza CTC permite obtener alineamientos temporales entre audio y etiquetas, útil para localizar el instante exacto de un error.
+- No es un modelo generativo: no soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- Capacidades multilingües: no documentadas; el dominio de etiquetas es específico del árabe coránico.
+- Capacidades especiales: no se declaran modos de pensamiento, visión ni audio generativo; la única modalidad de entrada es audio.
 
 ## Casos de uso
 
-Advertencia: no existe documentacion que respalde ningun caso de uso. Los escenarios siguientes son aplicaciones plausibles de una arquitectura Wav2Vec2 + BERT orientada a lengua arabe, y solo tendrian validez si el autor confirma esa arquitectura. No deben tomarse como capacidades verificadas.
-
-- Evaluacion de pronunciacion en aprendizaje de idiomas: si el modelo produce puntuaciones a nivel de fonema o palabra, podria integrarse en una aplicacion de ensenanza de arabe para detectar errores de articulacion en estudiantes.
-- Tutor de lectura asistido por voz: el componente acustico permitiria alinear audio con texto de referencia y senalar palabras mal pronunciadas durante la lectura en voz alta.
-- Transcripcion de audio a texto en entornos con vocabulario acotado: un codificador acustico ajustado puede transcribir grabaciones de dominio especifico, aunque se desconoce la tasa de error.
-- Extraccion de representaciones acusticas para clasificacion posterior: las capas ocultas podrian usarse como caracteristicas congeladas en tareas de deteccion de emocion, identificacion de hablante o diarizacion.
-- Preprocesado de corpus orales para investigacion linguistica: convertir archivos de audio en transcripciones o alineaciones que alimenten estudios foneticos sobre dialectos arabes.
-- Clasificacion de calidad de audio o deteccion de anomalias: si el modelo se entreno con criterios de evaluacion, cabria reutilizarlo para filtrar grabaciones defectuosas en un pipeline de recogida de datos.
-- Busqueda por voz sobre catalogos: indexar embeddings de audio para recuperar fragmentos coincidentes en un archivo sonoro.
-
-En todos los casos seria imprescindible validar el modelo con datos propios antes de cualquier despliegue, dado que no hay metricas publicadas.
+- Corrección automática de recitación coránica: el modelo analiza una grabación y devuelve, por fonema y por regla de tajwid, la probabilidad de acierto; un sistema de tutoría puede señalar al alumno en qué instante y con qué regla se ha producido el error.
+- Herramientas de aprendizaje de tajwid: integrado en una aplicación móvil o web, permite práctica guiada con feedback inmediato sobre hams, qalqla, ghonna y el resto de atributos, sin necesidad de un profesor presente.
+- Evaluación objetiva en academias de recitación: permite puntuar de forma automática y consistente a estudiantes, generando informes por dimensión fonética y detectando patrones de error recurrentes.
+- Investigación en fonética árabe: las salidas multinivel y los alineamientos CTC sirven para estudiar la realización acústica de reglas de tajwid en corpus de recitadores, comparando escuelas y estilos.
+- Control de calidad de corpus de audio coránico: el modelo puede filtrar o etiquetar grabaciones según su corrección fonética antes de usarlas en el entrenamiento de otros sistemas de ASR o TTS.
+- Verificación en pipelines de transcripción: como módulo de post-proceso de un ASR árabe, permite validar que la transcripción respeta las reglas de pronunciación esperadas en pasajes coránicos.
+- Sistemas de accesibilidad y lectura asistida: para usuarios con dificultades de pronunciación, el modelo puede ofrecer retroalimentación fonética específica sobre los puntos de articulación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La seccion "Evaluation" de la model card esta vacia y no se enlazan conjuntos de evaluacion, metricas ni comparaciones con otros sistemas.
+La model card no incluye resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros); el `model-index` está vacío. Los únicos datos publicados son las métricas de evaluación del propio autor sobre el conjunto de validación, expresadas como pérdida y como "Per" (probablemente tasa de error fonética, phoneme error rate, por dimensión):
+
+| Métrica | Valor en validación (época 12) |
+|---|---|
+| Loss | 0,0142 |
+| Per Phonemes | 0,0061 |
+| Per Hams Or Jahr | 0,0035 |
+| Per Shidda Or Rakhawa | 0,0056 |
+| Per Tafkheem Or Taqeeq | 0,0031 |
+| Per Itbaq | 0,0072 |
+| Per Safeer | 0,0024 |
+| Per Qalqla | 0,0021 |
+| Per Tikraar | 0,0024 |
+| Per Tafashie | 0,0018 |
+| Per Istitala | 0,0018 |
+| Per Ghonna | 0,0034 |
+| Average Per | 0,0036 |
+
+No se han publicado resultados de benchmarks en la información disponible. No hay comparación con modelos similares ni datos de evaluación sobre conjuntos independientes.
 
 ## Requisitos de hardware
 
-No hay datos oficiales de consumo de memoria, latencia ni throughput. A continuacion se ofrecen unicamente estimaciones condicionales, marcadas como tales:
-
-- VRAM en fp32: no disponible. Si el modelo tuviera del orden de 100 millones de parametros (hipotesis no confirmada a partir del sufijo "384"), la inferencia en fp32 ocuparia aproximadamente 0,4 GB y en fp16 en torno a 0,2 GB, ademas de las activaciones.
-- GPU recomendadas: no disponible. Con la hipotesis anterior, cualquier GPU consumer con 4 GB o mas de VRAM seria suficiente; no habria necesidad de A100 ni H100.
-- Compatibilidad con GPU de consumo: probablemente si en el escenario descrito, pero sin confirmar.
-- Opciones de despliegue: la libreria declarada es transformers, por lo que es esperable compatibilidad con el ecosistema Hugging Face. No hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI, y la idoneidad de cada uno depende de la arquitectura real, que se desconoce.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 54,8 M de parámetros, los pesos en fp32 ocupan aproximadamente 219 MB; en fp16, unos 110 MB. El repositorio de 2,6 GB sugiere que incluye checkpoints intermedios u optimizador, no solo los pesos finales.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente para inferencia; una RTX 3060, RTX 4060 o superior cubre el modelo con holgura. Para entrenamiento o ajuste fino, una RTX 4090 o A100 acelera considerablemente las 12 épocas.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1660, RTX 2060 en adelante) e incluso en CPU para inferencia de baja latencia en audio corto.
+- Opciones de despliegue: transformers con PyTorch (ruta nativa, dado el uso de `multi_level_ctc`), exportación a ONNX para producción, y TorchScript. No hay pesos GGUF publicados, por lo que llama.cpp y Ollama no son aplicables directamente; vLLM y TGI están orientados a modelos generativos y no soportan esta cabeza de clasificación sin adaptación.
+- Latencia y throughput estimados: no disponibles. Al procesar audio en bruto con wav2vec 2.0, la latencia escala con la duración del clip; clips de pocos segundos se procesan en decenas de milisegundos en GPU moderna.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros, el contexto y el rendimiento del modelo evaluado. A modo de referencia de categoria, los modelos que ocupan el mismo espacio de problema (fusion de codificador acustico y textual para habla) son:
-
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AbdullahHedeya/muaalem-model-w2v2bert-384 | no disponible | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
-| facebook/w2v-bert-2.0 | Wav2Vec2 + BERT (codificador con atencion) | 580 M | audio, segmentos de hasta 30 s | CC-BY-NC 4.0 | Hugging Face |
-| openai/whisper-large-v3 | Transformer encoder-decoder sobre audio | 1550 M | ventanas de 30 s | Apache 2.0 | Hugging Face |
-| facebook/mms-1b-all | Wav2Vec2 con adaptadores por idioma | 1000 M | audio | CC-BY-NC 4.0 | Hugging Face |
+| muaalem-model-w2v2bert-384 | 54,8 M | no disponible | Clasificación fonética y tajwid | no disponible | Hugging Face |
+| Modelos ASR árabes basados en wav2vec 2.0 (p. ej. variantes de `wav2vec2-large-xlsr-53-arabic`) | 300 M aprox. | audio variable | Transcripción ASR | Apache 2.0 / MIT (según variante) | Hugging Face |
+| Modelos de tajwid especializados publicados por la comunidad | variable | no disponible | Evaluación de recitación | variable | Hugging Face |
 
-Los datos de los tres modelos de referencia corresponden a sus fichas publicas y se incluyen solo como orientacion; no implican ninguna comparacion de rendimiento con el modelo evaluado.
+No se dispone de datos de rendimiento comparables ni de una evaluación cruzada con alternativas en la información proporcionada; la comparativa anterior es orientativa por categoría y no por resultados medidos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla automatica sin completar. No se puede determinar que hace el modelo ni como usarlo.
-- Sesgos desconocidos: al no conocerse el corpus de entrenamiento, no es posible evaluar sesgos de dialecto, genero, edad o procedencia de los hablantes.
-- Riesgo de alucinacion: no evaluable. En tareas de reconocimiento de habla el riesgo se manifiesta como sustituciones y omisiones de palabras, pero no hay datos al respecto.
-- Limitaciones de contexto e idioma: se desconoce la ventana de entrada y los idiomas cubiertos. No hay confirmacion de que el modelo funcione en castellano.
-- Licencia sin especificar: la ausencia de licencia implica que no se conceden derechos de uso de forma explicita. Cualquier uso comercial es juridicamente arriesgado hasta que el autor la defina.
-- Sin mantenimiento: el repositorio se actualizo dos segundos despues de su creacion y acumula cero descargas. No hay senales de soporte, versionado ni correccion de errores.
-- Sin endpoint ni demo: no hay espacios de demostracion, pesos alternativos ni configuracion de inferencia publicada.
-- Fecha de publicacion futura: la fecha registrada (2026-10-04) es posterior a la fecha actual de consulta, un artefacto de los metadatos que conviene tener en cuenta al citar el repositorio.
-- Recomendacion: tratar el repositorio como no apto para produccion hasta que el autor publique arquitectura, datos de entrenamiento, licencia y evaluacion.
+- Documentación muy incompleta: la model card indica "More information needed" en descripción, usos previstos, limitaciones y datos de entrenamiento; no se especifica el corpus, el número de horas de audio ni el proceso de etiquetado.
+- Licencia no declarada: no se puede asumir uso comercial; es necesario contactar con el autor antes de integrarlo en un producto.
+- Idiomas no declarados formalmente: aunque las etiquetas son específicas del árabe coránico, no se documenta el comportamiento con otras variedades de árabe o con acentos no vistos en entrenamiento.
+- Riesgo de sobreajuste al dominio: las métricas de validación son muy bajas (Average Per de 0,0036), lo que puede reflejar un conjunto de validación poco diverso o filtrado; no hay evaluación en test independiente.
+- Sesgos desconocidos: al no documentarse la composición del dataset, no se puede evaluar el sesgo por género de recitador, escuela de recitación, calidad de micrófono o ruido ambiental.
+- Alucinación en sentido estricto no aplica (no es generativo), pero sí puede producir falsos positivos y falsos negativos en la detección de errores de pronunciación, especialmente en audio ruidoso o con recitadores atípicos.
+- Dependencia de la versión de transformers: entrenado con Transformers 5.9.0, una versión muy reciente; puede requerir esa versión o superior para cargar la cabeza `multi_level_ctc` correctamente.
+- Sin soporte declarado de tool calling ni de integración agéntica: no debe plantearse como sustituto de un LLM en pipelines conversacionales.
+- Repositorio de 2,6 GB para 54,8 M de parámetros: incluye artefactos adicionales (probablemente checkpoints y logs de TensorBoard), lo que aumenta el coste de descarga y almacenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AbdullahHedeya/muaalem-model-w2v2bert-384
-- Paper referenciado en las etiquetas (calculadora de impacto medioambiental, no describe el modelo): https://arxiv.org/abs/1910.09700
-- Documentacion de la libreria transformers: https://huggingface.co/docs/transformers/index
-- Repositorio de referencia de la arquitectura Wav2Vec2-BERT: https://huggingface.co/facebook/w2v-bert-2.0
-
-No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) asociados a este modelo en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/AbdullahHedeya/muaalem-model-w2v2bert-384
+- Perfil del autor en Hugging Face: https://huggingface.co/AbdullahHedeya
+- Documentación de wav2vec 2.0 en transformers: https://huggingface.co/docs/transformers/model_doc/wav2vec2
+- Documentación de CTC en transformers: https://huggingface.co/docs/transformers/model_doc/ctc
+- Paper original de wav2vec 2.0: https://arxiv.org/abs/2006.11477

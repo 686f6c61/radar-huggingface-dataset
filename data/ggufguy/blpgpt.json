@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "GGUFGuy/blpgpt",
+  "slug": "ggufguy-blpgpt",
+  "author": "GGUFGuy",
+  "url": "https://huggingface.co/GGUFGuy/blpgpt",
+  "created_at": "2026-12-08T13:17:59.000Z",
+  "updated_at": "2026-12-08T13:18:14.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "text-generation",
+    "conversational",
+    "joke",
+    "tiny",
+    "gpt",
+    "custom-architecture",
+    "en",
+    "dataset:GGUFGuy/blpgpt-train",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 998144,
+  "parameters_human": "998144",
+  "storage_bytes": 3999864,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

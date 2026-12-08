@@ -60,31 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hugging Face - The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "EleutherAI/gpt-neo-1.3B · Hugging Face",
-      "url": "https://huggingface.co/EleutherAI/gpt-neo-1.3B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "AI Models | Civitai",
-      "url": "https://civitai.com/models",
-      "snippet": "Browse thousands of free Stable Diffusion & Flux models, LoRAs, checkpoints, and embeddings. The largest collection of AI image generation resources."
-    },
-    {
-      "title": "Introducing Mistral 3 | Mistral AI",
-      "url": "https://mistral.ai/news/mistral-3/",
-      "snippet": "The most powerful AI platform for enterprises. Customize, fine-tune, and deploy AI assistants, autonomous agents, and multimodal AI with open models."
-    },
-    {
-      "title": "dimitrex93 - EasyEDA open source hardware lab",
-      "url": "https://oshwlab.com/dimitrex93",
-      "snippet": "In EasyEDA open source hardware lab, open source square pools all kinds of electrical design engineerings together to realize resource sharing easily."
-    }
-  ]
+  "sources": []
 }

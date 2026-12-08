@@ -2,95 +2,89 @@
 
 ## Resumen
 
-El modelo `dronefreak/bdd100k-syscv-resnet101-5x-weather` es un clasificador de imágenes basado en ResNet-101 que asigna a cada fotograma de escena de conducción una única etiqueta meteorológica entre siete clases: `rainy`, `snowy`, `clear`, `overcast`, `undefined`, `partly cloudy` y `foggy`. No es un modelo de lenguaje: es un checkpoint de visión por computador para etiquetado meteorológico de imágenes de tráfico, entrenado sobre el conjunto de datos BDD100K (70 000 imágenes de entrenamiento) y publicado originalmente por el zoo de modelos de SysCV (ETH Zurich).
+El modelo `dronefreak/bdd100k-syscv-resnet101-5x-weather` es un clasificador de imágenes basado en ResNet-101 que asigna una etiqueta meteorológica a cada fotograma de escenas de conducción. Predice una de siete clases: rainy, snowy, clear, overcast, undefined, partly cloudy y foggy. Lo publica el usuario dronefreak como espejo de un checkpoint del zoo de modelos de BDD100K mantenido por SysCV (ETH Zurich), cuyo servidor de descargas original está fuera de servicio; los pesos se recuperaron de una captura de Wayback Machine del 29 de enero de 2025.
 
-La relevancia de esta ficha es fundamentalmente práctica: el host original de SysCV (`dl.cv.ethz.ch`) está fuera de servicio, por lo que este repositorio actúa como espejo que recupera los pesos desde la Wayback Machine (captura del 29 de enero de 2025) y añade un entorno de ejecución fijado y un script de inferencia (`infer.py`). El autor declara una reproducción exacta: sobre las 10 000 imágenes de validación, las etiquetas coinciden con las predicciones publicadas por SysCV para todas las imágenes y las puntuaciones por clase difieren como máximo en 1e-06.
+El modelo resuelve una tarea concreta y acotada: el etiquetado automático de condiciones meteorológicas en datasets de conducción autónoma. Con 42,6 millones de parámetros y una arquitectura CNN pura (sin transformer ni atención), es un modelo ligero y rápido, pensado para preprocesar o enriquecer grandes volúmenes de imágenes, no para generación de texto ni razonamiento.
 
-Arquitectónicamente es una CNN residual clásica (ResNet-101, 42,6 millones de parámetros, 0,4 GB de pesos en safetensors) con una cabeza de clasificación lineal (`LinearClsHead` de MMClassification). Consume un recorte central de 640 × 640 píxeles de la imagen a resolución completa, sin reescalado, en RGB con media y desviación típica de ImageNet. No dispone de ventana de contexto, tool calling ni capacidades generativas: su única tarea es la clasificación meteorológica de un fotograma.
+Su relevancia actual es práctica: permite reproducir exactamente los resultados reportados por SysCV sobre BDD100K (81,73 % de top-1 en validación) con un entorno fijado (PyTorch 2.0.1, mmcv-full 1.7.2, mmcls 0.25.0) y un script de inferencia incluido. La verificación del autor confirma coincidencia de etiquetas con las predicciones originales para las 10.000 imágenes de validación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-101 (CNN residual, CVPR 2016) con `LinearClsHead` de MMClassification |
-| Parametros totales | 42 619 847 |
+| Arquitectura | ResNet-101 (CNN residual, CVPR 2016) con LinearClsHead |
+| Parametros totales | 42.619.847 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de 640 × 640 píxeles) |
-| Tipos de cuantizacion | no disponible (solo se documentan pesos en safetensors y `.pth`; no se mencionan variantes GGUF, ONNX ni INT8) |
-| Idiomas soportados | no aplica (clasificación de imagen; las etiquetas de salida están en inglés) |
-| Licencia | BDD100K (`license_name: bdd100k`), uso educativo, de investigación y sin ánimo de lucro; la configuración de SysCV es Apache-2.0 |
-| Formato de pesos | `safetensors` (`model.safetensors`, mismos tensores que el `.pth` original); configuración en `config.json` y `original_config.py` |
+| Longitud de contexto | no aplica (modelo de vision, entrada 640 x 640 px) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precision completa; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no aplica (clasificacion de imagenes, sin componente de texto) |
+| Licencia | bdd100k (uso educativo, investigacion y sin animo de lucro); config de SysCV Apache-2.0 |
+| Formato de pesos | safetensors (`model.safetensors`, mismos tensores que el `.pth` original) |
 
 ## Arquitectura y entrenamiento
 
-ResNet-101 es una red neuronal convolucional con conexiones residuales organizada en bloques bottleneck; el modelo usa la implementación de MMClassification con una cabeza lineal de 7 clases. La entrada es un recorte central de 640 × 640 píxeles de la imagen a resolución completa (sin reescalado), normalizado con media y desviación típica de ImageNet. El entrenamiento parte de pesos inicializados aleatoriamente: la configuración no fija pesos preentrenados para el backbone.
+La arquitectura es una ResNet-101 clásica con cabeza de clasificación lineal (`LinearClsHead` de mmcls), sin backbone preentrenado inicializado en la configuración. La entrada es un recorte central de 640 x 640 píxeles de la imagen completa, sin redimensionado, en RGB con media y desviación típica de ImageNet. El modelo produce una etiqueta meteorológica entre siete clases.
 
-El entrenamiento se realizó sobre las 70 000 imágenes de entrenamiento de BDD100K durante 60 épocas (el sufijo «5x» indica un calendario de entrenamiento cinco veces más largo que el esquema base), con SGD de momento 0,9, learning rate 0,1, weight decay 0,0001, decaimiento del learning rate en las épocas 30 y 45, batch de 32 (4 GPU × 8 imágenes) y aumentación consistente en recortes aleatorios de 640 × 640 y volteos horizontales. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de destilación.
-
-La innovación destacable de este repositorio no es arquitectónica sino de preservación y reproducibilidad: recuperación de pesos desde la Wayback Machine, verificación de MD5 (`f007b8c97079bb7fa24228aece45704a`) contra el fichero original de SysCV, entorno fijado (torch 2.0.1, mmcv-full 1.7.2, mmcls 0.25.0, Python 3.10), carga con `torch.load(weights_only=True)` y desactivación de TF32 en la inferencia para garantizar la coincidencia numérica.
+El entrenamiento se realizó sobre las 70.000 imágenes de entrenamiento de BDD100K durante 60 épocas (programa 5x), con SGD de lr 0.1, momento 0.9, weight decay 0.0001, decaimiento del learning rate en las épocas 30 y 45, batch de 32 (4 GPU x 8 imágenes), recortes aleatorios de 640 x 640 y volteos horizontales. No se documenta RLHF ni ajuste por preferencias, al tratarse de un clasificador supervisado convencional. La innovación principal no está en la arquitectura sino en la trazabilidad: el autor verifica MD5 de los pesos contra el fichero original de SysCV y comprueba equivalencia numérica de puntuaciones por clase (diferencias inferiores a 1e-06 en GPU y 7e-07 en CPU).
 
 ## Capacidades
 
-- Clasificación de imagen en 7 clases meteorológicas: `rainy`, `snowy`, `clear`, `overcast`, `undefined`, `partly cloudy` y `foggy`.
-- Etiquetado por fotograma de imágenes sueltas, carpetas de imágenes, vídeo y webcam mediante `infer.py`.
-- Salida de la etiqueta ganadora y de las puntuaciones de todas las clases con `--json out.json`.
-- Procesamiento de vídeo con límite opcional de fotogramas (`--max-frames N`).
-- Ejecución en GPU (entorno CUDA 11.8) y en CPU (entorno CPU independiente).
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión generativa, audio ni capacidades multilingües.
+- Clasificación de imágenes en siete clases meteorológicas: rainy, snowy, clear, overcast, undefined, partly cloudy y foggy.
+- Asignación de una única etiqueta por imagen o fotograma, con puntuaciones por clase exportables a JSON (`--json out.json`).
+- Procesamiento de imágenes sueltas, carpetas de imágenes, ficheros de vídeo y flujo de webcam (`infer.py image.jpg`, `infer.py drive.mov`, `infer.py 0 --show`).
+- Inferencia rápida: 0,015 s por imagen en una RTX 4070 SUPER (incluyendo decodificación JPEG) y 0,35 s por imagen en 8 hilos de CPU.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un clasificador de visión.
+- No tiene capacidades multilingües ni de audio.
 
 ## Casos de uso
 
-- Etiquetado automático de datasets de conducción: clasificar meteorológicamente grandes volúmenes de imágenes de tráfico para estratificar por condiciones climáticas antes de entrenar detectores o segmentadores; el modelo procesa 0,015 s/imagen en GPU, lo que permite etiquetar decenas de miles de imágenes en minutos.
-- Filtrado y curado de datos por condición adversa: seleccionar únicamente fotogramas `rainy`, `snowy` o `foggy` para construir subconjuntos de validación específicos de clima adverso, con la ventaja de que la etiqueta `undefined` permite descartar fotogramas ambiguos.
-- Enriquecimiento de metadatos en pipelines de datos de vídeo: invocar `infer.py` sobre vídeos de dashcam o flotas para añadir la etiqueta meteorológica por fotograma al índice de búsqueda, aprovechando la salida JSON con las puntuaciones completas.
-- Monitorización de flotas y logística: clasificar las imágenes capturadas por vehículos para detectar condiciones meteorológicas adversas y activar alertas operativas, con despliegue en CPU (0,35 s/imagen en 8 hilos) cuando no hay GPU disponible.
-- Reproducción de experimentos académicos: al ser un espejo verificado de SysCV, permite reproducir exactamente las predicciones de validación publicadas y usarlas como línea base en comparativas de etiquetado meteorológico sobre BDD100K.
-- Validación de calidad de datasets propios: comparar las etiquetas meteorológicas de un dataset interno con las de este clasificador para detectar discrepancias de anotación, dado que la salida por clase permite analizar la confianza y no solo la etiqueta final.
+- Etiquetado automático de datasets de conducción: dado un conjunto de imágenes de BDD100K u otro dataset de escenas viales, el modelo asigna la condición meteorológica de cada fotograma para filtrar, estratificar o equilibrar subconjuntos por clima antes de entrenar otros modelos.
+- Preprocesado en pipelines de percepción autónoma: la etiqueta meteorológica puede condicionar la selección de modelos o umbrales aguas abajo (por ejemplo, activar detectores específicos para lluvia o nieve) a un coste de 0,015 s por imagen en GPU.
+- Análisis de vídeo de flotas o dashcams: con `infer.py drive.mov` se etiqueta cada fotograma de un vídeo, lo que permite resumir las condiciones meteorológicas de un trayecto o detectar tramos con niebla o lluvia.
+- Control de calidad de datos de anotación: comparar la etiqueta predicha con la anotación humana de BDD100K para detectar discrepancias o casos dudosos (la clase `undefined` actúa como categoría de descarte).
+- Investigación en robustez: servir como referencia reproducible (mismos pesos, mismo entorno fijado) para estudiar el efecto del clima en tareas de detección o segmentación sobre BDD100K.
+- Prototipado en tiempo real con webcam: el modo `infer.py 0 --show` permite validar el comportamiento del modelo en directo sobre una cámara, útil para demos o pruebas de integración en sistemas embebidos con GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (procedentes de los ficheros de puntuaciones de SysCV). La precisión, el recall y la F1 son medias macro sobre las 7 clases, incluida `undefined`. El valor de exactitud está marcado como `verified: false` en el model-index.
+Resultados declarados por el autor (procedentes de los ficheros de puntuación de SysCV). La precisión, el recall y el F1 son medias macro sobre las siete clases, incluida `undefined`.
 
-| Split | Top-1 accuracy (%) | Precision (%) | Recall (%) | F1 (%) |
+| Split | Top-1 accuracy | Precision | Recall | F1 |
 |---|---|---|---|---|
 | val | 81,73 | 65,85 | 63,79 | 64,63 |
 | test | 81,22 | 68,30 | 64,60 | 66,25 |
 
-Verificación de reproducibilidad declarada por el autor: sobre las 10 000 imágenes de validación, la etiqueta coincide con las predicciones publicadas de SysCV para todas las imágenes y cada puntuación de clase coincide con un margen de 1e-06 (GPU, CUDA 11.8, RTX 4070 SUPER, TF32 desactivado). En CPU, sobre 20 imágenes de validación, las etiquetas coinciden y la mayor diferencia de puntuación es 7e-07.
+No se han publicado en la información disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K ni benchmarks de texto, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 42,6 millones de parámetros en FP32 los pesos ocupan aproximadamente 170 MB, por lo que el modelo cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: el autor reporta 0,015 s/imagen (incluida la decodificación JPEG) en una RTX 4070 SUPER. Por tamaño, cualquier GPU con al menos 2-4 GB de VRAM es suficiente; no se documentan pruebas en A100, H100 ni otras GPU de datacenter.
-- Cabe en GPU consumer: sí; el entorno CUDA 11.8 está probado en RTX 4070 SUPER y existe un entorno CPU alternativo.
-- Opciones de despliegue: MMClassification 0.25.0 con mmcv-full 1.7.2 sobre PyTorch 2.0.1 y Python 3.10, mediante `infer.py` (imagen, carpeta, vídeo o webcam). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: 0,015 s/imagen en RTX 4070 SUPER (con decodificación JPEG) y 0,35 s/imagen en CPU con 8 hilos. No se reporta throughput agregado por lotes.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 42,6 millones de parámetros en precisión completa (aproximadamente 170 MB de pesos), la huella es muy reducida y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA 11.8; el autor verifica en una RTX 4070 SUPER. No se documentan pruebas en A100 o H100.
+- Cabe en GPU consumer: sí, en cualquier modelo con al menos unos pocos GB de VRAM; también funciona en CPU (0,35 s por imagen con 8 hilos).
+- Opciones de despliegue: script `infer.py` incluido con entornos fijados (`env/requirements-cu118.txt` para GPU y `env/requirements-cpu.txt` para CPU), sobre PyTorch 2.0.1, mmcv-full 1.7.2 y mmcls 0.25.0. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: 0,015 s por imagen en RTX 4070 SUPER con TF32 desactivado (incluye decodificación JPEG); 0,35 s por imagen en 8 hilos de CPU.
 
 ## Comparativa con modelos similares
 
-La información disponible no incluye comparaciones con otros modelos de etiquetado meteorológico sobre BDD100K. Como referencia de la misma familia y tarea, se puede situar frente a otras variantes del zoo de SysCV (por ejemplo, configuraciones ResNet-50 o esquemas de entrenamiento base frente a «5x»), pero no se dispone de sus métricas en esta información.
-
-| Modelo | Parametros | Entrada | Top-1 val (clima) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (ResNet-101, 5x) | 42,6 M | 640 × 640 | 81,73 % | BDD100K (solo investigación) | Espejo en Hugging Face |
-| Otras variantes del zoo SysCV | no disponible | no disponible | no disponible | Apache-2.0 (config) / BDD100K (pesos) | Host original `dl.cv.ethz.ch` fuera de servicio |
+No se dispone en la información proporcionada de datos de otros clasificadores meteorológicos de BDD100K (por ejemplo, variantes ResNet-50 o Swin del mismo zoo de SysCV) con métricas comparables verificadas. La comparativa concreta con alternativas queda, por tanto, como no disponible. Como referencia del propio zoo, este checkpoint corresponde a la variante ResNet-101 con programa de entrenamiento 5x y recorte de 640 px, pero no se aportan sus resultados frente a otras variantes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan análisis de sesgo en la información disponible; al entrenarse sobre BDD100K, hereda la distribución geográfica y temporal de ese dataset (escenas de conducción, principalmente en Estados Unidos).
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la clase `undefined` y la precisión macro relativamente baja (65,85 % en validación) indican confusión entre clases, especialmente en condiciones ambiguas o nocturnas.
-- Limitaciones de entrada: el modelo espera un recorte central de 640 × 640 píxeles sin reescalado; desviarse de ese preprocesado puede degradar los resultados y romper la reproducibilidad verificada.
-- Restricciones de licencia: los pesos se rigen por la licencia de BDD100K, limitada a uso educativo, de investigación y sin ánimo de lucro; el uso comercial requiere revisar los términos del `LICENSE.txt`. La configuración de SysCV es Apache-2.0, pero eso no cubre los pesos.
-- Dependencias frágiles: requiere versiones fijadas (torch 2.0.1, mmcv-full 1.7.2, mmcls 0.25.0, Python 3.10) y un entorno virtual limpio; mezclar versiones puede impedir la carga de los pesos.
-- Cobertura: una sola etiqueta meteorológica por imagen; no detecta condiciones mixtas ni proporciona localización espacial del fenómeno.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de la reproducibilidad más allá de la declarada por el autor.
+- Licencia BDD100K: restringida a uso educativo, de investigación y sin ánimo de lucro; el uso comercial requiere revisar los términos del fichero `LICENSE.txt`.
+- El modelo asigna una sola etiqueta por imagen entre siete clases; no detecta condiciones mixtas ni transiciones graduales dentro de un mismo fotograma.
+- La clase `undefined` puede absorber imágenes ambiguas, lo que reduce la precisión macro (65,85 % en validación) pese a la alta exactitud top-1.
+- Entrenado exclusivamente con BDD100K (escenas de conducción de determinadas regiones y condiciones de captura); el rendimiento fuera de esa distribución no está verificado y puede degradarse.
+- Entrada fija de recorte central de 640 x 640 sin redimensionado: objetos o condiciones relevantes en los bordes de la imagen pueden quedar fuera del recorte.
+- Riesgo de alucinación en el sentido de etiquetas erróneas con alta confianza; el autor no documenta calibración de probabilidades ni umbrales de rechazo.
+- Sesgos conocidos: no se documentan análisis de sesgo por región, hora del día o tipo de cámara.
+- Dependencia de un entorno antiguo (PyTorch 2.0.1, mmcv-full 1.7.2, mmcls 0.25.0, Python 3.10), lo que puede complicar la integración en stacks modernos.
+- Los pesos proceden de un espejo de Wayback Machine ante la caída del servidor original de SysCV; aunque el autor verifica MD5 y equivalencia numérica, la fuente primaria no está disponible actualmente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-syscv-resnet101-5x-weather
-- Licencia (LICENSE.txt del repo): https://huggingface.co/dronefreak/bdd100k-syscv-resnet101-5x-weather/blob/main/LICENSE.txt
-- Zoo de modelos de SysCV (tagging): https://github.com/SysCV/bdd100k-models/tree/main/tagging
-- Configuración original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/tagging/configs/weather/resnet101_5x_weather_tag_bdd100k.py
-- Paper de ResNet: https://arxiv.org/abs/1512.03385
-- Dataset BDD100K: https://huggingface.co/datasets/dronefreak/BDD100K
-- Paper de BDD100K (CVPR 2020): no se proporciona enlace directo en la información disponible
+- Config original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/tagging/configs/weather/resnet101_5x_weather_tag_bdd100k.py
+- Zoo de modelos de etiquetado de BDD100K (SysCV): https://github.com/SysCV/bdd100k-models/tree/main/tagging
+- Paper de ResNet (Deep Residual Learning for Image Recognition, CVPR 2016): https://arxiv.org/abs/1512.03385
+- Licencia BDD100K: https://huggingface.co/dronefreak/bdd100k-syscv-resnet101-5x-weather/blob/main/LICENSE.txt
+- Dataset BDD100K en Hugging Face: https://huggingface.co/dronefreak/BDD100K

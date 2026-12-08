@@ -2,94 +2,100 @@
 
 ## Resumen
 
-`seivd/gemma3-4b-lora-meld` es un adaptador LoRA (PEFT) publicado por el usuario `seivd` sobre el modelo base `google/gemma-3-4b-it`. Se trata, por tanto, de un fine-tuning ligero y no de un modelo completo: el repositorio contiene unicamente los pesos del adaptador (0,5 GB), que deben cargarse junto al modelo base original de Google. El sufijo "meld" sugiere un ajuste orientado a una tarea o dataset concreto, pero la model card no lo especifica.
+El modelo `seivd/gemma3-4b-lora-meld` es un adaptador LoRA con una cabeza de clasificación lineal entrenada sobre el modelo base `google/gemma-3-4b-it` de Google. Su propósito es la detección de emociones en diálogos conversacionales, clasificando cada intervención en una de siete categorías: neutral, anger, disgust, fear, joy, sadness y surprise. Lo desarrolla el usuario `seivd` y se publica como un artefacto de investigación orientado al dataset MELD (Multimodal EmotionLines Dataset).
 
-La relevancia de esta ficha es limitada y conviene ser transparente al respecto: el autor ha publicado la plantilla estandar de Hugging Face sin rellenar practicamente ningun campo. No hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion, licencia ni idiomas. El modelo registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un experimento personal sin validacion comunitaria.
+El modelo no es un LLM generativo autónomo, sino un clasificador construido sobre la representación interna del transformer de Gemma 3. Se congela el modelo base en bfloat16 y se entrenan únicamente adaptadores LoRA (r=64, α=128) sobre las proyecciones de atención y MLP de la torre de lenguaje, más una capa lineal de 2560 a 7 dimensiones que actúa como cabeza de clasificación. El resultado es un pipeline de inferencia ligero (0,5 GB de repo) que reutiliza el conocimiento multilingüe del modelo base.
 
-Para evaluar sus capacidades reales hay que remitirse al modelo base `google/gemma-3-4b-it`, un transformer multimodal de 4 mil millones de parametros de la familia Gemma 3 de Google, disenado para instrucciones y con soporte de imagen y texto. Cualquier uso en produccion de este adaptador deberia acompanarse de una evaluacion propia, dado que no existe documentacion tecnica que lo respalde.
+Es relevante ahora porque demuestra un patrón de reutilización eficiente de LLMs abiertos para tareas discriminativas de NLP (reconocimiento de emociones), con un coste de entrenamiento bajo (6 h 28 min en un Mac Apple Silicon con 32 GB de memoria unificada) y un rendimiento razonable en el benchmark MELD (64,7 % de accuracy, 64,6 % de F1 ponderado). La ficha describe sus especificaciones, su arquitectura de adaptación y sus limitaciones conocidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only multimodal (modelo base Gemma 3) |
-| Parametros totales | no disponible (adaptador; el modelo base tiene 4B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en el adaptador (el modelo base Gemma 3 4B soporta contexto largo, segun documentacion de Google) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft 0.22.0, transformers |
-| Modelo base | google/gemma-3-4b-it |
-| Tamano del repositorio | 0,5 GB |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer decoder-only (Gemma 3) con adaptadores LoRA y cabeza lineal de clasificación |
+| Parametros totales | Base: ~4 mil millones; adaptadores LoRA: 119.209.984 (2,70 % del total) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (truncado en inferencia); el modelo base Gemma 3-4B soporta ventanas mucho mayores, pero el pipeline de este adaptador fija max_length=512 |
+| Tipos de cuantizacion | No disponible (el autor entrena e infiere en bfloat16; no se documentan versiones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (dataset MELD y model card en inglés/francés; el modelo base es multilingüe pero el adaptador se evalúa solo en inglés) |
+| Licencia | No disponible (el modelo base Gemma 3 requiere aceptar su licencia; el adaptador no declara licencia propia) |
+| Formato de pesos | `adapter_model.safetensors` (LoRA) + `head.pt` (PyTorch, float32); librería PEFT |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango aplicado sobre `google/gemma-3-4b-it`. La tecnica LoRA congela los pesos del modelo base e introduce matrices de descomposicion de bajo rango en determinadas capas, lo que reduce drasticamente el numero de parametros entrenables y el coste de almacenamiento (de ahi los 0,5 GB del repositorio). El modelo base es un transformer decoder-only de la familia Gemma 3, con capacidades multimodales texto-imagen y ajuste por instrucciones.
+La arquitectura parte de `google/gemma-3-4b-it`, un transformer decoder-only de aproximadamente 4 mil millones de parámetros con capacidades multimodales (incluye un codificador de imágenes que aquí se excluye explícitamente). Sobre la torre de lenguaje se aplican adaptadores LoRA con rango 64, α=128 y dropout 0,05, dirigidos a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El modelo base permanece congelado en bfloat16 y solo se entrenan los adaptadores y una cabeza lineal de 2560 a 7 clases en float32. En total, 119.209.984 parámetros entrenables (2,70 % del modelo).
 
-No hay ningun dato disponible sobre el proceso de entrenamiento: ni el dataset utilizado (el nombre "meld" podria referirse al corpus MELD de analisis de emociones en conversaciones, pero esto es una especulacion no confirmada por el autor), ni el numero de tokens, ni los hiperparametros (rango, alpha, dropout, tasa de aprendizaje), ni si se aplicaron tecnicas adicionales como RLHF o DPO. La unica referencia tecnica presente en los tags es el paper generico de LoRA (arXiv:1910.09700), que describe el metodo y no este entrenamiento concreto.
+El entrenamiento utiliza el dataset MELD con 9.989 réplicas de entrenamiento, cada una precedida por sus 8 réplicas de contexto en el formato `[CTX] contexto [UTT] réplica [SEP]`. La función de pérdida es entropía cruzada ponderada según el número efectivo de ejemplos (β=0,9999) con label smoothing de 0,15, para compensar el fuerte desbalance de clases (neutral domina el corpus). Se optimiza con AdamW, learning rate 5e-5, scheduler coseno con 10 % de warmup, batch efectivo 48, una época y semilla 42. El entrenamiento se realizó en un Mac Apple Silicon con 32 GB de memoria unificada durante 6 h 28 min. No se documenta RLHF, DPO ni decodificación especulativa; es un ajuste supervisado puro para clasificación.
 
 ## Capacidades
 
-Las capacidades del adaptador no estan documentadas. Las del modelo base `google/gemma-3-4b-it`, sobre el que se aplica, incluyen segun la documentacion publica de Google:
-
-- Generacion de texto y seguimiento de instrucciones en formato conversacional.
-- Comprension de imagenes (entrada multimodal texto + imagen).
-- Razonamiento, matematicas y generacion de codigo a nivel de un modelo de 4B.
-- Soporte multilingue (el modelo base cubre decenas de idiomas; el detalle exacto debe consultarse en la model card de Google).
-- Capacidad de integracion en pipelines de `transformers` y `peft` para carga del adaptador.
-- Tool calling / function calling: no confirmado para este adaptador; depende de las capacidades del modelo base y del formato de prompt usado en el fine-tuning.
-- Modo "thinking" o razonamiento extendido: no disponible en la familia Gemma 3 4B segun la informacion manejada.
+- Clasificación de emociones en 7 clases (neutral, anger, disgust, fear, joy, sadness, surprise) a partir de una réplica y hasta 8 réplicas de contexto previo.
+- Procesamiento de diálogo multi-turno mediante el formato `[CTX] ... [UTT] ... [SEP]`, que permite condicionar la emoción de una intervención al contexto conversacional.
+- Representación de utterance mediante mean pooling enmascarado sobre el último hidden state del modelo base, seguido de la cabeza lineal.
+- Inferencia en bfloat16 sobre CPU, GPU CUDA o Apple MPS (el autor documenta el uso de `mps` en Mac).
+- No soporta generación de texto libre, tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un LLM generativo funcional.
+- No soporta visión en este adaptador (el codificador de imágenes del modelo base se excluye del entrenamiento).
+- Capacidad multilingüe no evaluada: el adaptador se entrena y evalúa solo con diálogos en inglés de MELD.
+- No dispone de modo thinking ni etiquetas think; el pipeline devuelve directamente un diccionario de probabilidades por clase.
 
 ## Casos de uso
 
-Dado que no hay documentacion sobre el proposito del adaptador, los casos siguientes son escenarios plausibles de uso de un LoRA sobre Gemma 3 4B, no usos validados por el autor:
-
-- Prototipado rapido de un asistente conversacional especializado: cargar el adaptador con `PeftModel.from_pretrained` sobre el modelo base permite experimentar con un tono o dominio ajustado sin reentrenar los 4B de parametros completos.
-- Clasificacion o etiquetado de conversaciones: si "meld" hace referencia al corpus MELD (emociones en dialogos), el adaptador podria emplearse para tareas de analisis de sentimiento o emocion en transcripciones, aunque esto requiere validacion propia.
-- Fine-tuning incremental en hardware modesto: al ser un adaptador de 0,5 GB, se puede versionar, compartir y combinar con otros adaptadores en flujos de experimentacion con GPUs de consumo.
-- Investigacion academica sobre LoRA: sirve como ejemplo reproducible de aplicacion de PEFT sobre un modelo multimodal reciente para estudiar transferencia y olvido catastrofico.
-- Evaluacion comparativa de adaptadores: util como punto de partida para medir el impacto de un fine-tuning ligero frente al modelo base en tareas concretas.
-- Despliegue experimental en entornos controlados: fusion del adaptador con el modelo base (`merge_and_unload`) para servir una unica instancia en vLLM o TGI, siempre tras una evaluacion exhaustiva.
+- Análisis de sentimiento emocional en transcripciones de atención al cliente: el modelo clasifica cada turno de una conversación de soporte en una de las siete emociones, permitiendo detectar frustración o enfado y priorizar escalados. Es adecuado porque acepta contexto de hasta 8 turnos previos, lo que ayuda a desambiguar intervenciones como "no me lo puedo creer".
+- Investigación en análisis de diálogo y psicología computacional: sirve como baseline reproducible sobre MELD para estudiar la dinámica emocional en conversaciones multi-turno, con métricas publicadas (accuracy 64,7 %, F1 macro 46,3 %) que permiten comparaciones directas.
+- Etiquetado asistido de corpus conversacionales: el clasificador puede pre-anotar réplicas de diálogos en inglés para su posterior revisión humana, reduciendo el coste de anotación manual en proyectos de NLP.
+- Moderación de comunidades y foros: detección temprana de tono hostil o emocionalmente negativo (anger, disgust) en hilos de discusión en inglés, usando el contexto de turnos anteriores para evitar falsos positivos por frases aisladas.
+- Análisis de guiones y subtítulos: clasificación de la carga emocional de cada línea de un guion o subtítulo, útil para estudios de medios, accesibilidad o generación de metadatos emocionales en plataformas de vídeo.
+- Prototipado de sistemas de empatía conversacional: integración en un pipeline mayor donde un LLM generativo recibe la emoción detectada por este clasificador para adaptar la respuesta (por ejemplo, tono más cuidadoso ante sadness o fear), aunque requiere un componente generativo adicional.
+- Evaluación de agentes conversacionales: medir la evolución emocional de un usuario a lo largo de una interacción sintética para auditar la calidad de un chatbot, siempre que los diálogos estén en inglés y se asemejen al registro de MELD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor sobre el split de test de MELD (2.610 réplicas):
+
+| Metrica | Valor |
+|---|---:|
+| Accuracy | 64,7 % |
+| F1 ponderado | 64,6 % |
+| F1 macro | 46,3 % |
+| F1 clase fear | 13,9 % |
+| F1 clase disgust | 21,7 % |
+
+No se han publicado resultados comparativos con otros modelos en la información disponible. El F1 macro bajo (46,3 %) refleja el fuerte desbalance de clases y el bajo rendimiento en emociones raras (fear, disgust), tal como reconoce el propio autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base Gemma 3 4B. En precision bf16, en torno a 8-10 GB; en cuantizacion de 4 bits (por ejemplo, bitsandbytes NF4), aproximadamente 3-4 GB. El adaptador anade un consumo marginal (menos de 1 GB).
-- GPU recomendadas: NVIDIA A100 40 GB, H100 o L40S para despliegue en bf16 con margen; RTX 4090 (24 GB) o RTX 3090 para bf16 en una sola GPU.
-- GPU de consumo: cabe en RTX 4090, RTX 4080, RTX 3090 y, con cuantizacion 4 bits, en GPUs de 8 GB como RTX 3070 o RTX 4060 Ti.
-- Opciones de despliegue: `transformers` + `peft` para carga directa del adaptador; fusion con `merge_and_unload` para servir con vLLM o TGI; llama.cpp u Ollama solo si se convierte previamente el modelo fusionado a GGUF.
-- Latencia y throughput: no disponibles; no hay mediciones publicadas para este adaptador.
+- VRAM estimada para inferencia: el modelo base Gemma 3-4B en bfloat16 ocupa aproximadamente 8 GB de pesos; los adaptadores LoRA (119 M parámetros) añaden ~0,24 GB en bf16 y la cabeza lineal es despreciable. En la práctica se necesita un entorno con ~10 GB de memoria para cargar el modelo completo sin cuantizar.
+- GPU recomendadas: cualquier GPU con al menos 10-12 GB de VRAM (RTX 3080/4080/4090, A10, L4, A100, H100). El autor documenta ejecución en Apple Silicon con 32 GB de memoria unificada usando el backend MPS.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) y previsiblemente en RTX 4070 Ti/4080 (16 GB) en bf16. En GPUs de 8 GB requeriría cuantización del modelo base, no documentada por el autor.
+- Opciones de despliegue: transformers + PEFT (flujo documentado por el autor). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; al ser un clasificador con cabeza externa, estos motores de inferencia generativa no son directamente aplicables sin adaptación.
+- Latencia y throughput: no disponibles. El autor solo reporta el tiempo de entrenamiento (6 h 28 min en Mac Apple Silicon), no métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| seivd/gemma3-4b-lora-meld | Adaptador sobre 4B | no disponible | no disponible | Hugging Face (0 descargas) | Sin model card ni evaluacion |
-| google/gemma-3-4b-it | 4B | segun documentacion de Google | Gemma Terms of Use | Hugging Face, ampliamente usado | Modelo base oficial, documentado y evaluado |
-| Adaptadores LoRA comunitarios sobre Gemma 3 | variable | depende del base | variable | Hugging Face | Calidad muy heterogenea; requiere revision caso a caso |
+| seivd/gemma3-4b-lora-meld | Base ~4B + LoRA 119M | 512 tokens (pipeline) | Clasificación de emociones (7 clases) sobre MELD | No disponible | Hugging Face (39 descargas) |
+| Alternativas especializadas en emoción (p. ej. roberta-base-go_emotions) | ~125M | 512 tokens | Clasificación multietiqueta de emociones (GoEmotions) | MIT/Apache según variante | Hugging Face |
+| Modelos LLM generativos con prompting emocional (p. ej. Gemma 3-4B-it sin adaptar) | ~4B | Ventana nativa del base | Generación con instrucciones para inferir emoción | Licencia Gemma | Hugging Face |
 
-La comparacion relevante es contra el propio modelo base: este adaptador solo aporta valor si su fine-tuning mejora una tarea concreta, algo que no esta demostrado. Frente a otros adaptadores comunitarios, la ausencia de documentacion lo situa en desventaja para cualquier evaluacion seria.
+No se dispone de comparativas numéricas directas publicadas en la información proporcionada entre este adaptador y clasificadores especializados como roberta-base-go_emotions; cualquier comparación de rendimiento requeriría evaluar ambos sobre el mismo split de MELD. La ventaja de este adaptador es reutilizar un LLM multimodal de 4B con contexto conversacional; su desventaja es el mayor coste computacional frente a clasificadores encoder pequeños.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay informacion sobre datos, hiperparametros, evaluacion ni proposito, lo que impide reproducir o auditar el entrenamiento.
-- Licencia no declarada: no se puede asumir uso comercial; ademas, el modelo base Gemma 3 esta sujeto a los Gemma Terms of Use de Google, que deben respetarse.
-- Riesgo de alucinacion y sesgos: heredados del modelo base y potencialmente amplificados o modificados por el fine-tuning, sin que exista evaluacion que lo cuantifique.
-- Idiomas: no declarados; el comportamiento multilingue puede haberse degradado respecto al modelo base segun el dataset usado.
-- Sin validacion comunitaria: 0 descargas y 0 likes; no hay evidencia de uso real ni reportes de calidad.
-- El termino "meld" no esta explicado; cualquier suposicion sobre el dominio (por ejemplo, analisis de emociones) es especulativa.
-- Uso en produccion desaconsejado sin una evaluacion propia previa en el dominio objetivo y sin verificar la licencia del adaptador con el autor.
+- Entrenado exclusivamente con diálogos de sitcom en inglés (MELD): no se generaliza necesariamente a otros registros (conversación espontánea, textos formales) ni a otros idiomas.
+- Rendimiento muy bajo en emociones raras: F1 de 13,9 % para fear y 21,7 % para disgust, lo que hace poco fiable su uso en producción para esas clases.
+- F1 macro de 46,3 % frente a F1 ponderado de 64,6 %: el modelo está sesgado hacia las clases mayoritarias (neutral, joy), y las métricas globales ocultan el mal rendimiento en clases minoritarias.
+- Riesgo de alucinación no aplica en sentido generativo (no genera texto), pero sí riesgo de clasificaciones erróneas con alta confianza en entradas fuera de distribución.
+- La licencia del adaptador no está declarada; el uso comercial requiere verificar la licencia de `google/gemma-3-4b-it` y aceptar sus términos, además de contactar con el autor para aclarar la licencia del artefacto derivado.
+- El autor advierte explícitamente de cuestiones de privacidad y consentimiento en el reconocimiento automático de emociones, y recomienda su uso solo con fines de investigación o docencia.
+- El pipeline fija max_length=512 y trunca por la izquierda; contextos más largos que 8 turnos o réplicas largas pueden perder información relevante.
+- Requiere descargar el modelo base completo (~8 GB en bf16) además de los adaptadores, lo que eleva el coste de despliegue frente a clasificadores encoder pequeños.
+- No se documentan versiones cuantizadas ni soporte para motores de inferencia de alto rendimiento (vLLM, TGI), lo que limita su escalado en producción.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/seivd/gemma3-4b-lora-meld
+- Modelo en Hugging Face: https://huggingface.co/seivd/gemma3-4b-lora-meld
 - Modelo base: https://huggingface.co/google/gemma-3-4b-it
-- Paper de LoRA (referenciado en los tags): https://arxiv.org/abs/1910.09700
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact
+- Dataset MELD: https://huggingface.co/datasets/declare-lab/MELD
+- Repositorio del proyecto (referenciado en la model card como README principal): no disponible como URL directa en la información proporcionada
+- Paper de MELD (Multimodal EmotionLines Dataset): no disponible en la información proporcionada

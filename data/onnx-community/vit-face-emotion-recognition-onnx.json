@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "onnx-community/vit-face-emotion-recognition-ONNX",
+  "slug": "onnx-community-vit-face-emotion-recognition-onnx",
+  "author": "onnx-community",
+  "url": "https://huggingface.co/onnx-community/vit-face-emotion-recognition-ONNX",
+  "created_at": "2026-12-08T14:24:01.000Z",
+  "updated_at": "2026-12-08T14:24:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "vit",
+    "image-classification",
+    "vision",
+    "emotion-recognition",
+    "pytorch",
+    "transformers",
+    "en",
+    "dataset:EmoSet",
+    "dataset:FER2013",
+    "dataset:RAF-DB",
+    "dataset:RAVDESS",
+    "base_model:jihedjabnoun/vit-face-emotion-recognition",
+    "base_model:quantized:jihedjabnoun/vit-face-emotion-recognition",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 847309169,
+  "storage_human": "847 MB",
+  "context_length": null,
+  "base_model": "jihedjabnoun/vit-face-emotion-recognition",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Face Emotion Recognition",
+      "dataset": null,
+      "metric": "Accuracy",
+      "value": 0.8295
+    },
+    {
+      "task": "Face Emotion Recognition",
+      "dataset": null,
+      "metric": "Macro F1-Score",
+      "value": 0.8251
+    },
+    {
+      "task": "Face Emotion Recognition",
+      "dataset": null,
+      "metric": "Macro Precision",
+      "value": 0.8288
+    },
+    {
+      "task": "Face Emotion Recognition",
+      "dataset": null,
+      "metric": "Macro Recall",
+      "value": 0.8222
+    }
+  ],
+  "sources": []
+}

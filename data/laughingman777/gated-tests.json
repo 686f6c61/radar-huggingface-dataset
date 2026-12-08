@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "LaughingMan777/gated-tests",
+  "slug": "laughingman777-gated-tests",
+  "author": "LaughingMan777",
+  "url": "https://huggingface.co/LaughingMan777/gated-tests",
+  "created_at": "2026-12-08T17:13:27.000Z",
+  "updated_at": "2026-12-08T17:20:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "security-test",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 24,
+  "storage_human": "24 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Reading - Test-English",
+      "url": "https://test-english.com/reading/",
+      "snippet": "Improve your reading skills with our reading tests. Find reading tests for every level. Different types of texts & questions in each test!"
+    },
+    {
+      "title": "English Reading Level Test",
+      "url": "https://www.oxfordonlineenglish.com/english-level-test/reading",
+      "snippet": "Take our free English reading level test and find your English level. Tests for listening, grammar and vocabulary also available."
+    },
+    {
+      "title": "English Reading Tests & Exam Practice (A1–C2, IELTS)",
+      "url": "https://www.esl-tests.com/reading",
+      "snippet": "124 free English reading tests, each a passage with comprehension questions. Practise by CEFR level (A1–C2) or for IELTS and …Read more"
+    },
+    {
+      "title": "B1 Reading Tests - Test-English",
+      "url": "https://test-english.com/reading/b1/",
+      "snippet": "Challenge your reading comprehension with our B1 Intermediate Reading Tests. Dive into diverse texts & benefit from immediate …Read more"
+    }
+  ]
+}

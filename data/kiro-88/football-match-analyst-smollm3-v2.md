@@ -2,86 +2,96 @@
 
 ## Resumen
 
-Kiro-88/football-match-analyst-smollm3-v2 es un adaptador LoRA publicado en Hugging Face por el usuario Kiro-88, construido sobre el modelo base HuggingFaceTB/SmolLM3-3B-Base. Por el nombre del repositorio y la etiqueta `sft` (supervised fine-tuning), se trata de un ajuste supervisado orientado a tareas de analisis de partidos de futbol, aunque la model card no documenta ni el dataset, ni el procedimiento, ni los objetivos concretos del entrenamiento. El repositorio ocupa 0,1 GB, coherente con un adaptador de bajo rango y no con un modelo completo.
+Football Match Statistics Analyst — SmolLM3 es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base SmolLM3-3B-Base de HuggingFaceTB. Lo desarrolla el usuario Kiro-88 y su proposito es convertir estadisticas numericas de partidos de futbol en analisis estructurados en ingles: comparativas de rendimiento entre equipos, interpretacion de posesion, tiros, precision de pase y generacion de informes de partido. Es, por tanto, un modelo de nicho orientado a texto deportivo, no un modelo generalista.
 
-El modelo base, SmolLM3-3B-Base, es un transformer denso de aproximadamente 3.000 millones de parametros desarrollado por HuggingFaceTB. Al ser la variante "Base" y no la "Instruct", el punto de partida carece de alineamiento conversacional previo, de modo que el adaptador debe aportar tanto el formato de dialogo como el conocimiento de dominio si se pretende usar en produccion.
+El modelo no parte de SmolLM3-3B-Instruct sino de la variante Base, y se entrena exclusivamente con SFT y QLoRA en una unica NVIDIA T4 de Kaggle, lo que da una idea del presupuesto computacional: 6.000 ejemplos y 750 pasos en la primera version, ampliados a 8.000 ejemplos y 1.000 pasos adicionales en la segunda. El unico dato de evaluacion publicado es la perdida de validacion final (0,005970), sin benchmarks estandar ni evaluacion independiente.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el repositorio no tiene descargas ni likes, la model card es la plantilla por defecto de Hugging Face sin rellenar, y no se publican resultados de evaluacion, licencia ni idiomas. Es, por tanto, un artefacto experimental de un autor individual, no un modelo validado para uso comercial o produccion.
+Su relevancia es limitada y muy acotada: sirve como ejemplo reproducible de fine-tuning con PEFT/TRL sobre un modelo de 3B y como prototipo de analisis deportivo, pero no esta pensado para produccion ni para prediccion de resultados. El repositorio pesa 0,1 GB porque contiene unicamente los pesos del adaptador, no el modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso SmolLM3-3B-Base |
-| Parametros totales | no disponible (adaptador de 0,1 GB; el modelo base tiene ~3B) |
+| Arquitectura | Transformer causal (SmolLM3-3B-Base) con adaptadores LoRA |
+| Parametros totales | 3B (modelo base); tamano del adaptador no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no documentada en el repo) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | QLoRA durante el entrenamiento; cuantizaciones de inferencia no disponibles |
+| Idiomas soportados | ingles |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft (compatible con transformers y trl) |
+| Modelo base | HuggingFaceTB/SmolLM3-3B-Base |
+| Tamano del repositorio | 0,1 GB |
+| Hardware de entrenamiento | NVIDIA T4 (Kaggle) |
+| Version de PEFT | 0.21.2 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con la libreria PEFT (version 0.21.2 segun la model card) y, por las etiquetas del repositorio, con TRL para el bucle de entrenamiento supervisado (`sft`). No se especifica el rango, el alpha, los modulos objetivo ni la tasa de aprendizaje del adaptador. El modelo base es un transformer denso de ~3B parametros de HuggingFaceTB; no se trata de una arquitectura MoE ni hibrida.
+El adaptador se aplica sobre SmolLM3-3B-Base, un transformer causal de 3.000 millones de parametros. El entrenamiento emplea Supervised Fine-Tuning con QLoRA, es decir, el modelo base se cuantiza a 4 bits y solo se actualizan los parametros de bajo rango introducidos por LoRA, lo que permite el ajuste en una GPU T4. El dataset es propio y consta de estadisticas de partidos emparejadas con respuestas de analisis; la version 1 uso 6.000 ejemplos y 750 pasos, y la version 2 continuo desde ese checkpoint con 8.000 ejemplos y 1.000 pasos adicionales.
 
-No hay informacion sobre el dataset de entrenamiento: ni numero de tokens, ni composicion, ni si se aplico RLHF, DPO o filtrado de calidad. Tampoco se documentan hiperparametros, precision (fp16/bf16), hardware utilizado ni duracion del entrenamiento. La model card conserva todos los campos con el marcador `[More Information Needed]`, por lo que cualquier afirmacion sobre el proceso de entrenamiento seria especulativa.
+No se documenta el numero total de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO; la model card solo menciona SFT. Tampoco se describen innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal u otras). El unico metrica reportada es la perdida de validacion final de la version 2: 0,005970, un valor muy bajo que debe interpretarse con cautela porque el conjunto de validacion probablemente comparte distribucion y formato con el de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto condicionada al adaptador, presumiblemente orientada a analisis y comentario de partidos de futbol, aunque no hay ejemplos ni evaluacion que lo confirmen.
-- Herencia de las capacidades del modelo base SmolLM3-3B-Base, que no estan documentadas en este repositorio.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declara ningun idioma).
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generacion de texto en ingles orientada al dominio del futbol.
+- Analisis de estadisticas de partido: posesion, tiros, precision de pase y otras metricas.
+- Comparacion de rendimiento entre dos equipos a partir de datos numericos.
+- Generacion de informes estructurados de partido.
+- Transformacion de tablas o cifras en texto interpretativo.
+- Conversacion de un solo dominio (no se documenta soporte multi-turno avanzado).
+- Tool calling / function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no disponibles.
+- Multilingue: no; solo ingles segun la model card.
+- Vision, audio o modo de razonamiento explicito: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de analisis de partidos: el adaptador puede cargarse sobre SmolLM3-3B-Base para generar resumenes o comentarios de encuentros, pero requiere validacion manual exhaustiva antes de cualquier uso real.
-- Experimentacion academica con LoRA: sirve como ejemplo de adaptador SFT de bajo coste (0,1 GB) para estudiar el efecto del fine-tuning sobre un modelo base de 3B.
-- Generacion de borradores de cronica deportiva: util como punto de partida para redactar textos preliminares que un editor humano revise, dada la ausencia de evaluacion de calidad.
-- Base para un segundo ajuste: el adaptador puede combinarse o continuar entrenandose con datos propios de un dominio deportivo concreto.
-- Demostraciones tecnicas de despliegue PEFT: permite probar pipelines de carga de adaptadores con `transformers` y `peft` en entornos de laboratorio.
-- Comparacion de estrategias de fine-tuning: util para contrastar LoRA frente a ajuste completo sobre el mismo modelo base en tareas de dominio especifico.
+- Analisis post-partido automatizado: se introducen las estadisticas de un encuentro y el modelo genera un informe estructurado con interpretacion de posesion, tiros y pases; adecuado porque fue entrenado exactamente con ese formato de entrada-salida.
+- Comparativas entre equipos: dadas las metricas de dos equipos, el modelo produce una comparacion razonada; util para medios deportivos o blogs que necesitan borradores rapidos.
+- Resumenes para paneles de datos deportivos: integrado en un pipeline que recibe datos de una API de estadisticas y genera texto explicativo para el usuario final.
+- Material educativo: sirve como ejemplo practico de fine-tuning con QLoRA sobre un modelo de 3B para cursos y talleres de IA.
+- Prototipado de asistentes de analisis deportivo: base para experimentar con prompts y formatos antes de invertir en un modelo mayor.
+- Generacion de contenido para fantasy football o comunidades de aficionados: descripciones de rendimiento a partir de cifras, siempre con revision humana.
+- Base de investigacion sobre dominio especifico: permite estudiar como un adaptador pequeno especializa un modelo generalista de 3B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato reportado por el autor es la perdida de validacion final de la version 2 (0,005970), que no es comparable con metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa ~0,1 GB; el modelo base de 3B requiere aproximadamente 6-7 GB en fp16 y 2-3 GB en cuantizacion de 4 bits (estimacion estandar para 3B, no confirmada en el repo).
-- GPU recomendadas: cualquier GPU con 8 GB o mas en fp16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); en cuantizacion 4 bits puede ejecutarse en GPUs de 4-6 GB.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs modernas con 8 GB o mas, siempre que se cuantice el modelo base.
-- Opciones de despliegue: `transformers` + `peft` para cargar el adaptador; llama.cpp y Ollama requeririan fusionar el adaptador con el modelo base y convertir a GGUF; vLLM y TGI son compatibles tras fusionar los pesos.
+- VRAM estimada para inferencia: el adaptador en si ocupa muy poco (repositorio de 0,1 GB), pero requiere cargar el modelo base de 3B. En FP16, aproximadamente 6-7 GB de VRAM; en cuantizacion de 4 bits, en torno a 2-3 GB (estimacion, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB para FP16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4090, A100, H100). Para entrenamiento adicional, el autor uso una T4.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en FP16 y en tarjetas con 4-6 GB si se cuantiza el modelo base.
+- Opciones de despliegue: transformers con PEFT (carga del adaptador sobre el base), vLLM y TGI fusionando el adaptador, llama.cpp u Ollama tras convertir el modelo fusionado a GGUF. No se documenta compatibilidad explicita con cada herramienta.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kiro-88/football-match-analyst-smollm3-v2 | Adaptador sobre ~3B | no disponible | no disponible | Hugging Face, 0 descargas |
-| HuggingFaceTB/SmolLM3-3B-Base | ~3B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face, ampliamente utilizado |
-| Adaptadores LoRA genericos sobre modelos de 3B | Variable | Variable | Variable | Amplia en Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kiro-88/football-match-analyst-smollm3-v2 | 3B (base) + LoRA | no disponible | Analisis de futbol (SFT/QLoRA) | no disponible | Hugging Face, 13 descargas |
+| SmolLM3-3B-Base | 3B | no disponible en esta ficha | Modelo generalista base | no disponible en esta ficha | Hugging Face |
+| SmolLM3-3B-Instruct | 3B | no disponible en esta ficha | Modelo generalista instruido | no disponible en esta ficha | Hugging Face |
+| Adaptadores de dominio similares | variable | variable | Nicho | variable | Hugging Face |
 
-La comparativa es limitada porque no se dispone de datos de rendimiento del adaptador ni de especificaciones cerradas del modelo base en la informacion proporcionada. No se identifican alternativas directamente comparables en el nicho de analisis de futbol.
+La comparacion cuantitativa no es posible: no hay benchmarks publicados para este adaptador ni datos de rendimiento frente a alternativas. Frente al modelo base, la diferencia esperable es una mejor adherencia al formato de analisis de futbol, a costa de perder generalidad. Frente a SmolLM3-3B-Instruct, este adaptador no incorpora alineamiento conversacional general.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla por defecto sin rellenar: no hay informacion sobre sesgos, riesgos, datos de entrenamiento ni evaluacion.
-- Riesgo elevado de alucinacion: al partir de un modelo "Base" sin alineamiento conversacional, el adaptador puede generar contenido plausible pero incorrecto sobre resultados, estadisticas o jugadores.
-- Licencia no disponible: no puede asumirse uso comercial; es imprescindible contactar con el autor o consultar la licencia del modelo base antes de cualquier despliegue.
-- Idiomas no declarados: no se garantiza un rendimiento adecuado en castellano ni en ningun otro idioma.
-- Contexto no documentado: se desconoce la ventana efectiva y si el adaptador la modifica.
-- Sin descargas ni validacion comunitaria: no hay evidencia externa de calidad ni de robustez.
-- Fecha de creacion futura (2026-11-05) en los metadatos: conviene verificar la integridad y procedencia del repositorio.
-- No apto para produccion sin una evaluacion propia exhaustiva y sin clarificar la licencia.
+- Depende fuertemente de la calidad y el formato de las estadisticas de entrada; entradas fuera de distribucion degradan la salida.
+- No recupera resultados en vivo ni accede a fuentes externas; es puramente generativo.
+- No ha sido evaluado de forma independiente; la perdida de validacion baja no garantiza fiabilidad en partidos reales.
+- Riesgo de alucinacion: puede inventar cifras o interpretaciones si los datos de entrada son incompletos o ambiguos.
+- Solo ingles; no se documenta soporte de castellano.
+- Licencia no disponible: no se puede confirmar el uso comercial. Conviene verificar la licencia del modelo base SmolLM3-3B-Base antes de cualquier despliegue.
+- Entrenado sobre la variante Base, no Instruct: puede carecer de alineamiento conversacional y de filtros de seguridad.
+- No apto para prediccion de resultados ni decisiones de apuestas, segun el propio autor.
+- Entrenamiento en una sola T4 con datasets pequenos: riesgo de sobreajuste al formato del dataset.
+- Repositorio con 13 descargas y 0 likes: sin validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Kiro-88/football-match-analyst-smollm3-v2
+- Modelo en Hugging Face: https://huggingface.co/Kiro-88/football-match-analyst-smollm3-v2
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
-- Libreria PEFT: https://github.com/huggingface/peft
-- Libreria TRL: https://github.com/huggingface/trl
-- Paper de referencia sobre impacto ambiental (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

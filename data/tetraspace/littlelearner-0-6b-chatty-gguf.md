@@ -2,104 +2,96 @@
 
 ## Resumen
 
-littlelearner-0.6b-chatty-GGUF es una versión cuantizada en formato GGUF del modelo littlelearner/littlelearner-0.6b-chatty, publicada por el usuario Tetraspace. Se trata de un modelo conversacional de tipo instruct, orientado a generación de texto en inglés, con 617.417.216 parámetros totales (aproximadamente 0,6 mil millones) según los datos de safetensors del repositorio. La model card es mínima: solo declara la relación con el modelo base, el dataset de entrenamiento (littlelearner/LittleCurriculum) y una licencia de tipo "other".
+littlelearner-0.6b-chatty-GGUF es la version cuantizada en formato GGUF del modelo littlelearner-0.6b-chatty, un modelo de generacion de texto de 617 millones de parametros desarrollado por Tetraspace. Se trata de un modelo afinado para instrucciones y conversacion, construido sobre la arquitectura Qwen3, lo que lo situa en la familia de transformadores densos de Qwen con un tamano contenido que permite su ejecucion en hardware modesto.
 
-La etiqueta `qwen3` presente en el repositorio apunta a que el modelo base se construyó sobre la arquitectura de la familia Qwen3, aunque esto no se confirma explícitamente en la documentación disponible. La etiqueta `bounded` sugiere algún tipo de comportamiento acotado o restringido en la generación, pero no hay información publicada que describa en qué consiste. Tampoco se documentan la longitud de contexto, el número de tokens de entrenamiento ni el proceso de alineación.
+El modelo se presenta bajo la etiqueta "bounded", que sugiere un enfoque en respuestas acotadas o controladas, y ha sido entrenado sobre el dataset LittleCurriculum del propio autor. Su relevancia actual radica en que ofrece una alternativa ligera para tareas de generacion de texto y conversacion en ingles, con un peso de repositorio de 1,2 GB que facilita el despliegue en entornos con recursos limitados, incluyendo CPU y GPUs de consumo.
 
-El interés de esta ficha radica en su perfil de despliegue: al tratarse de un modelo de menos de 1 GB en pesos cuantizados, es candidato a ejecutarse en hardware muy modesto (CPU, GPUs de gama de entrada o incluso dispositivos con poca memoria), lo que lo sitúa en la categoría de modelos pequeños para prototipado, experimentación educativa o tareas de generación de texto con requisitos de latencia bajos. En el momento de redactar esta ficha el repositorio registra 0 descargas y 0 "likes", por lo que no existe validación comunitaria conocida.
+La licencia es "other", lo que implica condiciones personalizadas que el usuario debe revisar antes de cualquier uso comercial. El modelo solo declara soporte para ingles y cuenta con un unico resultado de benchmark publicado (ARC-Challenge), por lo que su evaluacion comparativa es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No confirmada en la model card; la etiqueta `qwen3` sugiere una arquitectura transformer decoder-only derivada de la familia Qwen3 |
+| Arquitectura | Transformer denso basado en Qwen3 |
 | Parametros totales | 617.417.216 |
-| Parametros activos | No aplica (no hay indicios de que sea un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF; los niveles concretos incluidos en el repositorio no estan documentados (tamano total del repo: 1,2 GB) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | `other` (sin texto de licencia detallado en la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (el repositorio contiene el formato GGUF; no se detallan los niveles de cuantizacion disponibles) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | other |
 | Formato de pesos | GGUF |
-| Modelo base | littlelearner/littlelearner-0.6b-chatty (relacion: quantized) |
-| Dataset de entrenamiento declarado | littlelearner/LittleCurriculum |
+| Tamano del repositorio | 1,2 GB |
+| Modelo base | littlelearner/littlelearner-0.6b-chatty |
+| Dataset de entrenamiento | littlelearner/LittleCurriculum |
 | Pipeline | text-generation |
-| Fecha de creacion / actualizacion | 2026-10-11 / 2026-10-11 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo. El tag `qwen3` en el repositorio y el pipeline `text-generation` son los unicos indicios: apuntan a un transformer decoder-only de la familia Qwen3, con aproximadamente 617 millones de parametros totales. No se especifica el numero de capas, la dimension del modelo ni el tipo de atencion empleado (completa o alguna variante eficiente). Tampoco hay informacion sobre si se aplicaron tecnicas como decodificacion especulativa o atencion lineal.
+El modelo emplea una arquitectura transformer densa derivada de Qwen3, segun la etiqueta declarada en la model card. Con 617 millones de parametros totales, se trata de un modelo compacto dentro de la familia Qwen, disenado para inferencia eficiente. La etiqueta "bounded" sugiere que el entrenamiento o el diseno del modelo incorpora algun mecanismo de acotacion de respuestas, aunque la informacion disponible no detalla en que consiste exactamente.
 
-En cuanto al entrenamiento, la unica referencia es el dataset declarado, littlelearner/LittleCurriculum, cuyo contenido, composicion y volumen en tokens no estan documentados en la model card. No hay datos sobre si hubo fases de ajuste fino supervisado, RLHF, DPO u otro tipo de alineacion. El tag `bounded` sugiere alguna forma de restriccion en la generacion (por ejemplo, un vocabulario o una longitud de salida acotados), pero se desconoce su implementacion. Cualquier afirmacion adicional sobre el proceso de entrenamiento seria especulacion.
+El entrenamiento se realizo sobre el dataset LittleCurriculum, propiedad del autor, y el modelo resultante fue afinado para instrucciones y conversacion (tags "instruct" y "conversational"). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con formato de instrucciones (tags `instruct` y `conversational`).
-- Generacion de texto general bajo el pipeline `text-generation`.
-- Compatibilidad declarada con `endpoints_compatible`, lo que indica que el repositorio sigue la estructura esperada por los endpoints de inferencia de Hugging Face.
-- Comportamiento potencialmente acotado o restringido en la salida, segun el tag `bounded`; la naturaleza de esta restriccion no esta documentada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no hay evidencia documentada.
-- Capacidades multilingues: no disponibles; el modelo solo declara soporte para ingles.
-- Capacidades especiales (vision, audio, modo de razonamiento explicito): no disponibles.
-- Capacidades en codigo y matematicas: no documentadas; dado el tamano del modelo, no hay evidencia publicada de rendimiento en estas tareas.
+- Generacion de texto en ingles: el modelo esta orientado a la produccion de texto conversacional y respuestas a instrucciones.
+- Conversacion multi-turno: la etiqueta "conversational" indica que ha sido ajustado para dialogos.
+- Seguimiento de instrucciones: el tag "instruct" confirma el afinado para tareas guiadas por instrucciones.
+- Respuestas acotadas: la etiqueta "bounded" sugiere un comportamiento controlado en la extension o el alcance de las respuestas, aunque no se detalla el mecanismo.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede desplegarse en infraestructuras de inferencia compatibles con la API de Hugging Face.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales en local: al ocupar menos de 1 GB en pesos GGUF, permite levantar un chatbot funcional en un portatil sin GPU dedicada y validar flujos de conversacion antes de migrar a un modelo mayor.
-- Experimentacion educativa sobre cuantizacion: util para estudiar como afectan distintos niveles de cuantizacion GGUF a la calidad de salida en un modelo de 617 millones de parametros, comparando la version cuantizada con el modelo base en safetensors.
-- Generacion de texto en entornos con recursos muy limitados: despliegue en dispositivos de borde, Raspberry Pi o contenedores con memoria restringida, donde un modelo de 1-2 GB en VRAM no es viable.
-- Filtrado y clasificacion de texto en ingles: tareas de etiquetado corto, resumen de una linea o reformulacion de frases dentro de un pipeline de procesamiento, siempre que los requisitos de precision sean moderados.
-- Generacion de respuestas plantilla o enmascaradas: en escenarios donde se necesita rellenar texto con estructura fija (respuestas de formulario, mensajes de estado), un modelo pequeno reduce el coste de inferencia frente a alternativas de mayor tamano.
-- Pruebas de integracion en pipelines de CI/CD: validar el cableado de un servicio de inferencia con llama.cpp, Ollama o un servidor compatible con la API de OpenAI usando un modelo ligero que arranca en segundos y consume pocos recursos del runner.
-- Base para ajuste fino posterior: al ser un modelo pequeno, sirve como punto de partida para LoRA o ajustes completos en una unica GPU de gama consumer sobre dominios muy concretos en ingles.
+- Asistentes conversacionales ligeros: el modelo puede gestionar dialogos multi-turno en ingles con un coste computacional bajo, adecuado para chatbots de soporte basico en entornos con recursos limitados.
+- Generacion de texto en aplicaciones embebidas: su tamano de 617 millones de parametros y formato GGUF permiten ejecutarlo en dispositivos con poca memoria, como mini-PCs o sistemas de borde.
+- Prototipado rapido de aplicaciones de IA: los desarrolladores pueden integrar el modelo en pipelines de prueba para validar flujos conversacionales antes de escalar a modelos mayores.
+- Educacion y demostraciones: su naturaleza compacta y el dataset LittleCurriculum lo hacen util para entornos de aprendizaje donde se necesita un modelo ejecutable localmente.
+- Generacion de respuestas acotadas: en escenarios donde se requiere controlar la extension o el alcance de las respuestas, la etiqueta "bounded" sugiere un comportamiento adecuado para formularios o respuestas estructuradas simples.
+- Despliegue en CPU: al estar en formato GGUF, puede ejecutarse con llama.cpp u Ollama en maquinas sin GPU dedicada, lo que facilita su uso en servidores de bajo coste.
+- Filtrado y clasificacion de texto basica: aunque no esta especializado, puede emplearse para tareas simples de generacion de etiquetas o resumenes cortos en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye valores de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y tampoco hay datos de latencia o throughput medidos.
+| Benchmark | Metrica | Valor | Verificado |
+|---|---|---|---|
+| ARC-Challenge (test, 0-shot) | Accuracy normalizada (acc_norm) | 29,35 | No |
+| ARC-Challenge (test, 0-shot) | Accuracy (acc) | 26,96 | No |
+
+Los resultados proceden del model-index declarado por el autor y la fuente es True Performance Network. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Nota: las cifras de esta seccion son estimaciones derivadas del recuento de parametros (617.417.216) y de la naturaleza GGUF del repositorio; no estan confirmadas por el autor y deben verificarse en el entorno de despliegue real.
-
-- VRAM estimada para inferencia (solo pesos, sin cache KV):
-  - BF16/FP16: aproximadamente 1,2 GB.
-  - Q8_0: aproximadamente 0,65 GB.
-  - Q5_K_M: aproximadamente 0,45 GB.
-  - Q4_K_M: aproximadamente 0,40 GB.
-- Con cache KV y overhead del runtime, el consumo total en contexto corto se situa de forma orientativa entre 0,7 y 1,0 GB en cuantizaciones de 4-5 bits.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente en la practica (GTX 1050 Ti, GTX 1650, RTX 3050, RTX 4060, RTX 4090). En GPUs de centro de datos (A100, H100) el modelo esta infrautilizado, aunque puede ejecutarse para servir muchas peticiones concurrentes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada de los ultimos ocho anos, y tambien en graficas integradas con memoria compartida.
-- Inferencia en CPU: viable; un modelo de 0,6 B en Q4 ocupa menos de 0,5 GB y se ejecuta en CPU sin problemas.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama, LM Studio, servidores compatibles con GGUF como llama-cpp-python o el servidor de llama.cpp, y cualquier runtime que consuma GGUF. El repositorio declara `endpoints_compatible`. vLLM y TGI soportan GGUF de forma parcial o experimental, por lo que no son la via recomendada sin verificar la version.
-- Latencia y throughput: no disponibles. No se han publicado mediciones del autor.
+- VRAM estimada para inferencia: al tratarse de un modelo de 617 millones de parametros en formato GGUF, las necesidades de memoria son reducidas. En cuantizacion de 4 bits, el modelo ocuparia aproximadamente 0,4-0,5 GB; en 8 bits, alrededor de 0,7-0,8 GB; en FP16, unos 1,2-1,3 GB. Estas cifras son estimaciones basadas en el tamano del modelo, no datos oficiales.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en cuantizaciones bajas. GPUs de consumo como GTX 1650, RTX 3050, RTX 4060 o superiores son mas que suficientes. En entornos profesionales, A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna, e incluso en iGPUs con memoria compartida suficiente.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. Tambien puede servirse mediante endpoints compatibles con la API de Hugging Face, segun el tag "endpoints_compatible".
+- Latencia y throughput: no se dispone de datos oficiales. En CPU, se espera una velocidad de generacion moderada (del orden de decenas de tokens por segundo en hardware moderno), pero no hay mediciones publicadas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de rendimiento de este modelo ni de sus alternativas, por lo que la comparacion se limita a caracteristicas verificables o ampliamente conocidas de la categoria. Los valores de rendimiento de los modelos comparados deben consultarse en sus propias fichas.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
 |---|---|---|---|---|---|
-| Tetraspace/littlelearner-0.6b-chatty-GGUF | 617.417.216 | No disponible | `other` | GGUF | Cuantizacion del modelo base de littlelearner |
-| littlelearner/littlelearner-0.6b-chatty | No disponible (mismo orden, ~0,6 B) | No disponible | `other` | Safetensors (presumiblemente) | Modelo base sin cuantizar |
-| Qwen3-0.6B | Orden de 0,6 B | No verificado en la informacion disponible | No verificado en la informacion disponible | Safetensors y GGUF comunitario | Alternativa de la misma categoria y tamano |
-| Qwen2.5-0.5B-Instruct | Orden de 0,5 B | No verificado en la informacion disponible | No verificado en la informacion disponible | Safetensors y GGUF | Alternativa frecuente en despliegues ligeros |
-| SmolLM2-360M-Instruct | Orden de 0,36 B | No verificado en la informacion disponible | No verificado en la informacion disponible | Safetensors y GGUF | Alternativa aun mas pequena |
+| littlelearner-0.6b-chatty-GGUF | 617 M | no disponible | other | GGUF | ARC-Challenge acc_norm 29,35 (0-shot) |
+| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | No disponible en esta ficha |
+| SmolLM2-360M-Instruct | 362 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF | No disponible en esta ficha |
+| TinyLlama-1.1B-Chat | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | No disponible en esta ficha |
+
+La comparativa se limita a caracteristicas estructurales, ya que no se dispone de resultados de benchmarks de los modelos alternativos en la informacion proporcionada. littlelearner destaca por su licencia restrictiva ("other") frente a las licencias permisivas de las alternativas, y por un contexto no documentado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia objetiva de calidad en tareas de razonamiento, codigo, matematicas o comprension lectora.
-- Riesgo de alucinacion elevado: con 617 millones de parametros, la capacidad de retener conocimiento factual es limitada y el modelo puede generar afirmaciones plausibles pero incorrectas.
-- Solo ingles: no hay soporte declarado para castellano ni para otros idiomas, por lo que su uso en produccion multilingue no esta respaldado.
-- Longitud de contexto desconocida: no se puede planificar el uso en tareas que requieran ventanas largas sin verificarlo empiricamente.
-- Licencia `other` sin texto detallado: no se puede confirmar si el uso comercial esta permitido, si requiere atribucion o si hereda restricciones del modelo base. Es imprescindible contactar con el autor o consultar el repositorio original antes de cualquier despliegue comercial.
-- Comportamiento "bounded" no documentado: si implica una restriccion de salida (longitud, vocabulario o formato), puede afectar a la idoneidad del modelo para tareas de generacion abierta.
-- Sin validacion comunitaria: 0 descargas y 0 "likes" en el momento de la consulta; no hay informes de terceros sobre su comportamiento real.
-- Modelo cuantizado: la cuantizacion introduce degradacion adicional respecto al modelo base, cuya magnitud no ha sido medida por el autor.
-- Fecha de creacion futura respecto a la redaccion habitual de fichas: el repositorio figura como creado el 2026-10-11, dato que conviene verificar en la pagina del modelo.
+- Idioma: el modelo solo declara soporte para ingles, por lo que su rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Licencia "other": las condiciones de uso comercial no estan claras en la informacion disponible; es imprescindible revisar los terminos exactos antes de cualquier despliegue en produccion.
+- Riesgo de alucinacion: como todo modelo de lenguaje de este tamano, es propenso a generar informacion incorrecta o inventada, especialmente en tareas de conocimiento factual.
+- Contexto no documentado: se desconoce la longitud maxima de contexto, lo que limita la planificacion de aplicaciones que requieran ventanas largas.
+- Benchmark limitado: solo se ha publicado un resultado en ARC-Challenge con 0-shot, lo que no permite evaluar capacidades de codigo, matematicas o razonamiento complejo.
+- Tamano reducido: con 617 millones de parametros, el modelo tiene una capacidad limitada para tareas de razonamiento profundo o conocimiento extenso en comparacion con modelos de mayor escala.
+- Sin soporte documentado de tool calling ni agentes: no se recomienda para flujos que requieran integracion con herramientas externas o razonamiento multi-paso.
+- Datos de entrenamiento no transparentes: se desconoce la composicion del dataset LittleCurriculum, lo que dificulta evaluar sesgos potenciales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tetraspace/littlelearner-0.6b-chatty-GGUF
+- Hugging Face: https://huggingface.co/Tetraspace/littlelearner-0.6b-chatty-GGUF
 - Modelo base: https://huggingface.co/littlelearner/littlelearner-0.6b-chatty
-- Dataset declarado: https://huggingface.co/datasets/littlelearner/LittleCurriculum
-- Papers, blogs, repositorios o demos adicionales: no disponibles en la informacion proporcionada.
+- Dataset LittleCurriculum: https://huggingface.co/datasets/littlelearner/LittleCurriculum
+- Resultado de benchmark (True Performance Network): https://bench.trueperformancenetwork.com/r/ZDmEcRZ0GEd2PV8rP_siEg

@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GuruShots | The World's Greatest Photography Game",
-      "url": "https://gurushots.com/",
-      "snippet": "Join GuruShots, the world's leading photography game, and compete in challenges, get inspired by amazing photos, and showcase …"
-    },
-    {
-      "title": "t8star/Vdn-Minimax-H3-Comfy · Hugging Face",
-      "url": "https://huggingface.co/t8star/Vdn-Minimax-H3-Comfy",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "About | GuruShots",
-      "url": "https://gurushots.com/about",
-      "snippet": "Join GuruShots, the world's leading photography game, and compete in challenges, get inspired by amazing photos, and showcase …"
-    },
-    {
-      "title": "GitHub - iSk2y/awesome-minimax-h3: Curated resources for MiniMax H3 ...",
-      "url": "https://github.com/iSk2y/awesome-minimax-h3",
-      "snippet": "A curated list of resources for MiniMax H3— the open-weight multimodal video + audio generation model released by MiniMax on July 31, 2026."
-    },
-    {
-      "title": "Photography Exhibitions | GuruShots",
-      "url": "https://web.gurushots.com/exhibitions",
-      "snippet": "Join GuruShots, the world's leading photography game, and compete in challenges, get inspired by amazing photos, and showcase …"
-    }
-  ]
+  "sources": []
 }

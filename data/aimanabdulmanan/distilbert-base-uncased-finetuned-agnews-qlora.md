@@ -2,108 +2,102 @@
 
 ## Resumen
 
-`distilbert-base-uncased-finetuned-AgNews-qlora` es un adaptador LoRA publicado por el usuario aimanabdulmanan sobre el modelo base `distilbert-base-uncased`. Se trata de un ajuste fino orientado a clasificación de texto, presumiblemente sobre el corpus AgNews (clasificación de noticias en cuatro categorías: World, Sports, Business y Sci/Tech), aunque la model card no confirma explícitamente el dataset de entrenamiento. El modelo se distribuye exclusivamente como pesos de adaptador PEFT en formato safetensors, no como modelo completo.
+`distilbert-base-uncased-finetuned-AgNews-qlora` es un adaptador LoRA publicado por el usuario aimanabdulmanan sobre el modelo base `distilbert-base-uncased`. Se trata de un ajuste fino orientado a clasificacion de texto, presumiblemente sobre el corpus AG News (categorias de noticias), aunque la model card no confirma explicitamente el dataset utilizado. El resultado es un adaptador ligero que se aplica sobre DistilBERT, un transformer encoder de 6 capas y 66 millones de parametros.
 
-El modelo base DistilBERT es un transformer encoder destilado de BERT-base, con 66 millones de parámetros y una ventana de contexto de 512 tokens. Sobre esa base, el autor aplica un adaptador LoRA entrenado con cuantización (el sufijo "qlora" sugiere QLoRA, aunque la model card solo menciona PEFT y precisión mixta nativa). El resultado declarado es una accuracy y un F1 de 0,9377 en el conjunto de evaluación, con una pérdida de validación de 0,1710 tras tres épocas.
+El modelo resuelve una tarea concreta y acotada: clasificacion de textos cortos en categorias. No es un modelo generativo ni un asistente conversacional; es un encoder discriminativo pensado para inferencia rapida y bajo coste computacional. Su relevancia practica radica en que demuestra un flujo de ajuste fino con QLoRA (cuantizacion de 8 bits y optimizador paged AdamW) sobre un encoder pequeno, reproducible con hardware de consumo.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de ajuste fino de un modelo pequeño, con cero descargas y cero likes en el momento de la consulta, sin documentación sobre el dataset, los idiomas o los casos de uso previstos. Resulta útil como ejemplo de flujo QLoRA sobre un encoder compacto, pero no como modelo de propósito general ni como referencia de rendimiento frente a alternativas consolidadas.
+La informacion publicada es escasa: la model card esta generada automaticamente por el Trainer, no declara el dataset de entrenamiento, no especifica el numero de etiquetas ni el mapeo de clases, y no incluye resultados de benchmarks del model-index (la lista de resultados esta vacia). Los unicos datos objetivos son las metricas de validacion reportadas durante el entrenamiento: accuracy y F1 de 0,9377 y perdida de validacion de 0,1710.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT-base) con adaptador LoRA |
-| Parametros totales | 66 millones (modelo base DistilBERT); el adaptador LoRA añade un número no especificado de parámetros entrenables |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de DistilBERT) |
-| Tipos de cuantizacion | Entrenamiento con cuantización de 8 bits (optimizador PAGED_ADAMW_8BIT); no se documentan cuantizaciones de inferencia publicadas |
-| Idiomas soportados | No disponible (el modelo base es uncased en inglés; el corpus AgNews es en inglés) |
+| Arquitectura | Transformer encoder (DistilBERT, 6 capas, 12 cabezas de atencion) |
+| Parametros totales | Aproximadamente 66 millones (modelo base DistilBERT); el adaptador LoRA anade un numero reducido de parametros entrenables, no cuantificado en la model card |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 512 tokens (limite estandar de DistilBERT; no confirmado en la model card) |
+| Tipos de cuantizacion | Entrenamiento con QLoRA (optimizador paged AdamW de 8 bits); no se declaran cuantizaciones de inferencia publicadas |
+| Idiomas soportados | No disponible (el modelo base es uncased en ingles; la model card no especifica idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DistilBERT, un transformer encoder de 6 capas y 66 millones de parámetros obtenido por destilación de BERT-base, que conserva el 97 % del rendimiento de BERT en GLUE según sus autores originales. Sobre él se entrena un adaptador LoRA, de modo que los pesos del modelo base permanecen congelados y solo se actualiza un subconjunto de parámetros de bajo rango. El nombre del repositorio indica QLoRA, es decir, ajuste con cuantización del modelo base, aunque la model card solo confirma el uso de precisión mixta nativa (Native AMP) y del optimizador `PAGED_ADAMW_8BIT`.
+El modelo base es DistilBERT, una version destilada de BERT que conserva el 97 % del rendimiento de BERT en tareas de comprension del lenguaje con un 40 % menos de parametros y un 60 % mas rapido. La arquitectura es un transformer encoder de 6 capas con embeddings de 768 dimensiones y atencion multi-cabeza de 12 cabezas. Sobre este base se ha aplicado un adaptador LoRA (PEFT 0.21.2) entrenado con QLoRA, segun indican los tags y el nombre del repositorio.
 
-Los hiperparámetros documentados son: learning rate de 2e-4, batch size de 64 en entrenamiento y evaluación, semilla 42, scheduler lineal, 3 épocas y un total de 5.064 pasos. El dataset de entrenamiento aparece como "None" en la model card, por lo que no se puede confirmar la composición ni el número de tokens. No se documenta RLHF, DPO ni ninguna innovación técnica adicional más allá del propio esquema LoRA. Las versiones de framework declaradas son PEFT 0.21.2, Transformers 5.22.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+Los hiperparametros declarados son: learning rate de 0,0002, batch size de 64 en entrenamiento y evaluacion, 3 epocas, semilla 42, scheduler lineal, precision mixta nativa (AMP) y optimizador paged AdamW de 8 bits con betas (0,9; 0,999) y epsilon 1e-08. El entrenamiento completo consta de 5064 pasos (1688 por epoca). La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO (no procede en un encoder de clasificacion). Tampoco se documenta la innovacion tecnica mas alla del uso de QLoRA para reducir el coste de memoria del ajuste fino.
 
 ## Capacidades
 
-- Clasificación de texto: el modelo está ajustado para una tarea de clasificación, presumiblemente de noticias en cuatro categorías (AgNews), aunque la model card no lo especifica.
-- Representaciones de texto en inglés: hereda del modelo base DistilBERT la capacidad de generar embeddings contextuales para frases y documentos cortos.
-- Razonamiento y generación de texto: no disponible; DistilBERT es un encoder sin cabeza generativa.
-- Código y matemáticas: no disponible.
-- Tool calling y function calling: no soportado.
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingües: no documentadas; el modelo base es monolingüe en inglés.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Clasificacion de texto corto: la unica capacidad documentada; el modelo devuelve una etiqueta de clase para una entrada de texto.
+- Inferencia rapida y de bajo coste: al ser un encoder de 66 millones de parametros, es adecuado para entornos con recursos limitados.
+- Ajuste fino eficiente: el adaptador LoRA permite cargar y descargar el ajuste sin duplicar el modelo base.
+- No soporta generacion de texto, razonamiento multi-paso, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles; el modelo base es en ingles sin distincion de mayusculas.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Clasificación de titulares de noticias: el modelo puede asignar un titular o un párrafo corto a una de las categorías de AgNews, con la accuracy declarada de 0,9377 en el conjunto de evaluación del autor. Adecuado por su bajo coste computacional y su latencia reducida en CPU.
-- Etiquetado de contenidos en un CMS: integrado como paso de un pipeline de ingestión, permite categorizar automáticamente artículos antes de su publicación, con la ventaja de que el adaptador LoRA se puede cargar sobre el modelo base sin duplicar los 66 millones de parámetros.
-- Filtrado temático en agregadores RSS: al clasificar en cuatro clases, sirve para enrutar noticias hacia secciones concretas (deportes, economía, tecnología, internacional) con un modelo de menos de 70 millones de parámetros que cabe en cualquier entorno.
-- Base para experimentación con QLoRA: el repositorio sirve como plantilla reproducible de ajuste fino con PEFT sobre un encoder pequeño, útil para equipos que quieran validar su pipeline de entrenamiento antes de escalar a modelos mayores.
-- Análisis de sentimiento o topic modeling como tarea derivada: reentrenando el adaptador sobre un dataset propio, el mismo esquema permite adaptar DistilBERT a clasificación binaria o multiclase con recursos modestos.
-- Prototipado rápido en entornos con GPU de gama baja: el entrenamiento en 8 bits con `PAGED_ADAMW_8BIT` y batch de 64 sugiere que el flujo completo cabe en una GPU consumer, lo que facilita ciclos de iteración cortos.
+- Clasificacion de titulares de noticias: el modelo puede asignar una categoria tematica a titulares o resumenes cortos, que es el escenario implicito en el nombre del repositorio (AgNews). Es adecuado por su bajo coste y su latencia reducida en CPU.
+- Moderacion de contenido en foros: clasificar mensajes cortos en categorias predefinidas (por ejemplo, spam frente a contenido valido) usando el adaptador sobre DistilBERT en un servicio de inferencia ligero.
+- Etiquetado de tickets de soporte: asignar una categoria a la primera linea de un ticket de atencion al cliente, siempre que las clases coincidan con las del ajuste fino y el texto este en ingles.
+- Filtrado previo en pipelines de datos: descartar o agrupar documentos cortos antes de pasarlos a un modelo mayor, aprovechando el bajo coste del encoder.
+- Prototipado academico: servir como ejemplo reproducible de ajuste fino con QLoRA sobre un encoder pequeno para docencia o experimentacion.
+- Clasificacion por lotes en entornos sin GPU: al ser un modelo de 66 millones de parametros, puede ejecutarse en CPU con throughput aceptable para lotes moderados.
+- No es adecuado para generacion de texto, resumen, traduccion ni dialogos, por lo que no debe emplearse en esos escenarios.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los declarados por el autor en la model card, medidos sobre un conjunto de evaluación no especificado. La model-index oficial no contiene resultados adicionales.
+El model-index oficial no contiene resultados (lista vacia). Las unicas metricas disponibles son las de validacion reportadas durante el entrenamiento:
 
-| Metrica | Valor declarado |
-|---|---|
-| Loss (evaluación) | 0,1710 |
-| Accuracy | 0,9377 |
-| F1 | 0,9377 |
+| Epoca | Paso | Perdida de validacion | Accuracy | F1 |
+|---|---|---|---|---|
+| 1.0 | 1688 | 0,1940 | 0,9308 | 0,9307 |
+| 2.0 | 3376 | 0,1765 | 0,9360 | 0,9359 |
+| 3.0 | 5064 | 0,1710 | 0,9377 | 0,9377 |
 
-Evolución durante el entrenamiento según la model card:
-
-| Epoca | Step | Training loss | Accuracy | F1 | Validation loss |
-|---|---|---|---|---|---|
-| 1 | 1688 | 0,2568 | 0,9308 | 0,9307 | 0,1940 |
-| 2 | 3376 | 0,1866 | 0,1765 | 0,936 | 0,9359 |
-| 3 | 5064 | 0,1669 | 0,1710 | 0,9377 | 0,9377 |
-
-Nota: la tabla de entrenamiento publicada por el autor contiene columnas aparentemente desalineadas en las épocas 2 y 3 (los valores de accuracy y validation loss coinciden con los de training loss y F1), por lo que los datos de esas filas deben tomarse con cautela. No se han publicado resultados de benchmarks estándar (MMLU, GLUE, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, y no procede compararlos con modelos generativos. El dataset de evaluacion no se identifica en la model card, por lo que estas cifras no son directamente comparables con otros ajustes sobre AG News.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para el modelo base (66 M de parámetros, unos 265 MB de pesos) más el adaptador LoRA, cuyo tamaño no se especifica pero que en la práctica es de pocos megabytes.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe holgadamente en tarjetas de gama baja como GTX 1650, RTX 3050 o T4.
-- GPU consumer: sí, en prácticamente cualquier GPU consumer de los últimos años; también es viable en CPU para inferencia por lotes.
-- Opciones de despliegue: `transformers` con `peft` para cargar el adaptador sobre el modelo base; exportación a ONNX o cuantización a int8 para servir en CPU. No se documenta soporte específico en vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 300-500 MB en fp32 para el modelo base de 66 millones de parametros; el adaptador LoRA anade unos pocos MB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; no requiere A100 ni H100.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (GTX 1050, RTX 2060, RTX 3060, RTX 4090) e incluso en CPU.
+- Opciones de despliegue: transformers con PEFT, vLLM (soporte limitado para encoders), TGI, o exportacion a ONNX para inferencia en CPU.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en GPU y aceptable en CPU, pero no hay mediciones publicadas.
+- Cuantizacion: el entrenamiento uso 8 bits, pero no se publican pesos cuantizados para inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| distilbert-base-uncased-finetuned-AgNews-qlora | 66 M (base) + LoRA | 512 | Clasificación de noticias (presunta) | Apache 2.0 | Adaptador PEFT en HF |
-| distilbert-base-uncased | 66 M | 512 | Modelo base encoder | Apache 2.0 | Pesos completos en HF |
-| bert-base-uncased | 110 M | 512 | Modelo base encoder | Apache 2.0 | Pesos completos en HF |
-| roberta-base | 125 M | 512 | Modelo base encoder | MIT | Pesos completos en HF |
+| distilbert-base-uncased-finetuned-AgNews-qlora | ~66 M (base) + adaptador | 512 | Apache 2.0 | Hugging Face | Adaptador LoRA; dataset no declarado |
+| distilbert-base-uncased | ~66 M | 512 | Apache 2.0 | Hugging Face | Modelo base sin ajuste |
+| bert-base-uncased | ~110 M | 512 | Apache 2.0 | Hugging Face | Mayor, mas lento, sin adaptador |
+| distilbert-base-uncased-finetuned-sst-2-english | ~66 M | 512 | Apache 2.0 | Hugging Face | Ajuste oficial para analisis de sentimiento |
 
-La comparación se limita a modelos base de la misma familia y tamaño, ya que no se dispone de resultados de benchmarks comparables publicados para este adaptador. Frente a `bert-base-uncased`, el modelo aquí descrito ofrece un 40 % menos de parámetros a costa de una pequeña pérdida de rendimiento en tareas generales, compensada en este caso por el ajuste específico. No se dispone de datos para comparar con alternativas ajustadas a AgNews.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada, salvo las metricas de validacion del propio adaptador.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y contiene secciones sin completar ("More information needed") sobre descripción, usos previstos y datos de entrenamiento.
-- El dataset de entrenamiento figura como "None"; no se puede verificar la composición, el tamaño ni la procedencia de los datos, lo que impide evaluar sesgos y riesgo de contaminación.
-- El modelo base DistilBERT está entrenado principalmente en inglés; no hay evidencia de capacidades multilingües.
-- Ventana de contexto de 512 tokens: no apta para documentos largos sin truncado o segmentación previa.
-- La tabla de resultados de entrenamiento contiene valores inconsistentes entre épocas, lo que reduce la fiabilidad de las métricas declaradas.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador, no un generador), pero sí riesgo de clasificaciones erróneas en dominios alejados de AgNews.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un adaptador sobre un modelo base de terceros conviene verificar también la licencia y las condiciones del modelo base.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni validación externa.
-- No se documentan cuantizaciones de inferencia ni métricas de latencia, por lo que el rendimiento en despliegue es desconocido.
+- La model card esta generada automaticamente y no documenta el dataset de entrenamiento, las clases ni el mapeo de etiquetas; esto impide conocer exactamente que tarea resuelve.
+- El model-index no contiene resultados, por lo que no hay benchmarks verificables mas alla de las metricas de validacion.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero si puede producir clasificaciones erroneas con alta confianza en entradas fuera de distribucion.
+- Sesgos: no documentados; al derivar de DistilBERT en ingles, hereda los sesgos del corpus original.
+- Limitacion de idioma: el modelo base es en ingles y sin distincion de mayusculas; el rendimiento en castellano no esta garantizado.
+- Limitacion de contexto: 512 tokens; textos mas largos deben truncarse.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni documentacion de la procedencia de los datos de entrenamiento.
+- Para produccion: al no declararse el dataset ni las clases, no se recomienda su uso directo sin validacion previa sobre datos propios.
+- El repositorio tiene 0,0 GB de tamano y 41 descargas, lo que sugiere un uso muy limitado y escasa validacion por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aimanabdulmanan/distilbert-base-uncased-finetuned-AgNews-qlora
-- Modelo base DistilBERT: https://huggingface.co/distilbert-base-uncased
-- Repositorio de PEFT: https://github.com/huggingface/peft
+- Modelo base: https://huggingface.co/distilbert-base-uncased
+- Documentacion de PEFT: https://huggingface.co/docs/peft
+- Documentacion de Transformers: https://huggingface.co/docs/transformers
 - Paper de DistilBERT: https://arxiv.org/abs/1910.01108
 - Paper de LoRA: https://arxiv.org/abs/2106.09685
 - Paper de QLoRA: https://arxiv.org/abs/2305.14314
-- Dataset AgNews (referencia): https://huggingface.co/datasets/fancyzhx/ag_news

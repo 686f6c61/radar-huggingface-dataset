@@ -2,101 +2,97 @@
 
 ## Resumen
 
-A3 Temporal es un adaptador LoRA sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario crizcar (repo maty20arriagada/SML-GEN-AI-for-Calendar-services). No es un modelo de lenguaje completo, sino un ajuste fino de la política de decisión de un único agente dentro de un sistema multiagente de cuatro componentes para la gestión de eventos de calendario a partir de mensajes en lenguaje natural. Su función concreta es decidir, en cada paso de un bucle ReAct, qué herramientas deterministas invocar (resolver_fecha, normalizar_hora, calcular_duracion, extraer_recordatorio, extraer_zona_horaria, extraer_recurrencia, expandir_participantes) o si debe terminar, emitiendo un JSON con los campos pensamiento, accion y tools.
+A3 Temporal es un adapter LoRA publicado por el usuario crizcar sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. No es un modelo completo, sino un ajuste fino de un único agente dentro de un sistema multiagente de cuatro componentes (CalendarBot) que convierte mensajes en lenguaje natural en eventos de calendario estructurados de nueve campos. Concretamente, el adapter especializa al agente A3 para decidir, en cada paso de un bucle tipo ReAct, qué herramientas deterministas invocar (`resolver_fecha`, `normalizar_hora`, `calcular_duracion`, `extraer_recordatorio`, `extraer_zona_horaria`, `extraer_recurrencia`, `expandir_participantes`) o si debe terminar, emitiendo un JSON con los campos `pensamiento`, `accion` y `tools`.
 
-El adaptador nace de una necesidad medida: en la iteración anterior del sistema (Deliverable 3), 8 de las 13 fallas residuales sobre 160 entradas de evaluación eran omisiones de este agente, que no invocaba resolver_fecha (5 casos) ni expandir_participantes (3 casos) pese a que la regla ya estaba presente en su prompt. El ajuste busca hacer fiable esa decisión sin modificar el prompt del agente, de modo que las evaluaciones con y sin fine-tuning utilicen exactamente el mismo fichero a3_agente_v1.txt.
+El problema que aborda es acotado y medible: en la iteración anterior del sistema (Deliverable 3), 8 de las 13 fallas residuales sobre 160 entradas provenían de omisiones de A3, que no llamaba a `resolver_fecha` (5 casos) ni a `expandir_participantes` (3 casos) pese a que la regla ya estaba en el prompt. El ajuste busca hacer fiable esa decisión sin modificar el prompt, de modo que la comparación entre el sistema con A3 base y con A3 ajustado use exactamente el mismo fichero de prompt (`a3_agente_v1.txt`).
 
-Es relevante como ejemplo de adaptación param-efficient (PEFT) orientada a una tarea estrecha y verificable, con etiquetado determinista y sin modelo generador en la anotación. El repositorio ocupa 0,1 GB y contiene únicamente los pesos del adaptador en safetensors, no los del modelo base. La licencia declarada es Apache 2.0 y los idiomas cubiertos son español e inglés.
+El resultado reportado es una mejora del sistema completo del 92 % al 97 % de acierto en los ocho campos evaluados sobre 160 entradas, igualando el brazo de control con prompt reforzado. Es relevante ahora porque documenta un patrón habitual en ingeniería de agentes: sustituir parches de prompt por ajuste fino supervisado sobre decisiones de política de herramientas, con etiquetado determinista y trazabilidad completa del dataset.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-4B-Instruct-2507 |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen3-4B-Instruct-2507 tiene 4B) |
+| Parametros totales | no disponible (el repo del adapter ocupa 0.1 GB; el modelo base es de 4B) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | no disponible (el adaptador se entrena en bf16; el base puede cuantizarse, pero no se documenta) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B-Instruct-2507; no se especifica en la model card) |
+| Tipos de cuantizacion | no disponible (el adapter se entrena en bf16; el base puede cuantizarse, pero no se documenta) |
 | Idiomas soportados | es, en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA), librería peft |
+| Formato de pesos | safetensors (adapter LoRA, libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de 4B parámetros. El ajuste LoRA se realizó en bf16 con r=16, alpha=32, dropout=0.05 y se aplicó a los módulos q, k, v, o, gate, up y down. La optimización usó learning rate 0.0002, scheduler cosine, batch efectivo 16, 2.0 épocas y 1582 pasos, con pérdida calculada únicamente sobre la respuesta del asistente (completion_only_loss). El entrenamiento se ejecutó en una NVIDIA H100 80GB HBM3 (85,0 GB, pico de 36,07 GB) durante 2996,9 s, a unos 7039 tokens/s, con torch 2.11.0+cu130, transformers 5.17.0, peft 0.21.0 y trl 0.21.0.
+El adapter se aplica sobre Qwen3-4B-Instruct-2507, un transformer decoder-only de 4B parametros. El ajuste es LoRA en bf16 con r=16, alpha=32, dropout=0.05 y modulos q, k, v, o, gate, up y down. La optimizacion usa lr 0.0002, scheduler cosine, batch efectivo 16, 2.0 epocas y 1582 pasos, con perdida calculada solo sobre la respuesta del asistente (`completion_only_loss`). El entrenamiento se ejecuto en una NVIDIA H100 80GB HBM3 (pico de 36.07 GB) durante 2996.9 s, a unos 7039 tokens/s, con torch 2.11.0+cu130, transformers 5.17.0, peft 0.21.0 y trl 0.21.0. La perdida final de entrenamiento fue 0.0000 y la accion exacta en validacion 200/200.
 
-Los datos de entrenamiento proceden de 3350 frases sintéticas del Deliverable 2 (train.jsonl y hard_dev.jsonl), de las cuales 3175 resultaron enseñables, generando 13269 pares estado-de-A3 a acción JSON. La distribución por tipo de paso es: paso1 3175, terminar 3175, parcial 3135, falta_clave 2800, objeción 312, terminar_obj 312, nota 180 y terminar_nota 180. El etiquetado es determinista y sin modelo generador: la acción se define como la política de llamar a las herramientas que la frase requiere (reglas 1-2 del prompt) y se descarta la frase si alguna herramienta no reproduce su ground truth. La separación con el conjunto de evaluación es estricta: 0 solapes exactos y similitud máxima con cualquier frase de evaluación de 0,467 en 3-gramas de palabras (umbral 0,5) y 0,57 en 3-gramas de caracteres (umbral 0,8). El hash sha256 del dataset es 5fec3fcd144678a279a5d5981802b4073f8107769a61c1dfd66e83abddda6c87. El resultado declarado es train loss final 0.0000 y acción exacta en validación de 200/200.
+Los datos proceden de 3350 frases sinteticas del Deliverable 2 (`train.jsonl` y `hard_dev.jsonl`), de las que 3175 son ensenables y generan 13269 pares estado-accion: paso1 3175, terminar 3175, parcial 3135, falta_clave 2800, objecion 312, terminar_obj 312, nota 180 y terminar_nota 180. El etiquetado es determinista, sin modelo generador: la accion asignada es la politica de llamar a las herramientas que la frase pide segun las reglas 1-2 del prompt, y se descarta la frase si alguna herramienta no reproduce su ground truth. La separacion con el conjunto de evaluacion es estricta: 0 solapes exactos, similitud maxima de 0.467 con 3-gramas de palabras (umbral 0.5) y 0.57 con 3-gramas de caracteres (umbral 0.8). El hash sha256 del dataset es `5fec3fcd144678a279a5d5981802b4073f8107769a61c1dfd66e83abddda6c87`.
 
 ## Capacidades
 
-- Decisión de invocación de herramientas deterministas en un bucle ReAct, emitiendo JSON con pensamiento, acción (llamar o terminar) y lista de tools.
-- Clasificación de la intención temporal de una frase en lenguaje natural: fecha, hora, duración, recordatorio, zona horaria, recurrencia y participantes.
-- Gestión de estados parciales del agente: paso1, terminar, parcial, falta_clave, objeción, terminar_obj, nota y terminar_nota.
-- Tool calling estructurado restringido a un conjunto fijo de siete herramientas del dominio de calendario.
-- Razonamiento multi-paso dentro de un único agente (no es un orquestador de los otros tres agentes del sistema).
-- Capacidad multilingüe limitada a español e inglés, según la model card.
-- No incorpora visión, audio ni modo de pensamiento extendido más allá del campo pensamiento del JSON de salida.
+- Decision de politica de herramientas en un bucle ReAct: dado el estado del agente, emite un JSON con pensamiento, accion (`llamar` o `terminar`) y lista de herramientas.
+- Invocacion de siete herramientas deterministas de dominio temporal y de calendario: resolucion de fechas, normalizacion de horas, calculo de duracion, extraccion de recordatorios, de zona horaria, de recurrencia y expansion de participantes.
+- Manejo de estados parciales y de falta de claves: el dataset incluye ejemplos de `parcial`, `falta_clave`, `objecion`, `nota` y sus respectivas acciones de terminacion.
+- Soporte bilingue es/en, limitado al dominio de agendado de eventos.
+- No incluye vision, audio, modo thinking explicito ni generacion de texto abierta como objetivo; su salida esta constrenida al esquema JSON del agente.
+- No se documenta soporte generico de function calling fuera del conjunto cerrado de herramientas del sistema CalendarBot.
 
 ## Casos de uso
 
-- Automatización de la creación de eventos de calendario: el adaptador decide qué herramientas invocar para convertir un mensaje como "reunión el jueves a las 10 con Ana y Luis durante una hora" en los nueve campos del evento, delegando el cálculo real en funciones deterministas.
-- Integración en asistentes conversacionales de agenda: al ser un adaptador pequeño sobre un modelo de 4B, puede desplegarse junto al base en un servicio de bajo coste que gestione turnos multi-paso con estado parcial.
-- Corrección de omisiones en pipelines existentes: sirve como sustituto del prompt de A3 en sistemas ya construidos, ya que las evaluaciones E4 y E4FT comparten el mismo fichero a3_agente_v1.txt y permiten medir la mejora de forma aislada.
-- Extracción de recordatorios y recurrencias: el agente decide cuándo llamar a extraer_recordatorio y extraer_recurrencia, útil en aplicaciones de gestión de tareas con repetición semanal o mensual.
-- Normalización de zonas horarias y horas: en flujos con usuarios en Madrid y Argentina, el agente invoca extraer_zona_horaria y normalizar_hora antes de fijar el evento, aunque el alcance de zonas está limitado (ver limitaciones).
-- Investigación en PEFT y agentes: el repositorio incluye configuración completa, curva de pérdida y log_history.json, lo que lo hace útil como caso reproducible de ajuste LoRA con etiquetado determinista y separación estricta train/eval.
-- Expansión de participantes en textos con listas: el agente llama a expandir_participantes cuando la frase enumera asistentes, uno de los fallos que el ajuste busca corregir.
+- Sistema de agendado conversacional: el adapter se inserta como agente A3 dentro del pipeline CalendarBot para transformar mensajes como "reunion el jueves que viene a las 15:30 con Ana y Luis" en llamadas encadenadas a `resolver_fecha`, `normalizar_hora` y `expandir_participantes`, y finalmente en un evento de nueve campos.
+- Asistente de calendario integrado en correo o mensajeria: al recibir un texto libre, el agente decide que normalizaciones temporales aplicar antes de construir el evento, reduciendo errores de fechas relativas ("el proximo martes", "en dos semanas").
+- Automatizacion de recordatorios: el agente invoca `extraer_recordatorio` cuando la frase incluye una antelacion ("avisame 10 minutos antes"), lo que permite generar notificaciones sin postprocesado adicional.
+- Gestion de reuniones recurrentes: mediante `extraer_recurrencia`, el agente identifica patrones como "todas las semanas" y los propaga al evento estructurado.
+- Coordinacion de agendas con multiples asistentes: `expandir_participantes` resuelve listas de nombres o grupos en el paso correcto del bucle, lo que evita que el evento se cree con participantes incompletos.
+- Evaluacion y depuracion de agentes: al estar entrenado con etiquetado determinista y con hash de dataset publicado, sirve como referencia reproducible para comparar politicas de herramientas basadas en prompt frente a politicas ajustadas por LoRA.
+- Investigacion sobre sustitucion de prompt engineering por fine-tuning: el par E4P/E4FT (control con prompt reforzado frente a adapter) permite medir si el ajuste iguala a la solucion manual sin tocar el prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas internas de entrenamiento y validación:
+Resultados reportados sobre los mismos 160 inputs y con el mismo criterio de ocho campos correctos. A = diagnostico (n=93), B = por clase de falla (n=41), C = redactadas sin conocer el sistema (n=26), D = set ciego nuevo (n=48).
 
-| Metrica | Valor |
-|---|---|
-| Train loss final | 0.0000 |
-| Acción exacta en validación | 200/200 |
-| Throughput de entrenamiento | ~7039 tokens/s |
-| Tiempo de entrenamiento | 2996,9 s en H100 80GB |
+| Brazo | A | B | C | Total | D |
+|---|---|---|---|---|---|
+| E0: prompt directo, modelo base | 1/93 (1 %) | 4/41 (10 %) | 0/26 (0 %) | 5/160 (3 %) | 1/48 (2 %) |
+| E1: solucion D2 | 82/93 (88 %) | 20/41 (49 %) | 17/26 (65 %) | 119/160 (74 %) | 13/48 (27 %) |
+| E4: agentes D3 (A3 base) | 88/93 (95 %) | 38/41 (93 %) | 21/26 (81 %) | 147/160 (92 %) | 12/48 (25 %) |
+| E4P: control, A3 base con prompt reforzado | 93/93 (100 %) | 40/41 (98 %) | 22/26 (85 %) | 155/160 (97 %) | 14/48 (29 %) |
+| E4FT: agentes con A3 ajustado | 93/93 (100 %) | 40/41 (98 %) | 22/26 (85 %) | 155/160 (97 %) | 14/48 (29 %) |
 
-No se proporcionan resultados de MMLU, HumanEval, GSM8K ni de evaluaciones comparativas frente al modelo base sin adaptador.
+En validacion interna del adapter, la accion exacta fue 200/200. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,1 GB; el coste real de inferencia lo determina el modelo base Qwen3-4B-Instruct-2507.
-- VRAM estimada para el base en bf16: alrededor de 8 GB solo para pesos, más overhead de activaciones y caché KV; en cuantización de 4 bits cabría en GPUs consumer de 6-8 GB, aunque el autor no documenta cuantizaciones del adaptador.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA H100 80GB HBM3; para inferencia bastan GPUs consumer de gama media-alta, si bien no se publican mediciones de latencia ni throughput en inferencia.
-- Cabe en GPU consumer: sí, con el modelo base en precisión reducida o cuantizado; no hay confirmación oficial del autor.
-- Opciones de despliegue: la model card solo documenta uso con transformers y peft (PeftModel.from_pretrained). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y la fusión del adaptador en el base no está documentada.
-- Latencia y throughput estimados: no disponibles para inferencia.
+- Inferencia: el adapter pesa 0.1 GB y se carga junto al modelo base Qwen3-4B-Instruct-2507. En bf16 el base requiere aproximadamente 8 GB de VRAM; en cuantizacion de 8 bits, unos 4-5 GB; en 4 bits, unos 2.5-3 GB (estimaciones a partir del tamano del base, no publicadas en la model card).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16. Una RTX 4090 (24 GB) o RTX 3090 (24 GB) permiten ejecutar el base en bf16 con margen amplio; una RTX 4060 Ti de 16 GB o una RTX 3060 de 12 GB son suficientes en bf16 o 8 bits. Para servir en produccion con concurrencia, A100 o H100 son las opciones documentadas en el entrenamiento.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bf16 y en tarjetas con 4-6 GB si se cuantiza el base.
+- Despliegue: la model card solo documenta el uso con transformers y peft (`PeftModel.from_pretrained`). No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI, aunque al ser un adapter LoRA sobre un base estandar podria fusionarse con los pesos para su uso en esos motores.
+- Latencia y throughput: no disponibles para inferencia. El unico dato de rendimiento es de entrenamiento (7039 tokens/s en H100).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del adaptador frente a alternativas, por lo que la comparación se limita a características estructurales.
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| crizcar/qwen3-4b-a3-d4 | Adaptador LoRA sobre Qwen3-4B-Instruct-2507 | 4B (base) | no disponible | apache-2.0 | Especializado en política de herramientas de un agente de calendario |
-| Qwen/Qwen3-4B-Instruct-2507 | Modelo base instruct | 4B | no disponible | apache-2.0 | Uso general; sin ajuste específico para el bucle ReAct de A3 |
-| Adaptadores LoRA de dominio público para tool calling | Adaptadores PEFT | variable | variable | variable | No disponible una comparación cuantitativa con este adaptador |
+| crizcar/qwen3-4b-a3-d4 | 4B (base) + adapter LoRA r=16 | no disponible | Politica de herramientas para agente de calendario | apache-2.0 | Hugging Face, 42 descargas |
+| Qwen/Qwen3-4B-Instruct-2507 | 4B | no disponible en la informacion proporcionada | Modelo generalista de instrucciones | apache-2.0 | Hugging Face |
+| Sistema CalendarBot D3 con A3 base y prompt reforzado | 4B (base) | no disponible | Politica de herramientas basada en prompt | apache-2.0 | Repositorio GitHub del proyecto |
 
-No se conocen benchmarks públicos que permitan comparar este adaptador con alternativas de la misma categoría.
+La comparativa relevante no es frente a otros modelos generalistas, sino frente al mismo base sin ajustar y frente al control con prompt reforzado: el adapter iguala al control (155/160 en ambos casos) y supera al A3 base sin prompt reforzado (147/160). No se dispone de comparacion con otros adapters especializados en tool calling de dominio calendario.
 
 ## Limitaciones y advertencias
 
-- Solo ajusta la política de invocación de herramientas del agente A3; las herramientas siguen siendo deterministas y el adaptador no corrige lo que ellas no cubren, como zonas horarias distintas de Madrid y Argentina o expresiones del tipo "sab 24 oct".
-- Entrenado exclusivamente con frases sintéticas y evaluado con frases redactadas por el equipo, con un tamaño de muestra pequeño.
-- Un solo entrenamiento y una sola semilla, sin validación cruzada ni estimación de varianza.
-- El train loss final de 0.0000 y el 200/200 en validación sugieren un ajuste muy estrecho al dominio; existe riesgo de sobreajuste y de degradación fuera de la distribución de frases sintéticas.
-- Riesgo de alucinación en el campo pensamiento y en la selección de herramientas cuando la frase no encaja en los patrones entrenados; el JSON de salida debe validarse en producción.
-- Idiomas limitados a español e inglés; no se documenta comportamiento en otras lenguas.
-- Licencia Apache 2.0, que permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene verificar la licencia del modelo base Qwen3-4B-Instruct-2507 de forma independiente.
-- El adaptador no es un modelo autónomo: requiere el prompt a3_agente_v1.txt y el formato de mensaje del repositorio para funcionar como se entrenó.
-- No se documentan sesgos específicos, pero al derivar del modelo base puede heredar los sesgos de este.
+- Solo ajusta la politica de herramientas de A3; las herramientas siguen siendo deterministas y el adapter no corrige lo que ellas no cubren, como zonas horarias distintas de Madrid o Argentina o expresiones del tipo "sab 24 oct".
+- Entrenado exclusivamente con frases sinteticas y evaluado con frases redactadas por el equipo con n pequeno, lo que limita la generalizacion a lenguaje real de usuarios.
+- Un solo entrenamiento y una sola semilla: no hay estimacion de varianza entre ejecuciones.
+- El conjunto ciego D muestra un rendimiento bajo en todos los brazos (14/48, 29 %), lo que sugiere que el sistema completo aun tiene margen de mejora fuera de la distribucion de entrenamiento.
+- Riesgo de alucinacion en la seleccion de herramientas: el agente podria invocar herramientas no requeridas por la frase, aunque el etiquetado determinista y el `completion_only_loss` reducen este riesgo en el dominio entrenado.
+- Uso comercial permitido por la licencia apache-2.0, tanto del adapter como del base, sin restricciones adicionales documentadas.
+- El adapter no es util fuera del sistema CalendarBot: el prompt del agente y el formato del mensaje estan en el repositorio y son necesarios para reproducir el comportamiento.
+- No se documentan sesgos especificos; al estar entrenado con frases sinteticas de dominio acotado, los sesgos linguisticos y culturales del base Qwen3-4B-Instruct-2507 se heredan sin mitigacion adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/crizcar/qwen3-4b-a3-d4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Repositorio del proyecto: https://github.com/maty20arriagada/SML-GEN-AI-for-Calendar-services (carpeta Deliverable4/)
-- Prompt del agente: Deliverable3/deliverable3/prompts/a3_agente_v1.txt (dentro del repositorio anterior)
-- Artefactos de entrenamiento: curva_loss.png, log_history.json y config_entrenamiento.json (en el repositorio de Hugging Face)
+- Repositorio del proyecto: https://github.com/maty20arriagada/SML-GEN-AI-for-Calendar-services
+- Carpeta del Deliverable 4: https://github.com/maty20arriagada/SML-GEN-AI-for-Calendar-services/tree/main/Deliverable4
+- Prompt del agente A3: https://github.com/maty20arriagada/SML-GEN-AI-for-Calendar-services/blob/main/Deliverable3/deliverable3/prompts/a3_agente_v1.txt

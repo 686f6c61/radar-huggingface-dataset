@@ -2,94 +2,109 @@
 
 ## Resumen
 
-`data266-lab2-team43-p2v2-exp2-lora-r16` es un adaptador LoRA (Low-Rank Adaptation) de rango 16 y alpha 16 entrenado sobre el modelo de difusion texto-a-imagen Stable Diffusion v1.5. Lo publica el usuario `vedi0806` como entregable del laboratorio DATA 266, Parte 2, y su unico proposito documentado es el ajuste fino estilistico sobre un corpus de imagenes de estilo Pokemon con leyendas generadas automaticamente por BLIP. No es un modelo base autonomo: requiere cargar Stable Diffusion v1.5 y aplicar los pesos LoRA encima.
+Este repositorio no contiene un modelo de lenguaje, sino un adaptador LoRA de rango 16 para el modelo de difusion Stable Diffusion 1.5, orientado a la generacion de imagenes de tipo text-to-image. Lo publica el usuario vedi0806 como parte de la practica de laboratorio DATA 266 (Parte 2, experimento exp2), y su funcion es especializar el UNet de Stable Diffusion 1.5 en el estilo visual de un conjunto de datos concreto: `reach-vb/pokemon-blip-captions`, compuesto por 822 imagenes de criaturas de estilo Pokemon con leyendas BLIP cortas.
 
-El adaptador modifica exclusivamente las proyecciones de atencion del UNet (`to_k`, `to_q`, `to_v`, `to_out.0`), con 3.188.736 parametros entrenables. Se entreno durante 1500 pasos con batch 4 y AdamW a una tasa de aprendizaje de 1e-4 con decaimiento coseno, usando prediccion de ruido MSE estandar y autocast en fp16. El entrenamiento completo consumio 0,568 GPU-horas en una Tesla T4 con un pico de 4,29 GB de VRAM.
+Tecnicamente es un adaptador pequeno y ligero: solo 3.188.736 parametros entrenables, inyectados en las proyecciones de atencion del UNet (to_k, to_q, to_v y to_out.0), con rango 16 y alpha 16. Se entreno en 1500 pasos con batch 4 y AdamW a una tasa de aprendizaje de 0.0001 con decaimiento coseno, en una unica GPU Tesla T4, con un pico de memoria de 4,29 GB y un tiempo total de 34,1 minutos (0,568 GPU-horas). El peso resultante no ocupa practicamente espacio en el repositorio (0,0 GB reportados), lo que confirma que se distribuye solo el delta LoRA y no los pesos completos.
 
-Es relevante ahora unicamente como referencia metodologica: demuestra un flujo completo de ajuste fino de difusion con presupuesto minimo de hardware (una GPU de consumo profesional de gama baja), pero sus propias metricas indican que no supera al modelo base en alineacion de prompt en ningun subconjunto evaluado. La licencia es research-only, limitando su uso a investigacion y docencia no comercial.
+Su relevancia es acotada y de caracter docente: sirve como ejemplo reproducible de ajuste fino eficiente en parametros (PEFT) sobre difusion, y como demostracion de evaluacion con metricas objetivas (KID, CLIP score, LPIPS) y comparacion humana ciega frente al modelo base. No es un modelo para produccion: la licencia es research-only, el dataset subyacente es CC-BY-NC-SA-4.0 y las imagenes representan personajes con copyright.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre UNet de Stable Diffusion v1.5 (difusion latente, transformer convolutional) |
-| Parametros totales | 3.188.736 parametros entrenables (adaptador); el modelo base SD v1.5 no se especifica en la informacion disponible |
+| Arquitectura | LoRA (adaptador PEFT) sobre UNet de Stable Diffusion 1.5 (difusion latente, text-to-image) |
+| Parametros totales | 3.188.736 parametros entrenables en el adaptador; el modelo base SD 1.5 no se redistribuye |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (entrenado en fp16; no se documentan cuantizaciones del adaptador) |
-| Idiomas soportados | no disponible (las leyendas de entrenamiento son BLIP en ingles, pero no se declara soporte multilingue) |
-| Licencia | research-only (licencia `other`; dataset base CC-BY-NC-SA-4.0) |
-| Formato de pesos | safetensors via `diffusers` (`load_lora_weights`) |
+| Longitud de contexto | no aplica (modelo de imagen; sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (el adaptador se publica en el formato de diffusers; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | no disponible (las leyendas de entrenamiento son BLIP en ingles; el prompting efectivo se espera en ingles) |
+| Licencia | research-only (licencia `other`, uso exclusivo de investigacion y docencia no comercial) |
+| Formato de pesos | pesos de adaptador LoRA cargables con `diffusers` (`load_lora_weights`) |
+| Rango LoRA / alpha | 16 / 16 |
+| Modulos adaptados | to_k, to_q, to_v, to_out.0 del UNet |
+| Modelo base | stable-diffusion-v1-5/stable-diffusion-v1-5 |
+| Resolucion de entrenamiento | 512x512 (recorte cuadrado) |
+| Dataset | reach-vb/pokemon-blip-captions: 822 imagenes tras limpieza (11 casi duplicados eliminados), 740 train / 82 test |
+| Pasos de entrenamiento | 1500, batch 4, AdamW lr 1e-4 con decaimiento coseno, fp16 autocast, seed 266 |
+| Coste de entrenamiento | 34,1 minutos, 0,568 GPU-horas en Tesla T4; pico 4,29 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA aplicado a las proyecciones de atencion del UNet de Stable Diffusion v1.5: `to_k`, `to_q`, `to_v` y `to_out.0`. El rango es 16 y el alpha 16, lo que da una escala de adaptacion unitaria. Solo se entrenan 3.188.736 parametros, manteniendo congelado el resto del modelo base. El pipeline es `text-to-image` con la libreria `diffusers`.
+El adaptador se aplica sobre Stable Diffusion 1.5, un modelo de difusion latente con un autoencoder VAE, un text encoder CLIP y un UNet que predice el ruido. La intervencion LoRA modifica unicamente las proyecciones lineales de atencion del UNet, dejando intactos el VAE, el text encoder y el resto de pesos. Con rango 16 y alpha 16, la escala efectiva del delta es 1, lo que simplifica el ajuste y mantiene el adaptador muy compacto (3,19 M de parametros).
 
-El entrenamiento uso el dataset `reach-vb/pokemon-blip-captions`: 822 imagenes tras eliminar 0 corruptas, 0 duplicados exactos y 11 duplicados cercanos, divididas en 740 de entrenamiento y 82 de test (90/10, semilla 266), redimensionadas a 512x512 con padding cuadrado. Las leyendas son descripciones cortas generadas automaticamente por BLIP. Se realizaron 1500 pasos con batch 4, optimizador AdamW con lr 0,0001 y decaimiento coseno, funcion de perdida MSE de prediccion de ruido, 0% de dropout de leyendas, autocast fp16 y semilla 266. El pico de memoria fue de 4,29 GB y el tiempo total de 34,1 minutos (0,568 GPU-horas) en una Tesla T4. No se documenta RLHF, DPO ni ningun otro ajuste por preferencias.
+El entrenamiento usa el objetivo clasico de prediccion de ruido (MSE puro), sin dropout de leyendas (0 %) y sin fases de RLHF ni DPO, algo esperable en un ajuste de difusion de este tipo. Los datos provienen de `pokemon-blip-captions`: 822 imagenes tras eliminar 0 corruptas, 0 duplicados exactos y 11 casi duplicados, divididas en 740 de entrenamiento y 82 de prueba (90/10, semilla 266), redimensionadas y rellenadas a 512x512. Las leyendas son cortas y generadas automaticamente por BLIP, lo que limita la precision descriptiva de colores, recuentos y relaciones espaciales. No se documentan innovaciones como decodificacion especulativa ni atencion lineal; la contribucion tecnica es la aplicacion estandar de LoRA con una evaluacion cuantitativa cuidadosa.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen condicionada por prompt, heredada del modelo base SD v1.5 y modulada por el adaptador LoRA.
-- Especializacion estilistica en un unico estilo artistico (imagenes tipo Pokemon, mayoritariamente una criatura por imagen).
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues declaradas.
-- No dispone de modo thinking, vision de entrada ni audio.
-- La adherencia a colores, recuentos y relaciones espaciales es laxa por la naturaleza de las leyendas BLIP cortas.
+- Generacion de imagenes text-to-image en el estilo visual del dataset de entrenamiento (criaturas tipo Pokemon, un unico estilo artistico dominante).
+- Especializacion de estilo sobre el modelo base: la comparacion humana ciega indica preferencia por el adaptador en el 68 % de los pares para el estilo del dominio.
+- Ajuste fino eficiente en parametros: el adaptador se combina con SD 1.5 sin reentrenar el modelo completo.
+- Carga sencilla mediante `diffusers` con `load_lora_weights`, compatible con el ecosistema de pipelines de Stable Diffusion.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de imagen, no de lenguaje.
+- Capacidades multilingues: no documentadas; el prompting efectivo se espera en ingles por las leyendas BLIP.
+- No dispone de modo thinking, vision de entrada, audio ni otras capacidades multimodales mas alla del text-to-image.
 
 ## Casos de uso
 
-- Investigacion academica sobre ajuste fino de difusion: sirve como referencia reproducible de un entrenamiento LoRA completo con presupuesto de una sola T4 y 0,568 GPU-horas, util para comparar hiperparametros en docencia.
-- Docencia en cursos de generacion de imagenes: permite ilustrar el flujo `from_pretrained` + `load_lora_weights` de `diffusers` con un adaptador real y metricas publicadas.
-- Experimentos de evaluacion de metricas generativas: el autor publica KID, CLIP y LPIPS, lo que permite reproducir y discutir la fiabilidad de estas metricas con muestras pequenas (20 imagenes generadas frente a 82 de test).
-- Generacion de arte conceptual no comercial de estilo cartoon: util en talleres o prototipos internos donde se acepte el sesgo estilistico y la licencia research-only.
-- Estudio de sesgos y seguridad en difusion: el modelo documenta que el safety checker de Stable Diffusion marco 1 de 40 imagenes inofensivas, un dato util para analisis de falsos positivos.
-- Base para ablaciones de rango LoRA: al estar entrenado con r=16 y alpha=16, sirve como punto de partida para comparar con otros rangos en el mismo dataset y hardware.
+- Docencia y practicas de PEFT: reproducir el flujo completo de ajuste LoRA sobre difusion (preparacion de dataset, entrenamiento en T4, evaluacion con KID y CLIP) en un laboratorio universitario con recursos limitados.
+- Generacion de ilustraciones de criaturas ficticias para prototipos de videojuegos o materiales didacticos no comerciales, aprovechando el estilo aprendido del dominio.
+- Experimentos de evaluacion de modelos generativos: usar las metricas reportadas (KID 0,0464, CLIP 27,93, LPIPS 0,732) como referencia para comparar variantes de rango, alpha o pasos de entrenamiento.
+- Investigacion sobre sesgos y alineacion prompt-imagen: estudiar la caida de CLIP en prompts fuera de dominio (30,92 frente a 31,9 del base) y en prompts composicionales (28,36 frente a 31,46) como caso de sobreajuste al estilo.
+- Pruebas de pipelines de seguridad: analizar el comportamiento del safety checker de Stable Diffusion, que marco 1 de 40 imagenes de dibujos animados inofensivas.
+- Generacion de imagenes de referencia para estudios de percepcion humana: el protocolo de comparacion ciega (25 pares, 3 evaluadores) es reutilizable en experimentos de preferencia visual.
+- Integracion en demos de bajo coste: al ser un adaptador de 3,19 M de parametros sobre SD 1.5, puede servirse en GPUs modestas junto al modelo base, aunque solo con fines de investigacion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Adaptador LoRA | Modelo base SD v1.5 | Notas |
+| Metrica | Adaptador LoRA | Modelo base SD 1.5 | Notas |
 |---|---|---|---|
-| KID (in-domain, 20 gen vs 82 test) | 0,0464 (std 0,0072) | 0,0569 (20 imagenes) | Diferencia dentro del ruido; no establece mejora de estilo |
-| CLIP score global (20 prompts x 2 semillas) | 27,93 | no disponible | — |
-| CLIP in-domain | 26,22 | 28,35 | Peor que el base |
-| CLIP out-of-domain | 30,92 | 31,9 | Peor que el base |
-| CLIP compositional | 28,36 | 31,46 | Peor que el base |
-| LPIPS entre las dos semillas de un prompt | 0,732 | no disponible | Mide variabilidad entre semillas |
-| Comparacion humana ciega con el base | no evaluada | no evaluada | Pendiente |
+| KID (in-domain, vs test) | 0,0464 (std 0,0072) | 0,0569 | 20 imagenes generadas frente a 82 de test; diferencia dentro del ruido |
+| CLIP score global | 27,93 | no disponible | 20 prompts fijos x 2 semillas |
+| CLIP in-domain | 26,22 | 28,35 | el adaptador empeora la alineacion en dominio |
+| CLIP out-of-domain | 30,92 | 31,9 | caida de alineacion fuera de dominio |
+| CLIP composicional | 28,36 | 31,46 | caida acusada en prompts composicionales |
+| LPIPS entre semillas | 0,732 | no disponible | diversidad entre dos semillas del mismo prompt |
+| Preferencia humana (estilo) | 68 % de votos | 32 % | 25 pares, 3 evaluadores, ciego |
+| Preferencia humana (ajuste al prompt) | 67 % de votos | 33 % | misma comparacion ciega |
+
+No se han publicado resultados de benchmarks estandar de generacion (FID, CLIP en suites publicas) mas alla de los anteriores en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma explicita; el entrenamiento consumio un pico de 4,29 GB en fp16, por lo que la inferencia del adaptador sobre SD v1.5 deberia caber en GPUs de consumo con 6-8 GB, aunque no se documenta.
-- GPU recomendadas: Tesla T4 (usada para entrenar); cualquier GPU compatible con `diffusers` en fp16.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas, aunque no se aporta medicion de inferencia.
-- Opciones de despliegue: `diffusers` con `StableDiffusionPipeline` y `load_lora_weights`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a difusion en este caso).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador anade un coste despreciable; el requisito lo marca SD 1.5, en torno a 4-6 GB en fp16 a 512x512 y menos con optimizaciones de atencion o precision reducida.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; el entrenamiento se realizo en una Tesla T4 con pico de 4,29 GB.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; tambien en GPUs con 8 GB usando `enable_attention_slicing` o `enable_model_cpu_offload`.
+- Opciones de despliegue: `diffusers` con `StableDiffusionPipeline` y `load_lora_weights`; tambien puede convertirse a otros formatos de la comunidad (por ejemplo, para A1111 o ComfyUI) aunque no se documenta en la model card.
+- Latencia y throughput: no disponibles; el unico dato temporal es el de entrenamiento (34,1 minutos, 0,568 GPU-horas en T4), no de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| data266-lab2-team43-p2v2-exp2-lora-r16 | 3,19 M entrenables (LoRA r16) | no aplica | CLIP 27,93; KID 0,0464 | research-only | Hugging Face, 0 descargas |
-| Stable Diffusion v1.5 (base) | no disponible en la informacion | no aplica | CLIP superior en in-domain, out-of-domain y compositional | CreativeML Open RAIL-M (segun el modelo base, no confirmado en esta ficha) | Ampliamente disponible |
-| Otros LoRA sobre SD v1.5 | no disponible | no aplica | no disponible | variable | no disponible |
+| data266-lab2-team43-p2v2-exp2-lora-r16 | LoRA sobre SD 1.5 | 3,19 M (adaptador) | no aplica | research-only | Hugging Face, 41 descargas |
+| stable-diffusion-v1-5/stable-diffusion-v1-5 | Difusion latente text-to-image | ~860 M (UNet) + VAE + CLIP | no aplica | CreativeML OpenRAIL-M | Ampliamente disponible |
+| Otros LoRA de estilo sobre SD 1.5 (comunidad) | LoRA sobre SD 1.5 | variable (tipicamente 1-10 M) | no aplica | variable | Hugging Face / Civitai |
+| Modelos de difusion posteriores (SDXL, SD 3) | Difusion latente | miles de millones | no aplica | variable | Hugging Face |
 
-No se dispone de datos de benchmarks de terceros comparables en la informacion proporcionada.
+La comparacion directa con alternativas de la misma categoria se limita a otros adaptadores LoRA de estilo sobre SD 1.5; no se dispone de datos de rendimiento de esos adaptadores en la informacion proporcionada, por lo que la comparativa cuantitativa con ellos queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El KID del adaptador (0,0464) esta dentro del ruido del modelo base (0,0569), por lo que no demuestra una mejora estilistica medible.
-- La alineacion de prompt empeora respecto al base en los tres subconjuntos evaluados: in-domain (26,22 vs 28,35), out-of-domain (30,92 vs 31,9) y compositional (28,36 vs 31,46).
-- Las leyendas de entrenamiento son BLIP cortas, por lo que colores, recuentos y relaciones espaciales se siguen de forma laxa.
-- El dataset contiene un unico estilo artistico y mayoritariamente una criatura por imagen, lo que limita la generalizacion.
-- El safety checker de Stable Diffusion marco 1 de 40 imagenes inofensivas (0 retenidas), lo que indica riesgo de falsos positivos.
-- La evaluacion con 20 imagenes generadas frente a 82 de test es ruidosa; la comparacion humana ciega con el base aun no se ha realizado.
-- Licencia research-only: prohibido el uso comercial. El dataset base es CC-BY-NC-SA-4.0 y los personajes Pokemon estan sujetos a copyright.
-- Riesgo de alucinacion visual y de reproduccion de estilos protegidos por derechos de autor.
-- No se declaran idiomas soportados ni cuantizaciones del adaptador.
+- Licencia research-only: uso exclusivo para investigacion y docencia no comercial; el dataset subyacente es CC-BY-NC-SA-4.0 y los personajes tipo Pokemon estan sujetos a copyright.
+- El KID del adaptador (0,0464) esta dentro del ruido del modelo base (0,0569 con 20 imagenes), por lo que no demuestra por si solo una mejora de estilo.
+- La alineacion prompt-imagen empeora respecto al base en prompts in-domain (26,22 frente a 28,35), out-of-domain (30,92 frente a 31,9) y composicionales (28,36 frente a 31,46).
+- Las leyendas BLIP son cortas y automaticas: colores, recuentos y relaciones espaciales se siguen de forma laxa.
+- El dataset tiene un unico estilo artistico y mayoritariamente una criatura por imagen; generaliza mal fuera de ese dominio.
+- El safety checker de Stable Diffusion marco 1 de 40 imagenes inofensivas de dibujos animados (0 retenidas), lo que indica falsos positivos ocasionales.
+- Riesgo de alucinacion visual y de reproduccion de sesgos del dataset original (personajes, estilos y composiciones limitadas).
+- No es un modelo de lenguaje: no admite tool calling, agentes ni razonamiento multi-paso; cualquier expectativa en ese sentido es inadecuada.
+- El repositorio reporta 0,0 GB, coherente con un adaptador pequeno; conviene verificar la integridad de los pesos antes de usarlo en experimentos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vedi0806/data266-lab2-team43-p2v2-exp2-lora-r16
 - Modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
 - Dataset de entrenamiento: https://huggingface.co/datasets/reach-vb/pokemon-blip-captions
+- Documentacion de diffusers (carga de LoRA): https://huggingface.co/docs/diffusers
+- Paper de LoRA (Low-Rank Adaptation): https://arxiv.org/abs/2106.09685
+- Paper de Stable Diffusion (Latent Diffusion Models): https://arxiv.org/abs/2112.10752

@@ -2,122 +2,105 @@
 
 ## Resumen
 
-RE-USE Lite MLX es una versión destilada, no oficial, del modelo de mejora de voz universal NVIDIA NemotronLabs RE-USE, adaptada para ejecutarse sobre Apple Silicon mediante la librería mlx-audio. El modelo resuelve tareas de realce de habla: eliminación de ruido, desreverberación, reconstrucción de señal recortada (declipping) y extensión de ancho de banda, aceptando audio de entrada entre 8 y 48 kHz. Lo publica el usuario Lucasgitguy-co como estudiante destilado del modelo docente de NVIDIA, del que conserva el codificador y los decodificadores pero solo 4 de sus 30 bloques TFMamba.
+RE-USE Lite MLX es una versión destilada, no oficial, del modelo de mejora de voz NVIDIA NemotronLabs RE-USE, adaptada para ejecutarse sobre Apple Silicon mediante la librería mlx-audio. El modelo original es un sistema universal de realce de habla que corrige ruido, reverberación, clipping y pérdida de ancho de banda en entradas de 8 a 48 kHz. El estudiante conserva el encoder y los dos decodificadores del profesor, pero reduce los 30 bloques TFMamba a solo 4, lo que da un total de 2.382.659 parámetros frente a los 9.607.747 del modelo docente (4,0x más pequeño).
 
-La relevancia de esta ficha es doble. Por un lado, demuestra una técnica de compresión agresiva de un modelo de realce de habla basado en Mamba, reduciéndolo de 9.607.747 a 2.382.659 parámetros (4,0x más pequeño) y logrando una aceleración de 5,51x a 16 kHz. Por otro, el propio autor declara que la puerta de calidad de la release **falló**: en el conjunto degradado (reverberación, paso bajo, clipping) el PESQ cae al 78,3 % del docente y el SI-SDR al 13,9 %. Se publica como resultado inspeccionable, no como sustituto del modelo original.
+El autor publica el modelo con una compuerta de calidad fallida de forma explícita: el estudiante es 5,51x más rápido a 16 kHz, pero pierde calidad frente al profesor, especialmente en el conjunto degradado con reverberación, filtrado paso bajo y clipping (PESQ 0,783 del profesor). Se distribuye tal cual para inspección, no para producción de alta calidad.
 
-Arquitectura híbrida con bloques TFMamba (variante de Mamba para secuencias de audio), pesos en safetensors float32, licencia OpenMDW-1.1 y soporte exclusivo de inglés según la model card. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+La relevancia actual reside en su tamaño reducido y su soporte nativo para MLX en Apple Silicon, lo que permite ejecutar realce de voz en hardware de consumo con un coste computacional muy bajo, a cambio de una merma de calidad medible y documentada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador + decodificadores del docente con 4 bloques TFMamba (de 30), destilación |
-| Parámetros totales | 2.382.659 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio en fragmentos de 5 s por defecto; `chunk_seconds=None` para una sola pasada) |
-| Tipos de cuantización | float32 (pesos publicados en float32; existe variante GGUF f32 y f16 en otro repo) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Encoder + decodificadores del profesor con 4 bloques TFMamba (Mamba) de los 30 originales |
+| Parametros totales | 2.382.659 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa audio en fragmentos de 5 s por defecto; chunk_seconds=None para una pasada completa) |
+| Tipos de cuantizacion | Float32 (pesos en safetensors); existen variantes GGUF f32 y f16 en otro repositorio |
+| Idiomas soportados | Inglés (en) |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors (MLX); variantes GGUF en repo aparte |
-| Frecuencias de muestreo | 8 a 48 kHz de entrada; calidad medida a 8 y 16 kHz |
-| Pipeline | audio-to-audio |
-| Librería | mlx-audio 0.6.6 |
+| Formato de pesos | safetensors (MLX); GGUF disponible en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un estudiante destilado del docente NVIDIA NemotronLabs RE-USE, que emplea una arquitectura basada en TFMamba (Mamba adaptada a modelado de audio) junto con codificador y decodificadores. El estudiante conserva el codificador y ambos decodificadores del docente, pero reduce los bloques TFMamba de 30 a 4, seleccionados de forma equiespaciada. El entrenamiento se realizó en GPU en la nube (Modal, NVIDIA L4) y la pérdida combina términos estilo SEMamba: magnitud, fase anti-wrapped, complejo, tiempo y consistencia contra la salida del docente, más un 0,3x de los mismos términos contra habla limpia donde es válido. Optimizador AdamW con schedule coseno.
+El modelo sigue una arquitectura de mejora de voz basada en Mamba: reutiliza el encoder y ambos decodificadores del profesor NVIDIA NemotronLabs RE-USE y conserva únicamente 4 de sus 30 bloques TFMamba, seleccionados de forma equiespaciada. La destilación se realizó sobre salidas del profesor generadas a partir de dos recortes aleatorios de 24.000 muestras por clip de entrenamiento del dataset VoiceBank-DEMAND, a 8, 16, 24 y 48 kHz, con reverberación sintética, filtrado paso bajo y clipping añadidos.
 
-Los datos de destilación proceden de VoiceBank-DEMAND (habla leída en inglés), con reverberación sintética, paso bajo y clipping añadidos. El docente generó las salidas objetivo sobre 2 recortes aleatorios de 24.000 muestras por clip de entrenamiento, a 8, 16, 24 y 48 kHz. El código de generación está en el repositorio Gitguy268/re-use-lite. La innovación técnica principal es la reducción extrema de bloques manteniendo la velocidad (5,51x a 16 kHz) a costa de calidad, especialmente en el conjunto degradado.
+La función de pérdida combina términos de magnitud estilo SEMamba, fase anti-wrapped, complejo, tiempo y consistencia contra el profesor, más un 0,3x de los mismos términos contra habla limpia donde es válido. Se entrenó con AdamW y schedule coseno en una GPU NVIDIA L4 en Modal. Los pesos se mantienen en float32 porque el modelo es pequeño y el escaneo de Mamba es sensible a la precisión.
 
 ## Capacidades
 
-- Realce de voz: eliminación de ruido de fondo en grabaciones de habla.
-- Desreverberación: reducción de reverberación de sala.
-- Declipping: reconstrucción de señal recortada por saturación.
-- Extensión de ancho de banda: entrada de 8 a 48 kHz, con calidad medida a 8 y 16 kHz.
-- Procesamiento offline bidireccional (no streaming).
-- Ejecución en Apple Silicon mediante MLX.
-- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo audio-to-audio, no un LLM).
-- Capacidad multilingüe: solo inglés declarado.
-- No dispone de modo thinking, visión ni audio generativo.
+- Realce de voz universal: eliminación de ruido, desreverberación, declipping y extensión de ancho de banda.
+- Procesamiento de audio de entrada entre 8 y 48 kHz; calidad medida oficialmente a 8 y 16 kHz.
+- Salida audio-a-audio (pipeline audio-to-audio).
+- Procesamiento por fragmentos de 5 segundos por defecto, con opción de una sola pasada para el audio completo.
+- Ejecución en Apple Silicon mediante MLX (mlx-audio 0.6.6).
+- No soporta tool calling, agentes, visión ni otras capacidades multimodales.
+- Solo inglés; no se ha evaluado en otros idiomas, canto ni grabaciones de campo muy ruidosas.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de entrevistas en inglés: el modelo elimina ruido estacionario y reverberación de grabaciones de campo antes de transcripción, aunque su rendimiento en escenarios degradados es limitado (PESQ 1,994 frente a 2,546 del docente).
-- Preprocesado para pipelines de ASR: mejora la relación señal-ruido (SI-SDR de 8,445 a 18,425 dB en VoiceBank-DEMAND a 16 kHz) antes de alimentar un sistema de reconocimiento de voz.
-- Restauración de audio telefónico de 8 kHz: la modalidad de 8 kHz mantiene un DNSMOS OVRL del 99,7 % del docente, adecuada para limpiar llamadas grabadas.
-- Prototipado en Mac: al ejecutarse con mlx-audio sobre Apple Silicon, permite probar un pipeline de realce de voz localmente sin GPU dedicada, con 2,38 M de parámetros y pesos float32.
-- Investigación sobre destilación de modelos Mamba: sirve como caso de estudio reproducible de compresión de 30 a 4 bloques y de los umbrales de calidad que se pierden.
-- Evaluación comparativa de formatos: el autor publica métricas de concordancia entre MLX, GGUF f32/f16 y WebGPU (SI-SDR medio de 66,9 dB en MLX), útil para validar portabilidad numérica.
-- No recomendado para producción de calidad: para realce de voz en producción debe usarse el docente NVIDIA NemotronLabs RE-USE.
+- Limpieza de grabaciones de voz para podcasts o reuniones: el modelo elimina ruido de fondo y reverberación en audio de 16 kHz, adecuado para contenido hablado en inglés grabado en entornos domésticos.
+- Preprocesado de audio para pipelines de ASR: al mejorar la relación señal-ruido (SI-SDR de 8,4 a 18,4 dB en VoiceBank-DEMAND), puede aumentar la precisión de sistemas de reconocimiento automático posteriores.
+- Restauración de archivos de audio comprimidos o con ancho de banda limitado: la extensión de ancho de banda permite reconstruir frecuencias altas perdidas en grabaciones telefónicas o de baja calidad.
+- Corrección de clipping en grabaciones saturadas: el modelo declippea señales distorsionadas por saturación, útil en archivística y recuperación de material antiguo.
+- Prototipado en Apple Silicon: gracias a su tamaño de 2,38 M de parámetros y su ejecución en MLX, permite experimentar con realce de voz en un Mac sin GPU dedicada.
+- Evaluación educativa de técnicas de destilación: el repositorio documenta métricas completas frente al profesor, lo que lo convierte en un caso de estudio de compresión de modelos de audio.
+- Procesamiento por lotes offline: al ser un modelo bidireccional no apto para streaming, encaja en tareas de postproducción donde el audio completo está disponible.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (VoiceBank-DEMAND test, comparación con el docente de 30 bloques):
+Resultados publicados por el autor (VoiceBank-DEMAND test, comparación con profesor de 30 bloques):
 
-| Conjunto | Métrica | Ruidoso | Docente (30 bloques) | RE-USE Lite | Ratio |
+| Conjunto | Métrica | Ruidoso | Profesor (30 bloques) | RE-USE Lite | Ratio |
 |---|---|---:|---:|---:|---:|
-| VBD test 16 kHz | PESQ WB | 1,971 | 3,083 | 2,822 | 0,915 |
-| VBD test 16 kHz | ESTOI | 0,787 | 0,890 | 0,865 | 0,972 |
-| VBD test 16 kHz | SI-SDR (dB) | 8,445 | 19,152 | 18,425 | 0,962 |
-| VBD test 16 kHz | DNSMOS OVRL | 2,697 | 3,291 | 3,227 | 0,980 |
-| VBD test 16 kHz | DNSMOS SIG | 3,346 | 3,544 | 3,501 | 0,988 |
-| VBD test 16 kHz | DNSMOS BAK | 3,126 | 4,104 | 4,054 | 0,988 |
-| VBD test 8 kHz | PESQ NB | 2,946 | 3,907 | 3,668 | 0,939 |
-| VBD test 8 kHz | ESTOI | 0,786 | 0,887 | 0,862 | 0,972 |
-| VBD test 8 kHz | SI-SDR (dB) | 8,443 | 19,086 | 18,493 | 0,969 |
-| VBD test 8 kHz | DNSMOS OVRL | 2,050 | 2,269 | 2,262 | 0,997 |
-| VBD test 8 kHz | DNSMOS SIG | 2,549 | 2,494 | 2,506 | 1,004 |
-| VBD test 8 kHz | DNSMOS BAK | 2,541 | 3,741 | 3,708 | 0,991 |
+| VBD test, 16 kHz | PESQ WB | 1,971 | 3,083 | 2,822 | 0,915 |
+| VBD test, 16 kHz | ESTOI | 0,787 | 0,890 | 0,865 | 0,972 |
+| VBD test, 16 kHz | SI-SDR (dB) | 8,445 | 19,152 | 18,425 | 0,962 |
+| VBD test, 16 kHz | DNSMOS OVRL | 2,697 | 3,291 | 3,227 | 0,980 |
+| VBD test, 8 kHz | PESQ NB | 2,946 | 3,907 | 3,668 | 0,939 |
+| VBD test, 8 kHz | ESTOI | 0,786 | 0,887 | 0,862 | 0,972 |
+| VBD test, 8 kHz | SI-SDR (dB) | 8,443 | 19,086 | 18,493 | 0,969 |
 | Degradado (reverb/low-pass/clipping) | PESQ WB | 1,392 | 2,546 | 1,994 | 0,783 |
 | Degradado | ESTOI | 0,471 | 0,811 | 0,708 | 0,873 |
 | Degradado | SI-SDR (dB) | -7,794 | 3,860 | 0,537 | 0,139 |
 | Degradado | DNSMOS OVRL | 1,913 | 3,289 | 3,109 | 0,945 |
-| Degradado | DNSMOS SIG | 2,346 | 3,540 | 3,395 | 0,959 |
-| Degradado | DNSMOS BAK | 2,253 | 4,117 | 4,033 | 0,980 |
 
-Velocidad (PyTorch, Apple M4 GPU, mismo código y dispositivo para ambos): 5,51x más rápido a 16 kHz (vbd16 5,51x, vbd8 6,33x, degradado 12,43x). Concordancia entre formatos frente a PyTorch en CPU (SI-SDR, mayor es mejor): MLX peor archivo 51,1 dB / media 66,9 dB; GGUF f32 61,6 / 70,9 dB; GGUF f16 58,6 / 63,2 dB; navegador 59,5 / 69,1 dB.
+Velocidad: 5,51x más rápido a 16 kHz, 6,33x a 8 kHz y 12,43x en el conjunto degradado (PyTorch, Apple M4 GPU). Consistencia entre formatos respecto a PyTorch en CPU (SI-SDR): mlx 51,1 dB peor archivo / 66,9 dB media; gguf-f32 61,6 / 70,9 dB; gguf-f16 58,6 / 63,2 dB; navegador 59,5 / 69,1 dB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; con 2,38 M de parámetros en float32 el peso de los pesos es de aproximadamente 9,5 MB, más buffers de activación para fragmentos de 5 s.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) mediante MLX; el autor reporta medidas en M4 GPU. Para la variante PyTorch, NVIDIA L4 fue usada en entrenamiento; cualquier GPU con suficiente memoria para inferencia de audio.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna e incluso en CPU; el cuello de botella es el procesamiento secuencial Mamba, no la memoria.
-- Opciones de despliegue: mlx-audio 0.6.6 (comando `python -m mlx_audio.sts.generate`), variante PyTorch en safetensors, GGUF para audio.cpp y demo WebGPU en el Space del autor.
-- Latencia y throughput: 5,51x más rápido que el docente a 16 kHz en M4 GPU; a 8 kHz la ganancia puede quedar justo por debajo de 5x por el coste fijo de codificador y decodificador.
+- VRAM estimada: inferior a 1 GB en float32 dado el tamaño de 2,38 M de parámetros; cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: Apple Silicon (M1 en adelante) para la variante MLX; NVIDIA L4 o superior para la variante PyTorch; cualquier GPU con más de 1 GB de VRAM.
+- Cabe en GPU de consumo: sí, en todas las RTX y en Apple Silicon.
+- Opciones de despliegue: mlx-audio 0.6.6 (MLX), PyTorch (safetensors), GGUF mediante audio.cpp y WebGPU en navegador.
+- Latencia y throughput: 5,51x más rápido que el profesor a 16 kHz en Apple M4; no se publican cifras absolutas de latencia por archivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Calidad (PESQ WB 16 kHz) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / audio | Calidad (PESQ WB 16 kHz) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| RE-USE Lite MLX (este) | 2.382.659 | 8-48 kHz, offline | 2,822 | openmdw-1.1 | Hugging Face, MLX/GGUF/PyTorch/WebGPU |
-| NVIDIA NemotronLabs RE-USE (docente) | 9.607.747 | 8-48 kHz, offline | 3,083 | no disponible en la información | Hugging Face (nvidia) |
-| VoiceBank-DEMAND baseline (referencia del conjunto) | no disponible | 16 kHz | 1,971 (ruidoso) | no disponible | dataset público |
-
-La comparación con el docente es la más directa: el estudiante es 4,0x más pequeño y 5,51x más rápido, pero pierde calidad de forma significativa, sobre todo en el conjunto degradado. No se dispone de datos de otros modelos de realce de voz en la información proporcionada.
+| RE-USE Lite MLX | 2,38 M | 8-48 kHz, offline | 2,822 | openmdw-1.1 | Hugging Face (MLX, PyTorch, GGUF, WebGPU) |
+| NVIDIA NemotronLabs RE-USE (profesor) | 9,61 M | 8-48 kHz, offline | 3,083 | no disponible en la información | Hugging Face (nvidia) |
+| Modelos SEMamba / MP-SENet | no disponible | 16 kHz típicamente | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La puerta de calidad de la release falló: PESQ al 91,5 % (vbd16), 93,9 % (vbd8) y 78,3 % (degradado) del docente; SI-SDR en degradado al 13,9 %. No usar como sustituto del docente en producción.
-- Los datos de destilación son VoiceBank-DEMAND (habla leída en inglés) con reverberación, paso bajo y clipping sintéticos; otros idiomas, canto y grabaciones de campo muy ruidosas están menos probados que en el docente.
-- Solo offline y bidireccional: no apto para streaming en vivo.
-- Puede suprimir hablantes solapados.
-- Solo inglés declarado; no hay soporte multilingüe verificado.
-- Licencia OpenMDW-1.1: revisar los términos antes de uso comercial; el autor la etiqueta como "other" con nombre openmdw-1.1.
-- Los números de velocidad provienen del port PyTorch con Mamba puro en PyTorch (sin `mamba_ssm` CUDA).
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí de artefactos de audio y sobre-suavizado en señales degradadas.
-- Modelo no afiliado ni respaldado por NVIDIA.
+- Compuerta de calidad fallida declarada por el autor: PESQ 0,915 en vbd16, 0,939 en vbd8 y 0,783 en el conjunto degradado, por debajo del umbral del 95 % fijado antes del entrenamiento.
+- Pérdida severa en el conjunto degradado: SI-SDR de 0,537 dB frente a 3,860 dB del profesor (ratio 0,139).
+- Solo entrenado y evaluado en inglés (VoiceBank-DEMAND, habla leída); otros idiomas, canto y grabaciones de campo muy ruidosas están menos probados.
+- Modelo bidireccional offline: no apto para streaming en tiempo real; puede suprimir hablantes solapados.
+- Riesgo de artefactos y alucinaciones acústicas en señales muy degradadas, dado el bajo rendimiento en el conjunto con reverberación y clipping.
+- Licencia openmdw-1.1: verificar los términos antes de uso comercial; el autor no está afiliado ni respaldado por NVIDIA.
+- Los datos de velocidad proceden del port PyTorch con Mamba puro en PyTorch (sin mamba_ssm CUDA), por lo que pueden no reflejar el rendimiento en MLX.
+- Repositorio con 42 descargas y 0 likes: ecosistema muy limitado, sin validación independiente.
 
 ## Enlaces
 
-- Hugging Face (MLX): https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-MLX
-- Hugging Face (PyTorch safetensors): https://huggingface.co/Lucasgitguy-co/RE-USE-Lite
-- Hugging Face (GGUF): https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-MLX
+- Versión PyTorch: https://huggingface.co/Lucasgitguy-co/RE-USE-Lite
+- Versión GGUF: https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-GGUF
 - Demo WebGPU: https://lucasgitguy-co-re-use-lite-web.static.hf.space/
-- Space en Hugging Face: https://huggingface.co/spaces/Lucasgitguy-co/RE-USE-Lite-web
-- Modelo docente NVIDIA: https://huggingface.co/nvidia/NVIDIA-NemotronLabs-RE-USE
-- Repositorio de código: https://github.com/Gitguy268/re-use-lite
+- Space de la demo: https://huggingface.co/spaces/Lucasgitguy-co/RE-USE-Lite-web
+- Modelo profesor: https://huggingface.co/nvidia/NVIDIA-NemotronLabs-RE-USE
+- Código de entrenamiento: https://github.com/Gitguy268/re-use-lite
 - Dataset: https://huggingface.co/datasets/JacobLinCool/VoiceBank-DEMAND-16k
-- Paper de referencia (arXiv): https://arxiv.org/abs/2603.02641
-- Paper de referencia (arXiv): https://arxiv.org/abs/2606.25621

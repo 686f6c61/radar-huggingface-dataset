@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "docling-project/docling-form-field-detector",
+  "slug": "docling-project-docling-form-field-detector",
+  "author": "docling-project",
+  "url": "https://huggingface.co/docling-project/docling-form-field-detector",
+  "created_at": "2026-12-08T15:38:50.000Z",
+  "updated_at": "2026-12-08T15:44:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "docling",
+    "form-field-detection",
+    "documents",
+    "forms",
+    "object-detection",
+    "base_model:jbarrow/FFDNet-L",
+    "base_model:quantized:jbarrow/FFDNet-L",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 101838727,
+  "storage_human": "102 MB",
+  "context_length": null,
+  "base_model": "jbarrow/FFDNet-L",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Docling — Turn complex documents into structured data your AI can use",
+      "url": "https://docling.ai/",
+      "snippet": "Docling is open-source document intelligence. Preserve layout, reading order, tables, formulas, pictures and provenance in one …Read more"
+    },
+    {
+      "title": "GitHub - docling-project/docling: Get your documents ready for gen AI",
+      "url": "https://github.com/docling-project/docling",
+      "snippet": "What is Docling ? Docling simplifies document processing by parsing diverse formats — including advanced PDF understanding — …Read more"
+    },
+    {
+      "title": "Docling Guide: What It Is, Install, CLI, OCR & RAG (2026)",
+      "url": "https://docling.org/",
+      "snippet": "Nov 6, 2024 · Docling is the open-source toolkit from IBM Research that turns PDFs, Office files, scans and audio into clean …Read more"
+    },
+    {
+      "title": "docling · PyPI",
+      "url": "https://pypi.org/project/docling/",
+      "snippet": "Jul 15, 2024 · What is Docling ? Docling simplifies document processing by parsing diverse formats — including advanced PDF …Read more"
+    },
+    {
+      "title": "Documentation - Docling",
+      "url": "https://docling-project.github.io/docling/",
+      "snippet": "Docling simplifies document processing by parsing diverse formats — including advanced PDF understanding — and providing …Read more"
+    }
+  ]
+}

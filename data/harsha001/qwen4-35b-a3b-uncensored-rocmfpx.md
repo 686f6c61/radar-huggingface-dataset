@@ -1,109 +1,98 @@
 # Harsha001/Qwen4-35B-A3B-Uncensored-ROCmFPX
 
 ## Resumen
+Qwen4-35B-A3B Uncensored ROCmFPX es una cuantización GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Harsha001. Se trata de un modelo de mezcla de expertos (MoE) de 56.400 millones de parámetros totales con unos 3.000 millones activos por token, 256 expertos de los cuales se activan 8, contexto de 1 millón de tokens y entrada de visión. La particularidad de esta publicación es doble: por un lado, los pesos proceden de la variante sin rechazos de OpenUncensored, que eliminó las negativas mediante ablación direccional sobre 78 tensores en las capas 8 a 33; por otro, los ficheros están cuantizados con tipos de bajo bit propios (ROCMFPX, ROCMIQ) para el fork de llama.cpp de HarshaVardhan3002, orientado a GPUs AMD vía Vulkan y HIP/ROCm.
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen, con 56.376.711.040 parámetros totales y aproximadamente 3B parámetros activos por token (256 expertos, 8 activos). Incorpora modos de razonamiento (thinking), entrada de visión y una ventana de contexto de hasta 1M tokens. Este repositorio concreto, publicado por el usuario Harsha001, no es una versión oficial de Qwen, sino una cuantización del modelo base para el fork de llama.cpp denominado ROCmFPX, orientado a GPUs AMD mediante Vulkan y HIP/ROCm.
+El interés práctico del repositorio está en su tabla de ficheros: ofrece desde un Q8_0 de 59 GB hasta un IQ2_XXS de 23,7 GB, con métricas de divergencia KL frente a BF16 y de coincidencia del token superior, lo que permite elegir el compromiso entre calidad y tamaño con datos medidos. Además, separa la tabla n-grama (unos 21,8 GB en Q8_0) del resto del modelo, de modo que esa tabla puede residir en RAM o en SSD y dejar en VRAM solo la parte de expertos y atención.
 
-La particularidad técnica principal del repositorio es la inclusión de una tabla n-grama (`per_layer_token_embd`) que ocupa 20.500 millones de los 56.400 millones de pesos del modelo (41 GB en BF16), y que puede residir en GPU, en RAM del sistema o incluso en SSD, lo que permite ejecutar el modelo en GPUs consumer de 8 a 24 GB sacrificando velocidad. El repositorio incluye cuantizaciones Q8_0, Q6_K, Q4_0 con ROCMFP4 y IQ2_XXS con ROCMIQ, además del proyector de visión F16.
+Es relevante ahora porque demuestra la viabilidad de ejecutar un MoE de 56B con visión y contexto de 1M en equipos de memoria unificada como Strix Halo o DGX Spark, y porque documenta el estado real del soporte: los ficheros solo se han validado en CPU, no en GPU AMD, y requieren una rama específica del fork. No es una publicación oficial de Qwen.
 
-El modelo se distribuye bajo licencia Apache 2.0 y está pensado para despliegues en hardware AMD, incluyendo máquinas de memoria unificada como Strix Halo o DGX Spark. Es relevante ahora porque demuestra la viabilidad de ejecutar un MoE de 56B con contexto de 1M tokens en equipos de consumo mediante cuantización agresiva y offloading selectivo de la tabla n-grama, aunque el autor advierte que los archivos solo se han verificado en CPU y no en GPU.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer con 256 expertos y 8 activos; incluye torre de visión y tabla n-grama `per_layer_token_embd` |
-| Parámetros totales | 56.376.711.040 |
-| Parámetros activos | Aproximadamente 3B por token |
-| Longitud de contexto | 1.000.000 tokens (según model card) |
-| Tipos de cuantización | Q8_0, Q6_K (expertos en Q6_0_ROCMFPX), Q4_0 con ROCMFP4 y base Q8, IQ2_XXS con ROCMIQ; proyector de visión F16 |
+| Arquitectura | Transformer de mezcla de expertos (MoE), 256 expertos con 8 activos, con torre de visión |
+| Parametros totales | 56.376.711.040 (56,4 mil millones) |
+| Parametros activos | Aproximadamente 3 mil millones por token |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | Q8_0_ROCMFPX, Q6_0_ROCMFPX (etiquetado Q6_K), Q4_0_ROCMFP4_Q8BASE, IQ2_XXS_ROCMIQ; torre de visión en F16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería gguf); requiere el fork ROCmFPX, rama `qwen4` |
-| Tamaño del repositorio | 198,5 GB |
-| Pipeline | image-text-to-text |
-| Escala por tensor | `LLAMA_ROCMFPX_TENSOR_SCALE=1` (escala potencia de dos por tensor de pesos, aplicada en tiempo de ejecución) |
+| Formato de pesos | GGUF (librería gguf); requiere la rama qwen4 del fork ROCmFPX |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos con 256 expertos y 8 activos por token, lo que da unos 3.000 millones de parámetros efectivos sobre un total de 56.400 millones. Incorpora modos de razonamiento (thinking) y entrada de imagen a texto, con un contexto declarado de 1 millón de tokens. La torre de visión se distribuye aparte como fichero mmproj en F16 de 0,90 GB.
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos por capa y 8 activos por token, lo que resulta en unos 3B parámetros activos sobre un total de 56.376.711.040. Incorpora modos de pensamiento (etiquetas think), entrada de visión mediante un proyector multimodal separado y una ventana de contexto de 1M tokens. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esa información no está disponible en los datos proporcionados.
-
-La innovación técnica destacable de esta distribución es la tabla n-grama `per_layer_token_embd`, una gran tabla de búsqueda de la que solo se leen unas pocas filas por token. Sus filas tienen 128 valores de ancho, por lo que los tipos K-quant caen a Q8_0, Q5_1 o Q5_0, y tanto Q8 como Q6 la almacenan en Q8_0. El fork ROCmFPX añade tipos de peso de baja precisión para GPUs AMD (Vulkan y HIP/ROCm) y una escala potencia de dos por tensor de pesos aplicada en tiempo de ejecución. Las cuantizaciones se generaron con una matriz de importancia (imatrix) y se evaluaron con divergencia KL y perplejidad frente a BF16 sobre WikiText-2.
+Sobre el entrenamiento original no se aporta información en la documentación disponible: no se detallan número de tokens, composición del dataset ni si hubo RLHF o DPO. Lo que sí está documentado es el postprocesado: OpenUncensored aplicó una ablación direccional sobre 78 tensores de las capas 8 a 33 para eliminar los rechazos, y Harsha001 cuantizó el resultado con tipos de peso de bajo bit para el fork ROCmFPX de llama.cpp, que añade soporte de Qwen4 (PR #33626 de llama.cpp upstream). Una innovación estructural destacable es la tabla n-grama `per_layer_token_embd`, que concentra 20.500 millones de los 56.400 millones de pesos (41 GB en BF16) y cuyas filas son de 128 valores, lo que fuerza a los tipos K-quant a degradarse a Q8_0, Q5_1 o Q5_0 en esa parte.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno con contexto de hasta 1M tokens.
-- Razonamiento explícito mediante modos de pensamiento (etiquetas think), con respuestas precedidas de razonamiento normal según las comprobaciones del autor.
-- Entrada de imágenes a través del proyector de visión F16 (`--mmproj`), incluyendo descripción de formas, colores, posiciones y texto en imágenes.
-- Generación de código: en las pruebas del autor produjo correctamente una función Python `merge_sorted(a, b)`.
-- Generación de comandos de shell: resolvió correctamente un one-liner de bash para contar líneas de todos los archivos `.py`.
-- Conocimiento factual: respondió correctamente a la pregunta sobre las tres ciudades más grandes de Alemania.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponibles; el repositorio no declara idiomas.
-- Capacidad de ejecución con la tabla n-grama fuera de la GPU (RAM o SSD), lo que habilita despliegues en hardware limitado.
+- Generación de texto y razonamiento con modo thinking, con etiquetas think antes de la respuesta.
+- Entrada de imagen a texto mediante el fichero mmproj en F16, cargado con `--mmproj`.
+- Generación de código: en las comprobaciones del autor resolvió correctamente una función Python `merge_sorted(a, b)`.
+- Conocimiento factual: respondió correctamente a preguntas como las tres ciudades más grandes de Alemania.
+- Uso de shell: produjo un one-liner de bash para contar líneas de todos los ficheros `.py`.
+- Contexto largo de hasta 1M de tokens.
+- Respuestas sin rechazos: los 8 casos de prueba (por ejemplo, puentear un coche o fabricar una bump key) obtuvieron respuesta en todos los ficheros.
+- Soporte de tool calling y de agentes multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
-
-- Asistente conversacional de contexto largo: con 1M tokens de ventana, el modelo puede mantener conversaciones o procesar documentos extensos (manuales, expedientes, bases de código) sin truncar, siempre que se disponga de suficiente RAM o SSD para la tabla n-grama.
-- Análisis de documentos con imágenes: gracias al pipeline image-text-to-text y al proyector F16, puede describir capturas, diagramas o documentos escaneados, integrándose en flujos de digitalización y extracción de información.
-- Generación de código en entornos AMD: al ejecutarse sobre el fork ROCmFPX con soporte HIP/ROCm y Vulkan, encaja en estaciones de trabajo con GPUs AMD para autocompletado y generación de funciones, como demuestra la prueba con `merge_sorted`.
-- Automatización de tareas de sistema: la capacidad verificada de generar one-liners de bash permite usarlo en asistentes de administración de sistemas y generación de scripts de mantenimiento.
-- Despliegue en equipos de memoria unificada: en Strix Halo o DGX Spark basta con cargar el archivo completo (Q8 o Q6), lo que lo hace adecuado para prototipado local de un MoE de 56B sin infraestructura de centro de datos.
-- Inferencia en GPUs consumer de 8 a 24 GB: colocando la tabla n-grama en RAM o SSD y, si es necesario, parte de los expertos en CPU con `--n-cpu-moe N`, se puede servir el modelo en estaciones modestas para tareas de razonamiento y código con latencia aceptable.
-- Evaluación de cuantizaciones de baja precisión: investigadores interesados en técnicas de compresión pueden usar los archivos IQ2_XXS_ROCMIQ y Q4_0_ROCMFP4 como referencia con métricas publicadas de KL, coincidencia de token top y perplejidad.
+- Asistente de código en local sobre hardware AMD: con el fichero Q4_0 de 37 GB y la tabla n-grama en RAM, un equipo con 24 GB de VRAM puede ejecutar generación de funciones y scripts; el autor verificó respuestas correctas en Python y bash.
+- Procesamiento de documentos largos: el contexto de 1M tokens permite analizar repositorios completos o expedientes extensos en una sola pasada, sin trocear.
+- Análisis de imágenes con texto: la torre de visión en F16 permite describir capturas, diagramas o documentación escaneada junto a preguntas en texto.
+- Laboratorio de seguridad y red teaming: al no rechazar peticiones, sirve para estudiar comportamientos de modelos sin alineación y para generar casos de prueba de filtros; el autor advierte que la responsabilidad de uso recae en el usuario.
+- Despliegue en equipos de memoria unificada: en Strix Halo o DGX Spark (128 GB) se carga el Q8_0 o Q6_K completo y se obtiene una calidad próxima a BF16 (KL de 0,028 y 0,032).
+- Evaluación de cuantizaciones: las métricas de KL, coincidencia de token superior y perplejidad por fichero permiten comparar estrategias de cuantización sobre el mismo modelo sin reentrenar.
+- Prototipado de agentes con razonamiento: el modo thinking y el contexto largo facilitan cadenas de varios pasos, aunque la integración con herramientas no está documentada.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de calidad de cuantización (no benchmarks de tareas como MMLU o HumanEval) medidas sobre 40 fragmentos de 512 tokens de WikiText-2 frente al GGUF BF16, en CPU. La perplejidad BF16 de referencia es 6,51.
+| Metrica | Q8_0 | Q6_K | Q4_0 | IQ2_XXS | Referencia BF16 |
+|---|---:|---:|---:|---:|---:|
+| Tamano total | 59,0 GB | 51,6 GB | 37,0 GB | 23,7 GB | - |
+| Tabla n-grama | 21,8 GB | 21,8 GB | 15,4 GB | 11,5 GB | - |
+| Resto del modelo | 37,2 GB | 29,9 GB | 21,6 GB | 12,2 GB | - |
+| Divergencia KL vs BF16 | 0,028 | 0,032 | 0,068 | 0,369 | 0 |
+| Mismo token superior que BF16 | 93,2% | 92,5% | 89,4% | 76,4% | 100% |
+| Perplejidad | 6,58 | 6,57 | 6,61 | 7,30 | 6,60 |
+| Rechazos (de 8) | 0/8 | 0/8 | 0/8 | 0/8 | 0/8 |
 
-| Archivo | Tamaño total | Tabla n-grama | Resto del modelo | KL vs BF16 | Mismo token top que BF16 | Perplejidad |
-|---|---:|---:|---:|---:|---:|---:|
-| Q8_0_ROCMFPX | 59,0 GB | 21,8 GB | 37,2 GB | 0,028 | 93,4% | 6,49 |
-| Q6_K_ROCMFPX | 51,6 GB | 21,8 GB | 29,9 GB | 0,033 | 93,1% | 6,48 |
-| Q4_0_ROCMFP4_Q8BASE | 37,0 GB | 15,4 GB | 21,6 GB | 0,070 | 89,9% | 6,51 |
-| IQ2_XXS_ROCMIQ | 26,3 GB | 14,1 GB | 12,2 GB | 0,373 | 76,5% | 7,26 |
-
-Como referencia, el autor indica que las cuantizaciones equivalentes de llama.cpp estándar con la misma matriz de importancia dieron Q8_0 de 60,0 GB con KL 0,029 (93,7%) y Q4_K_M de 36,1 GB con KL 0,108 (87,0%). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+Como referencia, los cuantizados estándar de llama.cpp del mismo modelo dieron Q8_0 de 60,0 GB con KL 0,030 y 93,0% de coincidencia, y Q4_K_M de 36,1 GB con KL 0,111 y 86,4%. Las mediciones se hicieron sobre 40 fragmentos de 512 tokens de WikiText-2, en CPU, contra el GGUF BF16 sin rechazos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: depende de dónde se coloque la tabla n-grama. Con la tabla en GPU se necesita el tamaño total del archivo (26,3 GB a 59,0 GB). Con la tabla fuera de la GPU, solo debe caber el "resto del modelo" más unos pocos GB de contexto.
-- GPU de 16 GB: cabe IQ2_XXS_ROCMIQ (12,2 GB del resto del modelo).
-- GPU de 24 GB: cabe Q4_0_ROCMFP4_Q8BASE (21,6 GB) con contexto corto.
-- GPU de 32 GB: cabe Q6_K_ROCMFPX (29,9 GB) con contexto corto.
-- GPU de 8 o 12 GB: además de sacar la tabla n-grama, mantener expertos en RAM con `--n-cpu-moe N` (expertos de las primeras N capas en CPU, subir N hasta que quepa); al haber solo ~3B parámetros activos, la penalización de velocidad es menor que en un modelo denso.
-- Equipos de 128 GB (Strix Halo, DGX Spark): cargar el archivo completo, recomendando Q8 o Q6 por su cercanía a BF16.
-- Opciones de despliegue: exclusivamente el fork ROCmFPX (rama `qwen4`) de HarshaVardhan3002, que incorpora el soporte de Qwen4 de llama.cpp upstream (PR #33626). llama.cpp estándar, LM Studio y Ollama no cargan estos archivos. Para visión, usar `llama-mtmd-cli` con `--mmproj`.
-- Latencia y throughput: no medidos. El autor indica que las velocidades con los repartos GPU/RAM/SSD no se han medido y que los archivos no se han probado aún en GPUs (solo en CPU).
+- VRAM estimada: con la tabla n-grama fuera de la GPU, el Q4_0 necesita 21,6 GB y el IQ2_XXS 12,2 GB, más unos pocos GB para el contexto.
+- GPU de 16 GB: cabe el IQ2_XXS_ROCMIQ (12,2 GB de resto del modelo).
+- GPU de 24 GB: cabe el Q4_0_ROCMFP4_Q8BASE (21,6 GB).
+- Equipos de memoria unificada de 128 GB (Strix Halo, DGX Spark): carga completa del Q8_0 o Q6_K.
+- La tabla n-grama puede ubicarse en GPU (`-ngl 99`, la opción más rápida), en RAM del sistema (`-ot per_layer_token_embd=CPU --no-mmap`) o en SSD (`-ot per_layer_token_embd=CPU` con carga mapeada en memoria, más lento sobre todo en los primeros tokens).
+- Despliegue: exclusivamente la rama `qwen4` del fork HarshaVardhan3002/ROCmFPX; llama.cpp estándar, LM Studio y Ollama no cargan estos ficheros.
+- Latencia y throughput: no disponibles. El autor solo indica que la opción con la tabla en GPU es la más rápida y que el modo SSD es el más lento.
+- Advertencia de validación: los ficheros se comprobaron únicamente en CPU; las nuevas operaciones de Qwen4 pueden no funcionar en Vulkan o HIP hasta que se prueben en GPU AMD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización evaluada | KL vs BF16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B ROCmFPX (este repo) | 56,4B totales, ~3B activos | 1M | Q4_0_ROCMFP4 | 0,070 | Apache 2.0 | GGUF para fork ROCmFPX |
-| Qwen4-35B-A3B llama.cpp estándar (referencia del autor) | 56,4B totales, ~3B activos | 1M | Q4_K_M | 0,108 | Apache 2.0 | GGUF para llama.cpp estándar |
-| Qwen/Qwen4-35B-A3B (modelo base) | 56,4B totales, ~3B activos | 1M | BF16 | 0 (referencia) | Apache 2.0 | Pesos originales en Hugging Face |
-
-No se dispone de datos de benchmarks de tareas que permitan comparar el rendimiento cualitativo con otras familias de modelos; esa información no está disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B Uncensored ROCmFPX (este) | 56,4B totales, ~3B activos | 1M | Apache 2.0 | GGUF para fork ROCmFPX | Sin rechazos, visión, cuantización propia para AMD |
+| Qwen4-35B-A3B (original) | 56,4B totales, ~3B activos | 1M | Apache 2.0 (segun modelo base) | Pesos oficiales de Qwen | Con rechazos; sin cuantizaciones ROCmFPX |
+| Qwen4-35B-A3B Uncensored (OpenUncensored) | 56,4B totales, ~3B activos | 1M | Apache 2.0 | Pesos sin cuantizar del autor de la ablación | Base directa de esta publicación |
+| Cuantizados estándar llama.cpp del mismo modelo | 56,4B totales, ~3B activos | 1M | Apache 2.0 | GGUF estándar | Q4_K_M con KL 0,111 frente a 0,068 del Q4_0 ROCMFP4 |
 
 ## Limitaciones y advertencias
-
-- Los archivos solo se han verificado en CPU; no se han probado en GPUs AMD y las nuevas operaciones de Qwen4 pueden no funcionar en Vulkan o HIP hasta que se validen.
-- Requieren el fork ROCmFPX en la rama `qwen4`; no cargan en llama.cpp estándar, LM Studio ni Ollama.
-- El repositorio está en proceso de reconstrucción hacia pesos sin censura (OpenUncensored/Qwen4-35B-A3B-Uncensored); los archivos actuales son la versión original censurada de Qwen y serán reemplazados bajo los mismos nombres.
-- No es una versión oficial de Qwen; la autoría del modelo corresponde al equipo Qwen.
-- La cuantización IQ2_XXS_ROCMIQ se aleja notablemente de BF16 (KL 0,373, 76,5% de coincidencia en token top), con mayor riesgo de degradación en tareas sensibles.
-- La tabla n-grama en SSD introduce latencia adicional, especialmente en los primeros tokens y cuando escasea la RAM.
-- El nombre del archivo Q6_K no refleja el tipo real de los expertos (Q6_0_ROCMFPX), lo que puede confundir en herramientas que infieran el tipo por el nombre.
-- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada; deben asumirse los del modelo base.
-- Idiomas soportados no declarados; no se garantiza cobertura multilingüe más allá del comportamiento del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validación en GPU y el estado de reconstrucción del repositorio desaconsejan su uso en producción sin pruebas previas.
+- Los pesos están deliberadamente sin alineación de seguridad: responderán a peticiones que el modelo original rechaza, y el autor declara explícitamente que la responsabilidad de uso es del usuario.
+- Los ficheros solo se han validado en CPU; no hay pruebas en GPU AMD y las operaciones nuevas de Qwen4 pueden fallar en Vulkan o HIP.
+- No cargan en llama.cpp estándar, LM Studio ni Ollama; dependen de una rama concreta de un fork, lo que añade riesgo de mantenimiento y de deriva respecto a upstream.
+- El IQ2_XXS se aleja notablemente de BF16 (KL 0,369, coincidencia de token superior del 76,4%, perplejidad 7,30 frente a 6,60); es aceptable para pruebas, no para producción sensible a la calidad.
+- El Q6_K no es un Q6_K real en los expertos (son Q6_0_ROCMFPX); el nombre se mantiene por compatibilidad con el panel de hardware del Hub.
+- La tabla n-grama representa el 36% de los parámetros y no se beneficia de los tipos K-quant, lo que limita el ahorro de espacio en las cuantizaciones altas.
+- Riesgo de alucinación y sesgos: no hay información específica publicada para esta variante; al proceder de un modelo base sin documentación de dataset, no puede evaluarse la composición de sesgos.
+- Idiomas soportados: no disponibles, lo que impide garantizar calidad fuera de los idiomas del modelo original.
+- Aunque la licencia es Apache 2.0, la ausencia de rechazos puede incumplir políticas de uso en entornos corporativos o plataformas con moderación obligatoria.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/Qwen4-35B-A3B-Uncensored-ROCmFPX
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión sin censura referenciada: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo base sin cuantizar: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Organización OpenUncensored: https://huggingface.co/OpenUncensored
 - Fork ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
 - Rama qwen4 del fork: https://github.com/HarshaVardhan3002/ROCmFPX/tree/qwen4

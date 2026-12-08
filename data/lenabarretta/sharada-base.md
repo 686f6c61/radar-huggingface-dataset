@@ -2,155 +2,119 @@
 
 ## Resumen
 
-Sharada-base es un encoder de 150 millones de parametros construido sobre `answerdotai/ModernBERT-base` que resuelve tareas de clasificacion de texto como una decision tipada en una sola pasada forward. En lugar de generar texto o de tener un conjunto fijo de clases en los pesos, recibe el texto, una pregunta y una lista de opciones, y devuelve una probabilidad calibrada por cada opcion. Esto permite usarlo como clasificador zero-shot sin reentrenamiento cuando el conjunto de etiquetas cambia.
+Sharada-base es un encoder de 150 millones de parámetros desarrollado por Lena Barretta (lenabarretta) que convierte la clasificación de texto en un proceso de decisión tipada en un único forward pass. A diferencia de un clasificador convencional, las etiquetas candidatas forman parte de la entrada, no de los pesos, de modo que el modelo puede responder a conjuntos de etiquetas con los que nunca fue entrenado. El modelo está construido sobre `answerdotai/ModernBERT-base` y se distribuye con licencia Apache 2.0.
 
-Lo desarrolla la autora que firma como lenabarretta y se publica bajo licencia Apache 2.0, con el codigo de entrenamiento e inferencia en el paquete `sharada` (instalable via pip) y el repositorio GitHub del proyecto. Esta pensado explicitamente para fine-tuning ligero: el flujo previsto es ajustar el modelo con unos cientos de ejemplos etiquetados propios, con retencion de un 20 por ciento para validacion, early stopping y ajuste de una temperatura por tarea.
+El modelo resuelve el problema del enrutamiento y la clasificación con conjuntos de etiquetas cambiantes: en lugar de reentrenar un clasificador por cada tarea, se envía el texto, una pregunta y una lista de opciones, y se obtiene una probabilidad por opción. Soporta tres tipos de pregunta (`choice` para etiquetas sin orden, `scale` para pasos ordenados y `binary` para sí/no) y está calibrado con una temperatura ajustada por tarea.
 
-Su relevancia actual esta en el nicho de enrutamiento y decision con incertidumbre: el modelo reporta una probabilidad por opcion, con errores de calibracion (ECE) en torno a 0,02-0,09 en la mayoria de los conjuntos medidos, y con un coste de 19,8 ms por pregunta. Frente a un LLM generativo que debe producir y parsear una etiqueta, aqui la etiqueta forma parte de la entrada y la salida es directamente un vector de probabilidades.
+Es relevante para equipos que necesitan enrutadores de tickets, clasificación de intenciones o etiquetado flexible con requisitos de calibración (ECE bajo) y latencia reducida (19,8 ms por pregunta), sin depender de un modelo generativo. La librería asociada, `sharada`, permite ajuste fino con unos cientos de ejemplos propios y guardado del modelo calibrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer bidireccional basado en `answerdotai/ModernBERT-base`, con esquema de decision sobre opciones tipadas |
-| Parametros totales | 150.196.993 (aproximadamente 150M, segun safetensors) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Hasta 256 tokens de texto, mas 48 tokens para la pregunta y 12 tokens por opcion |
-| Tipos de cuantizacion | No disponible (el repositorio contiene pesos safetensors de 0,6 GB, compatibles con fp32) |
-| Idiomas soportados | No disponible en la model card |
+| Arquitectura | Encoder transformer (ModernBERT-base) con ramas de opción independientes |
+| Parametros totales | 150.196.993 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens de texto, más 48 para la pregunta y 12 por opción |
+| Tipos de cuantizacion | no disponible (pesos float16 en disco, float32 en memoria; el autor indica que es formato de almacenamiento, no cuantización) |
+| Idiomas soportados | no disponible (el dataset de entrenamiento incluye un conjunto multilingüe agrupado, pero no se declaran idiomas oficiales) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Libreria de carga | `sharada` (paquete Python propio, `DecisionModel`) |
-| Pipeline declarado | `zero-shot-classification` / `text-classification` |
-| Tipos de pregunta | `choice` (etiquetas no ordenadas), `scale` (pasos ordenados), `binary` (si/no) |
-| Salida | Una probabilidad por opcion en una sola pasada forward |
-| Latencia declarada | 19,8 ms por pregunta |
+| Formato de pesos | safetensors (float16 en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder de ModernBERT-base y anade un esquema de decision donde cada opcion se evalua en su propia rama. Tres propiedades se cumplen por construccion y no por entrenamiento: el orden de las opciones no puede cambiar la respuesta (cada rama de opcion arranca en el mismo position id), la puntuacion de una opcion no depende de que otras opciones se ofrezcan (cada opcion lee el texto, la pregunta y a si misma) y el texto se lee una sola vez independientemente de cuantas preguntas se hagan sobre el. El repositorio incluye tests que verifican las tres propiedades sobre un modelo sin entrenar.
+El modelo parte de `answerdotai/ModernBERT-base` y añade una estructura de decisión por ramas: cada opción candidata se procesa en una rama que comienza en el mismo position id, lee el texto, la pregunta y la propia opción. Esta construcción garantiza tres propiedades por diseño: el orden de las opciones no altera la respuesta, la puntuación de una opción no depende de qué otras opciones se ofrezcan, y el texto se lee una sola vez independientemente del número de preguntas formuladas. La salida es una probabilidad por opción en un único forward pass.
 
-El entrenamiento uso 488.991 ejemplos procedentes de 32 conjuntos publicos de etiquetas (intenciones, topicos, puntuaciones de resenas, emocion, toxicidad, spam y entailment), durante 15.000 pasos con batch de 32, optimizador AdamW con tasa de aprendizaje 3e-05, schedule coseno y perdida de entropia cruzada. Los pesos publicados corresponden al paso 14.000 de 15.000, elegido por ser el mejor en datos de validacion: a partir de ahi el modelo no mejora en acierto y solo incrementa su confianza. Durante el entrenamiento se barajaron las opciones, se mostraron conjuntos largos de etiquetas como subconjuntos muestreados y se formularon varias redacciones de la pregunta para cada conjunto, con el objetivo de que el modelo lea las opciones y la pregunta en lugar de sus posiciones.
+El entrenamiento utilizó 488.991 ejemplos procedentes de 32 conjuntos de etiquetas públicos (intenciones, temas, puntuaciones de reseñas, emoción, toxicidad, spam y entailment), durante 15.000 pasos con batch de 32, optimizador AdamW con tasa de aprendizaje 3e-05, schedule coseno y pérdida de entropía cruzada. Los pesos publicados corresponden al paso 14.000, el mejor medido en datos de validación; más allá de ese punto el modelo no mejora en acierto y solo incrementa su confianza. Se reservaron 6 conjuntos de etiquetas completamente fuera del entrenamiento (arxiv-category, claim-veracity, massive-scenario, medical-pair, poem-tone, subjective). Durante el entrenamiento se barajaron las opciones, se mostraron subconjuntos muestreados de conjuntos largos y se formularon varias redacciones de la pregunta por conjunto, de modo que el modelo aprende a leer opciones y pregunta en lugar de sus posiciones. Se ajustó una temperatura por conjunto de etiquetas sobre los mismos datos de validación.
 
 ## Capacidades
 
-- Clasificacion zero-shot: acepta conjuntos de etiquetas no vistos durante el entrenamiento y devuelve una distribucion de probabilidad sobre ellos.
-- Decision tipada en una sola pasada forward, sin generacion de texto ni parseo posterior de la salida.
-- Tres modos de pregunta: eleccion entre etiquetas no ordenadas, escala con pasos ordenados y decision binaria.
-- Salida calibrada: una probabilidad por opcion, con una temperatura ajustable por conjunto de etiquetas.
-- Enrutamiento de tickets y textos hacia equipos o categorias definidas en tiempo de peticion.
-- Fine-tuning sobre unos cientos de ejemplos etiquetados propios mediante el metodo `fit`, con retencion automatica del 20 por ciento, early stopping y ajuste de temperatura por tarea.
-- Reutilizacion del mismo calculo de texto para varias preguntas, ya que el texto se lee una sola vez.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible (el modelo no genera texto).
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo "thinking": no disponible.
+- Clasificación zero-shot con conjuntos de etiquetas arbitrarios, incluidos conjuntos nunca vistos en entrenamiento.
+- Tres modalidades de pregunta: `choice` (etiquetas sin orden), `scale` (pasos ordenados) y `binary` (sí/no).
+- Salida de una probabilidad calibrada por opción en un único forward pass, sin generación ni parseo posterior.
+- Independencia del orden de las opciones y del conjunto de opciones ofrecidas.
+- Lectura única del texto para múltiples preguntas sobre el mismo texto.
+- Ajuste fino con unos cientos de ejemplos etiquetados propios, con retención del 20 %, early stopping y ajuste de temperatura por tarea.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un clasificador, no un generador).
+- No dispone de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: con la pregunta "que equipo deberia gestionar esto" y las opciones de equipos disponibles, el modelo devuelve una probabilidad por equipo que permite derivar automaticamente o escalar a revision humana cuando la confianza es baja.
-- Moderacion de contenido: usando el modo binario o de escala sobre conjuntos como toxic-comment, hateful u offensive, con probabilidades calibradas que permiten fijar umbrales de accion coherentes con la tasa de falsos positivos asumible.
-- Analisis de sentimiento y tono en resenas: los conjuntos review-stars, app-stars y sentence-tone (modo `scale`) permiten extraer puntuaciones ordenadas de resenas de producto o tiendas de aplicaciones.
-- Deteccion de spam en formularios y comentarios: con dos opciones, el conjunto spam alcanza 0,992 de exactitud y un ECE de 0,010, lo que lo hace apto para filtrado automatico con umbral alto.
-- Etiquetado de intenciones en asistentes conversacionales: las pruebas con 151 intenciones de clinc y 77 de banking, ofrecidas todas a la vez, replican el escenario real de un asistente que debe elegir entre su catalogo completo de intenciones.
-- Clasificacion de documentos y noticias por seccion o topico: news-section y newsgroup cubren taxonomias cerradas pequenas y medianas, utiles para enrutar contenido en un CMS.
-- Deteccion de entailment y parafrasis: los conjuntos entailment, entailment-short, paraphrase y same-meaning permiten construir componentes de verificacion de afirmaciones o deduplicacion de textos.
-- Filtrado previo (pre-routing) ante un LLM caro: dado el coste de 19,8 ms por pregunta, el modelo puede decidir si una consulta requiere un modelo generativo o puede resolverse con una respuesta predefinida.
-- Analisis de emocion en redes sociales: emotion, tweet-emotion y fine-emotion ofrecen una granularidad de 4 a 28 etiquetas sobre texto corto.
+- Enrutamiento de tickets de soporte: se envía el texto del ticket, la pregunta "¿qué equipo debe gestionarlo?" y las opciones de equipo; el modelo devuelve la probabilidad por equipo y permite derivar a revisión humana cuando la confianza es baja. Adecuado por su calibración (ECE de 0,027 en banking-intent) y su latencia de 19,8 ms.
+- Clasificación de intenciones en asistentes conversacionales: con 151 intenciones ofrecidas simultáneamente alcanza 0,908 de accuracy en clinc-intent, sin reentrenar al añadir nuevas intenciones.
+- Moderación de contenido: detección binaria de toxicidad o spam con probabilidades calibradas (0,930 de accuracy y ECE de 0,022 en toxic-comment; 0,992 en spam), útil para umbrales operativos configurables.
+- Análisis de sentimiento y puntuación de reseñas: modo `scale` para estrellas o tono, con probabilidades por paso ordenado (0,720 en app-stars, 0,646 en review-stars).
+- Etiquetado de temas y secciones editoriales: clasificación de noticias en secciones (0,942 en news-section) o temas de foro (0,756 en forum-topic) con conjuntos de etiquetas definidos por el cliente.
+- Deduplicación y detección de paráfrasis: pregunta binaria de equivalencia semántica entre dos textos, útil en pipelines de ingesta documental.
+- Extracción de tipo de entidad: clasificación de entidades en 14 tipos con 0,992 de accuracy, integrable en etapas de preprocesado de NER.
+- Enrutamiento multi-etiqueta en producción: al no depender del orden ni del conjunto de opciones, permite cambiar el catálogo de etiquetas sin redeploy del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre ejemplos de validacion, ofreciendo todas las etiquetas a la vez (por ejemplo, las 151 intenciones de clinc o las 77 de banking) y con una temperatura ajustada por conjunto sobre esos mismos ejemplos. ECE es el error de calibracion esperado sobre 15 bandas de igual tamano. Las filas marcadas como *unseen* corresponden a conjuntos de etiquetas excluidos por completo del entrenamiento.
+Resultados medidos en ejemplos de validación, con todas las etiquetas ofrecidas a la vez y una temperatura por conjunto de etiquetas ajustada sobre los mismos datos. ECE es el error de calibración esperado sobre 15 bandas.
 
-| Conjunto de etiquetas | Opciones | Tipo | Exactitud | Log loss | ECE | T |
-|---|---|---|---|---|---|---|
-| clinc-intent | 151 | choice | 0,908 | 0,353 | 0,037 | 0,944 |
-| banking-intent | 77 | choice | 0,879 | 0,438 | 0,027 | 1,189 |
-| massive-intent | 59 | choice | 0,867 | 0,500 | 0,038 | 1,26 |
-| question-type-fine | 50 | choice | 0,912 | 0,298 | 0,043 | 1,189 |
-| fine-emotion | 28 | choice | 0,583 | 1,295 | 0,054 | 1,122 |
-| newsgroup | 20 | choice | 0,695 | 0,884 | 0,047 | 1,26 |
-| entity-type | 14 | choice | 0,992 | 0,021 | 0,006 | 0,891 |
-| forum-topic | 10 | choice | 0,756 | 0,758 | 0,058 | 1,0 |
-| question-type | 6 | choice | 0,979 | 0,097 | 0,020 | 1,414 |
-| emotion | 6 | choice | 0,897 | 0,247 | 0,030 | 1,26 |
-| app-stars | 5 | scale | 0,720 | 0,806 | 0,054 | 0,944 |
-| review-stars | 5 | scale | 0,646 | 0,730 | 0,072 | 0,944 |
-| sentence-tone | 5 | scale | 0,617 | 0,954 | 0,091 | 1,414 |
-| news-section | 4 | choice | 0,942 | 0,155 | 0,023 | 0,794 |
-| tweet-emotion | 4 | choice | 0,846 | 0,447 | 0,067 | 1,059 |
-| entailment-short | 3 | scale | 0,892 | 0,307 | 0,029 | 0,891 |
-| entailment | 3 | scale | 0,833 | 0,448 | 0,044 | 1,122 |
-| tweet-sentiment | 3 | scale | 0,693 | 0,683 | 0,038 | 1,26 |
-| spam | 2 | binary | 0,992 | 0,024 | 0,010 | 1,122 |
-| product-tone | 2 | scale | 0,957 | 0,105 | 0,024 | 0,944 |
-| movie-verdict | 2 | scale | 0,930 | 0,149 | 0,048 | 1,122 |
-| toxic-comment | 2 | binary | 0,930 | 0,185 | 0,022 | 1,059 |
-| short-verdict | 2 | scale | 0,929 | 0,151 | 0,042 | 1,059 |
-| paraphrase | 2 | binary | 0,907 | 0,231 | 0,030 | 1,26 |
-| answers-question | 2 | binary | 0,894 | 0,252 | 0,030 | 0,944 |
-| offensive | 2 | binary | 0,847 | 0,326 | 0,035 | 0,944 |
-| hateful | 2 | binary | 0,833 | 0,382 | 0,045 | 1,26 |
-| same-question | 2 | binary | 0,831 | 0,367 | 0,029 | 1,0 |
-| follows | 2 | binary | 0,817 | 0,408 | 0,044 | 1,335 |
-| same-meaning | 2 | binary | 0,817 | 0,433 | 0,053 | 1,498 |
-| grammatical | 2 | binary | 0,790 | 0,445 | 0,030 | 1,414 |
-| irony | 2 | binary | 0,733 | 0,513 | 0,044 | 0,794 |
+| Conjunto de etiquetas | Opciones | Tipo | Entrenado con | Medido en | Accuracy | Log loss | ECE | T |
+|---|---|---|---|---|---|---|---|---|
+| clinc-intent | 151 | choice | 24.000 | 480 | 0,908 | 0,353 | 0,037 | 0,944 |
+| banking-intent | 77 | choice | 19.986 | 480 | 0,879 | 0,438 | 0,027 | 1,189 |
+| massive-intent | 59 | choice | 23.028 | 480 | 0,867 | 0,500 | 0,038 | 1,26 |
+| question-type-fine | 50 | choice | 10.904 | 240 | 0,912 | 0,298 | 0,043 | 1,189 |
+| fine-emotion | 28 | choice | 18.000 | 360 | 0,583 | 1,295 | 0,054 | 1,122 |
+| newsgroup | 20 | choice | 14.592 | 292 | 0,695 | 0,884 | 0,047 | 1,26 |
+| entity-type | 14 | choice | 18.000 | 360 | 0,992 | 0,021 | 0,006 | 0,891 |
+| forum-topic | 10 | choice | 18.000 | 360 | 0,756 | 0,758 | 0,058 | 1,0 |
+| question-type | 6 | choice | 10.904 | 240 | 0,979 | 0,097 | 0,020 | 1,414 |
+| emotion | 6 | choice | 15.000 | 300 | 0,897 | 0,247 | 0,030 | 1,26 |
+| app-stars | 5 | scale | 15.000 | 300 | 0,720 | 0,806 | 0,054 | 0,944 |
+| review-stars | 5 | scale | 24.000 | 480 | 0,646 | 0,730 | 0,072 | 0,944 |
+| sentence-tone | 5 | scale | 15.000 | 300 | 0,617 | 0,954 | 0,091 | 1,414 |
+| news-section | 4 | choice | 18.000 | 360 | 0,942 | 0,155 | 0,023 | 0,794 |
+| tweet-emotion | 4 | choice | 6.514 | 240 | 0,846 | 0,447 | 0,067 | 1,059 |
+| entailment-short | 3 | scale | 18.000 | 360 | 0,892 | 0,307 | 0,029 | 0,891 |
+| entailment | 3 | scale | 24.000 | 480 | 0,833 | 0,448 | 0,044 | 1,122 |
+| tweet-sentiment | 3 | scale | 15.000 | 300 | 0,693 | 0,683 | 0,038 | 1,26 |
+| spam | 2 | binary | 10.034 | 240 | 0,992 | 0,024 | 0,010 | 1,122 |
+| product-tone | 2 | scale | 15.000 | 300 | 0,957 | 0,105 | 0,024 | 0,944 |
+| movie-verdict | 2 | scale | 15.000 | 300 | 0,930 | 0,149 | 0,048 | 1,122 |
+| toxic-comment | 2 | binary | 15.000 | 300 | 0,930 | 0,185 | 0,022 | 1,059 |
+| short-verdict | 2 | scale | 12.000 | 240 | 0,929 | 0,151 | 0,042 | 1,059 |
+| paraphrase | 2 | binary | 15.000 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Conjuntos de etiquetas nunca vistos en entrenamiento:
-
-| Conjunto de etiquetas | Opciones | Tipo | Exactitud | Log loss | ECE | T |
-|---|---|---|---|---|---|---|
-| massive-scenario *(unseen)* | 18 | choice | 0,733 | 0,800 | 0,065 | 1,059 |
-| arxiv-category *(unseen)* | 11 | choice | 0,317 | 1,649 | 0,143 | 1,888 |
-| claim-veracity *(unseen)* | 4 | choice | 0,544 | 1,176 | 0,126 | 1,26 |
-| poem-tone *(unseen)* | 4 | scale | 0,375 | 1,267 | 0,107 | 2,52 |
-| medical-pair *(unseen)* | 2 | binary | 0,739 | 0,548 | 0,037 | 1,682 |
-| subjective *(unseen)* | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-Los datos de la fila `subjective` aparecen truncados en la model card, por lo que no se reproducen. No se han publicado resultados de benchmarks estandar tipo MMLU, HumanEval o GSM8K, ni comparaciones directas con otros modelos dentro de la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el modelo no es generativo y no aplica a ese tipo de evaluaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp32 segun el tamano del repositorio; alrededor de 0,3 GB en fp16/bf16 y unos 0,15 GB en int8. Estas cifras son estimaciones a partir del numero de parametros, no datos publicados.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre para el modelo en fp32, incluidas integradas modernas. No se requieren aceleradores de datacenter.
-- Cabe en GPU de consumo: si. Modelos como RTX 3060, RTX 4060, RTX 4090 o incluso portatiles con GPU integrada pueden ejecutarlo sobradamente; el cuello de botella es la latencia, no la memoria.
-- CPU: viable para cargas de baja concurrencia dado el tamano de 150M de parametros, aunque la model card no publica cifras de latencia en CPU.
-- Opciones de despliegue: la via documentada es el paquete `sharada` con `DecisionModel.from_pretrained`. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni llama.cpp/GGUF en la informacion disponible.
-- Latencia: 19,8 ms por pregunta, segun la model card. No se especifica el hardware usado para esa medicion.
-- Throughput: no disponible.
-- Fine-tuning: segun la model card, es viable ajustar con unos cientos de ejemplos etiquetados propios en el mismo entorno de desarrollo; no se publican requisitos de VRAM para el ajuste.
+- VRAM estimada para inferencia: los pesos son de 150 millones de parámetros en float16 (unos 300 MB); en memoria se cargan en float32 (unos 600 MB), más el overhead de activaciones, por lo que una GPU con 2-4 GB es suficiente.
+- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM; A100, H100 o L40S para despliegues de alto throughput; RTX 4090, RTX 3090, RTX 4060 Ti o superiores para producción en un solo nodo.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más, incluidas GTX 1650, RTX 3050 y similares.
+- Opciones de despliegue: la librería oficial `sharada` (`pip install sharada`) con `DecisionModel.from_pretrained`; al estar basado en ModernBERT, puede exportarse a formatos compatibles con ONNX Runtime, TorchScript o infraestructura estándar de Hugging Face Transformers para servir tras una API.
+- Latencia y throughput: 19,8 ms por pregunta según el autor; el texto se lee una sola vez, por lo que múltiples preguntas sobre el mismo texto comparten el coste de codificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lenabarretta/sharada-base | 150M | 256 tokens de texto + pregunta y opciones | Encoder de decision tipada con probabilidades calibradas | Apache 2.0 | Hugging Face + paquete `sharada` |
-| answerdotai/ModernBERT-base (modelo base) | 149M | 8.192 tokens declarados por el modelo base | Encoder transformer generalista | Apache 2.0 | Hugging Face |
-| google-bert/bert-base-uncased | 110M | 512 tokens | Encoder transformer clasico | Apache 2.0 | Hugging Face |
-| Clasificadores NLI zero-shot tipo DeBERTa-v3 (por ejemplo los entrenados sobre MNLI) | Del orden de 180M-435M segun variante | 512-1.024 tokens segun variante | Clasificacion zero-shot via entailment | MIT o Apache 2.0 segun variante | Hugging Face |
+| lenabarretta/sharada-base | 150 M | 256 tokens de texto + 48 de pregunta + 12 por opción | Clasificación zero-shot con opciones en la entrada y calibración por tarea | Apache 2.0 | Hugging Face, librería `sharada` |
+| answerdotai/ModernBERT-base | 149 M | 8.192 tokens | Encoder base para ajuste fino supervisado por tarea | Apache 2.0 | Hugging Face |
+| facebook/bart-large-mnli | 407 M | 1.024 tokens | Clasificación zero-shot NLI (entailment por etiqueta) | MIT | Hugging Face |
+| MoritzLaurer/deberta-v3-base-zeroshot-v2.0 | 184 M | 512 tokens | Clasificación zero-shot NLI | MIT | Hugging Face |
 
-No se dispone de resultados comparativos directos entre sharada-base y estas alternativas sobre los mismos conjuntos de evaluacion, por lo que no se incluyen cifras de rendimiento relativas. La diferencia principal de diseno es que los modelos NLI zero-shot reformulan cada etiqueta como una hipotesis de entailment, mientras que sharada-base puntua cada opcion en una rama propia y garantiza invariancia al orden y a la composicion del conjunto de opciones.
+La comparación con modelos NLI zero-shot es la más directa: sharada-base se diferencia por soportar tipos de pregunta `choice`, `scale` y `binary`, por la independencia del orden y del conjunto de opciones, y por ofrecer calibración explícita (ECE por conjunto de etiquetas). No se dispone de comparaciones directas de accuracy entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card no declara idiomas soportados. Los conjuntos de datos de entrenamiento citados (intenciones, resenas, emocion, toxicidad) son mayoritariamente en ingles, por lo que el rendimiento en castellano no esta caracterizado y debe validarse antes de usarlo en produccion.
-- Contexto limitado: el texto se trunca a 256 tokens, mas 48 para la pregunta y 12 por opcion. Textos largos requieren troceado previo.
-- Categorias dificiles: en conjuntos con etiquetas subjetivas o de grano fino el rendimiento cae de forma notable. fine-emotion queda en 0,583 de exactitud con 28 opciones, poem-tone en 0,375 y arxiv-category en 0,317, ambos sin entrenamiento previo.
-- Degradacion en dominios fuera de distribucion: los conjuntos *unseen* con mayor dificultad (arxiv-category, claim-veracity, poem-tone) muestran tambien un ECE mas alto (0,107-0,143), es decir, la calibracion se deteriora precisamente donde baja el acierto.
-- Riesgo de sobreconfianza: la model card indica que, mas alla del paso 14.000 de entrenamiento, el modelo deja de mejorar en acierto y solo aumenta su certeza. Conviene monitorizar la calibracion con datos propios.
-- Calibracion dependiente de la temperatura: las temperaturas publicadas se ajustaron sobre los mismos ejemplos de validacion usados para medir el ECE, por lo que el ECE reportado en cada conjunto puede ser optimista respecto a datos completamente nuevos.
-- Alucinacion: al no generar texto, no existe riesgo de alucinacion en el sentido clasico; el riesgo equivalente es asignar alta probabilidad a una etiqueta incorrecta, especialmente con conjuntos de etiquetas muy grandes o poco representados.
-- Ajuste necesario para uso serio: el flujo previsto incluye fine-tuning con unos cientos de ejemplos propios y ajuste de temperatura por tarea; usar los pesos publicados directamente sin este paso puede dar calibraciones pobres.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, con obligacion de conservar el aviso de licencia y de atribucion. No se declaran restricciones adicionales, pero se recomienda revisar las licencias de los 32 conjuntos de datos de entrenamiento si el modelo se va a redistribuir.
-- Madurez: el repositorio registra 0 descargas y 1 like, con fecha de creacion y actualizacion muy recientes. No hay evidencia de uso en produccion por terceros ni de mantenimiento continuado.
-- Fila de benchmarks incompleta: los resultados del conjunto `subjective` aparecen truncados en la model card original.
+- Es un encoder clasificador, no un generador: no produce texto libre, no razona en varios pasos y no soporta tool calling ni agentes.
+- La longitud de contexto es corta: 256 tokens de texto más 48 para la pregunta y 12 por opción; textos largos deben truncarse o dividirse.
+- No se declaran idiomas oficialmente soportados; el rendimiento fuera de los idiomas representados en el entrenamiento no está garantizado.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de sobreconfianza: el autor advierte que más allá del paso 14.000 el modelo "solo crece en certeza" sin mejorar el acierto, y que conjuntos con pocas muestras de validación (por ejemplo, 96 ejemplos) pueden variar un punto entero de accuracy con un solo cambio de respuesta.
+- Algunos conjuntos muestran accuracy moderada o baja (fine-emotion 0,583; sentence-tone 0,617; review-stars 0,646), por lo que no es adecuado para tareas de alta precisión sin ajuste fino propio.
+- La calibración depende de la temperatura ajustada por conjunto de etiquetas; en conjuntos nuevos sin ajuste, las probabilidades pueden no estar calibradas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los 32 conjuntos de datos de entrenamiento originales si se redistribuye el modelo en productos regulados.
+- El modelo tiene un uso muy limitado (45 descargas y 1 like en el momento de la consulta), por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lenabarretta/sharada-base
-- Repositorio de codigo y ejemplos: https://github.com/LenaBarretta/sharada
-- Nota de diseno y experimentos: https://lenatriestounderstand.com/notes/llm/024-rlcr/
+- Repositorio de código, ejemplos y entrenamiento: https://github.com/LenaBarretta/sharada
+- Notas de diseño y experimentos: https://lenatriestounderstand.com/notes/llm/024-rlcr/
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-
-Nota: la busqueda web realizada no ha devuelto ningun resultado relacionado con este modelo; los unicos enlaces utiles son los que figuran en la propia model card del autor.

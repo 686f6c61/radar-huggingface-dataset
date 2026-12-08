@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "benzoin16/OpenReasoning-Nemotron-7B-JEE-Math",
+  "slug": "benzoin16-openreasoning-nemotron-7b-jee-math",
+  "author": "benzoin16",
+  "url": "https://huggingface.co/benzoin16/OpenReasoning-Nemotron-7B-JEE-Math",
+  "created_at": "2026-12-08T19:43:16.000Z",
+  "updated_at": "2026-12-08T19:52:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "text-generation-inference",
+    "unsloth",
+    "conversational",
+    "en",
+    "base_model:nvidia/OpenReasoning-Nemotron-7B",
+    "base_model:finetune:nvidia/OpenReasoning-Nemotron-7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 15242694070,
+  "storage_human": "15.2 GB",
+  "context_length": null,
+  "base_model": "nvidia/OpenReasoning-Nemotron-7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

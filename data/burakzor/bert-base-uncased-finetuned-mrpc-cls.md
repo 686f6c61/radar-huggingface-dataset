@@ -2,97 +2,95 @@
 
 ## Resumen
 
-bert-base-uncased-finetuned-mrpc-cls es un ajuste fino de BERT-base sobre la tarea MRPC (Microsoft Research Paraphrase Corpus) del benchmark GLUE, orientado a la deteccion de parafrasis como clasificacion binaria de pares de frases. Lo publica el usuario burakzor en Hugging Face y emplea la cabeza `BertForSequenceClassification`, que proyecta la representacion del token [CLS] mediante una capa lineal hasta dos etiquetas: 0 = not_equivalent y 1 = equivalent.
+bert-base-uncased-finetuned-mrpc-cls es un modelo de clasificación de texto obtenido mediante fine-tuning de google-bert/bert-base-uncased sobre la tarea MRPC (Microsoft Research Paraphrase Corpus) del benchmark GLUE. Lo desarrolla el usuario de Hugging Face burakzor y su propósito concreto es la detección de paráfrasis: determinar si dos frases son equivalentes semánticamente o no. El modelo se publica como un checkpoint de `BertForSequenceClassification` con una cabeza lineal sobre la representación del token [CLS].
 
-El modelo parte de google-bert/bert-base-uncased, un transformer encoder de 12 capas y 109.483.778 parametros, y se ha entrenado durante 5 epocas con una longitud maxima de secuencia de 128 tokens y un learning rate de 3.810e-05 seleccionado mediante Optuna sobre el conjunto de validacion. El resultado reportado por el autor es una precision de validacion de 0.8676 y de test de 0.8522.
+Se trata de un modelo encoder-only de la familia BERT, con 109.483.778 parámetros totales y un repositorio de 0,9 GB en formato safetensors. La longitud máxima de secuencia utilizada en el entrenamiento y recomendada para la tokenización es de 128 tokens, lo que limita su uso a pares de frases cortas. Los hiperparámetros se seleccionaron mediante búsqueda con Optuna sobre el conjunto de validación.
 
-Su relevancia es acotada: se trata de un artefacto de fine-tuning con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados, por lo que debe evaluarse como una implementacion de referencia para clasificacion de pares de frases en ingles y no como un modelo de proposito general. No incorpora generacion de texto, tool calling ni capacidades de agente.
+Su relevancia es acotada y práctica: sirve como componente ligero y rápido para tareas de deduplicación, agrupación de preguntas similares o filtrado de contenido casi idéntico, donde no se necesita un modelo generativo grande. No es un modelo de propósito general ni soporta generación de texto, tool calling ni razonamiento multi-paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT-base), 12 capas, cabeza de clasificacion lineal sobre [CLS] |
+| Arquitectura | Transformer encoder-only (BERT base) con cabeza de clasificación lineal sobre [CLS] |
 | Parametros totales | 109.483.778 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud maxima de entrenamiento y tokenizacion recomendada); limite arquitectonico de BERT-base: 512 tokens |
-| Tipos de cuantizacion | No disponible (el repo solo publica safetensors en fp32) |
-| Idiomas soportados | No disponible (el modelo base es uncased en ingles; el autor no declara idiomas) |
-| Licencia | No disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (longitud máxima de secuencia usada en el fine-tuning) |
+| Tipos de cuantizacion | no disponible (el repo publica safetensors en precisión original; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (el modelo base es mayoritariamente inglés, pero la model card no lo declara) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder bidireccional tipo BERT-base: 12 capas, dimension oculta de 768, 12 cabezas de atencion y vocabulario WordPiece de 30.522 tokens en su version uncased. Sobre la salida del token [CLS] se aplica un dropout de 0.361 y una capa lineal de 768 a 2 dimensiones. El par de frases se introduce como una unica secuencia separada por el token [SEP], con segment embeddings para distinguir ambas oraciones.
+El modelo parte de google-bert/bert-base-uncased, un transformer encoder-only con 12 capas, atención multi-cabeza bidireccional y tokenización WordPiece en minúsculas. Sobre la salida del token [CLS] se añade una cabeza lineal con dropout para clasificación binaria. El fine-tuning se realizó con `BertForSequenceClassification` sobre el split MRPC de GLUE, con los siguientes hiperparámetros: learning rate 3,393e-05, 4 épocas, longitud máxima de secuencia 128, dropout del clasificador 0,455, batch size 32, optimizador AdamW con weight decay 0,01, scheduler lineal y 10% de warm-up. La selección de hiperparámetros se hizo con Optuna sobre el conjunto de validación.
 
-El entrenamiento se realizo sobre el split MRPC de nyu-mll/glue con AdamW (weight decay 0.01), schedule lineal con 10% de warm-up, batch size de 32, 5 epocas y max_length de 128. Los hiperparametros se seleccionaron con Optuna sobre el conjunto de validacion. No se documenta el numero total de tokens de entrenamiento, la composicion del dataset mas alla de MRPC, ni si hubo tecnicas adicionales como DPO o RLHF (no aplicables en un encoder de clasificacion). La metrica reportada es accuracy.
+No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset más allá de la referencia a nyu-mll/glue, ni si hubo etapas de RLHF o DPO (no aplicables en un encoder de clasificación). Tampoco se describen innovaciones técnicas adicionales como decodificación especulativa o atención lineal; el modelo es un fine-tuning estándar de BERT.
 
 ## Capacidades
 
-- Clasificacion binaria de pares de frases: determina si dos oraciones son equivalentes en significado (parafrasis) o no.
-- Deteccion de parafrasis en ingles sobre textos de hasta 128 tokens.
-- Extraccion de representaciones contextuales del token [CLS] utilizable como embedding de par de frases.
-- No soporta generacion de texto, razonamiento multi-paso ni matematicas.
+- Clasificación binaria de pares de frases: etiqueta 0 = not_equivalent, 1 = equivalent.
+- Detección de paráfrasis en inglés (dominio de MRPC).
+- Inferencia rápida y ligera gracias a su tamaño de 109M de parámetros y contexto de 128 tokens.
+- No soporta generación de texto.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni planificacion.
-- Capacidades multilingues: no declaradas; el modelo base es uncased en ingles.
-- No dispone de modo thinking, vision ni audio.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües no declaradas; el modelo base es principalmente inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Deduplicacion de preguntas frecuentes: dado un par de preguntas de un corpus de soporte, el modelo clasifica si son equivalentes para fusionar entradas redundantes; encaja por su entrenamiento especifico en MRPC y su bajo coste de inferencia (109M parametros).
-- Deteccion de duplicados en ingesta de noticias: comparar titulares o resumenes de dos fuentes para marcar cobertura solapada, con umbral sobre la probabilidad de la etiqueta 1.
-- Filtrado de reformulaciones en pipelines de anotacion: preetiquetar pares de frases como equivalentes o no equivalentes antes de la revision humana, reduciendo el coste de anotacion.
-- Evaluacion de calidad de traduccion o resumen: comparar la salida del sistema con una referencia para detectar si preserva el significado, usando el modelo como clasificador de similitud semantica aproximada.
-- Deteccion de near-duplicates en busqueda interna: puntuar pares documento-consulta para descartar resultados redundantes en un motor de busqueda corporativo.
-- Control de calidad en generacion de contenido: verificar que dos variantes de un mismo mensaje comercial mantienen el mismo significado antes de publicarlas.
-
-En todos los casos el uso esta limitado a pares de frases en ingles y a secuencias de hasta 128 tokens, por lo que no es adecuado para documentos largos sin truncado previo.
+- Deduplicación de preguntas en foros o bases de conocimiento: dado un par de preguntas, el modelo devuelve si son equivalentes, lo que permite agrupar consultas repetidas antes de asignarlas a un sistema de respuesta.
+- Filtrado de contenido casi idéntico en pipelines de ingesta: comparar titulares o descripciones de artículos para evitar duplicados en un índice de búsqueda, aprovechando la ventana de 128 tokens suficiente para frases cortas.
+- Agrupación de tickets de soporte: clasificar pares de incidencias como equivalentes para consolidar colas de atención y reducir el volumen de tickets redundantes.
+- Detección de reformulaciones en moderación de contenido: identificar mensajes que repiten una misma afirmación con distintas palabras para aplicar políticas de forma consistente.
+- Evaluación de paráfrasis en sistemas de aumento de datos: validar que las frases generadas por aumentación conservan el significado original antes de incorporarlas a un dataset de entrenamiento.
+- Componente de ranking en búsqueda semántica ligera: puntuar pares consulta-documento cortos como señal auxiliar de relevancia en entornos con recursos limitados.
+- Verificación de consistencia en bases de datos de preguntas frecuentes: comprobar que dos entradas de una FAQ no son equivalentes antes de publicarlas.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Validation accuracy (MRPC) | 0.8676 |
-| Test accuracy (MRPC) | 0.8522 |
+| Validation accuracy (MRPC) | 0,8848 |
+| Test accuracy (MRPC) | 0,8441 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con modelos similares por parte del autor.
+No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo está especializado en clasificación de pares de frases.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0.44 GB solo para pesos (109,5M parametros x 4 bytes), mas activaciones y overhead del runtime; en la practica cabe en cualquier GPU consumer con 2 GB o mas.
-- En fp16: aproximadamente 0.22 GB de pesos; la cuantizacion a int8 reduciria a unos 0.11 GB, aunque no se publican pesos cuantizados.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, GTX 1660) es suficiente; tambien funciona en CPU para lotes pequenos.
-- Cabe holgadamente en GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: transformers con PyTorch, ONNX Runtime, TorchScript, vLLM (soporte de encoders limitado), TGI y llama.cpp no son la via natural para un encoder de clasificacion; la opcion mas directa es un endpoint de inferencia con transformers o un servicio tipo FastAPI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano y arquitectura se espera un throughput alto en GPU y aceptable en CPU para lotes pequenos.
+- VRAM estimada para inferencia: en torno a 0,5-1 GB en fp32 para los 109M de parámetros, más el overhead de activaciones con secuencias de 128 tokens; en fp16 aproximadamente la mitad.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en T4, RTX 3060, RTX 4090, A100 y H100, aunque estas últimas están sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers con PyTorch, ONNX Runtime, Text Embeddings Inference (TEI) para clasificación, o exportación a GGUF para llama.cpp aunque no se documenta oficialmente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| burakzor/bert-base-uncased-finetuned-mrpc-cls | 109,5M | 128 tokens (entrenamiento) | Clasificacion de pares MRPC | No disponible | Hugging Face, 0 descargas |
-| google-bert/bert-base-uncased | 110M | 512 tokens | Modelo base preentrenado | Apache 2.0 | Hugging Face, ampliamente usado |
-| textattack/bert-base-uncased-MRPC | ~110M | 128 tokens | Clasificacion MRPC | Apache 2.0 | Hugging Face, con descargas y evaluacion publica |
-| roberta-base (fine-tune MRPC) | ~125M | 512 tokens | Clasificacion MRPC | MIT | Hugging Face, multiples variantes |
+| burakzor/bert-base-uncased-finetuned-mrpc-cls | 109,5M | 128 tokens | Clasificación de paráfrasis (MRPC) | no disponible | Hugging Face |
+| google-bert/bert-base-uncased | 110M | 512 tokens | Modelo base (MLM) | Apache 2.0 (modelo base) | Hugging Face |
+| RoBERTa-base fine-tuned en MRPC | ~125M | 512 tokens | Clasificación de paráfrasis | MIT (modelo base) | Hugging Face |
+| DeBERTa-v3-base fine-tuned en MRPC | ~184M | 512 tokens | Clasificación de paráfrasis | MIT (modelo base) | Hugging Face |
 
-La comparativa se limita a caracteristicas estructurales: no se dispone de resultados de benchmarks de este modelo frente a las alternativas mas alla de la accuracy reportada por el autor, por lo que no es posible establecer una comparacion de rendimiento fiable.
+La comparativa se basa en las características conocidas de los modelos base; no se dispone de resultados de benchmarks de las alternativas en la información proporcionada para comparar accuracy de forma directa. El modelo de burakzor destaca por un contexto reducido (128 tokens) frente a los 512 típicos de los modelos base, lo que limita su uso a pares de frases cortas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al derivar de BERT-base uncased hereda los sesgos de su corpus de preentrenamiento (principalmente ingles y de fuentes web).
-- Riesgo de alucinacion: no aplica en sentido generativo, pero el clasificador puede producir falsos positivos y falsos negativos en pares ambiguos o con negacion.
-- Limitacion de contexto: max_length de 128 tokens; pares mas largos se truncan y pierden informacion.
-- Limitacion de idioma: no se declaran idiomas soportados; el modelo base es uncased en ingles, por lo que el rendimiento en castellano no esta garantizado.
-- Licencia: no disponible, lo que impide confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base (Apache 2.0 en google-bert/bert-base-uncased) antes de desplegar.
-- Cero descargas y cero likes: no hay evidencia de uso en produccion ni validacion independiente de las metricas reportadas.
-- Las metricas de accuracy se reportan sin intervalos de confianza ni detalles del split de test, lo que limita su interpretabilidad.
-- No se publican pesos cuantizados ni scripts de inferencia; el despliegue requiere construir el pipeline manualmente con transformers.
+- Contexto limitado a 128 tokens: pares de frases más largas se truncan, lo que puede degradar la clasificación.
+- Entrenado exclusivamente en MRPC (inglés, dominio periodístico); el rendimiento fuera de ese dominio no está validado y puede caer significativamente.
+- Licencia no disponible: no se puede confirmar el uso comercial sin contactar con el autor; el modelo base es Apache 2.0 pero el fine-tuning no declara licencia.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas en pares ambiguos o con negaciones.
+- Sesgos heredados de BERT base y del corpus MRPC, que no están documentados en la model card.
+- Sin datos sobre composición del dataset de entrenamiento ni evaluación de robustez; el test accuracy de 0,8441 indica margen de error apreciable en producción.
+- No soporta otras tareas de clasificación sin reentrenamiento de la cabeza.
+- Repositorio con pocas descargas (41) y sin mantenimiento documentado; no hay garantías de soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/burakzor/bert-base-uncased-finetuned-mrpc-cls
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
-- Dataset GLUE MRPC: https://huggingface.co/datasets/nyu-mll/glue
+- Dataset GLUE (nyu-mll/glue): https://huggingface.co/datasets/nyu-mll/glue
 - Paper de BERT: https://arxiv.org/abs/1810.04805
-- Paper de GLUE: https://arxiv.org/abs/1804.07461
+- Benchmark GLUE: https://gluebenchmark.com/

@@ -2,87 +2,89 @@
 
 ## Resumen
 
-DFD-HR es un detector de vídeo manipulado (deepfake) desarrollado por Vector Institute como parte del protocolo MARS. El modelo se construye sobre un codificador CLIP ViT-L/14 congelado al que se le añaden adaptadores de mezcla de expertos (MoE) entrenables, routers de tokens y de capas, y una cabeza de clasificación binaria. La tarea que resuelve es la clasificación de vídeo en dos clases (auténtico frente a manipulado), puntuando cada fotograma y agregando la puntuación a nivel de clip y de vídeo.
+DFD-HR (MARS) es un detector de deepfakes en vídeo desarrollado por Vector Institute. Se trata de una reimplementación del baseline DFD-HR original (Sun et al., CVPR 2026) entrenada bajo el protocolo MARS del propio Vector Institute, por lo que sus pesos y resultados numéricos no coinciden con los del paper original. El modelo clasifica cada fotograma de un vídeo como auténtico o manipulado y agrega las puntuaciones por clip para emitir un veredicto a nivel de vídeo.
 
-El modelo es relevante porque es una reimplementación del baseline DFD-HR (Sun et al., CVPR 2026) entrenada bajo el protocolo MARS, lo que permite comparaciones homogéneas con otros detectores del mismo marco. Con 103,7 millones de parámetros totales en los componentes entrenables (el codificador CLIP congelado se descarga aparte), ofrece una arquitectura eficiente que combina la representación visual de CLIP con adaptadores ligeros y enrutamiento dinámico para reducir cómputo en las últimas capas.
+Arquitectura basada en un encoder CLIP ViT-L/14 congelado al que se le acoplan adaptadores de mezcla de expertos (MoE) entrenables, junto con routers de token y de capa. El modelo completo cuenta con 103.671.938 parámetros, de los cuales solo los adaptadores, routers y la cabeza de clasificación son entrenables; el encoder CLIP se descarga aparte desde OpenAI. El repositorio ocupa 4,5 GB e incluye pesos en safetensors (415 MB, sin encoder) y en ONNX (1,64 GB en fp32 y 0,83 GB en fp16).
 
-La información disponible no incluye detalles sobre el conjunto de datos de entrenamiento, el número de tokens vistos, ni resultados de benchmarks. La model card se centra en la arquitectura, el formato de entrada y las instrucciones de uso, y advierte explícitamente de que las puntuaciones no están calibradas y de que el umbral de decisión debe elegirse sobre datos de validación propios.
+Es relevante ahora porque ofrece un pipeline listo para producción con ONNX Runtime, sin necesidad de PyTorch ni del repositorio de código, y publica rangos de percentiles calibrados sobre vídeos auténticos y manipulados. Su licencia Apache 2.0 facilita el uso comercial, algo poco habitual en detectores de deepfakes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-L/14 congelado con adaptadores MoE entrenables, routers de tokens y de capas, y cabeza de clasificación |
-| Parámetros totales | 103.671.938 (componentes entrenables; el codificador CLIP ViT-L/14 congelado se descarga por separado) |
-| Parámetros activos | no disponible (no es un MoE de parámetros activos en el sentido habitual; los adaptadores MoE son ligeros y el enrutamiento opera sobre tokens y capas) |
-| Longitud de contexto | no aplica (modelo de clasificación de vídeo); clips de 64 fotogramas, con muestreo cada 2 fotogramas |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | CLIP ViT-L/14 congelado con adaptadores MoE, routers de token y de capa, y cabeza de clasificación |
+| Parametros totales | 103.671.938 |
+| Parametros activos | no disponible (no es un MoE de decodificación; los adaptadores MoE son internos por capa) |
+| Longitud de contexto | no aplica (modelo de visión por vídeo); entrada de 64 fotogramas por clip |
+| Tipos de cuantizacion | float32 y float16 en ONNX; safetensors en precisión de entrenamiento |
+| Idiomas soportados | no disponible (modelo de clasificación visual, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (415 MB, solo adaptadores, routers y cabeza), ONNX (1,63 GB, grafo completo con codificador congelado incluido) |
+| Formato de pesos | safetensors, ONNX (fp32 y fp16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un codificador CLIP ViT-L/14 congelado. Sobre él se añaden adaptadores de mezcla de expertos entrenables. Cada fotograma se procesa dos veces: como una vista global de 224 x 224 y como 2 x 2 teselas de 224 x 224 recortadas del fotograma de 448 x 448. En los últimos bloques, un router de tokens deja pasar solo los tokens con mayor puntuación y un router de capas permite que una vista se detenga antes, reduciendo el cómputo. La puntuación del clip es la media de las puntuaciones de los fotogramas.
+El modelo parte de un encoder CLIP ViT-L/14 congelado. Cada fotograma se procesa dos veces: como vista global de 224 x 224 y como cuatro teselas de 224 x 224 extraídas de un fotograma redimensionado a 448 x 448. En los últimos bloques, un router de tokens selecciona únicamente los tokens con mayor puntuación y un router de capa permite que una vista termine antes de tiempo, reduciendo el coste computacional. La puntuación de clip es la media de las puntuaciones de los fotogramas, y la puntuación de vídeo es la media de probabilidades de manipulación sobre todos sus clips.
 
-El entrenamiento se realizó bajo el protocolo MARS, con 4 GPU NVIDIA A40 durante 86,1 horas-GPU (24,8 kWh, 1,6054 kg CO2eq medidos con CodeCarbon en Ontario, Canadá). La model card no especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. Tampoco se detalla el proceso de selección de checkpoint más allá de indicar que sigue el protocolo MARS.
+El entrenamiento se realizó mediante fine-tuning sobre 4 GPU NVIDIA A40 durante 86,11 horas GPU, con un consumo medido de 24,80 kWh y 1,6054 kg de CO2 equivalente (CodeCarbon, región de Ontario, Canadá). Los datos, la optimización y la selección de checkpoint siguen el protocolo MARS, no el del paper original de DFD-HR. No se especifica en la información disponible el número de tokens ni la composición exacta del dataset de entrenamiento.
 
 ## Capacidades
 
-- Clasificación binaria de vídeo: auténtico frente a manipulado, con salida de probabilidad por clip y puntuación agregada por vídeo.
-- Detección de deepfakes y falsificaciones de vídeo (tags: deepfake-detection, video-forgery-detection).
-- Procesamiento de vídeo con muestreo temporal (cada 2 fotogramas) y agregación por clips de 64 fotogramas.
-- Manejo de clips cortos o vídeos cortos mediante relleno con repetición del último fotograma y máscara `n_valid`.
-- Inferencia en PyTorch (safetensors) o en ONNX Runtime (CPU o GPU), sin necesidad del repositorio de código en el caso ONNX.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
+- Clasificación binaria de fotogramas de vídeo como auténticos o manipulados (deepfake detection).
+- Detección de falsificaciones a nivel de vídeo mediante agregación de puntuaciones por clip.
+- Procesamiento de vídeo por clips de 64 fotogramas con stride de 2 (se conservan los fotogramas 0, 2, 4...).
+- Manejo de vídeos cortos o clips incompletos mediante padding por repetición del último fotograma y máscara `n_valid`.
+- Inferencia sin PyTorch mediante ONNX Runtime (CPU o GPU), con grafos fp32 y fp16.
+- Salida de probabilidad calibrable (`fake_prob`) y logits por clip.
+- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es un clasificador visual puro.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas de vídeo: el modelo puntúa cada clip de 64 fotogramas y agrega la probabilidad de manipulación por vídeo, lo que permite filtrar contenido sospechoso antes de la revisión humana. Es adecuado porque su arquitectura ligera (adaptadores sobre CLIP congelado) permite procesar vídeos con un coste computacional moderado.
-- Verificación de autenticidad en medios de comunicación: un redactor puede pasar un vídeo recibido por el modelo y obtener una puntuación de manipulación para decidir si lo publica o lo escala a verificación. La salida ONNX permite integrarlo en una herramienta de escritorio sin dependencias de PyTorch.
-- Análisis forense de vídeo en entornos con GPU limitada: al poder ejecutarse con ONNX Runtime en CPU o GPU, el modelo se puede desplegar en estaciones de trabajo sin aceleradores dedicados, manteniendo el codificador CLIP congelado dentro del grafo ONNX.
-- Detección de deepfakes en procesos de verificación de identidad (KYC): el modelo puede puntuar vídeos de prueba de vida y marcar aquellos con alta probabilidad de manipulación para revisión manual, usando un umbral calibrado sobre datos propios de validación.
-- Investigación en detección de falsificaciones: al ser una reimplementación del baseline DFD-HR bajo el protocolo MARS, sirve como punto de comparación reproducible para nuevos detectores, con pesos en safetensors y configuración YAML legible por el paquete `mars`.
-- Monitorización de campañas de desinformación: integrado en un pipeline que descarga vídeos de redes sociales y los puntúa por lotes, el modelo permite priorizar la revisión de aquellos con mayor probabilidad de manipulación, aprovechando la agregación por clips para vídeos largos.
-- Evaluación de herramientas de generación de vídeo: para medir la fidelidad de un generador o de una técnica de edición, se puede usar el modelo como discriminador automático y comparar la distribución de puntuaciones entre vídeos reales y generados.
+- Moderación de contenido en plataformas de vídeo: integración del grafo ONNX en el pipeline de subida para puntuar cada vídeo y marcar automáticamente aquellos con alta probabilidad de manipulación antes de la revisión humana.
+- Verificación periodística: análisis de clips virales para detectar posibles deepfakes antes de su publicación, usando los percentiles de `usual_ranges.json` como referencia de decisión.
+- Detección de fraude por suplantación de identidad en videollamadas o KYC: puntuación de fotogramas en tiempo casi real con ONNX Runtime en GPU para señalar vídeos sintéticos.
+- Monitorización de campañas de desinformación: procesamiento por lotes de grandes volúmenes de vídeo con batch 2 en ONNX Runtime, agregando puntuaciones por clip para priorizar la revisión.
+- Forense digital: generación de informes periciales con la probabilidad por clip y por vídeo, apoyándose en los rangos de percentiles publicados para justificar umbrales.
+- Investigación en detección de deepfakes: uso como baseline reproducible bajo el protocolo MARS para comparar con otros detectores, con pesos safetensors y código disponible en GitHub.
+- Despliegue en entornos sin PyTorch: uso del grafo ONNX completo (encoder incluido) en servicios ligeros con solo ONNX Runtime, útil en infraestructuras con restricciones de dependencias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de métricas (AUC, accuracy, etc.) ni comparaciones numéricas con otros detectores; solo se indica que los números difieren de los del paper original de DFD-HR por seguir el protocolo MARS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El grafo ONNX completo ocupa 1,63 GB en disco; en FP32, la inferencia de un clip de 64 fotogramas a 448 x 448 requiere memoria para activaciones del ViT-L/14, que en la práctica suele situarse en el rango de 4 a 8 GB en GPU, aunque este dato no está confirmado en la información proporcionada.
-- GPU recomendadas: no especificadas en la model card. El entrenamiento se realizó con 4 NVIDIA A40.
-- Cabe en GPU de consumo: no confirmado. El tamaño del grafo ONNX (1,63 GB) y los 103,7 M de parámetros entrenables sugieren que es viable en GPUs de consumo con suficiente VRAM, pero no hay datos oficiales.
-- Opciones de despliegue: ONNX Runtime (CPU o CUDA) con el archivo `model.onnx`; PyTorch con el paquete `mars` y `model.safetensors` (el codificador CLIP se descarga de OpenAI en el primer uso).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el grafo ONNX fp32 ocupa 1,64 GB y el fp16 0,83 GB; el consumo real de GPU por clip se documenta en `serving.json` (batch 1 y 2), pero el valor concreto no está disponible en la información proporcionada.
+- GPU recomendadas: el entrenamiento se realizó en 4 x NVIDIA A40; para inferencia, cualquier GPU con al menos ~2-3 GB libres para el grafo fp16 debería ser suficiente, aunque no se confirma en la información disponible.
+- Cabe en GPU de consumo: probablemente sí en tarjetas con 4 GB o más (RTX 3050, RTX 4060, etc.), dado el tamaño del grafo fp16, aunque no se confirma explícitamente.
+- Opciones de despliegue: ONNX Runtime (GPU o CPU) con `onnxruntime-gpu` o `onnxruntime`; PyTorch con el repositorio `VectorInstitute/mars` y `uv sync` para la versión safetensors.
+- Latencia y throughput: no disponibles; `serving.json` incluye tiempos medidos por clip con ONNX Runtime, pero los valores no se reproducen en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| vector-institute/mars-dfd-hr | 103,7 M (entrenables) | Clips de 64 fotogramas, 448 x 448 | Apache 2.0 | Hugging Face (safetensors y ONNX) |
-| DFD-HR original (Disguiser15/DFD-HR) | no disponible | no disponible | no disponible | Repositorio GitHub citado en la model card |
-| Otros detectores del protocolo MARS | no disponible | no disponible | no disponible | Colección MARS en Hugging Face |
+| vector-institute/mars-dfd-hr | 103,7 M (adaptadores + cabeza; encoder CLIP aparte) | 64 fotogramas por clip, 448 x 448 | Apache 2.0 | Hugging Face, ONNX y safetensors |
+| DFD-HR original (Sun et al., CVPR 2026) | no disponible | no disponible | no disponible | código en GitHub (Disguiser15/DFD-HR) |
+| CLIP ViT-L/14 (openai) | ~428 M | imagen única 224 x 224 | MIT (según OpenAI) | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Las puntuaciones no están calibradas: la model card indica explícitamente que, si se necesita una decisión, el umbral debe elegirse sobre datos de validación del propio entorno.
-- No es el modelo original de DFD-HR ni sus pesos: es una reimplementación entrenada bajo el protocolo MARS, por lo que sus números difieren de los del paper de DFD-HR.
-- No se documentan sesgos conocidos, pero al ser un detector de manipulación entrenado con datos no especificados, puede presentar sesgos hacia determinados tipos de vídeo, cámaras o demografías.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación.
-- Limitaciones de idioma: no aplica directamente (modelo de vídeo), pero no se documenta el rendimiento en vídeos con distintos idiomas, acentos o contextos culturales.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el codificador CLIP subyacente se descarga de OpenAI y su uso queda sujeto a la licencia de CLIP, que no se detalla en la model card.
-- El modelo requiere el repositorio `mars` para la ruta PyTorch; la ruta ONNX es autónoma pero exige preprocesar el vídeo según el formato exacto (448 x 448, muestreo cada 2 fotogramas, normalización CLIP).
-- No se especifican los datos de entrenamiento, lo que dificulta evaluar su cobertura y posibles puntos ciegos.
+- Las puntuaciones no están calibradas; es necesario elegir un umbral sobre datos de validación propios del dominio de uso.
+- Los resultados numéricos no coinciden con los del paper original de DFD-HR, ya que el entrenamiento sigue el protocolo MARS.
+- El encoder CLIP ViT-L/14 no está incluido en `model.safetensors` y se descarga desde OpenAI en el primer uso, lo que requiere conectividad y añade una dependencia externa.
+- El modelo está diseñado para vídeo; no procesa texto, audio ni imágenes estáticas de forma nativa.
+- No se documentan sesgos conocidos ni limitaciones por idioma (no aplica al ser un clasificador visual).
+- Riesgo de falsos positivos y negativos en vídeos con compresión agresiva, baja resolución o manipulaciones no representadas en el conjunto de entrenamiento; no se cuantifica en la información disponible.
+- El padding por repetición del último fotograma en clips cortos puede introducir artefactos que afecten a la puntuación.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base CLIP tiene su propia licencia que debe verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vector-institute/mars-dfd-hr
+- Hugging Face: https://huggingface.co/vector-institute/mars-dfd-hr
 - Paper MARS (arXiv): https://arxiv.org/abs/2611.12508
 - Repositorio de código MARS: https://github.com/VectorInstitute/mars
 - Colección MARS en Hugging Face: https://huggingface.co/vector-institute/mars
 - Código original de DFD-HR: https://github.com/Disguiser15/DFD-HR
+- Modelo base CLIP ViT-L/14: https://huggingface.co/openai/clip-vit-large-patch14

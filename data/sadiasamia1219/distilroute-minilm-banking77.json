@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "sadiasamia1219/distilroute-minilm-banking77",
+  "slug": "sadiasamia1219-distilroute-minilm-banking77",
+  "author": "sadiasamia1219",
+  "url": "https://huggingface.co/sadiasamia1219/distilroute-minilm-banking77",
+  "created_at": "2026-12-08T13:17:44.000Z",
+  "updated_at": "2026-12-08T13:18:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "intent-classification",
+    "knowledge-distillation",
+    "llm-distillation",
+    "int8",
+    "text-classification",
+    "en",
+    "dataset:PolyAI/banking77",
+    "dataset:sadiasamia1219/banking77-gpt-oss-labels",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:quantized:sentence-transformers/all-MiniLM-L6-v2",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 23054383,
+  "storage_human": "23 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Banking77 (test, 3,080 queries)",
+      "metric": null,
+      "value": 0.8594
+    }
+  ],
+  "sources": []
+}

@@ -2,110 +2,103 @@
 
 ## Resumen
 
-Glyd kestrel es un checkpoint cuantizado del modelo Qwen/Qwen3.5-27B, publicado por el autor glyd bajo licencia Apache-2.0. No es un modelo entrenado desde cero, sino una compresion de los pesos originales en bf16 a aproximadamente 6,5 bits por peso, con un unico paso de cuantizacion. El resultado ocupa 22,0 GB en disco frente a los 53,8 GB del bf16 original, lo que supone una reduccion del 59 por ciento en el tamano de descarga.
+Qwen3.5-27B-kestrel es una cuantizacion de un solo paso de los pesos originales en bf16 de Qwen/Qwen3.5-27B, publicada por el usuario glyd bajo el identificador glyd/Qwen3.5-27B-kestrel. No es un modelo nuevo ni un fine-tune: es un checkpoint comprimido a aproximadamente 6,5 bits por peso que reduce el tamano de descarga de 53,8 GB a 22,0 GB, un 59% menos, manteniendo una divergencia KL de 0,00789 respecto al modelo en bf16 medida sobre WikiText-2. El objetivo es claro: hacer que un modelo de clase 27B quepa y funcione con velocidad razonable en GPUs de consumo como la RTX 4090, donde alcanza 40 tokens por segundo.
 
-La relevancia de esta ficha esta en el eje memoria-rendimiento: el checkpoint cabe en 24,0-24,2 GB de VRAM durante la inferencia con contexto de 4.000 tokens, lo que lo sitúa en el rango de una RTX 4090, una L40S o una RTX A6000 de una sola unidad. La cuantizacion no es sin perdidas: la divergencia KL respecto al bf16 medida sobre WikiText-2 es de 0,00789, un valor bajo pero no nulo, que el propio autor publica de forma explicita junto a una alternativa aun mas agresiva (glyd swift, 18,6 GB, KL 0,0173).
+La relevancia practica de esta ficha esta en su caracter de artefacto de despliegue: el checkpoint solo funciona con el motor propietario de Glyd (comando `glyd run`), version 0.33.0 o superior, sobre Linux con GPU NVIDIA y driver 580 o posterior. No es compatible con vLLM ni con transformers por el momento, lo que limita seriamente su adopcion en pipelines convencionales. Ademas, la parte de vision del modelo base no esta incluida: es un checkpoint exclusivamente de texto.
 
-El modelo se ejecuta exclusivamente con el motor propietario de Glyd (`glyd run`), no con vLLM ni con transformers, y requiere Linux con GPU NVIDIA y driver 580 o superior. Ademas, el checkpoint es solo texto: la parte de vision del modelo base Qwen3.5-27B no se incluye. La ventana de contexto probada alcanza los 32.000 tokens en L40S y RTX A6000, aunque no en RTX 4090.
+El modelo base Qwen3.5-27B pertenece a la familia Qwen y se distribuye con licencia Apache-2.0, que se hereda en este checkpoint. Los pesos empaquetados contienen 26.895.998.464 parametros segun la model card del autor, aunque el recuento real de tensores safetensors del repositorio es de 21.884.158.770, diferencia atribuible al empaquetado de la cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen/Qwen3.5-27B; el model card solo indica que el base incluye una parte de vision) |
-| Parametros totales | 26.895.998.464 en el modelo base segun el model card; 21.884.158.770 parametros en safetensors del checkpoint cuantizado |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 32.000 tokens en GPUs con memoria suficiente (L40S, RTX A6000); longitud nativa maxima no disponible |
-| Tipos de cuantizacion | variante unica "kestrel" a ~6,5 bits por peso; no se publican variantes GGUF, AWQ ni GPTQ |
+| Arquitectura | Transformer (heredada de Qwen3.5-27B; detalles de atencion y capas no disponibles) |
+| Parametros totales | 26.895.998.464 segun model card; 21.884.158.770 segun safetensors del repo |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32k tokens (soportado en L40S y RTX A6000; no en RTX 4090) |
+| Tipos de cuantizacion | Unica: kestrel, ~6,5 bits por peso, cuantizacion con perdida (lossy) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 para los pesos (heredada de Qwen/Qwen3.5-27B); el motor Glyd es BUSL-1.1 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (requiere motor Glyd; no compatible con vLLM ni transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base en la documentacion proporcionada. Se trata de una derivacion de Qwen/Qwen3.5-27B, un modelo con 26.895.998.464 parametros segun el model card, y del que se menciona explicitamente que incorpora un componente de vision que este checkpoint no incluye. El pipeline declarado es text-generation y las etiquetas incluyen conversational, ademas de qwen3_5 y kestrel.
+Este checkpoint no introduce entrenamiento nuevo: es una cuantizacion post-entrenamiento de los pesos bf16 de Qwen/Qwen3.5-27B (commit fc05daec), realizada una sola vez desde los pesos originales. La tecnica se denomina "kestrel" en la nomenclatura de Glyd y produce aproximadamente 6,5 bits por peso, lo que situa el checkpoint entre una cuantizacion de 8 bits y una de 4-6 bits en terminos de fidelidad. La divergencia KL frente a bf16 es de 0,00789 sobre WikiText-2, un valor que el autor presenta como referencia de proximidad al modelo original.
 
-El aspecto tecnico destacable no es el entrenamiento, sino el proceso de cuantizacion: los pesos se cuantizaron una sola vez partiendo de los pesos bf16 originales del commit `fc05daec` del modelo base, con un resultado de aproximadamente 6,5 bits por peso. El autor publica la metrica de fidelidad (KL de 0,00789 frente a bf16 sobre WikiText-2) y advierte que la etiqueta "8-bit precision" de Hugging Face cuenta bytes empaquetados, no bits reales por peso. No se documentan datos de entrenamiento, composicion del dataset, ni fases de RLHF o DPO, ya que el checkpoint no introduce entrenamiento adicional.
+La arquitectura interna (tipo de atencion, numero de capas, dimensiones ocultas, uso de MoE o de mecanismos hibridos) corresponde al modelo base Qwen3.5-27B y no se detalla en la informacion disponible. Tampoco se documentan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable es exclusivamente la compresion: el autor publica una comparativa con su propia variante "swift" (18,6 GB, 65% mas pequena, KL 0,0173, 46 tok/s en RTX 4090), lo que permite elegir entre mayor fidelidad o mayor velocidad y menor huella de memoria.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: el pipeline declarado es text-generation y el tag conversational, por lo que el modelo esta orientado a dialogos multi-turno.
-- Capacidades heredadas del base (codigo, matematicas, razonamiento): no detalladas ni verificadas en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidad especial de vision: excluida de forma explicita; el checkpoint es solo texto.
-- Modo de pensamiento (thinking) u otras variantes de decodificacion: no disponible.
-- Ventana de contexto extendida: soporta 32.000 tokens en L40S y RTX A6000.
+- Generacion de texto conversacional y de proposito general, heredada del modelo base Qwen3.5-27B.
+- Razonamiento y matematicas: capacidades propias del modelo base, no verificadas de forma independiente en este checkpoint.
+- Generacion de codigo: presumiblemente soportada por el modelo base, sin benchmarks publicados para esta cuantizacion.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el autor no declara idiomas.
+- Vision: no incluida. El checkpoint es exclusivamente de texto.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en GPU de consumo: con 24,1 GB de VRAM a 4.000 tokens y 40 tok/s en una RTX 4090, permite desplegar un chatbot de baja o media concurrencia en una sola maquina sin clúster.
-- Analisis de documentos largos: en L40S o RTX A6000 la ventana de 32.000 tokens admite resumir informes, contratos o articulos extensos en una unica pasada, sin troceado agresivo.
-- Generacion aumentada por recuperacion (RAG) con muchos fragmentos: la ventana de 32k permite concatenar un numero elevado de pasajes recuperados antes de generar, reduciendo la necesidad de re-ranking fino.
-- Inferencia por lotes en servidor Linux: mediante `glyd run` sobre una L40S o RTX A6000 con driver 580 o superior, para tareas programadas de generacion de texto a escala moderada.
-- Estudio de compromisos de cuantizacion: el KL publicado (0,00789) frente a la alternativa glyd swift (0,0173, 18,6 GB) permite evaluar el equilibrio entre compresion y fidelidad en investigacion de cuantizacion.
-- Sustitucion de bf16 en entornos con VRAM limitada: reduce el peso en disco de 53,8 GB a 22,0 GB y el uso de memoria en GPU a ~24 GB, permitiendo ejecutar un modelo de 27B en hardware que no admite el bf16 completo.
-- Despliegue de prototipos y demos sobre una unica GPU: la latencia de primer token medida (484 ms en RTX 4090, 438 ms en L40S) es adecuada para aplicaciones interactivas no criticas en tiempo real.
+- Despliegue en estacion de trabajo con RTX 4090: con 24,1 GB de memoria en uso a contexto de 4k y 40 tok/s, permite ejecutar un modelo de clase 27B en una GPU de consumo para prototipado y uso interactivo local, siempre que el contexto se mantenga por debajo de 32k.
+- Asistente de codigo en local: el checkpoint cabe en una sola GPU profesional o de consumo alta y puede integrarse en editores o terminales mediante el motor Glyd, evitando enviar codigo propietario a APIs externas.
+- Generacion de documentacion tecnica y resumenes: el contexto de 32k en L40S o RTX A6000 permite procesar documentos largos completos en una pasada, con 31-30 tok/s segun la GPU.
+- Experimentacion con cuantizacion: util para investigadores que quieran medir el impacto de una compresion a ~6,5 bits frente a bf16 (KL 0,00789) en tareas concretas antes de decidir una estrategia de despliegue.
+- Servicio de inferencia de baja concurrencia: en L40S con 32k de contexto y 31 tok/s, adecuado para entornos internos con pocas peticiones simultaneas donde no se justifica un cluster.
+- Evaluacion comparativa de variantes: junto con la variante swift del mismo autor, permite comparar en la misma maquina el equilibrio entre fidelidad (kestrel) y velocidad (swift) para un mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. El autor unicamente publica metricas de fidelidad de cuantizacion y de velocidad.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo publica metricas de fidelidad y de rendimiento de inferencia:
 
-| Modelo | Tamano | Reduccion vs bf16 | KL vs bf16 | RTX 4090 (tok/s) |
-|---|---|---|---|---|
-| bf16 (original) | 53,8 GB | – | 0 | no disponible |
-| Qwen FP8 | 29,5 GB | 45 % | no disponible | no disponible |
-| kestrel (este repo) | 22,0 GB | 59 % | 0,00789 | 40 |
-| glyd swift | 18,6 GB | 65 % | 0,0173 | 46 |
+| Metrica | Valor |
+|---|---|
+| Divergencia KL vs bf16 (WikiText-2) | 0,00789 |
+| Tamano de descarga | 22,0 GB (59% menor que bf16, 53,8 GB) |
+| Bits por peso | ~6,5 |
+| Throughput en RTX 4090 | 40 tok/s, primer token 484 ms, 24,1 GB a 4k |
+| Throughput en L40S | 31 tok/s, primer token 438 ms, 24,2 GB a 4k |
+| Throughput en RTX A6000 | 30 tok/s, primer token 712 ms, 24,0 GB a 4k |
 
-La divergencia KL se midio sobre WikiText-2. Las cifras de velocidad y memoria se registraron el 2026-10-09 con glyd 0.29.4, una GPU por medicion y contexto de 4.000 tokens.
-
-| GPU | Tokens/s | Primer token | Memoria a 4k | Contexto de 32k |
-|---|---:|---:|---:|---|
-| RTX 4090 | 40 | 484 ms | 24,1 GB | no |
-| L40S | 31 | 438 ms | 24,2 GB | si |
-| RTX A6000 | 30 | 712 ms | 24,0 GB | si |
+Medido el 2026-10-09 con glyd 0.29.4, una GPU por prueba y contexto de 4k tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 24,0-24,2 GB con contexto de 4.000 tokens, segun las mediciones del autor en RTX 4090, L40S y RTX A6000.
-- GPU recomendadas: RTX 4090, L40S, RTX A6000. Para contexto de 32.000 tokens hacen falta L40S o RTX A6000.
-- GPU de consumo: si, cabe en una RTX 4090 a 4k de contexto (24,1 GB), pero no soporta la ventana de 32k.
-- Sistema operativo y driver: Linux con GPU NVIDIA y driver 580 o posterior.
-- Opciones de despliegue: exclusivamente el motor Glyd (`glyd run`). No es compatible con vLLM ni con transformers en el momento de la publicacion.
-- Latencia y throughput: 40 tok/s en RTX 4090 con 484 ms hasta el primer token; 31 tok/s en L40S con 438 ms; 30 tok/s en RTX A6000 con 712 ms.
+- VRAM estimada: 24,0-24,2 GB en uso a contexto de 4k, segun la GPU medida.
+- GPU recomendadas: RTX 4090 (40 tok/s, sin soporte de 32k), L40S (31 tok/s, soporta 32k), RTX A6000 (30 tok/s, soporta 32k).
+- Cabe en GPU de consumo: si, en RTX 4090, pero limitado a contextos por debajo de 32k.
+- Opciones de despliegue: exclusivamente el motor Glyd (`glyd run`), version 0.33.0 o superior, sobre Linux con driver NVIDIA 580 o posterior. No compatible con vLLM, llama.cpp, Ollama, TGI ni transformers por el momento.
+- Latencia: primer token entre 438 ms (L40S) y 712 ms (RTX A6000) a contexto de 4k.
+- Throughput: 30-40 tok/s en las GPUs medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | KL vs bf16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.5-27B bf16 (base) | 26,9B | no disponible | 53,8 GB | 0 | Apache-2.0 | Hugging Face |
-| Qwen3.5-27B FP8 | 26,9B | no disponible | 29,5 GB | no disponible | Apache-2.0 | Hugging Face |
-| glyd kestrel (este repo) | 26,9B (base) | 32k | 22,0 GB | 0,00789 | Apache-2.0 | Hugging Face |
-| glyd swift | 26,9B (base) | no disponible | 18,6 GB | 0,0173 | Apache-2.0 | Hugging Face |
+| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-27B bf16 (original) | 53,8 GB | no disponible | referencia (KL 0) | Apache-2.0 | transformers, vLLM y ecosistema estandar |
+| Qwen FP8 | 29,5 GB | no disponible | no disponible | Apache-2.0 | ecosistema estandar |
+| kestrel (este repo) | 22,0 GB | 32k (L40S, A6000) | KL 0,00789; 40 tok/s en RTX 4090 | Apache-2.0 | solo motor Glyd |
+| swift (glyd) | 18,6 GB | no disponible | KL 0,0173; 46 tok/s en RTX 4090 | Apache-2.0 | solo motor Glyd |
 
-Las tres alternativas cuantizadas parten del mismo modelo base. La eleccion entre kestrel y swift es un compromiso entre tamano y fidelidad: swift ocupa 3,4 GB menos y es mas rapido en RTX 4090 (46 frente a 40 tok/s), pero su divergencia KL es mas del doble.
+La comparativa se limita a las variantes del mismo modelo base documentadas por el autor. No se dispone de datos de otros modelos de tamano similar para una comparacion cruzada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion es con perdidas: la divergencia KL de 0,00789 respecto al bf16 implica un desplazamiento medible en las probabilidades del siguiente token, que puede afectar a tareas sensibles a la precision.
-- El checkpoint esta empaquetado a ~6,5 bits por peso; la etiqueta "8-bit precision" de Hugging Face cuenta bytes empaquetados y puede inducir a confusion.
-- Existe una discrepancia entre el recuento de parametros del model card (26.895.998.464) y el recuento de safetensors del repositorio (21.884.158.770), presumiblemente por el empaquetado de los tensores cuantizados.
-- Dependencia total del motor Glyd: no funciona con vLLM ni transformers, lo que limita la portabilidad y obliga a adoptar la herramienta del proveedor.
-- La licencia de los pesos es Apache-2.0, pero el motor que los ejecuta es BUSL-1.1: uso gratuito solo personal y no comercial en equipos propios; el uso comercial requiere licencia adicional.
-- El modelo es solo texto: la parte de vision del base no esta incluida, por lo que no admite entradas de imagen.
-- No se documentan idiomas soportados, sesgos conocidos ni riesgo de alucinacion especifico.
-- Soporte de tool calling, agentes y razonamiento multi-paso no confirmado en la informacion disponible.
-- El contexto de 32.000 tokens solo es viable en L40S y RTX A6000, no en RTX 4090.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni de validacion por terceros.
-- Requiere Linux y driver NVIDIA 580 o superior; no hay soporte declarado para otros sistemas o aceleradores.
+- Cuantizacion con perdida: la divergencia KL de 0,00789 implica una desviacion medible respecto a bf16; tareas sensibles a la fidelidad de la distribucion de probabilidad pueden degradarse.
+- Compatibilidad restringida: no funciona con vLLM ni transformers, solo con el motor Glyd, lo que excluye su uso en la mayoria de stacks de produccion actuales.
+- Requiere Linux con GPU NVIDIA y driver 580 o posterior; sin soporte documentado para otras plataformas.
+- Sin vision: la parte multimodal del modelo base no esta incluida.
+- Contexto de 32k no disponible en RTX 4090; en esa GPU el contexto queda limitado por debajo de 32k.
+- Idiomas no declarados por el autor: no se puede garantizar el comportamiento multilingue sin evaluacion propia.
+- Sin benchmarks de tareas publicados: no hay evidencia independiente de rendimiento en MMLU, HumanEval, GSM8K u otras pruebas.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplicables al modelo base y no mitigados por la cuantizacion.
+- Licencia Apache-2.0 en los pesos, heredada del modelo base; el motor Glyd tambien es Apache-2.0, pero su uso en produccion depende del mantenimiento de un proyecto pequeno (42 descargas, 1 like en el momento de la consulta).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/glyd/Qwen3.5-27B-kestrel
+- Repositorio Hugging Face: https://huggingface.co/glyd/Qwen3.5-27B-kestrel
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
-- Commit concreto del base: https://huggingface.co/Qwen/Qwen3.5-27B/tree/fc05daec18b0a78c049392ed2e771dde82bdf654
-- Variante glyd swift: https://huggingface.co/glyd/Qwen3.5-27B-swift
-- Motor y licencia del motor: https://getglyd.com
-- Script de instalacion: https://getglyd.com/install.sh
+- Commit del modelo base: https://huggingface.co/Qwen/Qwen3.5-27B/tree/fc05daec18b0a78c049392ed2e771dde82bdf654
+- Variante swift del mismo autor: https://huggingface.co/glyd/Qwen3.5-27B-swift
+- Repositorio del motor Glyd: https://github.com/surya-koritala/Glyd
+- Instalador del motor Glyd: https://getglyd.com/install.sh

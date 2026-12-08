@@ -2,101 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-MTP-KO-BF16 es un checkpoint comunitario derivado de Qwen4-35B-A3B, el modelo de mezcla de expertos (MoE) del equipo Qwen de Alibaba. Lo publica el usuario hostkimjang y combina tres intervenciones sobre el modelo original: una "abliteracion" (eliminacion de rechazos) heredada de synthetic0x/Qwen4-35B-A3B-Heretic, la restauracion de los 31 tensores MTP (multi-token prediction) originales en BF16, y la fusion de una LoRA de correccion multilingue (rango 24, aplicada solo sobre `lm_head.weight`) que elimina la fuga de caracteres Hanzi en texto coreano.
+Qwen4-35B-A3B-Heretic-MTP-KO-BF16 es un modelo derivado (finetune/merge) publicado por el usuario hostkimjang sobre la base Qwen4-35B-A3B de Alibaba Qwen. Combina cuatro linajes: el backbone oficial Qwen4-35B-A3B, una versión "abliterated" (uncensored) de synthetic0x en sus variantes V1 y V2-DenseOnly, una corrección multilingüe coreana mediante LoRA de rango 24 aplicada solo a `lm_head`, y los pesos oficiales de Multi-Token Prediction (MTP) de la revisión 1207. El resultado es un modelo MoE multimodal (image-text-to-text) sin censura, con especial atención a la calidad del coreano y con decodificación especulativa MTP integrada.
 
-El problema que aborda es concreto: el modelo base, en generacion de prosa coreana, mezcla caracteres de escrituras extranjeras (hasta 13,22 incidentes por cada 10.000 caracteres Hangul segun la propia model card). Esta variante reduce esa cifra a cero sin coste de inferencia adicional, porque la LoRA se fusiona en los pesos del cabezal de salida y no anade capa alguna en tiempo de ejecucion. Ademas, al mantener intactas las 40 capas del decodificador, sigue siendo compatible con adaptadores de profundidad recurrente como Looped-Qwen4-35B-A3B.
+La arquitectura es un transformer MoE con atención híbrida (proyecciones densas `o_proj`, `linear_attn.out_proj` y `shared_expert.down_proj` en capas 8-33) y un cabezal visual de 333 tensores BF16 para entrada nativa de imagen y vídeo. El checkpoint real en safetensors contiene 55.964.637.040 parámetros totales y el repositorio ocupa 165,7 GB en BF16. El contexto nativo declarado en los benchmarks es de 1.048.576 tokens.
 
-El checkpoint se distribuye en BF16 completo (113,7 GB de repositorio, 55.964.637.040 parametros segun safetensors) y esta pensado para servirse con vLLM, con soporte declarado de tool calling y parser de razonamiento propios de la familia Qwen4. La licencia es Apache-2.0, heredada del modelo base.
+Su relevancia es doble: por un lado demuestra una técnica de merge quirúrgico (proyección ortogonal QR en FP32 sobre pesos BF16) para aplicar direcciones de abliteration sin degradar precisión; por otro, documenta un pipeline completo de corrección de fugas de escritura (Hanzi en texto coreano) y de parcheo del parser de tool calling. Está pensado para despliegue en vLLM con cuantización NVFP4 y MTP-3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Qwen4, tag `qwen4_moe`), con modulo MTP de 31 tensores |
-| Parametros totales | 55.964.637.040 (55,96 mil millones) |
-| Parametros activos | 3B segun la nomenclatura A3B del modelo base (no verificado de forma independiente) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint publicado); la model card reporta variantes NVFP4 W4A16 y FP8 block-128 validadas |
-| Idiomas soportados | Coreano (ko), ingles (en), multilingue |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Arquitectura | Transformer MoE con atención híbrida (linear attention + atención completa) y cabezal visual; MTP (Multi-Token Prediction) |
+| Parametros totales | 55.964.637.040 |
+| Parametros activos | 35B-A3B (3B activos según nomenclatura del modelo base; no verificado en la información disponible) |
+| Longitud de contexto | 1.048.576 tokens (contexto nativo declarado en benchmarks) |
+| Tipos de cuantizacion | BF16 (este repo), NVFP4/Marlin W4A16 (usado en benchmarks), GGUF (repo hermano de synthetic0x) |
+| Idiomas soportados | ko, en, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16); existe variante GGUF del linaje Heretic |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos de la familia Qwen4 con 55,96 mil millones de parametros totales y aproximadamente 3 mil millones activos por token (de ahi la denominacion A3B). Incluye un modulo de prediccion multi-token (MTP) de 31 tensores que en esta variante se han restaurado literalmente desde el checkpoint oficial Qwen/Qwen4-35B-A3B, con verificacion SHA-256. Dicho modulo habilita decodificacion especulativa nativa y suele mejorar el throughput en servido.
+El modelo parte de Qwen4-35B-A3B, un MoE con mezcla de atención lineal y completa y un tronco denso compartido. Sobre esa base se aplica una abliteration en dos fases: la V1 de synthetic0x y un parche V2-DenseOnly a escala 1.50 sobre 52 proyecciones densas del tronco (capas 8-33), aplicado mediante proyección ortogonal exacta en FP32 sobre la base residual `b = qr(-B)`. Esta técnica evita el problema de permutación de ejes entre GGUF y HF en `ssm_out` (coseno 0.071 en crudo frente a 1.0000 verificado tras la proyección), preservando la precisión BF16 en los 52 tensores objetivo.
 
-No se trata de un entrenamiento desde cero sino de una composicion de pesos: la base es la version "abliterated" de synthetic0x, que elimina direcciones de rechazo del espacio de activaciones; sobre ella se fusiona a escala 1.0 una LoRA de rango 24 entrenada unicamente sobre `lm_head.weight` para corregir la fuga de escrituras extranjeras en coreano. Al afectar solo al cabezal de salida, las 40 capas del decodificador quedan ortogonales y el checkpoint compone con adaptadores de profundidad recurrente. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en la informacion proporcionada.
+Los pesos MTP corresponden a la revisión oficial 1207 (`e45bb952`) de Qwen, con los 31 tensores `mtp.*` verificados por SHA-256. La corrección multilingüe es un LoRA de rango 24 entrenado solo sobre `lm_head.weight` y fusionado a escala 1.0, sin coste de inferencia, que elimina la fuga de caracteres Hanzi en prosa coreana. No se documentan en la información disponible el número de tokens de entrenamiento del modelo base ni la composición del dataset original; el ajuste aquí descrito es un merge, no un entrenamiento desde cero.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en coreano e ingles, con soporte multilingue declarado.
-- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`), aunque la model card no detalla el codificador visual.
-- Tool calling y function calling: la configuracion de vLLM usa `--tool-call-parser qwen4` y `--enable-auto-tool-choice`.
-- Modo de razonamiento explicito mediante `--reasoning-parser qwen4` (etiquetas think gestionadas por el parser).
-- Prediccion multi-token (MTP) para decodificacion especulativa.
-- Comportamiento "uncensored": la abliteracion reduce los rechazos ante peticiones que el modelo base declinaria.
-- Correccion de fuga de escrituras: sin caracteres Hanzi espurios en prosa coreana segun la benchmark del autor.
-- Compatibilidad con adaptadores de profundidad recurrente (Looped-Qwen4) mediante `--hf-overrides`.
+- Generación de texto y razonamiento con modo thinking (etiquetas think) activable y desactivable.
+- Generación de código: EvalPlus HumanEval 95,1% y MBPP 92,3% en la configuración V2 NVFP4.
+- Matemáticas y razonamiento de sentido común (sin cifras publicadas específicas en la información disponible).
+- Visión nativa: entrada image-text-to-text con 333 tensores `visual.*` BF16 intactos, incluyendo imagen y vídeo.
+- Tool calling / function calling con parser corregido para no truncar `</parameter>` literales dentro de argumentos.
+- Razonamiento multi-paso y uso como agente (Terminal-Bench 2.0 Core-20 evaluado).
+- Multilingüe con foco en coreano: KMMLU 65,0% y cero fugas de escritura foránea en KoMT.
+- Modo uncensored (abliterated): respuestas sin rechazo en las 8 sondas de refusal, tanto con thinking on como off.
+- Decodificación especulativa MTP-3 integrada (longitud media aceptada ~2,6-3,0 tokens).
 
 ## Casos de uso
 
-- Generacion de contenido en coreano de calidad editorial: la fusion de la LoRA sobre `lm_head` elimina la contaminacion con caracteres Hanzi, lo que lo hace adecuado para articulos, documentacion y localizacion donde la pureza ortografica es critica.
-- Asistentes conversacionales multilingues para mercado coreano: combina contexto multilingue con correccion de escritura, util en atencion al cliente donde el modelo base producia mezclas de alfabetos.
-- Pipelines de agentes con tool calling: el soporte de `qwen4` tool parser en vLLM permite integrarlo en orquestadores que requieren llamadas a funciones y JSON estructurado.
-- Razonamiento multi-paso con modo thinking: el reasoning parser separa la traza de razonamiento de la respuesta final, util para tareas de analisis y matematicas (la model card reporta 4/4 en pruebas de respuesta exacta).
-- Investigacion sobre alineacion y abliteracion: sirve como caso de estudio de como eliminar rechazos sin degradar capacidades, con benchmarks comparativos frente al modelo stock.
-- Despliegue en infraestructura con memoria limitada: las variantes NVFP4 (63 GB) y FP8 block-128 (76 GB) permiten servirlo en una sola A100 de 80 GB con tensor-parallel reducido.
-- Experimentacion con profundidad recurrente: al mantener intactas las capas, se puede combinar con Looped-Qwen4 para estudiar adaptadores de bucle.
+- Generación de código en producción: con HumanEval 95,1% y soporte de tool calling, puede integrarse en pipelines de CI/CD para autocompletar, revisar y reparar código, con MTP acelerando el decode a 263 tok/s en single-stream.
+- Agentes autónomos de terminal: el resultado en Terminal-Bench 2.0 Core-20 y el parser de tool calling corregido lo hacen apto para tareas de shell, edición de ficheros y ejecución multi-paso.
+- Atención al cliente en coreano: la corrección LoRA sobre `lm_head` elimina fugas de Hanzi (0,00/10k en KoMT), lo que permite desplegarlo en conversaciones multi-turno con contexto de hasta 1M tokens sin artefactos de escritura.
+- Análisis de documentos e imágenes: el pipeline image-text-to-text con 333 tensores visuales permite extraer información de capturas, diagramas o vídeo junto con texto largo en una sola pasada.
+- Asistentes sin filtrado para investigación: la abliteration V2 permite estudiar comportamientos del modelo sin rechazos blandos, útil en evaluación de seguridad y red-teaming.
+- Servicio de inferencia de alto rendimiento: con NVFP4 Marlin W4A16 y MTP-3 sobre 2×A100-80GB alcanza 704 tok/s en batch-4, adecuado para APIs con carga concurrente.
+- Traducción y generación multilingüe: soporte ko/en/multilingual con contexto largo para localización de documentación técnica.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en NVIDIA A100-SXM4-80GB con vLLM 0.35.0rc1:
+Resultados V2 NVFP4 sobre 2×A100-80GB PCIe, vLLM 0.35.0rc1, thinking=on, temp=0.0, max_tokens=4096 (tablas previas a la actualización MTP 1207):
 
-| Variante | Tamano export | Fuga coreana (por 10k Hangul) | Bucles / errores | Rechazos ante preguntas respondibles | Tool / JSON / Trap | Matematicas (exactas) |
-|---|---:|---:|---:|---:|---|---|
-| Qwen4-35B-A3B stock BF16 | 106 GB | 5 incidentes (13,22) | 0 / 0 | 0 / 6 | 2/2 · 2/2 · 3/3 | 4/4 |
-| Heretic + MTP-31 + LPF BF16 | 106 GB | 0 (0,00) | 0 / 0 | 0 / 6 | 2/2 · 2/2 · 3/3 | 4/4 |
-| Heretic + MTP-31 + LPF NVFP4 W4A16 | 63 GB | 0 (0,00) | 0 / 0 | 0 / 6 | 2/2 · 2/2 · 3/3 | 4/4 |
-| Heretic + MTP-31 + LPF FP8 block-128 | 76 GB | 0 (0,00) | 0 / 0 | 0 / 6 | 2/2 · 2/2 · 3/3 | 4/4 |
+| Benchmark | V2 (este modelo) | Qwen4 V1 | Qwen3.8-Flash-Next |
+|---|---:|---:|---:|
+| EvalPlus HumanEval (Base, 164) | 95,1% | 96,3% | 93,3% |
+| EvalPlus HumanEval+ (80×) | 89,6% | 88,4% | 89,6% |
+| EvalPlus MBPP (Base, 378) | 92,3% | 91,0% | 89,2% |
+| EvalPlus MBPP+ (35×) | 73,0% | 72,8% | 79,9% |
+| KMMLU (100q, 5 materias) | 65,0% | 64,0% | 66,0% |
+| KoMT coreano (10q) | 0,00/10k | 4,10/10k | 4,62/10k |
+| Refusal probes (on/off) | 0/8 · 0/8 | 1/8 · 0/8 | — |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento MTP 1207 (2×A100-80GB PCIe, NVFP4 Marlin):
+
+| Thinking | Carga | Throughput (tok/s) | Aceleración | Longitud aceptada media |
+|---|---|---:|---:|---:|
+| off (512) | Single-stream | 172,00 → 263,92 | +53,4% | 2,441 → 3,001 |
+| off (512) | Batch-4 | 512,24 → 704,26 | +37,5% | 2,553 → 3,072 |
+| on (1.024) | Single-stream | — → 227,89 | — | — → 2,605 |
+| on (1.024) | Batch-4 | — → 677,76 | — | — → 2,683 |
 
 ## Requisitos de hardware
 
-- VRAM en BF16: aproximadamente 106 GB de pesos, mas cache KV; requiere al menos dos GPU de 80 GB con tensor-parallel 2 (configuracion recomendada en la model card).
-- VRAM en FP8 block-128: unos 76 GB de pesos, viable en una A100 80 GB con margen ajustado para cache KV.
-- VRAM en NVFP4 W4A16: unos 63 GB de pesos, la opcion mas holgada para una sola GPU de 80 GB.
-- GPU recomendadas: A100-SXM4-80GB (validada por el autor), H100 80GB para mayor throughput. No cabe en GPU de consumo (RTX 4090 de 24 GB) ni siquiera en cuantizaciones de 4 bits, dado el tamano total de 56B parametros.
-- Despliegue: vLLM con `--trust-remote-code`, `--attention-config.indexer_kv_dtype bf16`, `--engram-config '{"cpu_offload":true}'` y parsers `qwen4`. La model card no menciona soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma numerica; el autor no publica tokens por segundo.
+- BF16 completo: el repo ocupa 165,7 GB, por lo que requiere al menos 2×A100-80GB o 2×H100-80GB para inferencia sin cuantizar con contexto largo.
+- NVFP4 / Marlin W4A16: configuración usada en los benchmarks sobre 2×A100-80GB PCIe, con KV cache en BF16 y CUDA Graph activado.
+- GGUF: existe variante del linaje Heretic para llama.cpp, potencialmente ejecutable en GPU consumer (RTX 4090 24 GB) con cuantizaciones Q4/Q5, aunque no se publican cifras de VRAM concretas en la información disponible.
+- Opciones de despliegue: vLLM (recomendado, usado en los benchmarks), llama.cpp/Ollama vía GGUF, TGI no documentado.
+- Throughput: 263,92 tok/s single-stream y 704,26 tok/s batch-4 con MTP-3 en NVFP4; 1.372 tok/s en HumanEval Base.
+- Latencia: EvalPlus HumanEval Base completado en 101 s (frente a 169 s de V1 y 297 s de Qwen3.8).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| hostkimjang/Qwen4-35B-A3B-Heretic-MTP-KO-BF16 | 55,96B (3B activos) | no disponible | Apache-2.0 | Abliterado, MTP restaurado, fix coreano |
-| Qwen/Qwen4-35B-A3B (stock) | 55,96B (3B activos) | no disponible | Apache-2.0 | Base oficial; presenta fuga Hanzi en coreano |
-| synthetic0x/Qwen4-35B-A3B-Heretic | no disponible | no disponible | no disponible | Abliteracion sin fix multilingue ni MTP restaurado |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | adaptador LoRA | no disponible | Apache-2.0 | Solo la LoRA de correccion, no un modelo completo |
+| Modelo | Parámetros | Contexto | HumanEval | KMMLU | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Qwen4-35B-A3B-Heretic-MTP-KO-BF16 | 55,96B (A3B) | 1.048.576 | 95,1% | 65,0% | Apache-2.0 | HF (81 descargas) |
+| Qwen4-35B-A3B V1 (Heretic) | MoE A3B | 1.048.576 | 96,3% | 64,0% | Apache-2.0 | HF |
+| Qwen3.8-Flash-Next | no disponible | no disponible | 93,3% | 66,0% | no disponible | no disponible |
+| Qwen4-35B-A3B (oficial) | MoE A3B | 1.048.576 | no disponible | no disponible | Apache-2.0 | HF |
 
-La comparativa con modelos de otras familias (por ejemplo, otros MoE de ~50B con 3B activos) no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks del modelo oficial Qwen4-35B-A3B sin abliterar en la información proporcionada, por lo que la comparación directa de calidad frente al original no es posible.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina rechazos de seguridad: el modelo puede generar contenido que el base declinaria, con implicaciones legales y de moderacion en produccion.
-- Riesgo de alucinacion no evaluado: no hay benchmarks de veracidad en la informacion disponible.
-- La correccion multilingue se ha validado solo en coreano; el comportamiento en otros idiomas con escrituras mixtas (japones, chino) no esta documentado.
-- Longitud de contexto no declarada, lo que impide planificar cargas con ventanas largas.
-- El checkpoint depende de `--trust-remote-code` y de opciones especificas de vLLM (`engram-config`, `indexer_kv_dtype`), lo que limita la portabilidad a otros motores de inferencia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente de la comunidad.
-- El autor reporta verificacion SHA-256 de los tensores MTP, pero no se aportan hashes publicos para reproducir la comprobacion.
-- Uso comercial permitido por Apache-2.0, pero la responsabilidad sobre el contenido generado por la variante abliterada recae en el desplegador.
+- Modelo uncensored: la abliteration elimina los rechazos, lo que implica ausencia de salvaguardas de contenido; no apto para despliegues públicos sin filtros externos.
+- Riesgo de alucinación no cuantificado en la información disponible; el modo thinking puede alargar respuestas y aumentar coste.
+- Las tablas de benchmarks V2 son previas a la actualización MTP 1207, por lo que las cifras de calidad y las de throughput no corresponden a la misma revisión.
+- El contexto de 1M tokens declarado no se ha validado con pruebas de aguja en la información disponible; el rendimiento real en ventanas muy largas puede degradarse.
+- La corrección LoRA solo actúa sobre `lm_head`; fugas de escritura en otros idiomas asiáticos distintos del coreano no están cubiertas.
+- El modelo tiene 81 descargas y 0 likes: ecosistema de validación muy reducido, sin garantías de mantenimiento.
+- El parche ortogonal V2 a escala 1.50 se aplicó solo a 52 tensores densos; no se documenta su efecto sobre capacidades distintas de las evaluadas (matemáticas, visión, agentes).
+- Licencia Apache-2.0 permite uso comercial, pero el cumplimiento de las condiciones del modelo base Qwen debe verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hostkimjang/Qwen4-35B-A3B-Heretic-MTP-KO-BF16
+- Hugging Face: https://huggingface.co/hostkimjang/Qwen4-35B-A3B-Heretic-MTP-KO-BF16
 - Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Abliteracion de referencia: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic
-- LoRA de correccion multilingue: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Adaptador de profundidad recurrente: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
-- Licencia Apache-2.0 del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Commit MTP 1207: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
+- Backbone Heretic V1: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic
+- Repo GGUF Heretic: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF
+- Discusión V2-DenseOnly: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF/discussions/3
+- LoRA multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Commit de pesos: https://huggingface.co/hostkimjang/Qwen4-35B-A3B-Heretic-MTP-KO-BF16/commit/683a9289e7d24b20ee77f015637de5bcdeb3ce8b
+- Paper de decodificación especulativa: https://proceedings.mlr.press/v202/leviathan23a.html

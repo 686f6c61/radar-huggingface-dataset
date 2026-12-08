@@ -2,84 +2,85 @@
 
 ## Resumen
 
-`sencultureage` es un clasificador binomial de senescencia celular in vitro basado en metilación de ADN, desarrollado por el equipo de pyaging (Kasamoto, Gibson, Moqri, Smith y Higgins-Chen). El modelo fue entrenado mediante regresión logística con regularización elastic net sobre datos de metilación de ADN de fibroblastos humanos y células estromales mesenquimales cultivadas, tras aplicar corrección ComBat para armonizar conjuntos de datos agrupados. Su objetivo es predecir si una muestra celular cultivada ha entrado en estado de senescencia, un proceso biológico clave en el envejecimiento y en enfermedades relacionadas con la edad.
+sencultureage es un clasificador de regresión logística con regularización elastic net que predice senescencia celular in vitro a partir de datos de metilación de ADN. Lo desarrolla el equipo de pyaging (autor Kasamoto y colaboradores) y se publica como parte del ecosistema de relojes epigenéticos pyaging. El modelo no es un modelo de lenguaje: es un predictor biológico entrenado sobre datos tabulares de metilación, por lo que su relevancia es para investigación en envejecimiento celular y biología computacional, no para generación de texto.
 
-La relevancia de este modelo radica en que ofrece una herramienta reproducible y estandarizada para detectar senescencia celular a partir de datos de metilación, un biomarcador epigenético ampliamente utilizado. A diferencia de los relojes de envejecimiento tradicionales que estiman edad cronológica o biológica, este clasificador se centra específicamente en el estado de senescencia, y fue restringido a CpGs con dirección concordante entre senescencia, edad y mortalidad, lo que aumenta su especificidad biológica. Se distribuye bajo licencia BSD-3-Clause y está integrado en la librería `pyaging`, lo que facilita su uso en pipelines de análisis epigenético.
+El modelo se entrena tras corrección de lote ComBat sobre conjuntos de datos agrupados de fibroblastos humanos y células estromales mesenquimales en cultivo, y se restringe a CpGs cuya dirección de asociación es concordante entre senescencia, edad y mortalidad. Predice la probabilidad de senescencia celular en muestras de fibroblastos y células estromales mesenquimales cultivadas de Homo sapiens.
 
-El modelo no es un LLM ni un sistema de IA generativa; es un modelo de aprendizaje automático clásico (regresión logística con regularización elastic net) diseñado para una tarea concreta de biología computacional. Su formato de pesos no se especifica en la información disponible, pero al estar integrado en `pyaging` se puede cargar directamente mediante la función `predict_age`.
+Es relevante porque la firma de metilación de la senescencia celular no se revierte con tratamiento senolítico, según la publicación asociada (Aging Cell, 2026), lo que tiene implicaciones para la interpretación de relojes epigenéticos y para el diseño de ensayos con senolíticos. El repositorio es de tamaño prácticamente nulo (0.0 GB), coherente con un modelo lineal de pocos coeficientes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica con regularizacion elastic net |
-| Parametros totales | no disponible (modelo clasico, no se reportan parametros) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no procesa texto) |
-| Tipos de cuantizacion | no aplica (no es un modelo de redes neuronales profundas) |
-| Idiomas soportados | no aplica (trabaja con datos de metilacion de ADN) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (integrado en la libreria pyaging) |
+| Arquitectura | Regresión logística con regularización elastic net (modelo lineal, no neuronal) |
+| Parámetros totales | no disponible (coeficientes por CpG; número no publicado) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de valores de metilación por CpG) |
+| Tipos de cuantización | no aplica (modelo lineal; no se distribuyen pesos en formatos cuantizados) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Licencia | MIT para el software pyaging; los pesos retienen los términos de los autores originales |
+| Formato de pesos | integrado en la librería pyaging (no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una regresión logística con regularización elastic net, una técnica de clasificación binaria que combina penalizaciones L1 y L2 para seleccionar características y evitar sobreajuste. En este caso, las características son los niveles de metilación en sitios CpG específicos del genoma humano. El entrenamiento se realizó sobre datos agrupados de fibroblastos humanos y células estromales mesenquimales cultivadas, tras aplicar corrección ComBat para eliminar efectos de lote entre diferentes conjuntos de datos. Además, los CpGs incluidos en el modelo se restringieron a aquellos cuya dirección de cambio (hiper o hipometilación) era concordante entre senescencia, edad cronológica y mortalidad, lo que refuerza la relevancia biológica de las señales utilizadas.
+El modelo es un clasificador binomial de regresión logística con penalización elastic net, entrenado sobre matrices de metilación de ADN (valores beta por CpG) de fibroblastos y células estromales mesenquimales humanas en cultivo. Antes del entrenamiento se aplica corrección de lote ComBat para armonizar los conjuntos de datos agrupados de distintos estudios. La selección de características se restringe a CpGs con dirección de asociación concordante entre senescencia, edad y mortalidad, lo que reduce el riesgo de firmas espurias específicas de un lote o estudio.
 
-No se dispone de información detallada sobre el número total de CpGs utilizados, el tamaño de la muestra de entrenamiento ni el proceso de validación. El modelo está diseñado para predecir la probabilidad de que una muestra celular cultivada esté en estado de senescencia, y su salida es una etiqueta binaria o una probabilidad, dependiendo de cómo se implemente en `pyaging`.
+No se dispone de información sobre el número exacto de CpGs retenidos, el tamaño muestral, la composición detallada del dataset ni si se aplicaron técnicas de validación cruzada específicas. La publicación asociada (Aging Cell 25, e70430, 2026) es la fuente primaria para esos detalles. No hay innovaciones de tipo decodificación especulativa ni atención lineal, al tratarse de un modelo lineal clásico.
 
 ## Capacidades
 
-- Predicción de senescencia celular in vitro a partir de datos de metilación de ADN.
-- Clasificación binaria (senescente vs. no senescente) en cultivos de fibroblastos y células estromales mesenquimales humanas.
-- Integración con el ecosistema `pyaging`, que permite aplicar el modelo a datos de metilación de forma sencilla mediante la función `predict_age`.
-- Restricción a CpGs con dirección concordante entre senescencia, edad y mortalidad, lo que proporciona una base biológica más sólida que otros relojes epigenéticos.
-- No soporta procesamiento de texto, visión, audio ni generación de contenido; es exclusivamente un modelo de biología computacional.
+- Predicción de senescencia celular in vitro a partir de perfiles de metilación de ADN.
+- Clasificación binaria (senescente / no senescente) con salida de probabilidad propia de la regresión logística.
+- Aplicable a fibroblastos humanos cultivados y a células estromales mesenquimales cultivadas.
+- Integración directa con el ecosistema pyaging mediante `pya.pred.predict_age(adata, ["sencultureage"])`.
+- Corrección de lote incorporada en el pipeline de entrenamiento (ComBat), lo que facilita su aplicación a cohortes heterogéneas.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: no es un modelo generativo.
 
 ## Casos de uso
 
-- Investigación en biología del envejecimiento: los laboratorios pueden usar `sencultureage` para determinar si cultivos celulares han alcanzado senescencia, sustituyendo ensayos de laboratorio costosos y lentos (como tinción de β-galactosidasa) por un análisis epigenético rápido y reproducible.
-- Validación de modelos de senescencia inducida: al tratar células con agentes genotóxicos u otros estresores, los investigadores pueden verificar la eficacia de la inducción de senescencia mediante el clasificador, comparando muestras tratadas y control.
-- Evaluación de fármacos senolíticos: el modelo puede aplicarse a datos de metilación de células tratadas con compuestos candidatos a eliminar células senescentes, ayudando a evaluar si el tratamiento reduce la señal de senescencia.
-- Control de calidad en cultivos celulares: en entornos de biobancos o producción de terapias celulares, el modelo puede detectar senescencia no deseada en lotes de células cultivadas antes de su uso en experimentos o aplicaciones clínicas.
-- Estudios longitudinales de envejecimiento celular: al combinar datos de metilación de múltiples pasajes celulares, el clasificador permite monitorizar la progresión hacia la senescencia a lo largo del tiempo en cultivos primarios.
-- Meta-análisis de datos públicos de metilación: los investigadores pueden reanalizar conjuntos de datos depositados en GEO u otras bases, aplicando `sencultureage` para clasificar muestras como senescentes o no, sin necesidad de nuevos experimentos.
+- Investigación en senescencia celular: estimar la proporción de células senescentes en cultivos de fibroblastos tras distintos tratamientos, usando los valores beta de metilación como entrada al clasificador.
+- Validación de senolíticos: comparar la firma de senescencia predicha antes y después del tratamiento senolítico para evaluar si la intervención revierte el fenotipo a nivel epigenético, tal como aborda la publicación asociada.
+- Control de calidad en experimentos de reprogramación celular: detectar senescencia residual en células estromales mesenquimales expandidas antes de su uso en terapias celulares.
+- Estudios longitudinales de envejecimiento in vitro: monitorizar la deriva hacia senescencia en líneas celulares primarias durante pases sucesivos.
+- Armonización de cohortes multi-estudio: aplicar el modelo a datos de metilación procedentes de distintos laboratorios gracias a la corrección ComBat del entrenamiento.
+- Análisis secundario de datos públicos: reanalizar repositorios de metilación de fibroblastos con un predictor específico de senescencia, complementando relojes de edad cronológica.
+- Docencia y metodología: ejemplo reproducible de reloj epigenético fenotípico dentro del catálogo de pyaging para comparar con relojes de edad y mortalidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se reportan métricas de precisión, sensibilidad, especificidad o AUC en la model card ni en la documentación accesible. El artículo asociado (Kasamoto et al., 2026) podría contener dichas métricas, pero no se dispone de su contenido completo en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de AUC, sensibilidad, especificidad ni comparaciones cuantitativas con otros clasificadores de senescencia. Para datos de validación debe consultarse la publicación en Aging Cell (2026).
 
 ## Requisitos de hardware
 
-- El modelo es extremadamente ligero al tratarse de una regresión logística sobre un conjunto de CpGs (probablemente cientos o pocos miles de características). No requiere GPU ni hardware especializado.
-- Puede ejecutarse en cualquier CPU moderna, incluso en portátiles o instancias cloud de baja gama.
-- La memoria RAM necesaria es mínima (menos de 1 GB) para cargar los coeficientes del modelo y los datos de metilación de entrada.
-- Se integra en la librería `pyaging`, que depende de Python y bibliotecas científicas estándar (numpy, pandas, scikit-learn, etc.).
-- No aplican opciones de despliegue como vLLM, llama.cpp u Ollama, al no ser un modelo de lenguaje. La inferencia se realiza mediante llamadas a funciones de `pyaging`.
+- VRAM estimada: no aplica; el modelo es lineal y se ejecuta en CPU.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier equipo consumer: sí, en CPU convencional.
+- Opciones de despliegue: librería pyaging (Python), integrada en flujos de análisis con AnnData.
+- Latencia y throughput: no disponibles; al ser una regresión logística sobre un vector de CpGs, la inferencia es del orden de milisegundos por muestra en CPU, aunque no se publica una cifra oficial.
 
 ## Comparativa con modelos similares
 
-Existen otros relojes epigenéticos y clasificadores de senescencia, aunque no se dispone de una comparación directa en la información proporcionada. Algunos ejemplos relevantes en el campo:
-
-| Modelo | Tipo | Especie | Tejido | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Predice | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sencultureage | Elastic net logistic regression | Humano | Fibroblastos y MSC cultivados | BSD-3-Clause | pyaging |
-| Horvath clock (pan-tissue) | Elastic net regression (edad cronológica) | Humano | Múltiples tejidos | No libre (patente) | Scripts propietarios |
-| PhenoAge | Elastic net regression (edad fenotípica) | Humano | Sangre | No libre | Scripts propietarios |
-| Skin & Blood clock | Elastic net regression | Humano | Piel, sangre | No libre | Scripts propietarios |
+| sencultureage | Elastic net logístico | Metilación de ADN | Senescencia celular in vitro | MIT (software); pesos con términos de los autores | Hugging Face (pyaging) |
+| Relojes de edad epigenética de pyaging (p. ej. Horvath, Hannum) | Elastic net / regresión | Metilación de ADN | Edad cronológica | Variable según reloj | Catálogo pyaging |
+| Clasificadores de senescencia basados en expresión génica | Variable (ML supervisado) | Transcriptoma | Senescencia | Variable | No disponible en esta búsqueda |
 
-La principal diferencia de `sencultureage` es que está específicamente entrenado para predecir senescencia celular in vitro, no edad cronológica, y que se distribuye bajo una licencia permisiva (BSD-3-Clause), lo que facilita su uso académico y comercial. Además, está integrado en un ecosistema de código abierto (`pyaging`), mientras que muchos relojes clásicos tienen restricciones de uso.
+No se dispone de comparaciones cuantitativas de rendimiento con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente con datos de fibroblastos y células estromales mesenquimales humanas cultivadas; no es aplicable a otros tipos celulares ni a tejidos sólidos sin validación previa.
-- La predicción se basa en metilación de ADN, por lo que requiere datos de alta calidad generados con plataformas compatibles (p. ej., Illumina 450K o EPIC). Diferencias en la preparación de muestras o en la normalización pueden afectar los resultados.
-- No se dispone de métricas de rendimiento publicadas, por lo que se desconoce su precisión, sensibilidad y especificidad en distintos escenarios.
-- La senescencia es un proceso heterogéneo; el modelo podría no capturar todas las variantes de senescencia (p. ej., senescencia inducida por oncogenes vs. replicativa) si no estaban representadas en el entrenamiento.
-- La licencia BSD-3-Clause permite uso comercial y modificación, pero se recomienda citar el artículo original en publicaciones científicas.
-- El modelo fue publicado en 2026, por lo que su validación independiente aún es limitada.
+- Ámbito restringido: solo válido para fibroblastos y células estromales mesenquimales humanas en cultivo; no debe aplicarse a tejido in vivo ni a otras estirpes celulares sin validación.
+- Requiere datos de metilación de ADN en el formato esperado por pyaging (AnnData con valores beta); no acepta otras modalidades.
+- La licencia MIT cubre el software pyaging, pero los pesos retienen los términos de los autores originales; es necesario revisar las condiciones de uso comercial de los pesos antes de usos industriales.
+- Riesgo de mala calibración fuera de la distribución de entrenamiento (otros arrays de metilación, plataformas de secuenciación o protocolos de cultivo distintos).
+- No se documentan sesgos demográficos ni de origen de las muestras; la composición del dataset no está publicada en la model card.
+- No es un modelo generativo: no produce texto, código ni razonamiento; cualquier expectativa de ese tipo es un error de uso.
+- El número de descargas (71) y de likes (0) es bajo, lo que sugiere escasa validación independiente por la comunidad hasta la fecha.
+- La fecha de creación indicada (2026) y la publicación asociada deben verificarse en la fuente primaria antes de citar el modelo en producción científica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pyaging/sencultureage
-- Documentación de pyaging (Clock Catalogue): https://pyaging.readthedocs.io
-- Artículo asociado: Kasamoto, K., Gibson, J., Moqri, M., Smith, R. & Higgins-Chen, A.T. DNA methylation signatures of cellular senescence are not reversed by senolytic treatment. Aging Cell 25, e70430 (2026). DOI: https://doi.org/10.1111/acel.70430
+- Catálogo de relojes pyaging: https://pyaging.readthedocs.io
+- Publicación: Kasamoto, K., Gibson, J., Moqri, M., Smith, R. & Higgins-Chen, A.T. DNA methylation signatures of cellular senescence are not reversed by senolytic treatment. Aging Cell 25, e70430 (2026). https://doi.org/10.1111/acel.70430

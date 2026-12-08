@@ -2,103 +2,100 @@
 
 ## Resumen
 
-SmolVLA es un modelo compacto de vision-lenguaje-accion (VLA) desarrollado por Hugging Face dentro del ecosistema LeRobot, disenado para controlar robots manipuladores a partir de observaciones visuales e instrucciones en lenguaje natural. El modelo combina un codificador visual, un modelo de lenguaje y un decodificador de acciones, y esta pensado para ejecutarse en hardware de consumo, lo que lo diferencia de VLA de mayor tamano que requieren GPUs de datacenter. El paper asociado es arXiv:2506.01844.
+SmolVLA es un modelo compacto de visión-lenguaje-acción (VLA) desarrollado por Hugging Face dentro del ecosistema LeRobot, diseñado para controlar robots manipuladores a partir de observaciones visuales e instrucciones en lenguaje natural. Esta ficha concreta corresponde a un ajuste fino del checkpoint base `lerobot/smolvla_base` realizado por el usuario wasil11 para una tarea específica de pick-and-place sobre un robot Franka FR3 simulado en Unity3D.
 
-La ficha que nos ocupa no es el modelo base, sino un fine-tuning concreto publicado por el usuario wasil11 sobre `lerobot/smolvla_base`. Se ha entrenado para una unica tarea de manipulacion: coger una pelota roja y colocarla sobre una plataforma verde. El entrenamiento se ha realizado en simulacion (Unity3D) con un robot Franka FR3, con 306 episodios y 45.922 frames a 15 FPS, durante 10.000 pasos con batch size 16 y learning rate 1e-4.
+El modelo resuelve el problema de la imitación de políticas robóticas end-to-end: a partir de tres cámaras (dos de 256x256 y una de 480x640), el estado articular del robot (6 dimensiones) y una instrucción textual, predice directamente un vector de acción de 8 dimensiones. Con 450 millones de parámetros y un repositorio de 0,9 GB, está pensado para desplegarse en hardware de consumo, lo que lo hace accesible para laboratorios con presupuesto limitado.
 
-El interes de este checkpoint es acotado: sirve como referencia reproducible de un pipeline completo de imitacion con LeRobot (grabacion de datos, entrenamiento con `lerobot-train`, despliegue con `lerobot-rollout`) y como ejemplo de fine-tuning de SmolVLA sobre una tarea concreta. No es un modelo de proposito general ni sustituye al modelo base para otras tareas.
+Es relevante ahora porque demuestra el flujo completo de LeRobot: recogida de datos, entrenamiento por imitación y despliegue de políticas VLA ligeras sobre robots reales o simulados. La tarea entrenada es "pick up the red ball and place it on the green platform", con 306 episodios y 45.922 fotogramas a 15 FPS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje-accion (VLA) compacta, base SmolVLA |
-| Parametros totales | 450.046.176 (segun safetensors) |
+| Arquitectura | Vision-Language-Action (VLA) compacta, basada en SmolVLA |
+| Parametros totales | 450.046.176 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (las instrucciones de tarea se proporcionan como texto; el modelo base esta orientado a instrucciones en ingles) |
+| Idiomas soportados | no disponible (instrucciones en ingles en la tarea entrenada) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Libreria | lerobot (version 0.7.1 durante el entrenamiento) |
+| Libreria | lerobot |
+| Modelo base | lerobot/smolvla_base |
 | Tipo de robot | franka_fr3 |
-| Camaras | image, wrist_image (observation.images.camera1/2/3 y empty_camera_0) |
+| Camaras | image, wrist_image (entradas visuales: camera1, camera2, camera3, empty_camera_0) |
 | Entrada de estado | observation.state, shape (6,) |
 | Salida de accion | action, shape (8,) |
-| Tamano del repo | 0.9 GB |
-| Modelo base | lerobot/smolvla_base |
+| Tamano del repositorio | 0,9 GB |
+| Descargas | 39 |
+| Fecha de creacion | 2026-12-04 |
 
 ## Arquitectura y entrenamiento
 
-SmolVLA es un modelo de vision-lenguaje-accion que procesa conjuntamente imagenes de camaras, el estado proprioceptivo del robot y una instruccion textual de tarea, y emite un vector de accion de 8 dimensiones. La arquitectura sigue el diseno descrito en el paper arXiv:2506.01844, orientado a reducir el coste computacional frente a VLA de mayor tamano manteniendo un rendimiento competitivo, con el objetivo explicito de poder desplegarse en hardware de consumo. El modelo base `lerobot/smolvla_base` se ha preentrenado sobre datos de robot diversos y actua como punto de partida para fine-tunings por tarea.
+SmolVLA es una arquitectura VLA compacta que combina un codificador visual, un codificador de lenguaje y un cabezal de política que produce acciones continuas. El modelo consume múltiples vistas de cámara junto con el estado propioceptivo del robot y una instrucción textual, y emite un vector de acción de 8 dimensiones por paso. Está diseñado explícitamente para reducir el coste computacional frente a VLA de mayor tamaño manteniendo un rendimiento competitivo.
 
-Este checkpoint concreto se ha obtenido por fine-tuning completo del modelo base sobre el dataset `wasil11/Franka-FR3-Unity3d-Simulation-Ball-Pick-And-Place`, compuesto por 306 episodios y 45.922 frames a 15 FPS en simulacion Unity3D con un Franka FR3. La tarea unica es "pick up the red ball and place it on the green platform". La configuracion de entrenamiento fue: 10.000 pasos, batch size 16, optimizador AdamW, learning rate 1e-4 y semilla 1000. No se documenta en la model card el uso de RLHF, DPO ni tecnicas de refuerzo adicionales; se trata de aprendizaje por imitacion supervisado.
+Este checkpoint se obtuvo por ajuste fino completo del modelo base `lerobot/smolvla_base` sobre el dataset `wasil11/Franka-FR3-Unity3d-Simulation-Ball-Pick-And-Place-v1.1` (306 episodios, 45.922 fotogramas, 15 FPS). La configuración de entrenamiento fue: 10.000 pasos, batch size 16, optimizador AdamW, learning rate 1e-4, semilla 1000 y LeRobot 0.7.1. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación posteriores al entrenamiento por imitación.
 
 ## Capacidades
 
-- Control de robot manipulador Franka FR3 a partir de observaciones visuales multicamara y una instruccion textual.
-- Ejecucion de una tarea especifica de pick-and-place: coger una pelota roja y colocarla en una plataforma verde.
-- Procesamiento de tres camaras de observacion a 256x256 y una camara adicional a 480x640, mas el estado del robot de 6 dimensiones.
-- Generacion de acciones continuas de 8 dimensiones por paso de control.
-- Integracion nativa con el ecosistema LeRobot (`lerobot-rollout`, `lerobot-train`, `lerobot-record`).
-- Capacidad de servir como punto de partida para nuevos fine-tunings sobre el mismo modelo base.
-- No dispone de tool calling, function calling, agentes multi-paso, modo thinking, vision general, audio ni capacidades multilingues en el sentido de un LLM de proposito general.
+- Generación de acciones motoras continuas para un robot Franka FR3 a partir de observaciones visuales y estado articular.
+- Comprensión de instrucciones en lenguaje natural para condicionar la política (la tarea entrenada es "pick up the red ball and place it on the green platform").
+- Fusión multimodal de tres cámaras (dos de 256x256 y una de 480x640) más el estado del robot (6 dimensiones).
+- Ejecución de tareas de manipulación tipo pick-and-place en un entorno simulado Unity3D.
+- Despliegue en hardware de consumo gracias a su tamaño reducido (450M parámetros).
+- Integración nativa con el ecosistema LeRobot para entrenamiento, evaluación y rollout.
+- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento general, visión general, audio ni modo de pensamiento; es un modelo especializado en control robótico.
 
 ## Casos de uso
 
-- Reproduccion de un pipeline de imitacion completo: sirve como referencia para validar la instalacion de LeRobot, la grabacion de datos y el entrenamiento de una politica desde cero en una tarea sencilla de manipulacion.
-- Evaluacion de SmolVLA en simulacion: permite comparar el rendimiento de fine-tunings sobre el modelo base en entornos Unity3D sin necesidad de robot fisico, reduciendo coste y riesgo.
-- Prototipado de tareas pick-and-place: el checkpoint puede adaptarse mediante nuevo fine-tuning a variantes de la tarea (otros objetos, otras posiciones de destino) reutilizando parte del conocimiento adquirido.
-- Docencia y formacion en robotica: ejemplo concreto y reproducible de aprendizaje por imitacion con vision-lenguaje-accion para cursos o talleres.
-- Benchmark interno de infraestructura: al ser un modelo pequeno (450 M parametros) y con pesos safetensors, es util para medir latencia y throughput de pipelines de inferencia robotica en GPUs de consumo.
-- Base para experimentos de sim-to-real: permite entrenar en simulacion y transferir a un Franka FR3 real, evaluando la brecha de dominio con una tarea controlada.
-- Integracion en entornos de investigacion con LeRobot: sirve como politica de referencia para comparar contra otras variantes de VLA o metodos de imitacion en la misma tarea.
+- Manipulación pick-and-place en simulación: el modelo ejecuta la tarea de recoger una bola roja y colocarla en una plataforma verde en un entorno Unity3D, sirviendo como referencia para validar pipelines de imitación antes de transferir a un robot real.
+- Prototipado rápido de políticas VLA: investigadores pueden partir de este checkpoint y reentrenarlo con sus propios datos para nuevas tareas de manipulación, gracias a que LeRobot expone los comandos `lerobot-train` y `lerobot-rollout`.
+- Docencia y formación en robótica: el tamaño reducido (0,9 GB) y la licencia Apache 2.0 permiten usarlo en cursos y talleres sin infraestructura de GPU de gama alta.
+- Benchmarking de imitación visual: al estar entrenado sobre un dataset público concreto (306 episodios, 45.922 fotogramas), sirve como línea base reproducible para comparar variantes de arquitectura o hiperparámetros.
+- Despliegue en robots Franka FR3 reales: la política consume las mismas claves de observación (`observation.state`, `observation.images.camera1/2/3`) que un Franka FR3 instrumentado, por lo que puede probarse en hardware físico tras calibrar cámaras y puerto.
+- Integración en pipelines de investigación con LeRobot: el modelo se carga directamente con `--policy.path=wasil11/smolvla-franka-fr3-full_finetune_pick-and-place_bs16`, lo que facilita la experimentación con estrategias de rollout (`--strategy.type=base`) y la recogida de nuevas trayectorias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han proporcionado resultados de evaluacion para esta politica ("No evaluation results have been provided for this policy yet").
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación para esta política ("No evaluation results have been provided for this policy yet").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 450 M parametros en safetensors (fp32) el peso ronda 1,8 GB, y en fp16/bf16 aproximadamente 0,9 GB, mas overhead de activaciones y vision.
-- GPU recomendadas: no especificadas por el autor. Por tamano, es plausible ejecutarlo en GPUs de consumo (RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) si se busca mayor throughput.
-- Cabe en GPU de consumo: si, segun el diseno de SmolVLA orientado a hardware de consumo; no se aporta una lista concreta de modelos validados.
-- Opciones de despliegue: LeRobot (`lerobot-rollout`), con soporte de `--policy.device=cuda`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de accion robotica.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 450M parámetros en safetensors y un repositorio de 0,9 GB, la inferencia en FP32 requeriría del orden de 2 GB de VRAM, y en FP16/BF16 alrededor de 1 GB (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: el modelo está diseñado para "consumer-grade hardware" según la model card; se puede ejecutar en GPUs de consumo como RTX 3060, RTX 4060 o superiores. Para entrenamiento se recomienda al menos una GPU con 8-12 GB de VRAM.
+- Cabe en GPU de consumo: sí, según la propia model card de SmolVLA.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--strategy.type=base`), integración con el stack de Hugging Face. No se documentan soportes específicos para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de generación de texto.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wasil11/smolvla-franka-fr3-full_finetune_pick-and-place_bs16 | 450 M | no disponible | Pick-and-place Franka FR3 en simulacion | apache-2.0 | Hugging Face |
-| lerobot/smolvla_base | no disponible en la informacion | no disponible | VLA generalista base para fine-tuning | apache-2.0 (segun repo base) | Hugging Face |
-| Otros VLA de mayor tamano (p. ej. familias tipo OpenVLA, pi0) | no disponible en la informacion | no disponible | Manipulacion generalista | variable | variable |
+| wasil11/smolvla-franka-fr3-full_finetune_pick-and-place_bs16 | 450M | no disponible | Pick-and-place Franka FR3 (simulado) | apache-2.0 | Hugging Face (39 descargas) |
+| lerobot/smolvla_base | no disponible en esta ficha | no disponible | VLA base para fine-tuning | apache-2.0 | Hugging Face |
+| Otros VLA de gran tamano (p. ej. RT-2, OpenVLA) | no disponible en esta ficha | no disponible | Control robótico general | varía | varía |
 
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; los modelos citados se incluyen solo como referencia de categoria.
+La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada. SmolVLA se posiciona frente a VLA de mayor tamaño por su eficiencia computacional y despliegue en hardware de consumo, pero no se aportan cifras comparativas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Entrenado para una unica tarea y un unico entorno de simulacion (Unity3D); no generaliza a otras tareas ni a objetos o posiciones no vistas sin nuevo fine-tuning.
-- No se han publicado evaluaciones: se desconoce la tasa de exito real de la politica, incluso en la tarea para la que fue entrenada.
-- Riesgo de sobreajuste al dominio de simulacion: la transferencia a un Franka FR3 fisico no esta validada y puede degradarse por diferencias de iluminacion, calibracion de camaras o dinamica.
-- Dependencia estricta de los nombres y formas de las observaciones (`observation.images.camera1/2/3`, `empty_camera_0`, `observation.state` de 6 dimensiones); un cambio en la configuracion de camaras invalida la politica.
-- La instruccion de tarea debe coincidir con la usada en entrenamiento ("pick up the red ball and place it on the green platform"); no hay evidencia de robustez ante parafraseos.
-- Licencia apache-2.0 permite uso comercial, pero el modelo base y el dataset subyacentes deben verificarse por separado antes de un despliegue en produccion.
-- Sin datos sobre sesgos, alucinacion o comportamiento fuera de distribucion; al ser un modelo de accion, el riesgo principal es ejecutar movimientos incorrectos, no generar texto erroneo.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
+- El modelo está entrenado para una única tarea ("pick up the red ball and place it on the green platform") y un único tipo de robot (Franka FR3); no generaliza a otras tareas sin reentrenamiento.
+- El dataset de entrenamiento es una simulación Unity3D; el rendimiento en un robot físico no está validado y puede degradarse por diferencias de dominio (iluminación, calibración, dinámica real).
+- No se han publicado resultados de evaluación (tasas de éxito, número de ensayos), por lo que no hay evidencia cuantitativa de su fiabilidad.
+- Riesgo de sobreajuste a las posiciones, colores y condiciones del entorno simulado; cambios en la posición del objeto o distractores pueden afectar al comportamiento.
+- Las cámaras de entrada deben coincidir con las claves de observación del entrenamiento (`observation.images.camera1/2/3`, `observation.images.empty_camera_0`); un desajuste de nombres o resoluciones provoca fallos en el rollout.
+- La instrucción de la tarea está en inglés; no se documenta soporte multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo se distribuye "tal cual".
+- Solo 39 descargas y 0 likes en el momento de la ficha: ecosistema de validación muy limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wasil11/smolvla-franka-fr3-full_finetune_pick-and-place_bs16
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Dataset de entrenamiento: https://huggingface.co/datasets/wasil11/Franka-FR3-Unity3d-Simulation-Ball-Pick-And-Place
-- Visualizacion del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=wasil11/Franka-FR3-Unity3d-Simulation-Ball-Pick-And-Place
-- Paper SmolVLA: https://huggingface.co/papers/2506.01844
+- Dataset de entrenamiento: https://huggingface.co/datasets/wasil11/Franka-FR3-Unity3d-Simulation-Ball-Pick-And-Place-v1.1
+- Paper de SmolVLA: https://huggingface.co/papers/2506.01844
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Guia SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
-- Documentacion LeRobot: https://huggingface.co/docs/lerobot/index
-- Instalacion de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
-- Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Grabacion de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentacion de inferencia/rollout: https://huggingface.co/docs/lerobot/main/en/inference
+- Guía SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=wasil11/Franka-FR3-Unity3d-Simulation-Ball-Pick-And-Place-v1.1
+- Documentación de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference

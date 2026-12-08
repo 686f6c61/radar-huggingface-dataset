@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 41,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 6965418,
   "parameters_human": "7.0M",
@@ -58,27 +58,27 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "PII Detection (35 Core High-Risk Entities)",
-      "dataset": "nvidia/Nemotron-PII (Sealed 20k Balanced Test)",
-      "metric": "Exact-Span Micro F1 (6.93M Q8)",
+      "task": "PII Detection (35 Core Entities)",
+      "dataset": "nvidia/Nemotron-PII (Sealed 20k Test)",
+      "metric": "Exact-Span Micro F1 (Core-35)",
       "value": 96.76
     },
     {
-      "task": "PII Detection (35 Core High-Risk Entities)",
-      "dataset": "nvidia/Nemotron-PII (Sealed 20k Balanced Test)",
-      "metric": "Precision (6.93M Q8)",
+      "task": "PII Detection (35 Core Entities)",
+      "dataset": "nvidia/Nemotron-PII (Sealed 20k Test)",
+      "metric": "Precision (Core-35)",
       "value": 96.92
     },
     {
-      "task": "PII Detection (35 Core High-Risk Entities)",
-      "dataset": "nvidia/Nemotron-PII (Sealed 20k Balanced Test)",
-      "metric": "Recall (6.93M Q8)",
+      "task": "PII Detection (35 Core Entities)",
+      "dataset": "nvidia/Nemotron-PII (Sealed 20k Test)",
+      "metric": "Recall (Core-35)",
       "value": 96.6
     },
     {
       "task": "PII Detection (All 55 Entities)",
-      "dataset": "nvidia/Nemotron-PII (Sealed 20k Balanced Test)",
-      "metric": "Exact-Span Micro F1 (6.93M Q8)",
+      "dataset": "nvidia/Nemotron-PII (Sealed 20k Test)",
+      "metric": "Exact-Span Micro F1 (All-55)",
       "value": 92.56
     }
   ],

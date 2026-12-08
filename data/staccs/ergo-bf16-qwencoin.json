@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/Ergo-bf16-Qwencoin",
   "created_at": "2026-12-01T20:01:59.000Z",
-  "updated_at": "2026-12-06T20:32:31.000Z",
+  "updated_at": "2026-12-08T01:28:14.000Z",
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1517,
+  "downloads_30d": 1552,
   "trending_score": 0,
   "parameters": 1105550933760,
   "parameters_human": "1105.55B",

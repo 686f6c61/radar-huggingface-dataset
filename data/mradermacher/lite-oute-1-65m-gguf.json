@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Lite-Oute-1-65M-GGUF",
+  "slug": "mradermacher-lite-oute-1-65m-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Lite-Oute-1-65M-GGUF",
+  "created_at": "2024-07-28T22:17:37.000Z",
+  "updated_at": "2026-12-08T15:42:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:OuteAI/Lite-Oute-1-65M",
+    "base_model:quantized:OuteAI/Lite-Oute-1-65M",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 354,
+  "trending_score": 0,
+  "parameters": 65020416,
+  "parameters_human": "65.0M",
+  "storage_bytes": 723368096,
+  "storage_human": "723 MB",
+  "context_length": 2048,
+  "base_model": "OuteAI/Lite-Oute-1-65M",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,61 +2,58 @@
 
 ## Resumen
 
-uavdt-yolo11m es un detector de objetos de la familia YOLO11, en su variante "m", fine-tuneado por el usuario dronefreak sobre el conjunto de datos UAVDT (vehículos vistos desde drones). Parte de los pesos preentrenados Ultralytics/YOLO11 y se distribuye a través de Hugging Face con la librería ultralytics. El modelo tiene 20,1 millones de parámetros, un coste de 68,5 GFLOPs a 640 px y una licencia AGPL-3.0.
+uavdt-yolo11m es un detector de objetos YOLO11m afinado por el usuario dronefreak sobre el conjunto de datos UAVDT (UAV Detection and Tracking), un benchmark de imagenes aereas capturadas desde drones en entornos de trafico urbano. El modelo parte de los pesos preentrenados de Ultralytics YOLO11 y se ha reentrenado especificamente para detectar vehiculos (coches, camiones, autobuses) en tomas aereas de vigilancia de trafico, una tarea con desafios propios: objetos de muy pocos pixeles, oclusiones frecuentes, cambios de escala extremos y movimiento de camara.
 
-El modelo forma parte de DetectionBench, un framework cuyo objetivo es comparar detectores modernos con recetas de entrenamiento y protocolos de evaluación idénticos sobre varios conjuntos de datos reales. En lugar de presentar un resultado aislado y difícil de reproducir, el autor publica el resultado de este checkpoint junto a una tabla completa de modelos evaluados con el mismo pipeline (YOLOv8/9/10/11/26 y RF-DETR en varios tamaños), lo que permite situar su rendimiento relativo. Según los datos declarados por el autor, el modelo alcanza un mAP@50 de 30,47 % y un mAP@50-95 de 17,71 % en el split de test de UAVDT.
+El trabajo se enmarca en DetectionBench, un framework del mismo autor que persigue comparar detectores modernos bajo recetas de entrenamiento y metricas de evaluacion identicas, de modo que las diferencias de rendimiento reflejen el modelo y no el pipeline. El checkpoint tiene 20.101.273 parametros (unos 20,1 M) y consume 68,5 GFLOPs a 640 px, lo que lo situa en la gama media de la familia YOLO11 y lo hace apto para inferencia en tiempo real sobre hardware modesto.
 
-Es relevante ahora porque cubre un nicho concreto, la detección de objetos pequeños en imágenes aéreas de vehículos no tripulados, con un modelo lo bastante ligero para ejecutarse en hardware de borde a bordo de un dron. No obstante, conviene leer sus cifras con cautela: el rendimiento está muy desequilibrado entre clases y las métricas no han sido verificadas de forma independiente.
+Es relevante ahora porque ofrece un punto de referencia reproducible y abierto (licencia AGPL-3.0) para deteccion de vehiculos en imagenes de dron, un nicho donde escasean los checkpoints publicos con evaluacion honesta y comparable. Sus resultados en el split de test de UAVDT (mAP@50 de 30,47 %) son moderados y deben interpretarse en el contexto del zoo de modelos del propio autor, donde varios detectores superan claramente esta cifra.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de objetos de una etapa, familia YOLO11 (Ultralytics), variante "m" |
-| Parametros totales | 20,1 M |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen, coste declarado a 640 px) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de visión, no procesa texto) |
+| Arquitectura | CNN detectora de una etapa, familia YOLO11 (Ultralytics), cabeza de deteccion densa con asignacion dinamica de etiquetas |
+| Parametros totales | 20.101.273 (20,1 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; al ser un modelo Ultralytics es exportable a FP16, INT8 y TensorRT mediante las herramientas de la libreria |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no especificado en la model card; la librería declarada es `ultralytics` (PyTorch). Tamano del repo: 0,1 GB |
-| Tarea (pipeline) | object-detection |
-| FLOPs | 68,5 GFLOPs a 640 px |
-| Modelo base | Ultralytics/YOLO11 (fine-tune) |
-| Dataset de entrenamiento | dronefreak/UAVDT |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
-| Fecha de creacion / actualizacion | 2026-09-21 |
+| Formato de pesos | safetensors en el repositorio; checkpoint `best.pt` (PyTorch) para uso con Ultralytics |
+| Entrada | imagenes RGB, resolucion de entrenamiento/evaluacion 640 px |
+| Coste computacional | 68,5 GFLOPs a 640 px |
+| Tarea | object-detection (deteccion de vehiculos en imagenes aereas) |
+| Dataset de evaluacion | UAVDT, split de test |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un fine-tune del checkpoint Ultralytics/YOLO11 en su variante mediana, es decir, un detector convolucional de una sola etapa con las cabezas de detección propias de la familia YOLO11. La model card no detalla la arquitectura interna (bloques, mecanismos de atención o diseño de cabezas), por lo que cualquier descripción más concreta sería especulativa; lo único documentado es el recuento de parámetros (20,1 M) y el coste computacional a 640 px (68,5 GFLOPs).
+El modelo es un fine-tuning del detector YOLO11m de Ultralytics, una arquitectura CNN de una sola etapa con backbone y neck convolucionales y una cabeza de deteccion que predice cajas y clases de forma densa. YOLO11 introduce mejoras respecto a versiones anteriores en el bloque de atencion y en la eficiencia del backbone, aunque la model card no detalla la configuracion exacta de capas ni los hiperparametros empleados. El checkpoint conserva la estructura del modelo base y solo se reentrenan los pesos sobre el nuevo dominio.
 
-Tampoco se documentan en la información disponible el número de tokens o imágenes de entrenamiento, la composición exacta del dataset, la duración del entrenamiento ni si se aplicaron técnicas de alineación posteriores. Lo que sí se especifica es el protocolo de evaluación: las métricas se calculan sobre el split de test de UAVDT con el pipeline estándar de DetectionBench (`detectionbench-evaluate`), lo que garantiza que la receta de evaluación sea idéntica a la usada para el resto de modelos de la tabla comparativa. El conjunto de datos de referencia es UAVDT, un benchmark de detección y seguimiento de vehículos grabados desde aeronaves no tripuladas, con clases coche, camión y autobús.
+El entrenamiento se realizo sobre el dataset UAVDT alojado en el Hub (dronefreak/UAVDT) y forma parte de DetectionBench, cuyo objetivo es aplicar una receta de entrenamiento y una pipeline de evaluacion comunes (`detectionbench-evaluate`) a todos los detectores comparados. La model card no especifica el numero de imagenes de entrenamiento, el numero de epocas, el esquema de augmentacion ni si se emplearon tecnicas como mosaic, mixup o copy-paste, habituales en el entrenamiento de YOLO. Tampoco se documenta el uso de destilacion ni de ajuste fino con datos adicionales. La evaluacion se declara sobre el split de test de UAVDT con la pipeline estandar del proyecto.
 
 ## Capacidades
 
-- Detección de objetos en imágenes aéreas tomadas desde drones (UAV), con salida de cajas delimitadoras y clases.
-- Detección de vehículos: coche, camión y autobús (tres clases según la tabla de rendimiento por clase).
-- Detección de objetos pequeños, escenario característico de la imagery aérea de gran altitud.
-- Aplicable a flujos de vigilancia de tráfico y conteo de vehículos.
-- No soporta tool calling ni function calling: es un modelo de visión puro, sin interfaz de texto.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No dispone de capacidades multilingües ni de procesamiento de lenguaje.
-- No dispone de modo "thinking", visión-lenguaje, audio ni generación de texto: únicamente predicción de cajas sobre imagen.
+- Deteccion de objetos en imagenes aereas capturadas desde drones (UAV), orientada a vehiculos en escenas de trafico urbano.
+- Localizacion de cajas delimitadoras con puntuaciones de confianza por clase, explotables para conteo, seguimiento y analisis de flujo vehicular.
+- Deteccion de objetos pequenos: el dominio UAVDT se caracteriza por vehiculos de pocos pixeles, y el modelo esta afinado especificamente para ese regimen de escala.
+- Inferencia en tiempo real gracias a su tamano contenido (20,1 M de parametros, 68,5 GFLOPs a 640 px).
+- Integracion nativa con la libreria Ultralytics: prediccion, validacion, exportacion y despliegue mediante una API Python sencilla.
+- Exportacion a formatos de despliegue habituales (ONNX, TensorRT, OpenVINO, CoreML) a traves de las utilidades de Ultralytics, aunque la model card no lista los formatos verificados.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de vision por computador.
 
 ## Casos de uso
 
-- Vigilancia de tráfico desde dron: el modelo detecta vehículos en fotogramas aéreos y permite agregar conteos por carril o por intervalo temporal. Es adecuado porque su tamaño (20,1 M de parámetros) facilita la inferencia a bordo.
-- Aforo y análisis de flujo vehicular: procesando secuencias de vídeo de UAVDT o de grabaciones propias, se pueden estimar densidades y patrones de circulación en vías interurbanas.
-- Monitorización de infraestructuras viarias: detección de presencia de vehículos en tramos concretos para tareas de inspección o planificación de mantenimiento.
-- Punto de partida para fine-tuning propio: al ser un checkpoint ya adaptado a dominio aéreo y estar integrado en DetectionBench, sirve como baseline reproducible para comparar contra nuevos datasets o nuevas recetas de entrenamiento.
-- Control de estacionamiento y logística en recintos amplios: con imágenes de dron se pueden localizar vehículos estacionados y estimar ocupación de superficies.
-- Búsqueda y localización de vehículos en operaciones de emergencia: el detector puede prefiltrar regiones con presencia de vehículos en imágenes de gran extensión antes de una revisión humana.
-- Despliegue en edge computing a bordo del dron: con cuantización a INT8 el modelo debería caber en módulos embebidos tipo Jetson, aunque el autor no publica ninguna medición de latencia en ese escenario.
+- Vigilancia de trafico con drones: el modelo detecta vehiculos en tomas aereas y permite estimar densidad y ocupacion de vias; su entrenamiento especifico en UAVDT lo hace adecuado para escenas con camara en movimiento y objetos pequenos.
+- Conteo y analisis de flujo vehicular: combinado con un tracker (por ejemplo, ByteTrack o BoT-SORT, ambos disponibles en Ultralytics), las detecciones por fotograma permiten calcular trayectorias y velocidades aproximadas en secuencias de video aereo.
+- Monitorizacion de aparcamientos e infraestructuras: al detectar vehiculos en imagenes cenitales, puede alimentar sistemas de ocupacion en parkings o zonas de carga y descarga, con inferencia en tiempo real sobre GPU de gama media.
+- Procesamiento por lotes de archivos historicos de video aereo: la API de Ultralytics permite ejecutar el modelo sobre directorios completos de imagenes o videos para extraer estadisticas agregadas de trafico.
+- Prototipado e investigacion en deteccion de objetos pequenos: sirve como linea base reproducible dentro de DetectionBench para comparar nuevas tecnicas de aumento de datos o arquitecturas bajo una misma receta.
+- Despliegue en el borde (edge) en estaciones terrestres o drones con GPU integrada: con 20,1 M de parametros y 68,5 GFLOPs, es viable en placas como Jetson Orin tras exportar a TensorRT o FP16, aunque la latencia concreta no se documenta.
+- Sistemas de alerta temprana en carretera: la deteccion de vehiculos en imagenes de dron puede integrarse en pipelines de analisis de incidentes, siempre que se valide el rendimiento en el escenario concreto dada la precision moderada del checkpoint.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de UAVDT (métricas no verificadas de forma independiente, `verified: false` en el model-index):
+Resultados declarados por el autor sobre el split de test de UAVDT (no verificados de forma independiente):
 
 | Metrica | Valor (%) |
 |---|---|
@@ -66,73 +63,64 @@ Resultados declarados por el autor sobre el split de test de UAVDT (métricas no
 | Recall | 37,01 |
 | F1 | 37,35 |
 | Parametros | 20,1 M |
-| FLOPs (640 px) | 68,5 G |
+| FLOPs | 68,5 B (a 640 px) |
 
-Rendimiento por clase (mAP@50 / mAP@50-95):
+Comparativa dentro del zoo UAVDT del propio autor (mAP@50 / mAP@50-95):
 
-| Clase | mAP@50 (%) | mAP@50-95 (%) |
-|---|---|---|
-| car | 72,50 | 40,21 |
-| truck | 9,33 | 6,00 |
-| bus | 9,58 | 6,91 |
-
-El desglose por clase muestra un comportamiento fuertemente desequilibrado: el modelo funciona razonablemente bien en coches y muy mal en camiones y autobuses, con valores por debajo del 10 % de mAP@50. Esto es coherente con el fuerte desbalanceo de clases habitual en UAVDT, donde los coches dominan ampliamente el conjunto.
-
-## Requisitos de hardware
-
-Estimaciones derivadas del tamaño del modelo (no publicadas por el autor; se indican como cálculo, no como medición):
-
-- Peso de los pesos en FP32: aproximadamente 80 MB (20,1 M parámetros × 4 bytes). En FP16, unos 40 MB; en INT8, unos 20 MB.
-- VRAM total en inferencia a 640 px y batch 1: del orden de 1-2 GB incluyendo activaciones. Cifra estimada, no medida.
-- Cabe sin problema en cualquier GPU de consumo con al menos 4 GB de VRAM, incluidas GTX 1650, RTX 3050, RTX 3060, RTX 4060 o RTX 4090. También es candidato razonable para módulos embebidos tipo Jetson.
-- Para entrenamiento o fine-tuning se recomienda una GPU con 8-16 GB de VRAM o superior (RTX 3060 12 GB, RTX 4070 Ti, A100, H100), aunque el autor no publica la configuración utilizada.
-- Opciones de despliegue: no documentadas en la model card. La etiqueta `library_name: ultralytics` indica que el modelo se carga con el paquete `ultralytics` sobre PyTorch. El ecosistema Ultralytics permite exportar pesos a otros formatos (ONNX, TensorRT, OpenVINO, entre otros), pero esta ficha no documenta ninguna exportación concreta de este checkpoint.
-- Latencia y throughput: no disponibles. El único dato relacionado es el coste de 68,5 GFLOPs a 640 px, que sirve como referencia para estimar el cómputo, pero no equivale a una medición de latencia.
-
-## Comparativa con modelos similares
-
-La propia model card incluye un "model zoo" con todos los detectores evaluados con el mismo pipeline sobre UAVDT. Selección de los más relevantes frente a este checkpoint:
-
-| Modelo | mAP@50 (%) | mAP@50-95 (%) | Precision (%) | Recall (%) |
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
 |---|---|---|---|---|
-| YOLOv26m | 33,43 | 19,56 | 38,14 | 39,84 |
+| YOLO26m | 33,43 | 19,56 | 38,14 | 39,84 |
 | RF-DETR Medium | 33,28 | 20,54 | 73,03 | 70,03 |
-| YOLOv26s | 32,98 | 19,61 | 43,86 | 40,38 |
+| YOLO26s | 32,98 | 19,61 | 43,86 | 40,38 |
+| RF-DETR Nano | 32,78 | 20,31 | 73,60 | 66,98 |
+| YOLO26x | 32,65 | 19,22 | 41,85 | 38,19 |
 | RF-DETR Small | 32,62 | 20,21 | 73,83 | 71,63 |
 | YOLOv9s | 31,82 | 18,71 | 39,83 | 38,12 |
 | YOLOv8m | 31,42 | 18,80 | 40,27 | 37,79 |
-| YOLOv11m (este modelo) | 30,47 | 17,71 | 37,70 | 37,01 |
+| YOLO11x | 31,05 | 18,31 | 37,40 | 36,38 |
+| YOLO11m (este modelo) | 30,47 | 17,71 | 37,70 | 37,01 |
+| YOLOv8x | 30,47 | 17,66 | 39,61 | 36,16 |
 | YOLOv10m | 30,12 | 17,33 | 40,13 | 35,68 |
-| YOLOv11s | 29,10 | 17,16 | 34,32 | 37,31 |
-| YOLOv8n | 27,80 | 15,34 | 35,42 | 33,61 |
+| YOLO11s | 29,10 | 17,16 | 34,32 | 37,31 |
+| YOLO11n | 28,56 | 16,30 | 38,04 | 32,26 |
 
-Observaciones: este checkpoint queda por debajo de las variantes más recientes de la misma familia (YOLOv26m, YOLOv26s) y de los modelos RF-DETR, y también ligeramente por debajo de YOLOv8m y YOLOv9s pese a tener más parámetros que YOLOv9s. La diferencia más llamativa está en precisión y recall: los RF-DETR rondan el 70-74 % en ambas métricas, mientras que este YOLOv11m se queda en torno al 37 %. Los datos de parámetros, contexto y licencia de los modelos comparados no están disponibles en la información proporcionada; la comparación se limita a las métricas de detección publicadas en la misma tabla.
+## Requisitos de hardware
+
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para lotes pequenos a 640 px, dado el tamano del checkpoint (20,1 M de parametros, repositorio de 0,1 GB); en FP16 el consumo se reduce aproximadamente a la mitad.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia en tiempo real; para entrenamiento o fine-tuning se recomienda una RTX 3090/4090 o superior, y para lotes grandes en servidor una A100 o H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1660, RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU recientes con suficiente memoria compartida.
+- Opciones de despliegue: Ultralytics (PyTorch nativo), exportacion a ONNX Runtime, TensorRT, OpenVINO, CoreML y TFLite mediante `model.export()`; tambien es posible servir el modelo con TorchServe o integrarlo en pipelines propios. La model card solo documenta el uso via `ultralytics` y `huggingface_hub`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Con 68,5 GFLOPs a 640 px, en una RTX 4090 se espera un throughput del orden de centenares de imagenes por segundo, pero se trata de una estimacion no confirmada por el autor.
+
+## Comparativa con modelos similares
+
+| Modelo | Parametros | mAP@50 (UAVDT) | mAP@50-95 (UAVDT) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| uavdt-yolo11m (este modelo) | 20,1 M | 30,47 | 17,71 | AGPL-3.0 | Hugging Face (dronefreak) |
+| YOLO11x (UAVDT, mismo autor) | no disponible en la informacion | 31,05 | 18,31 | AGPL-3.0 | Hugging Face (dronefreak) |
+| YOLOv8m (UAVDT, mismo autor) | no disponible en la informacion | 31,42 | 18,80 | AGPL-3.0 | Hugging Face (dronefreak) |
+| RF-DETR Medium (UAVDT, mismo autor) | no disponible en la informacion | 33,28 | 20,54 | no disponible en la informacion | Hugging Face (dronefreak) |
+| YOLO26m (UAVDT, mismo autor) | no disponible en la informacion | 33,43 | 19,56 | no disponible en la informacion | Hugging Face (dronefreak) |
+
+Dentro de la misma familia y receta, YOLO11x y YOLOv8m superan a este checkpoint en mAP@50 con diferencias de 0,6 a 1 punto. Los detectores basados en transformer (RF-DETR) y la generacion YOLO26 lideran la tabla, con precision y recall notablemente superiores en el caso de RF-DETR.
 
 ## Limitaciones y advertencias
 
-- Rendimiento global moderado: 30,47 % de mAP@50 y 17,71 % de mAP@50-95 no son cifras altas en términos absolutos, aunque sean coherentes con la dificultad de UAVDT.
-- Desequilibrio severo entre clases: 72,5 % de mAP@50 en coche frente a 9,33 % en camión y 9,58 % en autobús. El modelo es poco fiable para vehículos grandes.
-- Precision y recall en torno al 37 % implican un volumen alto de falsos positivos y falsos negativos; no es adecuado para decisiones automatizadas sin revisión humana.
-- Métricas no verificadas: el model-index marca los valores como `verified: false`, proceden únicamente del autor.
-- Especialización de dominio: entrenado sobre UAVDT, por lo que el rendimiento fuera de ese tipo de imagery (altitud, sensores, iluminación o geografía distintos) puede degradarse notablemente.
-- Sesgos: la información disponible no documenta análisis de sesgo demográfico ni geográfico. El sesgo más evidente es el de clase (predominio de coches) y probablemente el de condiciones de captura presentes en UAVDT.
-- Riesgo de alucinación: en detección de objetos se traduce en falsos positivos sobre regiones sin vehículos, especialmente relevante dado el bajo valor de precision.
-- Restricciones de licencia: AGPL-3.0 es una licencia copyleft fuerte. Su uso en servicios accesibles por red puede obligar a publicar el código fuente de la aplicación que lo integra; conviene revisarlo antes de un despliegue comercial. Además, Ultralytics distribuye YOLO11 bajo AGPL-3.0, por lo que la licencia del fine-tune es coherente con la del modelo base.
-- Modelo con 0 descargas y 0 likes: no hay evidencia de uso en producción ni de validación por terceros.
-- Idiomas y texto: no aplica; el modelo no procesa lenguaje natural ni soporta instrucciones en ningún idioma.
-- La model card está incompleta en varios apartados (dataset, detalles de entrenamiento, licencia de los datos, citación), lo que dificulta auditar la procedencia del fine-tune.
+- Rendimiento moderado: un mAP@50 de 30,47 % y un recall de 37,01 % implican una tasa alta de falsos negativos; no es adecuado para aplicaciones criticas sin validacion adicional en el dominio objetivo.
+- Sesgo de dominio: entrenado exclusivamente sobre UAVDT, con condiciones de iluminacion, altitud, camara y tipo de vehiculo especificas; el rendimiento puede degradarse en otras geografias, sensores o escenarios (nocturno, niebla, zonas rurales).
+- Riesgo de alucinacion en sentido amplio: como todo detector, puede producir falsos positivos con alta confianza en texturas o patrones que se parezcan a vehiculos, especialmente en imagenes aereas con ruido.
+- Licencia AGPL-3.0: el uso comercial en servicios en red obliga a liberar el codigo fuente derivado bajo la misma licencia; para productos propietarios seria necesario negociar una licencia comercial con Ultralytics o sustituir el modelo.
+- Ausencia de documentacion de entrenamiento: no se detallan hiperparametros, numero de epocas, composicion exacta del dataset ni esquema de augmentacion, lo que dificulta la reproducibilidad estricta.
+- Metricas no verificadas: los resultados del model-index estan marcados como `verified: false`; no hay evaluacion independiente publicada.
+- Modelo de vision sin capacidades de lenguaje: no procesa texto, no soporta tool calling ni razonamiento; cualquier caso de uso conversacional requiere combinarlo con otro modelo.
+- Fecha de creacion inusual en los metadatos (2026) y bajo numero de descargas (44) y likes (0): senales de un checkpoint poco contrastado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/uavdt-yolo11m
-- Repositorio del framework DetectionBench: https://github.com/dronefreak/DetectionBench
-- Dataset declarado: https://huggingface.co/datasets/dronefreak/UAVDT
-- Modelo base: https://huggingface.co/Ultralytics/YOLO11
-- Identificadores arXiv declarados en las etiquetas del repositorio (la ficha no detalla a qué corresponde cada uno; el identificador 1804.00518 se asocia habitualmente al artículo de referencia del benchmark UAVDT):
-  - https://arxiv.org/abs/1804.00518
-  - https://arxiv.org/abs/2410.17725
-  - https://arxiv.org/abs/2511.09554
-  - https://arxiv.org/abs/2304.07193
-  - https://arxiv.org/abs/2405.14458
-  - https://arxiv.org/abs/2606.03748
-  - https://arxiv.org/abs/2402.13616
+- Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
+- Dataset UAVDT en Hugging Face: https://huggingface.co/datasets/dronefreak/UAVDT
+- Modelo base YOLO11 de Ultralytics: https://huggingface.co/Ultralytics/YOLO11
+- Paper de UAVDT (arXiv:1804.00518): https://arxiv.org/abs/1804.00518
+- Paper de YOLO11 / YOLOv11 (arXiv:2410.17725): https://arxiv.org/abs/2410.17725
+- Documentacion de Ultralytics: https://docs.ultralytics.com

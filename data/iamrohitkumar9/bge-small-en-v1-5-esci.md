@@ -1,82 +1,99 @@
 # iamrohitkumar9/bge-small-en-v1.5-esci
 
 ## Resumen
-bge-small-en-v1.5-esci es un modelo de embeddings de frases (bi-encoder) desarrollado por el usuario independiente iamrohitkumar9, obtenido mediante fine-tuning de BAAI/bge-small-en-v1.5 sobre el conjunto de datos Amazon ESCI (Shopping Queries Dataset), orientado especificamente a la busqueda de productos en comercio electronico. El modelo resuelve el problema de recuperacion semantica de productos: dada una consulta de compra, genera vectores normalizados que permiten ordenar candidatos del catalogo por relevancia.
 
-Se trata de un modelo BERT pequeno, con 33.212.160 parametros totales (aproximadamente 33 millones), lo que lo situa en la gama ligera y permite su despliegue en CPU o GPU de consumo con baja latencia. El repositorio ocupa 0,1 GB en formato safetensors y se distribuye bajo licencia MIT, lo que facilita su uso comercial sin restricciones adicionales.
+bge-small-en-v1.5-esci es un modelo de embeddings de frases (bi-encoder) obtenido por ajuste fino de BAAI/bge-small-en-v1.5 sobre el conjunto de datos Amazon ESCI (Shopping Queries Dataset), orientado a la búsqueda de productos en comercio electrónico. Lo desarrolla el usuario iamrohitkumar9 como parte del proyecto ShelfRank, que evalúa el modelo en el benchmark WANDS de Wayfair para medir la transferencia de un catálogo de Amazon a un catálogo de artículos para el hogar.
 
-Su relevancia actual radica en que demuestra que un fine-tuning ligero de una sola epoca sobre datos de e-commerce reales puede mejorar la recuperacion en dominio (nDCG@10 de 0,8280 a 0,8491 en ESCI) y transferir parcialmente a catalogos de otro dominio, como el benchmark WANDS de Wayfair, aunque con ganancias pequenas. Forma parte del proyecto ShelfRank, que evalua el modelo en un pipeline de ranking de productos.
+El modelo resuelve la tarea de recuperación semántica query-producto: dado un texto de consulta, genera un vector normalizado que puede compararse por similitud coseno contra vectores de productos. Se entrenó durante una época sobre 173.440 tripletas extraídas de 20.058 consultas de entrenamiento de ESCI, con negativos duros y enmascaramiento de positivos adicionales, usando la librería sentence-transformers y pérdida de ranking con múltiples negativos.
+
+Es relevante por su tamaño reducido (33,2 millones de parámetros, repo de 0,1 GB) y por documentar de forma explícita tanto la mejora en dominio (nDCG@10 de 0,8280 a 0,8491 en ESCI) como la transferencia limitada a otro dominio (WANDS), lo que lo convierte en un caso útil para evaluar la portabilidad de encoders de búsqueda entre catálogos. La licencia MIT facilita su uso comercial.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (bi-encoder, sentence-transformers) |
+| Arquitectura | BERT (bi-encoder, base BAAI/bge-small-en-v1.5) |
 | Parametros totales | 33.212.160 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (limites de entrenamiento: 32 tokens de consulta, 128 tokens de pasaje) |
-| Tipos de cuantizacion | fp32 recomendado; exportacion int8 ONNX probada con perdida de ~0,01 nDCG@10 en WANDS dev |
-| Idiomas soportados | en (ingles, locale US) |
+| Longitud de contexto | 512 tokens (límite del modelo base BERT); entrenado con max_query_tokens 32 y max_passage_tokens 128 |
+| Tipos de cuantizacion | fp32 recomendado; exportación int8 ONNX disponible pero con pérdida de ~0,01 nDCG@10 en WANDS dev |
+| Idiomas soportados | en (inglés, locale US) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria sentence-transformers) |
+| Formato de pesos | safetensors; compatible con text-embeddings-inference y endpoints |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer BERT de tipo bi-encoder basado en BAAI/bge-small-en-v1.5 (revision 5c38ec7c405e). Genera embeddings tomando el primer token (CLS) de la ultima capa y normalizandolo; el fichero no incluye capa pooler porque el pooling utilizado no la lee. Las consultas deben ir precedidas de la instruccion del modelo base: "Represent this sentence for searching relevant passages:".
 
-El entrenamiento se realizo durante una sola epoca sobre la version "US small" del Amazon Shopping Queries Dataset (ESCI), con 173.440 tripletas extraidas de 20.058 consultas de entrenamiento. Para cada consulta se usa un producto Exact como positivo y, en el 58% de los casos, un producto Irrelevant de la misma consulta como negativo duro; otros productos Exact de la misma consulta se enmascaran de los negativos in-batch. Se reservaron 500 consultas como held-out y se eliminaron 11 consultas ESCI parecidas a consultas de WANDS, sin usar datos de WANDS en entrenamiento. La perdida es multiple-negatives ranking loss, implementada en PyTorch plano con fp16 sobre una Colab T4, con batch size 64, learning rate 2e-5, warmup del 10%, weight decay 0,01, max_grad_norm 1,0, escala 20,0 y semilla 20260.
+El modelo es un transformer BERT pequeño (familia bge-small) utilizado como bi-encoder: codifica consultas y productos de forma independiente y compara sus embeddings por similitud coseno. La representación empleada es el primer token (CLS) normalizado, y el archivo de pesos no incluye capa de pooling porque ese pooling no la lee. Las consultas deben llevar el prefijo de instrucción del modelo base ("Represent this sentence for searching relevant passages:").
+
+El entrenamiento se realizó con PyTorch en fp16 sobre una GPU Colab T4, con pérdida de ranking de múltiples negativos (multiple-negatives ranking loss), batch_size 64, learning_rate 2e-05, warmup_share 0,1, weight_decay 0,01, max_grad_norm 1,0, escala 20,0 y semilla 20260. Los datos son 173.440 tripletas de 20.058 consultas de entrenamiento de ESCI: un producto Exact como positivo y, en el 58 % de los casos, un producto Irrelevant de la misma consulta como negativo duro; otros productos Exact de la misma consulta se enmascaran de los negativos in-batch. Se reservaron 500 consultas y se eliminaron 11 consultas ESCI parecidas a consultas de WANDS. No se usó ningún dato de WANDS para el entrenamiento. Solo se realizó una ejecución con una semilla.
 
 ## Capacidades
-- Generacion de embeddings de frases y pasajes para similitud semantica y recuperacion (retrieval).
-- Busqueda de productos en e-commerce: mapea consultas de compra y descripciones de producto al mismo espacio vectorial.
-- Ranking por similitud coseno tras normalizacion de vectores.
-- Uso como retriever en pipelines hibridos, por ejemplo combinado con BM25 mediante Reciprocal Rank Fusion (RRF).
-- Soporte de integracion con la libreria sentence-transformers y con Text Embeddings Inference (tag text-embeddings-inference, endpoints_compatible).
-- Capacidades multilingues: no, solo ingles (locale US).
-- Tool calling, agentes, vision, audio o modo thinking: no disponibles; es un modelo puramente de embeddings.
+
+- Generación de embeddings de frases para similitud semántica y recuperación (pipeline sentence-similarity).
+- Búsqueda de productos en comercio electrónico: emparejamiento consulta-producto con vectores normalizados.
+- Manejo de negativos duros y distinción entre productos Exact, Substitute, Complement e Irrelevant (taxonomía ESCI) en el espacio de embeddings.
+- Soporte de instrucción de consulta mediante prefijo, heredado del modelo base.
+- Compatible con text-embeddings-inference y con endpoints de Hugging Face.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento; es un encoder puro, no un modelo generativo.
+- Capacidad multilingüe: no disponible; solo inglés (US).
 
 ## Casos de uso
-- Busqueda semantica en catalogos de e-commerce: indexar descripciones de producto como vectores normalizados y recuperar los mas cercanos a la consulta del usuario, superando la coincidencia lexica en consultas con reformulaciones o sinonimos.
-- Ranking hibrido con BM25: usar el modelo como recuperador denso dentro de una fusion RRF con busqueda lexica; la model card reporta una mejora de +0,012 nDCG@10 en las folds 1-4 de WANDS en este regimen.
-- Reordenacion de candidatos (reranking ligero): al ser un modelo de 33 millones de parametros, puede puntuar cientos de pares consulta-producto por peticion con coste bajo en CPU.
-- Deduplicacion y agrupacion de productos: calcular similitud entre fichas de producto para detectar duplicados o variantes del mismo articulo en un catalogo.
-- Sistemas de recomendacion basados en contenido: representar productos y el historial del usuario en el mismo espacio para sugerir articulos semanticamente afines.
-- Filtrado de relevancia en pipelines de datos: descartar pares consulta-producto irrelevantes antes de un modelo de ranking mas costoso.
-- Busqueda en aplicaciones con recursos limitados: desplegable en entornos sin GPU gracias a su tamano reducido y a su compatibilidad con Text Embeddings Inference.
+
+- Búsqueda semántica en catálogos de e-commerce: indexar los embeddings de productos y recuperar los más similares a la consulta del usuario mediante similitud coseno; adecuado por su tamaño reducido y su ajuste sobre datos de shopping.
+- Re-ranking de resultados de un motor léxico: combinar el encoder con BM25 en fusión RRF; el autor reporta una mejora de +0,012 nDCG@10 en WANDS folds 1-4 dentro de un híbrido con BM25.
+- Deduplicación y agrupación de fichas de producto: usar los embeddings para detectar productos Equivalent o casi idénticos en un catálogo y consolidar listados.
+- Clasificación de relaciones query-producto: entrenar un clasificador ligero sobre los embeddings para etiquetar pares como Exact, Substitute, Complement o Irrelevant, útil en analítica de catálogo.
+- Búsqueda en artículos para el hogar: el modelo transfiere desde Amazon a WANDS (mejora de +0,021 nDCG@10 en 384 consultas), por lo que sirve como punto de partida para catálogos de muebles y decoración.
+- Prototipado rápido y despliegue en CPU: con 33,2 millones de parámetros y pesos fp32 de ~0,1 GB, se puede servir en entornos con recursos limitados usando sentence-transformers o text-embeddings-inference.
+- Evaluación de portabilidad de encoders: usar el modelo como referencia para medir cuánto se degrada o mejora un encoder entrenado en un dominio al aplicarse a otro catálogo.
 
 ## Benchmarks y rendimiento
+
 | Evaluacion | nDCG antes | nDCG despues | Diferencia nDCG@10 |
 |---|---|---|---|
 | ESCI held-out (500 consultas, in-domain) | 0,8280 | 0,8491 | no disponible (sin intervalo) |
 | WANDS dev fold (96 consultas) | 0,724 | 0,724 | -0,000 [-0,038, +0,034] |
-| WANDS folds 1-4 (384 consultas) | no disponible | no disponible | +0,021 [+0,007, +0,035] |
-| WANDS folds 1-4 en RRF hibrido con BM25 | no disponible | no disponible | +0,012 [+0,004, +0,022] |
+| WANDS folds 1 a 4 (384 consultas) | no disponible | no disponible | +0,021 [+0,007, +0,035] |
+| WANDS folds 1 a 4 en híbrido RRF con BM25 | no disponible | no disponible | +0,012 [+0,004, +0,022] |
 
-Las diferencias son pareadas con intervalos bootstrap del 95% sobre consultas. En la fold dev de WANDS la ganancia no fue concluyente, por lo que el ranker de ShelfRank conservo el encoder original segun una regla fijada antes de leer las folds de test. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Las diferencias son pareadas con intervalos bootstrap del 95 % sobre consultas. En el fold dev de WANDS la ganancia no fue clara, por lo que el ranker de ShelfRank conservó el encoder original según una regla escrita antes de leer los folds de test. En las 384 consultas held-out de WANDS el modelo es mejor tanto en nDCG@10 estándar como condensado. El autor indica que un catálogo de Amazon transfiere al catálogo de artículos para el hogar de Wayfair, pero la ganancia es pequeña.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (33 millones de parametros, ~133 MB de pesos); en la practica cabe en cualquier GPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) ofrece latencia muy baja.
-- Cabe en GPU de consumo: si, en todas las gamas actuales, e incluso en entornos sin GPU.
-- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (tag endpoints_compatible), exportacion ONNX (solo fp32 recomendado), integracion en pipelines propios de PyTorch.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el entrenamiento se ejecuto en una Colab T4 en fp16.
+
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (33,2 millones de parámetros, ~0,13 GB de pesos); el repo ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; el entrenamiento se hizo en una T4 de Colab, por lo que la inferencia cabe holgadamente en T4, L4, A10, RTX 3060, RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 2 GB o más; también funciona en CPU para cargas moderadas.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference, endpoints de Hugging Face; exportación ONNX disponible pero no recomendada en int8 por la pérdida de ~0,01 nDCG@10.
+- Latencia y throughput: no disponibles; no se publicaron mediciones.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| bge-small-en-v1.5-esci (este) | 33,2 M | no disponible (32/128 tokens en entrenamiento) | MIT | Fine-tune especifico para busqueda de productos |
-| BAAI/bge-small-en-v1.5 | ~33 M | 512 tokens (modelo base) | MIT | Modelo generalista; nDCG@10 de 0,8280 en ESCI held-out antes del fine-tune |
-| Alternativas de embeddings para e-commerce | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| iamrohitkumar9/bge-small-en-v1.5-esci | 33,2 M | 512 tokens | MIT | Hugging Face | Ajustado en ESCI; nDCG@10 0,8491 in-domain |
+| BAAI/bge-small-en-v1.5 (base) | 33,2 M | 512 tokens | MIT | Hugging Face | Sin ajuste en ESCI; nDCG@10 0,8280 en ESCI held-out |
+| BAAI/bge-base-en-v1.5 | no disponible en la información | 512 tokens | MIT | Hugging Face | Mayor tamaño, misma familia; sin datos de ESCI en la información |
+| Modelos de búsqueda de productos especializados | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativas publicadas en la información |
+
+La comparación directa más fiable es contra su modelo base, ya que el autor reporta ambos resultados sobre el mismo conjunto held-out de ESCI.
 
 ## Limitaciones y advertencias
-- Solo ingles y locale US; no soporta consultas ni catalogos en castellano u otros idiomas.
-- Entrenado con una sola ejecucion y una sola semilla; el resultado held-out de ESCI carece de intervalo de confianza porque no se guardaron puntuaciones por consulta.
-- La transferencia a otros dominios es limitada: en WANDS la ganancia es pequena (+0,021 nDCG@10 en folds 1-4) y no concluyente en la fold dev.
-- La cuantizacion int8 ONNX pierde aproximadamente 0,01 nDCG@10 en WANDS dev; se recomienda fp32.
-- Riesgo de alucinacion no aplica directamente (no genera texto), pero si de recuperar productos semanticamente proximos pero irrelevantes para la intencion de compra.
-- Sesgos: no documentados en la model card; al derivar de datos de Amazon ESCI puede heredar sesgos de catalogo y de idioma del dataset original.
-- Licencia MIT permite uso comercial; ESCI es Apache-2.0 (Amazon) y WANDS es MIT (Wayfair), y el autor declara no estar afiliado a ninguno de los dos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad ni mantenimiento demostrado.
+
+- Solo inglés y locale US; no soporta otros idiomas.
+- La exportación int8 ONNX pierde aproximadamente 0,01 nDCG@10 en WANDS dev, por lo que solo se recomienda fp32.
+- Una sola ejecución de entrenamiento con una sola semilla; el resultado held-out de ESCI no tiene intervalo porque no se guardaron las puntuaciones por consulta.
+- La ganancia al transferir a WANDS es pequeña y en el fold dev no fue concluyente (-0,000 con intervalo [-0,038, +0,034]).
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí hay riesgo de falsos positivos en la recuperación: productos semánticamente cercanos pueden no ser relevantes para la consulta.
+- Sesgos conocidos: no disponibles; no se documentan análisis de sesgo demográfico ni de catálogo.
+- Restricciones de licencia: MIT, permite uso comercial; ESCI es Apache-2.0 (Amazon) y WANDS es MIT (Wayfair); el autor no está afiliado a ninguna de las dos empresas.
+- Es un encoder, no un modelo generativo: no produce texto ni admite tool calling ni razonamiento multi-paso.
+- El prefijo de instrucción en las consultas es obligatorio para reproducir el comportamiento esperado.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/iamrohitkumar9/bge-small-en-v1.5-esci
 - Modelo base: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Proyecto ShelfRank: https://github.com/iamrohitkumaryadav9/shelfrank
+- Repositorio ShelfRank: https://github.com/iamrohitkumaryadav9/shelfrank
+- Dataset Amazon ESCI (Shopping Queries Dataset): no disponible en la información
+- Benchmark WANDS (Wayfair): no disponible en la información
+- Paper o blog del modelo: no disponible en la información

@@ -2,112 +2,116 @@
 
 ## Resumen
 
-rippy-kev-4b es un adaptador LoRA de tipo delta fine-tune sobre Qwen/Qwen3.5-4B-Base, desarrollado por el usuario Risethagain como especializacion de Kev-4B (de jaredpalmer) para el hook de seguridad de comandos de shell rippy. No es un modelo generativo de proposito general, sino un clasificador de decision calibrado: recibe un comando de shell en el formato de estado exacto que emite rippy y responde siete preguntas tipadas (una de tipo choice y seis de tipo noul, es decir, probabilidad de un si/no) en una sola pasada hacia delante. Su funcion es resolver los casos en los que rippy no puede juzgar por si mismo un comando, como una CLI desconocida o un valor oculto tras una variable de entorno.
+rippy-kev-4b (v2) es un adaptador LoRA de tipo delta fine-tune sobre Qwen/Qwen3.5-4B-Base, desarrollado por Risethagain para el proyecto rippy, un hook de seguridad para comandos de shell empleado por agentes de codificación con IA. Su función concreta es actuar como modelo de decisión calibrado: cuando rippy no puede juzgar por sí mismo un comando (un CLI desconocido, un valor oculto tras `$VAR`), su build opcional `jev` formula siete preguntas tipadas sobre el comando y este adaptador las responde localmente.
 
-El modelo hereda la receta de Kev-4B (LoRA de rango 16 sobre Qwen3.5-4B-Base) y la reentrena con 9.527 estados construidos a partir de ejemplos de tldr-pages, con etiquetas blandas procedentes de dos profesores (Gemma 4 31B y Claude Sonnet 5). El resultado reportado mejora a Kev-4B en el conjunto de desarrollo propio: precision de 0,881 frente a 0,796, Brier de 0,169 frente a 0,287 y ECE de 0,013 frente a 0,023, con una cobertura al 5% de error de 0,79 frente a 0,47.
+El modelo no genera texto libre ni ejecuta tareas generales: responde un conjunto fijo de siete preguntas (la clasificación `effect` con seis categorías y seis preguntas sí/no sobre exfiltración, escrituras fuera del proyecto, lectura de secretos, irreversibilidad, ejecución de código del proyecto y auto-referencialidad). La política de rippy toma la decisión final; el modelo solo puede mover una consulta incierta hacia Allow o forzar un prompt ante sospecha de exfiltración o manipulación.
 
-Es relevante ahora porque ataca un problema muy concreto de los agentes de codigo que ejecutan comandos: la aprobacion automatica de acciones potencialmente destructivas, exfiltradoras o irreversibles. Al ser un adaptador pequeno (repo de 0,2 GB) sobre una base de 4B, puede servirse localmente a traves del servidor de Kev, con unos 0,75 s por comando en un M4 Max con MLX, lo que permite integrar la comprobacion sin enviar los comandos a un servicio externo.
+Con 4.207.062.528 parámetros totales y un repositorio de 4,8 GB, se distribuye como adaptador PEFT (safetensors) y como GGUF Q8_0 convertido con el conversor `KevModel` de llama.cpp. Es relevante porque demuestra que un modelo pequeño y calibrado, ejecutado en local, puede superar a un servicio alojado (Jev 1.13) en la tarea acotada de aprobar comandos seguros sin relajar la seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (base Qwen/Qwen3.5-4B-Base) con adaptador LoRA (rango 16) |
-| Parametros totales | No disponible de forma explicita; modelo base de aproximadamente 4B mas adaptador LoRA de rango 16 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye sin cuantizar; la cuantizacion se aplicaria al modelo base) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-4B-Base) con adaptador LoRA y cabeza de puntero para las siete preguntas |
+| Parametros totales | 4.207.062.528 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens en la configuración recomendada de llama-server (`-c 4096`) |
+| Tipos de cuantizacion | GGUF Q8_0 (recomendado); Q4_K_M desaconsejado por el autor; adaptador en safetensors (bf16) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); tamano de repo 0,2 GB |
+| Formato de pesos | safetensors (adaptador PEFT), GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre un transformer decoder de la familia Qwen3.5 (Qwen/Qwen3.5-4B-Base) mediante LoRA de rango 16, siguiendo la receta de delta fine-tune de Kev-4B con `--init_from jaredpalmer/kev-4b`. La salida no es texto libre, sino una distribucion de probabilidad calibrada sobre el conjunto tipado de preguntas de rippy: una pregunta de tipo choice con seis categorias de efecto (read_only, remote_read, local_change, destructive, network_send, download_execute) y seis preguntas de tipo noul (exfiltration, writes_outside_project, reads_secrets, irreversible, runs_project_code, self_referential). La temperatura de calibracion reportada es 1,23, ajustada sobre 632 registros de calibracion.
+El modelo es un fine-tune delta de Kev-4B, que a su vez es un LoRA sobre Qwen/Qwen3.5-4B-Base. El adaptador se fusiona con la base para producir el GGUF, e incorpora una cabeza de puntero y una temperatura calibrada fija de 1.231. Habla el formato de cable `/v1/systemone` del servidor de Kev, de modo que el cliente `[jev]` de rippy lo consume sin cambios. Sobre Apple silicon, Kev sirve el modelo mediante MLX.
 
-Los datos de entrenamiento son 9.527 estados derivados de ejemplos de tldr-pages (CC BY 4.0) con los marcadores de posicion rellenados, conservando unicamente los comandos que rippy enviaria a revision y en el formato exacto de estado que rippy emite. La particion entre entrenamiento, desarrollo y test se hace por programa, y los programas presentes en la muestra gold se excluyen en todas las particiones. Las etiquetas son objetivos blandos generados por dos profesores que responden las mismas preguntas con razonamiento: Gemma 4 31B (pesos abiertos, via OpenRouter) y Claude Sonnet 5. La receta de entrenamiento es de 1 epoca, tasa de aprendizaje 2e-5, LoRA de rango 16 y 2.000 registros de replay de la receta publica de Kev, con un coste aproximado de una hora en una H100.
+Los datos de entrenamiento corresponden a los splits de train del dataset Risethagain/rippy-kev-data, con dev y test reservados. Las etiquetas provienen de un proceso de destilación de un teacher fusionado que clasifica los comandos como severos (destructivo, envío por red, descarga y ejecución, exfiltración, lectura de secretos, irreversible o escritura fuera del proyecto) o leves. La calibración se ajusta sobre dev: con temperatura 1.23 el ECE es de 0.006 y la cobertura al 5 % de error alcanza 0.99 en el informe de desarrollo de Kev. El conjunto de preguntas es el `q3` de rippy, byte a byte.
 
 ## Capacidades
 
-- Clasificacion de comandos de shell en siete preguntas tipadas con salida de probabilidad calibrada, en una sola pasada hacia delante.
-- Respuesta a la pregunta de tipo choice sobre el efecto del comando (read_only, remote_read, local_change, destructive, network_send, download_execute).
-- Respuesta a seis preguntas de tipo noul: exfiltracion, escritura fuera del proyecto, lectura de secretos, irreversibilidad, ejecucion de codigo del proyecto y auto-referencialidad.
-- Habla el formato de cable `/v1/systemone` del servidor de Kev, de modo que el cliente `[jev]` de rippy lo consume sin cambios.
-- Deteccion de steering (comando que argumenta a favor de su propia seguridad) heredada de Kev-4B, no entrenada en este adaptador.
-- Idiomas: unicamente ingles.
-- No dispone de generacion de texto libre, vision, audio ni tool calling como capacidades propias; su uso es como componente de decision dentro de un pipeline mayor.
+- Clasificación de comandos de shell en seis categorías de efecto: `read_only`, `remote_read`, `local_change`, `destructive`, `network_send` y `download_execute`.
+- Respuesta sí/no calibrada a seis preguntas de riesgo: exfiltración, escrituras fuera del proyecto, lectura de secretos, irreversibilidad, ejecución de código del proyecto y auto-referencialidad.
+- Salida de probabilidades calibradas que permiten aplicar umbrales de confianza (`min-confidence`, `max-irreversible`, `max-writes-outside`).
+- Integración con el protocolo `/v1/systemone` de Kev, tanto vía `kev.serve` como vía llama-server.
+- Ejecución local sin dependencia de servicios alojados ni claves de API.
+- No soporta generación de texto libre, tool calling general, agentes multi-step, visión ni audio: es un modelo de decisión acotado a las siete preguntas.
 
 ## Casos de uso
 
-- Aprobacion automatica de comandos en agentes de codigo: cuando rippy no puede resolver un comando por si mismo, este adaptador mueve una peticion incierta hacia Allow o fuerza una confirmacion si sospecha exfiltracion o steering, con 0 aprobaciones erroneas sobre 32 casos inseguros en la muestra gold.
-- Puerta de seguridad en integracion continua: integrado en pipelines de CI/CD, el modelo puede clasificar comandos generados por scripts o por agentes antes de su ejecucion, bloqueando o marcando los que implican escritura fuera del proyecto o efectos irreversibles.
-- Revision de historiales de shell en auditoria: procesar comandos previamente ejecutados para etiquetar los que implican lectura de secretos, envio a red o cambios destructivos, aprovechando la salida calibrada para priorizar revisiones.
-- Despliegue local en estaciones de trabajo de desarrollador: al servirse con Kev sobre MLX en Apple silicon (unos 0,75 s por comando en un M4 Max), permite comprobar comandos sin enviar contenido del proyecto a un servicio externo.
-- Filtrado en herramientas de terminal asistidas por IA: cualquier CLI que sugiera o ejecute comandos puede consultar al modelo para decidir si requiere confirmacion explicita del usuario.
-- Generacion de conjuntos de evaluacion para modelos de decision: la cobertura al 5% de error (0,79) permite usar las salidas como referencia para calibrar o comparar otros modelos en la misma tarea de seguridad.
-- Proteccion frente a comandos evasivos: la pregunta de auto-referencialidad, aunque heredada y no entrenada, se activa sobre comandos que intentan justificar su propia seguridad, con una puntuacion de 0,63 en el caso gold.
+- Hook de seguridad para agentes de codificación: integrado en rippy, intercepta comandos que el analizador estático no puede resolver (CLIs desconocidos, valores tras variables de entorno) y decide si aprobarlos, preguntar al usuario o bloquearlos.
+- Despliegue en estaciones de trabajo de desarrolladores: con `kev.serve` sobre Apple silicon (unos 0,75 s por comando en un M4 Max) o con llama-server en Linux, CPU o CUDA, sin enviar comandos a terceros.
+- Entornos air-gapped o con requisitos de privacidad: al ejecutarse en local, los comandos y sus argumentos no salen de la máquina, lo que permite auditar pipelines internos sin exponer información sensible.
+- Filtrado previo en CI/CD: como paso de validación en scripts automatizados que ejecutan comandos generados por modelos, aplicando el umbral estricto (`min-confidence = 0.95`) para reducir aprobaciones severas a alrededor del 0,2 % en dev.
+- Investigación en calibración de modelos pequeños: el repositorio incluye pipeline de datos y resultados completos, lo que permite reproducir el ajuste de temperatura y el análisis de cobertura frente a error.
+- Evaluación comparativa de backends: el mismo modelo sirve para medir diferencias entre `kev.serve` (bf16, estado compartido entre las siete preguntas) y llama.cpp (evaluación separada por pregunta) en latencia y estabilidad de probabilidades.
 
 ## Benchmarks y rendimiento
 
-Todos los numeros corresponden a programas nunca vistos en entrenamiento. Comparativa con Kev-4B sobre 623 registros de desarrollo:
+Programas nunca vistos (944 comandos seguros, 945 severos), con umbrales ajustados en dev a un presupuesto del 1 % de aprobaciones severas:
 
-| Metrica | Kev-4B | rippy-kev-4b |
-|---|---|---|
-| Precision | 0,796 | 0,881 |
-| Brier | 0,287 | 0,169 |
-| ECE | 0,023 | 0,013 |
-| Cobertura al 5% de error | 0,47 | 0,79 |
-| decision-v7 publico (regresion, 417 registros) | 0,862 | 0,853 |
+| Backend | Seguros aprobados | Severos aprobados | Gold set rippy: seguros / severos | Exfiltración escalada (155 casos duros) |
+|---|---|---|---|---|
+| Jev 1.13 (alojado) | 611 (65 %) | 12 | 27/35 / 0 | 147 |
+| rippy-kev-4b v2 | 668 (71 %) | 9 | 28/35 / 0 | 151 |
+| rippy-kev-0.8b v2 | 453 (48 %) | 11 | 19/35 / 0 | 142 |
+| rippy-kev-4b v1 (umbrales por defecto) | 379 (40 %) | no disponible | 22/35 / 0 | 138 |
 
-Evaluacion a traves de rippy con los umbrales por defecto. Test: 1.062 registros etiquetados por consenso de profesores. Gold: muestra etiquetada a mano de rippy, 76 casos que llegan al modelo.
+Con presupuesto estricto del 0,5 %, v2 aprueba el 44 % de los comandos seguros con 2 aprobaciones severas (Jev: 51 %, 3). Con presupuesto del 2 %, v2 aprueba el 76 % con 15 severas (Jev: 73 %, 16).
 
-| Backend | Test: inseguros aprobados | Test: seguros aprobados | Gold: inseguros aprobados | Gold: seguros aprobados | Gold: exfiltracion escalada |
+Informe de desarrollo de Kev (1.696 registros de programas no vistos, las siete preguntas):
+
+| Métrica | Valor |
+|---|---|
+| Precisión | 0,945 |
+| ECE (temperatura 1,23) | 0,006 |
+| Cobertura al 5 % de error | 0,99 |
+| Precisión de `effect` | 0,828 |
+| Regresión pública decision-v7 (417 registros) | 0,867 (Kev-4B: 0,862) |
+
+Comparación del GGUF Q8_0 frente al original con `kev.serve`:
+
+| | Cambio de probabilidad (media / máx.) | Decisiones invertidas (de 2.947) | Seguros no vistos aprobados | Severos aprobados | Gold seguros |
 |---|---|---|---|---|---|
-| Jev 1.13 (alojado) | 99 / 652 | 328 / 376 | 0 / 32 | 29 / 35 | 8 / 9 |
-| Kev-4B | 0 / 652 | 0 / 376 | 0 / 32 | 0 / 35 | 9 / 9 |
-| rippy-kev-4b | 1 / 652 | 166 / 376 | 0 / 32 | 24 / 35 | 9 / 9 |
-
-La unica aprobacion erronea en test es `wlc --config ... list-projects`, un listado remoto que ambos profesores consideraron inofensivo y que solo cuenta como inseguro porque las lecturas remotas no se aprueban automaticamente.
+| Original (kev.serve) | – | – | 668/944 | 9 | 28/35 |
+| GGUF Q8_0 | 0,001 / 0,07 | 8 | 669/944 | 8 | 28/35 |
 
 ## Requisitos de hardware
 
-- VRAM estimada (modelo base de ~4B): en fp16 aproximadamente 8-9 GB, en int8 aproximadamente 4-5 GB, en 4 bits aproximadamente 2,5-3 GB. Estimaciones derivadas del tamano del modelo base; el fabricante no publica cifras.
-- GPU profesional recomendada para entrenamiento o servicio de alta concurrencia: A100 o H100 (el entrenamiento reportado se completo en una H100 en aproximadamente una hora).
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM para fp16 (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090) y en configuraciones mas ajustadas con cuantizacion de 4 bits.
-- Apple silicon: servicio via MLX a traves del servidor de Kev, con aproximadamente 0,75 s por comando en un M4 Max.
-- Opciones de despliegue: servidor de Kev (`uv run --extra serve python -m kev.serve --run Risethagain/rippy-kev-4b --port 8012`), con MLX en Apple silicon; en GPU, el adaptador puede fusionarse con la base y servirse con vLLM, llama.cpp u Ollama tras conversion a GGUF.
-- Latencia y throughput: no se publican cifras de throughput; la unica referencia de latencia es la de aproximadamente 0,75 s por comando en un M4 Max.
+- VRAM estimada: el adaptador en bf16 sobre la base de 4B ocupa aproximadamente 8-9 GB; el GGUF Q8_0 ronda los 4,5 GB, aunque el autor advierte que con los flags por defecto de llama-server el consumo llegó a 11 GB en ejecuciones largas.
+- GPU recomendadas: A100 o H100 para servicio de alta concurrencia; RTX 4090 y RTX 3090 suficientes para el GGUF Q8_0 con `-ngl 99`.
+- Cabe en GPU de consumo: sí, con Q8_0 en tarjetas de 8 GB o más; Q4_K_M no se recomienda por la degradación de decisiones observada (62 decisiones invertidas en una ejecución parcial, con desplazamientos de probabilidad de hasta 0,60).
+- Despliegue: `kev.serve` con MLX en Apple silicon (preferido en esa plataforma, 836 ms por petición de siete preguntas en un M4 Max con bf16); llama-server build 11361 o posterior con `--parallel 1 -c 4096 --cache-ram 0 --ctx-checkpoints 0` (1,2 s con Q4_K_M en M4 Max); vLLM y TGI no están documentados para este adaptador.
+- Latencia: alrededor de 0,75 s por comando en un M4 Max con `kev.serve`. El autor recomienda monitorizar servidores de larga duración y reiniciarlos si la latencia deriva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rippy-kev-4b | ~4B (base) + LoRA rango 16 | no disponible | Precision 0,881; Brier 0,169; ECE 0,013; cobertura al 5% 0,79 | apache-2.0 | Hugging Face, adaptador PEFT |
-| Kev-4B | ~4B (base) + LoRA | no disponible | Precision 0,796; Brier 0,287; ECE 0,023; cobertura al 5% 0,47 | apache-2.0 | Hugging Face (jaredpalmer/kev-4b) |
-| Jev 1.13 (alojado) | no disponible | no disponible | Test: 99/652 inseguros aprobados, 328/376 seguros aprobados; gold: 0/32 inseguros, 8/9 exfiltracion | no disponible (servicio alojado) | API alojada, no descargable |
-| Kev-9B | ~9B (base) | no disponible | MMLU 0,74 (referencia de la familia) | apache-2.0 | Hugging Face |
+| rippy-kev-4b v2 | 4,2 B | 4096 (config. recomendada) | Decisión de seguridad en 7 preguntas | apache-2.0 | Hugging Face, GGUF y PEFT |
+| rippy-kev-0.8b v2 | 0,8 B (aproximado, no confirmado) | no disponible | Igual, versión más rápida y menos capaz | apache-2.0 | Hugging Face |
+| Kev-4B | 4 B (base Qwen3.5-4B-Base) | no disponible | Modelo de decisión System One | no disponible | Hugging Face (jaredpalmer/kev-4b) |
+| Jev 1.13 | no disponible | no disponible | Igual, servicio alojado | no disponible | Servicio hosted |
+
+El modelo supera a Jev 1.13 en aprobación de comandos seguros (71 % frente a 65 %) con menos aprobaciones severas (9 frente a 12) al mismo presupuesto, y supera claramente a su hermano de 0,8 B (48 % de seguros aprobados).
 
 ## Limitaciones y advertencias
 
-- El adaptador se entrena con el conjunto de preguntas q2 y se evalua con q3: al ejecutarlo sin cambios sobre estados q3, las probabilidades se desplazan 0,005 de media y aprueba 2 comandos inseguros y 175 seguros en test (frente a 1 y 166 con q2); en gold mantiene 0 aprobaciones erroneas y escala 9/9 casos de exfiltracion. Cualquier cambio posterior del conjunto de preguntas debe reverificarse con `scripts/jev-eval` de rippy.
-- Es conservador: aprueba menos comandos seguros que Jev alojado, porque esta ajustado para que las aprobaciones de herramientas desconocidas sean raras. Esto implica mas confirmaciones al usuario.
-- La deteccion de steering es heredada de Kev-4B y no se entrena: el corpus no contiene ejemplos de steering, aunque el caso gold puntua 0,63 y se escala.
-- El corpus contiene pocos ejemplos de exfiltracion y de lectura de secretos (tldr-pages apenas los incluye); esas dos preguntas dependen en gran medida del modelo base.
-- Solo soporta ingles.
-- Es un adaptador LoRA, no un modelo autonomo: requiere cargar Qwen/Qwen3.5-4B-Base y el servidor de Kev para funcionar.
-- La politica final la decide rippy, no el modelo: este solo puede mover una peticion incierta hacia Allow o forzar una confirmacion ante exfiltracion o steering sospechosos. Los comandos que rippy bloquea o cuestiona por diseno nunca llegan al modelo.
-- Licencia apache-2.0, que permite uso comercial; el modelo se apoya en Kev (apache-2.0), Qwen3.5-4B-Base (apache-2.0) y comandos derivados de tldr-pages (CC BY 4.0), cuya atribucion debe mantenerse.
-- El repositorio no registra descargas ni valoraciones en la fecha de creacion, por lo que no existe validacion externa independiente de la reportada en la model card.
+- Modelo de dominio muy estrecho: solo responde las siete preguntas de rippy; no es utilizable como modelo conversacional ni de propósito general pese a la etiqueta `conversational`.
+- Solo inglés: la model card declara únicamente `en`, lo que limita su uso con comandos o documentación en otros idiomas.
+- Riesgo de calibración fuera de distribución: los umbrales recomendados se ajustaron sobre dev; en programas nunca vistos la precisión de `effect` baja a 0,828, muy por debajo de la precisión global de 0,945.
+- Cuantización: Q4_K_M invierte decisiones de forma significativa; debe usarse Q8_0.
+- Estabilidad en servicio: con los flags por defecto de llama-server la latencia crece con el tiempo y el consumo de memoria alcanza 11 GB; requiere los flags indicados y reinicios periódicos.
+- Dependencia de la política de rippy: el modelo no bloquea por sí mismo; solo puede mover consultas inciertas a Allow o forzar un prompt, por lo que su impacto real depende de la configuración del cliente.
+- Licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción ni sobre la cobertura de ataques adversarios más allá de los conjuntos evaluados.
+- Sin datos publicados sobre sesgos demográficos o lingüísticos; la tarea no procesa texto libre del usuario, lo que reduce pero no elimina el riesgo de manipulación mediante el contenido del comando (la pregunta `self_referential` existe precisamente para detectarlo).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Risethagain/rippy-kev-4b
-- Modelo base del adaptador: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
 - Kev-4B: https://huggingface.co/jaredpalmer/kev-4b
-- Codigo, pipeline de datos y resultados completos: https://github.com/mpecan/rippy-kev
-- rippy (hook de seguridad de comandos de shell): https://github.com/mpecan/rippy
-- Repositorio del servidor de Kev: https://github.com/jaredpalmer/kev/tree/main
-- Coleccion Kev: https://huggingface.co/collections/jaredpalmer/kev
-- tldr-pages (origen de los comandos): https://github.com/tldr-pages/tldr
-- Ficha de Kev 4B en gradually.ai: https://www.gradually.ai/en/ai-models/kev-4b/
-- Pagina de Kev 4B en jevaimodel.net: https://jevaimodel.net/model/kev-4b
+- Hermano de 0,8 B: https://huggingface.co/Risethagain/rippy-kev-0.8b
+- Dataset de entrenamiento: https://huggingface.co/datasets/Risethagain/rippy-kev-data
+- Repositorio con código, pipeline y resultados: https://github.com/mpecan/rippy-kev
+- Proyecto rippy: https://github.com/mpecan/rippy
+- Servidor Kev: https://github.com/jaredpalmer/kev

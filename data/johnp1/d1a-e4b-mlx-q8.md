@@ -2,108 +2,104 @@
 
 ## Resumen
 
-D1A-E4B v0.5 · MLX 8-bit (identificador `JohnP1/d1a-e4b-mlx-q8`) es una version cuantizada para Apple Silicon de `JohnP1/d1a-e4b`, un modelo de decision abierto y de tamano reducido desarrollado por JohnP1. A diferencia de un modelo generativo convencional, D1A recibe un documento y un conjunto de preguntas tipadas (si/no, eleccion multiple, puntuacion) y devuelve, en una unica pasada hacia delante y sin generar texto, una probabilidad calibrada para cada opcion. Es, por tanto, un clasificador de decision con salida probabilistica, no un generador de lenguaje.
+D1A-E4B v0.6 en formato MLX 8-bit es un modelo de decisión (no generativo) desarrollado por JohnP1, construido sobre el backbone de Google Gemma 4 E4B mediante un adaptador LoRA de rango 16 y una cabeza de puntero de 256 dimensiones. Su función no es generar texto, sino recibir un documento junto con un conjunto de preguntas (sí/no, elección múltiple o puntuación) y devolver una probabilidad calibrada para cada opción en un único forward pass. Esto garantiza que toda respuesta sea una opción válida, eliminando el riesgo de salidas malformadas.
 
-El modelo se construye sobre `google/gemma-4-E4B` (revision `411aa17b`) mediante un adaptador LoRA de rango 16 sobre las proyecciones de atencion y MLP (q, k, v, o, gate, up, down) y una pequena cabeza pointer de 256 dimensiones. La version cuantizada ocupa unos 6 GB en disco, mas aproximadamente 1 GB de codificadores de foto, voz y video. Con 7.463.013.376 parametros totales declarados en el repositorio, esta pensado para ejecutarse en equipos Apple Silicon.
+El modelo resuelve tareas de clasificación y enrutamiento estructurado: etiquetado de pull requests (tipo de cambio, severidad, radio de impacto), enrutamiento de peticiones a equipos o agentes, triaje de mensajes y preguntas sobre imágenes, audio o vídeo. Está optimizado para Apple Silicon, con un tamaño aproximado de 6 GB en disco (más 1 GB de codificadores multimedia) y una latencia de unos 0,6 segundos por petición en un Apple M4.
 
-Su relevancia actual radica en que expone la TypeSafe System One API (`POST /v1/systemone`), de modo que el SDK de TypeSafe y sus clientes existentes funcionan directamente contra el modelo. La version v0.5 recupera las capacidades de decision mas dificiles de su predecesor Kev (decisiones duras del 55 % al 71 %) manteniendo el etiquetado de pull requests, e incluye calibracion de temperatura (T = 1.78) para convertir las puntuaciones en probabilidades fiables.
+Esta versión concreta (v0.6.1) introduce una temperatura de enrutamiento de 1,18 para peticiones con `"use_case": "routing"`, reduciendo el error de calibración de 0,093 a 0,026. El modelo se distribuye con licencia Apache 2.0 y soporta documentos en inglés y japonés, aunque las preguntas deben formularse en inglés. Es relevante ahora porque ofrece una alternativa determinista y ligera a los modelos generativos para tareas de decisión, con pesos cuantizados a 8 bits para inferencia local en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 16) y cabeza pointer de 256 dimensiones sobre `google/gemma-4-E4B` (revision `411aa17b`) |
+| Arquitectura | Transformer (Gemma 4 E4B) con adaptador LoRA (rango 16) y cabeza de puntero (256 dimensiones) |
 | Parametros totales | 7.463.013.376 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible como ventana de contexto; los estados de entrenamiento de v0.5 llegan hasta 6.400 tokens |
-| Tipos de cuantizacion | MLX 8-bit: capas lineales y embeddings de tokens en 8-bit (grupo 64), embeddings por capa en 4-bit, cabeza pointer en fp32 |
-| Idiomas soportados | Ingles (en) y japones (ja) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 4.096 tokens en entrenamiento; documentos de hasta 1.536 tokens en etapas de PR |
+| Tipos de cuantizacion | 8-bit en capas lineales y embeddings de token (grupo 64); embeddings por capa a 4-bit; cabeza de puntero en fp32 |
+| Idiomas soportados | Preguntas en inglés; documentos en inglés y japonés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (biblioteca MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La base es `google/gemma-4-E4B`, sobre la que se anade un adaptador LoRA de rango 16 aplicado a las proyecciones de atencion y MLP (q, k, v, o, gate, up, down) y una cabeza pointer de 256 dimensiones que produce la distribucion de probabilidad sobre las opciones. El proceso de entrenamiento es acumulativo: cada version continua entrenando la anterior, de modo que v0.5 contiene todas las etapas previas. La calibracion se resuelve con una unica temperatura (T = 1.78) ajustada sobre filas agrupadas de validacion (split de calibracion de decision-v7 y conjunto de desarrollo de etiquetado de PR); el error de calibracion paso de 0.081 a 0.015 fuera de pliegue y se almacena en `d1a_config.json`.
+D1A-E4B se construye sobre el backbone de Google Gemma 4 E4B (revisión `411aa17b`) al que se añade un adaptador LoRA de rango 16 aplicado a las proyecciones de atención y MLP (q, k, v, o, gate, up, down), junto con una cabeza de puntero de 256 dimensiones que produce las probabilidades por opción. El entrenamiento es incremental por versiones: v0.1 entrena decisiones generales sobre el suite decision-v7 (~12.500 registros de datasets públicos de clasificación más datos generados de políticas y reglas, 2 épocas, lr 5e-5); v0.2 añade fechas y evidencia faltante, decisiones duras, herramientas de desarrollo y documentos largos (hasta 4.096 tokens), además de decisiones en japonés desde JGLUE y enrutamiento de agentes; v0.3 y v0.4 se centran en etiquetado de pull requests con 3.500 PRs en inglés y 768 en japonés, ampliando en v0.4 con 4.063 PRs no vistos, 2.396 PRs de etiquetas raras y 2.185 PRs adicionales con etiqueta de radio de impacto.
 
-El entrenamiento se organizo en etapas: v0.1 (decisiones generales, suite decision-v7 con unos 12.500 registros de conjuntos publicos de clasificacion mas datos generados de politicas y reglas), v0.2 (habilidades de Kev sobre fechas y evidencia ausente, decisiones duras, decisiones de herramienta de desarrollo y documentos largos, mas japones de JGLUE y enrutamiento de agentes), v0.3 y v0.4 (etiquetado de pull requests en ingles y japones) y v0.5, que entrena las particiones completas hard-v1 (6.000) y devtools-v1 (5.320), documents-v1 (1.000), JGLUE (650), etiquetas de PR (1.350) y replay de decision-v7 (1.000), sumando 15.320 registros, con 1 epoch, lr 2e-5, estados de hasta 6.400 tokens y 1.915 pasos en una A100 (precedidos de un piloto de 300 pasos sobre 2.400 registros en 2 GPUs distintas).
+La innovación principal es la sustitución de la generación de texto por una clasificación calibrada en un solo paso: cada pregunta se responde con una distribución de probabilidad sobre opciones predefinidas, lo que evita alucinaciones de formato y permite umbrales de confianza explícitos. La temperatura de calibración (1,95 general, 1,18 para enrutamiento) se almacena en `d1a_config.json`. No se menciona el uso de RLHF o DPO; el ajuste es supervisado sobre datos etiquetados y datos generados de políticas.
 
 ## Capacidades
 
-- Clasificacion de decision con salida probabilistica: dado un documento y preguntas tipadas (si/no, eleccion, puntuacion), devuelve probabilidades calibradas en una sola pasada, sin texto generado.
-- Decisiones generales y de politica: suite decision-v7, con un 85,3 % de acierto en el conjunto retenido.
-- Decisiones dificiles (hard-v1): 71,5 % de acierto en 1.083 preguntas retenidas.
-- Decisiones sobre herramientas de desarrollo (devtools-v1): 69,8 % de acierto en 1.074 preguntas.
-- Manejo de documentos largos (documents-v1): 87,5 % en 920 casos.
-- Etiquetado de pull requests: tipo de cambio, radio de impacto (blast radius) y severidad, en ingles y japones (tipo de cambio 89,7 % en ingles retenido).
-- Enrutamiento de modelos y de agentes: 98,9 % en el conjunto generico (270) y 100 % en el etiquetado a mano (45).
-- Soporte de japones mediante datos JGLUE (JNLI, JCommonsenseQA, JSTS): 82,1 % en desarrollo.
-- Integracion con la TypeSafe System One API (`POST /v1/systemone`), compatible con el SDK de TypeSafe.
-- Codificadores adicionales de foto, voz y video (aproximadamente 1 GB).
+- Clasificación de documentos con preguntas de tipo sí/no (`noul`), elección múltiple (`choice`) y puntuación, devolviendo probabilidades calibradas por opción.
+- Etiquetado de pull requests: tipo de cambio, severidad (P0-P4) y radio de impacto.
+- Enrutamiento de peticiones a equipos o agentes (routing) con temperatura específica de 1,18.
+- Triaje de mensajes y soporte al cliente (por ejemplo, detección de enfado o asignación a equipo de facturación).
+- Preguntas sobre imágenes, clips de voz y vídeo mediante codificadores multimedia adicionales (~1 GB).
+- Soporte de documentos en inglés y japonés; preguntas únicamente en inglés.
+- No es un modelo de chat: no genera texto libre; las respuestas provienen exclusivamente de la cabeza de decisión.
+- No se menciona soporte de tool calling ni de razonamiento multi-paso en el sentido de agentes generativos.
 
 ## Casos de uso
 
-- Triage automatico de pull requests: el modelo clasifica cada PR con su tipo de cambio, severidad y radio de impacto, lo que permite priorizar revisiones y enrutar a los revisores adecuados; esta entrenado especificamente sobre PRs en ingles y japones.
-- Enrutamiento de modelos y agentes: dado un documento y un conjunto de opciones de modelo o agente, devuelve la probabilidad de cada opcion (98,9 % en el conjunto generico de 270 casos), util para construir capas de direccionamiento en plataformas multiagente.
-- Aplicacion de politicas y reglas de negocio: verificacion de si un documento cumple una regla concreta (preguntas tipo si/no), con probabilidad calibrada en lugar de texto libre.
-- Clasificacion de documentos largos: categorizacion de contratos, informes o expedientes de hasta varios miles de tokens (entrenado con estados de hasta 6.400 tokens), con un 87,5 % en el conjunto documents-v1.
-- Decisiones dificiles asistidas: soporte a decisiones ambiguas o de alto riesgo (hard-v1) donde se necesita una probabilidad explicita en lugar de una respuesta generada.
-- Evaluacion de decisiones en japones: clasificacion de pares y preguntas en japones apoyandose en los datos JGLUE, con 82,1 % en desarrollo.
-- Integracion en servicios existentes de TypeSafe: al hablar la System One API, puede desplegarse como backend de decision sin reescribir los clientes existentes.
+- Etiquetado automático de pull requests en CI/CD: el modelo clasifica cada PR por tipo de cambio, severidad y radio de impacto, permitiendo priorizar revisiones y asignar revisores según el riesgo. Es adecuado porque devuelve probabilidades calibradas y funciona sobre documentos de hasta 1.536 tokens.
+- Enrutamiento de tickets de soporte: dada una queja o consulta, el modelo asigna el equipo correcto (facturación, envíos, soporte) con una probabilidad por opción, lo que permite umbrales de confianza y escalado automático.
+- Triaje de mensajes de clientes: detecta estados como enfado o urgencia mediante preguntas de tipo sí/no, útil para priorizar colas de atención al cliente.
+- Clasificación de documentos largos: con contexto de hasta 4.096 tokens en entrenamiento, puede responder preguntas sobre contratos, informes o políticas internas sin generar texto libre.
+- Análisis de contenido multimedia: usando los codificadores de foto, voz y vídeo, puede responder preguntas sobre una imagen o un clip de audio, por ejemplo para moderación o extracción de decisiones.
+- Enrutamiento de peticiones a agentes en un sistema multi-agente: el modo routing con temperatura 1,18 permite decidir qué agente debe atender una solicitud con bajo error de calibración.
+- Clasificación de documentación en japonés: aunque las preguntas van en inglés, los documentos pueden estar en japonés, lo que sirve para equipos con documentación mixta.
 
 ## Benchmarks y rendimiento
 
-Resultados en datos retenidos, sobre los builds MLX 8-bit, medidos con `d1a.eval.benchmark` a traves de la puerta de calidad de D1A (salvo donde se indique):
+Los resultados publicados en la model card comparan v0.6 con v0.5 sobre distintos suites:
 
-| Conjunto | v0.4 | v0.5 |
-|---|---|---|
-| Decisiones duras (hard-v1, 1.083 preguntas) | 55,2 % | 71,5 % |
-| Decisiones de herramienta de desarrollo (devtools-v1, 1.074) | 63,8 % | 69,8 % |
-| Documentos largos (documents-v1, 920) | 86,6 % | 87,5 % |
-| Transferencia retenida v4 (764, fuentes nunca vistas) | 68,9 % | 71,6 % |
-| Decisiones generales (decision-v7, 1.468) | 84,7 % | 85,3 % |
-| JGLUE desarrollo (1.500, japones) | 81,0 % | 82,1 % |
-| Enrutamiento de modelos: generico (270) / etiquetado a mano (45) | 97,4 % / 100 % | 98,9 % / 100 % |
-| Agent factory desarrollo (640 preguntas) | 90,8 % | 90,5 % |
-| Etiquetas de PR, ingles (953 PRs): tipo / severidad / radio de impacto | 87,7 % / 77,8 % / 54,0 % | 89,7 % / 75,6 % / 58,3 % |
-| Etiquetas de PR, japones (92 PRs) | 74,1 % | 74,6 % |
-| 39 PRs recientes de los repositorios del autor, etiquetas verificadas a mano: tipo / radio / severidad | 86,8 % / 87,2 % / 65,6 % | 84,2 % / 74,4 % / 65,6 % |
+| Suite | v0.5 | v0.6 | Diferencia |
+|---|---|---|---|
+| Severidad en PRs nuevos (487 PRs posteriores al entrenamiento) | 74,7% | 79,1% | +4,3 puntos |
+| Tipo de cambio en PRs nuevos | 86,7% | 90,6% | +3,9 puntos |
+| Recall P1 | 0,22 | 0,35 | +0,13 |
+| Documentos largos | no disponible | no disponible | +2,0 puntos |
+| Enrutamiento agent-factory | no disponible | no disponible | +3,4 puntos |
+| Transferencia held-out | no disponible | no disponible | +1,4 puntos |
+| Decisiones duras (hard-v1) | no disponible | no disponible | −2,7 puntos |
+| Tipo de cambio en test set antiguo congelado | no disponible | no disponible | −4,1 puntos |
+| Error de calibración en routing (temperatura 1,18) | 0,093 | 0,026 | −0,067 |
 
-Notas de la model card: las filas de etiquetado de PR con superindices se puntuaron sobre el checkpoint bf16 de PyTorch con el contexto de servicio, de modo que cuenta cada PR; la ejecucion en 8-bit solo puntuo los 183 PRs de test mas cortos, con 82,2 % frente a 85,0 %. Los 39 PRs recientes vieron las etiquetas el 6 y 7 de octubre de 2026, revisadas por el autor en la pagina de revision del playground, que mostraba la respuesta de v0.4. Sobre 98 decisiones anteriores de ese job, con etiquetas de un bot de revision, el radio de impacto fue del 70 % (v0.4) frente al 63 % (v0.5) y el tipo del 86 % en ambos. Frente a la model card de Kev-4B (fp32, splits de desarrollo, comparacion aproximada): decisiones duras 78,6; herramientas de desarrollo 73,9; documentos largos 89,1; transferencia 81,7.
+No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: aproximadamente 6 GB para los pesos en MLX 8-bit, mas cerca de 1 GB de codificadores de foto, voz y video.
-- Entorno objetivo: Apple Silicon con la biblioteca MLX. Al estar en formato MLX, no es directamente desplegable en vLLM, llama.cpp, Ollama ni TGI en su forma actual.
-- Memoria unificada: al ocupar unos 6 GB en disco, se espera que quepa en equipos Apple Silicon con memoria unificada suficiente (Mac con 16 GB o mas), aunque la model card no especifica un minimo exacto.
-- GPU de entrenamiento de referencia (no de inferencia): una L4 (v0.4, 1.443 pasos) y una A100 (v0.5, 1.915 pasos); v0.5 uso ademas un piloto de 300 pasos en 2 GPUs.
-- Latencia y throughput de inferencia: no disponibles.
-- Opciones de despliegue conocidas: ejecucion nativa con MLX y exposicion a traves de la TypeSafe System One API (`POST /v1/systemone`).
+- VRAM estimada: aproximadamente 6 GB en disco para los pesos cuantizados, más 1 GB para los codificadores de foto, voz y vídeo; en memoria unificada de Apple Silicon se requiere un espacio similar.
+- GPU recomendadas: Apple Silicon (M4 y superiores según la model card); no se mencionan GPU NVIDIA o AMD.
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon con al menos 8 GB de memoria unificada (recomendado 16 GB para incluir codificadores multimedia).
+- Opciones de despliegue: paquete `d1a` (instalación vía pip desde el repositorio GitHub `jonpol01/d1a`), con soporte de `D1A.load` y `m.decide`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 0,6 segundos por petición en un Apple M4; no se proporcionan cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| D1A-E4B v0.5 MLX 8-bit (este) | Modelo de decision cuantizado MLX 8-bit | 7,46 B | no disponible (entrenado hasta 6.400 tokens) | Hard-v1 71,5 %; devtools 69,8 %; documentos largos 87,5 %; transferencia 71,6 % | Apache 2.0 | Hugging Face, Apple Silicon |
-| D1A-E4B v0.4 | Modelo de decision (version previa) | no disponible | no disponible | Hard-v1 55,2 %; devtools 63,8 %; documentos largos 86,6 % | Apache 2.0 | Hugging Face |
-| Kev-4B | Modelo de decision (model card, fp32, desarrollo) | no disponible | no disponible | Hard 78,6; devtools 73,9; documentos largos 89,1; transferencia 81,7 | no disponible | no disponible |
-| google/gemma-4-E4B | Modelo base | no disponible | no disponible | no disponible | no disponible | Hugging Face (revision `411aa17b`) |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| D1A-E4B v0.6 MLX 8-bit | 7.463.013.376 | hasta 4.096 tokens | Clasificación y decisión calibrada | Apache 2.0 | Hugging Face (MLX) |
+| JohnP1/d1a-e4b v0.5 | no disponible | no disponible | Clasificación y decisión | Apache 2.0 | Hugging Face |
+| Gemma 4 E4B (base) | no disponible | no disponible | Generación de texto | no disponible | Hugging Face |
+| Modelos de clasificación tipo BERT | no disponible | no disponible | Clasificación de texto | no disponible | Hugging Face |
 
-La comparacion con Kev-4B es aproximada segun la propia model card (fp32 frente a MLX 8-bit, splits de desarrollo). v0.5 cierra la mayor parte de la brecha en herramientas de desarrollo y documentos largos, y dos tercios de la brecha en decisiones duras.
+No se dispone de datos de rendimiento comparativo con alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- v0.5 sacrifica parte del etiquetado de pull requests: la severidad baja 2 puntos y el radio de impacto en los repositorios del propio autor cae de forma notable. La model card recomienda mantener v0.4 si el uso principal es el etiquetado de PR.
-- La calibracion solo es fiable dentro de los conjuntos de calibracion (error 0.015 fuera de pliegue). Fuera de ellos, el modelo es menos seguro de lo que es correcto: en agent factory, la confianza media es del 78 % frente a un 90,5 % de acierto.
-- El modelo no genera texto: solo produce probabilidades sobre preguntas tipadas (si/no, eleccion, puntuacion). No sirve para generacion libre, resumen ni dialogo.
-- Cobertura idiomatica limitada a ingles y japones.
-- No hay datos publicados sobre sesgos, riesgo de alucinacion en sentido generativo (no aplica al no generar texto) ni comportamiento fuera de los dominios entrenados.
-- Aunque la licencia es Apache 2.0, el modelo se apoya en `google/gemma-4-E4B`, cuya licencia propia debe verificarse para uso comercial.
-- El formato MLX limita el despliegue fuera del ecosistema Apple Silicon; no se documentan requisitos minimos de memoria unificada.
-- Las cifras de etiquetado de PR con superindices se obtuvieron sobre el checkpoint bf16, no sobre este build de 8-bit, por lo que no son directamente extrapolables a la version cuantizada.
+- No es un modelo de chat: `mlx_lm.generate` o LM Studio cargarán el backbone Gemma 4 y generarán texto ordinario, pero las respuestas de decisión solo las produce el paquete `d1a`.
+- Las preguntas deben formularse en inglés; los documentos pueden estar en inglés o japonés, pero no se garantiza soporte para otras lenguas.
+- v0.6 no supera la regla de release del proyecto frente a v0.5: pierde 2,7 puntos en decisiones duras (hard-v1) y 4,1 puntos en tipo de cambio sobre el test set antiguo congelado. Se distribuye como excepción por decisión del propietario.
+- Riesgo de sesgo en las etiquetas de pull requests: las convenciones de etiquetado del proyecto han cambiado con el tiempo, y el modelo sigue las convenciones actuales, lo que puede discrepar con datos históricos.
+- La calibración depende de la temperatura configurada; usar el modo routing sin la temperatura 1,18 puede aumentar el error de calibración.
+- Licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de entrenamiento (PRs de NousResearch/hermes-agent, MIT, y JGLUE).
+- No se han publicado evaluaciones de sesgos demográficos ni de alucinación en la información disponible.
+- El modelo requiere el paquete `d1a` y hardware Apple Silicon; no hay soporte documentado para otras plataformas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JohnP1/d1a-e4b-mlx-q8
-- Modelo base del que deriva: https://huggingface.co/JohnP1/d1a-e4b
-- Modelo base sobre el que se construye: https://huggingface.co/google/gemma-4-E4B
-- Repositorio de referencia del etiquetado de PR: https://huggingface.co/NousResearch/hermes-agent
+- Hugging Face: https://huggingface.co/JohnP1/d1a-e4b-mlx-q8
+- Modelo base: https://huggingface.co/JohnP1/d1a-e4b
+- Gemma 4 E4B: https://huggingface.co/google/gemma-4-E4B
+- Repositorio del paquete: https://github.com/jonpol01/d1a
+- No se han encontrado papers, blogs o demos adicionales en la información disponible.

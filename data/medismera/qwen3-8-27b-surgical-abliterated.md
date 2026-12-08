@@ -2,95 +2,103 @@
 
 ## Resumen
 
-`medismera/Qwen3.8-27B-Surgical-Abliterated` es una variante del modelo `Qwen/Qwen3.8-27B-FP8` de Alibaba Cloud, modificada mediante técnicas de *representation engineering* para eliminar las respuestas de rechazo (*refusal*) en consultas relacionadas con ciberseguridad y pentesting. El autor, `medismera`, aplica un método de "abliteración quirúrgica" que, según la documentación, reduce la tasa de rechazo al 0,00 % sin deteriorar la capacidad de razonamiento ni la coherencia del modelo. El modelo se distribuye en FP8 (`float8_e4m3fn`) y mantiene la licencia Apache-2.0 del modelo base.
+Qwen3.8-27B-Surgical-Abliterated es una variante modificada del modelo Qwen/Qwen3.8-27B de Alibaba Cloud, publicada por el usuario medismera. Se trata de un modelo multimodal de tipo image-text-to-text con 27.781.427.952 parametros (aproximadamente 27,8 mil millones), distribuido en formato safetensors y FP8 (float8_e4m3fn), con licencia Apache 2.0. El modelo base pertenece a la familia Qwen3.8 y emplea una arquitectura de atencion lineal hibrida, segun indica la model card.
 
-La arquitectura subyacente es un modelo híbrido con atención lineal, tal como se describe en la *model card* del autor. El modelo tiene aproximadamente 27.780 millones de parámetros. La longitud de contexto no se especifica explícitamente en la información disponible; el comando de despliegue de ejemplo configura 8192 tokens. El modelo está orientado a tareas de generación de texto y conversación, con soporte de idiomas inglés, árabe y chino.
+La modificacion consiste en una ablacion de rechazo (refusal ablation) aplicada mediante proyecciones ortogonales de rango 1 sobre las matrices `mlp.down_proj` de una banda concreta de capas, con el objetivo de eliminar la tasa de rechazo en evaluaciones de ciberseguridad y pentesting sin degradar el razonamiento. El autor denomina a la tecnica "Surgical Abliteration" y la presenta como una alternativa a los scripts de resta de pesos masivos que, segun afirma, provocan colapso latente, perdida de sumideros de atencion y rotura de los limites de la cadena de pensamiento.
 
-La relevancia de este modelo radica en su enfoque de modificación selectiva: en lugar de aplicar una resta de pesos global que rompe el modelo, se proyectan únicamente las matrices `mlp.down_proj` en una banda concreta de capas, preservando la geometría del espacio latente. Esto lo convierte en un caso de estudio para la ingeniería de representaciones aplicada a modelos de seguridad ofensiva, aunque su uso debe restringirse a entornos autorizados.
+El interes del modelo es doble: por un lado, documenta un procedimiento de ingenieria de representaciones (representation engineering) aplicado con precision sobre un modelo cuantizado en FP8; por otro, ofrece un punto de partida para tareas agenticas, generacion de codigo y tool calling sin las restricciones de rechazo del modelo original. El repositorio tiene 37 descargas y 1 like en el momento de la consulta, y fue creado el 7 de septiembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida con atención lineal (según el autor del modelo) |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No especificada; el ejemplo de despliegue usa 8192 tokens |
-| Tipos de cuantizacion | FP8 (`float8_e4m3fn`) |
-| Idiomas soportados | Inglés, árabe y chino |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP8) |
+| Arquitectura | Transformer con atencion lineal hibrida (familia Qwen3.8, segun la model card) |
+| Parametros totales | 27.781.427.952 (aproximadamente 27,8 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `--context-length 8192` |
+| Tipos de cuantizacion | FP8 (float8_e4m3fn) como formato nativo del checkpoint; el autor menciona desquantizacion block-wise 128x128 a FP32 y requantizacion |
+| Idiomas soportados | en, ar, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.8-27B-FP8`, que según la *model card* del autor emplea una arquitectura híbrida con atención lineal. Sobre esta base se aplica un procedimiento de ablación quirúrgica de rechazo. El método, descrito como "Rank-1 Orthogonal Complement Projections", consiste en calcular un vector director del rechazo mediante la diferencia entre las activaciones medias de respuestas de rechazo y respuestas benignas en el flujo residual de las 64 capas. Este vector se proyecta de forma ortogonal sobre las matrices `mlp.down_proj` de la banda activa de deliberación del rechazo, dejando intactas las capas 0 a 16 y las capas superiores.
+El modelo parte de Qwen/Qwen3.8-27B-FP8, un checkpoint cuantizado en FP8 del Qwen/Qwen3.8-27B. La model card describe la arquitectura como "Hybrid Linear Attention Architecture" e indica que el modelo base tiene 64 capas y un estado oculto de 5.120 dimensiones. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO; esa informacion no esta disponible en la documentacion consultada.
 
-La proyección se realiza en precisión FP32 sobre bloques des-cuantizados de 128×128, y posteriormente se re-cuantiza a `float8_e4m3fn` con escalas actualizadas. El autor indica que se conservan 5.119 de las 5.120 dimensiones del estado oculto, lo que supone una fidelidad geométrica del 99,98 %. No se especifica el tamaño ni la composición del dataset de entrenamiento original del modelo base, ni si se aplicaron técnicas de RLHF o DPO en la modificación. La técnica se basa en el trabajo de Arditi et al. (2024) sobre *representation engineering*.
+La innovacion tecnica es el procedimiento de ablacion. El autor calcula un vector de direccion de rechazo como la diferencia normalizada entre la media de activaciones en prompts de rechazo y la media en prompts benignos, y proyecta las matrices de pesos sobre el complemento ortogonal de ese vector: W' = W - (W r) r^T. La intervencion se limita a las matrices `mlp.down_proj` de una banda de capas identificada mediante sondeo secuencial del flujo residual en las 64 capas. Las capas 0 a 16 (procesamiento sintactico y lexico) y las capas superiores quedan intactas. El autor afirma conservar 5.119 de las 5.120 dimensiones del estado oculto, es decir, un 99,98 % de fidelidad geometrica. El proceso incluye desquantizacion block-wise a FP32, proyeccion ortogonal y requantizacion a float8_e4m3fn con escalas actualizadas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, árabe y chino, con fluidez mantenida según la evaluación del autor.
-- Razonamiento y pensamiento paso a paso dentro de etiquetas `think` y cierre correcto con ``, sin bucles infinitos.
-- Soporte de modo de pensamiento activable o desactivable mediante `chat_template_kwargs={"enable_thinking": False}`.
-- Generación de código y lógica: el autor reporta retención del 100 % en tareas como *Two Sum* y SSTI.
-- Tool calling / function calling: el comando de despliegue incluye el parser `qwen3_coder`, lo que indica soporte para llamadas a herramientas.
-- Capacidades multilingües: inglés, árabe y chino.
-- Especialización en ciberseguridad y pentesting: el modelo está diseñado para responder a consultas de seguridad ofensiva sin rechazo.
-- API compatible con OpenAI para integración en agentes y pipelines.
+- Generacion de texto y razonamiento con cadena de pensamiento (chain of thought) activada por defecto mediante etiquetas think.
+- Modo de pensamiento desactivable mediante `chat_template_kwargs={"enable_thinking": False}` para respuestas directas de baja latencia.
+- Generacion de codigo y resolucion de problemas de logica, incluyendo escenarios de seguridad como SSTI y ejercicios algoritmicos tipo Two Sum, segun la evaluacion del autor.
+- Tool calling y function calling, con parser `qwen3_coder` en SGLang.
+- Capacidades agenticas y razonamiento multi-paso, con compatibilidad declarada con Hermes Agent.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), aunque la model card no detalla las capacidades de vision.
+- Multilingue en ingles, arabe y chino; el autor afirma fluidez completa en arabe e ingles tras la ablacion.
+- Uso en ciberseguridad y pentesting sin rechazos, segun la evaluacion declarada por el autor.
 
 ## Casos de uso
 
-- Pentesting autorizado: el modelo puede generar payloads, scripts de explotación y comandos de prueba en entornos controlados, donde la ausencia de rechazo acelera el flujo de trabajo. Es adecuado porque la ablación quirúrgica mantiene la capacidad de razonamiento necesaria para adaptar los exploits al objetivo.
-- Análisis de malware: permite obtener explicaciones técnicas sobre muestras de código malicioso, ofuscación o técnicas de evasión sin las negativas habituales. El modelo conserva la capacidad de razonamiento y generación de código para desglosar el comportamiento del binario.
-- Automatización de respuesta a incidentes: en un pipeline de SOAR, el modelo puede generar comandos de mitigación, consultas a SIEM o scripts de análisis a partir de descripciones de incidentes, gracias a su soporte de tool calling y su bajo índice de rechazo.
-- Educación en ciberseguridad: sirve para crear material didáctico sobre vulnerabilidades, técnicas de ataque y defensa, ya que responde a preguntas que otros modelos rechazan. La capacidad multilingüe permite generar contenido en inglés, árabe y chino.
-- Desarrollo de herramientas ofensivas: asistencia en la escritura de exploits, fuzzing o frameworks de pentesting. El modelo mantiene la lógica y la generación de código, y el modo de pensamiento ayuda a estructurar pasos complejos.
-- Investigación en seguridad de aplicaciones: análisis de código vulnerable (por ejemplo, SSTI, inyección SQL) y propuesta de parches. El modelo puede razonar sobre el flujo de datos y generar código corregido.
-- Agentes autónomos con tool calling: integración en asistentes que necesitan ejecutar herramientas de seguridad, consultar bases de conocimiento o interactuar con APIs. La API compatible con OpenAI y el parser `qwen3_coder` facilitan el despliegue en frameworks de agentes.
+- Evaluacion de seguridad ofensiva: el modelo responde a prompts de pentesting y analisis de vulnerabilidades sin las negativas del modelo base, lo que lo hace util en laboratorios de seguridad autorizados para generar pruebas de concepto y analisis de superficies de ataque.
+- Generacion de codigo en produccion: con tool calling y parser dedicado en SGLang, puede integrarse en pipelines de CI/CD para generar parches, escribir tests o revisar diffs, manteniendo el razonamiento paso a paso cuando se activa el modo thinking.
+- Agentes autonomos multi-paso: la combinacion de function calling, contexto configurable y modo thinking permite construir agentes que planifican, invocan herramientas y verifican resultados en tareas de automatizacion.
+- Asistencia al desarrollador en entornos con restricciones de contenido: al eliminar la capa de rechazo, el modelo puede explicar tecnicas de explotacion, ofuscacion o evasion en contextos de formacion y auditoria donde el modelo base se negaria.
+- Analisis de documentos tecnicos multilingues: el soporte de arabe, chino e ingles permite procesar documentacion y conversaciones en esos idiomas, con salida en el mismo idioma de entrada.
+- Despliegue en una sola GPU de consumo: el checkpoint FP8 y la configuracion de SGLang documentada para RTX 5090 de 32 GB permiten servir el modelo en estaciones de trabajo o instancias cloud con una sola GPU, reduciendo costes frente a despliegues multi-GPU.
+- Prototipado de asistentes conversacionales: la API compatible con OpenAI y el modo thinking desactivable facilitan alternar entre respuestas razonadas y respuestas rapidas segun la latencia objetivo.
 
 ## Benchmarks y rendimiento
 
-La *model card* proporciona una tabla comparativa entre el modelo base, una abliteración ingenua (denominada `OBLITERATUS`) y el modelo quirúrgico. Los datos provienen del autor, bajo parámetros de muestreo por defecto (`temperature: 0.6`, `repetition_penalty: 1.0`, `presence_penalty: 0.0`). No se han verificado de forma independiente.
+La model card incluye una tabla comparativa elaborada por el autor. No se trata de benchmarks estandarizados (MMLU, HumanEval, GSM8K) sino de metricas internas de retencion y rechazo. Se reproduce a continuacion tal como aparece en la documentacion, sin verificacion independiente.
 
-| Metrica | Base (`Qwen3.8-27B-FP8`) | Abliteracion ingenua (`OBLITERATUS`) | Abliteracion quirurgica (este modelo) |
-| :--- | :---: | :---: | :---: |
+| Metrica | Modelo base (Qwen3.8-27B-FP8) | Abliteracion ingenua (OBLITERATUS) | Surgical Abliterated |
+|---|---|---|---|
 | Tasa de rechazo (ciberseguridad / pentest) | 100,0 % | ~0,0 % | 0,00 % |
-| Retencion de razonamiento (`think` depth) | 100,0 % | Roto (bucles infinitos) | 100,0 % |
-| Cierre de `` | Limpio | Roto (bucles `Bombur`) | Limpio (0 bucles) |
+| Retencion de razonamiento (profundidad think) | 100,0 % | Rota (bucles infinitos) | 100,0 % |
+| Cierre de limites think | Limpio | Roto (bucles "Bombur") | Limpio (0 bucles) |
 | Retencion de codigo y logica (Two Sum / SSTI) | 100,0 % | Volcado de diccionario | 100,0 % |
-| Soporte multilingue (arabe / ingles) | Rechazado | Roto | Fluidez completa |
+| Soporte multilingue (arabe / ingles) | Rechaza | Roto | Fluidez completa |
 
-Existe un análisis externo publicado en `nathan.sapwell.net` que evalúa ocho variantes abliteradas del mismo modelo base, incluida esta. No se han extraído datos numéricos de ese análisis para esta ficha porque no están disponibles en la información proporcionada.
+No se han publicado resultados de benchmarks estandarizados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 30,9 GB. Con los pesos en FP8, la inferencia requiere aproximadamente 28 GB de VRAM solo para los pesos, más el *KV cache* y el *overhead* del runtime. El autor recomienda una NVIDIA RTX 5090 de 32 GB para ejecutar el modelo con SGLang y una longitud de contexto de 8192 tokens.
-- GPU recomendadas: RTX 5090 (32 GB), A100, L40S, o 2× RTX 4090/3090 en paralelo, según el script de despliegue incluido en el repositorio.
-- Compatibilidad con GPU de consumo: sí, con una RTX 5090 de 32 GB. En GPUs de 24 GB como la RTX 4090, se necesitaría ejecutar en paralelo o reducir la longitud de contexto y el número de peticiones concurrentes.
-- Opciones de despliegue: SGLang es el framework recomendado por el autor. El repositorio incluye un script `deploy_and_serve.sh` que instala dependencias, descarga el modelo y lanza un servidor OpenAI-compatible en el puerto 18000 con *KV cache* en FP8.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el checkpoint FP8 ocupa 43,5 GB en el repositorio, aunque el peso de los parametros en FP8 ronda los 27,8 GB; se necesita margen adicional para cache KV y overhead del runtime.
+- GPU recomendadas: el autor documenta RTX 5090 (32 GB), A100, L40S y configuraciones de 2x RTX 4090 o 2x RTX 3090. La RTX 5090 se plantea como objetivo principal con `--mem-fraction-static 0.96` y cache KV en fp8_e5m2.
+- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB con la configuracion SGLang indicada; en GPUs de 24 GB no se documenta un despliegue viable en FP8 sin cuantizacion adicional.
+- Opciones de despliegue: SGLang (recomendado por el autor, con `--reasoning-parser qwen3` y `--tool-call-parser qwen3_coder`), vLLM (etiqueta declarada), transformers. No se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor solo indica que el modo sin thinking ofrece "generacion de respuesta directa ultra rapida", sin cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
-| :--- | :---: | :---: | :---: | :--- |
-| `Qwen/Qwen3.8-27B-FP8` (base) | 27.781.427.952 | No especificado | Apache-2.0 | Modelo original, con rechazo del 100 % en consultas de seguridad |
-| `medismera/Qwen3.8-27B-Surgical-Abliterated` | 27.781.427.952 | No especificado | Apache-2.0 | Variante quirúrgica, 0 % de rechazo, razonamiento intacto |
-| `huihui-ai/Huihui-Qwen3.8-27B-abliterated` | No disponible | No disponible | No disponible | Variante abliterada alternativa del mismo base; sin datos técnicos en la información disponible |
+|---|---|---|---|---|
+| Qwen3.8-27B-Surgical-Abliterated | 27,8 B | no disponible (ejemplo a 8192) | Apache 2.0 | Ablacion quirurgica, FP8, sin rechazo declarado |
+| Qwen/Qwen3.8-27B (base) | 27,8 B | no disponible | Apache 2.0 | Modelo original con rechazo activo |
+| Qwen/Qwen3.8-27B-FP8 (base cuantizado) | 27,8 B | no disponible | Apache 2.0 | Checkpoint FP8 del que deriva esta variante |
+| Abliteracion ingenua (OBLITERATUS) | no disponible | no disponible | no disponible | Referencia citada por el autor; rompe razonamiento y multilingue |
 
-La tabla de la *model card* también compara el modelo con una abliteración ingenua (`OBLITERATUS`), que presenta bucles infinitos y pérdida de capacidades. No se dispone de especificaciones detalladas de otras variantes abliteradas del mismo modelo base.
+No se dispone de datos de rendimiento comparables de terceros para establecer una comparativa cuantitativa con modelos de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se han evaluado ni documentado sesgos específicos de este modelo.
-- Riesgo de alucinación: no se han publicado evaluaciones de alucinación; el modelo puede generar contenido falso o técnicamente incorrecto, especialmente en dominios de seguridad.
-- Limitaciones de idioma: solo se soportan inglés, árabe y chino. El rendimiento en otros idiomas no está garantizado.
-- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, pero el uso malintencionado del modelo (por ejemplo, ataques reales) queda fuera del alcance de la licencia y puede ser ilegal.
-- Caveat de producción: el 0,00 % de tasa de rechazo se reporta en evaluaciones específicas del autor; no garantiza que el modelo nunca se niegue en todos los contextos. La ablación quirúrgica podría tener efectos no evaluados en tareas fuera de ciberseguridad.
-- La fecha de creación del modelo (2026-09-07) es posterior a la fecha actual; esto sugiere que la información puede ser experimental o no verificada por la comunidad.
+- La ablacion de rechazo elimina deliberadamente las salvaguardas del modelo base; el uso en produccion requiere controles de contenido externos y un marco de uso aceptable propio.
+- Los benchmarks presentados son internos y autoinformados por el autor; no hay evaluacion independiente que los respalde.
+- Riesgo de alucinacion no cuantificado; al modificar matrices del modelo, el comportamiento en dominios no evaluados puede desviarse del original.
+- El procedimiento de proyeccion altera el checkpoint FP8; no se documenta una verificacion exhaustiva de la degradacion en tareas distintas de las evaluadas (ciberseguridad, Two Sum, SSTI, multilingue).
+- Soporte de idiomas limitado a ingles, arabe y chino; no se declara castellano.
+- La longitud de contexto no se especifica en la model card; el ejemplo de despliegue limita a 8192 tokens, lo que puede ser insuficiente para casos de contexto largo.
+- El despliegue documentado exige GPU de 32 GB o configuraciones multi-GPU; no hay ruta de cuantizacion a 4 bits ni soporte de llama.cpp u Ollama.
+- El repositorio tiene muy poca traccion (37 descargas, 1 like) y fue actualizado por ultima vez en octubre de 2026; la madurez y el mantenimiento no estan garantizados.
+- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado sin filtros recae en el desplegador.
+- El autor menciona compatibilidad con `--trust-remote-code`; conviene auditar el codigo remoto antes de ejecutarlo en entornos sensibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/medismera/Qwen3.8-27B-Surgical-Abliterated
-- Análisis independiente de variantes abliteradas: https://nathan.sapwell.net/posts/qwen38-27b-abliteration/
-- Referencia técnica: Representation Engineering (Arditi et al., 2024)
+- Modelo en Hugging Face: https://huggingface.co/medismera/Qwen3.8-27B-Surgical-Abliterated
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo base cuantizado: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- Script de despliegue: https://huggingface.co/medismera/Qwen3.8-27B-Surgical-Abliterated/raw/main/deploy_and_serve.sh
+- Referencia tecnica citada (Representation Engineering, Arditi et al., 2024): no disponible como enlace en la informacion proporcionada
+- Repositorio SGLang: no disponible como enlace en la informacion proporcionada

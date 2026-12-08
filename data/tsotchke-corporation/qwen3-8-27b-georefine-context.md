@@ -2,103 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-27B-GeoRefine-Context no es un modelo entrenado ni un ajuste fino, sino un paquete de almacenamiento con compresion sin perdida de los pesos de Qwen3.8-27B. Lo publica Tsotchke Corporation dentro de su familia GeoRefine y su funcion es guardar los tensores BF16 en un formato codificado compacto que, tras un proceso de restauracion, reconstruye los safetensors originales y sus metadatos byte a byte.
+Selenite-Qwen3.8-27B-Clear (publicado originalmente como Qwen3.8-27B-GeoRefine-Context) es un checkpoint multimodal de la serie Selenite desarrollado por Tsotchke Corporation a partir de Qwen/Qwen3.8-27B, un modelo de aproximadamente 27.781 millones de parametros. Su particularidad no reside en un reentrenamiento ni en un ajuste fino de comportamiento, sino en el almacenamiento: los pesos se guardan en un formato propietario de compresion sin perdida (`bitexact-predictive-context-package-v1`) que combina frames `BCTX` y `PPCX`, y que se restaura de forma bit a bit identica al checkpoint original en BF16.
 
-El proposito es ahorrar espacio en disco y ancho de banda de descarga manteniendo integridad bit-exacta. El paquete completo ocupa 36,4 GB frente a los 55,56 GB del payload BF16 original, lo que supone una ratio de 1,5263x. Incluye 1.199 tensores, 18 shards originales y 13 activos de metadatos, todos restaurados de forma exacta segun las mediciones del autor.
+El paquete ocupa 36.314 GB frente a los 55.586 GB de la referencia completa, lo que supone una ratio de compresion de 1.530696x sin cuantizacion, sin poda y sin ablacion de ningun componente. Se conservan los 18 shards de safetensors y 13 assets del checkpoint original, incluyendo pesos de lenguaje, torre de vision, pesos de prediccion multi-token (MTP), configuracion y tokenizer.
 
-Es relevante ahora porque aborda un problema practico de infraestructura: distribuir y archivar pesos de modelos grandes sin perder fidelidad numerica. Sin embargo, no es directamente cargable con `transformers.from_pretrained` y el autor indica explicitamente que el servicio en GPU sobre el formato comprimido no esta cualificado ni verificado. Se apoya en el modelo base Qwen3.8-27B, descrito por el equipo Qwen como un LLM denso multimodal nativo orientado a codigo, flujos agenticos y automatizacion de oficina.
+Es relevante ahora porque demuestra una via alternativa para reducir el coste de almacenamiento y de transferencia de checkpoints grandes manteniendo exactitud numerica, y porque incluye un runtime CUDA propio (`georefine-context-fast-runtime`) con mediciones publicadas en Linux x86-64 sobre GPU Blackwell. La contrapartida es que no es cargable con `transformers.from_pretrained` de forma directa y que su ecosistema esta limitado a Linux/CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base denso y multimodal (Qwen3.8-27B); el repositorio es un paquete de almacenamiento, no define una arquitectura nueva |
-| Parametros totales | 27 000 millones (segun nomenclatura del modelo base) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en los tensores originales; paquete en formato propietario comprimido sin perdida; existe una variante GGUF publicada por el mismo autor |
+| Arquitectura | Transformer multimodal (hereda la de Qwen/Qwen3.8-27B); incluye torre de vision y cabezas MTP |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada (las pruebas se hicieron con limite de 1.024 tokens) |
+| Tipos de cuantizacion | Ninguna en el checkpoint almacenado; pesos en BF16 bit-exactos. El codec es compresion sin perdida, no cuantizacion |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | Paquete comprimido propietario (no cargable directamente por `from_pretrained`); restauracion bit-exacta a safetensors BF16 |
+| Licencia | Apache-2.0 (se debe preservar la licencia y avisos del modelo base) |
+| Formato de pesos | `bitexact-predictive-context-package-v1` (frames `BCTX` + `PPCX`); restauracion a safetensors BF16 mediante decodificador incluido |
+| Tamano del repositorio | 46.3 GB (Hugging Face); paquete medido 36.314 GB |
+| Pipeline | image-text-to-text |
+| Libreria | transformers (tag), aunque requiere decodificador o runtime propio |
+| Plataformas cualificadas | Linux x86-64 / CUDA |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no contiene un proceso de entrenamiento propio. GeoRefine es un codec reversible: almacena los pesos preentrenados BF16 en un formato codificado y, segun la documentacion del proyecto, puede servirlos sin mantener residente una copia densa de cada peso codificado. El repositorio de codigo (codec, runtime, verificador y tests) se publica bajo Apache-2.0, mientras que los pesos conservan la licencia y atribucion de Qwen.
+El modelo no introduce cambios en la arquitectura respecto a Qwen/Qwen3.8-27B (revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`). Se trata de un transformer multimodal con torre de vision y pesos de prediccion multi-token (MTP), que el runtime aprovecha para decodificacion especulativa (`spec_k=1` con confirmacion solo de KV en el candidato, frente a `spec_k=0` en la referencia BF16 densa). No hay datos publicados sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO, porque el autor no reentrena el modelo base.
 
-La innovacion tecnica es la compresion estructural de tensores con garantia de restauracion exacta. El paquete incluye un decodificador en Python (`bitexact_context_package.py`) con subcomandos `verify` y `restore` que requieren Python 3.10+, NumPy y un compilador C++17. Las mediciones del autor indican 1.199 tensores, 18 shards y 13 activos de metadatos restaurados byte a byte, con un manifest SHA256 publicado. No se detallan en la informacion disponible los datos de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La innovacion tecnica esta en la capa de codec: el checkpoint completo se almacena en frames predictivos condicionados por referencia (`PPCX`) junto a frames de pesos (`BCTX`), lo que permite restaurar exactamente los 18 shards y 13 assets originales. El runtime medido es `glc_serve.context_batch_server` con kernels TBE21-v2 sobre CUDA 12.9. La compresion es estrictamente sin perdida: no hay cuantizacion, poda ni ablacion, y la exactitud se valido con 768 comparaciones de tokens y logits identicas en el frame Blackwell, ademas de 512/512 filas identicas en la prueba con A100.
 
 ## Capacidades
 
-- El paquete no ejecuta inferencia por si mismo: sus capacidades son de almacenamiento, verificacion de integridad y restauracion bit-exacta de pesos.
-- Verificacion criptografica de integridad mediante SHA256 del manifest y comprobacion de objetos individuales.
-- Restauracion byte a byte de los 1.199 tensores, 18 shards de safetensors y 13 activos de metadatos.
-- Una vez restaurado, las capacidades funcionales son las del modelo base Qwen3.8-27B (generacion de texto, codigo, flujos agenticos y multimodalidad nativa), sin datos adicionales en esta informacion.
-- Soporte de tool calling, function calling y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio) dependen del modelo base; no se detallan aqui.
+- Generacion de texto y razonamiento heredados del modelo base Qwen3.8-27B.
+- Procesamiento multimodal image-text-to-text (entrada de imagen y texto).
+- Pesos de prediccion multi-token (MTP) conservados, utilizables para decodificacion especulativa en el runtime compatible.
+- Restauracion bit-exacta del checkpoint original para servir con el stack estandar una vez decodificado.
+- Servicio por lotes concurrente mediante el runtime `georefine-context-fast-runtime` (medido a 64 y 128 usuarios).
+- Soporte de tool calling, agentes, modo thinking o capacidades multilingues: no disponible en la informacion proporcionada (dependen del modelo base, no documentados aqui).
 
 ## Casos de uso
 
-- Archivado a largo plazo de pesos BF16: permite guardar Qwen3.8-27B en 36,4 GB en lugar de 55,56 GB, con restauracion exacta para auditorias o replicas.
-- Distribucion de pesos en redes con ancho de banda limitado: reduce el volumen de descarga un factor de 1,5263x manteniendo la fidelidad numerica.
-- Verificacion de procedencia y cadena de custodia: el manifest SHA256 y los objetos verificados permiten comprobar que un checkpoint no ha sido alterado.
-- Pipelines de CI reproducibles: el paso `restore` puede integrarse en scripts que reconstruyen el checkpoint antes de lanzar evaluaciones o entrenamientos.
-- Almacenamiento en frio para equipos de investigacion: archivar varias copias de un mismo modelo reduciendo coste de disco con reconstruccion bajo demanda.
-- Publicacion de artefactos verificables: usar el verificador para certificar que un checkpoint reconstruido coincide con el original antes de compartirlo.
-- Sirve como base para variantes derivadas: el mismo autor publica formatos GGUF (por ejemplo `L162-abl-GGUF`) que si estan orientados a inferencia.
+- Almacenamiento y distribucion de checkpoints a gran escala: usar el paquete comprimido para reducir de 55.586 GB a 36.314 GB el coste de almacenamiento y de transferencia en registries internos, restaurando bit a bit cuando se necesite servir.
+- Servicio multimodal por lotes en Linux/CUDA: desplegar `glc_serve.context_batch_server` con el runtime emparejado para atender cargas concurrentes (64-128 usuarios) con throughput agregado medido de hasta 855 tokens/s en Blackwell.
+- Investigacion en compresion sin perdida de modelos: emplear el par referencia/paquete como caso de validacion reproducible de ratios de compresion y exactitud numerica en pesos BF16.
+- Entornos con memoria de GPU ajustada: el runtime reporto un pico de proceso de 93.306 GB en una GPU de 96 GB y de 40.133 GB en una A100 de 40 GB, util para planificar despliegues al limite de VRAM.
+- Pipelines de evaluacion que exigen reproducibilidad numerica: la restauracion bit-exacta permite comparar salidas contra el checkpoint original sin deriva por cuantizacion.
+- Archivado a largo plazo de modelos base: conservar el paquete comprimido con capacidad de reconstruir el checkpoint Apache-2.0 original cuando se requiera.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta mediciones de almacenamiento:
+| Medicion | Resultado | Ambito |
+|---|---:|---|
+| Referencia completa / paquete | 55.586.113.293 / 36.314.261.945 bytes; 1.530696x | Inventarios completos con metadatos |
+| Payload de tensores / paquete | 55.562.855.904 / 36.314.261.945 bytes; 1.530056x | Numerador de payload tensorial |
+| Restauracion del checkpoint original | 18 shards y 13 assets coincidentes | Restauracion sin perdida |
+| Decode por peticion vs BF16, 64 usuarios | 1.2106x; 14,6145 vs 12,0724 tokens/s | Media por peticion |
+| Decode por peticion vs BF16, 128 usuarios | 1.4197x; 8,7160 vs 6,1393 tokens/s | Media por peticion |
+| Throughput extremo a extremo vs BF16, 64 usuarios | 1.2333x; 787,1734 vs 638,2456 tokens/s | Ventana completa de cliente |
+| Throughput extremo a extremo vs BF16, 128 usuarios | 1.3412x; 855,4938 vs 637,8640 tokens/s | Ventana completa de cliente |
+| Exactitud en el mismo runtime | 768 comparaciones identicas | Tokens y logits registrados |
+| TTFT p99 candidato | 2,4738 s a 64 usuarios; 5,7606 s a 128 usuarios | Frame Blackwell |
+| Pico de GPU del proceso | 93.306.486.784 bytes | Proceso de servicio y asignaciones |
+| Pico de RSS en host | 67.127.918.592 bytes | Frame Blackwell |
+| Componente CUDA TBE21 | 462 casos de matriz y un decode BF16 completo; cero discrepancias | Componente aislado |
+| A100 40GB: filas identicas | 512/512 en ocho peticiones | Ejecucion completa en Linux |
+| A100 40GB: throughput agregado | 15,7556 tokens/s; decode medio 17,9645 tokens/s; TTFT p99 0,6212 s | Una GPU visible |
+| A100 40GB: pico de GPU del proceso | 40.133.197.824 bytes | Proceso de servicio |
+| Arranque externo (dos etapas) | 906,861 s / 908,570 s | Supera el criterio original de 600 s |
 
-| Medida | Resultado |
-|---|---:|
-| Payload original de tensores BF16 | 55 562 855 904 bytes |
-| Paquete completo de contexto | 36 403 357 016 bytes |
-| Ratio global origen/paquete | 1,526311x |
-| Solo tramas de pesos | 1,526707x |
-| Tensores / shards safetensors originales / activos de metadatos | 1.199 / 18 / 13 |
-
-El autor indica que el objetivo de 1,53x no se alcanzo y que las mediciones describen almacenamiento y restauracion exacta; la velocidad de servicio en GPU, el uso de memoria y la inferencia nativa sobre el formato comprimido no estan verificados.
+Las pruebas Blackwell usaron 48 vCPU, 180 GiB de RAM nominal, contexto de 1.024 tokens y 64 tokens de salida, con prompts de unos 68 tokens y tres peticiones secuenciales por worker tras warmup (192 peticiones a 64 usuarios y 384 a 128). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco para el paquete: aproximadamente 36,4 GB.
-- Espacio para los tensores restaurados: aproximadamente 55,6 GB, mas espacio de trabajo adicional para la cache de decodificacion.
-- La cache de decodificacion debe mantenerse fuera del directorio del paquete, segun las instrucciones del autor.
-- Requisitos de software para restaurar: Hugging Face CLI, Python 3.10+ con NumPy y compilador C++17.
-- VRAM para inferencia: no disponible en la informacion proporcionada. Un modelo denso de 27B en BF16 requeriria aproximadamente 55,6 GB solo para pesos, lo que excede una GPU de consumo individual.
-- GPU recomendadas: no disponible.
-- Opciones de despliegue: restauracion a BF16 mediante el decodificador incluido; la carga directa con `transformers.from_pretrained` no es posible sobre el paquete. Para servicio en GPU habria que restaurar primero o recurrir a la variante GGUF del mismo autor.
-- Latencia y throughput: no disponibles ni verificados.
+- VRAM estimada: pico de proceso medido de 93.306 GB en GPU de 96 GB (Blackwell) y de 40.133 GB en A100-SXM4-40GB; el pico incluye el proceso de servicio, no solo los pesos.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell 96GB (entorno medido) y A100-SXM4-40GB (entorno medido). Otras GPU no estan cualificadas en la informacion disponible.
+- GPU de consumo: no disponible; no hay evidencia de que quepa en GPU consumer.
+- RAM de host: 180 GiB nominales en el entorno Blackwell; 170 GiB en la VM de la prueba A100.
+- Opciones de despliegue: decodificador incluido para restaurar safetensors BF16 y servir con el stack estandar, o runtime `georefine-context-fast-runtime==0.1.1+cu129` con `glc_serve.context_batch_server` y kernels TBE21-v2.
+- Latencia y throughput: TTFT p99 de 2,4738 s (64 usuarios) y 5,7606 s (128 usuarios) en Blackwell; throughput agregado de 787,1734 y 855,4938 tokens/s respectivamente; 15,7556 tokens/s agregados en A100 40GB.
+- Arranque en frio: aproximadamente 907 s en dos etapas; las peticiones reutilizan el proceso cargado, pero un reinicio o desalojo repite el arranque.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Tamano en disco | Cargable directamente | Licencia |
-|---|---|---|---|---|
-| Qwen3.8-27B-GeoRefine-Context (este repositorio) | Paquete de almacenamiento comprimido sin perdida | 36,4 GB | No | apache-2.0 |
-| Qwen/Qwen3.8-27B (original) | Pesos BF16 en safetensors | ~55,6 GB de payload de tensores | Si | Licencia upstream de Qwen |
-| Tsotchke Qwen3.8-27B-GeoRefine-TBE | Formato codificado servible (runtime GeoRefine) | no disponible | Parcial, via runtime GeoRefine | Pesos con licencia de Qwen; codigo Apache-2.0 |
-| Tsotchke Qwen3.8-27B-GeoRefine-L162-abl-GGUF | Cuantizacion GGUF para inferencia | no disponible | Si, con runtime GGUF | apache-2.0 |
+| Modelo | Parametros | Contexto | Formato / compresion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Selenite-Qwen3.8-27B-Clear | 27.781 M | no disponible | Paquete `BCTX`/`PPCX` 1.530696x, BF16 bit-exacto | Apache-2.0 | Linux x86-64/CUDA |
+| Qwen/Qwen3.8-27B (referencia) | 27.781 M | no disponible | Safetensors BF16 denso | Apache-2.0 | Multiplataforma segun el autor base |
+| Alternativas de compresion sin perdida de checkpoints | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks de calidad ni de otros modelos comparables en la informacion proporcionada; la comparacion se limita al modelo base y al formato de almacenamiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable directamente: no funciona con `transformers.from_pretrained` y requiere el paso de restauracion.
-- El servicio en GPU nativo sobre el formato comprimido no esta cualificado ni verificado por el autor.
-- El objetivo de compresion de 1,53x no se alcanzo (1,526311x global).
-- La restauracion exige espacio temporal adicional en disco, ademas de la cache de decodificacion.
-- El repositorio registra 0 descargas y 0 likes, por lo que la adopcion y validacion por terceros es practicamente nula.
-- No se proporcionan datos sobre sesgos, riesgo de alucinacion ni rendimiento real de inferencia.
-- Idioma y cobertura multilingue: no disponibles.
-- Licencia: el paquete de codigo es Apache-2.0, pero los pesos heredan la licencia upstream de Qwen. Hay que revisar los terminos de Qwen antes de un uso comercial.
-- Para produccion se recomienda verificar la restauracion con el subcomando `verify` antes de cualquier despliegue.
+- No es cargable con `transformers.from_pretrained` directamente: requiere el decodificador incluido o el runtime emparejado.
+- Cualificacion limitada a Linux x86-64/CUDA; Windows y macOS Metal no estan cualificados.
+- Las cifras de rendimiento no son un certificado universal de serving ni de multiplataforma, y las aceleraciones incluyen codec, runtime, batching y MTP, no solo el codec.
+- El arranque en frio de aproximadamente 907 s supera el criterio original de 600 s y se acepto solo para worker residente; reinicios o desalojos repiten ese coste.
+- La prueba A100 uso una VM de dos GPU con una sola visible; no es un resultado de inferencia multi-GPU.
+- El pico de memoria del proceso no equivale a la ratio de compresion del checkpoint almacenado.
+- Sesgos, riesgo de alucinacion y limitaciones de idioma o contexto: no disponibles en la informacion proporcionada; dependen del modelo base.
+- Uso comercial permitido por Apache-2.0, con obligacion de preservar la licencia y avisos del modelo base.
+- Solo 41 descargas y 2 likes en Hugging Face: ecosistema y validacion externa muy limitados.
 
 ## Enlaces
 
-- Hugging Face (modelo analizado): https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-Context
-- Repositorio GeoRefine (codigo, runtime y verificador): https://github.com/Tsotchke-Corporation/GeoRefine
-- Handoff de formato y alcance de verificacion: https://github.com/Tsotchke-Corporation/GeoRefine/blob/911218137bd2fa07355d71ff0f1b66d67762d2c5/docs/handoff/context-package-20261006.md
-- Artefacto publicado de referencia (TBE): https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-TBE
-- Model card de GeoRefine TBE: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-TBE/blob/main/README.md
-- Variante GGUF: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-L162-abl-GGUF
-- Repositorio del modelo base Qwen3.8-27B: https://github.com/AlibabaCloud-Official/Qwen3.8-27B
+- Hugging Face: https://huggingface.co/Tsotchke-Corporation/Qwen3.8-27B-GeoRefine-Context
+- Codigo del runtime GeoRefine Context: https://github.com/Tsotchke-Corporation/GeoRefine/tree/main/context-runtime
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

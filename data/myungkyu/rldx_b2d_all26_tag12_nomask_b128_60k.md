@@ -2,97 +2,88 @@
 
 ## Resumen
 
-`rldx_b2d_all26_tag12_nomask_b128_60k` es un checkpoint de ajuste fino del modelo visión-lenguaje-acción (VLA) RLDX-1-PT, desarrollado por el usuario Myungkyu sobre el backbone de RLWRLD. No se trata de un modelo de propósito general, sino de una ablación experimental orientada a robótica de manipulación: el autor parte de RLDX-1-PT y lo reentrena sobre un subconjunto del dataset Bench2Dex (exportación propia en formato LeRobot) para evaluar el efecto de eliminar la máscara de ruido en las dimensiones de relleno de la acción (`action_noise_mask_dim=0`).
+rldx_b2d_all26_tag12_nomask_b128_60k es un modelo de visión-lenguaje-acción (VLA) para robótica, resultado de un ajuste fino del modelo base RLWRLD/RLDX-1-PT sobre el conjunto de datos Bench2Dex/teleopdata. Lo publica el usuario Myungkyu y su propósito es servir como ablación de referencia (baseline) dentro de la familia RLDX-1: concretamente, evalúa el efecto de desactivar el enmascaramiento de ruido en las dimensiones de padding de las acciones (`action_noise_mask_dim=0`) manteniendo un dropout de estado de 0.5.
 
-El modelo consume tres vistas de cámara (cabeza y muñecas izquierda y derecha), un estado articular de 14 dimensiones y una instrucción de tarea en lenguaje natural, y produce como salida 14 objetivos articulares absolutos con un horizonte de acción de 50 pasos. Emplea una arquitectura de video con longitud 4 y stride 2, y se entrenó con batch 128 durante 60.000 pasos, publicando además checkpoints intermedios en los pasos 15.000, 30.000 y 45.000.
+El modelo consume tres vistas de cámara (cabeza y dos muñecas), un estado articular de 14 dimensiones y una instrucción de tarea en lenguaje natural, y produce como salida 14 objetivos articulares absolutos. Está entrenado para el escenario concreto ur5_rh56dfx_3 de Bench2Dex, con demostraciones de replay-generalization y orden articular canónico del registro.
 
-Su relevancia es acotada pero clara para la comunidad de investigación en robótica: sirve como baseline reproducible para estudiar cómo afecta el enmascarado de ruido en el espacio de acciones y el dropout de estado (0,5) al rendimiento de políticas VLA sobre tareas de manipulación diestra. No es un modelo para despliegue conversacional ni de generación de texto, y su licencia no está declarada.
+Con 7.032 millones de parámetros y un repositorio de 14,1 GB, es un modelo de tamaño medio orientado a inferencia robótica de manipulación, no a generación de texto general. Su relevancia es acotada: interesa a investigadores que reproducen ablaciones sobre RLDX-1 o que trabajan con el benchmark Bench2Dex, no como modelo de propósito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | RLDX-1-PT (VLA basada en vídeo; longitud de vídeo 4, stride 2, tres vistas de cámara, horizonte de acción 50) |
-| Parámetros totales | 7.032.139.840 (7,03 mil millones) |
-| Parámetros activos | no disponible |
+| Arquitectura | RLDX-1-PT (VLA; video length 4 / stride 2, tres vistas de cámara, horizonte de acción 50) |
+| Parametros totales | 7.032.139.840 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (entrada de instrucción en lenguaje natural, idioma no declarado) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Modelo base | RLWRLD/RLDX-1-PT |
-| Dataset de ajuste | Bench2Dex/teleopdata (exportación LeRobot del autor) |
-| Entradas | imágenes de cabeza + muñeca izquierda + muñeca derecha, estado articular de 14 dimensiones, instrucción de tarea |
-| Salidas | 14 objetivos articulares absolutos |
-| Configuración de entrenamiento | batch 128, 60.000 pasos, `action_noise_mask_dim=0`, `state_dropout=0.5` |
-| Código | RLWRLD/RLDX en la rama `myungkyu/jitter-patch` (commit 21f674b4) |
-| Tamaño del repositorio | 168,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura RLDX-1-PT, un VLA que procesa secuencias de vídeo (ventana de 4 fotogramas con stride 2) junto con estado proprioceptivo y una instrucción textual, y emite una secuencia de acciones de horizonte 50. La entrada visual combina tres cámaras —cabeza y ambas muñecas—, lo que proporciona información egocéntrica y de agarre simultánea, necesaria para tareas bimanuales de manipulación diestra. El estado se representa como un vector de 14 articulaciones y la salida son posiciones articulares absolutas, no incrementales.
+El modelo se basa en la arquitectura RLDX-1-PT, un modelo de visión-lenguaje-acción que procesa secuencias de vídeo (longitud 4, stride 2) junto con tres flujos de imagen de cámara (cabeza y muñecas izquierda y derecha), un vector de estado articular de 14 dimensiones y una instrucción de tarea textual. La salida es un conjunto de 14 objetivos articulares absolutos con un horizonte de acción de 50 pasos. La model card referencia el backbone y el tokenizador del modelo base por identificador de Hub, en lugar de incluirlos en el repositorio.
 
-El ajuste fino se realizó sobre el subconjunto `ur5_rh56dfx_3` de Bench2Dex, descrito por el autor como demostraciones de replay-generalization con cuatro vistas y orden articular canónico del registro. La innovación metodológica de esta variante es precisamente una ablación: se desactiva el enmascarado de ruido en las dimensiones de relleno del vector de acción (`action_noise_mask_dim=0`) y se aplica dropout de estado de 0,5. Se entrenó con batch 128 durante 60.000 pasos y se publican checkpoints intermedios (15.000, 30.000, 45.000) sin estado del optimizador, lo que permite trazar curvas de aprendizaje. No se especifican en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si hubo etapas de RLHF o DPO.
+El ajuste fino se realizó sobre el subconjunto Bench2Dex/teleopdata, en el escenario ur5_rh56dfx_3, con demostraciones de replay-generalization, cuatro vistas y orden articular canónico del registro. El entrenamiento usó un batch de 128 durante 60.000 pasos, con dropout de estado de 0,5 y sin enmascaramiento de ruido en las dimensiones de padding (`action_noise_mask_dim=0`), que es precisamente la variable de ablación frente a otras variantes de la familia. El checkpoint publicado es el final y no incluye el estado del optimizador. El código asociado está en RLWRLD/RLDX, rama myungkyu/jitter-patch, commit 21f674b4. No se detalla la composición completa del dataset, el número total de tokens ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de políticas de acción robótica: produce 14 objetivos articulares absolutos a partir de observaciones visuales y estado proprioceptivo.
-- Fusión multimodal visión-lenguaje-acción: integra tres vistas de cámara, estado de 14 dimensiones e instrucción de tarea en lenguaje natural.
-- Control bimanual: las vistas de muñeca izquierda y derecha permiten políticas coordinadas para manipuladores de dos brazos.
-- Planificación con horizonte de acción de 50 pasos por inferencia.
-- Condicionamiento por instrucción: la tarea se especifica mediante texto, lo que permite reutilizar el mismo checkpoint para distintas consignas dentro del dominio entrenado.
-- Checkpoints intermedios para análisis de convergencia y selección de política según el paso de entrenamiento.
-- No dispone de tool calling, function calling, modo thinking, capacidades de audio ni generación de texto general; no es un modelo conversacional.
+- Control robótico de manipulación: genera trayectorias de 14 articulaciones absolutas a partir de observaciones visuales y estado articular.
+- Percepción multivista: integra simultáneamente imagen de cabeza y de ambas muñecas.
+- Condicionamiento por instrucción en lenguaje natural: la tarea se especifica mediante texto.
+- Predicción con horizonte de acción de 50 pasos, útil para control con ejecución por bloques.
+- Procesamiento de secuencias de vídeo cortas (longitud 4, stride 2) como contexto temporal.
+- No se documentan capacidades de tool calling, agentes multi-paso, matemáticas, código ni modo thinking.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Investigación en ablaciones de VLA: comparar esta variante (`action_noise_mask_dim=0`) con la versión con máscara (`rldx_b2d_all26_tag12_b128_60k`) para cuantificar el impacto del enmascarado de ruido en el espacio de acciones sobre la tasa de éxito en Bench2Dex.
-- Baseline reproducible en manipulación diestra: servir como referencia fija en experimentos que modifiquen el preprocesado de acciones o el dropout de estado, gracias a la publicación de checkpoints en los pasos 15.000, 30.000 y 45.000.
-- Evaluación de políticas bimanuales con robot UR5 y mano RH56DFX: el subconjunto `ur5_rh56dfx_3` está orientado a esta combinación hardware, por lo que el modelo puede evaluarse directamente en dicho montaje.
-- Estudio de generalización por replay: al entrenarse sobre demostraciones de replay-generalization, es adecuado para medir cuánto retiene una política VLA cuando se reproduce una trayectoria con variaciones de estado inicial.
-- Análisis de sensibilidad al dropout de estado: con `state_dropout=0.5`, el checkpoint permite estudiar la robustez de la política cuando la propriocepción es ruidosa o parcialmente ausente en tiempo de inferencia.
-- Selección de checkpoint por coste computacional: los checkpoints intermedios permiten elegir un modelo con menos pasos de entrenamiento si el rendimiento es comparable, reduciendo requisitos de almacenamiento y despliegue.
-- Punto de partida para ajuste fino en nuevos dominios: al estar construido sobre RLDX-1-PT y usar configuración por hub id, puede reentrenarse sobre otros datasets de teleoperación manteniendo el backbone y el tokenizador.
+- Investigación en ablaciones de VLA: replicar el efecto de desactivar el enmascaramiento de ruido en dimensiones de padding comparando este checkpoint con las variantes enmascaradas de RLDX-1 sobre el mismo escenario.
+- Manipulación con robot UR5 y pinza RH56DFX: el modelo está entrenado específicamente para esta combinación y produce directamente consignas articulares de 14 dimensiones, por lo que sirve como política de control en ese montaje.
+- Evaluación sobre Bench2Dex: usar el modelo como baseline en el escenario ur5_rh56dfx_3 con las demostraciones de replay-generalization del benchmark.
+- Tareas que requieren realimentación visual de muñeca: al incorporar vistas de ambas muñecas, es adecuado para agarres y manipulaciones finas donde la cámara de cabeza no ve el contacto.
+- Control con ejecución por bloques: el horizonte de 50 pasos permite ejecutar secuencias de acciones antes de recalcular, reduciendo la frecuencia de inferencia.
+- Punto de partida para ajuste fino propio: al derivar de RLWRLD/RLDX-1-PT y publicarse en safetensors, puede servir como inicialización para nuevos escenarios con instrucciones en lenguaje natural.
+- Reproducción de experimentos: el commit de código y los hiperparámetros están documentados, lo que facilita la reproducibilidad del entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 7,03 mil millones de parámetros en precisión de 16 bits requiere del orden de 14 GB solo para pesos, a lo que hay que sumar el codificador visual, el procesamiento de tres flujos de cámara y las activaciones; en 8 bits bajaría a unos 7 GB de pesos, pero no se confirman cuantizaciones soportadas.
-- GPU recomendadas: no disponible. No se documenta compatibilidad con A100, H100 ni RTX 4090.
-- Ajuste en GPU de consumo: no confirmado. El tamaño de pesos en FP16 es compatible con GPUs de 24 GB como la RTX 4090 en teoría, pero la carga de tres cámaras y la ventana de vídeo pueden incrementar la memoria necesaria; no hay datos publicados.
-- Opciones de despliegue: no disponible. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el código de referencia es RLWRLD/RLDX en la rama `myungkyu/jitter-patch` (commit 21f674b4).
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio ocupa 168,8 GB, incluyendo el checkpoint final y los intermedios; para descargar solo el final debe usarse `ignore_patterns="checkpoints/*"`.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia de orden de magnitud, 7.032 millones de parámetros en safetensors ocupan aproximadamente 14 GB en precisión de 16 bits, a lo que hay que sumar el backbone y el tokenizador referenciados por Hub y el coste de las tres vistas de imagen.
+- GPU recomendadas: no disponibles. Por tamaño, un modelo de este orden requiere GPUs de datacenter (A100, H100) o tarjetas consumer de gama alta con suficiente VRAM para pesos y activaciones.
+- Cabe en GPU consumer: no confirmado; depende de la cuantización, que no está documentada.
+- Opciones de despliegue: no disponibles; la model card no menciona vLLM, llama.cpp, Ollama ni TGI, y al ser un modelo VLA de robótica el pipeline habitual sería el código de RLWRLD/RLDX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `rldx_b2d_all26_tag12_nomask_b128_60k` (este) | 7,03 mil millones | no disponible | VLA para robótica (ablación sin máscara de ruido) | no disponible | Hugging Face, 88 descargas |
-| `Myungkyu/rldx_b2d_all26_tag12_b128_60k` | no disponible en la información | no disponible | VLA para robótica (variante con máscara, mismo autor y dataset) | no disponible | Hugging Face |
-| `RLWRLD/RLDX-1-PT` | no disponible en la información | no disponible | VLA base preentrenado | no disponible | Hugging Face |
+| rldx_b2d_all26_tag12_nomask_b128_60k | 7.032 M | no disponible | VLA robótica (Bench2Dex, ur5_rh56dfx_3) | no disponible | Hugging Face |
+| RLWRLD/RLDX-1-PT | no disponible | no disponible | VLA robótica (modelo base) | no disponible | Hugging Face |
+| Otras variantes de ablación RLDX-1 | no disponible | no disponible | VLA robótica | no disponible | no disponible |
 
-La comparación directa más relevante es con la variante con máscara del mismo autor, que constituye el control experimental de esta ablación. No se dispone de datos de rendimiento comparado con otros VLA de la literatura (por ejemplo, familias tipo RT-2 u OpenVLA) en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifican términos de uso comercial, por lo que no debe asumirse permiso para producción sin consultar al autor.
-- Modelo de investigación, no de propósito general: no genera texto ni mantiene conversaciones; su única salida es una política de acción articular.
-- Dominio estrecho: entrenado sobre el subconjunto `ur5_rh56dfx_3` de Bench2Dex, con un robot UR5 y una mano RH56DFX; el rendimiento fuera de ese montaje o de esas tareas no está caracterizado.
-- Riesgo de sobreajuste al dataset de teleoperación: al ser un ajuste fino de 60.000 pasos sobre un subconjunto concreto, la generalización a objetos, iluminación o disposiciones no vistas es incierta y no se documenta.
-- Sin datos de sesgo ni de robustez: no se han publicado evaluaciones de sesgos, alucinación (en el sentido de acciones no plausibles) ni análisis de fallos.
-- Idiomas no declarados: la instrucción de tarea se proporciona en lenguaje natural, pero no se especifica qué lenguas comprende el tokenizador del backbone.
-- Configuración de entrenamiento no estándar: la ausencia de máscara de ruido en dimensiones de relleno es una decisión experimental; puede degradar el entrenamiento si el vector de acción contiene padding, y conviene verificar la variante con máscara antes de adoptarla.
-- Estado del optimizador no incluido: los checkpoints no permiten reanudar el entrenamiento de forma exacta, solo inferencia o ajuste desde los pesos.
-- Tamaño del repositorio elevado (168,8 GB): requiere planificar el almacenamiento y usar patrones de descarga selectivos.
+- Modelo de ablación: su finalidad es comparativa dentro de la familia RLDX-1; no debe interpretarse como la variante de mejor rendimiento.
+- Especialización estrecha: entrenado para el escenario ur5_rh56dfx_3 de Bench2Dex, con un robot y una pinza concretos y un orden articular canónico; no es transferible sin ajuste a otros montajes.
+- Sin enmascaramiento de ruido en dimensiones de padding (`action_noise_mask_dim=0`), lo que puede afectar a la estabilidad del entrenamiento y a la calidad de las acciones en dimensiones no utilizadas.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor y al modelo base.
+- Idiomas no disponibles: no se especifica qué lenguas admiten las instrucciones de tarea.
+- Riesgo de alucinación y sesgos: no documentados; en modelos VLA el fallo típico es la generación de trayectorias inviables ante observaciones fuera de distribución.
+- Checkpoint final sin estado del optimizador: no permite reanudar el entrenamiento exactamente, solo reinicializar o ajustar de nuevo.
+- Fecha de creación indicada como 2026-10-12, posterior a la de actualización, lo que conviene verificar en el Hub.
+- Sin datos de benchmarks publicados: no hay evidencia cuantitativa de rendimiento en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Myungkyu/rldx_b2d_all26_tag12_nomask_b128_60k
-- Variante con máscara de ruido (control experimental): https://huggingface.co/Myungkyu/rldx_b2d_all26_tag12_b128_60k
-- Modelo base RLDX-1-PT: https://huggingface.co/RLWRLD/RLDX-1-PT
-- Código de referencia (rama `myungkyu/jitter-patch`, commit 21f674b4): https://github.com/RLWRLD/RLDX
-- Dataset Bench2Dex: https://huggingface.co/datasets/Bench2Dex/teleopdata
+- Modelo base: https://huggingface.co/RLWRLD/RLDX-1-PT
+- Dataset: https://huggingface.co/datasets/Bench2Dex/teleopdata
+- Código: RLWRLD/RLDX, rama myungkyu/jitter-patch, commit 21f674b4 (sin URL directa en la información disponible)

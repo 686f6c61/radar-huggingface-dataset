@@ -2,108 +2,96 @@
 
 ## Resumen
 
-`ahalt/qwen3.5-event-extraction-0.8b` es un modelo de extraccion de atributos especializado en el dominio de la codificacion de eventos politicos, desarrollado por el investigador ahalt (Andrew Halterman) como componente central de NGEC (Next Generation Event Coder), un pipeline para generar datasets de eventos politicos personalizados. El modelo parte del checkpoint `Qwen/Qwen3.5-0.8B` y ha sido ajustado para una unica tarea muy delimitada: dado un documento de prensa y la definicion textual de un tipo de evento politico, devolver una lista JSON con todas las instancias de ese evento presentes en el texto. Cada registro incluye una cita ancla, un sub-evento (mode) y los campos actor, recipient, date y location como spans literales del documento, ademas de atributos opcionales como el numero de fallecidos o heridos.
+El modelo `ahalt/qwen3.5-event-extraction-0.8b` es un ajuste fino de Qwen/Qwen3.5-0.8B, desarrollado por el usuario ahalt, especializado en la extracción estructurada de eventos políticos a partir de documentos periodísticos. Forma parte del pipeline NGEC (Next Generation Event Coder), una herramienta para generar datasets de eventos políticos personalizados. El modelo recibe un documento de noticias junto con la definición de un tipo de evento político y devuelve todas las instancias de ese evento en formato JSON, incluyendo cita ancla, actor, receptor, fecha, localización y atributos adicionales como víctimas mortales o heridos.
 
-La relevancia del modelo es doble. Por un lado, sustituye a `ahalt/qwen3-event-extraction-exp5.1`, el modelo empleado en el articulo enviado a publicacion, y mejora su F1 medio de 54,9 a 71,0 sobre un conjunto de test de 500 documentos nuevos de VOA. Por otro, demuestra que un modelo de solo 873.438.784 parametros (menos de 1B) puede resolver una tarea de extraccion estructurada con formato JSON estricto sin necesidad de modelos frontera, lo que abarata drasticamente el coste de anotar corpus periodisticos a gran escala.
+Con 873 millones de parámetros, es un modelo compacto que sustituye a la versión anterior `ahalt/qwen3-event-extraction-exp5.1`, con una mejora sustancial: en un conjunto de 500 documentos de Voice of America, encuentra el 71% de los eventos frente al 22% del modelo anterior, con un F1 medio de 71,7 frente a 54,7. Su relevancia actual radica en que permite a investigadores en ciencias sociales computacionales codificar eventos políticos de forma automática y personalizada, sin depender de ontologías cerradas predefinidas.
 
-El modelo esta publicado bajo licencia Apache 2.0, solo trabaja con ingles y esta disenado para ejecutarse tanto en GPU como en CPU mediante una cuantizacion Q8_0 en formato GGUF. Su salida es deliberadamente verificable: todos los valores de actor, recipient, date y location deben ser subcadenas exactas del texto original, lo que reduce el riesgo de alucinacion en los campos criticos y facilita la auditoria manual.
+El modelo está entrenado exclusivamente en inglés, se distribuye bajo licencia Apache 2.0 y su tamaño reducido lo hace viable para inferencia en CPU mediante la versión GGUF Q8_0 disponible en el repositorio complementario.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No especificada en la informacion disponible; modelo base de la familia Qwen3.5 (`Qwen/Qwen3.5-0.8B`), ajustado para extraccion estructurada |
-| Parametros totales | 873.438.784 |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 GGUF publicada por el autor; otros formatos no disponibles |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (derivada de Qwen3.5, detalles de capas y atención no disponibles) |
+| Parámetros totales | 873.438.784 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (documentos de entrenamiento de hasta ~1.000 palabras) |
+| Tipos de cuantización | Q8_0 (GGUF disponible en repositorio separado); otros no disponibles |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo principal); GGUF Q8_0 en repo separado |
-| Tamano del repositorio | 1,8 GB |
-| Modelo base | `Qwen/Qwen3.5-0.8B` (fine-tune) |
-| Tarea | Extraccion de eventos politicos a JSON estructurado |
-| Dominio | Ciencia politica, ciencias sociales computacionales, datos de eventos |
+| Formato de pesos | safetensors; GGUF (Q8_0) en repositorio complementario |
 
 ## Arquitectura y entrenamiento
 
-No se detallan en la informacion proporcionada ni la arquitectura interna exacta ni la composicion del dataset de entrenamiento mas alla de su naturaleza: los documentos de entrenamiento fueron articulos de Voice of America (VOA) de hasta aproximadamente 1.000 palabras, con el titular en primer lugar seguido de un punto. El modelo se presenta como un fine-tune del checkpoint `Qwen/Qwen3.5-0.8B`, por lo que hereda la arquitectura y el tokenizador de esa familia; se desconoce si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento posteriores al ajuste supervisado.
+El modelo es un ajuste fino supervisado del modelo base Qwen/Qwen3.5-0.8B, un transformer de 873 millones de parámetros. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El entrenamiento se orientó a una tarea concreta de extracción de atributos: dado un documento y una definición de tipo de evento, generar una lista JSON de instancias con spans verbatim.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el diseno de la tarea y del formato de salida. El prompt se compone de un mensaje de sistema fijo (que define el esquema de registro JSON) y un mensaje de usuario con el documento y la definicion del tipo de evento, formateados con la plantilla de chat del tokenizador original. Los atributos opcionales modifican el propio mensaje de sistema: `killed` e `injured` se activan siempre para los tipos ASSAULT, PROTEST y COERCE y se desactivan para el resto, mientras que `reporter` esta desactivado por defecto y puede habilitarse para cualquier tipo. El modelo restringe las salidas de actor, recipient, date, location y atributos adicionales a subcadenas literales del documento, y devuelve `[]` cuando el tipo de evento no aparece. El repositorio incluye `definitions.json` con las cadenas de definicion exactas de la ontologia PLOVER vistas durante el entrenamiento, pero el modelo acepta definiciones escritas por el usuario para tipos de evento no vistos en entrenamiento.
+Una innovación destacable es el diseño del formato de prompt y salida. El mensaje de sistema es fijo e incluye un esquema de registro JSON con claves para `event_type`, `mode`, `anchor_quote`, `actor`, `recipient`, `date` y `location`, más atributos opcionales (`killed`, `injured`, `reporter`). Los atributos de víctimas (`killed`, `injured`) se activan siempre para los tipos ASSAULT, PROTEST y COERCE, y se desactivan para el resto. El atributo `reporter` está desactivado por defecto y puede activarse para cualquier tipo. El modelo fue entrenado con el codebook PLOVER, y el repositorio incluye un `definitions.json` con las cadenas de definición exactas vistas en entrenamiento, una por tipo de evento y una por subevento (`mode`). Los documentos de entrenamiento eran artículos periodísticos de hasta aproximadamente 1.000 palabras, con el titular al principio seguido de un punto. La salida usa listas JSON para múltiples spans de un atributo, en lugar de cadenas separadas por punto y coma como la versión anterior.
 
 ## Capacidades
 
-- Extraccion de eventos politicos: dado un documento y la definicion de un tipo de evento, devuelve una lista JSON con todas las instancias detectadas en el texto.
-- Salida JSON estructurada con campos fijos: `event_type`, `mode` (sub-evento), `anchor_quote`, `actor`, `recipient`, `date` y `location`.
-- Extraccion de spans literales: los valores de actor, recipient, date, location y atributos adicionales son subcadenas verbatim del documento, no parafrasis.
-- Extraccion de atributos opcionales: `killed` e `injured` (numero o colectivo de victimas mortales o heridas), y `reporter` (fuente a la que el documento atribuye la informacion).
-- Soporte de tipos de evento personalizados: admite definiciones de tipos no vistos en entrenamiento, lo que permite codificar taxonomias propias.
-- Manejo explicito de la ausencia de evento: devuelve la lista vacia `[]` en lugar de forzar una extraccion.
-- Salida con multiples valores por campo: los campos admiten listas JSON con varios elementos en lugar de cadenas separadas por punto y coma.
-- Capacidad de ejecucion en CPU mediante la cuantizacion Q8_0 publicada en formato GGUF.
-- No dispone de soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento explicito.
+- Extracción de eventos políticos: identifica todas las instancias de un tipo de evento en un documento y las devuelve como lista JSON.
+- Extracción de atributos con spans verbatim: actor, receptor, fecha y localización deben ser subcadenas exactas del documento.
+- Atributos de víctimas: extrae personas o grupos muertos (`killed`) y heridos (`injured`) en eventos de tipo ASSAULT, PROTEST y COERCE.
+- Atributo de fuente (`reporter`): identifica la fuente a la que el documento atribuye el informe (medio, declaración oficial, testigos, portavoz), activable para cualquier tipo de evento.
+- Codificación de tipos de evento personalizados: acepta definiciones de eventos no vistos en entrenamiento, con precisión comparable en eventos detectados pero menor recall.
+- Manejo de subeventos (`mode`): acepta la definición de un subevento concreto y rellena el campo `mode`; no identifica subeventos nuevos.
+- Retorno de lista vacía (`[]`) cuando el tipo de evento no ocurre en el documento.
+- No se mencionan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Construccion de datasets de eventos politicos a gran escala: integrado en el pipeline NGEC, el modelo procesa flujos de articulos periodisticos y genera registros estructurados listos para analisis cuantitativo, sustituyendo parte del trabajo de codificacion manual.
-- Monitorizacion de violencia politica y conflictos: utilizando los tipos ASSAULT, PROTEST y COERCE con los atributos `killed` e `injured` activados, permite construir series temporales de letalidad y frecuencia de eventos a partir de cobertura informativa.
-- Codificacion de taxonomias propias: un equipo de investigacion puede escribir definiciones de tipos de evento especificos de su estudio (por ejemplo, "detencion de periodistas" o "manifestacion contra una reforma laboral") sin reentrenar el modelo, aprovechando que acepta definiciones arbitrarias.
-- Analisis de atribucion de fuentes en cobertura mediatica: con el atributo `reporter` activado, permite medir a que fuentes (agencias, ministerios, testigos, funcionarios anonimos) atribuye cada medio la informacion sobre un evento.
-- Anotacion asistida con humano en el bucle: al devolver spans verificables y citas ancla, las salidas pueden revisarse rapidamente por anotadores humanos, reduciendo el coste de producir corpus de referencia de alta calidad.
-- Enriquecimiento de archivos de prensa historica: aplicado sobre hemerotecas digitalizadas, permite convertir colecciones de texto plano en bases de datos consultables de eventos politicos con fecha y localizacion.
-- Procesamiento de gran volumen en infraestructura modesta: gracias al GGUF Q8_0 y a su tamano inferior a 1B de parametros, puede desplegarse en CPU para anotar cientos de miles de documentos sin coste de GPU.
-- Validacion y control de calidad de codificaciones existentes: comparar las extracciones del modelo con anotaciones humanas previas permite detectar omisiones o discrepancias en datasets ya publicados.
+- Generación de datasets de eventos políticos: el modelo permite codificar automáticamente corpus de noticias en eventos estructurados (actor, receptor, fecha, localización), sustituyendo la codificación manual en proyectos de ciencias sociales computacionales.
+- Investigación en ciencias políticas: investigadores pueden definir tipos de evento personalizados y extraer instancias de un corpus histórico para análisis de conflictos, protestas o coerción estatal.
+- Monitorización de medios: procesar flujos de noticias para detectar eventos de violencia, protestas o coerción con atributos de víctimas, alimentando paneles de seguimiento.
+- Análisis de cobertura mediática: el atributo `reporter` permite estudiar a qué fuentes se atribuyen los informes, útil para análisis de sesgo o de cadena de atribución informativa.
+- Construcción de bases de datos de eventos para modelos estadísticos: la salida JSON estructurada con spans verbatim facilita la validación y el enlace con otras fuentes.
+- Despliegue en entornos con recursos limitados: con 873 millones de parámetros y una versión GGUF Q8_0, puede ejecutarse en CPU con llama.cpp, adecuado para proyectos académicos sin acceso a GPU.
+- Evaluación comparativa de ontologías: al aceptar definiciones de eventos no entrenados, permite probar cómo distintas definiciones de un mismo fenómeno afectan a la extracción.
 
 ## Benchmarks y rendimiento
 
-El autor reporta un unico resultado cuantitativo, evaluado sobre un conjunto de test de 500 documentos nuevos de VOA:
+| Métrica | Este modelo | qwen3-event-extraction-exp5.1 |
+|---|---|---|
+| Recall de eventos (500 documentos VOA) | 71% | 22% |
+| F1 medio en eventos detectados | 71,7 | 54,7 |
 
-| Modelo | Conjunto de evaluacion | Metrica | Resultado |
-|---|---|---|---|
-| `ahalt/qwen3.5-event-extraction-0.8b` | 500 documentos de VOA | F1 medio | 71,0 |
-| `ahalt/qwen3-event-extraction-exp5.1` | 500 documentos de VOA | F1 medio | 54,9 |
-
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para este modelo, lo cual es coherente con su naturaleza de modelo especializado en una unica tarea de extraccion.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16 (calculada a partir de los 873,4 M de parametros): aproximadamente 1,7-2,0 GB, mas el espacio de cache KV y activaciones.
-- VRAM estimada con cuantizacion Q8_0: aproximadamente 0,9-1,2 GB, suficiente para cualquier GPU de consumo actual.
-- VRAM estimada con cuantizaciones de 4 bits (no publicadas por el autor): del orden de 0,5-0,7 GB, si bien no se ofrece un artefacto oficial en ese formato.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria, incluidas RTX 3060, RTX 4060, RTX 4090, A100 y H100; en la practica, el modelo esta sobredimensionado para GPUs de gama alta y su despliegue natural es en lotes grandes sobre GPU o directamente en CPU.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo moderna, e incluso en iGPU con memoria compartida suficiente si se usa la cuantizacion Q8_0.
-- Opciones de despliegue: llama.cpp mediante el GGUF Q8_0 publicado por el autor (`ahalt/qwen3.5-event-extraction-0.8b-GGUF`); los pesos safetensors permiten tambien vLLM o TGI, aunque el autor no documenta configuraciones especificas para estos servidores. Ollama es viable importando el GGUF.
-- Latencia y throughput estimados: no disponibles. El autor no publica mediciones de velocidad ni de coste por documento.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 873 millones de parámetros, en fp16 requeriría aproximadamente 1,7 GB de pesos, y en Q8_0 alrededor de 0,9 GB, aunque estas cifras son estimaciones a partir del número de parámetros, no datos publicados.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría en GPU de consumo como RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo (873 millones de parámetros), aunque no se confirma oficialmente.
+- Opciones de despliegue: llama.cpp mediante la versión GGUF Q8_0 (confirmado); otras opciones como vLLM o TGI no están confirmadas en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (F1 medio en 500 docs VOA) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ahalt/qwen3.5-event-extraction-0.8b` | 873,4 M | No disponible | 71,0 | Apache 2.0 | Pesos safetensors y GGUF Q8_0 en Hugging Face |
-| `ahalt/qwen3-event-extraction-exp5.1` | No disponible | No disponible | 54,9 | No disponible en la informacion proporcionada | Modelo predecesor, referenciado desde la model card |
-| `Qwen/Qwen3.5-0.8B` | No disponible | No disponible | No aplica (modelo generalista, sin ajuste para esta tarea) | No disponible en la informacion proporcionada | Modelo base en Hugging Face |
+| ahalt/qwen3.5-event-extraction-0.8b | 873 M | no disponible | Extracción de eventos políticos | Apache 2.0 | Hugging Face |
+| ahalt/qwen3-event-extraction-exp5.1 | no disponible | no disponible | Extracción de eventos políticos | no disponible | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 0,8 B | no disponible | Modelo generalista | no disponible | Hugging Face |
 
-No se dispone de datos que permitan comparar este modelo con otras alternativas de extraccion de eventos de la literatura (por ejemplo, codificadores de eventos basados en reglas o modelos generativos de proposito general) en terminos de parametros, contexto o rendimiento, por lo que esa comparacion se marca como no disponible.
+No se dispone de información sobre otros modelos comparables especializados en extracción de eventos políticos en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion extrema: el modelo solo realiza extraccion de eventos politicos en ingles; no es util para generacion abierta, razonamiento general, codigo ni matematicas.
-- Idioma unico: solo se ha entrenado y evaluado en ingles, y los documentos de entrenamiento son articulos de VOA de hasta unas 1.000 palabras; el rendimiento en otros idiomas o en textos mas largos no esta documentado.
-- Dependencia del dominio: fue ajustado con articulos de VOA y la ontologia PLOVER, por lo que su comportamiento en generos periodisticos muy distintos (redes sociales, informes oficiales, transcripciones) es incierto.
-- Riesgo de alucinacion mitigado pero no eliminado: aunque los campos actor, recipient, date y location deben ser subcadenas literales del documento, el modelo podria devolver spans incorrectos o incompletos, o fallar en la deteccion de instancias poco explicitas.
-- Formato de prompt estricto: el modelo espera un prompt y un formato de salida concretos; la model card advierte explicitamente de que difieren de los de `exp5.1`, por lo que las integraciones existentes deben actualizarse.
-- Sensibilidad a la definicion del evento: el autor senala que la definicion no debe ser una simple etiqueta, ya que se trata de una tarea mal definida; una definicion ambigua degradara la calidad de la extraccion.
-- Atributos condicionados por tipo de evento: `killed` e `injured` solo se activan para ASSAULT, PROTEST y COERCE, y `reporter` esta desactivado por defecto, de modo que una configuracion incorrecta del mensaje de sistema produce salidas incompletas.
-- Adopcion practicamente nula: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente ni comunidad de usuarios.
-- Licencia permisiva: Apache 2.0 permite uso comercial, modificacion y redistribucion, pero el autor no ofrece garantias sobre la exactitud de las extracciones en produccion.
-- Ausencia de informacion sobre sesgos: la model card no documenta analisis de sesgo, cobertura diferencial por region o pais, ni sesgos derivados de la linea editorial de las fuentes de entrenamiento.
+- Entrenado exclusivamente en inglés; no se garantiza su funcionamiento en otros idiomas.
+- Entrenado con documentos de hasta aproximadamente 1.000 palabras; documentos más largos pueden degradar el rendimiento o superar la ventana de contexto (no especificada).
+- El recall en tipos de evento no vistos en entrenamiento es menor que en los vistos, aunque la precisión en eventos detectados es comparable.
+- El modelo no identifica subeventos o modos nuevos; solo rellena el campo `mode` con el subevento solicitado.
+- Riesgo de alucinación en la extracción de spans: aunque se exige que los spans sean subcadenas verbatim, no se documenta una validación automática que lo garantice.
+- Puede declinar extraer para un modo concreto para compensar errores en el paso previo de detección de eventos del pipeline.
+- No se documentan sesgos conocidos ni restricciones adicionales de licencia para uso comercial más allá de la licencia Apache 2.0.
+- El modelo está diseñado como componente de un pipeline (NGEC) y depende de un paso previo de detección de eventos; su uso aislado puede requerir adaptaciones del prompt.
+- La versión inicial del repositorio (septiembre de 2026) era un entrenamiento anterior, disponible en la etiqueta de revisión `prepfix-2026-09-24`; ambas usan el mismo prompt y formato de salida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahalt/qwen3.5-event-extraction-0.8b
-- Repositorio GGUF Q8_0 para llama.cpp: https://huggingface.co/ahalt/qwen3.5-event-extraction-0.8b-GGUF
-- Modelo predecesor: https://huggingface.co/ahalt/qwen3-event-extraction-exp5.1
-- Repositorio del pipeline NGEC (Next Generation Event Coder): https://github.com/ahalterman/NGEC-2025
-- Articulo de referencia (Halterman y Keith, 2026): https://aclanthology.org/2026.acl-long.92/
+- Versión GGUF Q8_0: https://huggingface.co/ahalt/qwen3.5-event-extraction-0.8b-GGUF
+- Modelo anterior: https://huggingface.co/ahalt/qwen3-event-extraction-exp5.1
+- Repositorio NGEC: https://github.com/ahalterman/NGEC-2025
+- Paper de referencia (Halterman and Keith 2026): https://aclanthology.org/2026.acl-long.92/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-
-Nota: la busqueda web realizada no devolvio resultados relevantes sobre este modelo, su autor o el pipeline NGEC; los enlaces anteriores proceden exclusivamente de la model card y de los metadatos de Hugging Face.

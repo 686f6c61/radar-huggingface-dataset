@@ -2,87 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-MLX-AD-3bit es una cuantizacion en formato MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por AtomicChat. Se trata de una variante "uncensored" obtenida mediante una edicion de rechazos (abliteration) de escala 1.8, aplicada sobre los pesos del modelo base y posteriormente cuantizada para su ejecucion en hardware Apple Silicon a traves de la libreria MLX y mlx-vlm. El pipeline declarado es image-text-to-text, por lo que el modelo conserva capacidad multimodal de entrada de imagen y texto.
+Qwen4-35B-A3B-Uncensored-MLX-AD-3bit es una cuantizacion en formato MLX (Apple Silicon) del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por Alibaba Qwen. Esta version concreta la publica el usuario AtomicChat e incorpora dos modificaciones sobre el modelo base: una cuantizacion mixta de 3 y 8 bits optimizada para el framework MLX, y una edicion de "abliteration" (eliminacion selectiva de la direccion de rechazo en el espacio de activaciones) que busca reducir las respuestas negativas del modelo ante peticiones que el modelo original declinaria.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura MoE de gran tamano (55.964.637.075 parametros totales segun los safetensors, con 3B activos segun la nomenclatura A3B), una cuantizacion mixta de 3 y 8 bits disenada especificamente para MLX, y una modificacion de alineacion que elimina parte de los rechazos del modelo original. El resultado es un artefacto de 27 GB orientado a inferencia local en Mac con memoria unificada.
+El modelo resuelve el problema de ejecutar un MoE de gran escala en hardware de Apple Silicon con memoria unificada limitada, manteniendo las capacidades multimodales (entrada de imagen y texto) del modelo original. El repositorio ocupa 27 GB y declara 55.964.637.075 parametros totales en los tensores safetensors, aunque la nomenclatura comercial del modelo base es "35B-A3B" (35 mil millones totales, 3 mil millones activos por token segun la convencion de nombres de Qwen).
 
-El modelo base Qwen4-35B-A3B pertenece a la familia Qwen4 de Alibaba, con licencia Apache 2.0. Esta version cuantizada hereda esa licencia. No se dispone de informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset ni los resultados de benchmarks de esta variante concreta.
+Es relevante ahora porque combina tres tendencias simultaneas: cuantizacion agresiva de MoE con precision mixta, soporte multimodal en el runtime MLX-VLM, y la practica de la abliteration para producir variantes sin filtros de rechazo. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con torre de vision, formato MLX |
-| Parametros totales | 55.964.637.075 |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal image-text-to-text |
+| Parametros totales | 55.964.637.075 (segun safetensors del repo); nomenclatura comercial 35B |
 | Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3-bit affine en grupos de 64 (expertos enrutados y tablas n-gram), 8-bit en otros modulos de lenguaje, BF16 en la torre de vision |
-| Idiomas soportados | no disponible (la model card menciona edicion de rechazos EN/RU) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | MLX AD-3bit: 3 bits afines en grupos de 64 para expertos enrutados y tablas n-gram; 8 bits para otros modulos de lenguaje; vision tower en BF16 |
+| Idiomas soportados | no disponible (la model card menciona validacion EN/RU de la edicion de rechazo) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (MLX), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 55.964.637.075 parametros totales y aproximadamente 3B parametros activos por token, segun la denominacion A3B. Incluye una torre de vision que permite entrada de imagen ademas de texto, lo que justifica el pipeline image-text-to-text. La cuantizacion de AtomicChat aplica pesos afines de 3 bits en grupos de 64 a los expertos enrutados y a las tablas n-gram, mantiene otros modulos elegibles del lenguaje en 8 bits y deja la torre de vision en BF16. La publicacion se valida con carga estricta, comprobacion aritmetica y una prueba de humo con imagen en color.
+El modelo base Qwen4-35B-A3B es un transformer con capas de mezcla de expertos: solo una fraccion de los parametros (los expertos enrutados por token, aproximadamente 3B) se activan en cada paso de inferencia, lo que reduce el coste computacional frente a un modelo denso del mismo tamano. Incluye una torre de vision que permite la entrada de imagenes junto con texto, de ahi el pipeline image-text-to-text. Los detalles sobre el numero de tokens de entrenamiento, la composicion del dataset y el uso de RLHF o DPO no estan disponibles en la informacion proporcionada.
 
-Sobre el entrenamiento del modelo base no se dispone de datos en la informacion proporcionada: no se indica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La modificacion "uncensored" consiste en una edicion de rechazos (abliteration) de escala 1.8 aplicada sobre los pesos, orientada a los idiomas ingles y ruso, segun la model card. Esta edicion altera el comportamiento de alineacion del modelo original y no constituye un reentrenamiento.
+Esta version concreta no reentrena el modelo: aplica una cuantizacion post-entrenamiento con precision mixta. Segun la model card, los expertos enrutados y las tablas n-gram usan pesos afines de 3 bits en grupos de 64, otros modulos de lenguaje elegibles usan 8 bits y la torre de vision se mantiene en BF16. Ademas, incorpora la misma edicion de rechazo ("scale-1.8 EN/RU") que la release GGUF del mismo autor, una tecnica de abliteration que modifica las activaciones para suprimir la direccion asociada al rechazo. El autor declara controles de calidad: carga estricta, verificacion aritmetica y una prueba de humo con imagen en color antes de publicar.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en formato conversacional.
-- Entrada multimodal imagen-texto: acepta imagenes junto con texto gracias a la torre de vision en BF16.
-- Razonamiento y generacion de codigo, heredados del modelo base Qwen4-35B-A3B.
-- Comportamiento sin rechazos (uncensored) en ingles y ruso tras la edicion de abliteration de escala 1.8.
-- Capacidad MoE con 3B parametros activos, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano total.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y respuesta a preguntas.
+- Generacion de codigo y matematicas (heredado del modelo base, sin datos especificos publicados).
+- Entrada multimodal de imagen y texto (image-text-to-text).
+- Capacidad multilingue: no disponible en detalle; la model card cita validacion en ingles y ruso para la edicion de rechazo.
+- Respuestas sin filtros de rechazo en dominios que el modelo original declinaria (efecto de la abliteration).
 - Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Cobertura multilingue: no disponible; la model card solo menciona edicion de rechazos en EN/RU.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Modo thinking explicito: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el formato MLX y la cuantizacion mixta de 3 y 8 bits permiten ejecutar un MoE de 56B parametros totales en Macs con memoria unificada suficiente, usando mlx-vlm como runtime.
-- Asistente conversacional sin filtros de rechazo: util para investigacion sobre alineacion, evaluacion de sesgos y estudios de comportamiento de modelos abliterated en ingles y ruso.
-- Procesamiento de documentos con imagenes: al aceptar entrada image-text-to-text, puede extraer y razonar sobre contenido de capturas, diagramas o formularios combinados con instrucciones textuales.
-- Prototipado de agentes multimodales en local: la ventana de contexto no esta documentada, pero el modelo sirve para experimentar con pipelines de vision-lenguaje sin depender de API externa.
-- Generacion de codigo en entornos de desarrollo sobre Mac: con 3B parametros activos por token, el coste de decodificacion es contenido y permite iteracion interactiva en local.
-- Evaluacion comparativa de cuantizaciones: este checkpoint sirve como referencia del escalon AD-3bit frente a otras cuantizaciones del mismo modelo base (GGUF y otras variantes MLX) para medir degradacion de calidad.
-- Investigacion en seguridad de modelos: permite estudiar como la abliteration de escala 1.8 afecta a la tasa de rechazos y a la calidad general en tareas sensibles.
+- Inferencia local en Mac con memoria unificada: el formato MLX y la cuantizacion mixta de 3/8 bits permiten ejecutar un MoE multimodal en equipos Apple Silicon de gama alta, donde un checkpoint BF16 no cabria en memoria.
+- Prototipado de asistentes multimodales: la torre de vision en BF16 permite pasar imagenes junto a texto en flujos de descripcion, extraccion de informacion o respuesta sobre capturas y fotografias.
+- Investigacion sobre alineacion y rechazo: la variante abliterated sirve como objeto de estudio comparativo frente al modelo base para analizar como la edicion de activaciones afecta a la distribucion de respuestas.
+- Generacion de contenido creativo sin restricciones de rechazo: escritura de ficcion, guiones o material donde el modelo original declinaria por contenido sensible, siempre con revision humana.
+- Evaluacion de cuantizacion en MoE: util para medir el impacto de 3 bits en expertos enrutados frente a BF16, con la metrica KLD y top-1 publicadas por el autor.
+- Despliegue de demostraciones offline en portatiles Apple: al no requerir GPU dedicada ni servicios en la nube, encaja en entornos con requisitos de privacidad donde los datos no deben salir del dispositivo.
+- Pruebas de pipelines MLX-VLM: referencia practica para desarrolladores que integran modelos multimodales en el ecosistema MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card solo publica metricas de fidelidad de la cuantizacion frente al profesor BF16 sin censura, no benchmarks de tareas.
+
+| Metrica | Valor |
+|---|---|
+| KLD medio (vs. BF16 teacher) | 0.23102 |
+| Top-1 agreement | 83.09% sobre 6.144 posiciones |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 27 GB, por lo que se necesita al menos esa cantidad de memoria unificada mas overhead del runtime; se recomienda un minimo de 32 GB y, para contexto largo, 48-64 GB.
-- Hardware objetivo: Apple Silicon (serie M) con memoria unificada; el formato MLX no esta pensado para GPUs NVIDIA.
-- Cabe en GPU consumer: no aplica en el sentido habitual; en Mac, modelos con 32 GB o mas de memoria unificada pueden cargarlo, con margen ajustado en configuraciones de 32 GB.
-- Opciones de despliegue: mlx-vlm (runtime declarado), con las versiones mlx 0.32.5 y transformers 5.17.0 indicadas en la model card. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato es MLX.
+- VRAM/memoria estimada: el repositorio pesa 27 GB, por lo que la inferencia requiere al menos unos 27-28 GB de memoria unificada o VRAM para cargar los pesos, mas overhead de activaciones y cache KV.
+- Hardware objetivo: Apple Silicon con MLX; encaja en equipos con 32 GB o mas de memoria unificada (M-series Pro, Max y Ultra). En Mac de 16 GB no cabria.
+- GPU NVIDIA: el formato MLX no es compatible con CUDA; para NVIDIA habria que usar la release GGUF del mismo autor o el modelo base.
+- Cabe en consumer GPU: no en el formato MLX; en NVIDIA consumer (RTX 4090, 24 GB) seria ajustado incluso con la variante GGUF de menor precision.
+- Opciones de despliegue: MLX y MLX-VLM (comando `mlx_vlm.generate`), con versiones fijadas en la model card (mlx 0.32.5, transformers 5.17.0 y un commit concreto de mlx-vlm). vLLM, llama.cpp, Ollama y TGI no aplican a este formato.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| AtomicChat/Qwen4-35B-A3B-Uncensored-MLX-AD-3bit | 55.964.637.075 totales, 3B activos | no disponible | MLX safetensors, 3/8 bits mixto | Apache 2.0 | Variante uncensored para Apple Silicon |
-| Qwen/Qwen4-35B-A3B (base) | 35B nominales (A3B), totales no disponibles | no disponible | safetensors | Apache 2.0 | Modelo original alineado, multimodal |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | mismo modelo base | no disponible | GGUF | Apache 2.0 | Misma edicion de rechazos, orientada a llama.cpp y hardware variado |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| AtomicChat/Qwen4-35B-A3B-Uncensored-MLX-AD-3bit | 55,96B totales / 3B activos | no disponible | MLX safetensors 3/8 bits | apache-2.0 | Variante abliterated, solo Apple Silicon |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | safetensors BF16 | apache-2.0 | Modelo original con filtros de rechazo, multimodal |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B totales / 3B activos | no disponible | GGUF | apache-2.0 | Misma edicion de rechazo, para llama.cpp y GPUs |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina rechazos de forma deliberada: el modelo puede generar contenido danino, sesgado o inapropiado sin las salvaguardas del modelo original. No es adecuado para aplicaciones de cara al publico sin capas de moderacion externas.
-- La edicion de rechazos esta validada para ingles y ruso; el comportamiento en otros idiomas, incluido el espanol, no esta documentado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la cuantizacion a 3 bits en expertos puede incrementar la degradacion de calidad respecto al modelo en BF16.
-- No hay informacion sobre la longitud de contexto soportada ni sobre el impacto de la cuantizacion en tareas de contexto largo.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado; la responsabilidad legal del uso recae en el desplegador.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a ecosistemas CUDA sin reconversion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; no cuenta con validacion de la comunidad.
+- La abliteration elimina la direccion de rechazo de forma global: puede aumentar la probabilidad de contenido danino, ilegal o inseguro y no equivale a un modelo alineado. Requiere moderacion externa en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay datos publicados que cuantifiquen su tasa en esta variante.
+- La cuantizacion a 3 bits en expertos enrutados degrada la fidelidad: el KLD de 0,231 y el top-1 del 83,09% indican divergencia apreciable frente al BF16, lo que puede afectar a tareas sensibles a la precision.
+- Compatibilidad limitada al ecosistema MLX y Apple Silicon; no usable en CUDA ni en CPU convencional sin conversion.
+- Idiomas soportados no documentados; la validacion de la edicion de rechazo solo cubre ingles y ruso, por lo que el comportamiento en castellano no esta verificado.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin consultar la documentacion del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado; la responsabilidad legal del contenido generado recae en el desplegador.
+- Repositorio con pocas descargas y likes (674 y 2 en el momento de la consulta): ecosistema de validacion limitado y menor probabilidad de que terceros hayan auditado la variante.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-MLX-AD-3bit
-- Variante GGUF del mismo autor: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-MLX-AD-3bit
+- Release GGUF del mismo autor: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Repositorio MLX-VLM: https://github.com/Blaizzy/mlx-vlm

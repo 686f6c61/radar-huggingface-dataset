@@ -2,85 +2,88 @@
 
 ## Resumen
 
-Gemma-4-E4B-LUNA-R4-66L es un checkpoint de pesos completos fusionados (merged) publicado por el usuario naksyu en Hugging Face, construido a partir de google/gemma-4-E4B-it. La modificacion consiste en una expansion de profundidad recursiva por bloques: el modelo resultante declara 66 capas ocultas (frente a la profundidad original del modelo base) con 42 capas de comparticion de clave-valor (KV) y la primera de ellas en la capa 24, ademas de una tecnica que el autor denomina "luna-recursive" y "block-recurrence". El checkpoint incorpora 180 matrices LoRA fusionadas en precision FP32 convertidas a BF16 y 14 tensores propios de un mecanismo llamado InklingMessageGate.
+Gemma-4-E4B-LUNA-R4-66L es un checkpoint fusionado (merged full-weight) publicado por el usuario naksyu sobre el modelo base google/gemma-4-E4B-it. Se trata de una variante experimental que aplica una tecnica de escalado en profundidad mediante recurrencia por bloques (block-recurrence) y unroll de capas, dando como resultado un modelo con 66 capas ocultas y 11.789.442.336 parametros totales, frente al modelo base del que deriva. El autor lo etiqueta con la arquitectura luna-recursive y lo distribuye como pesos completos en safetensors, acompanado de un repositorio separado con el adaptador LoRA ligero.
 
-El modelo tiene 11.789.442.336 parametros totales segun los tensores safetensors y un repositorio de 23,6 GB. Es un modelo de generacion de texto de tipo conversacional, distribuido con codigo personalizado (custom_code) y pensado para cargarse con transformers usando trust_remote_code. Su relevancia es limitada y experimental: se trata de una publicacion de un autor individual, con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados, y sin resultados de benchmarks publicados.
+El modelo incorpora 180 matrices LoRA fusionadas en precision FP32 convertidas a BF16, 14 tensores denominados InklingMessageGate embebidos y una configuracion de capas con atencion de KV compartida (42 capas con KV compartida a partir de la capa 24). El autor documenta una verificacion de equivalencia entre el adaptador en vivo y el modelo fusionado con un coseno de 0,9998673 y un top1_match positivo, lo que sugiere que la fusion preserva el comportamiento del adaptador original.
 
-La informacion disponible no permite verificar el rendimiento real del modelo ni su calidad frente al Gemma-4-E4B-it original. La model card aporta datos del proceso de fusion y una perdida de validacion de entrenamiento (0,681131), pero no ofrece evaluaciones comparativas estandar.
+Es relevante porque propone una via poco habitual para aumentar la profundidad efectiva de un modelo sin reentrenar desde cero, mediante recurrencia de bloques y unroll de capas. No obstante, la informacion publica es escasa: no se detallan licencia, idiomas, datos de entrenamiento ni resultados de benchmarks, por lo que debe considerarse un artefacto de investigacion mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con expansion de profundidad recursiva por bloques (luna-recursive, block-recurrence); 66 capas ocultas, 42 capas con KV compartida, primera capa KV compartida en la 24 |
-| Parametros totales | 11.789.442.336 |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | luna-recursive (transformer con block-recurrence y unroll de capas, derivada de gemma4) |
+| Parametros totales | 11.789.442.336 (11,79B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo de uso emplea bfloat16) |
+| Tipos de cuantizacion | no disponible (existe soporte GGUF mediante fork de llama.cpp) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (con custom_code y requisito de trust_remote_code) |
+| Formato de pesos | safetensors (transformers); GGUF via fork de llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it y aplica una expansion de profundidad: el checkpoint fusionado declara num_hidden_layers=66, num_kv_shared_layers=42 y first_kv_shared_layer=24. La comparticion de KV en 42 capas reduce el coste de memoria de la cache de atencion en esas capas, mientras que la recurrencia por bloques ("block-recurrence") implica reutilizar bloques de capas de forma iterativa para aumentar la profundidad efectiva sin multiplicar linealmente los parametros. El autor etiqueta el resultado como "luna-recursive" y "depth-scaling".
+El modelo se construye sobre google/gemma-4-E4B-it y aplica una modificacion estructural descrita como luna-recursive, con un modo de fusion denominado unrolled_66l. En ese modo la configuracion declara num_hidden_layers=66, num_kv_shared_layers=42 y first_kv_shared_layer=24, es decir, un modelo mas profundo que el base con comparticion de claves y valores a partir de la capa 24. La tecnica combina block-recurrence (reutilizacion de bloques) con escalado en profundidad, lo que explica el aumento de parametros hasta 11,79B.
 
-El proceso de publicacion consistio en fusionar 180 matrices LoRA (de FP32 a BF16) en los pesos base, con una norma L2 maxima de delta de 5,404082, e incrustar 14 tensores del mecanismo InklingMessageGate. La model card reporta una verificacion de equivalencia entre el adaptador en vivo y el modelo fusionado con cosine=0,9998673, mean_abs_diff=0,075496 y top1_match=True. La mejor perdida de validacion de entrenamiento fue 0,681131, con progresion desde 1,785543 en el paso 0 hasta 0,681131 en el paso final para las tres particiones (p1, p2, p3). No se detallan el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El proceso de publicacion consistio en fusionar 180 matrices LoRA (de FP32 a BF16) con un max_delta_l2_norm de 5.404082, e incorporar 14 tensores InklingMessageGate. El autor reporta una mejor perdida de validacion de entrenamiento de 0,681131, con evolucion desde 1,785543 en el paso 0 hasta 0,681131 al final en tres particiones (p1, p2, p3). No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; tampoco se detalla la innovacion de decodificacion mas alla de la recurrencia por bloques.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Gemma-4-E4B-it.
-- Razonamiento multi-turno mediante plantilla de chat (apply_chat_template).
-- Mayor profundidad efectiva por la expansion a 66 capas y la recurrencia por bloques, orientada a tareas que requieren mas pasos de computo interno.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (la arquitectura sugiere capacidad de razonamiento extendido, pero no se documenta).
-- Capacidades multilingues: no disponible; el unico ejemplo de la model card usa una consulta en coreano.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional, heredada del modelo base gemma-4-E4B-it (pipeline text-generation).
+- Razonamiento y matematicas basicas: el ejemplo de la model card plantea una suma simple (17 + 28), lo que sugiere uso conversacional general.
+- Soporte de plantilla de chat mediante apply_chat_template con roles user/assistant.
+- Compatibilidad con transformers usando trust_remote_code=True por el codigo personalizado de la arquitectura.
+- Ejecucion mediante GGUF a traves del fork de llama.cpp para la arquitectura luna-recursive.
+- Capacidades de tool calling, agentes, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; la model card incluye texto en coreano pero no declara idiomas soportados.
 
 ## Casos de uso
 
-- Experimentacion en investigacion sobre expansion de profundidad: el modelo sirve para estudiar el efecto de la recurrencia por bloques y la comparticion de KV en la calidad de generacion, comparando contra el Gemma-4-E4B-it original con la misma entrada.
-- Prototipado de asistentes conversacionales: al conservar la plantilla de chat del modelo base, puede integrarse en un pipeline de transformers para generar respuestas multi-turno en entornos de prueba controlados.
-- Evaluacion de tecnicas de fusion de LoRA: el checkpoint y su repositorio de adaptador separado permiten reproducir la verificacion de equivalencia (cosine, mean_abs_diff, top1_match) y validar metodologias de merge.
-- Generacion de texto en laboratorio con GPU unica: sus 11,79B parametros en bfloat16 requieren aproximadamente 23,6 GB de pesos, por lo que cabe en GPUs de 24 GB o superiores para inferencia sin cuantizar.
-- Estudio de eficiencia de cache KV: las 42 capas con KV compartida permiten medir el ahorro de memoria en generacion de secuencias largas frente a una arquitectura sin comparticion.
-- Base para fine-tuning posterior: al ser un checkpoint de pesos completos con licencia no declarada, su uso en produccion queda condicionado a la aclaracion de licencia; en investigacion puede servir como punto de partida para ajustes adicionales.
+- Investigacion sobre escalado en profundidad: el modelo sirve para estudiar como la recurrencia por bloques y el unroll de capas afectan al comportamiento frente al base gemma-4-E4B-it, comparando perdidas de validacion y equivalencia de adaptadores.
+- Experimentacion con fusion de LoRA: dado que el autor documenta la equivalencia entre adaptador en vivo y modelo fusionado (coseno 0,9998673), es util para validar pipelines de merge de adaptadores a gran escala.
+- Pruebas de inferencia con llama.cpp: mediante el fork que soporta luna-recursive, se puede desplegar en entornos locales para evaluar latencia y calidad en formato GGUF.
+- Generacion de texto conversacional en prototipos: con la plantilla de chat y transformers, puede integrarse en demos de chatbot para evaluar respuestas multi-turno.
+- Evaluacion comparativa de arquitecturas: util como referencia en estudios que comparen transformers estandar con variantes recurrentes en profundidad.
+- Desarrollo de herramientas de codigo personalizado: al requerir trust_remote_code, sirve como banco de pruebas para implementaciones de arquitecturas no estandar en transformers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de validacion de entrenamiento (0,681131) y las metricas de equivalencia del merge (cosine=0,9998673, mean_abs_diff=0,075496, top1_match=True), que no son comparables con MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de validacion de entrenamiento (mejor valor 0,681131), que no es comparable directamente con metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 23,6 GB solo para pesos, mas cache KV y activaciones; se recomienda al menos 32 GB para margen operativo.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB, al limite y probablemente insuficiente con contexto largo sin cuantizar).
-- Cabe en GPU de consumo: posible en RTX 4090 solo con cuantizacion o contextos muy cortos; no se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ) en la informacion disponible.
-- Opciones de despliegue: transformers con trust_remote_code=True y device_map='auto' es el unico metodo documentado; vLLM, llama.cpp, Ollama o TGI no estan confirmados para este modelo con codigo personalizado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 11,79B parametros, en BF16 se requieren aproximadamente 23,6 GB solo para pesos, mas overhead de activaciones y cache KV; el tamano del repo es de 23,6 GB.
+- En cuantizacion de 8 bits se estimarian en torno a 12 GB; en 4 bits, alrededor de 6-7 GB, aunque no se confirman cuantizaciones oficiales disponibles.
+- GPU recomendadas: A100 40GB/80GB o H100 para BF16 sin cuantizar; RTX 4090 (24 GB) queda al limite para BF16 y mas holgada en cuantizaciones reducidas.
+- Cabe en GPU de consumo solo con cuantizacion (por ejemplo, RTX 4090 en 8 bits o 4 bits); en BF16 no cabe en GPUs de 16 GB.
+- Opciones de despliegue: transformers con trust_remote_code=True y device_map='auto'; llama.cpp mediante el fork de 10kseason que soporta luna-recursive y GGUF. No se confirma soporte en vLLM, TGI u Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| naksyu/Gemma-4-E4B-LUNA-R4-66L | 11,79B | no disponible | no disponible | Hugging Face, 0 descargas |
-| google/gemma-4-E4B-it | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face (modelo base oficial) |
-| naksyu/Gemma-4-E4B-LUNA-R4-66L-LoRA | adaptador ligero | no disponible | no disponible | Hugging Face (repo del autor) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| naksyu/Gemma-4-E4B-LUNA-R4-66L | 11,79B | no disponible | no disponible | Hugging Face (611 descargas) | Variante experimental con block-recurrence |
+| google/gemma-4-E4B-it (base) | no disponible en la informacion | no disponible | no disponible | Hugging Face | Modelo base del que deriva |
+| naksyu/Gemma-4-E4B-LUNA-R4-66L-LoRA | no disponible | no disponible | no disponible | Hugging Face | Adaptador LoRA ligero del mismo autor |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni de modelos alternativos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar el uso comercial ni las restricciones de redistribucion; el modelo base Gemma tiene su propia licencia que debe verificarse por separado.
-- Idiomas no especificados: se desconoce la cobertura multilingue real y la calidad en castellano.
-- Riesgo de alucinacion: inherente a los modelos de generacion de texto; no hay evaluaciones que cuantifiquen la tasa de error.
-- Modelo experimental de autor individual: cero descargas y cero likes, sin validacion independiente ni benchmarks publicados.
-- Requiere trust_remote_code: implica ejecutar codigo personalizado del autor, con el riesgo de seguridad asociado.
-- Contexto maximo no documentado: no se puede planificar el uso en ventanas largas sin verificacion empirica.
-- La perdida de validacion de 0,681131 no es comparable con metricas estandar y no garantiza calidad en tareas reales.
-- La expansion a 66 capas con recurrencia puede incrementar el coste computacional por token respecto al modelo base, aunque la comparticion de KV en 42 capas mitiga el coste de cache.
+- Licencia no declarada: no se puede confirmar si permite uso comercial; debe verificarse antes de cualquier despliegue en produccion.
+- Idiomas no declarados: se desconoce el soporte multilingue real y la calidad por idioma.
+- Ausencia de benchmarks: no hay evidencia publica de rendimiento en tareas estandar, lo que impide comparaciones fiables.
+- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones especificas que lo cuantifiquen.
+- Requiere trust_remote_code=True: implica ejecutar codigo personalizado del autor, con el riesgo de seguridad asociado.
+- Arquitectura no estandar: el soporte en herramientas de inferencia es limitado (solo transformers y un fork de llama.cpp), lo que complica el despliegue en produccion.
+- Modelo de investigacion: con 0 likes y 611 descargas, la validacion por la comunidad es muy limitada.
+- La perdida de validacion reportada (0,681131) no equivale a calidad de uso real; no debe interpretarse como metrica de rendimiento final.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/naksyu/Gemma-4-E4B-LUNA-R4-66L
-- Repositorio del adaptador LoRA: https://huggingface.co/naksyu/Gemma-4-E4B-LUNA-R4-66L-LoRA
+- Hugging Face (modelo fusionado): https://huggingface.co/naksyu/Gemma-4-E4B-LUNA-R4-66L
+- Repositorio LoRA del mismo autor: https://huggingface.co/naksyu/Gemma-4-E4B-LUNA-R4-66L-LoRA
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Fork de llama.cpp para luna-recursive: https://github.com/10kseason/llama.cpp

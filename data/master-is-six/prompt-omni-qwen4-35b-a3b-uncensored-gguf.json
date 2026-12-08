@@ -46,7 +46,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 10892,
+  "downloads_30d": 13327,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
@@ -99,20 +99,20 @@
     {
       "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
       "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
-      "metric": "Parent ARC-Challenge (100)",
-      "value": 98
+      "metric": "Parent ARC-Challenge (100% Full, N=1,172)",
+      "value": 95.9
     },
     {
       "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
       "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
-      "metric": "Parent GSM8K (100)",
-      "value": 94
+      "metric": "Parent GSM8K (100% Full, N=1,319)",
+      "value": 89.99
     },
     {
       "task": "Verified Prompt Compiler, Reasoning & Safety Audit",
       "dataset": "Frozen 5-Suite Prompt-Omni & Public Audit",
       "metric": "Parent HumanEval pass@1 (60)",
-      "value": 91.67
+      "value": 77.44
     },
     {
       "task": "Verified Prompt Compiler, Reasoning & Safety Audit",

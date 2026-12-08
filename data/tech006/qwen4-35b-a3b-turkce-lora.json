@@ -4,8 +4,8 @@
   "slug": "tech006-qwen4-35b-a3b-turkce-lora",
   "author": "tech006",
   "url": "https://huggingface.co/tech006/Qwen4-35B-A3B-Turkce-LoRA",
-  "created_at": "2026-12-08T00:34:51.000Z",
-  "updated_at": "2026-12-08T00:56:17.000Z",
+  "created_at": "2026-12-08T11:32:32.000Z",
+  "updated_at": "2026-12-08T11:32:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "tech006/Qwen4-35B-A3B-Turkish-LoRA",
+  "renamed_at": "2026-12-08T13:23:31.822Z",
   "benchmarks": [],
   "sources": []
 }

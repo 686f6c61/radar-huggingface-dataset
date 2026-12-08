@@ -1,93 +1,99 @@
 # FlagRelease/Xing4.1-Preview-W8A8-zhenwu-FlagOS
 
 ## Resumen
-Xing4.1-Preview es un modelo de lenguaje de arquitectura MoE (Mixture of Experts) desarrollado por FlagRelease, perteneciente a la familia Xingchen Semantic Large Model. Con 279.902.121.728 parámetros totales (~280B) y aproximadamente 17B parámetros activos por token, está disenado especificamente para programacion de agentes y tareas complejas de horizonte largo. Su ventana de contexto nativa de 1M tokens lo posiciona entre los modelos de contexto extendido mas ambiciosos del ecosistema open source.
 
-La version publicada en Hugging Face es una adaptacion W8A8 (cuantizacion INT8 de pesos y activaciones) optimizada para el stack FlagOS y el hardware PPU-ZW810E de T-Head (Zhenwu). Incorpora MLA (Multi-head Latent Attention) para representacion KV comprimida y DSA (DeepSeek Sparse Attention), sobre un backbone Transformer de 45 capas, 42 de ellas MoE. Cada token activa 8 expertos enrutados de un total de 256, mas 1 experto compartido.
+Xing4.1-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por FlagRelease, perteneciente a la familia Xingchen Semantic Large Model. Está disenado especificamente para programacion de agentes y tareas complejas de horizonte largo, con un total de 285.000 millones de parametros y aproximadamente 17.000 millones activados por token. Incorpora una ventana de contexto nativa de 1 millon de tokens, lo que lo situa en la categoria de modelos de contexto extendido orientados a flujos de trabajo documentales y de investigacion profunda.
 
-Su relevancia radica en dos factores: por un lado, la combinacion de contexto de 1M tokens con atencion dispersa y compresion KV, que reduce el coste computacional frente a atencion densa; por otro, el entrenamiento realizado integramente en plataformas de computo domesticas (chinas) y la adaptacion a FlagOS, que amplia las opciones de despliegue en hardware no-NVIDIA. La licencia Apache 2.0 facilita su adopcion comercial.
+La arquitectura emplea MLA (Multi-head Latent Attention) para representacion comprimida de KV y DSA (DeepSeek Sparse Attention) con atencion dispersa, sobre un backbone Transformer de 45 capas, 42 de las cuales son capas MoE. Cada token selecciona 8 expertos de 256 enrutados mas 1 experto compartido. Soporta conmutacion de modo de razonamiento (thinking mode), tool calling y salida estructurada.
+
+Esta publicacion concreta es una adaptacion de FlagOS, un stack de software de sistema completamente open source que unifica las capas de modelo, sistema y chip para permitir un flujo de trabajo "desarrolla una vez, ejecuta en cualquier sitio" sobre aceleradores de IA diversos. La version W8A8-zhenwu-FlagOS esta cuantizada a INT8 (pesos y activaciones) y optimizada para el hardware PPU-ZW810E de 96 GB, ampliando las opciones de despliegue de inferencia del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA y DSA (sparse attention); 45 capas, 42 MoE |
-| Parametros totales | 279.902.121.728 (~280B) |
-| Parametros activos | ~17B por token (8 de 256 expertos enrutados + 1 compartido) |
-| Longitud de contexto | 1.000.000 tokens (nativa); despliegue validado a 32.768 / 33.768 tokens |
-| Tipos de cuantizacion | W8A8 (INT8 pesos y activaciones), formato compressed-tensors |
+| Arquitectura | Transformer MoE con MLA y DSA (atencion dispersa) |
+| Parametros totales | 286.548.019.456 (285B) |
+| Parametros activos | ~17B por token |
+| Longitud de contexto | 1M tokens (nativo); despliegue de referencia con max-model-len 8192 |
+| Tipos de cuantizacion | INT8 W8A8 (`compressed-tensors` / `int-quantized` / `w8a8_channel_token`) |
 | Idiomas soportados | Chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code, deepseek_v32), 8-bit |
+| Formato de pesos | safetensors (46 shards, 294,8 GB), custom_code |
 
 ## Arquitectura y entrenamiento
-Xing4.1-Preview emplea un backbone Transformer de 45 capas, de las cuales 42 son capas MoE. El enrutamiento selecciona 8 expertos de 256 expertos enrutados por token, ademas de 1 experto compartido, lo que resulta en ~17B parametros activos sobre un total de ~280B. La representacion KV se comprime mediante MLA (Multi-head Latent Attention), y la atencion utiliza DSA (DeepSeek Sparse Attention) para reducir el coste cuadratico en contextos largos. El modelo se distribuye con `custom_code` y arquitectura `deepseek_v32`, lo que implica que requiere codigo personalizado para su carga (no es un transformer estandar).
 
-El entrenamiento se realizo integramente en plataformas de computo domesticas, segun indica la model card. No se especifican en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La version publicada es una adaptacion W8A8 para el stack FlagOS, que incluye vLLM 0.24.0 con plugin `vllm-plugin-FL`, FlagGems 5.5.0 y FlagTree 0.7.0, con un cambio de plataforma especifico en `models/deepseek_v32/runtime.py` para aceptar INT8 W8A8 y restaurar GEMM INT8 nativo en PPU 810E.
+El modelo sigue una arquitectura Transformer de 45 capas con hidden size de 4096 y 128 cabezas de atencion. Emplea MLA con `kv_lora_rank=512`, `qk_nope=128`, `qk_rope=64`, `v_head=128` y `q_lora=1536`, lo que reduce la huella de la cache KV frente a atencion multi-cabeza tradicional. La atencion es de tipo DSA (DeepSeek Sparse Attention) con `index_topk=2048`, introduciendo dispersion en el calculo de atencion para manejar contextos muy largos de forma eficiente. La capa MoE cuenta con 256 expertos enrutados, seleccionando top-8 por token, mas 1 experto compartido. El vocabulario es de 131072 tokens e incluye una capa MTP (Multi-Token Prediction), lo que habilita tecnicas de decodificacion especulativa.
+
+La model card no detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset, ni si hubo fases de RLHF o DPO. Se indica que la serie Xing 4 fue entrenada sobre plataformas de computo totalmente domesticas. La adaptacion FlagOS no modifica los pesos originales, sino que proporciona un stack de inferencia (vLLM 0.32.0 con plugin FlagOS, FlagGems 5.5.0) validado contra el stack nativo de Nvidia, con verificacion de consistencia en benchmarks publicos.
 
 ## Capacidades
-- Generacion de texto en chino e ingles con modo de razonamiento (thinking mode) conmutable.
-- Razonamiento multi-paso y tareas de horizonte largo (long-horizon complex tasks).
-- Programacion de agentes y flujos de trabajo de oficina multi-paso.
-- Tool calling / function calling y salida estructurada (structured output).
-- Generacion de codigo y escenarios empresariales intensivos en documentos.
-- Investigacion en profundidad (in-depth research) sobre contextos extensos.
-- Capacidad de recuperacion en contextos largos mediante DSA (validada en pruebas de long-context DSA recall).
-- Soporte multilingue limitado a chino e ingles.
+
+- Generacion de texto y razonamiento de multiples pasos, con modo de razonamiento (thinking mode) conmutable.
+- Programacion de agentes y tareas de horizonte largo (long-horizon complex tasks).
+- Tool calling y function calling para integracion con herramientas externas.
+- Salida estructurada (structured output) para pipelines que requieren JSON u otros formatos validables.
+- Generacion de codigo y asistencia en desarrollo de software.
+- Flujos de trabajo ofimaticos multi-paso y escenarios empresariales intensivos en documentos.
+- Investigacion profunda (in-depth research) sobre corpus extensos gracias al contexto de 1M tokens.
+- Capacidades multilingues limitadas a chino e ingles segun la model card.
+- Soporte de decodificacion especulativa mediante capa MTP.
 
 ## Casos de uso
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1M tokens nativos), lo que permite mantener historiales completos de cliente sin truncamiento.
-- Generacion de codigo en produccion: soporta tool calling y salida estructurada, por lo que puede integrarse en pipelines de CI/CD para generar, revisar y parchear codigo con validacion automatizada.
-- Agentes autonomos multi-paso: su entrenamiento orientado a agent programming y long-horizon tasks lo hace adecuado para orquestar flujos de trabajo con multiples herramientas y pasos intermedios.
-- Investigacion documental profunda: con 1M tokens de contexto puede procesar corpus extensos (informes, expedientes, documentacion legal) y responder preguntas que requieren sintesis de multiples fuentes.
-- Automatizacion de oficina: flujos multi-paso sobre documentos, extraccion estructurada y generacion de informes en chino e ingles.
-- Despliegue en infraestructura no-NVIDIA: la adaptacion FlagOS permite ejecutarlo en PPU-ZW810E de T-Head, util en entornos con restricciones de suministro de GPU NVIDIA.
-- Procesamiento batch de documentos largos: con cuantizacion W8A8 y TP=8 en 8xPPU 810E (96 GB cada una), permite servir cargas de 4k/16k/32k tokens con 64 peticiones concurrentes.
+
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana nativa de 1M tokens, manteniendo el hilo de conversaciones extensas y recuperando informacion de turnos anteriores sin truncamiento.
+- Generacion de codigo en produccion: soporta tool calling y salida estructurada, lo que permite integrarlo en pipelines de CI/CD para generar parches, revisar diffs o invocar herramientas de build y test de forma autonoma.
+- Agentes de automatizacion ofimatica: adecuado para flujos multi-paso que combinan lectura de documentos, extraccion de datos y generacion de informes, aprovechando el modo de razonamiento y la salida estructurada.
+- Investigacion documental profunda: con 1M tokens de contexto puede procesar corpus extensos (contratos, expedientes, literatura tecnica) y responder preguntas que requieren sintesis de multiples fuentes en una sola pasada.
+- Asistente de analisis financiero o legal: escenarios intensivos en documentos donde el modelo debe cruzar referencias entre decenas de archivos y producir resumenes estructurados.
+- Despliegue soberano sobre hardware no Nvidia: la adaptacion FlagOS permite ejecutar el modelo sobre PPU-ZW810E de 96 GB en configuracion TP8, util para organizaciones que requieren stacks de computo domesticos o alternativos.
+- Backend de agentes con tool calling en produccion: mediante servidor compatible con la API de OpenAI (`/v1/chat/completions`), puede integrarse en orquestadores de agentes existentes sin cambios de codigo en el cliente.
 
 ## Benchmarks y rendimiento
-La model card incluye una tabla de evaluacion comparativa entre la version NVIDIA original y la version Zhenwu-FlagOS. Los datos disponibles son parciales:
 
-| Metrica | Xing4.1-Preview-W8A8-Nvidia-Origin | Xing4.1-Preview-W8A8-Zhenwu-FlagOS |
+| Metrica | Xing4.1-Nvidia-Origin | Xing4.1-T-Head-FlagOS |
 |---|---|---|
-| Math_500 | 95.20 | En evaluacion |
-| GPQA_Diamond | En evaluacion | En evaluacion |
+| Math-500 | 94,19 | 96,00 |
+| GPQA_Diamond | 89,58 | 86,87 |
 
-No se han publicado resultados completos de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card menciona pruebas de humo de texto (capitalizacion, sampling, concurrencia, recall DSA en contexto largo) y mediciones de throughput a 4k/16k/32k con 64 peticiones concurrentes en 8xPPU 810E, pero no se proporcionan las cifras de throughput en el texto disponible.
+Los datos comparan el stack nativo de Nvidia frente al stack FlagOS sobre el mismo modelo. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
 
 ## Requisitos de hardware
-- VRAM estimada: el repo ocupa 281,5 GB en safetensors (263 GB de pesos en 276 archivos). En W8A8, el despliegue validado usa 8 aceleradores PPU-ZW810E de 96 GB cada uno, con ~92-93 GB por tarjeta en regimen estable y `gpu-memory-utilization=0.92`.
-- GPU recomendadas: el despliegue documentado es en T-Head Zhenwu PPU-ZW810E 96GB x8 (single node). No se documenta despliegue en A100, H100 o RTX 4090 en la informacion disponible.
-- Consumer GPU: no cabe en GPU de consumo; el tamano de pesos (263 GB) y la necesidad de TP=8 lo impiden.
-- Opciones de despliegue: vLLM 0.24.0 con `vllm-plugin-FL` 0.3.0, FlagGems 5.5.0, FlagGems-vllm 0.3.0, FlagTree 0.7.0, sobre contenedor `harbor.baai.ac.cn/flagrelease-public/285b-zhenwu810e-c147:xing4.1-285b-w8a8-ppu-20261120`. Descarga de pesos via ModelScope. No se documenta soporte para llama.cpp, Ollama o TGI.
-- Configuracion de serving: TP=8 (TP4 tambien desplegable), PP=1, block-size 64 (requisito de DSA), max-model-len 32768 (eager) o 33768 (rendimiento), max-num-seqs 8 (eager) o 64 (graph), prefix caching deshabilitado, custom all-reduce deshabilitado.
-- Host: memoria >= 2 TB, disco >= 300 GB, Alibaba Cloud Linux 3 (host) y Ubuntu 24.04.2 LTS (contenedor), driver 2.1.1-rbd225, PyTorch 2.13.0.
-- Latencia y throughput: no se proporcionan cifras concretas en la informacion disponible; solo se indica que se midio throughput a 4k/16k/32k x 64 concurrentes en 8xPPU 810E.
+
+- VRAM estimada: el repo pesa 294,8 GB en INT8 W8A8, distribuido en 46 shards. La configuracion de referencia emplea 8 aceleradores PPU-ZW810E de 96 GB (TP8), es decir, 768 GB de memoria agregada.
+- GPU recomendadas: PPU-ZW810E 96GB x8 (configuracion validada). No se documenta soporte validado para A100, H100 ni RTX 4090 en esta publicacion.
+- No cabe en GPU de consumo: los 285B parametros en INT8 requieren al menos ~295 GB de pesos, muy por encima de cualquier GPU consumer.
+- Opciones de despliegue: vLLM 0.32.0 con plugin FlagOS (`vllm-plugin-FL`), FlagGems 5.5.0, imagen Docker `harbor.baai.ac.cn/flagrelease-public/285b-zhenwu810e-c147:xing4.1-1125-w8a8-ppu-v032-20261201` (68,1 GB). Scripts `launch_graph.sh` (PIECEWISE, verificado) y `launch_eager.sh`.
+- Parametros de servicio por defecto: TP8, block-size 64, max-model-len 8192 (ajustable), max-num-seqs 8, gpu-memory-utilization 0,85, cudagraph_mode PIECEWISE, sin prefix caching.
+- Cache KV: 928.192 tokens en la configuracion de referencia; concurrencia maxima de 113,30x para peticiones de 8192 tokens.
+- Requisitos de host: memoria del sistema >= 2 TB, disco >= 300 GB, Alibaba Cloud Linux 3 (kernel 5.10.134), driver 2.1.1-rbd225.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento comparables publicados en la informacion proporcionada para establecer una comparativa cuantitativa fiable. A continuacion se comparan caracteristicas estructurales conocidas:
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xing4.1-Preview (esta ficha) | ~280B | ~17B | 1M | Apache 2.0 | Hugging Face / ModelScope |
-| Alternativa de misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xing4.1-Preview (esta ficha) | 285B | ~17B | 1M | Apache 2.0 | Hugging Face / ModelScope |
+| DeepSeek-V3 (referencia arquitectonica) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
+| Modelos MoE de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han identificado en la informacion disponible modelos alternativos concretos con los que comparar parametros, contexto y rendimiento de forma verificable. Se indica "no disponible" para evitar inventar datos.
+No se dispone de datos comparativos de benchmarks frente a modelos alternativos en la informacion proporcionada. La unica comparacion disponible es interna (stack Nvidia frente a stack FlagOS) y se recoge en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
-- Idiomas: solo chino e ingles; no se documenta soporte para castellano ni otros idiomas.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible; cabe esperar los sesgos inherentes a los datos de entrenamiento, no publicados.
-- Alucinacion: no se documenta una evaluacion especifica de tasas de alucinacion; como todo LLM, presenta riesgo en tareas factuales, especialmente en contextos largos.
-- Contexto: aunque la ventana nativa es de 1M tokens, el despliegue validado se limita a 32.768 / 33.768 tokens (`max-model-len`); usar la ventana completa requeriria configuracion adicional no documentada.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo incluye `custom_code` y depende de un stack propietario (FlagOS, PPU SDK) para su despliegue optimizado; la portabilidad a otros hardware no esta garantizada.
-- Produccion: el despliegue documentado requiere hardware PPU-ZW810E x8, host con >= 2 TB de RAM y contenedor Docker especifico; no hay soporte documentado para ecosistemas CUDA convencionales en esta version.
-- Madurez: el modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la ficha, y los benchmarks estan mayoritariamente "en evaluacion"; tratarlo como preview.
-- Restricciones del contenedor: sin tmux, requiere `docker exec -d` para el servidor; pesos montados en solo lectura; sin claves SSH ni credenciales Docker incluidas.
+
+- Idiomas: solo chino e ingles segun la model card; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: no se documentan tasas de alucinacion ni evaluaciones de factualidad; como todo LLM, puede generar contenido plausible pero incorrecto, especialmente en tareas de investigacion profunda.
+- Sesgos: no se documentan evaluaciones de sesgo ni composicion del dataset de entrenamiento, lo que impide auditar sesgos conocidos.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo incluye `custom_code`, por lo que conviene revisar las dependencias del codigo personalizado antes de desplegar en produccion.
+- Hardware: la adaptacion esta validada unicamente sobre PPU-ZW810E con el stack FlagOS; el soporte en otras GPU no esta documentado en esta publicacion.
+- Contexto: aunque el modelo soporta 1M tokens de forma nativa, la configuracion de despliegue de referencia arranca con max-model-len 8192, por lo que es necesario ajustar parametros para aprovechar el contexto completo.
+- Despliegue: la imagen oficial usa `ENTRYPOINT=["entrypoint"]`, por lo que requiere `--entrypoint /bin/bash`; los pesos se montan en modo solo lectura desde `/mnt`.
+- Madurez: el modelo es una version "Preview" con 44 descargas y 0 likes en el momento de la ficha, lo que sugiere ecosistema y validacion comunitaria limitados.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/FlagRelease/Xing4.1-Preview-W8A8-zhenwu-FlagOS
-- Contenedor FlagOS-PPU: `harbor.baai.ac.cn/flagrelease-public/285b-zhenwu810e-c147:xing4.1-285b-w8a8-ppu-20261120`
-- Descarga de pesos via ModelScope: `modelscope download --model FlagRelease/Xing4.1-Preview-W8A8-zhenwu-FlagOS`
-- Repositorio de plugin vLLM: `flagos-day0/vllm-plugin-FL` (rama `day0-xing4.1-285b-ppu`, commit `cb7146c3`)
-- Repositorio FlagGems: `tonyh168/FlagGems` (rama `day0-xing4.1-285b-ppu`, commit `4b24d213f`)
-- Repositorio FlagGems-vllm: `tonyh168/FlagGems-vllm` (rama `day0-xing4.1-285b-ppu`, commit `ea835752`)
-- Paper, blog o demo oficial: no disponible en la informacion proporcionada.
+- ModelScope (descarga de pesos): `modelscope download --model FlagRelease/Xing4.1-Preview-W8A8-zhenwu-FlagOS`
+- Imagen Docker FlagOS: `harbor.baai.ac.cn/flagrelease-public/285b-zhenwu810e-c147:xing4.1-1125-w8a8-ppu-v032-20261201`
+- AnythingLLM (integracion cliente): https://anythingllm.com/
+- FlagOS (stack de software): no disponible enlace directo en la informacion proporcionada
+- Paper o blog del modelo Xing4.1-Preview: no disponible en la informacion proporcionada

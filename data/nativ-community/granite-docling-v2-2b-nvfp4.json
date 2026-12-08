@@ -78,11 +78,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Models Released in November 2026 | No Code MBA",
-      "url": "https://www.nocode.mba/ai-release-tracker/2026/11",
-      "snippet": "vor 4 Tagen ... IBM released Granite Docling V2 in 500M and 2B sizes, open models ... model, and released BF16, FP8, and NVFP4 checkpoints. For ..."
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "thousandml",
   "url": "https://huggingface.co/thousandml/Qwen4-35B-A3B-CQ-4bit",
   "created_at": "2026-12-06T03:53:39.000Z",
-  "updated_at": "2026-12-06T04:24:38.000Z",
+  "updated_at": "2026-12-07T17:19:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 21645255315,
   "parameters_human": "21.65B",

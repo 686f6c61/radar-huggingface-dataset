@@ -2,85 +2,107 @@
 
 ## Resumen
 
-Llama-3.1-8B-Triage-NULL es un modelo publicado en Hugging Face por el usuario johanibrahim123 bajo la licencia de la familia Llama 3.1. Por el identificador y la única etiqueta de licencia presente en la model card, se trata de un derivado o ajuste fino de Llama 3.1 8B orientado, presumiblemente, a tareas de triaje (clasificación o priorización de casos, por ejemplo en entornos de soporte o atención sanitaria). El sufijo "NULL" sugiere una variante sin contenido adicional o una versión de prueba, pero el autor no documenta su propósito.
+Llama-3.1-8B-Triage-NULL es un adaptador LoRA (QLoRA) construido sobre `unsloth/Llama-3.1-8B-Instruct` por el autor johanibrahim123 (Team NULL) para una tarea muy concreta: clasificar mensajes de clientes de una tienda online ficticia malasia en un objeto JSON con tres campos (`category`, `urgency` y `needs_human`). No es un modelo de proposito general, sino un ajuste fino orientado a triaje de atencion al cliente, con soporte para flujos de asistencia a la decision y no para responder o resolver reclamaciones.
 
-La información publicada es mínima: la model card se reduce al bloque de licencia `llama3.1`, sin descripción, datos de entrenamiento, benchmarks ni instrucciones de uso. No se declaran idiomas soportados, pipeline ni formato de pesos. El repositorio registra cero descargas y cero likes en el momento de la consulta, y la fecha de creación y actualización es la misma (27 de noviembre de 2026), lo que indica una publicación sin mantenimiento posterior.
+El adaptador se entrena con QLoRA SFT sobre 1.825 registros (datos de curso y aumentacion sintetica) en un unico GPU NVIDIA L4, con rango y alpha de LoRA de 32, contexto de 2048 tokens y 3 epocas. El repositorio pesa solo 0,4 GB porque contiene unicamente los pesos del adaptador PEFT en safetensors; para inferencia es necesario descargar el modelo base original y un entorno Unsloth compatible.
 
-Su relevancia práctica es, por tanto, muy limitada: sirve como ejemplo de publicación de un checkpoint derivado de Llama 3.1 sin documentación, y cualquier evaluación seria requiere descargar los pesos y realizar pruebas propias. Los datos de arquitectura y entrenamiento que se indican a continuación corresponden al modelo base Llama 3.1 8B, del que este checkpoint hereda las características estructurales, no a información aportada por el autor.
+Su relevancia es acotada pero ilustrativa: muestra como un adaptador pequeno puede mejorar drasticamente una tarea de clasificacion estructurada respecto al modelo base (de 38% a 96% en la evaluacion local de 50 casos y de 31% a 76% en el benchmark del docente de 100 casos). Es un ejemplo practico de ajuste eficiente en memoria para tareas de triaje multilingue con salida JSON estricta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.1 8B; no confirmada por el autor) |
-| Parametros totales | 8 000 millones (modelo base; no verificado en este repositorio) |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA (PEFT) |
+| Parametros totales | 8B en el modelo base; adaptador LoRA de bajo rango (r=32) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 000 tokens (modelo base Llama 3.1; no confirmado por el autor) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | llama3.1 |
-| Formato de pesos | no disponible |
+| Longitud de contexto | 2048 tokens (configurado en entrenamiento e inferencia) |
+| Tipos de cuantizacion | QLoRA 4-bit en entrenamiento; `load_in_4bit=True` en el ejemplo de inferencia; otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles, malayo, code-switching y otros idiomas/scripts en entrenamiento; sin metadatos verificados de soporte por idioma |
+| Licencia | Llama 3.1 Community License (Built with Llama) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base `unsloth/Llama-3.1-8B-Instruct` |
 
 ## Arquitectura y entrenamiento
 
-El autor no documenta la arquitectura ni el proceso de entrenamiento. Por el identificador, el checkpoint deriva de Llama 3.1 8B, un transformer decoder-only con 8 000 millones de parámetros, atención con RoPE, GQA (grouped-query attention) y una ventana de contexto de 128 000 tokens en el modelo original. Se desconoce si este repositorio contiene un ajuste fino supervisado, un fine-tuning con DPO/RLHF, una poda o simplemente una copia de los pesos base.
+El modelo base es Llama 3.1 8B Instruct, un transformer decoder-only de 8.000 millones de parametros. Sobre el se aplica un adaptador LoRA de rango 32 y alpha 32, con dropout 0,00, entrenado mediante QLoRA SFT con Unsloth Studio. La configuracion registrada incluye 3 epocas, learning rate 0,0002, contexto de 2048 tokens, batch 2 con acumulacion de gradiente 4, optimizador AdamW de 8 bits, scheduler lineal, weight decay 0,001 y perdida calculada solo sobre los tokens del asistente (assistant-only loss). El seed, las versiones exactas y la duracion del entrenamiento no estan confirmados.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el método de alineación ni innovaciones técnicas específicas de esta variante. Tampoco se indica si se han modificado los tokenizadores, las capas o las cabezas de salida respecto al modelo base.
+Los datos de entrenamiento son 1.825 registros SFT procedentes de datos del curso y aumentacion sintetica, con ejemplos en ingles, malayo, code-switching y otros idiomas y scripts. Se reservaron 50 ejemplos de evaluacion local fuera del entrenamiento y se preservo el system prompt original del proyecto. La eleccion de QLoRA responde a la busqueda de entrenamiento eficiente en memoria y exportacion compacta del adaptador; no se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No hay capacidades documentadas por el autor en la model card.
-- Por herencia del modelo base Llama 3.1 8B, cabría esperar generación de texto, razonamiento básico, código y matemáticas, pero no está verificado en este checkpoint.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el modelo base soporta oficialmente ocho idiomas, pero el autor no lo declara).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Clasificacion de mensajes de clientes en JSON con exactamente tres campos: `category`, `urgency` y `needs_human`.
+- Generacion de texto y clasificacion de texto heredadas del modelo base Llama 3.1 8B Instruct.
+- Soporte de conversacion multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Manejo de entrada multilingue: ingles, malayo, chino, tamil, aleman y texto con code-switching en los conjuntos de evaluacion.
+- Flujo de asistencia a la decision (triaje), no de respuesta automatica ni resolucion de reclamaciones.
+- Salida estructurada JSON en el 99% de los casos del benchmark del docente (forma valida), aunque solo el 9% cumple estrictamente JSON-only en el modelo base.
+- No se documentan capacidades de vision, audio, tool calling, function calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: si el ajuste fino es real, el modelo podría clasificar y priorizar incidencias entrantes; requiere validación propia porque el autor no aporta ejemplos ni métricas.
-- Clasificación de textos en pipelines internos: podría usarse como clasificador zero-shot o few-shot, pero sin datos de evaluación no es recomendable en producción.
-- Prototipado e investigación: útil como checkpoint de partida para experimentos de fine-tuning sobre Llama 3.1 8B, dado que la licencia lo permite.
-- Evaluación comparativa de derivados de Llama 3.1: sirve como caso de estudio de publicaciones sin documentación y de su impacto en la reproducibilidad.
-- Generación de texto general: si los pesos son equivalentes al modelo base, podría emplearse en tareas de redacción, pero conviene usar el repositorio oficial de Meta en su lugar.
-- Despliegue en entornos con requisitos de licencia Llama 3.1: el checkpoint puede integrarse en infraestructura que ya cumpla la política de uso de Meta, previa verificación de los pesos.
+- Triaje de bandeja de entrada de atencion al cliente: el adaptador clasifica cada mensaje entrante en categoria, urgencia y necesidad de escalado humano, permitiendo enrutar tickets automaticamente antes de que un agente los lea.
+- Priorizacion de colas de soporte: con la etiqueta `urgency` y `needs_human`, un equipo puede ordenar la cola de tickets y asignar primero los casos que requieren intervencion humana.
+- Deteccion de escalado a agentes humanos: la metrica de recall de escalado humano del modelo base (95%) sugiere que el flujo puede usarse como filtro de seguridad para no dejar sin atencion casos criticos, siempre con supervision.
+- Clasificacion multilingue en comercio electronico del sudeste asiatico: el entrenamiento incluye malayo, ingles y code-switching, adecuado para tiendas con clientes que mezclan idiomas en un mismo mensaje.
+- Etiquetado y enriquecimiento de datos historicos: el adaptador puede procesar lotes de mensajes ya archivados para generar metadatos de categoria y urgencia que alimenten analitica o dashboards.
+- Prototipado rapido de pipelines de triaje: al ser un adaptador de 0,4 GB sobre un modelo base abierto, permite experimentar con clasificacion estructurada sin entrenar un modelo desde cero.
+- Investigacion y docencia: sirve como caso de estudio reproducible de QLoRA SFT con evaluacion local y benchmark externo, util para comparar tecnicas de ajuste eficiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Evaluacion | Base sin ajustar | V24 (adaptador) | Mejora |
+|---|---:|---:|---:|
+| Evaluacion local (50 casos) | 38% | 96% | +58 pp |
+| Benchmark del docente (100 casos) | 31% | 76% | +45 pp |
+
+Scorecard del modelo base sin ajustar en el benchmark del docente (100 mensajes: 24 estandar y 76 dificiles, en ingles, malayo, chino, tamil, aleman y code-switching; `llama3.1:latest` 8B 4-bit en Ollama, temperatura 0):
+
+| Metrica | Total (100) | Estandar (24) | Dificil (76) |
+|---|---:|---:|---:|
+| Los tres campos correctos | 31% | 33% | 30% |
+| Precision de categoria | 84% | 71% | 88% |
+| Precision de urgencia | 40% | 38% | 41% |
+| Precision de escalado humano | 59% | 58% | 59% |
+| Recall de escalado humano | 95% | 87% | 98% |
+| Precision de escalado humano | 58% | 62% | 57% |
+| JSON valido y forma correcta | 99% | 100% | 99% |
+| Cumplimiento JSON-only | 9% | 8% | 9% |
+
+Las metricas a nivel de campo del adaptador V24 en este benchmark no estan registradas. Las principales debilidades del modelo base fueron la urgencia (79 de 100 mensajes etiquetados como `high`), la sobre-escalacion (solo el 58% de sus marcas humanas eran necesarias) y el formato de salida (91 de 100 respuestas envueltas en bloques de codigo).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según el tamaño de 8B del modelo base, no confirmado): ~16 GB en FP16, ~8-10 GB en cuantización de 8 bits, ~5-6 GB en 4 bits.
-- GPU recomendadas: A100 40/80 GB, H100 para servicio de alta concurrencia; RTX 4090 (24 GB) suficiente en FP16 para un solo usuario.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en FP16 y en GPUs de 8-12 GB con cuantización 4/8 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers, siempre que los pesos sean compatibles (formato no disponible).
-- Latencia y throughput: no disponible; dependerá del hardware y del backend, sin datos del autor.
+- VRAM estimada para inferencia: aproximadamente 6-8 GB con cuantizacion 4-bit (modelo base 8B mas adaptador); en FP16 el modelo base requiere alrededor de 16 GB.
+- GPU recomendadas: NVIDIA L4 (usada en entrenamiento), A100, H100 para mayor throughput; RTX 4090 y RTX 3090 son suficientes para inferencia 4-bit.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM usando 4-bit (por ejemplo RTX 3060 Ti, RTX 4060 Ti, RTX 3070 en adelante).
+- Opciones de despliegue: Unsloth con `FastLanguageModel` (documentado en la model card), vLLM, llama.cpp u Ollama tras fusionar el adaptador con el modelo base y exportar a GGUF; TGI no esta documentado para este adaptador.
+- Latencia y throughput: no disponibles; la model card no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Llama-3.1-8B-Triage-NULL | 8B (base) | 128k (base) | llama3.1 | Mínima (solo licencia) |
-| Llama 3.1 8B (Meta) | 8B | 128k | llama3.1 | Completa, con benchmarks |
-| Mistral 7B | 7B | 32k | Apache 2.0 | Completa |
-| Qwen2.5 7B | 7B | 128k | Apache 2.0 (mayoría de variantes) | Completa |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.1-8B-Triage-NULL | 8B (adaptador LoRA r=32) | 2048 | Triaje de mensajes de clientes en JSON | Llama 3.1 Community | Hugging Face (41 descargas, 2 likes) |
+| unsloth/Llama-3.1-8B-Instruct (base) | 8B | 128K en el modelo original | Proposito general | Llama 3.1 Community | Hugging Face, ampliamente extendido |
+| Llama 3.1 8B Instruct (Meta) | 8B | 128K | Proposito general, instrucciones | Llama 3.1 Community | Hugging Face, Ollama, vLLM |
 
-La comparación se basa en el modelo base, ya que el autor no aporta datos propios. Frente a las alternativas, la falta de documentación y de benchmarks es la diferencia principal.
+El adaptador no es directamente comparable con modelos de proposito general en benchmarks como MMLU o HumanEval, ya que su evaluacion se limita a una tarea de clasificacion de tres campos. Frente al modelo base, la mejora documentada es de +58 pp en la evaluacion local y +45 pp en el benchmark del docente, a costa de especializarse y perder generalidad. No se dispone de comparaciones con otros adaptadores de triaje de atencion al cliente.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción, datos de entrenamiento, evaluación ni instrucciones de uso.
-- Riesgo de que el checkpoint no sea un ajuste fino real o esté incompleto; el sufijo "NULL" no está explicado.
-- Sesgos y alucinaciones: desconocidos para esta variante; los del modelo base Llama 3.1 8B siguen siendo aplicables si los pesos no se han modificado sustancialmente.
-- Limitaciones de contexto e idioma: no declaradas; no se puede asumir el contexto de 128k ni el multilingüismo del base sin verificación.
-- Licencia llama3.1: el uso comercial está sujeto a la política de uso aceptable de Meta y a los requisitos de atribución; conviene revisar los términos antes de desplegar.
-- Cero descargas y cero likes: sin evidencia de uso ni de validación por la comunidad.
-- Para producción, se recomienda usar el repositorio oficial de Meta o un derivado con documentación y evaluaciones publicadas.
+- Las etiquetas sinteticas y las frases multilingues pueden ser imperfectas, lo que introduce ruido en el entrenamiento.
+- El modelo puede clasificar mal mensajes con multiples quejas, omitir un disparador de escalado o escalar en exceso un mensaje rutinario.
+- No debe usarse como unico decisor en reclamaciones de seguridad, financieras o de privacidad; requiere supervision humana.
+- No se garantiza precision por idioma; los metadatos de soporte linguistico no estan verificados.
+- La prueba de inferencia del modelo exportado sigue pendiente segun la model card; el checkpoint de exportacion seleccionado (`1795748341`) esta sujeto a confirmacion.
+- El modelo no responde ni resuelve reclamaciones: solo clasifica, por lo que no sustituye a un agente de atencion al cliente.
+- La licencia Llama 3.1 Community impone condiciones de uso, politica de uso aceptable y la inclusion del archivo Notice; la licencia del codigo y del dataset esta pendiente de confirmar por el equipo.
+- El contexto de 2048 tokens limita el tamano de los mensajes procesables en una sola pasada.
+- Diferencias de pocos puntos en la evaluacion pueden deberse al azar; se trata de una unica ejecucion de una unica build del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/johanibrahim123/Llama-3.1-8B-Triage-NULL
-- Modelo base Llama 3.1 8B: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo base: https://huggingface.co/unsloth/Llama-3.1-8B-Instruct
+- Repositorio del proyecto en GitHub: https://github.com/JohanIbrahim/customer-message-triage
+- Licencia Llama 3.1: https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE
+- Politica de uso aceptable de Llama 3.1: https://llama.meta.com/llama3_1/use-policy

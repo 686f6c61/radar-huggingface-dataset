@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "alessiodicomo/posta-smistata-distilbert-it",
+  "slug": "alessiodicomo-posta-smistata-distilbert-it",
+  "author": "alessiodicomo",
+  "url": "https://huggingface.co/alessiodicomo/posta-smistata-distilbert-it",
+  "created_at": "2026-12-08T17:49:58.000Z",
+  "updated_at": "2026-12-08T17:53:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "it"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "email",
+    "italian",
+    "business",
+    "text-classification",
+    "it",
+    "dataset:alessiodicomo/posta-pmi-it",
+    "base_model:osiria/distilbert-base-italian-cased",
+    "base_model:finetune:osiria/distilbert-base-italian-cased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 67163146,
+  "parameters_human": "67.2M",
+  "storage_bytes": 268665112,
+  "storage_human": "269 MB",
+  "context_length": null,
+  "base_model": "osiria/distilbert-base-italian-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

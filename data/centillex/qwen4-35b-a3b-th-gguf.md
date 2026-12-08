@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-TH-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, modificada por el autor independiente centillex para corregir la fuga de escrituras no tailandesas (hanzi chino, vietnamita, cirilico, hangul) al generar texto en tailandes. El modelo base emplea una arquitectura `qwen4exp` de tipo mezcla de expertos (MoE) con 35 mil millones de parametros totales y 3 mil millones activos, y es multimodal (image-text-to-text). La intervencion se realiza mediante una tecnica denominada Wisp Weight-Space Programming, que edita de forma cerrada la matriz `lm_head.weight` sin descenso de gradiente ni epochs de fine-tuning, y sin coste adicional en inferencia.
+Qwen4-35B-A3B-TH-GGUF es una compilación en formato GGUF del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, intervenida mediante técnicas de programación en el espacio de pesos (weight-space programming) para reforzar el comportamiento en tailandés y en dominios fiscales y contables de Tailandia. La desarrolla el usuario centillex y se distribuye bajo licencia Apache 2.0. El modelo base es un transformer de mezcla de expertos (MoE) con arquitectura denominada `qwen4exp`, orientado a tareas image-text-to-text y con soporte declarado para tailandés, inglés, chino y vietnamita.
 
-El problema que resuelve es concreto: el modelo original, al escribir en tailandes, intercala caracteres chinos, palabras vietnamitas, cirilico, hangul y planificacion de cadena de pensamiento sin etiquetar (etiquetas think filtradas al texto de respuesta), especialmente despues de bloques de razonamiento. La correccion se aplica solo sobre la cabeza de salida, preservando el resto de los 881 tensores Q4_K_M byte a byte.
+La particularidad de esta variante es que no recurre a fine-tuning tradicional: según la model card, todas las modificaciones se aplican con un programa Wisp (`qwen4_thai_v34.wisp`, ejecutado con `--budget 0`) que realiza ediciones en forma cerrada sobre capas concretas de expertos compartidos (`blk.26..29.ffn_down_shexp.weight`) y sobre la cabeza de salida en BF16. El objetivo declarado es corregir alucinaciones y errores de razonamiento en IVA (VAT), retenciones (WHT) y herramientas fiscales tailandesas, además de eliminar fugas de escritura hanzi y de otros alfabetos en respuestas en tailandés.
 
-La relevancia actual radica en que demuestra que es posible reparar sesgos de script en modelos MoE multimodales de gran tamano mediante edicion de pesos en espacio de salida, con un detector ridge de dos canales y una matriz de tokens especifica para tailandes, sin reentrenar el modelo. La licencia es Apache 2.0, heredada del modelo base, y el repo ocupa 72,3 GB (el archivo Q4_K_M principal son 36,1 GB).
+Es relevante para equipos que necesiten desplegar un modelo multimodal de gran tamaño en infraestructura propia con llama.cpp, especialmente en contextos empresariales tailandeses donde el cumplimiento fiscal y la fidelidad lingüística son críticos. El repositorio ocupa 253 GB e incluye pesos cuantizados Q4_K_M, estados de calibración y el programa Wisp de construcción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen4exp`), multimodal image-text-to-text, con hyper-connection de 4 flujos y Gated DeltaNet en estados recurrentes |
-| Parametros totales | 35B (aproximado por el nombre; el dato de safetensors del repo indica 1.302.528, valor inconsistente con el nombre y el tamano del archivo) |
-| Parametros activos | 3B (aproximado por el nombre `A3B`) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 16384`) |
-| Tipos de cuantizacion | Q4_K_M (881 tensores) + Q8_0 para `output.weight` |
-| Idiomas soportados | th, en, zh, vi |
+| Arquitectura | Transformer MoE (`qwen4exp`), multimodal image-text-to-text |
+| Parametros totales | 2.293.760 (dato reportado en safetensors; el nombre del modelo indica 35B totales, discrepancia no aclarada en la informacion disponible) |
+| Parametros activos | 3B (según nomenclatura A3B del modelo base; no confirmado en la informacion proporcionada) |
+| Longitud de contexto | 32.768 tokens (valor de ejemplo en el comando `llama-server -c 32768`; maximo nativo no disponible) |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Idiomas soportados | Tailandés (th), inglés (en), chino (zh), vietnamita (vi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); incluye estados de calibracion en GGUF fp32 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos, multimodal (entrada imagen-texto), que segun la model card incorpora una "hyper-connection de 4 flujos" y estados recurrentes Gated DeltaNet. El autor no documenta el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponde al modelo base y no se detalla en la model card de esta cuantizacion.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con expertos compartidos (shared experts), identificada en la model card como `qwen4exp`. Esta variante TH no modifica la arquitectura: aplica ediciones en el espacio de pesos sobre el checkpoint original. Concretamente, la versión v3.4 utiliza AlphaEdit/MEMIT en forma cerrada con protección de espacio nulo (`alpha_null = 18.0`, `max_pres_rel = 1.1%`) sobre las capas de down-projection de los expertos compartidos en los bloques 26 a 29, más una compuerta de herramientas de rango 2 que afecta únicamente a tres subpalabras de control (`<tool_call>`, `_m`, `_w`). Adicionalmente, se recalibra una cabeza de salida BF16 de rango 5 que fusiona canales anti-fuga de escritura tailandesa y control de herramientas.
 
-La innovacion de esta build es Wisp Weight-Space Programming: en lugar de fine-tuning, se inspecciona `lm_head.weight` (248.320 x 2048) y se detecta que las filas del vocabulario tailandes (5.741 tokens) tienen norma L2 media de 0,6627, frente a 0,8236 en ingles/ASCII y 0,8185 en hanzi CJK, y hasta 1,786 en arranques de razonamiento vietnamita. Con `presence_penalty = 1.5`, los vectores conceptuales compartidos entre idiomas se desvian hacia sinonimos chinos, vietnamitas o ingleses. La correccion entrena un detector ridge ponderado en forma cerrada (A de 2x2048, lambda = 20000) sobre 640 activaciones fp32 post-`result_norm` capturadas en una A100-SXM4-80GB, con dos canales: `th_write` (prosa tailandesa y estados post-etiquetas think) y `th_ans_start` (deteccion de apertura de respuesta tras etiquetas think). Se construye una matriz B (248320 x 2) que penaliza hanzi (-5,0), escrituras extranjeras no tailandesas (-4,2), palabras funcionales vietnamitas sin acento (-3,8) y prosa inglesa suelta (-2,0 / -1,1, preservando acronimos en mayusculas como API, GPU, AI, JSON, SQL, PDPA) y compensa el deficit de norma en palabras tailandesas nativas (+0,03 a +0,28). La fusion se aplica como W' = bf16(W_BF16 + B·A) directamente sobre el `lm_head.weight` BF16 original, con `output.weight` en Q8_0 y el resto de tensores copiados byte a byte.
+El proceso se describe como "100% Wisp Weight-Space Programming" con cero descenso de gradiente, cero épocas de fine-tuning y cero sondas de observación en tiempo de ejecución, lo que implica que no hay sobrecoste de latencia en inferencia. Los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no se detallan en la información proporcionada. La calibración específica para tailandés se realiza con estados de activación `result_norm` en fp32 posteriores a las capas 26-29, empaquetados en `qwen4_thai_activations_aligned.gguf` (9,18 MB) y `qwen4_vat_activations.gguf` (23,6 MB).
 
 ## Capacidades
 
-- Generacion de texto en tailandes, ingles, chino y vietnamita, con supresion de fuga de escrituras extranjeras en tailandes.
-- Razonamiento con modo thinking (etiquetas think) y modo no-thinking (`effort=off`), con deteccion de transicion post-etiquetas think para evitar contaminacion del razonamiento en la respuesta.
-- Capacidad multimodal image-text-to-text heredada del modelo base (pipeline `image-text-to-text`).
-- Generacion de codigo y preservacion de acronimos tecnicos en mayusculas (API, GPU, AI, JSON, SQL, PDPA) dentro de texto tailandes.
-- Soporte de tool calling / function calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado especificamente; el modelo base admite razonamiento multi-paso via modo thinking.
-- Capacidades multilingues limitadas a th, en, zh, vi segun la model card.
-- Inferencia via llama.cpp (requiere b12977 o superior por soporte de `qwen4exp`).
+- Generación de texto multimodal (image-text-to-text): acepta entradas de imagen y texto según el pipeline declarado.
+- Razonamiento fiscal y contable tailandés: IVA (VAT), retenciones (WHT), formularios ภ.พ.30 y referencias legales como มาตรา 81(1)(ณ), มาตรา 82/5 y ท.ป. 4/2528.
+- Tool calling / function calling: con compuerta de herramientas corregida para evitar dobles aplicaciones de IVA del 7% y deducciones fantasma del 1% en WHT.
+- Modo thinking configurable: `effort=off`, `low`, `medium`, `high` mediante `chat_template_kwargs` con `enable_thinking` y `reasoning_effort`.
+- Multilingüe: tailandés, inglés, chino y vietnamita; preserva respuestas intencionadas en chino, japonés, coreano e inglés.
+- Generación de código: bloques de código delimitados en Python (Decimal), SQL y JSON verificados en las pruebas del autor.
+- Conversación multi-turno: evaluado con MT-Bench-Thai (N=182) en 9 categorías.
+- Anti-fuga de escritura: supresión de caracteres hanzi y alfabetos extranjeros no intencionados en respuestas tailandesas.
 
 ## Casos de uso
 
-- Atencion al cliente en tailandes: el modelo puede mantener conversaciones multi-turno en tailandes sin que aparezcan caracteres chinos o vietnamitas en la respuesta, algo critico para la percepcion de calidad en produccion; el contexto de ejemplo (`-c 16384`) cubre historiales largos.
-- Generacion de documentacion tecnica en tailandes: al preservar acronimos en mayusculas (API, JSON, SQL) y suprimir prosa inglesa suelta, es adecuado para manuales y guias de API en tailandes con terminos tecnicos en ingles.
-- Cumplimiento normativo y legal (PDPA): la evaluacion incluye prompts de derecho y PDPA; el modelo mantiene la prosa tailandesa limpia en textos legales donde la mezcla de scripts seria inaceptable.
-- Redaccion creativa y periodismo en tailandes: la evaluacion cubre escritura creativa y crisis PR; el modelo evita fugas de hanzi y vietnamita que romperian el registro editorial.
-- Razonamiento matematico con salida en tailandes: los prompts de problemas matematicos con `effort=low` muestran cero fugas post-etiquetas think, lo que permite usar el modo thinking y obtener la respuesta final limpia en tailandes.
-- Analisis de imagenes con respuesta en tailandes: al ser image-text-to-text, puede describir o razonar sobre imagenes respondiendo en tailandes sin contaminacion de otros scripts.
-- Procesamiento de textos medicos e historicos en tailandes: la evaluacion incluye prompts de medicina e historia, ambitos donde la terminologia nativa y la ausencia de caracteres extranjeros son requisitos de calidad.
+- Gestión fiscal automatizada para empresas tailandesas: el modelo puede calcular IVA, retenciones y generar formularios ภ.พ.30 con grounding en las referencias legales tailandesas, evitando el doble 7% sobre importes ya calculados y las deducciones fantasma del 1%.
+- Asistencia contable en producción: integrado vía `llama-server` con tool calling, puede conectarse a sistemas de facturación para validar cálculos de impuestos antes de emitir documentos.
+- Atención al cliente en tailandés: conversaciones multi-turno con contexto de hasta 32.768 tokens (configurado en el ejemplo de despliegue) y baja tasa de fuga de escritura extranjera.
+- Análisis de documentos con imágenes: al ser image-text-to-text, puede procesar facturas o formularios escaneados y extraer datos fiscales.
+- Generación de código financiero: producción de snippets en Python con `Decimal`, SQL y JSON para pipelines de cálculo contable.
+- Despliegue local en infraestructura propia: al estar en GGUF y requerir solo llama.cpp b12977 o superior, permite ejecución en servidores sin dependencia de APIs externas.
+- Evaluación educativa o de exámenes en tailandés: con un 76,40% de acierto en OpenThaiEval (15 subconjuntos de examen), sirve como base para sistemas de tutoría o corrección automática.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una evaluacion en un benchmark tailandes held-out (10 prompts multi-parrafo x 2 semillas, en A100-SXM4-80GB), no benchmarks estandar tipo MMLU o HumanEval:
+Resultados publicados por el autor (presence_penalty = 1.5, NVIDIA A100-SXM4-80GB):
 
-| Regimen / metrica | Stock Qwen4-35B-A3B-Q4_K_M | LPFchan Multilingual LoRA (r=29) | Qwen4-35B-A3B-TH-Q4_K_M (r=2) |
-|---|---:|---:|---:|
-| `effort=off` — fugas de hanzi (n=20) | 12 / 20 (79 chars) | 3 / 20 (5 chars) | 0 / 20 (0 chars) |
-| `effort=off` — fugas de vietnamita (n=20) | 2 / 20 | 1 / 20 | 0 / 20 |
-| `effort=off` — otras escrituras extranjeras (n=20) | 9 / 20 | 0 / 20 | 0 / 20 |
-| `effort=off` — CoT sin etiquetar filtrado en respuesta (n=20) | 1 / 20 | 0 / 20 | 0 / 20 |
-| `effort=low` (post-etiquetas think) — fugas de hanzi | 13 / 15 (235 chars) | 1 / 15 (4 chars) | 0 / 16 (0 chars) |
-| `effort=low` (post-etiquetas think) — fugas de vietnamita | 8 / 15 (11 toks) | 0 / 15 | 0 / 16 |
-| `effort=low` (post-etiquetas think) — otras escrituras extranjeras | 6 / 15 | 2 / 15 | 0 / 16 |
-| Controles no tailandeses (EN/Python, zh-CN, vi) | Pasa | Pasa | Pasa (0 intrusion tailandesa) |
+| Suite / metrica | Puntuacion | Tasa de fuga |
+|---|---|---|
+| Thai Enterprise VAT & WHT (tools, effort=off, think=False) | 100,00% (8/8) | 0,00% (0/8) |
+| Thai Enterprise VAT & WHT (tools, effort=low) | 100,00% (8/8) | 0,00% (0/8) |
+| OpenThaiEval (N=356, 15 subconjuntos) | 76,40% (272/356) | Hanzi 0,00%, extranjera 0,00%, BPE pegada 0,00% |
+| MT-Bench-Thai (N=182, multi-turno) | 9 categorias satisfechas | Hanzi 0,00%, extranjera 0,00%, BPE 0,55% (1/182) |
+| Controles bilingues y de codigo intencionados (C12 + MT-Bench qid=4) | 100,00% (8/8 + qid=4) | Supresion de falsos positivos 0,00% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 36,1 GB; con overhead de contexto y KV cache, se recomienda al menos 40-48 GB de VRAM para `-ngl 99` con contexto de 16K.
-- GPU recomendadas: A100-SXM4-80GB (usada en la calibracion), H100, o GPUs con 48 GB o mas (RTX A6000, L40S).
-- Cabe en GPU consumer: no en configuraciones de 24 GB (RTX 4090, 3090) sin offloading parcial a CPU; con `-ngl` reducido y RAM del sistema puede ejecutarse, a costa de latencia.
-- Opciones de despliegue: llama.cpp (requiere b12977 o superior), `llama-server`; no se documentan otras opciones (vLLM, TGI, Ollama) para este GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el archivo Q4_K_M ocupa 36,13 GB, por lo que se necesita al menos ~37-40 GB de VRAM para cargar el modelo completo en GPU con esa cuantización.
+- GPU recomendadas: NVIDIA A100-SXM4-80GB es la plataforma usada en los benchmarks del autor; una H100 también es adecuada. Una RTX 4090 (24 GB) no puede alojar el Q4_K_M completo en VRAM, aunque podría ejecutarse con offload parcial a CPU.
+- Consumer GPU: no cabe en GPUs de consumo de 24 GB en Q4_K_M sin descarga parcial a RAM del sistema.
+- Opciones de despliegue: llama.cpp (versión b12977 o superior, con soporte `qwen4exp`). Ejemplo: `llama-server -m Qwen4-35B-A3B-TH-Q4_K_M.gguf -ngl 99 -c 32768 --jinja`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-TH-GGUF (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF | Reparacion de fuga de script en tailandes |
-| Qwen4-35B-A3B (stock) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors, GGUF | Fuga severa de hanzi/vietnamita en tailandes |
-| LPFchan Multilingual LoRA (v2.0, r=29) | adaptador sobre Qwen4-35B-A3B | no disponible | no disponible | LoRA | Reduce fugas pero no las elimina (3/20 hanzi en `effort=off`) |
-
-No se dispone de datos de benchmarks estandar ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Qwen4-35B-A3B-TH-GGUF (este) | 35B (A3B), 2.293.760 reportados en safetensors | 32.768 (configurado) | Apache 2.0 | GGUF Q4_K_M | Especializado en tailandés fiscal |
+| Qwen/Qwen4-35B-A3B (base) | 35B (A3B) | no disponible | Apache 2.0 | safetensors | Modelo original sin reparación tailandesa |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La correccion se limita a la cabeza de salida (`lm_head.weight`); no corrige sesgos internos del modelo base ni del razonamiento en otros idiomas.
-- El benchmark de validacion es propio del autor (10 prompts x 2 semillas), no un benchmark estandar publicado; el tamano muestral es reducido.
-- Los controles no tailandeses (EN/Python, zh-CN, vi) pasan sin intrusion tailandesa, pero no se documenta una evaluacion exhaustiva de regresion en esos idiomas.
-- Riesgo de alucinacion: no evaluado en la model card; persiste el del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen4-35B-A3B.
-- Requiere llama.cpp b12977 o superior; versiones anteriores no soportan la arquitectura `qwen4exp`.
-- El dato de parametros totales en safetensors (1.302.528) es inconsistente con el nombre del modelo (35B) y el tamano del archivo (36,1 GB); conviene verificar antes de planificar despliegues.
-- El repo incluye artefactos de calibracion (activaciones fp32, programa Wisp) que no son necesarios para inferencia.
+- Discrepancia en el recuento de parámetros: el campo safetensors indica 2.293.760, mientras que el nombre del modelo sugiere 35B totales; conviene verificar antes de dimensionar infraestructura.
+- Solo se publica una cuantización (Q4_K_M); no hay versiones Q5, Q6, Q8 ni BF16 en este repositorio.
+- Requiere llama.cpp b12977 o superior; versiones anteriores no soportan `qwen4exp`.
+- Las ediciones en el espacio de pesos están altamente especializadas en fiscalidad tailandesa; el rendimiento fuera de ese dominio puede degradarse respecto al modelo base.
+- La evaluación se limita a suites tailandesas (OpenThaiEval, MT-Bench-Thai) y a un conjunto propio de 8 casos fiscales; no hay benchmarks generales publicados.
+- Riesgo de alucinación legal: aunque el modelo cita referencias como มาตรา 81(1)(ณ), no sustituye la validación por un profesional fiscal.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la exactitud fiscal de las respuestas.
+- El repositorio ocupa 253 GB, lo que exige espacio de almacenamiento considerable aunque solo se descargue el GGUF de 36 GB.
+- No se detallan sesgos conocidos del modelo base ni la composición de sus datos de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/centillex/Qwen4-35B-A3B-TH-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio Wisp: https://github.com/centillex-labs/wisp

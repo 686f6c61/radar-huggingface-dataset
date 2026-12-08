@@ -2,98 +2,92 @@
 
 ## Resumen
 
-AlexNet_IN1k es un paquete de extraccion de caracteristicas de imagen publicado por EIDORA dentro de su model zoo. No es un modelo nuevo: se trata de una adaptacion del AlexNet clasico de ImageNet-1K, cuya arquitectura convolucional data de 2012 (Krizhevsky, Sutskever y Hinton). La modificacion de EIDORA consiste en exponer el vector de la segunda capa totalmente conectada (tras ReLU) como embedding de 4096 dimensiones L2-normalizado, en lugar de devolver las probabilidades de las 1000 clases de ImageNet.
+AlexNet_IN1k es un paquete de extraccion de caracteristicas visuales publicado por EIDORA que empaqueta los pesos `IMAGENET1K_V1` del clasico AlexNet de TorchVision en formato ONNX (opset 17). No es un modelo de lenguaje ni un transformer: es una red neuronal convolucional de 2012, entrenada originalmente para clasificar imagenes de ImageNet-1K en 1.000 categorias, reutilizada aqui como extractor de embeddings de imagen. En lugar de devolver la prediccion de clase final, el paquete expone la activacion de la segunda capa totalmente conectada tras ReLU, produciendo un vector denso de 4.096 dimensiones por imagen.
 
-El paquete se distribuye como un grafo ONNX (`model.onnx`) con esquema de runtime version 3 y declaracion de `CPUExecutionProvider`, lo que lo orienta a inferencia en CPU dentro del entorno EIDORA Desktop. El repositorio ocupa 0,2 GB y tiene 51 descargas en el momento de la consulta, sin likes.
+El modelo resuelve un problema concreto: proporcionar una linea base historica y reproducible para comparar representaciones visuales. Permite contrastar como un CNN temprano se comporta frente a arquitecturas modernas (ResNet, ViT, CLIP) en tareas de similitud y agrupamiento de imagenes. Es relevante para investigadores que necesitan una referencia de "modelo antiguo" en estudios de representacion, y para desarrolladores que quieren un extractor de caracteristicas ligero y sin dependencias de Python, ejecutable via ONNX Runtime con proveedores CUDA, CoreML o CPU.
 
-Su relevancia es fundamentalmente metodologica: sirve como linea base CNN historica para comparar embeddings visuales frente a enfoques mas modernos como ResNet, DINO o CLIP, y para tareas sencillas de similitud y agrupamiento visual. No debe confundirse con un modelo generativo ni con un encoder multimodal: solo procesa imagenes y solo produce vectores.
+El paquete tiene un tamano de repositorio de 0,2 GB, acepta imagenes de 224x224 pixeles y se distribuye bajo la etiqueta `license: other`, sin que el autor confirme una licencia concreta para los pesos preentrenados. La ficha tecnica del modelo no documenta idiomas (es un modelo de vision) ni un pipeline distinto de la extraccion de caracteristicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN AlexNet (5 capas convolucionales + 3 capas totalmente conectadas) |
-| Parametros totales | no disponible (el modelo original AlexNet ronda los 60 M, pero la cifra no se declara en la informacion proporcionada) |
+| Arquitectura | Red neuronal convolucional (CNN) con capas totalmente conectadas (AlexNet clasico) |
+| Parametros totales | no disponible (AlexNet original: aproximadamente 60 millones) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 224 x 224 px) |
-| Tipos de cuantizacion | no disponible (se distribuye en float32 ONNX) |
-| Idiomas soportados | no aplica (modalidad imagen) |
-| Licencia | `other`; el autor no afirma identificador de licencia para los pesos y senala que la documentacion de TorchVision no establece una licencia separada para los pesos preentrenados |
-| Formato de pesos | ONNX (`model.onnx`), tensor de salida float32 |
-| Dimension del embedding | 4096, L2-normalizado |
-| Metrica de similitud | Similitud coseno |
-| Entrada | `pixel_values` float32, forma `[batch, 3, 224, 224]`, layout NCHW |
-| Preprocesado | RGB, resize lado corto a 256, center crop 224 x 224, interpolacion bilineal, truncate rounding, rescale 1/255 y normalizacion por canal |
-| Media / desviacion | `[0.485, 0.456, 0.406]` / `[0.229, 0.224, 0.225]` |
-| Proveedor declarado | `CPUExecutionProvider` (ONNX Runtime) |
-| Version del paquete | 0.1.0, esquema 3 |
-| Tamano del repositorio | 0,2 GB |
+| Longitud de contexto | no aplica (modelo de vision; entrada 224x224 pixeles) |
+| Tipos de cuantizacion | no disponible (el paquete se distribuye en ONNX float32) |
+| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Licencia | `other` (TorchVision es BSD-3-Clause; los pesos preentrenados no tienen licencia confirmada por el autor) |
+| Formato de pesos | ONNX (opset 17); tensor de entrada `pixel_values` float32 `[batch, 3, 224, 224]`; tensor de salida `embedding` float32 `[batch, 4096]` |
 
 ## Arquitectura y entrenamiento
 
-La red es un AlexNet estandar: cinco capas convolucionales seguidas de tres capas densas, con ReLU como no linealidad. El checkpoint de origen es `torchvision/alexnet-imagenet1k-v1`, es decir, los pesos `alexnet-owt-7be5be79.pth` de TorchVision, entrenados de forma supervisada para clasificacion sobre ImageNet-1K. EIDORA no reentrena ni ajusta los pesos: convierte el grafo a ONNX y recorta la salida en la segunda capa totalmente conectada, despues de la ReLU, aplicando despues normalizacion L2.
+La arquitectura es el AlexNet original descrito por Krizhevsky, Sutskever y Hinton (NeurIPS 2012): cinco capas convolucionales seguidas de tres capas totalmente conectadas, con ReLU como activacion. EIDORA no reentrena ni ajusta el modelo; toma los pesos preentrenados `AlexNet_Weights.IMAGENET1K_V1` de TorchVision y extrae la activacion de la segunda capa fully connected tras ReLU, que corresponde a 4.096 caracteristicas por imagen. La capa final de 1.000 clases se descarta.
 
-No se documenta el numero de tokens ni la composicion del dataset mas alla de ImageNet-1K, ni se menciona RLHF, DPO ni ninguna etapa de alineacion, algo coherente con un modelo de 2012. Tampoco se declaran innovaciones tecnicas anadidas: no hay atencion lineal, decodificacion especulativa ni modulos hibridos. El valor del paquete esta en la reproducibilidad del preprocesado y en el contrato de runtime (`config.yaml` como fuente autoritativa de entradas, proveedor y dimension de embedding), no en el modelo en si.
+El entrenamiento original fue supervisado sobre ImageNet-1K (1.000 categorias), con la receta simplificada documentada por TorchVision para clasificacion. No se documenta el numero exacto de tokens (no aplica) ni la composicion del dataset mas alla de ImageNet-1K. La model card indica explicitamente que el paquete no declara fine-tuning adicional. El preprocesado es parte del paquete: redimensionar el lado corto a 256 pixeles, recorte central a 224x224, interpolacion bilineal, formato NCHW, normalizacion con media `[0.485, 0.456, 0.406]` y desviacion `[0.229, 0.224, 0.225]`, y reescalado por 0,00392156862745098. La comparacion entre embeddings se hace con normalizacion L2 y similitud coseno.
 
 ## Capacidades
 
-- Extraccion de embeddings de imagen: devuelve un vector float32 de 4096 dimensiones por imagen.
-- Similitud y recuperacion visual: los vectores estan L2-normalizados, por lo que la similitud coseno es directamente aplicable.
-- Agrupamiento de imagenes: adecuado para clustering exploratorio sobre colecciones pequenas o medianas.
-- Linea base comparativa: permite contrastar caracteristicas CNN antiguas con ResNet, DINO y CLIP.
-- Inferencia en CPU: el proveedor declarado es `CPUExecutionProvider` de ONNX Runtime.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No tiene capacidades multilingues ni procesa audio o video.
-- No incluye modo thinking ni ninguna forma de razonamiento explicito.
+- Extraccion de embeddings de imagen: un vector de 4.096 dimensiones por imagen, a partir de la segunda capa fully connected tras ReLU.
+- Comparacion de similitud visual mediante similitud coseno sobre vectores normalizados L2.
+- Agrupamiento y proyeccion de colecciones de imagenes para exploracion visual.
+- Procesamiento de formatos JPEG, PNG, BMP, GIF, TIFF y WebP; solo se lee el primer fotograma de imagenes animadas y la primera pagina de documentos multipagina.
+- Conversion a RGB, aplicacion de orientacion EXIF y composicion de transparencias sobre fondo negro.
+- Ejecucion en ONNX Runtime con proveedores declarados CUDA, CoreML y CPU.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto, audio ni generacion de lenguaje. No dispone de modo thinking ni de capacidades multilingues.
 
 ## Casos de uso
 
-- Linea base en evaluacion de encoders visuales: incluir AlexNet_IN1k como referencia historica al comparar ResNet, DINO o CLIP sobre el mismo conjunto de imagenes, midiendo la ganancia de los modelos modernos con una metrica comun (coseno sobre vectores normalizados).
-- Busqueda de imagenes similares en un catalogo pequeno: indexar los embeddings de 4096 dimensiones y recuperar por vecino mas cercano coseno; el coste en CPU es bajo y el paquete ya trae el preprocesado resuelto.
-- Deduplicacion y agrupamiento de imagenes: detectar near-duplicates o agrupar lotes de imagenes por similitud visual antes de un etiquetado manual, usando el embedding como descriptor.
-- Docencia y formacion en vision por computador: ilustrar el pipeline completo (resize, center crop, normalizacion, extraccion de features, similitud coseno) con un modelo pequeno y bien documentado.
-- Verificacion de pipelines de preprocesado: como el autor advierte que otros ajustes de resize producen embeddings distintos, el modelo sirve para comprobar que una implementacion reproduce exactamente el preprocesado documentado.
-- Prototipado rapido en entornos sin GPU: al declarar `CPUExecutionProvider`, permite montar un servicio de embeddings en una maquina sin acelerador, util para demos y pruebas de concepto.
-- Analisis exploratorio de archivos fotograficos: agrupar una coleccion personal por similitud visual para organizarla, asumiendo que la proximidad CNN no implica autoria ni significado comun.
+- Linea base en estudios de representacion visual: usar los embeddings de AlexNet como referencia historica frente a ResNet, ViT o CLIP para medir cuanto ha mejorado la calidad de las representaciones en tareas de recuperacion y agrupamiento.
+- Busqueda de imagenes similares en catalogos pequenos: indexar un conjunto de fotografias de objetos y recuperar las mas parecidas por similitud coseno, aprovechando que el modelo funciona sin GPU dedicada.
+- Deduplicacion y control de calidad de colecciones: detectar imagenes casi identicas o variantes de un mismo objeto en un archivo digital, con la advertencia de que las caracteristicas orientadas a ImageNet pueden agrupar por apariencia de objeto mas que por procedencia.
+- Prototipado rapido de pipelines de vision: al ser un ONNX ligero (0,2 GB) con entrada y salida bien definidas, sirve para validar infraestructura de inferencia (ONNX Runtime, CUDA, CoreML) antes de migrar a modelos mayores.
+- Docencia y divulgacion: ilustrar el funcionamiento de un CNN clasico y la diferencia entre clasificacion y extraccion de caracteristicas con un modelo ampliamente citado.
+- Comparacion de preparaciones de imagen: los controles ajustables (modo de redimensionado, interpolacion, posicion del recorte, tamano del lado corto, fondo de transparencia) permiten estudiar como afecta el preprocesado a los embeddings resultantes.
+- Analisis de ilustraciones digitalizadas: agrupar dibujos y grabados escaneados por similitud visual, aceptando que el sesgo hacia apariencias de objetos de ImageNet puede limitar la coherencia con categorias historicas o culturales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de recuperacion, precision de clasificacion ni latencia. Tampoco se proporcionan cifras de throughput o tiempo de inferencia por imagen.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el modo declarado; la inferencia se declara sobre `CPUExecutionProvider`. El repositorio completo ocupa 0,2 GB, por lo que el grafo ONNX y los pesos caben holgadamente en memoria de sistema.
-- GPU recomendadas: no disponibles; el paquete no declara proveedores CUDA o TensorRT. Podria ejecutarse con otros execution providers de ONNX Runtime si el entorno los ofrece, pero no esta documentado.
-- GPU de consumo: no se documenta compatibilidad con RTX 4090, RTX 3090 ni similares. En el estado actual, el uso previsto es CPU.
-- Despliegue: ONNX Runtime con `CPUExecutionProvider` es la via declarada. No hay indicios de soporte de vLLM, llama.cpp, Ollama o TGI, que ademas estan orientados a modelos de lenguaje y no a este tipo de encoder.
-- Latencia y throughput: no disponibles. AlexNet es una red pequena para los estandares actuales, pero no se aportan numeros medidos.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,2 GB y el modelo es un CNN de aproximadamente 60 millones de parametros en float32, por lo que la huella de memoria es reducida en comparacion con transformers.
+- GPU recomendadas: no especificadas por el autor; los proveedores declarados son CUDA, CoreML y CPU, sujetos al runtime, sistema operativo y hardware instalados.
+- Cabe en GPU de consumo: si, por el tamano reducido del modelo y la entrada de 224x224; no se documentan modelos concretos de tarjeta.
+- Opciones de despliegue: ONNX Runtime (proveedores CUDA, CoreML, CPU) y la aplicacion EIDORA (version minima 0.1.0). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| EIDORA/AlexNet_IN1k | CNN (AlexNet) | no disponible | imagen 224 x 224 | embedding 4096, L2 | `other` (sin licencia de pesos afirmada) | Hugging Face, ONNX |
-| torchvision alexnet (IMAGENET1K_V1) | CNN (AlexNet) | ~60 M (cifra no declarada en la ficha) | imagen 224 x 224 | 1000 clases | BSD-3-Clause para la libreria; pesos sin licencia separada establecida | PyTorch / TorchVision |
-| ResNet-50 | CNN residual | no disponible en esta ficha | imagen 224 x 224 | 1000 clases o features | no disponible | amplia, multiple formato |
-| DINO / CLIP | Transformer / multimodal | no disponible en esta ficha | imagen (y texto en CLIP) | embedding | no disponible | amplia |
+| Modelo | Parametros | Entrada | Embedding | Licencia | Formato |
+|---|---|---|---|---|---|
+| AlexNet_IN1k (EIDORA) | no disponible (AlexNet clasico, ~60 M) | 224x224 | 4.096 | `other` (no confirmada) | ONNX |
+| ResNet-50 (TorchVision) | ~25,6 M | 224x224 | 2.048 | BSD-3-Clause (software); pesos sujetos a terminos de ImageNet | PyTorch / ONNX |
+| ViT-B/16 (TorchVision) | ~86 M | 224x224 | 768 | BSD-3-Clause (software); pesos sujetos a terminos de ImageNet | PyTorch / ONNX |
+| CLIP ViT-B/32 (OpenAI) | ~151 M | 224x224 | 512 | MIT (pesos y codigo) | PyTorch / ONNX |
 
-La comparacion cuantitativa de rendimiento entre estas alternativas no esta disponible en la informacion proporcionada. Cualitativamente, AlexNet es anterior a ResNet y a los encoders basados en transformer, y su uso aqui es como referencia historica, no como opcion competitiva en calidad de embedding.
+La comparativa se limita a arquitecturas de extraccion de caracteristicas visuales ampliamente disponibles; los datos de licencia de los pesos de ImageNet en TorchVision deben verificarse en la fuente antes de su reutilizacion, igual que advierte la model card de este paquete.
 
 ## Limitaciones y advertencias
 
-- El modelo fue entrenado para clasificacion en ImageNet, no para interpretacion cultural o historica; la model card lo advierte explicitamente.
-- La proximidad entre caracteristicas CNN no demuestra autoria comun, identidad ni significado compartido; no debe usarse para inferir esas relaciones.
-- Cambiar los ajustes de resize, interpolacion o rounding produce embeddings distintos; el `config.yaml` es la fuente autoritativa y la normalizacion no debe aplicarse dos veces.
-- Licencia ambigua: el identificador es `other` y el autor declara que no afirma licencia para los pesos preentrenados. La ausencia de fichero `LICENSE` en el repositorio no debe interpretarse como permiso ni como prohibicion, por lo que el uso comercial requiere verificacion juridica previa.
-- No hay informacion sobre sesgos; al derivar de ImageNet, es razonable esperar los sesgos de ese dataset, pero no se documentan.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de falsa similitud: vectores cercanos no implican equivalencia semantica.
-- El alcance de modalidad es exclusivamente imagen; no admite texto, audio ni video.
-- La version es 0.1.0 con 51 descargas y sin likes: ecosistema minimo, poca validacion externa y riesgo de que el contrato de runtime cambie entre versiones del esquema.
-- Depende del entorno EIDORA Desktop y de la version instalada de ONNX Runtime para la disponibilidad real de ejecucion.
+- Sesgo hacia apariencias de objetos de ImageNet: las caracteristicas pueden favorecer apariencias familiares de objetos frente a categorias historicas o culturales de interes, tal como advierte el autor.
+- Calidad de imagen sensible: bordes, fondos, danos y calidad de reproduccion pueden alterar las similitudes; conviene recortar detalles individuales antes de compararlos.
+- El recorte central a 224x224 puede excluir la parte relevante de la imagen; los controles avanzados permiten cambiarlo, pero alteran los embeddings.
+- Solo se procesa el primer fotograma de imagenes animadas y la primera pagina de documentos multipagina.
+- Riesgo de interpretacion erronea: los grupos en una proyeccion no establecen por si mismos sujeto, autoria, fecha o procedencia compartidos.
+- Licencia no confirmada para los pesos preentrenados: la licencia BSD-3-Clause de TorchVision cubre el software, no necesariamente cada archivo de pesos; hay que consultar la fuente del checkpoint y los terminos de ImageNet antes de redistribuir o reutilizar comercialmente.
+- No es un modelo generativo ni de lenguaje: no admite tool calling, agentes ni razonamiento multi-paso.
+- No se documentan pruebas de todos los proveedores de ejecucion declarados; la disponibilidad depende del runtime, sistema operativo y hardware.
+- Ausencia de benchmarks publicados en la informacion disponible, lo que impide cuantificar su rendimiento frente a alternativas modernas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EIDORA/AlexNet_IN1k
-- Documentacion de AlexNet en TorchVision: https://pytorch.org/vision/stable/models/generated/torchvision.models.alexnet.html
-- Pesos originales (IMAGENET1K_V1): https://download.pytorch.org/models/alexnet-owt-7be5be79.pth
+- Configuracion del paquete: https://huggingface.co/EIDORA/AlexNet_IN1k/blob/main/config.yaml
+- Checkpoint de origen (TorchVision AlexNet): https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.alexnet.html
+- Pesos preentrenados IMAGENET1K_V1: https://download.pytorch.org/models/alexnet-owt-7be5be79.pth
+- Receta de entrenamiento de TorchVision: https://github.com/pytorch/vision/tree/main/references/classification#alexnet-and-vgg
 - Paper original (NeurIPS 2012): https://proceedings.neurips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html
+- Sitio web de EIDORA: https://www.eidora.org/

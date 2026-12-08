@@ -2,81 +2,83 @@
 
 ## Resumen
 
-BlueMagpie-TTS es un modelo de síntesis de voz (text-to-speech) desarrollado por OpenFormosa, orientado a la generación de habla en mandarín y en texto mixto mandarín/inglés (code-switching). Se distribuye como un checkpoint de inferencia V1 bajo licencia Apache 2.0, con la salvedad de que los vectores de hablante incluidos quedan excluidos de dicha licencia y se restringen a uso de investigación. El modelo resuelve el problema de la síntesis bilingüe natural en un contexto donde la mayoría de sistemas TTS abiertos están optimizados para un único idioma.
+BlueMagpie-TTS es un modelo de síntesis de voz (text-to-speech) desarrollado por OpenFormosa, orientado a la generación de habla en mandarín y en texto mixto mandarín/inglés (code-switching). Se distribuye como un artefacto de inferencia completo que incluye pesos del modelo, pesos del AudioVAE, tokenizer, configuración y documentación de uso, bajo licencia Apache 2.0. El repositorio ocupa 31,5 GB y acumula 1341 descargas y 30 likes en Hugging Face.
 
-La relevancia actual del modelo radica en su soporte explícito de code-switching chino-inglés y en su diseño de condicionamiento por hablante: permite generar voz a partir de un único embedding de referencia extraído de audio, sin necesidad de transcripción del clip de referencia. El repositorio ocupa 31,5 GB e incluye pesos del modelo, pesos del AudioVAE, tokenizer, configuración y documentación de uso, pero no estado de optimizador, registros de entrenamiento ni metadatos del dataset.
+El modelo se apoya en una arquitectura de generación latente con decodificación mediante AudioVAE y ofrece dos modos de condicionamiento mutuamente excluyentes: centroid-only (a partir de un vector de hablante precalculado) y speaker-reference-audio-only (a partir de un audio de referencia del que se extrae un embedding ventaneado, sin necesidad de transcripción). Esta separación de modos y la política de parada configurable (umbral y número de aciertos consecutivos) lo hacen especialmente adecuado para evaluación reproducible y para despliegues con control fino de la duración generada.
 
-La librería de inferencia es propia (`bluemagpie`), distribuida vía GitHub, y el modelo se sirve también en un Space de Hugging Face con un perfil de parada distinto al de evaluación offline. No se han publicado en la información disponible datos sobre arquitectura interna, número de parámetros ni longitud de contexto.
+Su relevancia actual radica en el soporte nativo de code-switching chino-inglés, un escenario poco cubierto por modelos TTS multilingües genéricos, y en la inclusión de un endpoint de demo con guardas de inferencia separadas de los valores por defecto de evaluación offline. No se han publicado detalles sobre el número de parámetros ni sobre los datos de entrenamiento en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo generativo de audio con AudioVAE y condicionamiento por embedding de hablante de 192 dimensiones) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (procesa texto por fragmentos; CLI con `--chunk-chars` configurable, por defecto 80 caracteres) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | chino (mandarín) e inglés, incluido texto mixto mandarín/inglés |
-| Licencia | Apache 2.0 (vectores de hablante incluidos excluidos; solo investigación) |
-| Formato de pesos | no disponible (checkpoint PyTorch; incluye pesos del modelo y del AudioVAE, tokenizer y config) |
+| Arquitectura | Generativa latente con decodificador AudioVAE (detalles del backbone no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (procesa texto por fragmentos; CLI con chunk de 80 caracteres por defecto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | chino (mandarín) e inglés; texto mixto mandarín/inglés |
+| Licencia | Apache 2.0 (vectores de hablante incluidos excluidos; solo uso de investigación) |
+| Formato de pesos | no disponible (checkpoint PyTorch; pesos del modelo y del AudioVAE, tokenizer y config) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de que se trata de un sistema TTS con un componente AudioVAE para la representación y decodificación de audio, y un mecanismo de condicionamiento por embedding de hablante. El condicionamiento se realiza mediante un vector de 192 dimensiones L2-normalizado, que puede provenir de un centroide precalculado o de un embedding extraído de audio de referencia con ventanas de 3,0 s y salto de 1,5 s (`speaker_embedding_from_wav`). El modelo opera con un número configurable de pasos de inferencia (`inference_timesteps`, por defecto 10) y guiado por classifier-free guidance (`cfg_value`, por defecto 2,0).
+La información disponible describe el artefacto de inferencia, no los detalles de entrenamiento. El modelo emplea un esquema de generación latente: el texto objetivo se procesa junto con un condicionamiento de hablante (un vector de 192 dimensiones, normalizado L2, en el caso del Speaker B alojado) y se generan latentes que un AudioVAE decodifica a forma de onda a la frecuencia de muestreo nativa del modelo (`model.sample_rate`). La generación se controla mediante `cfg_value` (classifier-free guidance, 2.0 por defecto), `inference_timesteps` (10 por defecto) y una política de parada basada en `stop_threshold` y `stop_consecutive`.
 
-No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El repositorio excluye explícitamente el estado de optimizador, el estado del scheduler, los logs de entrenamiento, los registros privados de hablantes y los metadatos del dataset de entrenamiento. La release se describe como una "selected two-mode recovery release", lo que sugiere que las ramas experimentales se descartan cuando degradan la ruta de referencia de hablante en producción.
+No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineación. El repositorio declara explícitamente que no incluye estado del optimizador, estado del scheduler, logs de entrenamiento, registros privados de hablantes, configuraciones locales ni metadatos de los datos de entrenamiento. La release se describe como una "recovery release" de dos modos, en la que las ramas experimentales no se promocionan si degradan la ruta de referencia de hablante en producción.
+
+Como innovación destacable, el modo speaker-reference-audio-only extrae un embedding promediado por ventanas (3,0 s de ventana, 1,5 s de salto) y lo reutiliza para toda la petición, sin requerir transcripción de la referencia. La demo alojada aplica una política de parada adaptativa distinta de la de evaluación offline: arranca en 0,50, baja el umbral solo tras el 75 % de la duración estimada a ritmo nativo, llega a 0,05 al 95 % y acepta un único acierto de parada, con la generación limitada a la estimación nativa más un paso latente.
 
 ## Capacidades
 
-- Síntesis de voz en mandarín y en texto mixto mandarín/inglés (code-switching), con preservación de puntuación en el pipeline de texto largo.
-- Dos modos de condicionamiento mutuamente excluyentes: solo centroide (`centroid-only`) y solo audio de referencia de hablante (`speaker-reference-audio-only`).
-- Extracción de embedding de hablante desde un clip de referencia de al menos 3 segundos, sin necesidad de transcripción del audio de referencia.
-- Control de parada de generación mediante umbral (`stop_threshold`) y número de aciertos consecutivos (`stop_consecutive`), con política distinta para evaluación offline (0,65 / 2) y para el endpoint interactivo del Space (umbral inicial 0,50 que baja progresivamente hasta 0,05).
-- Generación de texto largo mediante CLI, con fragmentación por caracteres, pausas conscientes de la puntuación, crossfade entre fragmentos y ajuste de RMS por fragmento.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, visión, audio de entrada o modo de pensamiento.
+- Síntesis de voz en mandarín y en texto mixto mandarín/inglés (code-switching), incluyendo frases como "這是 AI TTS code switching 測試。".
+- Condicionamiento de hablante por dos vías: vector centroid precalculado o audio de referencia (mínimo 3 segundos) del que se extrae el embedding sin transcripción.
+- Control fino de la generación: `cfg_value`, `inference_timesteps`, `stop_threshold` y `stop_consecutive`.
+- Síntesis de texto largo mediante CLI, con troceado por caracteres (`--chunk-chars 80`, `--min-chunk-chars 12`), pausas conscientes de puntuación, crossfade entre fragmentos (`--crossfade-ms 80`), igualación de RMS por fragmento (`--chunk-rms-match-db 4`) y duración mínima derivada de una tasa objetivo (`--target-chars-per-sec 4.0`).
+- Reutilización de un único embedding de hablante a lo largo de todos los fragmentos en la síntesis de formato largo, preservando la identidad de voz.
+- Modo de reintento opcional (`retry_badcase`) desactivado por defecto en la ruta estándar; la demo no ejecuta ASR, verificación de hablante, reranking de candidatos ni reintentos de validación de salida.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada distinto de la referencia de hablante, ni modo de razonamiento.
 
 ## Casos de uso
 
-- Síntesis de voz bilingüe para asistentes: el modelo genera habla en mandarín con inserción natural de términos en inglés, adecuado para interfaces conversacionales dirigidas a usuarios bilingües en Taiwán o comunidades chinas en entornos anglófonos.
-- Clonación de voz con consentimiento: a partir de un clip de referencia de 3 segundos se extrae un embedding de 192 dimensiones que condiciona toda la generación, lo que permite construir una voz consistente para un hablante sin reentrenar el modelo.
-- Audiolibros y contenido largo en mandarín: el CLI `scripts/generate_tts.py` fragmenta el texto (por defecto 80 caracteres por fragmento, mínimo 12), reutiliza el mismo embedding de hablante en todos los fragmentos y aplica crossfade de 80 ms y ajuste de RMS de 4 dB para mantener coherencia prosódica y de volumen.
-- Localización de vídeo y doblaje: el soporte de code-switching permite doblar contenido que mezcla frases en mandarín e inglés sin cambiar de modelo ni de voz entre segmentos.
-- Investigación en TTS multilingüe: la separación entre modos de condicionamiento (centroide frente a audio de referencia) facilita experimentos controlados sobre el impacto del condicionamiento de hablante en la calidad de síntesis.
-- Evaluación reproducible de sistemas TTS: la política de parada fija (`stop_threshold=0.65`, `stop_consecutive=2`, sin retry ni best-of-N) permite comparar resultados de forma determinista entre ejecuciones.
-- Demos interactivas: el Space alojado expone el checkpoint con una política de parada adaptativa que corrige el ritmo de reproducción solo después de detener la generación, evitando que el control de tempo alargue el audio.
+- Síntesis de contenido editorial bilingüe: artículos o guiones que mezclan mandarín e inglés pueden convertirse a audio sin cambiar de modelo ni de voz, aprovechando el soporte nativo de code-switching.
+- Audiolibros y narración de formato largo: el CLI trocea el texto preservando puntuación, reutiliza un solo embedding de hablante y aplica crossfade y nivelación de RMS, lo que produce una locución continua y homogénea en archivos de decenas de minutos.
+- Localización de vídeo y pódcast: con un clip de referencia de al menos 3 segundos del hablante original (con su consentimiento) se puede generar una pista de voz alternativa manteniendo el timbre, sin necesidad de transcripción de la referencia.
+- Pruebas A/B de voces en producto: el modo centroid-only permite fijar un vector de hablante reproducible y comparar variantes de texto o de parámetros de decodificación con condiciones controladas.
+- Evaluación reproducible de TTS: los valores por defecto de evaluación offline (`stop_threshold=0.65`, `stop_consecutive=2`, `retry_badcase=False`) permiten repetir experimentos sin selección de candidatos ni best-of-N, lo que facilita la comparación entre configuraciones.
+- Generación de avisos y locuciones cortas en aplicaciones: frases como "今天的會議改到下午三點。" se sintetizan en una sola llamada con 10 pasos de inferencia y CFG 2.0, un coste bajo por petición.
+- Investigación en control de duración: la política de parada adaptable de la demo (umbral decreciente ligado al porcentaje de duración estimada) sirve como referencia para estudiar el equilibrio entre cortes prematuros y habla sobrante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 31,5 GB, lo que da una cota inferior del espacio en disco necesario; la VRAM dependerá de si se carga en `float32`, `float16` o `bfloat16`, dato no especificado.
-- El ejemplo de la model card usa `device="cuda"` sin indicar GPU concreta.
-- GPU recomendadas: no disponible. Por el tamaño del artefacto, es probable que requiera GPU de datacenter (A100, H100) o GPUs consumer de gama alta con suficiente VRAM, pero no se confirma en la información proporcionada.
-- Opciones de despliegue: librería propia `bluemagpie` (instalable con `pip install -e ".[speaker]"`), más `soundfile` para escritura de audio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Se conoce el número de pasos de inferencia por defecto (10) y el valor de CFG (2,0), pero no se publican tiempos por segundo de audio generado.
+- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 31,5 GB, pero ese tamaño incluye pesos del modelo, pesos del AudioVAE, tokenizer y config, y no equivale a la VRAM necesaria en ejecución.
+- GPU recomendadas: no disponibles en la información proporcionada. El ejemplo de la model card usa `device="cuda"` sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: no confirmada; no se indica si el checkpoint cabe en tarjetas de 8, 16 o 24 GB.
+- Opciones de despliegue: la librería propia `bluemagpie` (instalación con `pip install -e ".[speaker]"` más `soundfile`), carga mediante `BlueMagpieModel.from_local`, descarga del snapshot con `huggingface_hub`, y CLI `scripts/generate_tts.py` para texto largo. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Solo se conocen los parámetros que influyen en el coste, como `inference_timesteps=10` y el troceado por caracteres del CLI.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (TTS bilingüe chino-inglés con condicionamiento por embedding de hablante) ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La información proporcionada no incluye datos de parámetros, contexto ni rendimiento de modelos alternativos de TTS con code-switching chino-inglés, por lo que no es posible establecer una comparación con cifras verificables.
 
 ## Limitaciones y advertencias
 
-- Los vectores de hablante incluidos en el repositorio están excluidos de la licencia Apache 2.0 y se restringen a uso de investigación; su uso comercial requiere verificación adicional por parte del usuario.
-- El modelo solo debe usarse con voces propias o con audio de referencia cuyo hablante haya dado consentimiento explícito.
-- El clip de referencia debe tener al menos 3 segundos; clips más cortos pueden degradar la calidad del embedding.
-- El modo `speaker-reference-audio-only` usa un único embedding promediado por ventanas para toda la petición, lo que puede perder variaciones prosódicas locales del hablante de referencia.
+- Solo se documentan chino (mandarín) e inglés; no hay evidencia de soporte para otras lenguas ni para variedades distintas del mandarín.
+- Los vectores de hablante incluidos en el paquete están excluidos de la licencia Apache 2.0 y quedan restringidos a uso de investigación; el uso comercial de esas voces concretas no está cubierto.
+- Es obligatorio disponer de permiso del hablante para usar audio de referencia o centroides; la model card exige usar solo la propia voz o voces con consentimiento explícito.
+- Riesgo de alucinación acústica y de artefactos en la salida: la propia política de parada (umbrales, aciertos consecutivos, límite de duración) existe para contener habla sobrante o cortes prematuros, lo que indica que el modelo puede generar de más o de menos sin ese control.
+- La política de parada de la demo y la de evaluación offline son distintas; replicar resultados exige fijar explícitamente los parámetros y no mezclar perfiles.
+- El modo speaker-reference-audio-only usa un único embedding promediado para toda la petición, de modo que no reproduce variaciones prosódicas del hablante de referencia más allá del timbre global.
 - Los tokens de referencia en bruto se describen como una ruta de investigación evaluada por separado, no como una función estable de producción.
-- La política de parada del Space interactivo (umbral adaptativo desde 0,50 hasta 0,05) difiere de la de evaluación offline (0,65 / 2); los resultados entre ambos entornos no son directamente comparables.
-- El endpoint del Space no ejecuta ASR, verificación de hablante, reranking de candidatos ni reintentos de validación de salida, por lo que no aplica salvaguardas adicionales sobre el contenido generado.
-- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones de contexto o idioma más allá del par zh/en.
-- El repositorio no incluye metadatos del dataset de entrenamiento, lo que impide auditar la composición de los datos.
-- No se especifican requisitos de VRAM ni GPUs soportadas, lo que dificulta planificar el despliegue.
+- No se publican detalles de entrenamiento, sesgos del dataset ni evaluaciones de robustez, lo que impide auditar el comportamiento del modelo en dominios o acentos no representados.
+- El repositorio es un artefacto de inferencia: no permite continuar el entrenamiento ni reproducir el pipeline de datos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenFormosa/BlueMagpie-TTS
-- Repositorio GitHub: https://github.com/OpenFormosa/BlueMagpie-TTS
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/voidful/BlueMagpie-TTS-Demo
+- Repositorio de código: https://github.com/OpenFormosa/BlueMagpie-TTS
+- Demo alojada: https://huggingface.co/spaces/voidful/BlueMagpie-TTS-Demo

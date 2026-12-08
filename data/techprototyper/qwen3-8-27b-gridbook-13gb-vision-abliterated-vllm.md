@@ -2,114 +2,103 @@
 
 ## Resumen
 
-Este checkpoint es un derivado abliterado (sin censura) del modelo cuantizado GridBook de Qwen3.8-27B, publicado por TechPrototyper con licencia Apache 2.0. No es un reentrenamiento: parte del checkpoint cuantizado de rdtand y le trasplanta pesos de un donante BF16 abliterado, recodificándolos sobre la misma malla de cuantización. El resultado conserva la cabecera safetensors bit a bit idéntica a la del padre y el mismo tamaño de archivo; solo cambian 113 de 1363 tensores. Frente al release original de rdtand, esta variante reincorpora la torre de visión (333 tensores, 921.500.008 bytes, BF16, en un archivo `visual.safetensors` independiente) y 15 tensores de cabezas MTP.
+Qwen3.8-27B-GridBook-13GB-vision-abliterated-vllm es un derivado cuantizado y "abliterated" del modelo Qwen3.8-27B de Qwen, publicado por el usuario TechPrototyper en Hugging Face. La innovación principal no es la abliteración (eliminación de comportamientos de rechazo mediante ablación direccional de rango 1 con Heretic), sino el hecho de que esta se aplica **dentro del formato de cuantización original**, sin recuantizar: se trasplantan pesos de un donante BF16 abliterado al checkpoint cuantizado existente y se recodifican sobre la misma rejilla de cuantización (mismos codebooks, mismo ancho de palabra de código por tensor, mismo tamaño en bytes). Solo cambian 113 de 1363 tensores y la cabecera safetensors es idéntica bit a bit a la del padre.
 
-El recuento real de parámetros en safetensors es de 13.533.806.192, muy por debajo del "27B" que sugiere el nombre de la ficha. La arquitectura es híbrida (16 capas de atención, 48 capas SSM y 64 MLP) y la cuantización es desigual por diseño: 355 de las 496 capas lineales del cuerpo usan `FP8_CB_K28`, mientras que 42 caen en formatos NVFP4 de 12 a 18 bits de palabra código. La media declarada es de 3,604 bpp en las lineales del cuerpo y 3,855 bpp sobre todas las unidades asignadas.
+El modelo subyacente es una arquitectura híbrida `Qwen3_5ForConditionalGeneration` de 64 capas (16 capas de atención, 48 capas SSM y 64 MLPs), con torre de visión incluida (333 tensores, 921.500.008 bytes, BF16 passthrough en un archivo `visual.safetensors` separado) y cabezas MTP. La cuantización GridBook, desarrollada por Robert Tand (`rdtand`), es una cuantización por vectores de producto contra codebooks sobre una rejilla hardware, con un asignador AQUA que elige formato y ancho de código por cada capa Linear. El resultado: un cuerpo de 13 GB que, con la torre de visión cargada y caché KV NVFP4, cabe en una RTX 5090 de 32 GB con 262.144 tokens de contexto servidos y 760.477 tokens de presupuesto de caché KV.
 
-Su relevancia práctica está en el presupuesto de memoria: con 14,07 GiB de pesos residentes medidos en una RTX 5090 de 32 GB (sm_120), quedan 760.477 tokens de caché KV, se sirven secuencias de hasta 262.144 tokens y se sostienen 2,90 peticiones concurrentes a contexto completo. Es decir, un modelo con torre de visión y contexto de un cuarto de millón de tokens sobre una única GPU de consumo.
+La relevancia actual reside en la combinación de tres factores: un modelo de 27B con visión y contexto de un cuarto de millón de tokens ejecutándose en una GPU de consumo; una técnica de abliteración que preserva el artefacto de despliegue validado; y un formato de cuantización mixta (FP8 y NVFP4 con codebooks) que reporta 3.604 bpp sobre las Linears del cuerpo. Es un checkpoint claramente orientado a experimentación e inferencia local, no a producción generalista.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration; híbrida con 64 capas: 16 de atención, 48 SSM y 64 MLP |
-| Parámetros totales | 13.533.806.192 (recuento real en safetensors); el nombre de la ficha indica 27B |
-| Parámetros activos | no aplica (no es un modelo MoE; es una arquitectura híbrida atención/SSM) |
-| Longitud de contexto | 262.144 tokens de secuencia máxima servida (presupuesto de caché KV medido de 760.477 tokens en RTX 5090) |
-| Tipos de cuantización | GridBook (`quant_method=gridbook`, `format=nvfp4_cb`, `layout_version=2`, contrato `nvfp4_w4a4`); escalera por capa: FP8_CB_K28 (355), FP8_CB_K48 (94), NVFP4_CB_K16 (20), NVFP4_CB_K12 (8), NVFP4_CB_K14 (8), NVFP4_CB_K18 (6), FP8_CB_K32 (4), FP8_CB_K40 (1); `lm_head` en FP8 E4M3 con escala por fila; `model.embed_tokens` y torre de visión en BF16 |
+| Arquitectura | Híbrida `Qwen3_5ForConditionalGeneration`: 64 capas (16 atención, 48 SSM, 64 MLPs) |
+| Parametros totales | 13.533.806.192 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens servidos (presupuesto de caché KV de 760.477 tokens) |
+| Tipos de cuantizacion | GridBook product-vector quantization: FP8_CB_K28, FP8_CB_K48, NVFP4_CB_K16, NVFP4_CB_K12, NVFP4_CB_K14, NVFP4_CB_K18, FP8_CB_K32, FP8_CB_K40; `lm_head` en FP8 E4M3 con escala por fila; `embed_tokens` en BF16; torre de visión en BF16; contrato de ejecución `nvfp4_w4a4` |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (cabecera idéntica a la del checkpoint padre), `visual.safetensors` separado, codebooks en `cb_codebooks.pqcb`; librería declarada: vllm |
-| Precisión media | 3,604 bpp en las 496 lineales del cuerpo; 3,855 bpp sobre todas las unidades asignadas |
-| Configuración de cuantización | 9 grupos de configuración, 224 entradas `ignore`, 128 módulos objetivo de abliteración |
-| Tensores | 1363 en total; 113 modificados respecto al padre; 333 de la torre de visión; 15 de cabezas MTP |
-| Tamaño del repositorio | 15,7 GB |
-| Pipeline | image-text-to-text |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-10-03 |
+| Formato de pesos | safetensors (repo de 15,7 GB; `visual.safetensors` separado); requiere plugin out-of-tree de vLLM (GridBook) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento desde cero: el modelo es un derivado. La arquitectura del contenedor es `Qwen3_5ForConditionalGeneration`, un transformer híbrido de 64 capas en el que conviven 16 capas de atención, 48 capas de modelo de espacio de estados (SSM) y 64 MLP. La cuantización se declara con `quant_method=gridbook`, `format=nvfp4_cb`, `layout_version=2`, 9 grupos de configuración y 224 entradas `ignore`; los codebooks viven en `cb_codebooks.pqcb` y el contrato de ejecución es `nvfp4_w4a4`. La torre de visión se transporta como `visual.safetensors` en BF16 (333 tensores, 921.500.008 bytes) y no participa en la edición de abliteración.
+El modelo es un transformer híbrido con 64 capas que combina 16 capas de atención con 48 capas de espacio de estados (SSM) y 64 MLPs, bajo la clase `Qwen3_5ForConditionalGeneration`. La cuantización GridBook asigna a cada una de las 496 Linears del cuerpo su propio formato y ancho de código mediante el asignador AQUA, que evalúa cada candidato por el coste real en pérdida en lugar de aplicar una precisión uniforme. La distribución resultante es deliberadamente desigual: 355 Linears en `FP8_CB_K28`, 94 en `FP8_CB_K48`, 20 en `NVFP4_CB_K16`, 8 en `NVFP4_CB_K12`, 8 en `NVFP4_CB_K14`, 6 en `NVFP4_CB_K18`, 4 en `FP8_CB_K32` y 1 en `FP8_CB_K40`. El autor del formato reporta 3.604 bpp sobre las Linears del cuerpo y 3.855 bpp sobre todas las unidades asignadas. La configuración incluye `quant_method=gridbook`, `format=nvfp4_cb`, `layout_version=2`, 9 grupos de configuración, 224 entradas `ignore` y codebooks en `cb_codebooks.pqcb`.
 
-El procedimiento es una abliteración en formato. El donante es un modelo BF16 abliterado de `Qwen/Qwen3.8-27B` generado con Heretic en modo ARA (ablación direccional de rango 1, con adaptadores PEFT reales fusionados a BF16 denso). El conjunto objetivo son los 128 módulos que escriben en el flujo residual: `o_proj` (16, atención), `out_proj` (48, SSM) y `down_proj` (64, MLP). De esos 128, solo 15 se sitúan en mallas gruesas (`NVFP4_CB_K12/14/16`, `FP8_CB_K32/K40`); la model card se trunca al detallar el resto. En lugar de recuantizar, los pesos del donante se recodifican sobre la malla original, de modo que se mantienen los mismos codebooks, el mismo ancho de palabra código por tensor, el mismo número de bytes por superbloque y el mismo renderer.
-
-El autor justifica la decisión con dos mediciones. Primero, reejecutar un asignador sobre pesos cambiados produce un modelo distinto con el mismo presupuesto: en el modelo hermano basado en Gemma, a 6,000 bpp idénticos, el asignador eligió 246/116/48 tensores en lugar de los 234/135/41 desplegados. Segundo, la cuantización no destruye la abliteración: un donante BF16 abliterado puntuó 33 rechazos duros y ese mismo donante recuantizado puntuó 24, medidos sobre una misma ruta de API, un mismo conjunto de prompts y un mismo clasificador.
+El proceso de abliteración parte de un donante BF16 de Qwen3.8-27B producido con Heretic en modo ARA (ablación direccional de rango 1, adaptadores PEFT reales fusionados a BF16 denso). El conjunto objetivo son las Linears que escriben en el flujo residual: `o_proj` (16, atención) y las proyecciones equivalentes en las capas SSM y MLPs. Los pesos se trasplantan al checkpoint cuantizado y se recodifican sobre la rejilla original, preservando codebooks, ancho de palabra de código, número de bytes por superbloque y renderer. El autor documenta que la cuantización no destruye la abliteración: un donante BF16 abliterado puntuó 33 rechazos duros y el mismo donante recuantizado puntuó 24, sobre un mismo conjunto de prompts y un mismo clasificador. No se dispone de datos sobre el número de tokens de entrenamiento ni la composición del dataset del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno.
-- Entrada de imagen y texto (`image-text-to-text`) mediante la torre de visión BF16 incluida.
-- Contexto largo operativo: en la prueba needle-in-haystack obtuvo 3/3 a 32k (28.889 tokens) y 3/3 a 128k (115.436 tokens).
-- Reducción del comportamiento de rechazo por abliteración sobre los módulos que escriben en el flujo residual; el autor lo etiqueta como uncensored.
-- Cabezas MTP presentes (15 tensores). La información disponible no detalla su función ni si se emplean para decodificación especulativa.
-- Soporte de tool calling o function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponible; no se declaran idiomas en la ficha.
-- Modo thinking explícito: no disponible en la información.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Procesamiento de imagen y texto (`image-text-to-text`) mediante torre de visión BF16 de 333 tensores.
+- Contexto largo: hasta 262.144 tokens servidos, con recuperación verificada en pruebas needle-in-haystack a 32k y 128k.
+- Comportamiento "abliterated"/"uncensored": reducción de rechazos mediante ablación direccional, orientado a usos donde el filtrado por defecto resulta limitante.
+- Cabezas MTP (multi-token prediction) presentes en el checkpoint.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de contexto largo en una sola GPU de consumo: con 14,07 GiB de pesos residentes en una RTX 5090 de 32 GB y 760.477 tokens de presupuesto de caché KV, se pueden mantener conversaciones o análisis de documentos de cientos de miles de tokens sin repartir el modelo entre varias tarjetas.
-- Análisis de documentación extensa y RAG de gran volumen: los 262.144 tokens de secuencia máxima permiten insertar contratos, expedientes o bases de código completas en una única petición, con recuperación fiable demostrada a 128k.
-- Procesamiento de imágenes junto a texto: la torre de visión permite tareas de descripción, extracción de información o preguntas sobre imágenes en la misma llamada, aunque no hay evaluaciones publicadas de calidad en visión.
-- Investigación sobre cuantización extrema: el checkpoint sirve para estudiar cuánta degradación introduce una escalera de 12 a 48 bits de palabra código frente a FP8 uniforme, y para reproducir el método de edición en formato sobre una malla ya validada.
-- Red teaming y evaluación de alineación: al ser un derivado abliterado, es un artefacto útil para medir la eficacia de la ablación direccional y comparar tasas de rechazo, siempre en un entorno aislado y no orientado a usuarios finales.
-- Servicio con vLLM y concurrencia moderada: la medición de 2,90 peticiones simultáneas a contexto completo con caché KV en NVFP4 permite planificar un endpoint de baja concurrencia y contexto muy alto en hardware de gama de consumo.
-- Prototipado con presupuesto de VRAM ajustado: sustituye a un despliegue BF16 de aproximadamente 54 GB en la fase de validación funcional, a cambio de asumir la pérdida de fidelidad de la cuantización.
+- **Inferencia local de contexto largo en GPU de consumo**: con 14,07 GiB de pesos residentes y 760.477 tokens de caché KV en una RTX 5090 de 32 GB, permite procesar documentos extensos (manuales, expedientes, bases de código) en una sola pasada sin fragmentar en trozos.
+- **Análisis de documentos con imagen y texto**: la torre de visión permite extraer información de capturas, diagramas o páginas escaneadas combinadas con instrucciones textuales largas, útil para digitalización de archivos técnicos.
+- **Investigación sobre alineación y seguridad**: el checkpoint abliterated sirve como artefacto de estudio para medir cómo varía la tasa de rechazo entre un donante BF16 y su versión cuantizada, con la ventaja de que el formato es idéntico al de despliegue.
+- **Prototipado de pipelines RAG de ventana amplia**: la ventana de 262.144 tokens permite inyectar decenas de fragmentos recuperados sin recortes agresivos, reduciendo la pérdida de contexto en sistemas de recuperación aumentada.
+- **Evaluación de cuantización mixta**: investigadores pueden comparar el comportamiento de la escalera de 19 peldaños (FP8_CB_K28 frente a NVFP4_CB_K16, por ejemplo) sobre tareas concretas, ya que la asignación por capa está documentada y es reproducible.
+- **Despliegue de asistentes conversacionales sin filtrado por defecto**: para entornos controlados donde se requiere que el modelo no rechace peticiones legítimas sobre temas sensibles (ficción, análisis de seguridad, contenido para adultos consentido), con la advertencia de que la abliteración no elimina sesgos ni alucinaciones.
+- **Concurrencia moderada en una sola GPU**: con 2,90× de concurrencia a contexto completo, admite un pequeño equipo de usuarios simultáneos sobre una única tarjeta, adecuado para demos internas y entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Configuración | Resultado |
-|---|---|---|
-| Needle-in-haystack a 32k | Profundidades 0,1 / 0,5 / 0,9; 28.889 tokens | 3/3 (6,1–6,8 s) |
-| Needle-in-haystack a 128k | 115.436 tokens | 3/3 (35,3–39,5 s) |
-| Concurrencia a contexto completo | Presupuesto de 760.477 tokens de KV | 2,90× |
-| Precisión media, lineales del cuerpo | 496 lineales | 3,604 bpp |
-| Precisión media, todas las unidades | Unidades asignadas | 3,855 bpp |
-| Pesos residentes en VRAM | RTX 5090, 32 GB, sm_120, torre de visión cargada, KV en NVFP4 | 14,07 GiB |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí reporta mediciones de despliegue y recuperación en contexto:
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks académicos estándar en la información disponible. Tampoco hay comparación numérica de calidad frente a `Qwen/Qwen3.8-27B` en BF16 ni frente al checkpoint padre sin abliterar.
+| Prueba | Resultado |
+|---|---|
+| Pesos residentes (RTX 5090, 32 GB, sm_120) | 14,07 GiB |
+| Presupuesto de caché KV | 760.477 tokens |
+| Longitud máxima de secuencia servida | 262.144 tokens |
+| Concurrencia a contexto completo | 2,90× |
+| Needle-in-haystack @ 32k (profundidades 0,1/0,5/0,9) | 3/3 (28.889 tokens, 6,1–6,8 s) |
+| Needle-in-haystack @ 128k | 3/3 (115.436 tokens, 35,3–39,5 s) |
+| Bits por peso (Linears del cuerpo) | 3.604 bpp |
+| Bits por peso (todas las unidades asignadas) | 3.855 bpp |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,07 GiB de pesos residentes medidos con la torre de visión cargada. El repositorio ocupa 15,7 GB en disco.
-- GPU validada: una RTX 5090 de 32 GB (sm_120), con caché KV en NVFP4 y 760.477 tokens de presupuesto.
-- El nombre del checkpoint padre (`...gridbook-13GB-5080-vllm`) referencia una configuración con RTX 5080; no se aportan mediciones de este derivado en esa tarjeta.
-- Compatibilidad con GPUs de 24 GB: no disponible; no hay mediciones publicadas para ese perfil.
-- Despliegue: vLLM con el plugin out-of-tree GridBook de Rob Tand. El formato `gridbook` / `nvfp4_cb` y el contrato `nvfp4_w4a4` no son compatibles con vLLM estándar sin ese plugin. La propia model card declara `inference: false`.
-- Otras opciones (llama.cpp, Ollama, TGI): no disponible; el formato de codebooks propietario no está documentado para esos motores en la información proporcionada.
-- Latencia: en las pruebas needle-in-haystack, 6,1–6,8 s a 32k (28.889 tokens) y 35,3–39,5 s a 128k (115.436 tokens).
-- Throughput en tokens por segundo: no disponible. Solo se publica la concurrencia relativa de 2,90× a contexto completo.
+- **VRAM estimada**: 14,07 GiB de pesos residentes medidos con torre de visión cargada y caché KV NVFP4; el repo ocupa 15,7 GB en disco.
+- **GPU recomendadas**: RTX 5090 (32 GB, sm_120) es la plataforma validada por el autor. GPU con menos de 32 GB no dejan margen para el contexto largo y la torre de visión simultáneamente.
+- **Cabe en GPU de consumo**: sí, en RTX 5090 de 32 GB. En tarjetas de 24 GB (RTX 4090, 3090) el margen para KV cache y visión sería muy reducido o nulo, aunque no se documenta una medición.
+- **Opciones de despliegue**: exclusivamente vLLM con el plugin out-of-tree GridBook de Robert Tand. El autor advierte explícitamente: "Do not try to run in vanilla vLLM". No hay soporte documentado para llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: needle-in-haystack a 32k en 6,1–6,8 s y a 128k en 35,3–39,5 s por consulta. No se publica throughput agregado (tokens/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Visión | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TechPrototyper/Qwen3.8-27B-GridBook-13GB-vision-abliterated-vllm | 13.533.806.192 (recuento real) | 262.144 servidos; 760.477 tokens de KV | Sí (333 tensores, 921.500.008 B, BF16) | apache-2.0 | 0 descargas, 0 likes |
-| rdtand/Qwen3.8-27B-PrismaAQUA-gridbook-13GB-5080-vllm | no disponible | no disponible | No (eliminada; solo texto) | no disponible en la información | no disponible |
-| Qwen/Qwen3.8-27B (base) | El nombre indica 27B; la model card menciona unos 54 GB en BF16 | no disponible | no disponible | no disponible en la información | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Vision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B-GridBook-13GB-vision-abliterated-vllm | 13,53 B (checkpoint) | 262.144 | GridBook mixta (FP8/NVFP4 con codebooks) | Sí | apache-2.0 | Hugging Face, requiere plugin vLLM |
+| Qwen/Qwen3.8-27B (base) | 27 B (nominal) | no disponible | BF16 | no disponible | apache-2.0 (según derivado) | Hugging Face |
+| rdtand/Qwen3.8-27B-PrismaAQUA-gridbook-13GB-5080-vllm | 13,53 B (checkpoint) | no disponible | GridBook mixta | No (torre eliminada) | no disponible | Hugging Face, plugin vLLM |
 
-No hay datos públicos de benchmarks que permitan comparar calidad entre estos tres artefactos. Las diferencias documentadas son de contenido y formato: el modelo base es BF16 sin cuantizar, el checkpoint de rdtand elimina visión y cabezas MTP, y este derivado los reincorpora y añade la abliteración en formato.
+La comparación con alternativas de otros fabricantes (Llama, Mistral, Gemma) no está disponible en la información proporcionada, ya que no se aportan datos de rendimiento comparables ni especificaciones de esos modelos en el contexto de esta ficha.
 
 ## Limitaciones y advertencias
 
-- Es un modelo abliterado: su alineación de seguridad está deliberadamente reducida. No debe exponerse a usuarios finales sin filtros adicionales, y su uso en producción orientada al público implica riesgos de contenido inapropiado.
-- No se han publicado evaluaciones estándar (MMLU, HumanEval, GSM8K) ni comparaciones de calidad frente al modelo base, por lo que el impacto real de la abliteración y de la cuantización sobre las capacidades generales es desconocido.
-- El checkpoint acumula 0 descargas y 0 likes, y fue creado y actualizado en octubre de 2026; no existe validación independiente por parte de la comunidad.
-- La model card está truncada: la descripción del conjunto objetivo se corta en "13 of", de modo que no se detalla por completo qué tensores en mallas gruesas quedaron excluidos de la edición.
-- La abliteración solo cubre los 128 módulos que escriben en el flujo residual (16 `o_proj`, 48 `out_proj`, 64 `down_proj`). La torre de visión no se modifica en absoluto, por lo que no se puede asumir un comportamiento descensor en la ruta multimodal.
-- Parte de los tensores están cuantizados en formatos muy agresivos (`NVFP4_CB_K12`, `NVFP4_CB_K14`), con la pérdida de fidelidad que eso implica en las capas afectadas.
-- La inferencia depende de un plugin out-of-tree (GridBook) y de un contrato de ejecución específico. La propia model card marca `inference: false`, lo que apunta a que no funciona con vLLM sin esa extensión.
-- Los idiomas soportados no están declarados, así que no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
-- El nombre de la ficha indica 27B mientras que el recuento real de parámetros es de 13,5B; conviene no usar el nombre como referencia de tamaño.
-- Riesgo de alucinación y sesgos: no medidos ni documentados en la información disponible. La licencia del derivado es apache-2.0, pero la cadena de modelos base (`Qwen/Qwen3.8-27B` y el checkpoint de rdtand) no declara condiciones en esta ficha, por lo que conviene verificarlas antes de un uso comercial.
+- **No ejecutable en vLLM estándar**: requiere el plugin out-of-tree GridBook; el autor lo advierte de forma explícita en la model card. Un intento de carga en vLLM vanilla fallará o producirá resultados incorrectos.
+- **Abliteración no equivale a ausencia de sesgos**: la reducción de rechazos no elimina sesgos de género, raza, religión ni ideológicos; el modelo puede generar contenido dañino o inexacto con mayor facilidad que su base.
+- **Riesgo de alucinación**: no se documentan evaluaciones de fidelidad factual; como todo modelo generativo, puede inventar datos, citas y referencias.
+- **Idiomas no documentados**: la model card no especifica la cobertura lingüística; no debe asumirse un rendimiento uniforme en castellano.
+- **Licencia**: apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del checkpoint abliterated ni sobre el cumplimiento normativo en jurisdicciones con restricciones de contenido.
+- **Formato propietario**: la cuantización GridBook depende de codebooks y un renderer concretos; la portabilidad a otros runtimes es nula sin reimplementación.
+- **Hardware muy específico**: las mediciones están hechas en sm_120 (RTX 5090); el comportamiento en arquitecturas anteriores (sm_90, sm_80) no está verificado.
+- **Artefacto de investigación**: 42 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación independiente.
+- **Trazabilidad de la abliteración**: el donante BF16 y el conjunto de prompts de evaluación no se publican en el repo, lo que impide reproducir la medición de rechazos (33 frente a 24).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TechPrototyper/Qwen3.8-27B-GridBook-13GB-vision-abliterated-vllm
-- Checkpoint padre: https://huggingface.co/rdtand/Qwen3.8-27B-PrismaAQUA-gridbook-13GB-5080-vllm
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Perfil del autor de la cuantización: https://huggingface.co/rdtand
-- Plugin GridBook para vLLM: https://github.com/RobTand/gridbook
+- Hugging Face: https://huggingface.co/TechPrototyper/Qwen3.8-27B-GridBook-13GB-vision-abliterated-vllm
+- Modelo base cuantizado (Robert Tand): https://huggingface.co/rdtand/Qwen3.8-27B-PrismaAQUA-gridbook-13GB-5080-vllm
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio del plugin GridBook: https://github.com/RobTand/gridbook
 - Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic
+- Perfil del autor de la cuantización: https://huggingface.co/rdtand

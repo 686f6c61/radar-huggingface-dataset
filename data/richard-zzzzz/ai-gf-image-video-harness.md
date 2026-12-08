@@ -2,51 +2,50 @@
 
 ## Resumen
 
-`ai-gf-image-video-harness` no es un modelo fundacional, sino un repositorio de orquestación publicado por el usuario Richard-ZZZZZ en Hugging Face. Contiene código, LoRAs, imágenes de referencia y pequeños conjuntos de ejecuciones que implementan un pipeline de generación de imágenes y vídeo condicionado por el estado de un diálogo conversacional. El objetivo declarado es servir de instantánea reproducible para continuar el desarrollo tras una migración de máquina, no distribuir pesos de un modelo entrenado desde cero.
+`Richard-ZZZZZ/ai-gf-image-video-harness` no es un modelo de pesos en el sentido habitual, sino un repositorio de código, referencias y LoRAs auxiliares (0,8 GB) para construir un pipeline de generación de imagen y vídeo condicionado por diálogo, orientado a contenido para adultos. Lo publica el usuario Richard-ZZZZZ bajo licencia MIT y con fecha de creación en octubre de 2026 y última actualización en noviembre de 2026. El repositorio acumula 36 descargas y 1 like en el momento de la consulta.
 
-El sistema encadena un extractor de estado de chat (`ChatStateExtractor`), un delta de estado visual, un supervisor y un paso de "prompt engineering" (PE) basado en Qwen para generar imágenes condicionadas. Posteriormente aplica edición multi-imagen mediante una API externa (AIAPI) o un script local `generate.py`, con soporte opcional de LoRA, y puede encadenar un paso de image-to-video (I2V) con modelos Wan o PinkCherry. El repositorio incluye referencias anatómicas, una LoRA NSFW denominada FemaledVaginus y prompts de sistema de contenido adulto.
+El sistema encadena un extractor de estado conversacional (`ChatStateExtractor`) que convierte el diálogo en un delta de estado visual, un supervisor que orquesta la generación, y un módulo denominado "Qwen PE-I2I" (image-to-image con edición de prompts) que produce imágenes condicionadas por una secuencia de referencias (imagen previa, cara, acción, anatomía y pose). Opcionalmente, la salida se anima mediante modelos de image-to-video como Wan o PinkCherry. El repositorio no incluye los pesos base (decenas de GB); estos deben obtenerse por separado según `EXTERNAL_WEIGHTS.md`.
 
-Es relevante únicamente en el contexto de investigación sobre pipelines de generación multimodal condicionada por estado conversacional y sobre integración de LoRAs en flujos de edición de imagen. No debe confundirse con un modelo de lenguaje o de difusión publicable: los pesos fundacionales (imagen, VLM, vídeo y PE) no están incluidos y deben obtenerse por separado, con un volumen de decenas de GB según indica el propio autor.
+Su relevancia es acotada: se trata de un snapshot reproducible de un proyecto personal para continuar el desarrollo tras una migración de máquina, no de un modelo entrenado y publicado con model card técnica. La información disponible no permite caracterizar arquitectura de red, número de parámetros ni datos de entrenamiento del componente generativo, que reside en dependencias externas (Qwen-Image y modelos I2V de terceros).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de orquestación (no es un modelo único): extractor de estado de chat + supervisor + Qwen PE-I2I + edición multi-imagen (AIAPI o `generate.py`) + I2V opcional (Wan/PinkCherry) |
-| Parametros totales | no disponible (los pesos fundacionales no se incluyen en el repositorio) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts y documentación están en inglés y chino) |
-| Licencia | MIT (el contenido sigue siendo NSFW; la licencia no otorga permiso en jurisdicciones que lo prohíban) |
-| Formato de pesos | safetensors para las LoRAs incluidas (`refs/loras/*.safetensors`); el resto de pesos fundacionales no se distribuyen |
+| Arquitectura | No disponible (el repositorio es un harness de orquestación; el generador subyacente es Qwen-Image PE-I2I según la model card, sin especificar variante ni arquitectura interna) |
+| Parametros totales | No disponible (los pesos base no se incluyen; el repo pesa 0,8 GB e incluye LoRA y referencias) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (la model card está en inglés y chino; no se declaran idiomas del pipeline) |
+| Licencia | MIT |
+| Formato de pesos | Safetensors para las LoRA incluidas (`refs/loras/*.safetensors`); los pesos base se obtienen externamente en formato no especificado |
 
 ## Arquitectura y entrenamiento
 
-El repositorio describe un grafo de procesamiento, no un modelo entrenado. La cadena documentada es: diálogo → `ChatStateExtractor` → delta de estado visual → supervisor → Qwen PE-I2I (con amplificación y refuerzo de microdetalle erótico cuando se activa el modo NSFW) → imágenes de condición en orden `previous? → face → action → anatomy → pose?` → edición multi-imagen vía AIAPI o `generate.py` local con LoRA opcional → I2V opcional con Wan o PinkCherry. La prioridad declarada es "action gallery > pose", descartando la imagen previa en acciones fuertes y aplicando anatomía en casos de exposición.
+La model card describe un pipeline modular, no una red neuronal única. El flujo es: diálogo → `ChatStateExtractor` → delta de estado visual → supervisor → Qwen PE-I2I (con amplificación de microdetalle erótico y refuerzo NSFW) → imágenes de condición en orden `previous? → face → action → anatomy → pose?` → edición multi-imagen vía AIAPI o `generate.py` local con LoRA opcional → I2V opcional con Wan o PinkCherry. La prioridad declarada es galería de acciones sobre pose, descartando la imagen previa en acciones fuertes y activando anatomía en exposiciones.
 
-No se aportan datos sobre volumen de entrenamiento, composición del dataset, tokens procesados ni uso de RLHF o DPO, porque el autor no entrena un modelo base. La innovación técnica destacable es la gestión explícita de estado visual derivado del diálogo y el uso de galerías de poses y acciones como condicionamiento estructurado, junto con un modo offline de simulación (`--dry-run --vlm-mock`) que permite probar el harness sin pesos fundacionales. El repositorio incluye también una nota de investigación y ficheros COMPARE de ejecuciones representativas.
+No se aportan datos sobre el entrenamiento del generador subyacente: ni número de tokens, ni composición del dataset, ni si hubo RLHF o DPO. El repositorio incluye una LoRA denominada FemaledVaginus junto con prompts de sistema NSFW y un complemento de microdetalle erótico, pero la model card no documenta su dataset de entrenamiento, hiperparámetros ni evaluación. Se menciona que `diffusers` debe ser lo bastante reciente para `QwenImage21Pipeline`, con commit fijado en `requirements.txt`, lo que sugiere dependencia de una versión concreta de la librería más que de una innovación técnica propia.
 
 ## Capacidades
 
-- Generación de imágenes condicionada por el estado extraído de una conversación multi-turno.
-- Edición multi-imagen con orden de condicionamiento configurable (rostro, acción, anatomía, pose).
-- Aplicación de LoRAs en el paso de generación local (`generate.py`) o vía API externa.
-- Encadenamiento opcional image-to-video (I2V) con modelos Wan o PinkCherry.
-- Modo "PE" con prompts de sistema NSFW y amplificación de microdetalle erótico (`AIGF_PE_ALLOW_NSFW=1`).
-- Ejecución offline de pruebas y pipeline de chat con VLM simulado (`--dry-run --vlm-mock`).
-- Gestión de galerías de poses y acciones mediante variables de entorno (`AIGF_ACTION_GALLERY_ENABLED`, `AIGF_POSE_GALLERY_ENABLED`, `AIGF_POSE_WITH_ACTION`).
-- No se documentan capacidades de tool calling, agentes autónomos, matemáticas, código ni audio.
+- Generación de imágenes condicionada por estado conversacional: traduce el diálogo en un estado visual y lo usa como condición de edición.
+- Edición multi-imagen: acepta varias imágenes de referencia (cara, acción, anatomía, pose) como condiciones simultáneas.
+- Image-to-image con amplificación de detalle: el módulo PE-I2I aplica refuerzo de microdetalles tras el "lavado" del prompt.
+- Generación de vídeo opcional: integración con modelos I2V (Wan, PinkCherry) para animar la imagen resultante.
+- Orquestación por supervisor con reglas de prioridad (acción > pose, descarte de imagen previa en acciones fuertes).
+- Modo offline de prueba en seco: `scripts/tests/test_harness_offline.py` y `run_chat_pipeline.py --dry-run --vlm-mock` funcionan sin pesos base.
+- Soporte de LoRA: carga de LoRA NSFW obligatoria desde `refs/loras/`.
+- No se documentan capacidades de tool calling, agentes multi-paso, matemáticas, código ni multilingüismo del pipeline.
 
 ## Casos de uso
 
-- Investigación sobre condicionamiento visual por estado conversacional: el harness permite estudiar cómo un extractor de estado de chat transforma un diálogo en un delta de estado visual y cómo ese delta modula la generación de imágenes, con trazabilidad mediante los ficheros COMPARE incluidos.
-- Reproducibilidad de experimentos de generación multimodal: la instantánea incluye código, LoRAs, referencias y ejecuciones de continuidad, lo que facilita replicar resultados tras migraciones de infraestructura.
-- Pruebas de integración de LoRAs en pipelines de edición: el paso `generate.py` acepta LoRA opcional y permite evaluar el efecto de `refs/loras/*.safetensors` sobre el resultado final.
-- Validación de pipelines I2V encadenados: el soporte de Wan y PinkCherry permite probar la transición de imagen generada a vídeo corto dentro del mismo flujo.
-- Desarrollo de sistemas de simulación offline: el modo `--dry-run --vlm-mock` permite iterar sobre la lógica de orquestación sin descargar decenas de GB de pesos fundacionales.
-- Auditoría de contenido adulto generado: la separación explícita entre prompts NSFW, galerías anatómicas y LoRAs facilita revisar qué componentes activan contenido explícito y bajo qué variables de entorno.
-- Prototipado de asistentes conversacionales con salida visual: el extractor de estado y el supervisor pueden reutilizarse como base para otros dominios donde el diálogo deba traducirse en parámetros de generación.
+- Desarrollo y depuración de pipelines de generación condicionada por diálogo: el modo dry-run con VLM simulado permite iterar sobre el orquestador (`ChatStateExtractor`, supervisor) sin descargar decenas de GB de pesos, útil para validar lógica de estados antes de invertir en infraestructura.
+- Reproducción de experimentos tras migración de hardware: el snapshot incluye runs de continuidad, notas COMPARE y una nota de investigación, lo que facilita retomar el proyecto en otra máquina con resultados comparables.
+- Investigación sobre condicionamiento multi-referencia: la secuencia cara → acción → anatomía → pose sirve como banco de pruebas para estudiar cómo interactúan múltiples condiciones visuales en un modelo de edición de imágenes.
+- Integración de generación de vídeo I2V: el harness permite encadenar la imagen editada con Wan o PinkCherry para evaluar la coherencia temporal de la animación a partir de una condición visual concreta.
+- Automatización de personajes conversacionales con estado visual persistente: el delta de estado visual permite que un personaje mantenga coherencia de apariencia a lo largo de turnos de diálogo, aplicable a prototipos de experiencias interactivas (siempre dentro del marco legal aplicable).
+- Estudio de técnicas de refuerzo de detalle en edición de imagen: los informes `PE_NSFW_UNLOCK_REPORT.md` y `PE_EROTIC_DETAIL_BOOST_REPORT.md` documentan ajustes de prompt que pueden analizarse como caso de estudio de control fino mediante prompting.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +53,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende enteramente de los pesos fundacionales externos (imagen, VLM, vídeo y PE) que el usuario deba aportar.
-- GPU recomendadas: no disponible. El autor no especifica modelos concretos; el repositorio remite a `REPRODUCE.md` para la generación en GPU.
-- Cabe en GPU de consumo: no disponible, al no conocerse los pesos base utilizados.
-- Opciones de despliegue: ejecución directa con `python run_harness_full_aiapi_pe.py` o `bash scripts/launch_pe_action_run.sh`; edición vía AIAPI (API externa con URLs CDN públicas) o vía `generate.py` local con Diffusers. Se requiere una versión de Diffusers compatible con `QwenImage21Pipeline` (commit fijado en `requirements.txt`).
+- VRAM estimada: no disponible. La model card indica que los pesos base ocupan "decenas de GB" y no se incluyen, pero no desglosa requisitos por componente.
+- GPU recomendadas: no disponible. No se especifican modelos de GPU en la documentación proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ejecución local vía `generate.py` con `diffusers` (commit fijado en `requirements.txt`, requiere `QwenImage21Pipeline`), o edición remota vía AIAPI con URLs CDN públicas. No se mencionan vLLM, llama.cpp, Ollama ni TGI, coherente con un pipeline de difusión más que de LLM.
 - Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio ocupa 0,8 GB; los pesos fundacionales externos suman decenas de GB según el autor, y la galería de poses completa añade aproximadamente 1,3 GB.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (harness de orquestación diálogo→imagen→vídeo con contenido NSFW). El repositorio no es equiparable a un modelo fundacional de difusión o de lenguaje, por lo que una comparación directa de parámetros, contexto o benchmarks carece de sentido.
+No disponible. La información proporcionada no identifica modelos comparables de la misma categoría (harness de generación condicionada por diálogo con soporte I2V), y el repositorio no publica métricas que permitan una comparación objetiva.
 
 ## Limitaciones y advertencias
 
-- Contenido NSFW explícito: el repositorio incluye material adulto (referencias anatómicas, LoRA FemaledVaginus, prompts eróticos y ejecuciones de muestra). No debe usarse si el usuario es menor de edad o si la legislación local prohíbe la generación de medios adultos.
-- La licencia MIT no equivale a permiso legal: el propio autor advierte que la licencia no otorga permiso en jurisdicciones donde el contenido esté restringido.
-- No es un modelo autónomo: sin los pesos fundacionales externos (imagen, VLM, vídeo, PE) el repositorio solo permite el modo offline simulado.
-- Dependencia de una API externa (AIAPI) para el flujo de edición multi-imagen; las claves y URLs de túnel han sido redactadas y deben configurarse desde `api/.env.example`.
-- Dependencia de una versión concreta de Diffusers (`QwenImage21Pipeline` con commit fijado); actualizaciones no controladas pueden romper el pipeline.
-- La galería de poses completa no está incluida (solo un stub de metadatos); requiere clonar un repositorio externo o configurar `AIGF_POSE_GALLERY_ROOT`.
-- Riesgo de alucinación visual y de coherencia entre turnos no evaluado: no se publican métricas de fidelidad, consistencia de identidad ni calidad de vídeo.
-- Idiomas no declarados; la documentación y los prompts están en inglés y chino, sin garantía de funcionamiento en castellano.
-- Sesgos conocidos: no documentados por el autor; cabe esperar los sesgos de los modelos fundacionales subyacentes y de las galerías de referencia utilizadas.
-- Idoneidad para producción no acreditada: el repositorio se presenta como instantánea de desarrollo, no como servicio estable.
+- Contenido NSFW explícito: el repositorio incluye imágenes de referencia anatómica, una LoRA NSFW y demos con contenido sexual. La licencia MIT no otorga permiso legal en jurisdicciones que prohíben la generación de medios adultos; la propia model card lo advierte.
+- No es un modelo entrenado publicable: es un snapshot de código y referencias para continuidad de desarrollo, sin model card técnica ni evaluación.
+- Pesos base ausentes: sin descargar los modelos externos (Qwen-Image, Wan/PinkCherry), el pipeline solo funciona en modo dry-run.
+- Galería de poses incompleta: `refs/pose_gallery/` es solo un stub de metadatos; requiere clonar un repositorio externo o configurar `AIGF_POSE_GALLERY_ROOT`.
+- Credenciales: las claves de API y URLs de túnel han sido redactadas; es necesario configurar `api/.env` desde `.env.example`.
+- Dependencia frágil de versiones: `diffusers` debe incluir `QwenImage21Pipeline` con un commit concreto, lo que puede romper la reproducibilidad con actualizaciones de la librería.
+- Sin datos de sesgo, alucinación o rendimiento multilingüe: no disponibles.
+- Riesgo de uso indebido: la combinación de generación de imágenes de personas y contenido sexual plantea riesgos de deepfake y suplantación; no se documentan salvaguardas técnicas en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Richard-ZZZZZ/ai-gf-image-video-harness
+- Repositorio en Hugging Face: https://huggingface.co/Richard-ZZZZZ/ai-gf-image-video-harness
 - Galería de poses externa: https://github.com/fairyliuying/ai-pose-gallery-zh
-- Documentación interna citada: `docs/USAGE_SKILL.md`, `docs/QWEN_IMAGE_PE.md`, `docs/ACTION_GALLERY.md`, `docs/POSE_GALLERY.md`, `docs/PE_NSFW_UNLOCK_REPORT.md`, `docs/PE_EROTIC_DETAIL_BOOST_REPORT.md`, `EXTERNAL_WEIGHTS.md`, `REPRODUCE.md`
-- Paper, blog o demo adicionales: no disponible
+- Documentación interna referenciada (rutas dentro del repo, no URLs públicas): `EXTERNAL_WEIGHTS.md`, `REPRODUCE.md`, `docs/USAGE_SKILL.md`, `docs/QWEN_IMAGE_PE.md`, `docs/ACTION_GALLERY.md`, `docs/POSE_GALLERY.md`, `docs/PE_NSFW_UNLOCK_REPORT.md`, `docs/PE_EROTIC_DETAIL_BOOST_REPORT.md`
+- No se han encontrado en la búsqueda web papers, blogs ni demos adicionales.

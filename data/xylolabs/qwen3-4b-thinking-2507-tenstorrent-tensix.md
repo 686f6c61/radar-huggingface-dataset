@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Qwen3-4B-Thinking-2507-Tenstorrent-Tensix es una version cuantizada del modelo Qwen3-4B-Thinking-2507 (desarrollado por el equipo Qwen de Alibaba) adaptada especificamente para su ejecucion en aceleradores NPU Tensix de Tenstorrent. La publica el usuario Xylolabs y su proposito es ofrecer los pesos del modelo base en formatos de bloque de coma flotante (block floating point, BFP) que el hardware Tensix puede procesar de forma nativa mediante la pila de software tt-metal y tt-forge.
+Qwen3-4B-Thinking-2507-Tenstorrent-Tensix es una cuantización del modelo Qwen3-4B-Thinking-2507 de Alibaba Qwen, adaptada por Xylolabs para su ejecución sobre las NPU Tensix de Tenstorrent. El modelo base es un transformer denso de 4 mil millones de parámetros con modo de razonamiento extendido (thinking) y una ventana de contexto de 256K tokens, orientado a tareas de razonamiento complejo, matemáticas, ciencia y código. Esta variante no modifica la arquitectura ni los pesos de forma sustancial: aplica cuantización en bloque de punto flotante (block floating point, BFP) sobre las capas de atención y MLP, manteniendo el resto en bf16.
 
-El modelo base es un transformer denso de 4.000 millones de parametros con modo de razonamiento explicito (thinking) y una ventana de contexto de 262.144 tokens, disenado para tareas de razonamiento, matematicas y generacion de codigo. Esta version mantiene la licencia Apache 2.0 del original y se distribuye en dos carpetas, una con cuantizacion BFP4 (2,822 GB empaquetados) y otra con BFP8 (4,639 GB empaquetados), lo que reduce drasticamente el espacio frente a los pesos en BF16.
+La relevancia de esta ficha radica en que es una de las pocas distribuciones públicas de pesos Qwen3 optimizados para hardware Tensix mediante tt-metal y ttnn, lo que permite desplegar un modelo de razonamiento de 4B en aceleradores Tenstorrent con huellas de memoria reducidas: 2,822 GB en BFP4 y 4,639 GB en BFP8 (tamaños empaquetados). El repositorio incluye dos carpetas independientes por formato, scripts de empaquetado y verificación (`pack_tensix.py`, `verify_grid.py`) y métricas de divergencia KL frente a bf16.
 
-La relevancia de esta ficha radica en que ejemplifica el patron de portar modelos open source a hardware alternativo a las GPU de NVIDIA, en este caso las NPU Tensix, y en que documenta de forma medible la perdida de calidad introducida por la cuantizacion mediante divergencia KL frente a BF16. Es un artefacto de interes para quienes despliegan inferencia en hardware Tenstorrent o estudian tecnicas de cuantizacion orientadas a aceleradores.
+El modelo conserva la licencia Apache 2.0 del modelo base y está pensado para desarrolladores que trabajan con el stack de Tenstorrent o que necesitan una versión cuantizada de Qwen3-4B-Thinking con degradación controlada y medible. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue derivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3-4B-Thinking-2507) |
-| Parametros totales | 4.000 millones (modelo base) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no especificada en la informacion proporcionada para esta variante; el modelo base Qwen3-4B-Thinking-2507 declara 262.144 tokens |
-| Tipos de cuantizacion | BFP4 (bfloat4_b en atencion y MLP, resto bf16) y BFP8 (bfloat8_b en atencion y MLP, resto bf16) |
-| Idiomas soportados | no disponible (la evaluacion KL cubre ingles y coreano) |
+| Arquitectura | Transformer denso (derivado de Qwen3-4B-Thinking-2507) |
+| Parametros totales | 4 mil millones (modelo base) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 256K tokens (modelo base) |
+| Tipos de cuantizacion | BFP4 (bfloat4_b) y BFP8 (bfloat8_b) en atención y MLP; resto en bf16 |
+| Idiomas soportados | no disponible (la model card no los enumera; la evaluacion KL cubre ingles y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con metadatos de cuantizacion en quant4.json y model.safetensors.index.json) |
+| Formato de pesos | safetensors (empaquetados para Tensix; también cargables con transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen3-4B-Thinking-2507, un transformer denso de 4.000 millones de parametros con atencion por cabezas y capas MLP convencionales, entrenado por el equipo Qwen y documentado en el Qwen3 Technical Report (arXiv:2505.09388). El modelo base incorpora un modo de razonamiento (thinking) que genera una cadena de pensamiento antes de la respuesta final, y esta optimizado para tareas de razonamiento, matematicas y codigo.
+El modelo subyacente, Qwen3-4B-Thinking-2507, es un transformer denso de 4B parámetros entrenado por Alibaba Qwen con un modo de razonamiento extendido que produce cadenas de pensamiento más largas que la versión original Qwen3-4B. La model card upstream indica mejoras en razonamiento lógico, matemáticas, ciencia, código, seguimiento de instrucciones, uso de herramientas y comprensión de contexto largo de 256K tokens. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-Esta variante no reentrena el modelo: aplica una cuantizacion de tipo block floating point (BFP) sobre las matrices de atencion y MLP, dejando el resto de tensores en bf16. La cuantizacion se realiza con la herramienta tensix-bfp-gptq v0.1.0, que empaqueta los pesos en formatos bfloat4_b y bfloat8_b compatibles con tt-metal/ttnn. El repositorio incluye scripts de empaquetado (pack_tensix.py) y verificacion (verify_grid.py) que permiten validar la ida y vuelta de los valores empaquetados contra los tensores originales. La calidad de la cuantizacion se mide como divergencia KL media frente a BF16 sobre 16.256 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano), tanto en texto plano como aplicando la plantilla de chat.
+La contribución de Xylolabs es puramente de cuantización: aplica block floating point (BFP) con formatos `bfloat4_b` y `bfloat8_b` de tt-metal sobre las matrices de atención y MLP, dejando el resto de pesos en bf16. El repositorio incluye un script de empaquetado (`pack_tensix.py`) y otro de verificación (`verify_grid.py`) que permiten comprobar el round-trip de los valores empaquetados contra los originales en torch. La calidad de la cuantización se mide con divergencia KL sobre 16.256 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), tanto en texto plano como con la plantilla de chat.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso gracias al modo thinking del modelo base.
-- Razonamiento matematico y resolucion de problemas con cadenas de pensamiento.
-- Generacion y comprension de codigo, herencia directa del modelo base Qwen3.
-- Soporte de plantilla de chat (chat template) para conversaciones multi-turno.
-- Capacidad multilingue heredada del modelo base; la evaluacion de esta variante solo documenta ingles y coreano.
-- Ejecucion en hardware Tensix mediante ttnn, con pesos empaquetados en BFP4 o BFP8.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, vision ni audio para esta variante cuantizada.
+- Generación de texto y razonamiento multi-paso con modo thinking extendido.
+- Razonamiento matemático, lógico y científico orientado a benchmarks académicos.
+- Generación y comprensión de código.
+- Seguimiento de instrucciones y alineación con preferencias humanas (según la model card upstream).
+- Uso de herramientas y function calling (tool usage) según las mejoras declaradas del modelo base.
+- Comprensión de contexto largo hasta 256K tokens.
+- Capacidades multilingües: la model card no las enumera; la evaluación KL del cuantizador cubre inglés y coreano.
+- Ejecución sobre NPU Tensix mediante tt-metal/ttnn, además de carga estándar con transformers.
 
 ## Casos de uso
 
-- Despliegue en NPU Tenstorrent: cargar la carpeta bfp4 o bfp8 en un dispositivo Tensix mediante ttnn para ejecutar inferencia de texto sin GPU de NVIDIA, aprovechando el formato BFP nativo del hardware.
-- Prototipado de razonamiento en hardware de bajo consumo: usar la variante BFP4 (2,822 GB) para experimentar con cadenas de pensamiento en un acelerador Tensix con memoria limitada.
-- Evaluacion de cuantizacion: comparar la divergencia KL de BFP4 (0,04599) y BFP8 (0,00087) frente a BF16 para decidir que formato usar en produccion segun la tolerancia a la perdida de calidad.
-- Generacion de codigo asistida en entornos con hardware Tenstorrent: integrar el modelo en pipelines internos que ya operen sobre tt-metal, manteniendo el modo thinking para tareas de depuracion.
-- Investigacion en tecnicas BFP: reutilizar los scripts pack_tensix.py y verify_grid.py como referencia para empaquetar otros modelos en formatos bfloat4_b y bfloat8_b.
-- Educacion y divulgacion: demostrar el flujo completo de descarga, carga con transformers y empaquetado en Tensix para explicar como se porta un LLM a hardware alternativo.
-- Servicio de chat multi-turno en ingles o coreano: usar la carpeta bfp8, cuya divergencia KL es muy baja, para conversaciones donde la fidelidad al modelo original es prioritaria.
+- Razonamiento matemático asistido: el modelo puede resolver problemas de varios pasos con cadenas de pensamiento largas, adecuado para herramientas educativas o de verificación de cálculos donde se requiere trazar el razonamiento.
+- Generación de código en pipelines internos: su soporte de tool calling y su contexto de 256K permiten integrarlo en asistentes de desarrollo que necesitan analizar repositorios grandes o múltiples archivos en una sola pasada.
+- Despliegue en hardware Tenstorrent: equipos que ya operan aceleradores Tensix pueden ejecutar la variante BFP4 (2,822 GB empaquetados) para inferencia de razonamiento con huella de memoria reducida, sin depender de GPU NVIDIA.
+- Análisis de documentos largos: con 256K tokens de contexto, es viable resumir o extraer información de informes extensos, contratos o transcripciones sin trocear en exceso.
+- Investigación en cuantización: los scripts de empaquetado y verificación y las métricas KL publicadas permiten reproducir y comparar el impacto de BFP4 frente a BFP8 en tareas de razonamiento.
+- Asistentes técnicos con razonamiento explícito: en dominios donde conviene auditar el proceso de pensamiento (ciencia, ingeniería), el modo thinking extendido facilita la revisión humana de los pasos intermedios.
+- Prototipado en entornos con restricciones de memoria: la variante BFP8 (4,639 GB empaquetados) ofrece una divergencia KL muy baja (0,00087) frente a bf16, útil cuando se prioriza fidelidad sobre ahorro máximo.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). El unico dato de rendimiento disponible es la divergencia KL media frente a BF16:
+La model card de esta variante solo publica métricas de divergencia KL frente a bf16 para las dos cuantizaciones. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible para esta variante cuantizada.
 
-| Formato | Tamano empaquetado (GB) | KL media a BF16 |
+| Formato | Tamano empaquetado (GB) | KL media vs BF16 |
 |---|---|---|
-| Xylolabs BFP4 | 2,822 | 0,04599 |
-| Xylolabs BFP8 | 4,639 | 0,00087 |
+| Xylolabs BFP4 (`bfp4/`) | 2,822 | 0,04599 |
+| Xylolabs BFP8 (`bfp8/`) | 4,639 | 0,00087 |
 
-La KL se calcula sobre 16.256 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano), en texto plano y con plantilla de chat. No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+La KL se calcula sobre 16.256 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), en texto plano y con plantilla de chat.
 
 ## Requisitos de hardware
 
-- VRAM/DRAM: la carpeta BFP4 ocupa 2,822 GB empaquetados y la BFP8 4,639 GB; el repo completo son 16,1 GB.
-- Hardware objetivo: NPU Tensix de Tenstorrent, con la pila tt-metal/ttnn y tt-forge; el ejemplo de la model card usa ttnn.open_device y ttnn.as_tensor con DRAM_MEMORY_CONFIG.
-- GPU consumer: no es el objetivo del artefacto, pero la carga con transformers y dtype bfloat16 requiere aproximadamente 8 GB de memoria, por lo que cabe en GPUs consumer con 8 GB o mas si se usa el flujo estandar de transformers.
-- Opciones de despliegue: transformers (AutoModelForCausalLM) para carga en GPU/CPU, y ttnn para ejecucion en Tensix; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para estos pesos BFP.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/DRAM estimada: aproximadamente 2,822 GB para BFP4 y 4,639 GB para BFP8 en tamaños empaquetados; la carga con transformers en bf16 requiere más memoria que el tamaño empaquetado.
+- GPU recomendadas: no especificadas en la información disponible; el destino principal es la NPU Tensix de Tenstorrent mediante tt-metal y ttnn.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; por tamaño, un modelo de 4B en bf16 cabe en GPUs de consumo con 8-16 GB, pero esta variante está pensada para Tensix.
+- Opciones de despliegue: ttnn/tt-metal sobre Tensix (con `pack_tensix.py` y `verify_grid.py`), y carga estándar con transformers (`AutoModelForCausalLM`, `dtype="bfloat16"`, `device_map="auto"`).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs Qwen3-4B-Thinking-2507-Tenstorrent-Tensix | 4.000 M | no especificado (base: 262.144) | BFP4 / BFP8 | Apache 2.0 | Tensix (Tenstorrent) |
-| Qwen/Qwen3-4B-Thinking-2507 | 4.000 M | 262.144 | BF16 | Apache 2.0 | GPU/CPU generico |
-| Versiones GGUF de Qwen3-4B (comunidad) | 4.000 M | 262.144 | Q4_K_M, Q8_0, etc. | Apache 2.0 | CPU/GPU consumer |
+| Xylolabs Qwen3-4B-Thinking-2507-Tenstorrent-Tensix | 4B | 256K | BFP4 / BFP8 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Thinking-2507 (base) | 4B | 256K | bf16 | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones de Qwen3-4B-Thinking (GGUF, AWQ, GPTQ) | 4B | 256K | GGUF / AWQ / GPTQ | Apache 2.0 (heredada) | Hugging Face |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de benchmarks que permitan contrastar con otros modelos de 4.000 millones de parametros. La diferencia clave frente a las versiones GGUF es el formato de cuantizacion (BFP orientado a Tensix frente a cuantizacion por bloques para CPU/GPU) y el hardware de destino.
+No se dispone de datos de rendimiento comparativo en benchmarks de tareas para esta variante; la comparación se limita a parámetros, contexto, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion BFP4 introduce una divergencia KL de 0,04599 frente a BF16, considerablemente mayor que la de BFP8 (0,00087); usar BFP4 solo si se tolera esa perdida de fidelidad.
-- Los pesos estan pensados para Tensix; cargarlos en GPU mediante transformers funciona, pero no se aprovecha el formato BFP nativo y el rendimiento no esta documentado.
-- No se publican benchmarks de tareas (MMLU, HumanEval, GSM8K) para esta variante, por lo que no se puede afirmar su rendimiento real en razonamiento o codigo.
-- La evaluacion de calidad cubre solo ingles y coreano; el comportamiento en castellano u otros idiomas no esta medido.
-- El modelo base puede alucinar y generar cadenas de pensamiento incorrectas; el modo thinking no garantiza correccion factual.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de cambios (NOTICE) y la atribucion al modelo base.
-- El repositorio es un artefacto de cuantizacion de un tercero (Xylolabs), no una publicacion oficial del equipo Qwen; la responsabilidad del empaquetado y de los scripts recae en el autor.
-- No se documenta soporte de tool calling, vision ni audio en esta variante.
+- La cuantización BFP4 introduce una divergencia KL media de 0,04599 frente a bf16, notablemente superior a la de BFP8 (0,00087); puede degradar tareas sensibles al razonamiento fino.
+- No se han publicado benchmarks de tareas para esta variante; el impacto real en MMLU, GSM8K o HumanEval no está cuantificado.
+- El modelo base puede alucinar en tareas de razonamiento y generación factual; la cuantización no corrige ese riesgo.
+- La model card no enumera los idiomas soportados; la evaluación KL solo cubre inglés y coreano, por lo que el comportamiento en castellano no está verificado.
+- El destino principal es hardware Tensix; el rendimiento en GPU u otros aceleradores no está documentado para esta variante.
+- Licencia Apache 2.0 heredada del modelo base, con cambios listados en `NOTICE`; conviene revisar dicho archivo antes de uso comercial.
+- El repositorio pesa 16,1 GB e incluye ambas carpetas de formato; la descarga selectiva por carpeta es recomendable para evitar transferencias innecesarias.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Codigo de cuantizacion (tensix-bfp-gptq v0.1.0): https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Qwen3 Technical Report (arXiv): https://arxiv.org/abs/2505.09388
-- Benchmarks del autor: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- README upstream: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507/blob/768f209d9ea81521153ed38c47d515654e938aea/README.md
+- Repositorio de código: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Herramientas de empaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
+- Documentación de Tenstorrent: https://docs.tenstorrent.com
+- Benchmarks completos: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Paper de referencia (arxiv:2505.09388): https://arxiv.org/abs/2505.09388

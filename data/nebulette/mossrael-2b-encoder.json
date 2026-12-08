@@ -46,5 +46,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Nebulette - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Nebulette",
+      "snippet": "Nebulette is a cardiac -specific isoform belonging to the nebulin family of proteins. It is encoded by the NEBL gene. This family is …Read more"
+    },
+    {
+      "title": "Nebulette - YouTube",
+      "url": "https://www.youtube.com/@NebuletteBand/videos",
+      "snippet": "Nebulette - THE LAST MIGRATION | 1 Hour Instrumental Prog Metal & Djent Mix [4K] 12K 1mo ago 3:15"
+    },
+    {
+      "title": "NEBL Gene - GeneCards",
+      "url": "https://www.genecards.org/card/NEBL",
+      "snippet": "NEBL encodes nebulette, a nebulin-like structural protein that binds actin and is abundant in cardiac muscle. It participates in striated …Read more"
+    },
+    {
+      "title": "Nebulette - YouTube",
+      "url": "https://www.youtube.com/playlist?list=PLG26zLNlzp8EEpwu2h9ix1GGmH15C8_la",
+      "snippet": "Share your videos with friends, family, and the world"
+    }
+  ]
 }

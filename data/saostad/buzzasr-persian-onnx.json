@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "saostad/buzzasr-persian-onnx",
+  "slug": "saostad-buzzasr-persian-onnx",
+  "author": "saostad",
+  "url": "https://huggingface.co/saostad/buzzasr-persian-onnx",
+  "created_at": "2026-12-08T18:18:44.000Z",
+  "updated_at": "2026-12-08T18:43:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "onnx",
+    "whisper",
+    "int8",
+    "dictate",
+    "automatic-speech-recognition",
+    "fa",
+    "arxiv:2609.09554",
+    "base_model:BuzzASR/persian",
+    "base_model:quantized:BuzzASR/persian",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1641475417,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "BuzzASR/persian",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -77,31 +77,5 @@
       "value": 76.26
     }
   ],
-  "sources": [
-    {
-      "title": "dronefreak/bdd100k-yolov8n · Hugging Face",
-      "url": "https://huggingface.co/dronefreak/bdd100k-yolov8n",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "dronefreak/bdd100k-yolov8s at main - Hugging Face",
-      "url": "https://huggingface.co/dronefreak/bdd100k-yolov8s/tree/main",
-      "snippet": "Libraries ultralytics How to use dronefreak/bdd100k-yolov8s with ultralytics: ... Notebooks Google Colab Kaggle main bdd100k-yolov8s 35.1 MB Ctrl+K Ctrl+K 1 contributor History:2 commits dronefreak Add BDD100K yolov8s model card, weights and assets ecce060 verifiedabout 7 hours ago assetsAdd BDD100K yolov8s model card, weights and assetsabout 7 ..."
-    },
-    {
-      "title": "a simple demo of yolov8 on BDD100K. - GitHub",
-      "url": "https://github.com/WangYangfan/yolov8",
-      "snippet": "a simple demo of yolov8 on BDD100K. Contribute to WangYangfan/yolov8 development by creating an account on GitHub."
-    },
-    {
-      "title": "GitHub - bdd100k/bdd100k: Toolkit of BDD100K Dataset for Heterogeneous ...",
-      "url": "https://github.com/bdd100k/bdd100k",
-      "snippet": "BDD100K is a diverse driving dataset for heterogeneous multitask learning. Homepage | Paper | Doc | Questions We construct BDD100K, the largest open driving video dataset with 100K videos and 10 tasks to evaluate the exciting progress of image recognition algorithms on autonomous driving. Each video has 40 seconds and a high resolution. The dataset represents more than 1000 hours of driving ..."
-    },
-    {
-      "title": "Bdd100k Dataset by Yaobocheng - platform.ultralytics.com",
-      "url": "https://platform.ultralytics.com/yaobocheng/datasets/bdd100k",
-      "snippet": "A Large-scale Diverse Driving Video and Image Database"
-    }
-  ]
+  "sources": []
 }

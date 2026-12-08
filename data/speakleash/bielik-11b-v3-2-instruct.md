@@ -2,51 +2,54 @@
 
 ## Resumen
 
-Bielik-11B-v3.2-Instruct es un modelo de lenguaje de 11.168.796.672 parámetros desarrollado por SpeakLeash, un proyecto polaco de IA abierta centrado en la creación de modelos competitivos para polaco y otras lenguas europeas. Se trata de un ajuste fino (fine-tune) supervisado del modelo base speakleash/Bielik-11B-v3-Base-20250730, orientado a instrucciones y conversación, y publicado bajo licencia Apache 2.0.
+Bielik-11B-v3.2-Instruct es un modelo de lenguaje de 11.168.796.672 parametros (aproximadamente 11,17 mil millones) desarrollado por SpeakLeash, un proyecto polaco de IA abierta centrado en la creacion de modelos y corpus en lengua polaca. Se trata de la version afinada para instrucciones (Instruct) del modelo base Bielik-11B-v3-Base-20250730, y esta disenado para generacion de texto conversacional y tareas de razonamiento multilingue, con especial enfasis en polaco e ingles, aunque declara soporte para mas de cuarenta idiomas.
 
-El modelo resuelve la necesidad de un LLM abierto de tamano medio (11B) con cobertura real de polaco y una amplia lista de idiomas europeos y de otras familias (hasta 60 códigos ISO declarados, incluyendo castellano, catalán, gallego y euskera). Su relevancia actual radica en que ofrece una alternativa de pesos abiertos, con compatibilidad con transformers, safetensors, vLLM y text-generation-inference, para despliegues en producción donde el multilingüismo europeo y la licencia permisiva son requisitos.
+El modelo emplea la arquitectura Llama (tag `llama` en Hugging Face) y se distribuye en formato safetensors bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales de atribucion mas alla de las habituales de dicha licencia. Su relevancia radica en que ofrece un modelo de ~11B con cobertura multilingue amplia, incluido el castellano, con pesos abiertos y compatibilidad con ecosistemas de despliegue como transformers, vLLM y text-generation-inference.
 
-El modelo está etiquetado como "decision-model" y "conversational", lo que sugiere un ajuste orientado a toma de decisiones y diálogo estructurado. El repositorio ocupa 22,3 GB y el acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+La ficha se basa en la informacion disponible en la model card de Hugging Face; los datos no publicados se indican explicitamente como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo llama (etiqueta `llama` en el repo) |
-| Parametros totales | 11.168.796.672 |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Arquitectura | Llama (transformer decoder-only) |
+| Parametros totales | 11.168.796.672 (~11,17B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF no confirmadas en la informacion) |
-| Idiomas soportados | Multilingue: pl, en, es, ca, gl, eu, de, fr, it, pt, nl, da, sv, no, fi, is, et, lv, lt, cs, sk, sl, hr, sr, bs, bg, ro, hu, el, tr, uk, ru, be, mk, sq, ar, hy, az, zh, ja, ko, kk, hi, id, fa, vi, he, ka, cy, ga, gd, lb, mt, la, fo, cnr, hbs y otros |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (formato nativo safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | Multilingue: pl, en, es, de, fr, it, pt, nl, ru, uk, cs, sk, sl, hr, sr, bs, bg, mk, ro, hu, el, tr, ar, he, fa, hi, id, vi, ja, ko, zh, ka, kk, az, hy, be, ca, cy, eu, fo, gd, gl, ga, is, la, lb, lt, lv, mt, cnr, hbs, sq, et, fi, da, no, sv |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Modelo base | speakleash/Bielik-11B-v3-Base-20250730 |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Tamano del repositorio | 22,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo es un transformer con arquitectura de la familia llama, con 11.168.796.672 parámetros totales. Se trata de un ajuste fino del modelo base speakleash/Bielik-11B-v3-Base-20250730, que a su vez forma parte de la tercera generación de la familia Bielik. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon técnicas de RLHF, DPO o preferencia alineada.
+El modelo es un transformer decoder-only de la familia Llama, con 11.168.796.672 parametros. La informacion disponible no detalla la configuracion interna (numero de capas, dimension oculta, cabezas de atencion, tipo de atencion) ni el regimen de entrenamiento del modelo base (numero de tokens, composicion del corpus, uso de RLHF/DPO o tecnicas de alineacion). El tag `decision-model` sugiere un ajuste orientado a toma de decisiones o instrucciones, pero no se aportan detalles tecnicos sobre el proceso.
 
-La ficha oficial de Hugging Face etiqueta el modelo como "decision-model" y "conversational", lo que apunta a un ajuste de instrucciones orientado a diálogo y a tareas de decisión estructurada. No se documentan innovaciones técnicas específicas (decodificación especulativa, atención lineal, SSM híbrido, etc.) en la informacion disponible.
+El modelo base Bielik-11B-v3-Base-20250730 fue entrenado por SpeakLeash, proyecto conocido por construir corpus abiertos en polaco. No se dispone de informacion sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en polaco, inglés y una amplia lista de idiomas europeos y asiáticos.
-- Ajuste a instrucciones (instruct) para tareas de seguimiento de directrices y formato.
-- Capacidad multilingüe declarada en más de 60 códigos ISO, con cobertura nativa de castellano, catalán, gallego y euskera.
-- Orientación a "decision-model": uso previsto en tareas de toma de decisiones estructuradas y razonamiento guiado.
-- Compatibilidad con text-generation-inference (TGI) y vLLM, lo que habilita despliegues en producción con batching continuo.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento e instrucciones generales (modelo Instruct).
+- Soporte multilingue amplio: mas de cuarenta idiomas declarados, con enfasis en polaco e ingles y cobertura de castellano.
+- Tag `decision-model`, que apunta a capacidades orientadas a toma de decisiones o seleccion de opciones (sin detalle tecnico disponible).
+- Compatibilidad con text-generation-inference y vLLM (tags del repositorio).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 - Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, visión o audio: no disponible en la informacion proporcionada.
+- Vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente en polaco y otras lenguas europeas: el modelo puede gestionar conversaciones multi-turno en polaco, castellano, catalán, gallego o euskera, lo que lo hace adecuado para mercados multilingües dentro de la UE sin necesidad de desplegar un modelo distinto por idioma.
-- Generación y revisión de documentación técnica en polaco: su ajuste instruct y su cobertura del polaco permiten redactar, resumir y reescribir documentación corporativa con terminología local.
-- Traducción asistida entre lenguas europeas: la lista declarada de idiomas (es, ca, gl, eu, pl, de, fr, it, pt, etc.) permite usar el modelo como motor de traducción o de posedición en pipelines internos.
-- Clasificación y toma de decisiones estructuradas: la etiqueta "decision-model" sugiere su uso en tareas de enrutamiento, triaje o selección entre opciones con formato controlado.
-- Asistente de código en entornos polacos: aunque no se documenta un rendimiento específico en código, el ajuste instruct permite generar y explicar fragmentos en inglés y polaco para equipos de desarrollo locales.
-- Despliegue en infraestructura propia con vLLM o TGI: al publicarse en safetensors y ser compatible con TGI y vLLM, encaja en plataformas de inferencia autoalojadas con licencia Apache 2.0, sin restricciones de uso comercial.
-- Investigación en multilingüismo europeo: su cobertura de lenguas de bajos recursos (fo, gd, lb, mt, cnr, hbs) lo hace útil como objeto de estudio y como baseline en evaluaciones comparativas.
+- Atencion al cliente en polaco y castellano: el modelo puede gestionar conversaciones multi-turno en ambos idiomas gracias a su entrenamiento multilingue, adecuado para empresas con clientela en Europa central y meridional.
+- Generacion de contenido editorial: redaccion y resumen de textos en polaco, castellano e ingles, aprovechando la cobertura idiomatica declarada.
+- Traduccion asistida entre polaco, castellano e ingles: util para equipos que necesitan borradores de traduccion con un modelo de pesos abiertos y licencia permisiva.
+- Asistencia en documentacion tecnica multilingue: generacion de manuales y guias en varios idiomas europeos con un unico modelo desplegado.
+- Clasificacion y toma de decisiones textuales: el tag `decision-model` sugiere uso en tareas de seleccion entre opciones o enrutamiento de consultas (requiere validacion empirica).
+- Prototipado rapido en investigacion: al ser Apache 2.0 y ~11B, permite experimentacion academica sin restricciones de licencia comercial.
+- Despliegue en infraestructura propia: compatible con vLLM y TGI, adecuado para entornos que exigen inferencia on-premise por motivos de privacidad.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 22,3 GB solo para pesos, más overhead de KV cache; se recomienda un mínimo de 24 GB y, para contexto largo, 40-48 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 11-12 GB de pesos.
-- VRAM estimada en cuantización de 4 bits: en torno a 6-7 GB de pesos (la disponibilidad de GGUF/AWQ/GPTQ no está confirmada en la informacion).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB para producción; RTX 4090 24 GB para FP16 ajustado o cuantización de 8 bits.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en FP16 con contexto moderado y en GPUs de 12-16 GB si se emplean cuantizaciones de 4-8 bits.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM; llama.cpp/Ollama no confirmados en la informacion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 22,3 GB solo para pesos (coincide con el tamano del repositorio), mas overhead de activaciones y cache KV; en la practica se recomienda 24-32 GB o mas.
+- Cuantizacion a 8 bits: ~11-12 GB de pesos; a 4 bits: ~6-7 GB, aunque no se confirman cuantizaciones oficiales en la informacion disponible.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para FP16; RTX 4090 (24 GB) puede alojar el modelo en FP16 con margen ajustado o en cuantizacion.
+- Cabe en GPU de consumo (RTX 3090/4090, 24 GB) en FP16 con contexto limitado, o en cuantizacion en GPUs de 12-16 GB (no confirmado oficialmente).
+- Opciones de despliegue: transformers, vLLM, text-generation-inference (tags del repositorio); llama.cpp/Ollama no confirmados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas destacados | Disponibilidad |
-|---|---|---|---|---|---|
-| Bielik-11B-v3.2-Instruct | 11,17B | no disponible | Apache 2.0 | pl, en, es, ca, gl, eu y +50 | Hugging Face (gated) |
-| Bielik-11B-v3-Base-20250730 | no disponible | no disponible | no disponible | pl, en y multilingue | Hugging Face |
-| Alternativas de 11B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Bielik-11B-v3.2-Instruct | ~11,17B | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Mistral 7B Instruct | ~7,2B | 32k (segun version) | Apache 2.0 | Abierto |
+| Llama 3.1 8B Instruct | ~8B | 128k | Llama 3.1 Community | Gated |
+| Bielik-11B-v2.3-Instruct (version anterior) | ~11B | no disponible | Apache 2.0 | Gated |
 
-No se dispone en la informacion proporcionada de datos de benchmarks ni de especificaciones de modelos comparables de la misma categoria, por lo que la comparativa cuantitativa no está disponible.
+La comparativa con Mistral 7B y Llama 3.1 8B se ofrece como referencia de categoria (modelos abiertos de 7-11B); no se dispone de datos de rendimiento comparativo del Bielik v3.2 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede afectar a pipelines automatizados de CI/CD.
-- Riesgo de alucinación: no se documentan evaluaciones de factualidad ni de tasa de alucinación en la informacion disponible.
-- Sesgos conocidos: no se documentan análisis de sesgo en la informacion proporcionada; al estar entrenado con foco en polaco y lenguas europeas, puede presentar un sesgo cultural y lingüístico hacia esos dominios.
-- Limitaciones de contexto: la longitud de contexto no está declarada, por lo que no se puede garantizar su comportamiento en tareas de contexto largo.
-- Cobertura desigual entre idiomas: aunque se declaran más de 60 idiomas, la calidad relativa por idioma no está documentada y probablemente sea inferior en lenguas de bajos recursos (fo, gd, lb, mt, cnr, hbs) frente a polaco e inglés.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del acceso gated y las del modelo base.
-- Ausencia de datos de benchmarks: no se han publicado resultados en la informacion disponible, lo que impide validar su rendimiento frente a alternativas antes de un despliegue en producción.
-- No se documenta soporte explícito de tool calling, agentes o modo thinking, por lo que no debe asumirse su disponibilidad.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo entrenado mayoritariamente en polaco e ingles, puede presentar sesgos culturales y linguisticos hacia esos idiomas.
+- Riesgo de alucinacion: inherente a los modelos generativos de esta escala; no se aportan evaluaciones de fidelidad.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta publicada; la calidad en idiomas distintos del polaco e ingles puede ser inferior pese a la cobertura declarada.
+- Licencia Apache 2.0: permite uso comercial, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Uso en produccion: al no haber benchmarks publicados, se recomienda evaluacion empirica propia antes de desplegar en entornos criticos.
+- Fecha de creacion del repositorio (2026-11-07): verificar que la version y los pesos corresponden a la revision esperada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/speakleash/Bielik-11B-v3.2-Instruct
 - Modelo base: https://huggingface.co/speakleash/Bielik-11B-v3-Base-20250730
-- Organización SpeakLeash en Hugging Face: https://huggingface.co/speakleash
-- Proyecto SpeakLeash: no disponible en la informacion proporcionada
-- Paper técnico: no disponible en la informacion proporcionada
-- Repositorio de código: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Proyecto SpeakLeash: https://speakleash.org
+- Paper referenciado (arxiv:2612.10041): https://arxiv.org/abs/2612.10041

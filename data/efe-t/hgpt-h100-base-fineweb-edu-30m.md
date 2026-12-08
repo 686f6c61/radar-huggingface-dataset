@@ -2,94 +2,93 @@
 
 ## Resumen
 
-HGpt `h100_base` es un modelo de lenguaje hibrido desarrollado por el usuario efe-T y publicado en Hugging Face bajo licencia MIT. Combina capas de memoria con regla delta con compuertas (gated delta-rule) y capas de atencion GQA con ventana deslizante en una proporcion 2:1, siguiendo un esquema de transformer hibrido. El modelo cuenta con 423,2 millones de parametros totales (281,5 millones sin contar los embeddings) distribuidos en 24 capas con dimension oculta de 1024 y 8 cabezas de atencion (2 grupos KV).
+hgpt-h100-base-fineweb-edu-30m es un modelo de lenguaje hibrido de 423,2 millones de parametros (281,5 millones sin contar embeddings) desarrollado por el usuario efe-T y publicado en Hugging Face bajo licencia MIT. Combina capas de memoria con regla delta con compuerta (gated delta-rule) y capas de atencion GQA con ventana deslizante, en una proporcion 2:1, con una ventana de atencion W=2048 y un contexto de entrenamiento de hasta 32.768 tokens. Esta orientado a experimentacion con arquitecturas hibridas de contexto largo sobre el corpus FineWeb-Edu.
 
-El modelo ha sido entrenado sobre FineWeb-Edu pre-tokenizado con BPE de GPT-2 (vocabulario de 50304 tokens), utilizando una unica GPU NVIDIA H100 a traves de la plataforma Modal. El checkpoint publicado corresponde a un estado muy temprano del entrenamiento: paso 10, con 2.621.440 tokens procesados y una perdida de validacion de 6,0634 (perplejidad de 429,84). Se trata, por tanto, de un experimento de investigacion sobre arquitecturas hibridas mas que de un modelo listo para produccion.
+El modelo se entreno desde cero sobre el dataset karpathy/fineweb-edu-100B-gpt2-token-shards con un vocabulario de 50.304 tokens (BPE de 50K), alcanzando un loss de validacion de 2,9810 (perplejidad 19,71) a T=32.768 tras 4.568 pasos y 1.347.158.016 tokens procesados, en 150 minutos de entrenamiento. Es relevante como referencia reproducible de arquitectura hibrida (delta-rule + sliding-window attention) a escala pequena, con checkpoints totalmente reanudables que incluyen estados de optimizador y cursores del dataset.
 
-Su relevancia actual reside en el interes creciente por arquitecturas que mezclan atencion con mecanismos de estado recurrente (tipo SSM o delta-rule) para reducir el coste cuadratico del contexto largo. Este checkpoint sirve como referencia reproducible de ese tipo de diseno, aunque su nivel de entrenamiento es minimo.
+Nota importante: el identificador del repositorio indica "30m" y su tamano es de 63,3 GB, mientras que la model card describe un modelo de 423M de parametros. Esta discrepancia entre el nombre del repo y el contenido de la model card debe tenerse en cuenta antes de cualquier uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: capas gated delta-rule + atencion GQA con ventana deslizante (ratio 2:1) |
-| Parametros totales | 423,2 M (281,5 M sin embeddings) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana de atencion W=2048 (ventana deslizante); longitud efectiva no especificada |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer hibrido: capas de memoria gated delta-rule + capas de atencion GQA con sliding window (layout DDADDADDADDADDADDADDADDA) |
+| Parametros totales | 423,2M (281,5M sin embeddings) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (entrenado); ventana de atencion W=2048 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (entrenado sobre FineWeb-Edu, predominantemente ingles) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`checkpoint.pt` con `model_state_dict` y estados de optimizador) |
-| Layout de capas | `DDADDADDADDADDADDADDADDA` (24 capas) |
-| Dimension oculta | d=1024 |
-| Cabezas de atencion | H=8 cabezas, 2 grupos KV (GQA) |
-| Vocabulario | 50304 (BPE de GPT-2) |
-| Dataset de entrenamiento | `karpathy/fineweb-edu-100B-gpt2-token-shards` |
-| Kernels | `attention=varlen`, `delta=fla` (Hopper) |
+| Formato de pesos | checkpoints PyTorch (.pt) con model_state_dict y estados de optimizador; no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue un patron hibrido intercalado: de las 24 capas, 16 son capas de memoria con regla delta con compuertas (denotadas `D`) y 8 son capas de atencion con consultas agrupadas y ventana deslizante de 2048 tokens (denotadas `A`), en el orden `DDADDADDADDADDADDADDADDA`. Las capas delta-rule sustituyen la atencion por un mecanismo de estado recurrente que actualiza una memoria comprimida, lo que en teoria reduce el coste computacional y de memoria para secuencias largas. Las capas de atencion emplean GQA con 8 cabezas de consulta y 2 grupos de clave-valor, lo que reduce el tamano de la cache KV.
+El modelo usa 24 capas con dimension d=1024, 8 cabezas de atencion y 2 cabezas KV (GQA), ventana deslizante W=2048 y contexto T=32768. El layout alterna capas delta-rule (D) y de atencion (A) en patron 2:1. Las capas delta-rule actuan como memoria recurrente con compuerta, mientras que las capas de atencion con ventana deslizante capturan dependencias locales. Los kernels empleados son varlen para atencion y qla para delta.
 
-El entrenamiento se realizo sobre FineWeb-Edu pre-tokenizado con el tokenizador BPE de GPT-2, en una sola GPU H100 mediante la plataforma Modal, usando kernels especificos para arquitecturas Hopper (`varlen` para atencion y `fla` para las capas delta). El checkpoint publicado corresponde al paso 10, con 2.621.440 tokens vistos y 0,3 minutos de tiempo de entrenamiento, lo que indica que el modelo esta en una fase embrionaria. No se documenta el uso de RLHF, DPO ni tecnicas de alineamiento adicionales.
+El entrenamiento se realizo sobre FineWeb-Edu (shards tokenizados con GPT-2, vocab_size=50304) hasta 4.568 pasos y 1.347 millones de tokens, con un tiempo total de 150 minutos. El optimizador es NorMuon (con estados separados para embed, head, NorMuon, scalar y timescale). No se menciona RLHF, DPO ni ajuste por instrucciones: es un modelo base preentrenado. Los checkpoints son reanudables de forma independiente e incluyen estados de RNG de Python, NumPy, PyTorch y CUDA, ademas del cursor exacto del shard de FineWeb-Edu.
 
 ## Capacidades
 
-- Generacion de texto: el modelo puede producir texto, pero con el nivel de entrenamiento actual (paso 10) la calidad es muy limitada (perplejidad de validacion de 429,84).
-- Razonamiento y matematicas: no disponible; no se han evaluado estas capacidades.
-- Generacion de codigo: no disponible; no se ha evaluado.
-- Tool calling / function calling: no soportado de forma documentada.
+- Generacion de texto autoregresiva como modelo base (no ajustado por instrucciones).
+- Modelado de lenguaje de contexto largo hasta 32.768 tokens gracias a la combinacion de memoria delta-rule y atencion con ventana deslizante.
+- Razonamiento y codigo: no se documentan capacidades especificas ni evaluaciones.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas; el dataset FineWeb-Edu es predominantemente en ingles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Reanudacion de entrenamiento: los checkpoints incluyen estados completos de optimizador, scheduler y RNG, lo que permite continuar el entrenamiento de forma reproducible.
+- Capacidades multilingues: no documentadas; el corpus FineWeb-Edu es mayoritariamente en ingles.
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas hibridas: el checkpoint permite estudiar el comportamiento de capas delta-rule combinadas con atencion GQA en un modelo de 423 M de parametros, sirviendo como base para experimentos academicos sobre mecanismos de memoria recurrente.
-- Reproducibilidad de entrenamiento: al incluir estados completos de optimizador y RNG, el checkpoint es util para reproducir exactamente el entrenamiento en una H100 y comparar configuraciones de kernels o hiperparametros.
-- Desarrollo de kernels y tooling: el modelo usa kernels especificos para Hopper (`varlen`, `fla`), por lo que sirve como banco de pruebas para validar implementaciones de atencion y delta-rule en GPUs H100.
-- Fine-tuning experimental: con 423 M de parametros, el modelo cabe en una GPU de consumo para tareas de ajuste fino, aunque su calidad base es muy baja y requeriria un entrenamiento previo mucho mayor.
-- Benchmarking de eficiencia: permite medir throughput y latencia de arquitecturas hibridas frente a transformers puros en la misma GPU, comparando el coste de las capas delta frente a la atencion.
-- Educacion y divulgacion: como ejemplo didactico de implementacion de un transformer hibrido con gated delta-rule y GQA, el repositorio incluye codigo de carga y reanudacion que puede usarse en cursos o tutoriales.
+- Investigacion en arquitecturas hibridas: servir de base reproducible para comparar capas delta-rule frente a atencion pura en tareas de modelado de lenguaje, gracias a los checkpoints reanudables y al registro detallado del run.
+- Experimentos de contexto largo: evaluar el comportamiento del modelo con secuencias de hasta 32.768 tokens en tareas de recuperacion de informacion dentro del contexto, aprovechando la ventana deslizante de 2048 y la memoria recurrente.
+- Fine-tuning supervisado sobre dominios concretos: al ser un modelo base de 423M con licencia MIT, puede ajustarse para clasificacion, resumen o generacion en dominios especificos con recursos moderados.
+- Generacion de texto asistida tras ajuste: uso como punto de partida para tareas de continuacion de texto o generacion condicionada en ingles, previo fine-tuning.
+- Reproduccion de entrenamiento a escala: el codigo de reanudacion y los estados de optimizador permiten replicar o extender el entrenamiento en entornos de investigacion.
+- Docencia y prototipado: modelo pequeno y de licencia permisiva adecuado para practicas de entrenamiento de LLM y pruebas de infraestructura (kernels varlen, qla) sin grandes presupuestos de computo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la perdida de validacion de 6,0634 (perplejidad 429,84) en el paso 10, que refleja un modelo practicamente sin entrenar.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es el loss de validacion de 2,9810 (perplejidad 19,71) a T=32768 sobre FineWeb-Edu.
+
+| Metrica | Valor |
+|---|---|
+| Loss de validacion (T=32768) | 2,9810 |
+| Perplejidad (T=32768) | 19,71 |
+| Tokens entrenados | 1.347.158.016 |
+| Pasos | 4.568 |
+| Tiempo de entrenamiento | 150,0 min |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 423,2 M de parametros en bf16, aproximadamente 0,85 GB para los pesos; en fp32, alrededor de 1,7 GB. La cache KV es reducida gracias a GQA (2 grupos KV) y a la ventana deslizante de 2048 tokens.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA H100 (kernels Hopper). Para inferencia, cualquier GPU con al menos 4 GB de VRAM es suficiente en bf16.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o similares con 8 GB o mas.
-- Opciones de despliegue: el checkpoint esta en formato PyTorch (`checkpoint.pt`), por lo que requiere cargarlo con el codigo del autor (`HGpt.HybridGPT`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI; seria necesario exportar los pesos a safetensors o GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: un modelo de 423M en bf16 ocupa aproximadamente 0,85 GB de pesos; con overhead de activaciones y cache KV puede requerir entre 2 y 4 GB segun la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para contexto moderado; A100/H100 no son necesarias para inferencia, aunque el nombre del repo sugiere entrenamiento en H100.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, siempre que se implementen los kernels delta-rule y varlen.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el modelo se distribuye como checkpoints PyTorch con codigo propio (HGpt, checkpoint_io), por lo que la inferencia requiere el codigo del autor.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Estado |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HGpt h100_base (este) | 423,2 M | Ventana 2048 | Hibrido delta-rule + GQA | MIT | Checkpoint paso 10 |
-| GPT-2 medium | 355 M | 1024 | Transformer denso | MIT | Entrenado completamente |
-| GPT-2 large | 774 M | 1024 | Transformer denso | MIT | Entrenado completamente |
-| Mamba-370M | 370 M | Ilimitado (SSM) | SSM puro | Apache 2.0 | Entrenado completamente |
+| hgpt-h100-base-fineweb-edu-30m | 423,2M | 32.768 | Hibrida delta-rule + sliding-window GQA | MIT | Hugging Face (checkpoints .pt) |
+| Modelos base tipo GPT-2 small/medium | 124M-355M | 1.024 | Transformer denso | MIT/Apache | Amplia (safetensors, GGUF) |
+| Modelos hibridos tipo Mamba/Jamba a escala pequena | no disponible | variable | SSM/hibrida | variable | variable |
 
-La comparativa es orientativa: los modelos GPT-2 y Mamba estan completamente entrenados, mientras que este checkpoint solo ha visto 2,6 M de tokens, por lo que no es comparable en calidad. La comparacion relevante es arquitectonica: frente a Mamba (SSM puro) o GPT-2 (atencion densa), este modelo propone una mezcla intercalada de ambos mecanismos.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas; la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento minimo: el checkpoint corresponde al paso 10 con 2,6 M de tokens, por lo que la calidad del texto generado sera practicamente aleatoria. No debe usarse en produccion.
-- Riesgo de alucinacion: muy alto, dado el bajo nivel de entrenamiento.
-- Idiomas: el dataset FineWeb-Edu es predominantemente en ingles; no se documenta soporte multilingue.
-- Sesgos: no evaluados; FineWeb-Edu puede contener sesgos propios de datos web filtrados.
-- Licencia MIT: permite uso comercial, pero el estado del modelo hace inviable cualquier aplicacion practica sin un entrenamiento adicional significativo.
-- Formato de pesos no estandar: requiere el codigo del autor para cargar el modelo; no hay pesos en safetensors ni GGUF.
-- Contexto limitado: la ventana de atencion es de 2048 tokens; la longitud efectiva de las capas delta-rule no esta especificada.
-- Sin garantias de soporte: el repositorio tiene 0 descargas y 0 likes, y no se documenta mantenimiento activo.
+- Discrepancia entre el identificador del repo ("30m") y la model card (423M): verificar el contenido real de los checkpoints antes de usarlos.
+- Es un modelo base sin ajuste por instrucciones; no responde de forma fiable a prompts conversacionales sin fine-tuning.
+- Riesgo de alucinacion inherente a modelos de lenguaje pequenos entrenados sobre un unico corpus web filtrado.
+- Idiomas: no se documenta soporte multilingue; FineWeb-Edu esta dominado por ingles.
+- Sesgos: al entrenarse sobre datos web, puede reproducir sesgos presentes en FineWeb-Edu; no se documentan evaluaciones de sesgo.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantias ni evaluaciones de seguridad.
+- El repo ocupa 63,3 GB, lo que sugiere que incluye multiples checkpoints completos con estados de optimizador; la descarga es pesada.
+- No hay soporte documentado para cuantizacion ni para runtimes estandar (llama.cpp, vLLM), lo que limita el despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/efe-T/hgpt-h100-base-fineweb-edu-30m
-- Dashboard de entrenamiento: https://eeea2222--hgpt-h100-pretrain-dashboard.us-east.modal.run
 - Dataset: https://huggingface.co/datasets/karpathy/fineweb-edu-100B-gpt2-token-shards
-- Plataforma de entrenamiento: https://modal.com
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "magenta-community/magenta-realtime-3",
+  "slug": "magenta-community-magenta-realtime-3",
+  "author": "magenta-community",
+  "url": "https://huggingface.co/magenta-community/magenta-realtime-3",
+  "created_at": "2026-12-08T18:45:11.000Z",
+  "updated_at": "2026-12-08T19:44:22.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "audio-to-audio",
+    "music",
+    "real-time",
+    "accompaniment",
+    "base_model:google/magenta-realtime-3",
+    "base_model:finetune:google/magenta-realtime-3",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4859948236,
+  "storage_human": "4.9 GB",
+  "context_length": null,
+  "base_model": "google/magenta-realtime-3",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Magenta (couleur) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Magenta_(couleur)",
+      "snippet": "Le magenta est une couleur obtenue à l'origine par un colorant de synthèse d' aniline rouge violacé inventé en 1858, appelé fuchsine …"
+    },
+    {
+      "title": "Magenta (Marne) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Magenta_(Marne)",
+      "snippet": "Magenta est située en secteur Police nationale et dépend du commissariat d'Épernay 86. En matière d'incendie et de secours, la …"
+    },
+    {
+      "title": "Magenta - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Magenta",
+      "snippet": "Magenta took its name in 1860 from this aniline dye that was originally called \"fuchsine\", after the fuchsia flower. Magenta has been …"
+    },
+    {
+      "title": "Magenta",
+      "url": "https://www.magenta-legal.com/",
+      "snippet": "Magenta est un cabinet d'avocats dédié au droit de la concurrence, aux secteurs régulés et au droit public des affaires : télécoms, …"
+    },
+    {
+      "title": "carte de Magenta (51530) et infos pratiques - Mappy",
+      "url": "https://fr.mappy.com/plan/51530-magenta",
+      "snippet": "Vous recherchez la carte ou le plan de Magenta et de ses environs ? Trouvez l’adresse qui vous intéresse sur le plan de Magenta ou …"
+    }
+  ]
+}

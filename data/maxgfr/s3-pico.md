@@ -2,51 +2,48 @@
 
 ## Resumen
 
-s3-pico es un modelo de decisión de tamano extremadamente reducido (251 KB, 445.345 parámetros ternarios) desarrollado por maxgfr, pensado para resolver problemas de clasificación y elección en juegos y escenarios de control. No es un modelo generativo de propósito general: recibe el estado de un juego como texto y responde preguntas tipadas (`choice`, `score`, `noul`) en un único forward pass, con hasta cuatro pasadas sobre un bloque de estado compartido por pesos y una salida temprana tras cada pasada.
+s3-pico es un modelo de decisión minúsculo (251 KB) publicado por maxgfr como parte del proyecto skycmd, un motor de inferencia escrito íntegramente en Rust. No es un modelo de lenguaje generativo al uso: recibe el estado de un juego en formato texto, formula preguntas tipadas (elección entre opciones, puntuación o abstención) y devuelve una respuesta en un único paso hacia delante. Su propósito es demostrar que una red ternaria de menos de 200.000 parámetros puede jugar cuatro juegos en el navegador con reglas codificadas que mantienen un veto de seguridad sobre sus decisiones.
 
-Su relevancia radica en la filosofía "system-one": demostrar que una red minúscula, entrenada con QAT ternario y calibración de salida en bucle cerrado, puede igualar a un oráculo en tareas de decisión acotadas (Flappy Drone, Rescue Run, Obstacle Dodge y un shooter tipo Doom) con latencias de decenas de microsegundos y ejecución en navegador vía WASM. Es un artefacto didáctico y de investigación sobre arquitecturas recursivas con parada temprana, no un modelo de lenguaje.
+La arquitectura combina un bloque de estado con pesos compartidos que se aplica hasta cuatro veces, con una salida anticipada tras cada pasada, de modo que el modelo decide dinámicamente cuánto cómputo emplear. Los pesos son ternarios y se entrenaron con quantisation-aware training (QAT). El modelo solo funciona dentro del motor skycmd (navegador, Node, Python, CLI o servidor) y se distribuye en formato GGUF con la etiqueta `skycmd-s2`.
 
-La arquitectura se apoya en un formato propio (`skycmd-s2` sobre GGUF) y solo funciona dentro del motor skycmd, escrito en Rust. Se distribuye con licencia Apache 2.0 y únicamente soporta inglés.
+Es relevante como pieza de investigación y tutorial sobre modelos de decisión ultraligeros, salidas anticipadas y despliegue en WASM, no como herramienta de clasificación de texto libre: el propio autor advierte que obtiene 0.382 en `typed_decisions_bench`, por debajo de la clase mayoritaria (0.398). La model card indica explícitamente que se publicó sin gate de pre-registro.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer recursivo con bloque de estado compartido por pesos (hasta 4 pasadas) y salida temprana tras cada pasada |
-| Parametros totales | 445.345 ternarios (193.793 según safetensors reportado por Hugging Face) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el estado se codifica como un token por par `key value`) |
-| Tipos de cuantizacion | Pesos ternarios entrenados con QAT; formato GGUF propietario `skycmd-s2` |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Bloque de estado con pesos compartidos, aplicado hasta 4 veces con salida anticipada tras cada pasada; pesos ternarios entrenados con QAT |
+| Parámetros totales | 193.793 (dato de safetensors); la model card declara 445.345 parámetros ternarios |
+| Parámetros activos | No aplica (no es MoE); usa entre 1.05 y 1.73 de sus 4 bucles de media |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Pesos ternarios (formato nativo del modelo); no se documentan otras cuantizaciones |
+| Idiomas soportados | Inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`s3-pico.gguf`), tag `skycmd-s2` |
-| Tamano del artefacto | 251 KB |
-| Motor de inferencia | skycmd (Rust; bindings para navegador/WASM, Node, Python, CLI y servidor) |
+| Formato de pesos | GGUF (`s3-pico.gguf`, 251.104 bytes, etiqueta `skycmd-s2`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa un transformer con un único bloque de estado compartido por pesos que se aplica hasta cuatro veces de forma recursiva. La pregunta y las opciones se codifican una sola vez como un flujo estático en caché; el estado del juego se representa como un token por cada par `key value`, sumando el valor al embedding de la clave. Las opciones no atienden entre sí, lo que evita comparaciones cruzadas costosas. Tras cada pasada por el bloque hay una salida temprana, y el modelo consume en promedio entre 1,05 y 1,73 de sus 4 bucles posibles, con umbrales de salida calibrados jugando en bucle cerrado.
+El formato s3 codifica una vez la pregunta y las opciones como un flujo estático que se cachea. El estado se representa con un token por cada par `key value`, sumando el valor al embedding de la clave. Un único bloque de estado con pesos compartidos se repite hasta cuatro veces, con una salida anticipada después de cada pasada; las opciones nunca atienden entre sí. Los pesos son ternarios y se entrenaron con QAT. El modelo responde preguntas tipadas (`choice`, `score`, `noul`) en un paso hacia delante cada una.
 
-El entrenamiento se hizo desde cero en Rust (mlx-rs) sobre Apple Silicon, en varias fases: preentrenamiento con masked-language modeling numérico, entrenamiento de decisión sobre objetivos suaves con supervisión profunda en las salidas, QAT ternario, dropout de bucles, rondas de DAgger sobre los juegos y calibración de umbrales de salida en bucle cerrado. Los datos incluyen conjuntos de decisiones tipadas, BoolQ, MNLI, ARC, CommonsenseQA y Banking77 convertidos a preguntas tipadas, además de SimpleStories, TinyStories y FineWeb para el preentrenamiento, y estados de juego etiquetados por oráculos exactos. Parte de los datos se generó con GLM-5.3-Flash (pesos abiertos, MIT).
+El entrenamiento se hizo desde cero en Rust (mlx-rs) sobre Apple Silicon e incluyó preentrenamiento numérico con masked language modelling, entrenamiento de decisión sobre objetivos suaves con supervisión profunda sobre las salidas, QAT ternario, dropout de bucles, rondas de DAgger sobre los juegos y calibración en bucle cerrado del umbral de salida. Los datos provienen de conjuntos de decisiones tipadas, BoolQ, MNLI, ARC, CommonsenseQA y Banking77 convertidos a preguntas tipadas, SimpleStories, TinyStories y FineWeb para el preentrenamiento, y estados de juego etiquetados por oráculos exactos. Parte de los datos se generó con GLM-5.3-Flash (pesos abiertos, licencia MIT).
 
 ## Capacidades
 
-- Clasificación y elección sobre estados de juego representados como texto, respondiendo preguntas tipadas `choice`, `score` y `noul`.
-- Decisión en un único forward pass por pregunta, con parada temprana adaptativa (1-4 bucles).
-- Juego en bucle cerrado en cuatro entornos: Flappy Drone, Rescue Run, Obstacle Dodge y un shooter tipo Doom.
-- Integración de un reflejo de seguridad codificado que puede vetar la acción propuesta por el modelo.
-- Ejecución en navegador (WASM), Node, Python, CLI y servidor a través del motor skycmd.
-- No soporta tool calling, agentes multi-paso, visión, audio ni generación libre de texto.
+- Clasificación de decisiones tipadas: responde preguntas de elección entre opciones, puntuación y abstención (`noul`) sobre un estado de juego en texto.
+- Juego en bucle cerrado en cuatro escenarios: Flappy Drone, Rescue Run, Obstacle Dodge y un shooter tipo Doom.
+- Salida anticipada adaptativa: consume entre 1.05 y 1.73 de sus 4 bucles de media según la dificultad de la decisión.
+- Ejecución en navegador vía WASM, además de Node, Python, CLI y servidor a través del motor skycmd.
+- Integración con reglas codificadas que actúan como veto de seguridad sobre sus decisiones (14 vetos registrados en Obstacle Dodge).
+- No soporta tool calling, agentes multi-paso, visión, audio ni razonamiento en lenguaje natural; no es un clasificador de texto libre.
 
 ## Casos de uso
 
-- Demo interactiva en navegador: el modelo juega en el Space de Hugging Face y permite al usuario tomar los controles; su tamano de 251 KB y su latencia en WASM (49,6 µs por decisión en Apple M5) lo hacen viable sin backend.
-- Control de drones civiles simulados: en Rescue Run y Flappy Drone el modelo decide la acción a partir del estado textual, con un reflejo de seguridad que mantiene el veto sobre las acciones.
-- Navegación en entornos tipo laberinto: Obstacle Dodge alcanza el 87 % (igualando al oráculo) con 14 vetos del reflejo, útil como banco de pruebas de políticas con salvaguardas.
-- Agentes en shooters tipo Doom: completa el 100 % de los niveles con un número de bajas igual al oráculo, sirviendo como referencia para comparar políticas ligeras frente a oráculos.
-- Investigación sobre arquitecturas recursivas con parada temprana: el modelo permite medir el coste real de los bucles (1,05-1,73 de 4) y estudiar la calibración de umbrales de salida.
-- Ensenanza y tutoriales de ML en Rust: el capítulo 21 del tutorial de skycmd documenta el entrenamiento completo, y el código es 100 % Rust.
-- Clasificación de preguntas tipadas en dominios acotados: los conjuntos BoolQ, MNLI, ARC, CommonsenseQA y Banking77 convertidos a preguntas tipadas sugieren uso como clasificador de intenciones muy ligero en entornos embebidos.
+- Demostración educativa de modelos ternarios y salidas anticipadas: el modelo sirve para ilustrar en un tutorial cómo un bloque compartido con pesos ternarios y salida anticipada resuelve tareas de decisión con 251 KB, ejecutándose en el navegador.
+- Juego automatizado en el navegador: el Space de demostración permite verlo jugar a Flappy Drone (200/200 tuberías, 0 colisiones) o tomar los controles, con latencia de 49,6 µs por fotograma en WASM.
+- Prototipado de políticas de decisión con veto: en escenarios donde reglas codificadas deben prevalecer, el modelo actúa como asesor y las reglas bloquean acciones inseguras, como en Obstacle Dodge con un 87 % igual al oráculo.
+- Evaluación de motores de inferencia ultraligeros: sirve para medir latencia (27,5 µs por pregunta en nativo con `sky-bench` en Apple M5) y comparar implementaciones en Rust, WASM o servidor.
+- Investigación sobre calibración de umbrales de salida: el modelo permite estudiar cómo se calibra el umbral de salida jugando y cómo afecta al número medio de bucles consumidos.
+- Docencia sobre cuantización ternaria y QAT: el repositorio y el informe técnico documentan el pipeline completo desde el preentrenamiento hasta el despliegue en GGUF.
 
 ## Benchmarks y rendimiento
 
@@ -56,42 +53,49 @@ Resultados en bucle cerrado sobre `sky-arena`, 30 episodios por juego, semilla 7
 |---|---|
 | Flappy Drone | 200 / 200 tuberías, 0 colisiones |
 | Rescue Run | 100 % |
-| Obstacle Dodge | 87 % (= oráculo), 14 vetos del reflejo |
+| Obstacle Dodge | 87 % (= oráculo), 14 vetos de reflejo |
 | Doom-like | 100 % de niveles, bajas = oráculo |
 
-Latencia por decisión: 27,5 µs nativo y 49,6 µs en WASM (Apple M5). Bucles usados: 1,05-1,73 de 4 de media.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Sobre cinco semillas (7, 11, 13, 17, 19; 30 episodios cada una) usa entre 1.05 y 1.73 de sus 4 bucles de media, y su puntuación en Doom es 3.29 frente a 3.34 del oráculo. En `typed_decisions_bench` obtiene 0.382, por debajo de la clase mayoritaria (0.398). Latencia en Apple M5: 27,5 µs por pregunta en nativo y 49,6 µs por fotograma de Flappy en WASM (dos preguntas más el paso de física).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 MB para los pesos (251 KB), más el estado y el tokenizador; cabe en cualquier dispositivo.
-- GPU recomendadas: no requiere GPU; se ejecuta en CPU. Los datos de latencia se midieron en Apple M5.
-- Cabe en cualquier GPU de consumo, e incluso en navegador mediante WASM.
-- Opciones de despliegue: exclusivamente el motor skycmd (`sky-serve`, CLI `skycmd decide`, bindings para Node, Python y navegador). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 27,5 µs por decisión en nativo y 49,6 µs en WASM en Apple M5. Throughput no disponible.
+- VRAM estimada: inferior a 1 MB para los pesos (251.104 bytes); no requiere GPU dedicada.
+- GPU recomendadas: no aplica; el modelo está pensado para CPU y para ejecución en navegador vía WASM.
+- Cabe en cualquier GPU de consumo y en dispositivos sin GPU; las mediciones publicadas se hicieron en un Apple M5.
+- Opciones de despliegue: exclusivamente el motor skycmd (`sky-serve`, CLI, Node, Python, navegador). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 27,5 µs por pregunta en nativo y 49,6 µs por fotograma en WASM; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de decisión ternaria con parada temprana y formato GGUF propietario; las alternativas habituales (modelos de lenguaje pequenos o políticas de RL para juegos) no son directamente equiparables en tamano ni en interfaz.
+No disponible. No se han identificado en la información proporcionada modelos comparables de decisión ternaria con salida anticipada y despliegue en WASM.
 
 ## Limitaciones y advertencias
 
-- Modelo de decisión acotado: no genera texto libre ni mantiene conversaciones; solo responde preguntas tipadas sobre estados de juego.
-- Solo inglés.
-- Dependencia total del motor skycmd: los pesos no se pueden cargar en runners estándar (llama.cpp, vLLM, etc.) por el tag GGUF `skycmd-s2`.
-- Entrenado y validado en cuatro juegos concretos; no hay evidencia de generalización fuera de esos escenarios.
-- El propio autor lo describe como demo y tutorial, no como software de vuelo; no debe usarse en sistemas críticos.
-- El reflejo de seguridad es código, no aprendizaje: el modelo solo aconseja y las reglas codificadas mantienen el veto.
-- Riesgo de alucinación no evaluado en la información disponible; al ser un clasificador sobre opciones cerradas, el riesgo se limita a elegir una opción incorrecta.
-- Licencia Apache 2.0 permite uso comercial, pero la utilidad práctica fuera del ecosistema skycmd es muy limitada.
-- Parte de los datos de entrenamiento se generó con GLM-5.3-Flash; conviene revisar `DATA_LICENSES.md` para detalles de atribución.
+- Publicado sin gate de pre-registro: los números están medidos y publicados, pero no se fijó un criterio de aceptación antes de la prueba.
+- No es un clasificador de texto libre: 0.382 en `typed_decisions_bench`, por debajo de la clase mayoritaria (0.398).
+- Solo funciona dentro del motor skycmd; no es portable a otros runners de GGUF.
+- Solo soporta inglés.
+- No es software de vuelo: los escenarios de dron son demostraciones y el modelo solo asesora, con reglas codificadas que siempre mantienen el veto.
+- Depende de un oráculo y de reglas externas para operar de forma segura; sin ese veto, sus decisiones no deben considerarse fiables.
+- Discrepancia en el recuento de parámetros: 193.793 según safetensors frente a 445.345 declarados en la model card; conviene verificar cuál corresponde a los pesos ternarios efectivos.
+- Licencia Apache 2.0, que permite uso comercial, pero el alcance práctico del modelo queda limitado a los escenarios descritos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxgfr/s3-pico
-- Demo (Space): https://huggingface.co/spaces/maxgfr/s3-pico
-- Código (Rust): https://github.com/maxgfr/skycmd
+- Demo en Spaces: https://huggingface.co/spaces/maxgfr/s3-pico
+- Space con todos los demos: https://huggingface.co/spaces/maxgfr/skycmd
+- Código fuente: https://github.com/maxgfr/skycmd
 - Tutorial, capítulo 21: https://maxgfr.github.io/skycmd/tutorial/21-s3-recursive-tiny
-- Guía de instalación y bindings: https://maxgfr.github.io/skycmd/install/
+- Página de resultados: https://maxgfr.github.io/skycmd/results/
+- Benchmarks: https://github.com/maxgfr/skycmd/blob/main/BENCH.md#skycmd-s3-s3-pico-value-fused-looped-ternary
+- Informe técnico: https://maxgfr.github.io/skycmd/paper/
+- Guía de instalación: https://maxgfr.github.io/skycmd/install/
+- Uso en proyectos reales: https://maxgfr.github.io/skycmd/use/
 - Licencias de datos: https://github.com/maxgfr/skycmd/blob/main/DATA_LICENSES.md
+- Dataset skycmd-decisions: https://huggingface.co/datasets/maxgfr/skycmd-decisions
+- Dataset skycmd-games: https://huggingface.co/datasets/maxgfr/skycmd-games
+- Dataset skycmd-numeric: https://huggingface.co/datasets/maxgfr/skycmd-numeric
+- Dataset skycmd-text: https://huggingface.co/datasets/maxgfr/skycmd-text
+- Dataset skycmd-trajectories: https://huggingface.co/datasets/maxgfr/skycmd-trajectories

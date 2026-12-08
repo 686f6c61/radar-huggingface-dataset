@@ -2,83 +2,96 @@
 
 ## Resumen
 
-El modelo FlagRelease/Qwen3.8-27B-BF16-iluvatar-FlagOS es una adaptación del modelo de lenguaje Qwen3.8-27B, desarrollado originalmente por Alibaba, realizada por la comunidad FlagOS (众智) para el acelerador Iluvatar CoreX (天数智芯). Esta versión concreta utiliza pesos en BF16 y forma parte de un esfuerzo más amplio de adaptación multi-chip que cubre 11 arquitecturas de aceleradores, incluyendo NVIDIA, Moore Threads, Huawei Ascend, entre otros. El objetivo principal es ofrecer una solución "out-of-the-box" para ejecutar el modelo en hardware Iluvatar, con scripts de inferencia preconfigurados y una imagen Docker lista para usar.
+Qwen3.8-27B es un modelo de lenguaje y visión (vision-language model) desarrollado por Alibaba, publicado bajo licencia Apache 2.0. Esta ficha concreta, FlagRelease/Qwen3.8-27B-BF16-iluvatar-FlagOS, no es el modelo original de Alibaba sino una adaptación del mismo realizada por la comunidad FlagOS (Zhongzhi) para ejecutarse sobre aceleradores Iluvatar CoreX (天数智芯) mediante su pila de software unificada. El repositorio contiene los pesos en BF16 (27.781.427.952 parámetros, unos 55,6 GB en safetensors) más los artefactos necesarios para el despliegue verificado en ese hardware.
 
-La relevancia de este modelo radica en que demuestra la viabilidad de un ecosistema de software unificado (FlagOS) que permite ejecutar modelos de última generación en hardware alternativo sin sacrificar rendimiento. Con 27.781.427.952 parámetros (aproximadamente 27,8 mil millones), el modelo se posiciona en la gama media-alta de LLMs y está disponible bajo licencia Apache 2.0, lo que facilita su uso comercial y académico. La adaptación incluye validación de consistencia mediante benchmarks comparativos con la versión original de NVIDIA, mostrando resultados muy cercanos.
+La relevancia de esta release es de infraestructura más que de modelado: FlagOS ha completado la adaptación del modelo a 11 chips de IA distintos (T-Head, NVIDIA, Moore Threads, MetaX, Kunlunxin, Ascend, Hygon, Iluvatar CoreX, Tsingmicro, Enflame y Sunrise), con soporte FP8 en NVIDIA y Moore Threads y BF16 en el resto. Además, se ha extendido la adaptación a plataformas ARM edge con una versión de baja precisión W4A8. Para un desarrollador, esto significa poder desplegar Qwen3.8-27B en hardware no-NVIDIA con una imagen de contenedor preconfigurada y scripts listos para usar.
+
+El modelo cubre las capacidades propias de la familia Qwen3.8: generación de texto, razonamiento, código y comprensión de imágenes, con soporte de modo thinking (etiquetas think) desactivable mediante el parámetro `enable_thinking` del chat template. La información disponible no detalla la longitud de contexto ni la composición exacta del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No especificada en la información disponible; se trata de una adaptación del modelo Qwen3.8-27B de Alibaba (basado en la serie Qwen3.5) |
-| Parametros totales | 27.781.427.952 (≈27,8B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (pesos del repositorio); se mencionan versiones FP8 (NVIDIA, Moore Threads) y W4A8 (ARM edge) para otros chips |
-| Idiomas soportados | Chino (zh), Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (familia Qwen3.8, vision-language); tag `qwen3_5` en Hugging Face |
+| Parametros totales | 27.781.427.952 (27,78 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (esta release); FP8 disponible en adaptaciones NVIDIA y Moore Threads; W4A8 para plataformas ARM edge |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16), con `chat_template.jinja` incluido |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo original Qwen3.8-27B en la documentación proporcionada. Se sabe que pertenece a la serie Qwen3.8, que a su vez se basa en la arquitectura de Qwen3.5, pero los detalles específicos (número de capas, heads, dimensiones, etc.) no se indican. El proceso de adaptación realizado por FlagOS se centra en la compatibilidad del software y el hardware, no en modificar la arquitectura del modelo.
+La información disponible confirma que Qwen3.8-27B es un modelo vision-language de la familia Qwen3.8 de Alibaba, con arquitectura transformer y aproximadamente 27,8 mil millones de parámetros. El tag `qwen3_5` en Hugging Face sugiere una variante de la generación 3.5 de la familia, aunque la model card no detalla la arquitectura interna (número de capas, dimensiones, mecanismo de atención, encoder visual ni si emplea atención lineal o híbrida).
 
-En cuanto al entrenamiento, no se proporcionan datos sobre el dataset, número de tokens o técnicas de alineación (RLHF, DPO, etc.) utilizados para el modelo original. La model card se centra en el proceso de adaptación multi-chip, que incluye la verificación de precisión y la validación de rendimiento mediante benchmarks. La adaptación se realiza sobre el stack FlagOS, que integra componentes como FlagScale (framework de entrenamiento/inferencia distribuida), FlagGems (biblioteca de operadores universales en Triton), FlagCX (biblioteca de comunicación) y FlagTree (compilador unificado).
+Tampoco se especifican en la documentación proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Lo que sí documenta esta release es el trabajo de adaptación de FlagOS: alineación de precisión y verificación de despliegue sobre Iluvatar CoreX, con validación de consistencia frente a la pila nativa de NVIDIA. La pila FlagOS incluye FlagGems (biblioteca de operadores en Triton), FlagTree (compilador unificado multi-chip), FlagCX (comunicación) y FlagScale (entrenamiento e inferencia distribuidos), y el despliegue se realiza con vLLM 0.20.0 más el plugin `vllm-plugin-fl`.
 
 ## Capacidades
 
-- Generación de texto en chino e inglés, con capacidad de razonamiento y respuesta a preguntas (se infiere por los benchmarks presentados, que incluyen tareas de razonamiento como GPQA Diamond).
-- Soporte de chat multi-turno mediante la plantilla de chat incluida (chat_template.jinja), con opción de activar o desactivar el modo "thinking" (enable_thinking).
-- Integración con vLLM para inferencia de alto rendimiento, incluyendo tensor parallelism para distribución en múltiples GPUs.
-- Compatibilidad con la plataforma AnythingLLM para integración en aplicaciones de escritorio.
-- Capacidades multilingües limitadas a chino e inglés (según los idiomas declarados).
-- No se especifican capacidades de tool calling, agentes, visión o audio en la información disponible.
+- Generación de texto y razonamiento en chino e inglés.
+- Comprensión de imágenes (modelo vision-language).
+- Modo thinking con etiquetas think, activable o desactivable mediante `enable_thinking` en `chat_template_kwargs`.
+- Generación de código y resolución de problemas matemáticos (capacidades propias de la familia Qwen3.8; no se detallan métricas específicas en la información disponible).
+- Servido mediante API compatible con OpenAI (`/v1/chat/completions`), lo que facilita integraciones.
+- Soporte de tool calling y comportamiento agéntico: no disponible en la documentación proporcionada.
+- Capacidades de audio: no disponible.
+- Multilingüismo limitado a chino e inglés según los metadatos del modelo.
 
 ## Casos de uso
 
-- Despliegue de asistentes conversacionales en entornos corporativos con hardware Iluvatar CoreX: el modelo puede gestionar conversaciones multi-turno en chino e inglés, aprovechando la plantilla de chat y el modo thinking para respuestas más elaboradas.
-- Generación de código y asistencia en programación: al ser un modelo de 27B de la familia Qwen, es adecuado para tareas de autocompletado y explicación de código, aunque no se han publicado benchmarks específicos de código.
-- Análisis y resumen de documentos técnicos en chino e inglés: su capacidad de razonamiento (evidenciada en GPQA Diamond) permite extraer conclusiones de textos largos.
-- Sistemas de atención al cliente automatizada: con la integración en AnythingLLM, se puede construir un chatbot que responda consultas frecuentes en ambos idiomas.
-- Investigación académica en procesamiento de lenguaje natural: al ser de código abierto con licencia Apache, los investigadores pueden adaptarlo y evaluarlo en sus propios conjuntos de datos.
-- Evaluación de portabilidad de modelos entre diferentes aceleradores: este modelo sirve como caso de estudio para medir el rendimiento de Qwen3.8 en hardware Iluvatar frente a NVIDIA, como se muestra en los benchmarks.
+- Despliegue en infraestructura Iluvatar CoreX: organizaciones con aceleradores de 天数智芯 pueden servir Qwen3.8-27B con la imagen Docker de FlagOS y el script vLLM incluido, sin portar manualmente el modelo. Es el caso de uso principal de esta release.
+- Sustitución de GPUs NVIDIA en producción: al existir adaptaciones verificadas para 11 chips distintos, permite diversificar el hardware de inferencia manteniendo el mismo modelo y API compatible con OpenAI.
+- Asistentes conversacionales en chino e inglés: el modelo cubre ambos idiomas de forma nativa y expone un endpoint `/v1/chat/completions` listo para integrarse en frontends como AnythingLLM, cuya guía de integración se incluye en la model card.
+- Procesamiento de documentos con imágenes: al ser un modelo vision-language, puede emplearse para extraer y razonar sobre contenido visual (capturas, formularios, diagramas) en flujos documentales, aunque la información disponible no detalla la resolución de imagen soportada.
+- Razonamiento con modo thinking para tareas analíticas: el parámetro `enable_thinking` permite activar la cadena de razonamiento extendida en escenarios que requieren mayor precisión (análisis, matemáticas) y desactivarla para respuestas de baja latencia.
+- Evaluación y benchmarking interno: los scripts de despliegue con paralelismo tensorial configurable (TP=4 para rendimiento, TP=8 para evaluación con mayor concurrencia) permiten reproducir las pruebas de consistencia de FlagOS frente a la pila nativa.
+- Prototipado en edge con ARM: la variante W4A8 extendida a plataformas ARM edge permite experimentar con el modelo en dispositivos de bajos recursos, aunque esta release concreta es BF16 para Iluvatar.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona dos métricas comparativas entre la versión original de NVIDIA y la adaptación para Iluvatar:
+La model card incluye dos métricas de consistencia comparando la pila nativa NVIDIA con la adaptación FlagOS sobre Iluvatar:
 
-| Métrica | Qwen3.8-27B-Nvidia-Origin | Qwen3.8-27B-Iluvatar-FlagOS |
+| Metrica | Qwen3.8-27B-Nvidia-Origin | Qwen3.8-27B-Iluvatar-FlagOS |
 |---|---|---|
-| musr_murder_mysteries | 76.8 | 77.56 |
-| GPQA_Diamond | 90.4 | 87.37 |
+| musr_murder_mysteries | 76,8 | 77,56 |
+| GPQA_Diamond | 90,4 | 87,37 |
 
-Los resultados muestran una ligera variación: la versión Iluvatar supera a la original en la tarea de misterio (77.56 vs 76.8) pero es inferior en GPQA Diamond (87.37 vs 90.4). No se proporcionan más benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para pesos BF16 de 27,8B parámetros, se necesitan aproximadamente 55,6 GB de VRAM solo para los pesos. Con overhead de inferencia, se recomienda al menos 64 GB.
-- GPU recomendadas: la model card indica el uso de 8 GPUs Iluvatar CoreX (tensor-parallel-size 8) para la configuración de inferencia, aunque para benchmarks se menciona que se puede usar 4 GPUs. No se especifica la VRAM individual de cada GPU.
-- En consumer GPUs: no es viable en una sola GPU de consumo (p.ej., RTX 4090 con 24 GB) sin cuantización. Con cuantización a 8 bits o 4 bits, podría caber en 1-2 GPUs de 24 GB, pero no se proporcionan versiones cuantizadas para este repositorio.
-- Opciones de despliegue: vLLM (con el plugin FlagOS), Docker (imagen proporcionada), y posiblemente llama.cpp si se generan pesos GGUF (no incluidos).
-- Latencia y throughput: no se proporcionan datos específicos. La model card sugiere que con 8 GPUs se puede lograr un rendimiento adecuado para producción, pero no se dan cifras.
+- VRAM estimada: los pesos en BF16 ocupan aproximadamente 55,6 GB; se recomienda al menos 64 GB de memoria agregada, y el script de referencia usa 8 aceleradores con paralelismo tensorial (TP=8) para evaluación y TP=4 para pruebas de rendimiento.
+- GPU recomendadas: aceleradores Iluvatar CoreX (objetivo de esta release); el ecosistema FlagOS cubre además NVIDIA, Moore Threads, MetaX, Kunlunxin, Ascend, Hygon, T-Head, Tsingmicro, Enflame y Sunrise, con FP8 en NVIDIA y Moore Threads.
+- GPU de consumo: no disponible; con 27,8 B de parámetros en BF16 no cabe en GPUs de consumo típicas (24 GB o menos) sin cuantización, y la información proporcionada no incluye variantes GGUF para esta release.
+- Opciones de despliegue: vLLM 0.20.0 con plugin `vllm-plugin-fl` dentro de la imagen Docker de FlagOS; descarga de pesos vía ModelScope. No se documentan llama.cpp, Ollama ni TGI para esta release.
+- Latencia y throughput: no disponibles; la model card solo indica que TP=4 se usa para medir rendimiento y TP=8 para evaluación con mayor concurrencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros modelos de tamaño similar (p.ej., Llama 3.1 8B, Qwen2.5-32B) en la información proporcionada. La única comparación disponible es con la versión original del mismo modelo ejecutada en NVIDIA, que se muestra en la sección de benchmarks. Se puede considerar que el rendimiento es prácticamente equivalente, con diferencias menores en las dos métricas reportadas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-27B (Iluvatar-FlagOS, esta ficha) | 27,78 B | no disponible | Apache 2.0 | Hugging Face, contenedor FlagOS |
+| Qwen3.8-27B (NVIDIA origin) | 27,78 B (mismo modelo) | no disponible | Apache 2.0 | Referencia de comparación en la model card |
+| Otras adaptaciones FlagOS del mismo modelo (Ascend, Moore Threads, etc.) | 27,78 B | no disponible | Apache 2.0 | Mismo ecosistema FlagOS, distinto chip |
+
+No se dispone en la información proporcionada de datos de modelos alternativos de otros fabricantes (parámetros, contexto o rendimiento) para establecer una comparativa entre familias.
 
 ## Limitaciones y advertencias
 
-- La información disponible se centra en el proceso de adaptación y no en las capacidades intrínsecas del modelo; no se detallan sesgos, riesgos de alucinación o limitaciones de contexto.
-- El modelo solo soporta chino e inglés; no se garantiza un rendimiento adecuado en otros idiomas.
-- La longitud de contexto no se especifica, por lo que se desconoce si soporta ventanas largas (p.ej., 128K tokens) o solo contextos estándar.
-- La licencia Apache-2.0 permite uso comercial, pero es necesario verificar que los pesos del modelo original (Qwen3.8-27B) también estén bajo la misma licencia; la model card indica Apache-2.0, pero se recomienda confirmar con la documentación oficial de Alibaba.
-- El despliegue requiere hardware específico Iluvatar CoreX y el stack FlagOS; no es compatible con GPUs NVIDIA estándar sin modificaciones.
-- No se proporcionan versiones cuantizadas (GGUF, AWQ, etc.) en este repositorio, lo que limita su uso en entornos con recursos limitados.
-- Los benchmarks son limitados (solo dos métricas) y no cubren tareas de código, matemáticas o comprensión lectora general.
+- Idiomas: solo chino e inglés según los metadatos; el rendimiento en castellano no está garantizado ni documentado.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la información disponible.
+- Alucinación: no se publican métricas de veracidad ni de tasa de alucinación; como todo LLM, requiere validación en producción.
+- Contexto: la longitud de contexto no está especificada, lo que impide dimensionar aplicaciones con documentos largos sin pruebas previas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.8 de Alibaba y de los componentes de la pila FlagOS por separado.
+- Madurez: el repositorio tiene 43 descargas y 0 likes, con creación en agosto de 2026 y última actualización en noviembre de 2026; es una release de nicho para hardware específico.
+- Dependencia de hardware: el despliegue verificado está atado a Iluvatar CoreX y a la imagen Docker concreta indicada; fuera de ese entorno, la validación de consistencia no está garantizada.
+- El script de referencia usa `--trust-remote-code` y `--enforce-eager`, lo que implica ejecución de código del repositorio y desactivación de optimizaciones de grafos; conviene auditar antes de usar en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/FlagRelease/Qwen3.8-27B-BF16-iluvatar-FlagOS
-- Repositorio GitHub de Qwen3.8 (serie oficial): https://github.com/QwenLM/Qwen3.8
-- Página de OpenLM.ai sobre Qwen3.8: https://openlm.ai/qwen3.8/
-- Repositorio espejo de la versión NVIDIA: https://d6108366.hf-mirror.com/FlagRelease/Qwen3.8-27B-BF16-nvidia-FlagOS/blob/main/README.md?code=true
+- Hugging Face: https://huggingface.co/FlagRelease/Qwen3.8-27B-BF16-iluvatar-FlagOS
+- AnythingLLM: https://anythingllm.com/
+- Triton (base de FlagGems): https://github.com/openai/triton
+- Imagen Docker FlagOS: harbor.baai.ac.cn/flagrelease-public/flagrelease-qwen3.8-iluvatar-tree_none-gems_5.0.0-vllm_0.20.0-plugin_main-cx_none-python_3.12.11-torch_2.10.0_corex.4.5.0-pcp_ixml4.4.0-gpu_iluvatar001-arc_amd64-driver_4.5.0:202608141637
+- Repositorios de FlagOS (FlagScale, FlagGems, FlagCX, FlagTree): no disponibles como enlaces en la información proporcionada.

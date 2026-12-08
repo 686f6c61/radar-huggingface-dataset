@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.de/maps?---",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    },
-    {
-      "title": "Google Earth",
-      "url": "https://maps.google.de/intl/de/earth/",
-      "snippet": "Google Earth ist eine fotorealistische und digitale Version unseres Planeten. Woher kommen die Bilder? Wie sind sie …"
-    },
-    {
-      "title": "Datenschutzerklärung & Nutzungsbedingungen - Google Maps",
-      "url": "https://maps.google.de/intl/de/policies/privacy/archive/20170417-20171002/",
-      "snippet": "Apr 17, 2017 · Google verarbeitet personenbezogene Daten auf unseren Servern, die sich in zahlreichen Ländern auf der ganzen …"
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.de/mapfiles/home3.html",
-      "snippet": "Explore the world with Google Maps, find locations, get directions, and access real-time traffic updates."
-    },
-    {
-      "title": "Für Fotografen – Business Photos – Google Maps",
-      "url": "https://maps.google.de/intl/de/help/maps/businessphotos/photographers/",
-      "snippet": "Sie erhalten die Schulungen und den Support, die Sie benötigen, um Street View-Bilder aufzunehmen, die auf Google Maps …"
-    }
-  ]
+  "sources": []
 }

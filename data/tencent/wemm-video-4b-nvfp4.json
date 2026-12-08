@@ -5,7 +5,7 @@
   "author": "tencent",
   "url": "https://huggingface.co/tencent/WeMM-Video-4B-NVFP4",
   "created_at": "2026-11-17T08:58:01.000Z",
-  "updated_at": "2026-12-01T10:43:53.000Z",
+  "updated_at": "2026-12-08T04:32:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "video-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 266,
+  "downloads_30d": 273,
   "trending_score": 0,
   "parameters": 5611749896,
   "parameters_human": "5.61B",

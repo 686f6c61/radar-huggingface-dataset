@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 34,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": 158256318,
   "parameters_human": "158.3M",
@@ -43,6 +43,235 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IIIT5K",
+      "metric": "Word accuracy",
+      "value": 96.83
+    },
+    {
+      "task": null,
+      "dataset": "IIIT5K",
+      "metric": "1 - NED",
+      "value": 99.01
+    },
+    {
+      "task": null,
+      "dataset": "SVT",
+      "metric": "Word accuracy",
+      "value": 94.44
+    },
+    {
+      "task": null,
+      "dataset": "SVT",
+      "metric": "1 - NED",
+      "value": 97.48
+    },
+    {
+      "task": null,
+      "dataset": "IC03",
+      "metric": "Word accuracy",
+      "value": 95.32
+    },
+    {
+      "task": null,
+      "dataset": "IC03",
+      "metric": "1 - NED",
+      "value": 96.92
+    },
+    {
+      "task": null,
+      "dataset": "IC13",
+      "metric": "Word accuracy",
+      "value": 95.16
+    },
+    {
+      "task": null,
+      "dataset": "IC13",
+      "metric": "1 - NED",
+      "value": 97.15
+    },
+    {
+      "task": null,
+      "dataset": "IC15",
+      "metric": "Word accuracy",
+      "value": 83.53
+    },
+    {
+      "task": null,
+      "dataset": "IC15",
+      "metric": "1 - NED",
+      "value": 92.11
+    },
+    {
+      "task": null,
+      "dataset": "SVTP",
+      "metric": "Word accuracy",
+      "value": 90.39
+    },
+    {
+      "task": null,
+      "dataset": "SVTP",
+      "metric": "1 - NED",
+      "value": 95.11
+    },
+    {
+      "task": null,
+      "dataset": "CUTE80",
+      "metric": "Word accuracy",
+      "value": 94.44
+    },
+    {
+      "task": null,
+      "dataset": "CUTE80",
+      "metric": "1 - NED",
+      "value": 97.48
+    },
+    {
+      "task": null,
+      "dataset": "SVHN",
+      "metric": "Word accuracy",
+      "value": 68.74
+    },
+    {
+      "task": null,
+      "dataset": "SVHN",
+      "metric": "1 - NED",
+      "value": 70.05
+    },
+    {
+      "task": null,
+      "dataset": "COCO-Text-V2",
+      "metric": "Word accuracy",
+      "value": 68.93
+    },
+    {
+      "task": null,
+      "dataset": "COCO-Text-V2",
+      "metric": "1 - NED",
+      "value": 80.75
+    },
+    {
+      "task": null,
+      "dataset": "TextZoom",
+      "metric": "Word accuracy",
+      "value": 92.11
+    },
+    {
+      "task": null,
+      "dataset": "TextZoom",
+      "metric": "1 - NED",
+      "value": 95.91
+    },
+    {
+      "task": null,
+      "dataset": "curve",
+      "metric": "Word accuracy",
+      "value": 70.65
+    },
+    {
+      "task": null,
+      "dataset": "curve",
+      "metric": "1 - NED",
+      "value": 87.16
+    },
+    {
+      "task": null,
+      "dataset": "multi-oriented",
+      "metric": "Word accuracy",
+      "value": 26
+    },
+    {
+      "task": null,
+      "dataset": "multi-oriented",
+      "metric": "1 - NED",
+      "value": 39.8
+    },
+    {
+      "task": null,
+      "dataset": "artistic",
+      "metric": "Word accuracy",
+      "value": 62.78
+    },
+    {
+      "task": null,
+      "dataset": "artistic",
+      "metric": "1 - NED",
+      "value": 86.64
+    },
+    {
+      "task": null,
+      "dataset": "contextless",
+      "metric": "Word accuracy",
+      "value": 65.85
+    },
+    {
+      "task": null,
+      "dataset": "contextless",
+      "metric": "1 - NED",
+      "value": 91.38
+    },
+    {
+      "task": null,
+      "dataset": "salient",
+      "metric": "Word accuracy",
+      "value": 77.67
+    },
+    {
+      "task": null,
+      "dataset": "salient",
+      "metric": "1 - NED",
+      "value": 92.22
+    },
+    {
+      "task": null,
+      "dataset": "multi-words",
+      "metric": "Word accuracy",
+      "value": 65.02
+    },
+    {
+      "task": null,
+      "dataset": "multi-words",
+      "metric": "1 - NED",
+      "value": 90.43
+    },
+    {
+      "task": null,
+      "dataset": "incomplete",
+      "metric": "Word accuracy",
+      "value": 91.37
+    },
+    {
+      "task": null,
+      "dataset": "incomplete",
+      "metric": "1 - NED",
+      "value": 97.98
+    },
+    {
+      "task": null,
+      "dataset": "incomplete-ori",
+      "metric": "Word accuracy",
+      "value": 99.87
+    },
+    {
+      "task": null,
+      "dataset": "incomplete-ori",
+      "metric": "1 - NED",
+      "value": 99.98
+    },
+    {
+      "task": null,
+      "dataset": "str/benchmark@v1 average",
+      "metric": "Word accuracy, average",
+      "value": 78.78
+    },
+    {
+      "task": null,
+      "dataset": "str/benchmark@v1 average",
+      "metric": "1 - NED, average",
+      "value": 88.68
+    }
+  ],
   "sources": []
 }

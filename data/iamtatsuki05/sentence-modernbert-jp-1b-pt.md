@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Sentence-ModernBERT-JP-1B-PT es un modelo de embeddings de frases para japones desarrollado por iamtatsuki05 dentro de la familia MIREI. Se construye envolviendo el modelo base ModernBERT-JP-1B-PT-stage2 mediante un entrenamiento contrastivo debilmente supervisado sobre el dataset cl-nagoya/ruri-dataset-v2-pt, y produce vectores de 1.792 dimensiones obtenidos por mean pooling. Su proposito es servir como encoder de recuperacion y similitud semantica en japones, tarea en la que los modelos densos especializados suelen superar a los embeddings genericos multilingues.
+Sentence-ModernBERT-JP-1B-PT es un modelo de embeddings de frases en japones desarrollado por iamtatsuki05 (Tatsuki Okada y colaboradores), construido sobre el encoder ModernBERT-JP-1B-PT-stage2 mediante entrenamiento contrastivo con supervision debil sobre el dataset cl-nagoya/ruri-dataset-v2-pt. Resuelve la tarea de generar representaciones vectoriales densas de frases y parrafos en japones para busqueda semantica, recuperacion de informacion y similitud textual, un nicho donde la mayoria de modelos punteros estan optimizados para ingles.
 
-El modelo emplea la arquitectura ModernBERT, un transformer encoder moderno con codificacion posicional RoPE, atencion con soporte para FlashAttention 2 y una ventana de contexto de hasta 8.192 tokens, muy superior a la de los encoders BERT clasicos limitados a 512. Con 1.301 millones de parametros totales (1.120 millones sin contar el embedding), se situa en la gama de encoders de gran tamano para una sola lengua, lo que permite representar documentos largos sin truncamiento agresivo.
+El modelo produce embeddings de 1.792 dimensiones mediante mean pooling y admite secuencias de hasta 8.192 tokens, una ventana considerable para un encoder y util para documentos largos en japones. Con 1.301 millones de parametros totales (1.120 millones sin contar la capa de embeddings), se situa en la gama de encoders grandes, compitiendo con alternativas como los modelos Ruri de Cl-nagoya.
 
-Es relevante ahora porque la mayoria de los modelos de embeddings de alta calidad estan optimizados para ingles o son multilingues con rendimiento desigual en japones. Este modelo ofrece una alternativa nativa en japones con licencia MIT, compatible con sentence-transformers y con text-embeddings-inference, lo que facilita su despliegue en pipelines de RAG y busqueda semantica.
+Es relevante ahora porque forma parte de la coleccion MIREI, un estudio sistematico que compara arquitecturas encoder (ModernBERT) y decoder (Llama, Sarashina) bajo recetas de entrenamiento identicas para embeddings de frases en japones, con publicacion asociada en NLP2026 y en arXiv. La licencia MIT facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder) |
-| Parametros totales | 1.301.108.480 (1.304M segun model card) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | ModernBERT (encoder transformer con RoPE) |
+| Parametros totales | 1.301.108.480 (1.304 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Parametros sin embeddings | 1.120 M |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones (ja) |
+| Dimension de embedding | 1.792 (mean pooling) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers, no verificada en la model card) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Dimension del embedding | 1.792 (mean pooling) |
-| Tokenizer | SentencePiece, vocabulario de 102.400 |
-| Codificacion posicional | RoPE |
+| Tokenizador | SentencePiece, vocabulario de 102.400 |
 | Metrica de similitud | coseno |
-| Parametros sin embedding | 1.120M |
+| Tamano del repositorio | 5,2 GB |
+| Dataset de entrenamiento | cl-nagoya/ruri-dataset-v2-pt |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es ModernBERT, un encoder transformer con mejoras sobre BERT clasico: RoPE en lugar de embeddings posicionales absolutos, atencion con soporte para FlashAttention 2 y contexto extendido hasta 8.192 tokens. El modelo parte de iamtatsuki05/ModernBERT-JP-1B-PT-stage2 y se convierte en encoder de frases mediante entrenamiento contrastivo debilmente supervisado sobre cl-nagoya/ruri-dataset-v2-pt, usando hasta dos millones de pares por subconjunto del dataset. El resultado se agrega con mean pooling y se normaliza para obtener embeddings de 1.792 dimensiones comparables por similitud coseno.
+El modelo es un encoder ModernBERT, la arquitectura de BERT modernizada que incorpora RoPE (rotary position embeddings), atencion con FlashAttention-2 y sesgos de atencion alternados. Sobre la base ModernBERT-JP-1B-PT-stage2, el autor aplica un entrenamiento contrastivo con supervision debil (weakly supervised contrastive training) usando hasta dos millones de pares por subconjunto del dataset cl-nagoya/ruri-dataset-v2-pt. La cabeza de embedding se obtiene por mean pooling sobre las representaciones del encoder, generando vectores de 1.792 dimensiones normalizados para similitud coseno.
 
-El autor enmarca el modelo en la familia MIREI, que comparte la misma receta de entrenamiento debilmente supervisado entre arquitecturas encoder y decoder (ModernBERT, Llama y Sarashina-Bi). Segun la cita del autor, el trabajo analiza el rendimiento de embeddings de frases entre arquitecturas encoder y decoder bajo condiciones identicas, presentado en NLP2026. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO, algo poco habitual en encoders de recuperacion.
+La innovacion principal no reside en una tecnica aislada, sino en el diseno experimental de la serie MIREI: entrenar encoders y decoders (ModernBERT, Llama, Sarashina) bajo condiciones identicas para aislar el efecto de la arquitectura en la calidad de los embeddings de frases en japones. El paper asociado (arXiv:2611.41554) analiza que hace fuertes a los embeddings basados en decoder frente a encoder. La receta usa supervision debil, lo que evita depender de datasets de pares anotados manualmente y permite escalar a millones de pares. No se detalla en la model card el numero exacto de tokens de entrenamiento ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de embeddings).
 
 ## Capacidades
 
-- Generacion de embeddings de frases en japones de 1.792 dimensiones, normalizados y comparables por similitud coseno.
-- Recuperacion densa (dense retrieval) de documentos y pasajes en japones.
-- Similitud semantica entre frases y busqueda semantica.
-- Feature extraction: uso del encoder subyacente para tareas de representacion.
-- Soporte de secuencias largas de hasta 8.192 tokens, adecuado para documentos extensos.
-- Compatible con text-embeddings-inference y con endpoints compatibles.
-- No soporta tool calling, agentes, vision ni audio: es un encoder de embeddings, no un modelo generativo.
-- Capacidad multilingue limitada al japones.
+- Generacion de embeddings de frases y parrafos en japones para similitud semantica y recuperacion.
+- Extraccion de caracteristicas (feature-extraction) y representaciones densas de 1.792 dimensiones.
+- Soporte de secuencias largas de hasta 8.192 tokens, adecuado para documentos y parrafos extensos.
+- Recuperacion de informacion (retrieval) y busqueda semantica en corpus japoneses.
+- Similitud de frases (sentence-similarity) mediante coseno.
+- Compatible con Text Embeddings Inference (TEI) y endpoints de Hugging Face (etiqueta endpoints_compatible).
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento: es un encoder puro, no un modelo generativo.
+- Capacidad multilingue limitada al japones; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Recuperacion aumentada por generacion (RAG) en japones: indexar una base documental con los embeddings del modelo y recuperar los pasajes mas relevantes para cada consulta antes de pasarlos a un LLM generativo. El contexto de 8.192 tokens permite indexar fragmentos largos sin truncar.
-- Busqueda semantica en sitios corporativos: sustituir o complementar la busqueda por palabras clave con busqueda vectorial sobre documentacion interna, manuales o bases de conocimiento en japones.
-- Sistemas de preguntas y respuestas sobre documentacion legal o tecnica: el modelo permite emparejar preguntas con secciones concretas de contratos o especificaciones extensas gracias a su ventana de contexto.
-- Deduplicacion y agrupacion de contenido: calcular similitudes entre articulos, tickets o registros para detectar duplicados o agrupar temas afines en japones.
-- Moderacion y clasificacion por similitud: comparar mensajes de usuario contra un conjunto de ejemplos etiquetados para enrutar o clasificar incidencias en atencion al cliente.
-- Recomendacion de contenido: generar embeddings de articulos o productos y recomendar items similares a partir de la representacion vectorial.
-- Evaluacion de calidad de traduccion o parafrasis: medir la similitud semantica entre una referencia y una hipotesis en japones.
+- Busqueda semantica en corpus japoneses: indexar documentos con embeddings de 1.792 dimensiones y recuperar por similitud coseno; la ventana de 8.192 tokens permite indexar secciones largas sin truncar agresivamente.
+- Sistemas de preguntas y respuestas sobre documentacion (RAG): usar el modelo como retriever en pipelines de generacion aumentada, codificando chunks de documentacion tecnica en japones.
+- Deduplicacion y clustering de textos: agrupar articulos, tickets o resenas japonesas por similitud de embeddings para detectar duplicados o temas recurrentes.
+- Moderacion y clasificacion de contenido: comparar mensajes de usuarios contra un conjunto de referencia de politicas para detectar contenido proximo a categorias prohibidas.
+- Motor de recomendacion de contenido: calcular similitud entre descripciones de productos, articulos o medios en japones para sugerir items relacionados.
+- Evaluacion de calidad de traduccion o parafrasis: medir similitud semantica entre una referencia y una hipotesis en japones como metrica automatica.
+- Atencion al cliente: recuperar respuestas de una base de conocimiento japonesa comparando la consulta del usuario con entradas indexadas, con latencia baja al ser un encoder.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de JMTEB, MIRACL, JSQuAD ni metricas de recuperacion; solo referencia el paper arXiv:2611.41554 para el analisis comparativo de arquitecturas, cuyos resultados numericos no se detallan en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: en torno a 2,6 GB solo para los pesos (1.301M parametros a 2 bytes), mas el overhead de activaciones y del tokenizer; con lotes grandes y secuencias de 8.192 tokens el consumo de activaciones puede crecer de forma significativa.
-- GPU recomendadas: A100, H100 o L40S para indexacion a gran escala; RTX 4090 o RTX 3090 para uso en produccion de volumen moderado.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM para inferencia en bfloat16 o float16 con lotes pequenos; en cuantizacion de 8 bits o inferior el margen es mayor, aunque no se documentan cuantizaciones oficiales.
-- Opciones de despliegue: sentence-transformers (libreria nativa), text-embeddings-inference, y cualquier runtime compatible con safetensors y transformers; FlashAttention 2 es recomendable para secuencias largas.
+- VRAM estimada para inferencia en bf16: aproximadamente 2,6 GB solo para pesos (1.301 M parametros x 2 bytes), mas activaciones; en la practica, entre 4 y 8 GB segun longitud de secuencia y tamano de lote.
+- En fp32: unos 5,2 GB solo para pesos.
+- GPU recomendadas: A100, H100 o L40S para alto throughput; RTX 4090, RTX 3090 o RTX 4080 para uso individual.
+- Cabe en GPUs de consumo: si, en tarjetas con 8 GB o mas en bf16/fp16; en cuantizacion de 8 bits cabria en 4-6 GB.
+- Opciones de despliegue: sentence-transformers (recomendado, requiere sentence-transformers>=4.1.0, transformers>=4.51.0, accelerate>=1.6.0, sentencepiece>=0.2.0, flash-attn>=2.7.3), Text Embeddings Inference (TEI) y endpoints de Hugging Face.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota: la model card recomienda FlashAttention-2 (attn_implementation="flash_attention_2") y torch_dtype bfloat16 para el ejemplo de uso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Dimension embedding | Licencia | Idiomas |
+| Modelo | Arquitectura | Parametros | Contexto | Dimension embedding | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Sentence-ModernBERT-JP-1B-PT | ModernBERT | 1.304M | 8.192 | 1.792 | MIT | japones |
-| Sentence-Llama-Bi-JP-1B-PT | Llama | 1.224M | no disponible | no disponible | no disponible | japones |
-| Sentence-Sarashina-Bi-JP-1B-PT | Llama | 1.224M | no disponible | no disponible | no disponible | japones |
+| Sentence-ModernBERT-JP-1B-PT (este) | ModernBERT | 1.304 M (1.120 M sin emb.) | 8.192 | 1.792 | MIT | Hugging Face |
+| Sentence-Llama-Bi-JP-1B-PT | Llama (bidireccional) | 1.224 M (1.040 M sin emb.) | no disponible | no disponible | MIT (serie MIREI) | Hugging Face |
+| Sentence-Sarashina-Bi-JP-1B-PT | Llama (bidireccional) | 1.224 M (1.040 M sin emb.) | no disponible | no disponible | MIT (serie MIREI) | Hugging Face |
 
-Los tres modelos pertenecen a la misma familia MIREI y comparten la receta de entrenamiento debilmente supervisado sobre cl-nagoya/ruri-dataset-v2-pt, con hasta dos millones de pares por subconjunto, lo que permite comparar arquitecturas encoder frente a decoder bajo condiciones identicas. No se dispone de datos de benchmarks comparativos en la informacion proporcionada.
+Los tres modelos comparten la misma receta de supervision debil sobre cl-nagoya/ruri-dataset-v2-pt con hasta dos millones de pares por subconjunto, lo que los hace directamente comparables en el estudio MIREI. No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en japones; su rendimiento en otros idiomas no esta documentado y previsiblemente sera pobre.
+- Modelo exclusivamente en japones: no se declara soporte para otros idiomas, por lo que su uso en castellano u otras lenguas no esta garantizado.
 - Es un encoder de embeddings, no un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- Riesgo de sesgos heredados de los datos de entrenamiento del modelo base y del dataset ruri-dataset-v2-pt; no se documenta ninguna evaluacion de sesgo.
-- El entrenamiento contrastivo debilmente supervisado puede introducir ruido en los pares y degradar la calidad en dominios muy especializados.
-- La ventana de 8.192 tokens exige gestionar el coste de atencion en secuencias largas; conviene truncar o dividir documentos cuando no sea necesario el contexto completo.
-- No se documentan cuantizaciones oficiales ni resultados de benchmarks; la validacion en el dominio de destino es imprescindible antes de produccion.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset de entrenamiento.
+- Riesgo de sesgos heredados del corpus de entrenamiento (ruri-dataset-v2-pt) y del modelo base ModernBERT-JP; no se documentan evaluaciones de sesgo.
+- Riesgo de representaciones pobres en dominios muy especializados (juridico, medico, codigo) no cubiertos por la supervision debil.
+- La ventana de 8.192 tokens es amplia, pero el mean pooling sobre secuencias muy largas puede diluir la informacion relevante; conviene trocear documentos.
+- No se han publicado benchmarks en la informacion disponible, por lo que la calidad relativa frente a alternativas como los modelos Ruri no esta cuantificada aqui.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion; no impone restricciones adicionales conocidas.
+- Requiere versiones concretas de sentence-transformers y transformers; versiones antiguas pueden fallar al cargar la arquitectura ModernBERT.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/Sentence-ModernBERT-JP-1B-PT
 - Modelo base: https://huggingface.co/iamtatsuki05/ModernBERT-JP-1B-PT-stage2
-- Dataset de entrenamiento: https://huggingface.co/datasets/cl-nagoya/ruri-dataset-v2-pt
 - Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
 - Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
+- Dataset de entrenamiento: https://huggingface.co/datasets/cl-nagoya/ruri-dataset-v2-pt
+- Paper arXiv: https://arxiv.org/abs/2611.41554
 - Modelo hermano (Llama): https://huggingface.co/iamtatsuki05/Sentence-Llama-Bi-JP-1B-PT
 - Modelo hermano (Sarashina): https://huggingface.co/iamtatsuki05/Sentence-Sarashina-Bi-JP-1B-PT
 - Licencia MIT: https://opensource.org/license/mit/

@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MiniCPM5-1B - GitHub",
-      "url": "https://github.com/jerrycxj/minicpm",
-      "snippet": "MiniCPM5-1B is the first checkpoint in the MiniCPM5 series. It is designed for local assistants, coding agents, tool-use workflows, and reasoning scenarios where a compact model is preferred."
-    },
-    {
-      "title": "leventkoldas/minicpm5-1b-web at main - Hugging Face",
-      "url": "https://huggingface.co/spaces/leventkoldas/minicpm5-1b-web/tree/main",
-      "snippet": "Spaces: leventkoldas / minicpm5-1b-web Like 0 Running App FilesFiles Community main minicpm5-1b-web 1.43 MB Ctrl+K Ctrl+K 1 contributor History:23 commits leventkoldas Record live Q8 verification 1e4d70d 12 minutes ago distLoad wllama wasm from pinned CDN17 minutes ago docsReplace ONNX runtime with wllama Q8 WebGPU18 minutes ago"
-    }
-  ]
+  "sources": []
 }

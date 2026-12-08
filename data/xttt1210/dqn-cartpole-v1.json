@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "xtttLary/dqn-CartPole-v1",
+  "renamed_at": "2026-12-08T14:05:18.492Z",
   "benchmarks": [],
   "sources": [
     {

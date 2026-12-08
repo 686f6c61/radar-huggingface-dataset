@@ -2,90 +2,96 @@
 
 ## Resumen
 
-DFormer-L es un modelo de segmentación semántica RGB-D desarrollado por el grupo VCIP de la Universidad de Nankai (Bowen Yin, Xuying Zhang, Zhong-Yu Li, Li Liu, Ming-Ming Cheng y Qibin Hou), presentado en el artículo "DFormer: Rethinking RGBD Representation Learning for Semantic Segmentation" (ICLR 2024). El modelo resuelve la tarea de segmentación semántica de interiores combinando información de color (RGB) y profundidad (D) para asignar una clase semántica a cada píxel de una escena.
+DFormer-L es un modelo de segmentación semántica RGB-D diseñado para la comprensión de escenas interiores. Lo desarrollan Bowen Yin, Xuying Zhang, Zhong-Yu Li, Li Liu, Ming-Ming Cheng y Qibin Hou, del laboratorio VCIP de la Universidad de Nankai, y fue presentado en ICLR 2024 con el artículo "DFormer: Rethinking RGBD Representation Learning for Semantic Segmentation". El repositorio analizado es un espejo no oficial creado por el usuario dronefreak, que redistribuye los pesos originales sin modificar y añade una copia en formato safetensors junto con un `config.json`.
 
-La variante alojada en este repositorio es un espejo no oficial (`community-mirror`) de los pesos oficiales publicados en el repositorio GitHub de VCIP-RGBD. Concretamente, se trata del checkpoint DFormer-L entrenado sobre el conjunto de datos SUN RGB-D, con 39.036.389 parámetros totales (39,0 M) y un mIoU de 52,5 a escala única reportado por los autores. Los pesos son idénticos a los originales; el repositorio añade únicamente una copia en formato `safetensors` y un `config.json` con metadatos de procedencia.
+El modelo resuelve el problema de asignar una etiqueta de clase a cada píxel de una imagen de interior combinando información de color (RGB) y de profundidad (depth). Frente a aproximaciones que usan una red troncal RGB preentrenada y añaden la profundidad como un canal extra, DFormer propone un encoder específicamente preentrenado con pares RGB-D sobre ImageNet-1K, seguido de un decodificador ligero. Con 39,0 millones de parámetros y una licencia MIT, es un modelo compacto y desplegable en hardware modesto.
 
-El modelo resulta relevante para quienes trabajan en comprensión de escenas de interior, robótica móvil, realidad aumentada o análisis de imágenes con sensores de profundidad, ya que ofrece un backbone RGB-D preentrenado en ImageNet-1K con profundidad más una cabeza decodificadora ligera, con licencia MIT y pesos redistribuibles. Al ser un modelo de visión y no un LLM, no dispone de ventana de contexto textual ni de soporte multilingüe en el sentido habitual.
+Su relevancia práctica está en que ofrece un punto de partida listo para usar en tareas de percepción de interiores (robótica móvil, realidad aumentada, análisis de escenas), con un rendimiento reportado de 52,5 mIoU en SUN RGB-D a escala única. El espejo facilita la carga desde el Hub mediante safetensors, aunque la inferencia real requiere el código oficial del repositorio de GitHub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFormer (DFormer-L): encoder RGB-D preentrenado en ImageNet-1K con profundidad + decodificador ligero |
+| Arquitectura | DFormer-L (encoder RGB-D preentrenado + decodificador ligero) |
 | Parametros totales | 39.036.389 (39,0 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen RGB-D) |
-| Tipos de cuantizacion | no disponible (pesos en FP32/FP16 según checkpoint; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `model.safetensors` (solo pesos), `SUNRGBD_DFormer_Large.pth` (checkpoint original) y `pretrained/DFormer_Large.pth.tar` (encoder) |
+| Formato de pesos | `.pth` (checkpoint original), `.safetensors` (copia solo de pesos), `.pth.tar` (encoder preentrenado) |
 
 ## Arquitectura y entrenamiento
 
-DFormer es una arquitectura de segmentación semántica RGB-D que reformula el aprendizaje de representaciones a partir de pares RGB-profundidad. El modelo combina un encoder preentrenado en ImageNet-1K enriquecido con información de profundidad y un decodificador ligero que produce el mapa de segmentación por píxel. La variante Large (DFormer-L) es la de mayor capacidad de la familia y totaliza 39,0 M de parámetros.
+DFormer es una red neuronal convolucional/transformer híbrida orientada a segmentación densa. El encoder se preentrena sobre ImageNet-1K incorporando profundidad junto al RGB, de modo que aprende representaciones conjuntas de apariencia y geometría en lugar de tratar la profundidad como un canal adicional de una red RGB. Sobre ese encoder se monta un decodificador ligero que produce el mapa de segmentación semántica por píxel. La variante Large (DFormer-L) es la de mayor capacidad de la familia y totaliza 39,0 M de parámetros.
 
-El entrenamiento de esta variante se realiza sobre SUN RGB-D, un conjunto de datos de escenas de interior con anotaciones semánticas densas. El repositorio incluye además el encoder DFormer-L preentrenado en ImageNet-1K con profundidad (`pretrained/DFormer_Large.pth.tar`), que sirve como inicialización. No se detallan en la información disponible el número exacto de tokens de imagen, la composición completa del dataset ni si se aplicaron etapas de ajuste fino con RLHF/DPO (no aplicable en un modelo de visión). La innovación principal del trabajo es el diseño de representación RGB-D que aprovecha la profundidad como señal estructural para la segmentación.
+El checkpoint de este repositorio corresponde al ajuste fino sobre SUN RGB-D, un dataset de referencia de escenas interiores con anotaciones semánticas densas. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la referencia a SUN RGB-D, y no se documenta el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo puramente perceptivo. Tampoco se describen innovaciones de inferencia como decodificación especulativa; el valor técnico está en el preentrenamiento RGB-D del encoder.
 
 ## Capacidades
 
-- Segmentación semántica densa de escenas de interior a partir de pares RGB-D (imagen de color + mapa de profundidad).
-- Comprensión de escenas de interior: asignación de clases semánticas por píxel (suelo, pared, muebles, objetos, etc.).
-- Aprovechamiento de la profundidad como modalidad complementaria al RGB para mejorar la delimitación de objetos.
-- Backbone RGB-D preentrenado en ImageNet-1K con profundidad, reutilizable como extractor de características para otras tareas de visión.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente visual).
-- No dispone de modo "thinking", visión generativa, audio ni generación de texto.
+- Segmentación semántica densa de imágenes RGB-D: asigna una clase a cada píxel combinando color y profundidad.
+- Comprensión de escenas interiores: está entrenado específicamente sobre SUN RGB-D, con las clases de interior de ese dataset.
+- Entrada multimodal RGB + depth: requiere ambos canales; la profundidad se aporta como imagen de 8 bits según la demo del autor.
+- Preentrenamiento RGB-D reutilizable: el encoder incluido en `pretrained/` puede servir de inicialización para otras tareas densas.
+- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión general, audio ni otras modalidades fuera de RGB-D.
 
 ## Casos de uso
 
-- Segmentación de escenas de interior en robótica móvil: el modelo permite a un robot equipado con cámara RGB-D identificar suelo, paredes, muebles y obstáculos a nivel de píxel, facilitando la navegación y la planificación de trayectorias en entornos domésticos.
-- Realidad aumentada y virtual: la segmentación densa RGB-D posibilita la oclusión correcta de objetos virtuales por elementos reales (por ejemplo, colocar un mueble virtual detrás de una mesa real) gracias a la información de profundidad.
-- Análisis de imágenes de escáneres 3D y sensores de profundidad: integración en pipelines de reconstrucción de interiores para etiquetar semánticamente nubes de puntos proyectadas a vistas RGB-D.
-- Automatización de inventario y análisis de espacios: identificación de categorías de objetos y superficies en fotografías de interiores para aplicaciones inmobiliarias o de facility management.
-- Investigación en visión por computador: uso como baseline o modelo de referencia para experimentos de segmentación RGB-D, aprovechando el encoder preentrenado incluido en el repositorio.
-- Preentrenamiento y transferencia: el encoder DFormer-L (`pretrained/DFormer_Large.pth.tar`) puede inicializar modelos para tareas relacionadas como detección de objetos o estimación de profundidad en interiores.
-- Prototipado rápido en entornos con recursos limitados: con 39,0 M de parámetros, el modelo es ligero y puede ejecutarse en GPUs de consumo, lo que facilita pruebas y despliegues en estaciones de trabajo.
+- Robótica móvil de interior: el modelo etiqueta suelo, paredes, muebles y obstáculos a partir de RGB y profundidad, lo que permite a un robot construir mapas semánticos y planificar la navegación en interiores.
+- Realidad aumentada: la segmentación densa por píxel permite ocluir objetos virtuales detrás de muebles reales y anclar contenido al plano del suelo usando la profundidad.
+- Análisis automático de inmuebles: procesar capturas RGB-D de viviendas para inventariar estancias y mobiliario, útil en tasación, reformas o gestión de alquileres.
+- Asistencia a personas con discapacidad visual: describir la escena y localizar obstáculos a partir del mapa semántico, con la profundidad como señal clave para estimar distancias.
+- Preentrenamiento para tareas downstream: usar el encoder DFormer-L incluido en `pretrained/` como inicialización para detección de objetos o segmentación de instancias en interiores, aprovechando que ya ha visto pares RGB-D.
+- Dataset augmentation y anotación asistida: generar máscaras semánticas preliminares sobre nuevas capturas de interior para reducir el trabajo de etiquetado manual, revisando después las predicciones.
+- Investigación en percepción RGB-D: servir de baseline reproducible (52,5 mIoU en SUN RGB-D) para comparar nuevas arquitecturas de fusión de color y profundidad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| mIoU en SUN RGB-D (escala única) | 52,5 |
+Los únicos datos publicados en la información disponible son los reportados por los autores para este checkpoint:
 
-Este es el único resultado reportado por los autores en la información disponible. No se han publicado en la información proporcionada resultados comparativos adicionales (por ejemplo, frente a otros modelos RGB-D) ni métricas por clase.
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| SUN RGB-D | mIoU (single-scale) | 52,5 |
+
+No se han publicado en la información disponible resultados de otros benchmarks (NYUv2, Cityscapes, etc.) ni comparativas numéricas con modelos alternativos. El repositorio remite al repositorio oficial para las tablas completas y los detalles de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 39,0 M de parámetros, los pesos en FP32 ocupan aproximadamente 156 MB y en FP16 unos 78 MB; la VRAM total dependerá de la resolución de entrada y del tamaño de las activaciones, pero es previsible que quepa holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU moderna con al menos 4-8 GB de VRAM es suficiente; se puede ejecutar en RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problemas.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs consumer actuales.
-- Opciones de despliegue: el modelo se carga con el código oficial de VCIP-RGBD/DFormer (PyTorch); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión de este tipo). Es posible exportarlo a ONNX o TensorRT por cuenta del usuario, aunque no se proporcionan scripts en la información disponible.
+- VRAM estimada para inferencia: con 39,0 M de parámetros, los pesos en fp32 ocupan unos 156 MB; en fp16, unos 78 MB. Sumando activaciones y el decodificador, la inferencia cabe holgadamente en menos de 2 GB de VRAM para resoluciones habituales de interior.
+- GPU recomendadas: cualquier GPU moderna sirve; una RTX 3060, RTX 4060 o superior ofrece margen sobrado. Para lotes grandes o alta resolución, una A100 o H100 aceleran el throughput, aunque no son necesarias.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo con al menos 2-4 GB de VRAM, e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: el modelo no se carga con pipelines estándar de Transformers; hay que construir la red con el código oficial de `VCIP-RGBD/DFormer` y cargar `SUNRGBD_DFormer_Large.pth` o `model.safetensors` con `safetensors.torch.load_file`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
+La información disponible no incluye comparativas numéricas con otros modelos de segmentación RGB-D. A modo orientativo por categoría y tamaño:
+
 | Modelo | Parametros | Contexto/entrada | mIoU SUN RGB-D | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DFormer-L (este) | 39,0 M | Imagen RGB-D | 52,5 | MIT | Hugging Face (espejo) y GitHub oficial |
-| DFormer-S / DFormer-B | no disponible | Imagen RGB-D | no disponible | MIT | GitHub oficial |
-| Otros modelos RGB-D de segmentación | no disponible | Imagen RGB-D | no disponible | no disponible | no disponible |
+| DFormer-L (este) | 39,0 M | RGB + depth | 52,5 (single-scale) | MIT | Hub (espejo) + GitHub oficial |
+| DFormer-S / DFormer-B | no disponible en la informacion | RGB + depth | no disponible | MIT | GitHub oficial |
+| Otros segmentadores RGB-D (p. ej. CMX, Gemini) | no disponible en la informacion | RGB + depth | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos de benchmarks de modelos alternativos comparables, por lo que la comparativa cuantitativa con otras arquitecturas RGB-D no está disponible.
+No se dispone de datos verificados de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Es un espejo no oficial: los pesos son idénticos a los originales, pero el repositorio no está mantenido por los autores; para soporte o cambios debe acudirse al repositorio oficial de VCIP-RGBD.
-- Modelo especializado en segmentación semántica de interiores: no es un modelo de propósito general y no genera texto, código ni razonamiento.
-- Dependencia de la calidad de la profundidad: el rendimiento puede degradarse si el mapa de profundidad es ruidoso o proviene de sensores de baja calidad.
-- Dominio limitado: entrenado sobre SUN RGB-D (escenas de interior); su generalización a exteriores u otras distribuciones no está garantizada.
-- Riesgo de alucinación en el sentido de predicciones erróneas de clase en píxeles ambiguos u oclusiones; no se documentan métricas de calibración.
-- Licencia MIT: permite uso comercial y redistribución, pero debe citarse el trabajo original y respetarse la atribución a los autores.
-- El checkpoint `.pth.tar` del encoder almacena argumentos de entrenamiento y requiere cargarse con `weights_only=False`, lo que implica precauciones de seguridad al cargar pesos de terceros.
-- No se documentan sesgos específicos ni evaluaciones de robustez en la información disponible.
+- Es un espejo no oficial: los pesos son idénticos a los originales, pero el mantenimiento y el soporte dependen del usuario dronefreak, no de los autores.
+- La inferencia exige el código oficial del repositorio de GitHub; el `config.json` y el safetensors por sí solos no bastan para ejecutar el modelo con librerías estándar.
+- El encoder preentrenado en `pretrained/DFormer_Large.pth.tar` almacena argumentos de entrenamiento y debe cargarse con `weights_only=False`, lo que implica riesgos de seguridad al deserializar pickles de origen no verificado.
+- Está especializado en escenas interiores y en las clases de SUN RGB-D; su rendimiento en exteriores, industria u otras distribuciones no está garantizado.
+- Requiere profundidad como entrada: sin un sensor depth o una estimación monocular fiable, no puede usarse tal cual.
+- Riesgo de errores en píxeles ambiguos (superficies reflectantes, cristales, objetos finos) y de confusión entre clases visualmente próximas, algo inherente a la segmentación semántica.
+- No se documentan sesgos demográficos ni de otro tipo, pero al ser un modelo perceptivo puede heredar los sesgos de composición de SUN RGB-D (entornos y mobiliario de ciertas regiones).
+- Licencia MIT: permite uso comercial y modificación, pero conviene citar el trabajo original y conservar el aviso de licencia.
+- Para producción, validar el mIoU real sobre el dominio objetivo antes de desplegar, dado que el 52,5 reportado es a escala única sobre el test de SUN RGB-D.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/dronefreak/dformer-large-sunrgbd
-- Repositorio oficial de código: https://github.com/VCIP-RGBD/DFormer
+- Repositorio oficial en GitHub: https://github.com/VCIP-RGBD/DFormer
 - Artículo (arXiv): https://arxiv.org/abs/2309.09668
-- Dataset SUN RGB-D (espejo en el Hub): https://huggingface.co/datasets/dronefreak/SUN-RGBD
+- Dataset SUN RGB-D (espejo): https://huggingface.co/datasets/dronefreak/SUN-RGBD

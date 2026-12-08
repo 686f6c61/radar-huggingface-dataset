@@ -2,78 +2,95 @@
 
 ## Resumen
 
-GraphCast es un modelo global de predicción meteorológica a medio plazo desarrollado originalmente por Google DeepMind, cuya arquitectura se basa en redes neuronales de grafos (GNN). Este repositorio, publicado por OneScience-Group, ofrece una implementación práctica del modelo con scripts de entrenamiento, ajuste fino e inferencia, además de pesos preentrenados sobre el reanálisis atmosférico ERA5 (1979-2017) del ECMWF. El modelo resuelve el problema de la predicción meteorológica automatizada con un enfoque de aprendizaje profundo, superando en precisión a los métodos numéricos tradicionales en horizontes de hasta 10 días, tal como se describe en el artículo original publicado en *Science*.
+GraphCast es un modelo de predicción meteorológica global a medio plazo basado en una red neuronal de grafos (GNN), desarrollado originalmente por el equipo Google DeepMind y publicado en la revista *Science*. Esta ficha corresponde a la redistribución empaquetada por OneScience-Group, que incluye código de entrenamiento, ajuste fino, inferencia y evaluación sobre datos ERA5 del ECMWF, junto con scripts para generar ficheros auxiliares y visualizar resultados. El modelo aprende a predecir el estado futuro de la atmósfera a partir de reanálisis históricos, sustituyendo parte del coste computacional de los modelos numéricos tradicionales (NWP) por inferencia neuronal.
 
-La relevancia actual de GraphCast radica en su capacidad para generar pronósticos globales de alta resolución (0.25°) con un coste computacional reducido en comparación con los modelos físicos, y su integración en flujos de investigación y operativos. Esta implementación de OneScience facilita la reproducción de los resultados, el entrenamiento multi-GPU y la adaptación a entornos con aceleradores DCU, lo que la hace accesible para la comunidad científica y de desarrollo.
+La relevancia actual del modelo radica en su capacidad para generar pronósticos a 10 días con resolución de 0,25° y pasos temporales de 6 horas, compitiendo con sistemas deterministas operativos como HRES del ECMWF en métricas de RMSE y ACC. La versión de OneScience está orientada a investigación y experimentación: permite reentrenar el modelo desde cero con datos ERA5 anuales en formato HDF5, validar el pipeline con datos sintéticos y ejecutar entrenamiento multi-GPU mediante `torchrun`. Los pesos entrenados (1979–2017) se anuncian como "próximamente disponibles" en el repositorio.
 
-## Especificaciones tecnicas
+A diferencia de los modelos de lenguaje, GraphCast no procesa texto: su entrada son campos atmosféricos en rejilla y su salida son predicciones de variables meteorológicas. Los idiomas indicados en la model card (en, zh) se refieren a la documentación, no a capacidades lingüísticas del modelo. La licencia del código es Apache 2.0, mientras que los pesos se restringen a uso no comercial.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de grafos (GNN) con codificador, procesador y decodificador |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de prediccion meteorologica, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (para documentacion y scripts, no para procesamiento de lenguaje) |
-| Licencia | Apache 2.0 (codigo); pesos solo para uso no comercial |
-| Formato de pesos | PyTorch (.pth) |
+| Arquitectura | Red neuronal de grafos (GNN) multi-malla (encoder-processor-decoder) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje; ventana temporal de pronóstico de hasta 10 días con pasos de 6 h) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en, zh (documentación; el modelo no procesa lenguaje natural) |
+| Licencia | Código Apache 2.0; pesos solo para uso no comercial |
+| Formato de pesos | `.pth` (PyTorch); datos de entrenamiento en HDF5 |
 
 ## Arquitectura y entrenamiento
 
-GraphCast se basa en una red neuronal de grafos (GNN) que opera sobre una malla global de alta resolución. La arquitectura consta de tres componentes principales: un codificador que mapea las variables meteorológicas de entrada a un grafo de múltiples escalas, un procesador que realiza iteraciones de mensajes entre nodos para propagar información espacial y temporal, y un decodificador que produce las predicciones en la malla original. El modelo se entrena de forma autorregresiva, prediciendo el estado atmosférico a 6 horas y usando esa salida como entrada para el siguiente paso, hasta alcanzar horizontes de 10 días.
+GraphCast emplea una arquitectura de grafos multi-malla: la atmósfera se representa como un grafo icosaédrico de resolución 0,25° (unos 1,1 millones de nodos), y el modelo aplica un encoder que proyecta las variables de entrada a un grafo latente de menor resolución, un procesador de message passing con múltiples pasos y un decoder que devuelve las predicciones a la rejilla original. El entrenamiento se realizó sobre el reanálisis ERA5 del ECMWF para el periodo 1979–2017, con un objetivo de error cuadrático medio sobre las variables atmosféricas en pasos sucesivos de 6 horas. El modelo se entrena de forma autorregresiva: predice el estado en t+6 h y realimenta esa predicción para generar horizontes de hasta 10 días.
 
-El entrenamiento se realiza sobre el conjunto de datos ERA5 del ECMWF, que cubre el periodo 1979-2017, con una resolución espacial de 0.25 grados. El repositorio de OneScience proporciona los scripts necesarios para generar los archivos auxiliares (`data.json` y `time_diff_std.npy`), así como para lanzar el entrenamiento en una o varias GPUs mediante `torchrun`. El ajuste fino se soporta a partir de los pesos preentrenados, y la inferencia produce salidas en formato de mapas de error y visualizaciones.
+La innovación principal es la sustitución del solver numérico por inferencia neuronal con un coste de segundos por pronóstico de 10 días en una sola GPU, frente a minutos u horas en supercomputación para modelos físicos equivalentes. La versión de OneScience añade un pipeline reproducible: generación de `data.json` y `time_diff_std.npy`, entrenamiento (`scripts/train.py`), ajuste fino (`scripts/finetune.py`), inferencia (`scripts/inference.py`) y evaluación con RMSE, ACC y gráficas comparativas (`scripts/result.py`). No se detalla en la información disponible el número exacto de tokens, la composición del dataset ni si se aplicó RLHF/DPO (no aplicable en este dominio).
 
 ## Capacidades
 
-- Predicción meteorológica global a medio plazo (hasta 10 días) con resolución de 0.25 grados.
-- Generación de pronósticos de variables atmosféricas como temperatura, presión, humedad y viento en múltiples niveles de presión.
-- Entrenamiento y ajuste fino sobre datos ERA5, con soporte para multi-GPU y aceleradores DCU.
-- Inferencia autorregresiva con paso temporal de 6 horas.
-- Evaluación cuantitativa mediante RMSE y ACC, y generación de gráficas comparativas de pronósticos.
-- Capacidad de ejecución en CPU para pruebas de conectividad a pequeña escala, aunque el entrenamiento completo requiere GPU o DCU.
+- Predicción meteorológica global a medio plazo (hasta 10 días) con resolución de 0,25° y pasos de 6 horas.
+- Predicción de múltiples variables atmosféricas (temperatura, viento, geopotencial, humedad, presión, etc.) en superficie y en niveles de presión.
+- Entrenamiento desde cero con datos ERA5 anuales en formato HDF5.
+- Ajuste fino sobre un checkpoint previamente entrenado.
+- Evaluación con métricas estándar de verificación meteorológica (RMSE, ACC) y visualización de pronósticos.
+- Ejecución en GPU, DCU (con DTK 25.04.2 o superior) y CPU para validación de conectividad.
+- Entrenamiento distribuido multi-GPU mediante `torchrun`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los LLM.
+- No soporta visión, audio ni generación de texto.
 
 ## Casos de uso
 
-- Investigación en predicción meteorológica: el modelo permite reproducir y extender los experimentos de GraphCast, facilitando el estudio de la dinámica atmosférica a medio plazo con un enfoque de aprendizaje profundo.
-- Validación local rápida: con datos sintéticos o un subconjunto de ERA5, se puede verificar la carga de datos, la generación de archivos auxiliares y el flujo completo de entrenamiento e inferencia en una máquina de desarrollo.
-- Integración en pipelines de predicción operativa: la inferencia puede ejecutarse de forma periódica para generar pronósticos globales que alimenten sistemas de alerta temprana o servicios climáticos.
-- Entrenamiento multi-GPU en clústeres: mediante `torchrun` se puede escalar el entrenamiento a 8 o más GPUs, reduciendo el tiempo de experimentación en entornos de investigación.
-- Adaptación a hardware alternativo: el soporte para DCU (aceleradores chinos) permite ejecutar el modelo en infraestructuras sin GPUs NVIDIA, ampliando su accesibilidad.
-- Educación y formación: los scripts comentados y la estructura modular del repositorio sirven como material didáctico para enseñar arquitecturas GNN aplicadas a ciencias de la Tierra.
+- Investigación en predicción meteorológica global: reentrenar un modelo estilo GraphCast con datos ERA5 anuales para estudiar el efecto de distintas configuraciones de grafo, resolución o variables de entrada sobre el error de pronóstico.
+- Validación rápida del pipeline en local: usar datos sintéticos para comprobar la carga de datos, la generación de ficheros auxiliares, los puntos de entrada de entrenamiento y los scripts de resultados antes de lanzar un entrenamiento completo.
+- Experimentación con ajuste fino: partir de `model_bak.pth` y aplicar `finetune.py` para adaptar el modelo a un subconjunto de variables o a un periodo concreto, midiendo la mejora en RMSE y ACC.
+- Entrenamiento multi-GPU en clúster: lanzar `torchrun --nproc_per_node=8` para escalar el entrenamiento en nodos con GPU o DCU, aprovechando el soporte nativo de DTK en entornos DCU.
+- Evaluación comparativa de pronósticos: generar pronósticos para fechas y variables concretas y compararlos visualmente con reanálisis ERA5 mediante `result.py`, útil para validar hipótesis en artículos o tesis.
+- Despliegue en entornos OneCode/ModelScope: descargar el paquete como modelo autónomo, instalar dependencias y ejecutar scripts directamente en el entorno online de OneScience para prototipado rápido sin infraestructura propia.
+- Docencia y formación en AI4S: usar el modelo como ejemplo práctico de aplicación de GNN a ciencias de la Tierra, con un pipeline completo de datos, entrenamiento y evaluación reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El artículo original de GraphCast (arXiv:2212.12794) reporta mejoras significativas frente a los modelos numéricos operativos, pero esos datos no se incluyen en esta ficha para evitar inventar cifras.
+No se han publicado resultados de benchmarks en la información disponible. La model card cita el paper original (arXiv 2212.12794) como referencia de rendimiento, pero no reproduce tablas de RMSE ni ACC en esta ficha.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para entrenamiento e inferencia completos.
-- La CPU puede utilizarse para importar el modelo y realizar verificaciones de conectividad a pequeña escala, pero el entrenamiento y la inferencia serán muy lentos.
-- Para DCU, se requiere instalar DTK 25.04.2 o superior.
-- El entrenamiento multi-GPU se soporta mediante `torchrun` (ejemplo con 8 procesos).
-- No se especifican requisitos de VRAM en la documentación proporcionada.
-- Opciones de despliegue: scripts locales de Python (train.py, inference.py), sin soporte explícito para vLLM, llama.cpp u otros servidores de inferencia.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo opera sobre grafos de ~1,1 millones de nodos y requiere memoria proporcional al tamaño del grafo latente y al número de variables.
+- GPU recomendadas: no especificadas; se recomienda GPU o DCU, sin modelo concreto en la model card.
+- DCU: requiere DTK 25.04.2 o superior (o la versión recomendada por OneScience para el clúster).
+- CPU: válida solo para importación y verificación de conectividad a pequeña escala; entrenamiento e inferencia completos serán lentos.
+- Opciones de despliegue: scripts PyTorch nativos (`train.py`, `finetune.py`, `inference.py`, `result.py`), `torchrun` para multi-GPU, entorno OneCode y paquete descargable vía `hf download`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. GraphCast se posiciona como un modelo de predicción meteorológica basado en GNN, y su principal referencia es el artículo original de DeepMind, pero no se incluyen comparativas cuantitativas con otras implementaciones en este repositorio.
+| Modelo | Desarrollador | Arquitectura | Resolución | Horizonte | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GraphCast (esta ficha) | Google DeepMind / empaquetado OneScience | GNN multi-malla | 0,25° | 10 días | Código Apache 2.0; pesos no comercial | Pesos "próximamente" |
+| GraphCast original | Google DeepMind | GNN multi-malla | 0,25° | 10 días | Código Apache 2.0; pesos no comercial | Pesos publicados por DeepMind |
+| Pangu-Weather | Huawei | Transformer 3D | 0,25° | 7 días | no disponible en esta ficha | Pesos publicados |
+| FourCastNet | NVIDIA | Fourier Neural Operator | 0,25° | 7 días | no disponible en esta ficha | Pesos publicados |
+
+La comparativa se limita a modelos de predicción meteorológica neuronal de referencia; los datos de rendimiento comparado no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos preentrenados están restringidos a uso no comercial, aunque el código se distribuye bajo Apache 2.0.
-- El modelo está entrenado con datos ERA5 (1979-2017), por lo que su rendimiento en condiciones climáticas extremas o escenarios fuera de ese rango puede degradarse.
-- La resolución de 0.25 grados limita la capacidad de capturar fenómenos de mesoescala (tormentas locales, etc.).
-- La inferencia autorregresiva acumula errores en horizontes largos; se recomienda evaluar la incertidumbre en pronósticos más allá de 7 días.
-- El repositorio actual no incluye los pesos preentrenados (se indica que se subirán próximamente), por lo que el entrenamiento desde cero requiere recursos computacionales significativos.
-- No se proporcionan métricas de latencia ni throughput, por lo que el rendimiento en producción debe medirse empíricamente.
+- Los pesos entrenados (1979–2017) se anuncian como "próximamente disponibles"; el repositorio puede no contenerlos todavía, lo que impide la inferencia directa sin entrenamiento previo.
+- La licencia de los pesos restringe su uso a fines no comerciales, aunque el código sea Apache 2.0; verificar antes de cualquier despliegue productivo.
+- El modelo está entrenado con ERA5 (1979–2017); su rendimiento fuera de ese periodo o en regímenes climáticos no representados puede degradarse.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y los idiomas indicados se refieren solo a la documentación.
+- Riesgo de acumulación de error en pronósticos autorregresivos de largo horizonte (hasta 10 días).
+- La resolución de 0,25° implica un coste de memoria y cómputo elevado; no se especifican requisitos mínimos de VRAM.
+- El dataset ERA5 incluido en el repositorio es solo una porción del completo por límites de tamaño; el entrenamiento completo requiere descarga adicional.
+- No se han publicado en esta ficha métricas de sesgo, robustez o verificación independiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/GraphCast
+- Hugging Face: https://huggingface.co/OneScience-Group/GraphCast
+- Dataset ERA5 (OneScience): https://huggingface.co/datasets/OneScience-Group/ERA5
 - Paper original: https://arxiv.org/abs/2212.12794
 - Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
 - Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
 - Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
 - Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

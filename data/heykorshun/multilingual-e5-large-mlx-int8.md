@@ -1,107 +1,96 @@
 # heykorshun/multilingual-e5-large-mlx-int8
 
-# Multilingual-e5-large-mlx-int8 (8 bits, MLX Swift)
-
 ## Resumen
 
-multilingual-e5-large-mlx-int8 es una conversión a 8 bits del modelo de embeddings `intfloat/multilingual-e5-large`, publicada por el usuario heykorshun bajo licencia MIT. No se trata de un modelo entrenado desde cero ni de un *fine-tuning*: es una recuantización de los pesos originales en formato fp32, realizada con la librería MLX de Apple (`MLXNN.quantize`, esquema affine, 8 bits, group size 64), y guardada como un único `model.safetensors` acompañado de un `quantization.json`. El resultado ocupa 0,63 GB en disco frente a los aproximadamente 2,2 GB del checkpoint fp32.
+multilingual-e5-large-mlx-int8 es una versión cuantizada a 8 bits del modelo de embeddings de frases intfloat/multilingual-e5-large, empaquetada específicamente para MLX Swift y orientada a inferencia en dispositivo (on-device) sobre Apple Silicon. Lo publica el usuario heykorshun y no introduce ningún cambio arquitectónico ni de entrenamiento: se limita a aplicar cuantización afín de 8 bits con tamaño de grupo 64 sobre las capas `Linear` y `Embedding` del encoder XLM-RoBERTa original, reduciendo el peso de 2,2 GB en fp32 a 0,63 GB.
 
-El objetivo es disponer de un embedder multilingüe con calidad de *retrieval* que funcione de forma totalmente local en equipos con silicio Apple (M1 y posteriores), sin depender de servicios en la nube. La model card indica que fue creado para Stilltone, una aplicación de notas de reunión *local-first* para macOS, donde se usa como embedder multilingüe para recuperar elementos de memoria relacionados.
+El modelo base, desarrollado por Microsoft Research (Wang et al., 2024), es un encoder XLM-RoBERTa de 24 capas que produce embeddings densos de 1024 dimensiones para búsqueda semántica y recuperación multilingüe en torno a 100 idiomas. Sigue la convención E5: los textos deben prefijarse con `query: ` o `passage: `, aplicar mean pooling sobre el último estado oculto y normalizar L2.
 
-Su relevancia es acotada pero clara: sirve a desarrolladores que trabajan con MLX o MLX Swift y necesitan un modelo de similitud de frases multilingüe compacto. La contrapartida es que **no es un checkpoint de Transformers**: no se puede cargar con `transformers` ni con `sentence-transformers` directamente, y exige reconstruir el módulo y cuantizarlo antes de cargar los tensores.
+Su relevancia práctica reside en que permite ejecutar recuperación semántica multilingüe completamente local en Macs y dispositivos Apple, sin depender de servicios en la nube, manteniendo según el autor resultados idénticos byte a byte a los del modelo fp32 en su benchmark interno. No es un checkpoint de Transformers: requiere un cargador MLX Swift que reconstruya el `BertModel` de `MLXEmbedders` y aplique la cuantización antes de cargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (encoder transformer bidireccional); pesos derivados de `intfloat/multilingual-e5-large` |
-| Parametros totales | 157.701.024 (suma de tensores del safetensors cuantizado; no equivale al recuento nominal del modelo base, ver advertencias) |
-| Parametros activos | no aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 8 bits, modo affine, group size 64 (MLX) |
-| Idiomas soportados | multilingue (el modelo base cubre mas de 100 idiomas); lista concreta no disponible |
+| Arquitectura | XLM-RoBERTa (encoder transformer), solo encoder, mean pooling |
+| Parametros totales | 157.701.024 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base admite 512 tokens) |
+| Tipos de cuantizacion | 8 bits afín, group size 64, capas `Linear` y `Embedding` |
+| Idiomas soportados | multilingue (el autor indica 100 idiomas; lista concreta no disponible) |
 | Licencia | MIT |
-| Formato de pesos | safetensors con parametros MLX (`weight` / `scales` / `biases`); cargable con MLX Swift, no con Transformers |
-| Libreria declarada | `mlx` (MLX Swift) |
-| Pipeline | `sentence-similarity` (embeddings de frases) |
-| Modelo base | `intfloat/multilingual-e5-large` (revision `3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3`) |
-| Tamano del repositorio | 0,6 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (MLX Swift), mas `quantization.json`, `config.json` y ficheros de tokenizer |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento nuevo. La operación realizada consistió en cargar los pesos fp32 del modelo base con el *loader* propio de MLX Swift de Stilltone y cuantizarlos en memoria con `MLXNN.quantize` en modo affine a 8 bits, group size 64, aplicado a sus capas `Linear` y `Embedding` por defecto. Los parámetros resultantes se guardaron sin modificar en `model.safetensors`, y `quantization.json` registra el esquema (`{"bits": 8, "groupSize": 64, "mode": "affine"}`). Los ficheros `config.json`, `tokenizer.json`, `tokenizer_config.json` y `special_tokens_map.json` se copiaron sin cambios desde la revisión fuente, por lo que la arquitectura efectiva y el tokenizador son idénticos a los del modelo base.
+La arquitectura es la del modelo base intfloat/multilingual-e5-large: un encoder XLM-RoBERTa de tipo transformer bidireccional que genera representaciones de 1024 dimensiones. No hay cambios en la topología ni en los pesos entrenados; la única transformación es la cuantización afín de 8 bits con grupo de 64 aplicada en memoria mediante `MLXNN.quantize` sobre las capas `Linear` y `Embedding`, guardando los parámetros cuantizados (`weight`, `scales`, `biases`) sin modificarlos.
 
-Como validación, el autor ejecutó el benchmark *memory-diff* de Stilltone sobre cuatro paquetes (inglés, checo y un paquete parlamentario multilingüe), que pone a prueba conjuntamente el embedder, el reranker y el modelo NLI. Según la model card, los resultados con estos ficheros cuantizados y con los pesos fp32 originales fueron **byte-identical**. No se documentan en la información disponible ni el número de tokens de entrenamiento del modelo base (que es anterior y ajeno a este repositorio) ni procesos de RLHF o DPO.
+El entrenamiento del modelo original (no reproducido aquí) consistió en un preentrenamiento multilingüe seguido de ajuste con pares texto-texto débilmente supervisados y datos supervisados de alta calidad, según el paper de Wang et al. (2024). Esta versión no añade RLHF, DPO ni fine-tuning adicional. La innovación técnica del repositorio es puramente de despliegue: un fichero `quantization.json` que actúa como marcador para que el cargador aplique el esquema de cuantización antes de inyectar los pesos, y la verificación de equivalencia funcional frente a fp32 en un benchmark de vinculación de ítems con cuatro packs multilingües.
 
 ## Capacidades
 
-- Generacion de *embeddings* de frases y parrafos para tareas de similitud semantica (`sentence-similarity`).
-- Recuperacion de informacion (*retrieval*) en configuraciones RAG, con busqueda densa por similitud coseno.
-- Clustering y deduplicacion de textos por cercania en el espacio de embeddings.
-- Clasificacion de texto si se anade una cabeza lineal sobre las representaciones, aunque no se distribuye ninguna.
-- Soporte multilingue heredado del modelo base (E5 multilingue), sin lista de idiomas confirmada en este repositorio.
-- Convencion de prefijos del modelo base E5 (`query:` para consultas y `passage:` para pasajes), al conservar el tokenizador y los pesos originales.
-- Ejecucion local en Apple Silicon mediante MLX Swift.
-
-No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio, *tool calling* ni capacidades de agente: es un modelo exclusivamente de representacion, no un modelo generativo.
+- Generación de embeddings de frases de 1024 dimensiones para similitud semántica y recuperación.
+- Búsqueda semántica y recuperación de documentos multilingüe (aproximadamente 100 idiomas según el autor).
+- Vinculación de ítems y deduplicación semántica entre textos.
+- Similitud entre frases y clustering de embeddings.
+- Convención E5 con prefijos `query: ` y `passage: ` para asimetría consulta-documento.
+- Inferencia completamente local en Apple Silicon mediante MLX Swift.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo generativo.
+- No tiene visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Busqueda semantica local en macOS: indexar documentos con los embeddings y responder consultas por similitud sin enviar datos a un servicio externo; el modelo cabe en menos de 1 GB de memoria unificada y funciona enteramente en el equipo.
-- Recuperacion de memoria en aplicaciones de notas: tal como lo emplea Stilltone, se pueden recuperar notas o fragmentos relacionados con la reunion en curso en varios idiomas a partir de la transcripcion.
-- RAG local con privacidad estricta: usar el embedder para el paso de recuperacion de un pipeline RAG en el que ni los documentos ni las consultas salen del Mac.
-- Deduplicacion y agrupacion de documentos multilingues: calcular embeddings de un corpus y agrupar por similitud para eliminar duplicados o clasificar tematicamente sin etiquetas.
-- Clasificacion de tickets o mensajes: generar embeddings y entrenar un clasificador ligero encima para enrutar soporte en varios idiomas.
-- Filtrado y moderacion por similitud: comparar entradas de usuario contra un conjunto de ejemplos problematicos conocidos para marcar coincidencias.
-- Motores de recomendacion por contenido: representar articulos, productos o publicaciones como vectores y recomendar por cercania semantica sin depender de modelos en la nube.
-- Investigacion reproducible en Mac: banco de pruebas para comparar calidad de recuperacion entre pesos fp32 y 8 bits en el mismo hardware Apple.
+- Búsqueda semántica local en notas y documentos personales: indexar pasajes con prefijo `passage: ` y consultar con `query: `, ejecutando todo el pipeline en un Mac sin enviar datos a terceros.
+- Recuperación aumentada (RAG) en aplicaciones macOS/iOS: usar los embeddings como primera etapa de recuperación sobre una base vectorial local antes de pasar los fragmentos a un LLM generativo.
+- Búsqueda multilingüe en corpus mixtos: consultar en un idioma y recuperar documentos en otro gracias a la alineación multilingüe del modelo base.
+- Deduplicación y agrupación de tickets o correos: calcular similitud coseno entre embeddings para detectar duplicados y agrupar incidencias por tema.
+- Recomendación de contenido relacionado: generar embeddings de artículos o productos y recuperar los vecinos más próximos para secciones de "relacionado".
+- Clasificación y etiquetado semántico ligero: usar los embeddings como features para clasificadores simples (kNN, regresión logística) en aplicaciones de escritorio.
+- Procesamiento de actas parlamentarias o transcripciones de reuniones: el autor cita un benchmark con packs multilingües de este tipo, adecuado para búsqueda sobre documentos largos fragmentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, MTEB, etc.) en la información disponible. El autor únicamente reporta una verificación cualitativa: en un benchmark interno de vinculación de ítems con cuatro packs multilingües (inglés, checo y un conjunto parlamentario multilingüe), los resultados con los pesos de 8 bits fueron idénticos byte a byte a los obtenidos con los pesos fp32 originales.
 
-La unica validacion descrita es interna y cualitativa respecto a la fidelidad de la cuantizacion: el benchmark *memory-diff* de Stilltone (packs de ingles, checo y parlamento multilingue) produjo resultados byte-identical entre estos pesos de 8 bits y los pesos fp32 originales. No se aportan cifras de MMLU, MTEB, BEIR, ni de latencia o throughput.
+| Metrica | Resultado |
+|---|---|
+| Equivalencia frente a fp32 (benchmark interno de vinculación de ítems) | idéntica byte a byte |
+| Tamano de pesos | 0,63 GB (frente a ~2,2 GB en fp32) |
+| MTEB / benchmarks publicos | no disponible |
 
 ## Requisitos de hardware
 
-- Almacenamiento: 0,6 GB de repositorio; el archivo de pesos cuantizado ocupa aproximadamente 0,63 GB (frente a ~2,2 GB en fp32).
-- Memoria en inferencia: inferior a 1 GB de memoria unificada, dado el tamano de los pesos y el esquema de 8 bits.
-- Plataforma: MLX y MLX Swift estan pensados para Apple Silicon (M1 y posteriores) sobre macOS; no se contempla aceleracion CUDA en la informacion disponible.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; estos pesos no se cargan en esos *stacks*.
-- GPU de consumo: si, cualquier Mac con chip de la serie M; el modelo es lo bastante pequeno para ejecutarse junto al resto de la aplicacion.
-- Opciones de despliegue: MLX Swift mediante `MLXEmbedders` (es el unico camino documentado). No es compatible con vLLM, llama.cpp, Ollama ni TGI en el formato distribuido aqui; para esos entornos hay que usar el modelo base original.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM/unified memory estimada: aproximadamente 0,6-1 GB para los pesos en 8 bits, más overhead de activaciones y tokenizer; holgado en cualquier Mac con Apple Silicon.
+- GPU recomendadas: cualquier chip Apple Silicon (M1 o posterior); no aplica a GPU NVIDIA porque el formato es MLX Swift.
+- Cabe en GPU de consumo: sí, en todos los Mac con Apple Silicon; no es ejecutable en GPU NVIDIA ni AMD mediante este repositorio.
+- Opciones de despliegue: MLX Swift con `MLXEmbedders` (requiere reconstruir el `BertModel`, aplicar `quantize` con groupSize 64 y 8 bits antes de cargar pesos); para otros entornos debe usarse el repositorio original con Transformers o sentence-transformers.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Compatibilidad | Licencia |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| heykorshun/multilingual-e5-large-mlx-int8 | 157.701.024 (tensores cuantizados) | no disponible | safetensors MLX, 0,63 GB | MLX Swift | MIT |
-| intfloat/multilingual-e5-large (original) | ~550 M (derivado de los ~2,2 GB en fp32 indicados en la model card) | no disponible | safetensors fp32, ~2,2 GB | transformers, sentence-transformers | MIT |
-| intfloat/multilingual-e5-base | no disponible en la informacion proporcionada | no disponible | no disponible | transformers, sentence-transformers | MIT |
-| intfloat/multilingual-e5-small | no disponible en la informacion proporcionada | no disponible | no disponible | transformers, sentence-transformers | MIT |
+| multilingual-e5-large-mlx-int8 (este) | 157,7 M | no disponible (base: 512) | ~100 | MIT | safetensors MLX Swift 8 bits |
+| intfloat/multilingual-e5-large | ~560 M (modelo base completo; el recuento de este repo refleja solo los tensores cuantizados) | 512 | ~100 | MIT | safetensors fp32 |
+| intfloat/multilingual-e5-base | no disponible en la informacion | 512 | ~100 | MIT | safetensors |
+| BAAI/bge-m3 | no disponible en la informacion | 8192 | multilingue | MIT | safetensors |
 
-La comparacion principal es entre este repositorio y el modelo base: comparten pesos, tokenizador y licencia, y difieren en cuantizacion (8 bits frente a fp32), tamano y *stack* de ejecucion. Las variantes `base` y `small` de la familia E5 existen como alternativas de menor coste, pero sus especificaciones no se detallan en la informacion disponible.
+La comparación de rendimiento entre estos modelos no está disponible en la información proporcionada. La diferencia clave de este repositorio frente al original es el tamaño (0,63 GB frente a ~2,2 GB) y el ecosistema de ejecución (MLX Swift frente a Transformers).
 
 ## Limitaciones y advertencias
 
-- Formato no estandar: los ficheros son pesos de MLX Swift, no un checkpoint de Transformers. Para cargarlos hay que construir el mismo modulo, llamar antes a `quantize(model:groupSize:64,bits:8,mode:.affine)` y despues cargar los arrays; de lo contrario fallara la carga. No funciona con `transformers` ni `sentence-transformers`.
-- Recuento de parametros enganoso: los 157.701.024 del safetensors corresponden a la suma de tensores del archivo cuantizado y no al recuento nominal del modelo base (que, segun los ~2,2 GB en fp32, rondaria los 550 M). No debe usarse esa cifra para estimar el tamano real del modelo original.
-- Ausencia de validacion externa: el repositorio tiene 0 descargas y 0 *likes*, y la unica prueba descrita es interna del autor. No hay evaluacion independiente de la calidad de recuperacion tras cuantizar a 8 bits.
-- Longitud de contexto no confirmada: no se documenta en la informacion disponible, por lo que no se puede garantizar el comportamiento con textos largos sin consultar la configuracion del modelo base.
-- Cobertura de idiomas no listada: el modelo es multilingue por herencia, pero este repositorio no enumera los idiomas soportados ni su calidad por lengua.
-- Sin numeros de rendimiento: no hay benchmarks publicos (MTEB, BEIR u otros) ni cifras de latencia o throughput.
-- Naturaleza no generativa: no produce texto, codigo ni razonamiento; no soporta *tool calling* ni flujos de agente. Tareas como la generacion de respuestas requieren un LLM aparte.
-- Riesgo de falsos positivos en similitud: como todo embedder, puede asignar alta similitud a textos superficialmente parecidos pero semanticamente distintos; conviene calibrar umbrales con datos propios.
-- Dependencia de plataforma: al estar en formato MLX Swift, solo es utilizable en el ecosistema Apple; limita su portabilidad a servidores Linux con GPU.
-- Metadatos incoherentes: las fechas de creacion y actualizacion del repositorio (2026) resultan anomales, lo que sugiere que no conviene fiarse de los campos temporales del registro.
-- Licencia: MIT, igual que el modelo base, por lo que permite uso comercial; aun asi, la atribucion corresponde a los autores originales (Wang et al., 2024).
+- No es un checkpoint de Transformers ni de sentence-transformers: esas librerías no pueden cargarlo; hay que usar el repositorio original para esos entornos.
+- Requiere aplicar la cuantización en el modelo antes de cargar los pesos; un cargador que ignore `quantization.json` fallará o producirá resultados incorrectos.
+- Es un encoder de embeddings: no genera texto, no razona y no soporta agentes ni tool calling.
+- La verificación de equivalencia con fp32 es interna del autor y sobre un benchmark propio; no hay evaluación independiente publicada.
+- Riesgo de degradación en dominios o idiomas poco representados en el corpus de entrenamiento del modelo base; la lista exacta de idiomas no está disponible.
+- La ventana de contexto efectiva está limitada por el modelo base (512 tokens según la documentación pública de E5), lo que obliga a fragmentar documentos largos.
+- Uso comercial permitido por licencia MIT, pero conviene revisar las condiciones del modelo base y citar a los autores originales (Wang et al., 2024).
+- Repositorio con muy poca tracción (39 descargas, 0 likes) y sin mantenimiento comunitario demostrado; para producción conviene validar el pipeline de carga propio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/heykorshun/multilingual-e5-large-mlx-int8
+- Repositorio Hugging Face: https://huggingface.co/heykorshun/multilingual-e5-large-mlx-int8
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-large
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Repositorio MLX Swift: https://github.com/ml-explore/mlx-swift
-- Referencia citada en la model card: Wang et al., *Multilingual E5 Text Embeddings*, 2024 (paper del modelo base; no se incluye enlace directo en la informacion disponible).
+- Paper de referencia (Wang et al., Multilingual E5 Text Embeddings, 2024): no disponible en la información proporcionada
+- Documentación de MLX Swift: no disponible en la información proporcionada

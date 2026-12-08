@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Qwen2.5-32B-Instruct-heretic1x-general es un ajuste fino (fine-tune) del modelo Qwen2.5-32B-Instruct de Alibaba, publicado por el usuario richardyoung en Hugging Face. Se trata de una variante "abliterated" o "decensored" generada mediante la técnica Heretic 1.x, cuyo objetivo es reducir o eliminar los mecanismos de rechazo (refusals) que el modelo base aplica ante determinadas peticiones. El resultado es un modelo conversacional orientado a investigación que responde a instrucciones que el modelo original tendería a declinar.
+Qwen2.5-32B-Instruct-heretic1x-general es un fine-tuning del modelo Qwen2.5-32B-Instruct de Alibaba, publicado por el usuario richardyoung bajo el marco metodologico "heretic" (version 1.x). El objetivo declarado es eliminar el comportamiento de rechazo (abliteration/decensoring) del modelo base manteniendo sus capacidades generales de conversacion y generacion de texto, orientado a investigacion sobre alineamiento y seguridad de modelos.
 
-El modelo conserva la arquitectura original de Qwen2.5-32B-Instruct: un transformer decoder-only denso con aproximadamente 32.760 millones de parámetros, entrenado originalmente por Alibaba sobre un corpus multilingüe amplio. El fine-tune no modifica el tamaño ni la arquitectura, sino los pesos derivados del proceso de abliteration, que típicamente identifica y neutraliza direcciones en el espacio de activaciones asociadas al comportamiento de rechazo.
+El modelo conserva la arquitectura transformer decoder-only densa de Qwen2.5, con 32.763.876.352 parametros totales (segun safetensors) y una ventana de contexto nativa de 32.768 tokens en el modelo base, ampliable a 131.072 mediante configuracion RoPE. Los pesos se distribuyen en formato safetensors y el repositorio ocupa 65,6 GB, lo que corresponde a precision bf16/fp16.
 
-Es relevante ahora porque la comunidad investigadora utiliza variantes abliterated para estudiar alineación, seguridad y comportamiento de modelos, así como para aplicaciones donde los filtros del modelo base resultan excesivamente restrictivos. No obstante, el acceso está restringido (gated) y la licencia declarada es Apache 2.0, aunque el modelo base arrastra sus propias condiciones de uso.
+Es relevante ahora porque la tecnica de abliteration (proyeccion ortogonal de la direccion de rechazo en los estados ocultos) se ha popularizado como metodo de bajo coste para modificar el comportamiento de seguridad de modelos abiertos, y este checkpoint aplica la metodologia heretic 1.x sobre un modelo denso de 32B, un tamano que permite despliegue en una sola GPU de 80 GB. El acceso esta restringido (gated) en Hugging Face y requiere aceptar condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 32.763.876.352 (~32,8 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-32B-Instruct soporta 131.072 tokens, pero no se confirma para este fine-tune) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no listadas) |
-| Idiomas soportados | en (segun la model card); el base es multilingue pero este fine-tune declara solo ingles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only denso (familia Qwen2) |
+| Parametros totales | 32.763.876.352 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens nativos (modelo base Qwen2.5); ampliable a 131.072 con RoPE scaling |
+| Tipos de cuantizacion | no disponible en la model card; compatible con GPTQ, AWQ, GGUF y bitsandbytes por ser safetensors estandar de transformers |
+| Idiomas soportados | ingles (declarado); el modelo base Qwen2.5 soporta 29 idiomas, pero esta ficha declara solo en |
+| Licencia | apache-2.0 (etiqueta del repo); el acceso gated anade condiciones adicionales de uso |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso basado en Qwen2.5-32B-Instruct. La model card no documenta el proceso de entrenamiento del fine-tune más allá de indicar que se ha aplicado la técnica Heretic 1.x, una metodología de abliteration que busca eliminar la dirección de rechazo en las activaciones internas del modelo mediante intervenciones sobre los pesos. No se especifican el número de tokens adicionales, la composición del dataset de ajuste ni si hubo etapas de RLHF o DPO posteriores.
+La arquitectura subyacente es la de Qwen2.5-32B-Instruct: transformer decoder-only denso con atencion de causal estandar, normalizacion RMSNorm, activacion SwiGLU, embeddings ligados y RoPE para codificacion posicional. El modelo base fue preentrenado por Alibaba con 18 billones de tokens y posteriormente ajustado con instrucciones y preferencias (RLHF/DPO) segun la documentacion publica de Qwen2.5.
 
-La innovación técnica principal es precisamente el proceso de abliteration: en lugar de reentrenar con datos, se identifican direcciones en el espacio latente responsables de la negativa a responder y se neutralizan quirúrgicamente. El resultado preserva en gran medida las capacidades del modelo base, pero altera su comportamiento de seguridad. No se dispone de información sobre decodificación especulativa, atención lineal u otras optimizaciones añadidas.
+Sobre esa base, este checkpoint aplica la metodologia heretic 1.x, que consiste en identificar la direccion de rechazo en el espacio de activaciones (habitualmente mediante pares de prompts daninos/inocuos) y proyectarla fuera de los pesos de atencion y MLP, combinando abliteration clasica con ajustes de sesgo y, segun la familia heretic, una fase ligera de recuperacion para preservar capacidades. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni hiperparametros del proceso; esa informacion figura como no disponible. No se declaran innovaciones de decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento general e instrucciones complejas heredadas del modelo base Qwen2.5-32B-Instruct.
-- Generación de código y matemáticas (capacidad del base, no verificada específicamente en este fine-tune).
-- Respuesta a peticiones que el modelo base rechazaría, gracias al proceso de abliteration.
-- Soporte de tool calling / function calling: no confirmado en la información disponible para este fine-tune (el base lo soporta).
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente.
-- Capacidades multilingües: la model card declara únicamente inglés, aunque el base es multilingüe.
-- Modo thinking, visión o audio: no disponibles.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Razonamiento, codigo y matematicas heredados del base Qwen2.5-32B-Instruct, aunque el autor no publica evaluaciones propias.
+- Reduccion deliberada del comportamiento de rechazo: el modelo esta disenado para no declinar peticiones que el base rechazaria.
+- Soporte de tool calling / function calling: heredado del base Qwen2.5-Instruct, que incluye plantilla de herramientas; no confirmado explicitamente en esta model card.
+- Soporte de agentes y razonamiento multi-paso: probable por herencia del base, no verificado en la ficha.
+- Capacidades multilingues: la ficha declara solo ingles, aunque el base soporta mas idiomas.
+- Sin vision, sin audio y sin modo thinking explicito (Qwen2.5-Instruct no es un modelo de razonamiento con etiquetas think).
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo se comporta una red sin mecanismos de rechazo, comparándolo con el base para analizar qué direcciones de activación codifican la negativa.
-- Evaluación de robustez de filtros: útil para probar sistemas de moderación externos que deban operar sobre modelos "decensored" y medir su eficacia.
-- Generación de contenido creativo sin restricciones temáticas: escritura de ficción, guiones o narrativa que el modelo base podría declinar por temas sensibles.
-- Análisis de sesgos y comportamiento: comparar respuestas del modelo abliterated frente al original para identificar qué comportamientos estaban alineados y cuáles no.
-- Experimentos de red-teaming controlado: en entornos de laboratorio, para generar ataques y estudiar defensas en pipelines de IA.
-- Fine-tunes posteriores de investigación: servir como punto de partida para estudios que requieran un modelo sin rechazos incorporados, siempre dentro de marcos éticos y legales.
-- Desarrollo de asistentes conversacionales en inglés para dominios donde el base resulta demasiado conservador (con las salvaguardas externas adecuadas).
+- Investigacion sobre alineamiento y seguridad: analisis de como la abliteration afecta a la tasa de rechazo y a la calidad general, comparando respuestas con el base Qwen2.5-32B-Instruct en un banco de prompts controlado.
+- Red teaming y evaluacion de robustez: uso como modelo "sin guardarrailes" para medir la eficacia de clasificadores de contenido y filtros de salida en pipelines de moderacion.
+- Generacion creativa sin restricciones editoriales: escritura de ficcion con tematicas adultas o violentas donde el base rechazaria la peticion, con contexto de 32K para novelas por capitulos.
+- Analisis de contenido sensible en entornos de investigacion: resumen y clasificacion de corpus con lenguaje ofensivo o material extremo, donde el rechazo del modelo base interrumpiria el pipeline.
+- Experimentos de destilacion y comparacion de comportamiento: generar pares de respuestas base vs. abliterated para estudiar diferencias de estilo, longitud y utilidad.
+- Prototipado de asistentes conversacionales en ingles con contexto largo (32K tokens) sobre una unica GPU de 80 GB, cuando las politicas de contenido las define la aplicacion y no el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni metricas de tasa de rechazo, y el autor no aporta comparaciones cuantitativas con el base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 65 GB (coincide con el tamaño del repo de 65,6 GB), por lo que requiere al menos una GPU de 80 GB (A100 80GB, H100 80GB) o varias GPUs.
-- Cuantización a 8 bits: ~33 GB de VRAM, viable en una A100 40GB o en dos RTX 4090 de 24 GB.
-- Cuantización a 4 bits: ~17-20 GB de VRAM, cabe en una RTX 4090 (24 GB) o RTX 3090, con margen limitado para contexto largo.
-- GPU recomendadas: A100 80GB, H100 80GB para fp16; RTX 4090 / 3090 para cuantizaciones 4-8 bits.
-- Opciones de despliegue: transformers, text-generation-inference (TGI, etiqueta presente), vLLM, llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas en el repo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en bf16/fp16: aproximadamente 65,5 GB de pesos mas overhead de activaciones y KV cache; en la practica requiere 70-80 GB.
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 33-35 GB.
+- VRAM estimada en cuantizacion 4 bits (GPTQ/AWQ/GGUF Q4): aproximadamente 17-20 GB, con KV cache adicional segun contexto.
+- GPU recomendadas: A100 80 GB o H100 80 GB para precision completa; 2x RTX 4090 24 GB o 1x RTX 4090 con cuantizacion 4 bits y contexto reducido.
+- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con cuantizacion 4 bits y contexto moderado; no cabe en fp16 en ninguna consumer actual.
+- Opciones de despliegue: transformers, vLLM, TGI (el repo incluye tag text-generation-inference), llama.cpp/Ollama previa conversion a GGUF, y endpoints compatibles (tag endpoints_compatible).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Comportamiento de rechazo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| richardyoung/Qwen2.5-32B-Instruct-heretic1x-general | ~32,8 B | no disponible | apache-2.0 | gated | Fine-tune abliterated del Qwen2.5-32B-Instruct |
-| Qwen/Qwen2.5-32B-Instruct | ~32,8 B | 131.072 tokens (segun model card oficial) | apache-2.0 (con condiciones) | abierto | Modelo base con alineación estándar |
-| Otras variantes abliterated de Qwen2.5-32B | ~32,8 B | variable | variable | variable | Existen múltiples fine-tunes comunitarios similares; no se dispone de comparativa numérica |
+| richardyoung/Qwen2.5-32B-Instruct-heretic1x-general | 32,8B densos | 32K (131K con RoPE) | Reducido (abliterated) | apache-2.0, acceso gated | Hugging Face, requiere aceptar condiciones |
+| Qwen/Qwen2.5-32B-Instruct | 32,8B densos | 32K (131K con RoPE) | Alineado estandar | apache-2.0 | Hugging Face, acceso abierto |
+| Qwen/Qwen2.5-72B-Instruct | 72,7B densos | 32K (131K con RoPE) | Alineado estandar | qwen (no apache-2.0) | Hugging Face, acceso abierto |
+| meta-llama/Llama-3.3-70B-Instruct | 70,6B densos | 128K | Alineado estandar | Llama 3.3 Community License | Hugging Face, gated |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparado para este checkpoint concreto; la comparacion se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration elimina los mecanismos de rechazo, lo que implica que el modelo puede generar contenido dañino, ilegal o sensible sin filtros; requiere salvaguardas externas en producción.
-- Riesgo elevado de alucinación y de respuestas inseguras, superior al del modelo base.
-- La model card declara solo inglés; el rendimiento en otros idiomas puede degradarse respecto al base.
-- Licencia declarada Apache 2.0, pero el modelo base Qwen2.5-32B-Instruct tiene sus propias condiciones de uso que deben respetarse; verificar compatibilidad para uso comercial.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar.
-- No se documentan sesgos específicos del fine-tune; hereda los del modelo base.
-- Uso responsable: diseñado para investigación; no recomendado como asistente de producción sin moderación adicional.
-- No se confirman capacidades de tool calling, agentes o contexto largo en este fine-tune concreto.
+- La abliteration reduce el rechazo pero no elimina la capacidad del modelo de generar contenido danino; puede producir respuestas inseguras, ilegales o eticamente problematicas sin aviso.
+- Riesgo elevado de alucinacion, agravado porque la fase de recuperacion de heretic puede degradar ligeramente capacidades respecto al base; no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos del corpus de Qwen2.5 heredados sin mitigacion adicional; el autor no documenta evaluaciones de sesgo.
+- Idioma declarado solo ingles; el rendimiento en castellano u otros idiomas no esta verificado y puede ser inferior al base.
+- Licencia apache-2.0 en la etiqueta, pero el acceso es gated: es necesario aceptar condiciones en Hugging Face, y el uso comercial debe revisarse contra los terminos del repo y del modelo base.
+- No apto para produccion orientada a usuarios finales sin una capa externa de moderacion y filtrado de salida.
+- Uso previsto segun el autor: investigacion. No se declaran garantias de calidad ni soporte.
+- El tag arxiv:2612.06691 apunta a un preprint que debe consultarse para entender la metodologia heretic 1.x antes de reutilizar el checkpoint.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/richardyoung/Qwen2.5-32B-Instruct-heretic1x-general
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
-- Repositorio Heretic (técnica de abliteration): no disponible en la información proporcionada
-- Paper o blog de Heretic 1.x: no disponible en la información proporcionada
-- Demos: no disponibles en la información proporcionada
+- Preprint referenciado (heretic): https://arxiv.org/abs/2612.06691
+- Documentacion de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/

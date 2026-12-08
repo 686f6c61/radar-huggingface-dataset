@@ -2,121 +2,108 @@
 
 ## Resumen
 
-Qwen4-33B-A3B-Pruned-GGUF es una cuantización GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario barozp. La particularidad del artefacto es que no se trata de una cuantización convencional: el autor ha eliminado 26 de los 256 expertos enrutados de cada capa (un 10,2 % del total), conservando 230 expertos por capa, y ha recortado el router en consecuencia. El resultado es un modelo de mezcla de expertos (MoE) con 32,54 mil millones de parámetros efectivos en lugar de los 35 B del original, empaquetado en cuatro niveles de cuantización de baja precisión (IQ1_M, IQ2_XXS, IQ2_XS e IQ2_S).
+Qwen4-33B-A3B-Pruned-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario barozp, en la que se han eliminado 26 de los 256 expertos enrutados de cada capa (un 10,2 % del total de expertos) para reducir el peso del modelo hasta los 32.540 millones de parametros. El resultado es un modelo de arquitectura MoE (mixture of experts) con unos 3.000 millones de parametros activos por token, pensado para ejecutarse en GPUs de consumo de 10, 12 y 16 GB de VRAM mediante llama.cpp.
 
-La relevancia del artefacto reside en su metodología de evaluación: el autor mide la divergencia KL (KLD) frente al modelo original sin podar y la compara, tamaño contra tamaño, con las cuantizaciones dinámicas de Unsloth. En los niveles más agresivos (IQ1_M e IQ2_XXS) el modelo podado supera a Unsloth con margen estadísticamente significativo (10,5σ y 6,1σ respectivamente), lo que sugiere que la poda de expertos poco utilizados es una vía eficiente para reducir el tamaño de descarga sin degradar proporcionalmente la calidad.
+La propuesta del autor no es un reentrenamiento ni un ajuste fino: los tensores conservados mantienen exactamente el tipo de cuantizacion y los bytes del cuantizado dinamico original de Unsloth, y el router se recorta para que coincida con los expertos supervivientes. La seleccion de expertos se valido con metricas de divergencia (KLD) contra el modelo original sobre un conjunto sellado de GovReport, y con evaluaciones de MMLU-Pro sobre 3.000 y 12.032 items.
 
-El modelo está pensado para despliegue en llama.cpp y entornos compatibles con GGUF, con licencia Apache 2.0 y una arquitectura MoE heredada íntegramente de Qwen4-35B-A3B. No se han publicado datos sobre longitud de contexto, idiomas soportados ni resultados de benchmarks de tareas en la información disponible más allá de MMLU-Pro y GSM8K parciales.
+El interes practico es claro: ofrece una via para ejecutar un modelo de 35B con activacion de 3B en tarjetas graficas modestas, con cuantizaciones tan agresivas como IQ1_M e IQ2_XXS, manteniendo una calidad estadisticamente comparable a los cuantizados sin podar de Unsloth del mismo tamano. La licencia Apache 2.0 y la compatibilidad con endpoints y llama.cpp facilitan su despliegue en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, derivada de Qwen4-35B-A3B |
-| Parámetros totales | 53.021.161.344 (53,02 B) según safetensors del modelo base; 32,54 B en el modelo podado según la model card |
-| Parámetros activos | 3 B (heredado de la nomenclatura A3B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S (con engram IQ4_NL en todos los niveles) |
+| Arquitectura | Transformer MoE (mixture of experts) con 256 expertos enrutados por capa, 230 conservados tras la poda |
+| Parametros totales | 32.540.702.592 (32,54 B) |
+| Parametros activos | Aproximadamente 3 B (denominacion A3B del modelo base) |
+| Longitud de contexto | 16k y 32k verificados en las mediciones del autor (contexto maximo del modelo base no disponible) |
+| Tipos de cuantizacion | IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S (heredados de los cuantizados dinamicos de Unsloth) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivos divididos en dos partes por nivel: backbone y engram) |
+| Formato de pesos | GGUF (llama.cpp), con tabla n-gram/engram separada en IQ4_NL o Q2_0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una poda de expertos del Qwen4-35B-A3B original. La arquitectura subyacente es un transformer con mezcla de expertos: 41 capas (0–39 más una capa MTP —multi-token prediction— en la posición 40), cada una con 256 expertos enrutados en el modelo original. El autor conserva 230 expertos por capa (un 89,8 %), eliminando 26 por capa, y recorta el router para que coincida con los índices conservados. Los índices de los expertos mantenidos se publican en el archivo `keep_l230.json`, con 41 listas de 230 índices.
+El modelo base Qwen4-35B-A3B es un transformer de tipo mixture of experts con 256 expertos enrutados por capa y unos 3.000 millones de parametros activos por token. Esta version podada conserva 230 de esos 256 expertos en cada capa, lo que supone eliminar el 10,2 % de los expertos y dejar el total en 32,54 B de parametros. No hay reentrenamiento, fusion ni recuantizacion: cada tensor conservado mantiene el tipo de cuantizacion y los bytes del cuantizado dinamico de Unsloth, y el router se recorta para alinear sus dimensiones con los expertos que sobreviven.
 
-No hay entrenamiento adicional, fine-tuning, merging ni recuantización: cada tensor conservado mantiene el tipo de cuantización y los bytes de las cuantizaciones dinámicas de Unsloth, de las que se parte. La poda se aplica sobre los GGUF de Unsloth y el router se ajusta para reflejar únicamente los expertos supervivientes. El modelo incluye un "engram" (tensor IQ4_NL byte-idéntico en todos los archivos, con sha256 cd720cc0…53da) que se mantiene constante entre niveles y permite comparar únicamente los backbones. La capa MTP está presente en el backbone y se reporta su tamaño tanto con como sin ella.
-
-La selección de expertos se fijó antes de abrir el conjunto de evaluación sellado (GovReport test split) y ningún experto se eligió sobre él, aunque los niveles publicados sí se decidieron a partir de esos resultados. El texto de selección original fue pg19 (libros), por lo que los márgenes reportados en pg19 son optimistas.
+La innovacion tecnica principal es el procedimiento de poda de expertos guiado por evaluacion: el autor selecciono que expertos eliminar y midio el impacto con KLD (divergencia de Kullback-Leibler) frente al modelo original sobre un conjunto sellado de GovReport, ademas de MMLU-Pro sobre 3.000 y 12.032 items. El modelo requiere ademas una tabla n-gram (denominada engram en la nomenclatura del autor) que se carga aparte, se mapea en memoria desde disco y no consume VRAM; se activa con la opcion `--ple` de llama.cpp. Los detalles de composicion del dataset de entrenamiento original, numero de tokens y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` indica que el modelo está orientado a diálogo multi-turno.
-- Razonamiento y conocimiento general: evaluado en MMLU-Pro (12.032 ítems) con un 74,28 en el nivel IQ1_M.
-- Razonamiento matemático: evaluado en GSM8K, con resultado empatado frente a UD-IQ1_S según la model card.
-- Mezcla de expertos con enrutamiento dinámico: 230 expertos por capa, 3 B de parámetros activos por token.
-- Compatibilidad con llama.cpp y endpoints compatibles (tag `endpoints_compatible`).
-- Capacidades multilingües: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto conversacional y de proposito general, heredada del modelo base Qwen4-35B-A3B.
+- Razonamiento y respuesta multi-turno con contexto de 16k a 32k tokens verificado.
+- Soporte de tool calling y function calling: la model card incluye la etiqueta `endpoints_compatible`, lo que indica compatibilidad con endpoints de inferencia tipo API.
+- Capacidades multilingues: no disponible en detalle; el modelo base Qwen suele ser multilingue, pero la informacion proporcionada no lo confirma.
+- Ejecucion local en llama.cpp con cuantizaciones de 1 a 2 bits por peso.
+- Modo de carga de tabla n-gram/engram fuera de la GPU para reducir el consumo de VRAM.
+- No se documentan capacidades de vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware de gama media con memoria limitada: el nivel IQ1_M ocupa 9,91 GB de backbone (9,47 GB sin MTP) más 11,52 GB de engram, con una descarga total de 21,43 GB. Permite ejecutar un MoE de 3 B activos en equipos con 24 GB de VRAM o incluso en configuraciones con memoria unificada, allí donde el modelo original de 35 B no cabría con cuantizaciones de baja precisión.
-- Evaluación comparativa de técnicas de poda de expertos: el artefacto incluye métricas de KLD, top-1 agreement y comparaciones estadísticas (σ) frente a Unsloth, lo que lo convierte en un caso de estudio reproducible para investigadores que trabajen en compresión de MoE.
-- Generación de texto conversacional en local: el tag `conversational` y la licencia Apache 2.0 permiten integrarlo en asistentes de escritorio o herramientas de productividad sin dependencia de la nube, siempre que se acepte la degradación propia de las cuantizaciones de 1–2 bits.
-- Razonamiento general y respuesta a preguntas: con un 74,28 en MMLU-Pro en el nivel IQ1_M, es adecuado para tareas de conocimiento general y QA donde no se requiera precisión de nivel frontier.
-- Procesamiento de documentos gubernamentales e informes largos: la evaluación se realizó sobre GovReport (informes del gobierno de EE. UU.), lo que sugiere un comportamiento razonable en texto administrativo y técnico denso, aunque la longitud de contexto no está documentada.
-- Investigación en eficiencia de inferencia: la comparación de KLD por tamaño de backbone entre niveles (0,1660 en IQ1_M frente a 0,1020 en IQ2_S) permite a ingenieros de sistemas elegir el punto de equilibrio entre tamaño de descarga y fidelidad al modelo original para sus pipelines.
-- Experimentación con llama.cpp en entornos de CI: la estructura de archivos divididos (backbone + engram) y la disponibilidad de `keep_l230.json` facilitan la automatización de pruebas de regresión de calidad tras cambios en el runtime.
+- Asistente conversacional local en GPU de 12 GB: con IQ2_XXS (10,88 GB, pico de 10.818 MiB a 16k de contexto con KV q8_0) el modelo cabe en una tarjeta de 12 GB dejando 1.470 MiB libres, lo que permite desplegar un chatbot multi-turno con contexto amplio sin depender de la nube.
+- Procesamiento de documentos largos en equipos modestos: la ventana de 32k tokens verificada permite resumir o extraer informacion de informes y articulos extensos en una GPU de 16 GB usando IQ2_S (12,80 GB, pico de 12.654 MiB).
+- Generacion de codigo y asistencia en IDE en estaciones de trabajo con GPU de consumo: el modelo puede integrarse en un servidor local compatible con la API de endpoints y consumirse desde plugins de editor, con la ventaja de que los datos no salen del equipo.
+- Prototipado e investigacion de tecnicas de poda de expertos: el repositorio incluye comparativas de KLD y MMLu-Pro frente a cuantizados sin podar, lo que lo convierte en una referencia util para estudiar el impacto de eliminar expertos en modelos MoE.
+- Despliegue en entornos con restricciones de privacidad: al ejecutarse con llama.cpp de forma totalmente local y con licencia Apache 2.0, es apto para sectores regulados que no pueden enviar datos a APIs externas.
+- Evaluacion comparativa de cuantizaciones: los ficheros IQ1_M, IQ2_XXS, IQ2_XS e IQ2_S permiten medir en la misma maquina el equilibrio entre VRAM, latencia y calidad, gracias a las metricas publicadas de KLD y MMLU-Pro.
+- Fine-tuning ligero o experimentacion con LoRA sobre el modelo podado: al ser un GGUF derivado de un modelo Apache 2.0, sirve como base para explorar si la poda de expertos preserva la capacidad de adaptacion, aunque no se documenta soporte oficial de entrenamiento en este formato.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de fidelidad (KLD y top-1 agreement) frente al modelo sin podar Q8_0, no benchmarks de tareas completos. Se midieron sobre 64 × 2048 tokens de un conjunto sellado de GovReport.
+Los datos publicados por el autor comparan sus ficheros podados con los cuantizados de Unsloth del mismo tamano. MMLU-Pro se mide sobre 3.000 items (salvo donde se indica), con puntuaciones sobre 100; el modelo completo en Q8_0 de ggml-org obtiene 79,33 en esos mismos items. KLD se mide sobre un conjunto sellado de GovReport (menor es mejor).
 
-| Archivo | Backbone | KLD | Unsloth al mismo tamaño | Diferencia | Top-1 agreement |
-|---|---|---|---|---|---|
-| IQ1_M | 9,91 GB | 0,1660 ± 0,0013 | 0,1837 | −9,6 % (menor), +10,5σ | 82,55 % |
-| IQ2_XXS | 10,88 GB | 0,1380 ± 0,0011 | 0,1474 | −6,4 % (menor), +6,1σ | 84,23 % |
-| IQ2_XS | 11,87 GB | 0,1179 ± 0,0010 | 0,1192 | −1,1 % (menor), +0,9σ | 85,44 % |
-| IQ2_S | 12,80 GB | 0,1020 ± 0,0010 | 0,0988 | +3,2 % (mayor), −2,7σ | 86,68 % |
+| Comparacion | Tamano | MMLU-Pro (podado vs Unsloth) | Diferencia (IC 95 %) | KLD (podado vs Unsloth) |
+|---|---|---|---|---|
+| 10 GB: 29B IQ1_M vs UD-IQ1_S | 9,0 vs 9,7 GB | 71,40 vs 72,37 | −0,97 [−2,50, +0,53] | 0,1968 vs 0,1905 |
+| 12 GB: 33B IQ2_XXS vs UD-IQ1_M | 10,88 vs aprox. 10,7 GB | 74,37 vs 75,70 | −1,33 [−2,67, +0,00] | 0,1380 vs 0,1490 |
+| 16 GB: 33B IQ2_S vs UD-IQ2_XS | 12,80 vs 12,95 GB | 76,33 vs 78,10 | −1,77 [−3,07, −0,50] | 0,1020 vs 0,0959 |
+| 31B IQ2_XXS vs UD-IQ1_M | no disponible | no disponible | −1,40 [−2,77, −0,07] | 0,1547 vs 0,1490 |
+| 31B IQ2_XS vs UD-IQ2_XXS | no disponible | no disponible | −1,47 [−2,80, −0,17] | 0,1363 vs 0,1189 |
 
-Referencia de Unsloth sobre el mismo texto:
-
-| Archivo Unsloth | Backbone | KLD | Top-1 agreement |
-|---|---|---|---|
-| UD-IQ1_S | 9,75 GB | 0,1905 ± 0,0013 | 81,26 % |
-| UD-IQ1_M | 10,83 GB | 0,1490 ± 0,0011 | 83,34 % |
-| UD-IQ2_XXS | 11,88 GB | 0,1189 ± 0,0010 | 85,08 % |
-| UD-IQ2_XS | 12,95 GB | 0,0959 ± 0,0008 | 86,63 % |
-
-En pg19 (texto de selección, márgenes optimistas): IQ1_M 0,3232 frente a 0,3800 de Unsloth; IQ2_XXS 0,2624 frente a 0,3143; IQ2_XS 0,2221 frente a 0,2568; IQ2_S 0,1836 frente a 0,2177.
-
-Comparación de tareas frente a UD-IQ1_S (conjuntos de test completos, engram IQ4_NL en ambos brazos):
-
-| Tarea | UD-IQ1_S (9,75 GB) | IQ1_M (9,91 GB) | Δ (IC 95 %) |
-|---|---|---|---|
-| MMLU-Pro, 12.032 ítems | 72,76 | 74,28 | +1,52 [+0,80, +2,25] |
-| GSM8K | empatado | empatado | no disponible |
-
-No se han publicado resultados de benchmarks adicionales (HumanEval, MATH, etc.) en la información disponible.
+Ademas, el autor reporta que IQ1_M de 33B obtiene una victoria medida en MMLU-Pro sobre UD-IQ1_S de Unsloth en el conjunto de 12.032 items (modelo completo 79,01; GSM8K empatado), y que IQ1_M tiene un 9,6 % menos de KLD que Unsloth al mismo tamano (10,5 sigma), mientras que IQ2_XXS tiene un 6,4 % menos de KLD. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K completos) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el backbone IQ1_M ocupa 9,91 GB (9,47 GB sin MTP) y el engram IQ4_NL 11,52 GB; la descarga total es de 21,43 GB. El nivel IQ2_S requiere 12,80 GB de backbone más 11,52 GB de engram (24,32 GB de descarga).
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, un backbone de ~10–13 GB más engram de ~11,5 GB encaja en GPUs de 24 GB (RTX 3090, RTX 4090, A10G) si se carga el engram en memoria; para despliegues con mayor margen se necesitarían A100 o H100.
-- ¿Cabe en GPU de consumo? El backbone IQ1_M (9,47 GB sin MTP) sí cabe en GPUs de 12 GB o más; el conjunto completo con engram requiere 24 GB o memoria unificada.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), y por extensión cualquier runtime compatible con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia estándar.
-- Latencia y throughput: no disponibles en la información proporcionada. Al ser un MoE con 3 B de parámetros activos, el coste computacional por token es sustancialmente menor que el de un modelo denso de 32,54 B, pero no se aportan cifras medidas.
+- VRAM estimada segun fichero (pico medido en Colab CUDA, contexto 16k con KV q8_0):
+  - IQ1_M: 9,91 GB de pesos, pico de 9.904 MiB; cabe en 12 GB dejando 2.384 MiB libres.
+  - IQ2_XXS: 10,88 GB, pico de 10.818 MiB; cabe en 12 GB dejando 1.470 MiB libres.
+  - IQ2_XS: 11,87 GB, pico de 11.760 MiB; cabe en 16 GB dejando 4.624 MiB libres.
+  - IQ2_S: 12,80 GB, pico de 12.654 MiB; cabe en 16 GB dejando 3.730 MiB libres.
+- La tabla n-gram/engram (11,5 GB en IQ4_NL o 5,8 GB en Q2_0) no consume VRAM: se mapea desde disco y se lee bajo demanda con `--ple`.
+- GPUs recomendadas: tarjetas de 12 GB (RTX 3060 12 GB, RTX 4070, RTX 5070) para IQ1_M e IQ2_XXS; tarjetas de 16 GB (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 5080) para IQ2_XS e IQ2_S. En gama profesional, A100 y H100 pueden ejecutar cualquier fichero con holgura y contexto mayor.
+- Cabe en GPU de consumo: si, en las tarjetas indicadas. No se ha probado en las tarjetas reales, solo en Colab CUDA.
+- Opciones de despliegue: llama.cpp (libreria principal), Ollama y servidores compatibles con endpoints. El autor no documenta vLLM ni TGI para este formato GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | MMLU-Pro (3.000 items) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-33B-A3B-Pruned (este) | 32,54 B (3 B activos) | no disponible | Apache 2.0 | GGUF | 230/256 expertos por capa, niveles IQ1_M–IQ2_S |
-| Qwen4-35B-A3B (original) | 35 B (3 B activos) | no disponible | Apache 2.0 | safetensors, GGUF | Referencia sin podar; mayor tamaño de descarga |
-| Unsloth Qwen4-35B-A3B-GGUF | 35 B (3 B activos) | no disponible | Apache 2.0 | GGUF | Cuantizaciones dinámicas UD-IQ1_S a UD-IQ2_XS; peor KLD que este modelo en IQ1_M e IQ2_XXS al mismo tamaño |
-| Poindexter-Labs Lite | no disponible | no disponible | no disponible | GGUF | Bundle de 15,98 GB con engram Q2_0 propio; menor descarga total que este artefacto |
+| Qwen4-33B-A3B-Pruned (este) | 32,54 B (3 B activos) | 16k-32k verificado | 74,37 (IQ2_XXS) / 76,33 (IQ2_S) | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B-GGUF de Unsloth | 35 B aprox. (3 B activos) | no disponible | 75,70 (UD-IQ1_M) / 78,10 (UD-IQ2_XS) | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B original (Q8_0 de ggml-org) | 35 B aprox. (3 B activos) | no disponible | 79,33 | Apache 2.0 | GGUF |
 
-La comparación principal es frente a las cuantizaciones de Unsloth del mismo modelo base: a igual tamaño de backbone, este modelo podado obtiene menor KLD en IQ1_M (0,1660 frente a 0,1837) e IQ2_XXS (0,1380 frente a 0,1474), está a la par en IQ2_XS y queda por detrás en IQ2_S (0,1020 frente a 0,0988). El autor indica explícitamente que para niveles superiores a IQ2_M las cuantizaciones de Unsloth son la mejor opción.
+La comparativa se limita a las variantes del mismo modelo base porque la informacion proporcionada no incluye datos de otros modelos MoE de tamano similar. En terminos generales, el podado reduce el tamano en aproximadamente un 7 % respecto al original y queda ligeramente por detras de los cuantizados sin podar de Unsloth en MMLU-Pro, con KLD comparable o mejor en algunos tamanos.
 
 ## Limitaciones y advertencias
 
-- La poda elimina 26 expertos por capa (10,2 %); aunque la selección se hizo sin mirar el conjunto de evaluación, la capacidad del modelo queda reducida de forma permanente e irreversible.
-- Los niveles publicados se eligieron a partir de los resultados en GovReport, por lo que ese conjunto no es estrictamente held-out para la decisión de qué niveles publicar (el autor lo reconoce).
-- Los márgenes en pg19 son optimistas porque ese fue el texto de selección de método, número de expertos y archivos candidatos.
-- En IQ2_S el modelo queda por detrás de Unsloth (−2,7σ, +3,2 % de KLD); no es la mejor opción en ese nivel.
-- Las cuantizaciones de 1–2 bits (IQ1_M, IQ2_XXS) implican degradación de calidad inherente; el top-1 agreement del 82,55 % en IQ1_M indica que aproximadamente uno de cada seis tokens predichos difiere del modelo de referencia.
-- El encabezado GGUF (`general.name` y `size_label`) se hereda del archivo fuente de Unsloth y describe el modelo sin podar; solo `expert_count` (230) refleja el valor podado, lo que puede confundir a herramientas que lean esos metadatos.
-- No hay información sobre sesgos, idiomas soportados, longitud de contexto ni comportamiento en tool calling; no se debe asumir que conserva todas las capacidades del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo podado en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente.
+- La poda de expertos elimina el 10,2 % de los expertos enrutados; aunque las metricas agregadas son cercanas a las de Unsloth, puede degradar capacidades especializadas que no se reflejan en MMLU-Pro ni en KLD.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en cuantizaciones de 1-2 bits por peso (IQ1_M, IQ2_XXS).
+- Las mediciones de VRAM se hicieron en Colab CUDA y no en las tarjetas objetivo; el rendimiento real puede variar.
+- La tabla n-gram/engram debe descargarse aparte y cargarse con `--ple`; sin ella el modelo no funciona como se espera.
+- Idiomas soportados no documentados; no se puede garantizar un rendimiento multilingue homogeneo.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los cuantizados de Unsloth deben respetar sus propias condiciones.
+- El repositorio tiene 1 solo like y 13.176 descargas, lo que indica una validacion comunitaria limitada.
+- No se documentan resultados de benchmarks completos (HumanEval, GSM8K, MMLU estandar) ni latencia o throughput en produccion.
+- El autor advierte que la seleccion de niveles de cuantizacion publicados se hizo a partir de los resultados de KLD, lo que puede introducir un sesgo de seleccion en las metricas reportadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF
+- Repositorio Hugging Face: https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Referencia Q8_0 (ggml-org): no disponible como enlace directo en la información proporcionada
-- Paper, blog o demo: no disponible en la información proporcionada
+- Cuantizados de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio hermano 31B: https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-GGUF
+- Repositorio hermano 29B: https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-GGUF
+- Version uncensored 33B: https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-Uncensored-GGUF
+- Fichero IQ1_M (29B): https://huggingface.co/barozp/Qwen4-29B-A3B-Pruned-GGUF/blob/main/Qwen4-29B-A3B-Pruned-IQ1_M.gguf
+- Fichero IQ2_XXS (33B): https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF/blob/main/Qwen4-33B-A3B-Pruned-IQ2_XXS.gguf
+- Fichero IQ2_S (33B): https://huggingface.co/barozp/Qwen4-33B-A3B-Pruned-GGUF/blob/main/Qwen4-33B-A3B-Pruned-IQ2_S.gguf

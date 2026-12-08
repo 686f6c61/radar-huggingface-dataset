@@ -58,55 +58,55 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "3-Public-EN Mean (rate=0.50)",
-      "value": 0.5695
+      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
+      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
+      "metric": "3-Public-EN Mean incl. GSM8K (wrapped) @ rate=0.50",
+      "value": 0.7021
     },
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "4-Public-Suite Mean (rate=0.50)",
-      "value": 0.5107
+      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
+      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
+      "metric": "4-Public-Suite Mean incl. GSM8K (wrapped) @ rate=0.50",
+      "value": 0.6094
     },
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "5-Suite Mean incl. Agent JSON (rate=0.50)",
-      "value": 0.6066
+      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
+      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
+      "metric": "5-Suite Mean incl. GSM8K (wrapped) & Agent JSON @ rate=0.50",
+      "value": 0.6875
     },
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "4-Public-Suite Mean (rate=0.65)",
-      "value": 0.6007
+      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
+      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
+      "metric": "4-Public-Suite Mean incl. GSM8K (wrapped) @ rate=0.65",
+      "value": 0.6537
     }
   ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
     },
     {
       "title": "Tamarillo - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
     },
     {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Caractéristiques et origines du tamarillo Pour bien cultiver le tamarillo, il est essentiel de comprendre sa nature et son …"
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
       "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
     },
     {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
     }
   ]
 }

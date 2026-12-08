@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/70B-L3.3-Cirrus-x1-GGUF",
+  "slug": "mradermacher-70b-l3-3-cirrus-x1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/70B-L3.3-Cirrus-x1-GGUF",
+  "created_at": "2025-01-07T18:00:43.000Z",
+  "updated_at": "2026-12-08T20:29:58.000Z",
+  "license": "llama3.3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "generated_from_trainer",
+    "en",
+    "base_model:Sao10K/70B-L3.3-Cirrus-x1",
+    "base_model:quantized:Sao10K/70B-L3.3-Cirrus-x1",
+    "license:llama3.3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 4,
+  "downloads_30d": 112,
+  "trending_score": 0,
+  "parameters": 70553706560,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481303036224,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "Sao10K/70B-L3.3-Cirrus-x1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

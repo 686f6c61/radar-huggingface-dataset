@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Blot Mini es un detector de secretos de tipo token-classification desarrollado por el usuario pmarquees y construido con Mill, el entorno de investigacion agéntico de Succinct Labs. Su proposito es localizar claves de API y fragmentos de secretos de desarrollador en texto para su posterior redaccion. Se distribuye como paquete Core ML en FP32 junto con pesos NumPy y un frontend lexico en Python obligatorio, con un total de 2.283.666 parametros y 9,17 MB de assets de inferencia.
+Blot Mini es una familia de detectores de secretos de desarrollador (claves de API, tokens, credenciales) diseñada para localizar fragmentos sensibles en texto y facilitar su redacción posterior. Lo desarrolla pmarquees con el entorno de investigación agéntica Mill de Succinct Labs, y se publica como tres checkpoints independientes: XS, S y M, con 257.751, 2.283.666 y 6.129.296 parámetros respectivamente. El modelo se distribuye en formato Core ML FP32 y se enmarca en la tarea de token-classification.
 
-La particularidad tecnica del modelo es su metodo de construccion: los pesos neuronales fueron escritos directamente por agentes, sin descenso de gradiente, sin optimizador, sin tensores preentrenados y sin destilacion de profesor. Esta tecnica, denominada direct weight authoring, se inspira en el articulo "Sparks of Weight-Space Programming" de MIT CSAIL (noviembre de 2026) y se aplica aqui a la deteccion de secretos con un frontend lexico fijo y una evaluacion congelada.
+Su particularidad es metodológica: los pesos se han escrito directamente mediante "weight-space programming", sin entrenamiento por gradiente, sin optimizador, sin inicialización desde un detector preentrenado y sin destilación de profesor. Los agentes editaron los pesos neuronales a partir de retroalimentación de desarrollo y rondas de tipo fork-and-flush. Esto lo convierte en un caso de investigación sobre autoría directa de pesos más que en un detector de secretos de producción.
 
-El checkpoint publicado actualmente es `precision-a-2026-11-04`, seleccionado como ganador de precision tras varias rondas de fork-and-flush. Sobre una muestra congelada de 2.000 candidatos etiquetados de issues de GitHub obtuvo un F1 del 63,95% frente al 52,49% de Gitleaks 8.30.1, con una precision del 96,18% y un recall del 47,90%. Es una release de investigacion privada, no un producto listo para produccion.
+Los tres tamaños son checkpoints distintos, no cuantizaciones de un mismo modelo. Todos usan coeficientes FP32 y no se declara ninguna versión INT4/INT8. El checkpoint por defecto es M, congelado como candidato `uuid2` y evaluado el 6 de noviembre de 2026. La relevancia actual es doble: por un lado, ofrece una alternativa ultraligera para prefiltrar secretos antes de un escáner basado en reglas; por otro, documenta un flujo de creación de redes sin gradientes con resultados medibles sobre CredData.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal propia de dos capas con activacion ReLU; 5.153 caracteristicas de entrada, 443 unidades ocultas y lectura escalar |
-| Parametros totales | 2.283.666 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de clasificacion de tokens sobre candidatos lexicos, no generativo) |
-| Tipos de cuantizacion | FP32 unicamente; no se declara exportacion INT4/INT8 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | NumPy (`weights.npz`) y paquete Core ML FP32; assets de inferencia de 9.166.928 bytes (9,17 MB) |
-| Checkpoint | `precision-a-2026-11-04`, publicado el 5 de noviembre de 2026 |
-| Objetivo Core ML | Operaciones de iOS 18 / macOS 15 |
-| Pipeline | token-classification con frontend lexico en Python obligatorio |
-| Salida | spans `SECRET` con offsets en puntos de codigo Unicode y finales exclusivos |
+| Arquitectura | Red neuronal densa feedforward con activaciones ReLU; 5.153 características de entrada y 50 / 443 / 1.189 unidades ocultas para XS / S / M |
+| Parametros totales | XS: 257.751; S: 2.283.666; M: 6.129.296 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; los tres checkpoints usan coeficientes FP32 y no se declara INT4/INT8 |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Core ML FP32 (`bundle/`), pesos NumPy congelados (`weights.npz`) y frontend Python (`model.py`) |
+| Tamano de inferencia | XS: 1.044.930 bytes (1.045 MB); S: 9.166.928 bytes (9.167 MB); M: 24.574.583 bytes (24.575 MB) |
+| Tarea | Token-classification: deteccion de ubicaciones de secretos de desarrollador |
+| Checkpoints | XS: `r3a`; S: `precision-a-2026-11-04`; M: `uuid2-2026-11-05` |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer ni un modelo generativo. Es un scorer neuronal de dos capas con ReLU que opera sobre un vector de 5.153 caracteristicas extraidas por un frontend lexico en Python que genera candidatos. Ese frontend es obligatorio y forma parte del pipeline de inferencia: primero se extraen candidatos lexicos y sus caracteristicas, y despues la red escrita a mano produce una puntuacion escalar que, tras aplicar un umbral fijo y un decodificador, da lugar a los spans `SECRET`. La red tiene 443 unidades ocultas y una lectura escalar final.
+Cada variante es una red densa de tipo perceptrón multicapa con activaciones ReLU, 5.153 características de entrada y un número creciente de unidades ocultas (50, 443 y 1.189). La salida se interpreta como etiquetado a nivel de token para localizar rangos de línea que contienen secretos. El paquete de inferencia incluye un frontend en Python, los pesos congelados en NumPy y un bundle Core ML en FP32; el conjunto de activos medidos excluye dependencias, documentación, ejemplos y cachés de compilación.
 
-El entrenamiento no uso gradientes, ni optimizador, ni tensores preentrenados, ni destilacion. Los pesos fueron escritos directamente por agentes en el entorno Mill, con retroalimentacion de desarrollo y rondas de fork-and-flush adaptadas del articulo arXiv:2610.07447. Solo podian cambiar el constructor de pesos y su especificacion de prefijo permitida; la extraccion de candidatos, las caracteristicas, el umbral de puntuacion y el decodificador permanecieron congelados. El candidato seleccionado anadio inhibidores basados en pesos para direcciones web ordinarias, rutas de codigo fuente, referencias a nombres de fichero y marcadores de contrasena, preservando la evidencia de formatos que contienen credenciales. Una rama competidora supero el 99% de precision en ejemplos de desarrollo pero perdio demasiado recall de seleccion en CredData y fue descartada.
+El entrenamiento no siguió el paradigma habitual. Según la model card, los agentes de Mill escribieron y editaron directamente los pesos neuronales usando retroalimentación de desarrollo y rondas fork-and-flush, sin entrenamiento por gradiente, sin ajuste de optimizador, sin inicialización desde un detector preentrenado y sin destilación de profesor. La evaluación se realizó sobre el corpus completo de CredData fijado en la revisión `86a918283f086baf9ca896a892519cd8462dfe0a`, con 11.030 archivos, 337 repositorios y 15.188 ubicaciones positivas anotadas. La métrica principal es el F1 de ubicaciones etiquetadas únicas por rango de línea, no la precisión por token ni el F1 de span exacto.
 
 ## Capacidades
 
-- Deteccion de claves de API y secretos de desarrollador en texto, con salida de spans y offsets Unicode.
-- Clasificacion de tokens a nivel de fragmento localizado, orientada a redaccion posterior.
-- Discriminacion entre cadenas que parecen secretos y falsos positivos comunes: URLs, rutas de fuente, nombres de fichero y placeholders de contrasena.
-- Deteccion de formatos con credenciales que requieren evidencia de soporte.
-- Ejecucion en dispositivos Apple mediante Core ML (iOS 18 / macOS 15), sin GPU dedicada.
-- No soporta generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling ni agentes multi-paso.
-- Capacidades multilingues: no disponibles.
+- Detección de ubicaciones de secretos de desarrollador en texto, orientada a la redacción posterior de claves de API y credenciales.
+- Etiquetado a nivel de token para localizar rangos de línea anotados, con métrica de F1 de ubicaciones etiquetadas.
+- Tres perfiles de tamaño con comportamiento y redes distintos, seleccionables mediante `variants.json`.
+- Ejecución en Core ML con pesos FP32, pensada para despliegue local y ligero.
+- Frontend Python incluido para integración en pipelines propios.
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, audio, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Redaccion de secretos en logs de aplicacion: el modelo puede puntuar candidatos extraidos de lineas de log y marcar spans `SECRET` para sustituirlos por marcadores antes de enviar los logs a un sistema de observabilidad.
-- Escaneo de issues y pull requests en repositorios: integrado en un bot de GitHub, procesa el texto de issues y comentarios para detectar claves filtradas antes de que se hagan publicas, aprovechando su precision del 96,18% para reducir falsos positivos.
-- Pre-commit hook local en macOS: al ejecutarse via Core ML en el portatil del desarrollador, puede bloquear commits que contengan credenciales sin enviar el codigo a un servicio externo.
-- Filtrado en pipelines de CI/CD: como paso previo a la publicacion de artefactos, detecta secretos en ficheros de configuracion y variables de entorno volcadas en logs de build.
-- Redaccion en herramientas de soporte tecnico: al procesar tickets o transcripciones, localiza claves pegadas por error por los usuarios antes de almacenarlas en el CRM.
-- Investigacion sobre weight-space programming: sirve como caso de estudio reproducible de construccion de pesos sin descenso de gradiente, con evaluacion congelada y reportes historicos publicados.
-- Deteccion en dispositivos Apple sin conectividad: al ser un paquete Core ML de 9,17 MB, puede desplegarse en apps de iOS o macOS para analisis local de texto sin salida a red.
+- Prefiltrado de secretos en repositorios: usar Blot Mini M como primera pasada sobre diffs o ficheros para marcar rangos de línea candidatos antes de un escáner basado en reglas como Gitleaks, reduciendo el volumen que llega a la herramienta principal.
+- Redacción de credenciales en registros: integrar el detector en un pipeline de logging para localizar claves de API antes de enviar trazas a un sistema de observabilidad, aprovechando su tamaño de 24,575 MB en el bundle Core ML.
+- Escaneo en el cliente o en el dispositivo: desplegar la variante XS (1,045 MB de activos de inferencia) en aplicaciones locales donde no se quiere enviar código ni texto a un servicio externo.
+- Revisión previa a commit en entornos de desarrollo: enganchar el frontend Python a un hook de pre-commit para señalar líneas con posibles secretos antes de que lleguen al repositorio remoto.
+- Investigación sobre autoría directa de pesos: utilizar los tres checkpoints como referencia reproducible para estudiar redes escritas sin gradiente y comparar el efecto del tamaño en la detección.
+- Evaluación comparativa de detectores: emplear el conjunto fijado de CredData y las métricas publicadas para contrastar el comportamiento de detectores ligeros frente a herramientas de reglas.
+- Filtrado en pipelines de clasificación de documentos: aplicar el modelo como etapa de token-classification para aislar fragmentos sensibles en corpus de texto antes de tareas posteriores de análisis.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Las dos evaluaciones son distintas y no forman una curva antes/despues sobre el mismo benchmark.
+Evaluación sobre CredData completo fijado: 11.030 archivos, 337 repositorios y 15.188 ubicaciones positivas anotadas. Métrica principal: F1 de ubicaciones etiquetadas por rango de línea único.
 
-| Evaluacion | Modelo | Precision | Recall | F1 |
-|---|---|---|---|---|
-| Muestra congelada de 2.000 candidatos etiquetados de issues de GitHub | Blot Mini `precision-a-2026-11-04` | 96,18% | 47,90% | 63,95% |
-| Muestra congelada de 2.000 candidatos etiquetados de issues de GitHub | Gitleaks 8.30.1 | 98,35% | 35,80% | 52,49% |
-| Corpus completo CredData (11.030 ficheros) | Blot Mini r3a (release anterior, 1,045 MB, 257.751 parametros) | no disponible | no disponible | 49,64% (F1 de localizacion etiquetada) |
-| Corpus completo CredData (11.030 ficheros) | Gitleaks 8.30.1 | no disponible | no disponible | 59,57% (F1 de localizacion etiquetada) |
+| Sistema congelado | Precisión | Recall | F1 de ubicaciones etiquetadas | F1 conservador |
+|---|---:|---:|---:|---:|
+| Blot Mini XS (1,045 MB) | 58,07 % | 43,35 % | 49,64 % | 42,27 % |
+| Blot Mini S (9,167 MB) | 71,15 % | 44,07 % | 54,43 % | 50,87 % |
+| Blot Mini M (24,575 MB) | 77,49 % | 56,67 % | 65,46 % | 61,77 % |
+| Gitleaks 8.30.1 de serie | 85,99 % | No disponible en la información proporcionada | No disponible en la información proporcionada | No disponible en la información proporcionada |
 
-El checkpoint actual no se ha evaluado sobre el corpus completo CredData. El aumento de tamano respecto a r3a no esta establecido como causa de la mejora. La muestra de issues mide deteccion de candidatos etiquetados localizados, no precision exhaustiva de documento ni sustitucion universal de escaneres.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Assets de inferencia: 9,17 MB (incluye `model.py`, `weights.npz` y el paquete Core ML); no equivale a uso de RAM ni al tamano de una aplicacion completa.
-- Inferencia en CPU mediante Core ML en dispositivos Apple con iOS 18 o macOS 15; no se declara soporte CUDA ni GPU dedicada.
-- VRAM estimada: no disponible; el modelo esta pensado para ejecucion en CPU y NPU/GPU integrada de Apple.
-- GPU recomendadas: no aplica en el sentido de A100, H100 o RTX 4090; el destino es Apple Silicon y dispositivos iOS.
-- Cabe en cualquier Mac moderno y en iPhone/iPad compatibles con iOS 18, dado el tamano del paquete.
-- Opciones de despliegue: Core ML (formato nativo) y NumPy con el frontend Python; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; los activos de inferencia medidos son de 1,045 MB (XS), 9,167 MB (S) y 24,575 MB (M) sin comprimir, excluyendo dependencias y cachés.
+- GPU recomendadas: no disponible. El formato Core ML sugiere ejecución en hardware Apple, pero la información no especifica GPU concretas.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; el tamaño reducido de los bundles hace plausible la ejecución en hardware de gama baja, pero no se documenta.
+- Opciones de despliegue: Core ML mediante el bundle FP32 incluido y frontend Python con pesos NumPy; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | F1 (issues GitHub) | Precision | Recall | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|---|
-| Blot Mini `precision-a-2026-11-04` | Scorer neuronal + frontend lexico, Core ML | 2.283.666 | no disponible | 63,95% | 96,18% | 47,90% | no disponible | Hugging Face, release de investigacion privada |
-| Gitleaks 8.30.1 | Escaner basado en reglas | no aplica | no aplica | 52,49% | 98,35% | 35,80% | no disponible en la informacion | Herramienta open source ampliamente usada |
-| Blot Mini r3a | Scorer neuronal + frontend lexico | 257.751 | no disponible | no disponible (49,64% F1 en CredData) | no disponible | no disponible | no disponible | Release historica |
+| Modelo | Parámetros | Contexto | F1 de ubicaciones etiquetadas (CredData) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Blot Mini XS | 257.751 | No disponible | 49,64 % | No disponible | Hugging Face, `variants/xs/` |
+| Blot Mini S | 2.283.666 | No disponible | 54,43 % | No disponible | Hugging Face, `variants/s/` |
+| Blot Mini M | 6.129.296 | No disponible | 65,46 % | No disponible | Hugging Face, raíz del repositorio |
+| Gitleaks 8.30.1 | No aplica (basado en reglas) | No aplica | No disponible; precisión del 85,99 % | No disponible en la información proporcionada | Herramienta de código abierto ampliamente distribuida |
 
-No se dispone de datos de otros detectores de secretos neuronales comparables en la informacion proporcionada.
+La comparación con Gitleaks solo es parcial: la model card aporta la precisión de Gitleaks (85,99 %) pero no su recall ni su F1 en el mismo corpus, por lo que no puede establecerse una comparación completa de rendimiento. No se dispone de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una release de investigacion privada; la publicacion no establece readiness para produccion ni actualiza la app de prueba de macOS.
-- El recall es bajo (47,90% en la muestra de issues): se le escapan mas de la mitad de los secretos etiquetados, aunque sea mas preciso que Gitleaks en ese conjunto.
-- Gitleaks sigue siendo mas preciso (98,35% frente a 96,18%), por lo que Blot Mini puede generar mas falsos positivos que un escaner de reglas.
-- Requiere un frontend lexico en Python obligatorio; no funciona como modelo autonomo sobre texto crudo.
-- Solo exporta FP32; no hay cuantizacion INT4/INT8 declarada, lo que limita optimizaciones de despliegue.
-- Dependencia de plataforma: el paquete Core ML apunta a operaciones de iOS 18 / macOS 15.
-- La evaluacion principal se hizo sobre una muestra de 2.000 candidatos de issues de GitHub; no mide precision exhaustiva de documento ni cobertura universal.
-- CredData tiene solapamiento de procedencia conocido con los datos de desarrollo, por lo que los resultados historicos de r3a no constituyen una afirmacion de generalizacion independiente.
-- Licencia no disponible: no se puede confirmar el uso comercial.
-- Idiomas soportados no disponibles; el frontend lexico y los formatos de secreto son propios de ecosistemas de desarrollo, no de lenguaje natural general.
-- Riesgo de sesgos y alucinacion no evaluado en la informacion disponible; al ser un clasificador, el riesgo se traduce en falsos positivos y falsos negativos, no en generacion inventada.
+- El recall es bajo en las tres variantes (43,35 %, 44,07 % y 56,67 %), lo que implica que una parte relevante de secretos anotados no se detecta.
+- La variante M, la de mayor F1, sigue por debajo del 66 % en la métrica principal, por lo que no es adecuada como único mecanismo de seguridad.
+- Los resultados se han medido sobre datos de desarrollo reutilizados (CredData completo), lo que puede sobreestimar el rendimiento en datos no vistos.
+- No se declara licencia, lo que impide confirmar si el uso comercial está permitido.
+- No se documentan idiomas soportados ni comportamiento multilingüe.
+- No se especifica la longitud de contexto ni cómo se trunca el texto de entrada.
+- El modelo se ha creado sin entrenamiento por gradiente, lo que limita la evidencia sobre su generalización frente a detectores entrenados de forma convencional.
+- No se ofrecen versiones cuantizadas INT4/INT8; el despliegue se limita a FP32 en Core ML y NumPy.
+- El repositorio tiene un tamaño de 0,0 GB según Hugging Face y solo 9 descargas, por lo que la validación comunitaria es mínima.
+- Riesgo de falsos positivos y negativos en producción; se recomienda combinarlo con reglas y revisión humana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pmarquees/blot-mini
+- Variantes XS: https://huggingface.co/pmarquees/blot-mini/tree/main/variants/xs
+- Variantes S: https://huggingface.co/pmarquees/blot-mini/tree/main/variants/s
+- Raíz del repositorio (M): https://huggingface.co/pmarquees/blot-mini/tree/main
+- Metadatos de variantes: https://huggingface.co/pmarquees/blot-mini/blob/main/variants.json
 - Mill de Succinct Labs: https://succinctlabs.ai/mill
-- Articulo "Sparks of Weight-Space Programming": https://rikiyat.github.io/blog/weight-space-programming/
-- Paper Fork-and-Flush: https://arxiv.org/abs/2610.07447
-- Informe historico CredData de r3a: https://huggingface.co/pmarquees/blot-mini/blob/main/history/r3a/creddata/REPORT.md
+- Succinct Labs: https://succinctlabs.ai
+- Paper referenciado en las etiquetas: arXiv:2610.07447

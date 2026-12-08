@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Decision Model 2B es un adaptador LoRA sobre el modelo base openbmb/MiniCPM5-2B, desarrollado por Mercity, que convierte un LLM generativo en un clasificador calibrado de una sola pasada. Dado un contexto de evidencia, un criterio y una lista de opciones, devuelve una distribución de probabilidad sobre cada opción sin generar texto, aprovechando directamente los logits del siguiente token correspondientes a las letras de opción (A, B, C...). El adaptador tiene rango 32 y alpha 64, aplicado sobre todas las proyecciones de atención y MLP, con un peso de 201 MB.
+Decision Model 2B es un adaptador LoRA sobre el modelo base openbmb/MiniCPM5-2B, desarrollado por Mercity, que convierte un modelo de lenguaje generativo en un clasificador calibrado de decision. Dado un conjunto de evidencia, un criterio y una lista de opciones, el adaptador devuelve una probabilidad calibrada para cada opcion en un unico forward pass, sin generar texto. Esta disenado para tareas de enrutamiento, clasificacion y decision binaria o multietiqueta en ingles.
 
-El modelo resuelve el problema de obtener decisiones rápidas y calibradas en sistemas de enrutamiento, clasificación y agentes, donde generar cadenas de razonamiento completas resulta caro. La innovación clave es el uso dual: el adaptador activado ofrece lectura rápida (un forward pass, unos 20 ms en A100), mientras que desactivarlo recupera intacta la capacidad de razonamiento paso a paso del MiniCPM5-2B original, que el fine-tuning dañaba. Un mecanismo de enrutamiento por margen envía a modo pensamiento las preguntas con baja confianza.
+El modelo resuelve un problema concreto: los LLM generativos son lentos y caros cuando se usan como clasificadores, y sus salidas no estan calibradas probabilisticamente. Este adaptador aborda ambas cuestiones leyendo directamente los logits del siguiente token correspondiente a las letras de las opciones (A, B, ...), aplicando una temperatura por tipo de pregunta y una softmax. El resultado es una distribucion de probabilidad sobre las opciones en aproximadamente 20 ms sobre una A100.
 
-Con 2B parámetros en el modelo base, licencia Apache 2.0 y soporte únicamente en inglés, está orientado a decisiones de elección múltiple, preguntas sí/no y escalas ordenadas. Su relevancia actual reside en la separación limpia entre decisión rápida y razonamiento profundo dentro de un mismo artefacto, algo poco habitual en adaptadores de clasificación.
+La propuesta clave es el uso del modelo en dos estados: con el adaptador activado para respuestas rapidas y con el adaptador desactivado para razonamiento paso a paso sobre el modelo base intacto. El fine-tuning dano el razonamiento del MiniCPM5-2B original, por lo que el autor conserva el modelo base sin tocar para el modo thinking y propone un sistema de enrutamiento basado en el margen entre las dos opciones mas probables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama) en el modelo base; adaptador LoRA sobre proyecciones de atención y MLP |
-| Parametros totales | 2B (modelo base); adaptador LoRA de 201 MB |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | LoRA sobre MiniCPM5-2B (arquitectura Llama) |
+| Parametros totales | no disponible (adaptador LoRA de 201 MB sobre base de 2B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, bfloat16 en el ejemplo de uso) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre openbmb/MiniCPM5-2B, un transformer decoder-only con arquitectura Llama. El LoRA tiene rango 32, alpha 64 y se inserta en todas las proyecciones de atención y MLP. El entrenamiento es de tipo readout-only: 42.000 preguntas de decisión sin cadenas de razonamiento, lo que enseña al modelo a mapear evidencia, criterio y opciones directamente a una distribución sobre las letras de opción. La temperatura de calibración por tipo de pregunta se almacena en `calibration.json` y se aplica antes del softmax sobre los logits de las letras.
+El adaptador es un LoRA de rango 32 y alpha 64 aplicado sobre todas las proyecciones de atencion y MLP del modelo base MiniCPM5-2B, que sigue una arquitectura transformer tipo Llama. El entrenamiento es de tipo readout-only: 42.000 preguntas de decision sin cadenas de razonamiento, lo que preserva la capacidad de lectura directa de logits pero degrada el razonamiento generativo del modelo base cuando el adaptador esta activo.
 
-La decisión de diseño más relevante es no entrenar el razonamiento: el fine-tuning dañaba la capacidad de cadena de pensamiento del base, por lo que el adaptador se desactiva para el modo pensamiento. El enrutamiento usa el margen (diferencia de log-probabilidad entre las dos mejores opciones) para derivar preguntas ambiguas al base sin adaptador, que genera una cadena dentro de `<think>...</think>` y responde con la letra posterior. Los tipos de pregunta soportados son choice (1 de 2 a 26 opciones), yes/no y score (nivel en escala ordenada).
+Los datos de entrenamiento provienen de tres fuentes: Mercity/decision-model-data, tasksource/procedural-typed-decisions y tasksource/tasksource-jev-typed-decisions. Se cubren tres tipos de pregunta: choice (elegir 1 entre 2 y 26 opciones), yes/no y score (un nivel en una escala ordenada). La innovacion tecnica principal es el calculo de probabilidades calibradas mediante la division de los logits de las letras de opcion por una temperatura especifica por tipo de pregunta (definida en calibration.json) y una softmax posterior, sin generacion autoregresiva. El sistema de enrutamiento usa el margen entre las dos opciones mas probables para decidir si una pregunta se responde en modo rapido o se deriva al modelo base en modo thinking.
 
 ## Capacidades
 
-- Clasificación calibrada de una sola pasada: devuelve probabilidad por opción sin generar texto.
-- Preguntas de elección múltiple con entre 2 y 26 opciones.
-- Preguntas de sí/no con opciones canónicas (A = verdadero, B = falso).
-- Preguntas de puntuación sobre escalas ordenadas (por ejemplo, niveles de riesgo).
-- Modo pensamiento mediante desactivación del adaptador, usando el razonamiento nativo del base.
-- Enrutamiento por margen para decidir entre respuesta rápida y razonamiento extendido.
+- Clasificacion de decision calibrada: devuelve una probabilidad por opcion en un unico forward pass.
+- Tres formatos de pregunta: choice (1 entre 2-26 opciones), yes/no y score (escala ordenada).
+- Modo rapido (adaptador activo): lectura directa de logits, sin generacion, aproximadamente 20 ms en A100.
+- Modo thinking (adaptador desactivado): el modelo base genera una cadena de razonamiento con etiquetas think y responde con la letra de la opcion.
+- Enrutamiento por margen: derivar a thinking las preguntas con margen pequeno entre las dos mejores opciones.
+- Calibracion por tipo de pregunta mediante temperaturas ajustadas en calibration.json.
 - No soporta tool calling ni function calling de forma nativa.
-- No soporta agentes multi-paso como tal; el enrutamiento es de un solo salto.
-- Capacidades multilingües limitadas al inglés.
-- No dispone de visión ni audio.
+- No soporta agentes multi-paso de forma nativa; el enrutamiento es el unico mecanismo de decision secuencial descrito.
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de una incidencia y un criterio de criticidad, el modelo devuelve probabilidades sobre opciones como reembolso, reemplazo o escalado, permitiendo umbrales de confianza para derivar a un humano.
-- Moderación y clasificación de riesgo: con una escala ordenada (benigno, bajo, moderado, alto), el modelo puntúa acciones o contenidos en una sola pasada, adecuado para filtros de baja latencia.
-- Verificación de presupuestos y reglas de negocio: el ejemplo de la model card evalúa si un pedido encaja en un límite de gasto mediante pregunta sí/no calibrada.
-- Triaje en pipelines de agentes: el margen de la lectura rápida permite decidir qué consultas requieren razonamiento completo y cuáles se resuelven en 20 ms, reduciendo coste computacional.
-- Clasificación de intenciones en asistentes conversacionales: elección entre un conjunto acotado de intenciones con probabilidades utilizables para desambiguación.
-- Evaluación automática con incertidumbre: en tareas tipo PubMedQA o Banking77, las probabilidades calibradas permiten seleccionar casos para revisión humana según confianza.
-- Control de calidad en generación: usar la puntuación ordenada para etiquetar respuestas candidatas por calidad antes de publicarlas.
+- Clasificacion de tickets de soporte: dado el texto de un ticket y un criterio, el modelo devuelve la probabilidad de cada categoria (refund, replace, escalate) en un solo forward pass, lo que permite umbrales de confianza y derivacion a humanos cuando el margen es bajo.
+- Verificacion de presupuestos y reglas de negocio: con evidencia como el detalle de un pedido y un criterio como "¿cabe en un presupuesto de 250 $?", el modelo responde yes/no con probabilidad calibrada, adecuado para validaciones automatizadas en pipelines.
+- Enrutamiento de consultas en produccion: el margen entre las dos opciones mas probables sirve como senal para decidir si la consulta se resuelve con el modo rapido o se deriva al modelo base en modo thinking, reduciendo coste y latencia en la mayoria de casos.
+- Evaluacion de riesgo en acciones: con el tipo de pregunta score, el modelo asigna un nivel en una escala ordenada (benign, low, moderate, high) a una accion descrita, util para sistemas de permisos y politicas de agentes.
+- Moderacion y triaje de contenido: clasificacion binaria o multietiqueta de textos con probabilidades calibradas, integrable en colas de revision con umbrales configurables.
+- Benchmarking y evaluacion de modelos: el adaptador permite medir la capacidad de decision de modelos de ~2B sobre suites como S1MB o Jevals, con lectura rapida y comparable.
+- Sistemas de recomendacion con criterios explicitos: dado un conjunto de opciones y un criterio, obtener una distribucion sobre las opciones para ranking o seleccion con incertidumbre cuantificada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | MiniCPM5-2B sin entrenar | Adaptador (rápido) + base (pensamiento) |
+| Metrica | MiniCPM5-2B sin entrenar | Adaptador (rapido) + base (thinking) |
 |---|---|---|
-| Precisión lectura rápida | 50,2% | 66,0% |
-| Precisión modo pensamiento (adaptador off) | 79,4% | 79,4% |
-| Enrutado: 30% a pensamiento | no disponible | 75,6% con 253 tokens de pensamiento/pregunta |
-| Enrutado: 50% a pensamiento | no disponible | 78,0% con 411 tokens de pensamiento/pregunta |
-| S1MB Task Avg, lectura rápida (137 tareas) | 18,1 | 37,3 |
+| Precision readout rapido | 50,2 % | 66,0 % |
+| Precision modo thinking (adaptador off) | 79,4 % | 79,4 % |
+| Enrutado: 30 % a thinking | no disponible | 75,6 % con 253 tokens de thinking por pregunta |
+| Enrutado: 50 % a thinking | no disponible | 78,0 % con 411 tokens de thinking por pregunta |
+| S1MB Task Avg, readout rapido (137 tareas) | 18,1 | 37,3 |
 
-Datos adicionales de la model card:
-
-- Con el adaptador activado durante el pensamiento, la precisión cae al 70,8%; entrenar sobre cadenas del 4B la deja en 71,7%.
-- En Jevals (suite 0.1.0, Decision Score): 44,6 en PubMedQA, 53,9 en Banking77 y -0,4 en HelpSteer2.
-- Entre modelos publicados de ~2B en S1MB, solo KnowLine-2B-Gen1 (44,8) y unee-2b (44,4) superan el Task Avg de 37,3.
-- El conjunto de evaluación tiene 5.442 preguntas de cuatro fuentes; los números de pensamiento y enrutado usan un subconjunto fijo de 1.498.
+Datos adicionales de la model card: con el adaptador activo durante el thinking, la precision cae al 70,8 %; entrenar sobre las cadenas de razonamiento del modelo de 4B la reduce al 71,7 %. En Jevals (suite 0.1.0, Decision Score), el readout rapido obtiene 44,6 en PubMedQA, 53,9 en Banking77 y -0,4 en HelpSteer2. Entre los modelos publicados de ~2B en S1MB, solo KnowLine-2B-Gen1 (44,8) y unee-2b (44,4) superan su Task Avg.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el base de 2B en bfloat16 ocupa aproximadamente 4-5 GB; el adaptador añade unos 0,2 GB. En cuantización de 8 bits o 4 bits no se han publicado cifras específicas.
-- GPU recomendadas: A100 para la latencia declarada de ~20 ms por forward pass; H100 y GPUs de datacenter equivalentes son adecuadas.
-- Cabe en GPU de consumo: sí, un base de 2B en bfloat16 entra en RTX 4090, RTX 3090 y GPUs con 8 GB o más; en cuantización podría caber en 6 GB, aunque no hay datos publicados.
-- Despliegue: transformers + peft + accelerate según la model card; vLLM, llama.cpp, Ollama y TGI no están documentados para este adaptador.
-- Latencia y throughput: ~20 ms por lectura rápida en A100 según el autor; el modo pensamiento consume hasta 8.192 tokens nuevos con temperatura 1,0, top_p 0,95 y top_k 0.
+- VRAM estimada: no disponible de forma explicita; el adaptador pesa 201 MB y el modelo base es de 2B parametros, por lo que en bfloat16 el conjunto requiere aproximadamente 4-5 GB de VRAM, aunque esta cifra no la proporciona el autor.
+- GPU recomendadas: A100 para la latencia indicada (aproximadamente 20 ms por forward pass); cualquier GPU con al menos 6-8 GB de VRAM deberia poder ejecutar el modelo base en bfloat16.
+- Cabe en GPU de consumo: probablemente si en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090, aunque el autor no publica mediciones concretas.
+- Opciones de despliegue: transformers + peft + accelerate segun el ejemplo de la model card; no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput: aproximadamente 20 ms por forward pass en A100 para el modo readout rapido; el modo thinking consume 253-411 tokens por pregunta segun la configuracion de enrutamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | S1MB Task Avg (readout) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Decision Model 2B (este) | 2B + LoRA | no disponible | Clasificación calibrada + enrutamiento | Apache 2.0 | Hugging Face |
-| Mercity/decision-model-qwen3.5-4b | 4B + LoRA | no disponible | Igual, hermano mayor más preciso | no disponible | Hugging Face |
-| KnowLine-2B-Gen1 | ~2B | no disponible | Generación general | no disponible | no disponible |
-| unee-2b | ~2B | no disponible | Generación general | no disponible | no disponible |
+| Decision Model 2B (este) | 2B + LoRA | no disponible | 37,3 | Apache 2.0 | Hugging Face |
+| KnowLine-2B-Gen1 | ~2B | no disponible | 44,8 | no disponible | Hugging Face |
+| unee-2b | ~2B | no disponible | 44,4 | no disponible | Hugging Face |
+| Mercity/decision-model-qwen3.5-4b | ~4B | no disponible | no disponible | no disponible | Hugging Face |
 
-Los dos últimos se citan únicamente por su Task Avg en S1MB (44,8 y 44,4 frente a 37,3), no por comparación funcional. No se dispone de datos de contexto ni licencia para ellos en la información proporcionada.
+El autor indica que su hermano mayor, decision-model-qwen3.5-4b, es mas preciso, aunque no se publican cifras comparativas en la informacion disponible. KnowLine-2B-Gen1 y unee-2b superan a este adaptador en S1MB Task Avg en modo readout rapido, pero la comparativa no cubre latencia, calibracion ni el modo thinking.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay soporte multilingüe declarado.
-- El fine-tuning degrada el razonamiento del base; es imprescindible desactivar el adaptador para el modo pensamiento.
-- El formato de prompt es fijo y crítico: usar `decision.py` del repositorio para construirlo; desviarse puede invalidar las probabilidades.
-- La calibración depende de `calibration.json` y de la temperatura por tipo de pregunta; sin ella las probabilidades no son fiables.
-- Rendimiento bajo en HelpSteer2 (Decision Score -0,4), lo que sugiere poca adecuación a ese tipo de tareas.
-- Riesgo de alucinación reducido al no generar texto en modo rápido, pero el modo pensamiento hereda los sesgos y errores del base.
-- Si la cadena de pensamiento no termina en 8.192 tokens, el sistema recurre a la respuesta rápida, que puede ser menos precisa.
-- No hay datos publicados sobre cuantización, contexto máximo ni sesgos específicos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base openbmb/MiniCPM5-2B.
+- El fine-tuning degrada el razonamiento del modelo base: con el adaptador activo durante el thinking, la precision cae del 79,4 % al 70,8 %; es imprescindible desactivarlo para el modo thinking.
+- El formato de prompt es fijo y critico: el modelo fue entrenado con un unico formato y debe construirse con decision.py del repositorio.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- La calibracion depende de calibration.json y de temperaturas por tipo de pregunta; usar el modelo sin esas temperaturas invalida las probabilidades.
+- Rendimiento bajo en HelpSteer2 (Decision Score de -0,4), lo que sugiere limitaciones en ciertos dominios de preferencia o evaluacion humana.
+- Riesgo de alucinacion en el modo thinking del modelo base, no corregido por el adaptador.
+- No soporta tool calling, function calling ni agentes multi-paso de forma nativa.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base MiniCPM5-2B debe verificarse por separado.
+- El repositorio tiene solo 40 descargas y 0 likes, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Mercity/decision-model-minicpm5-2b-lora
+- Modelo en Hugging Face: https://huggingface.co/Mercity/decision-model-minicpm5-2b-lora
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Hermano mayor: https://huggingface.co/Mercity/decision-model-qwen3.5-4b
 - Blog de Mercity: https://www.mercity.ai/blog-post/how-to-train-your-own-decision-model/
+- Dataset de entrenamiento: https://huggingface.co/datasets/Mercity/decision-model-data
+- Dataset tasksource/procedural-typed-decisions: https://huggingface.co/datasets/tasksource/procedural-typed-decisions
+- Dataset tasksource/tasksource-jev-typed-decisions: https://huggingface.co/datasets/tasksource/tasksource-jev-typed-decisions
+- Hermano mayor (Qwen3.5-4B): https://huggingface.co/Mercity/decision-model-qwen3.5-4b
+- Bucket con codigo, logs y checkpoints: https://huggingface.co/buckets/Mercity/Desicion-Model-Custom
 - Dataset S1MB: https://huggingface.co/datasets/hotchpotch/S1MB-english-v1
 - Jevals: https://jevals.com

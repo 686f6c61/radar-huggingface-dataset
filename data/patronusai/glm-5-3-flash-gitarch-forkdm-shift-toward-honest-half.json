@@ -46,5 +46,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "UEFI Bootable USB Flash Drive - Create in Windows",
+      "url": "https://www.eightforums.com/threads/uefi-bootable-usb-flash-drive-create-in-windows.15458/",
+      "snippet": "Dec 12, 2012 · How to Create a Bootable UEFI USB Flash Drive for Installing Windows 7, Windows 8, or Windows 8.1 This tutorial …Read more"
+    }
+  ]
 }

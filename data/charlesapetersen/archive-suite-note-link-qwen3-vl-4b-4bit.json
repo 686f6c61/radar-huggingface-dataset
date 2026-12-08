@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "charlesapetersen/archive-suite-note-link-qwen3-vl-4b-4bit",
+  "slug": "charlesapetersen-archive-suite-note-link-qwen3-vl-4b-4bit",
+  "author": "charlesapetersen",
+  "url": "https://huggingface.co/charlesapetersen/archive-suite-note-link-qwen3-vl-4b-4bit",
+  "created_at": "2026-12-08T19:01:09.000Z",
+  "updated_at": "2026-12-08T19:02:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_vl",
+    "4-bit",
+    "document-layout",
+    "footnote-linking",
+    "endnote-linking",
+    "archives",
+    "image-text-to-text",
+    "conversational",
+    "base_model:Qwen/Qwen3-VL-4B-Instruct",
+    "base_model:quantized:Qwen/Qwen3-VL-4B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4437815808,
+  "parameters_human": "4.44B",
+  "storage_bytes": 3105189933,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-4B-Instruct",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lufthansa — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Lufthansa",
+      "snippet": "Lufthansa (Deutsche Lufthansa AG) (code IATA : LH ; code OACI : DLH) (FWB : LHA [archive]) est la compagnie aérienne nationale …Read more"
+    }
+  ]
+}

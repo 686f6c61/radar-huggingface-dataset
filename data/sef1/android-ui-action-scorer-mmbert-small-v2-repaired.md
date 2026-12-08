@@ -2,53 +2,55 @@
 
 ## Resumen
 
-El modelo `sef1/android-ui-action-scorer-mmbert-small-v2-repaired` es un ranker de acciones para agentes de interfaz de usuario en Android, desarrollado por el usuario sef1. Se trata de un clasificador de texto basado en `jhu-clsp/mmBERT-small` (arquitectura ModernBERT) que, dada una tarea, las ultimas 6 acciones ejecutadas y el texto de los nodos de UI visibles en pantalla, asigna una puntuacion a cada accion candidata (nodos de UI mas 7 acciones fijas como scroll, back u home). Forma parte del diseno de agente HOPA como "Decision Model", un componente pensado para ejecutarse en un telefono.
+El modelo `sef1/android-ui-action-scorer-mmbert-small-v2-repaired` es un clasificador de texto especializado en el ranking de acciones para agentes que operan interfaces de Android. Lo desarrolla el usuario sef1 y se presenta como el componente "Decision Model" del diseno de agente HOPA: un modelo pequeno, de unos 140,6 millones de parametros, pensado para ejecutarse en un telefono. Dada una tarea, las ultimas seis acciones y el texto de los nodos de interfaz visibles en pantalla, devuelve una puntuacion por cada accion candidata (los propios nodos mas siete acciones fijas como scroll o back).
 
-El modelo resuelve el problema de seleccion de acciones en agentes que operan sobre la accesibilidad de Android sin usar capturas de pantalla: trabaja exclusivamente con texto (texto de accesibilidad, content descriptions, hints y resource-id). Esta version "repaired" sustituye a dos repositorios anteriores del mismo autor cuyos resultados (81,05% y 75,67%) quedaron invalidados tras una auditoria, ya que el pipeline de evaluacion introducia las acciones fijas solo cuando eran la respuesta correcta y usaba el split de test oficial como validacion.
+Se construye sobre `jhu-clsp/mmBERT-small`, un transformer ModernBERT de 22 capas, hidden de 384 y 6 cabezas de atencion, al que se anade una cabeza de clasificacion con una unica salida. Es un modelo exclusivamente textual: no procesa capturas de pantalla, no escribe texto para teclear y no esta validado para control desatendido o sensible a la seguridad. Su relevancia actual radica en que sustituye a dos repositorios anteriores del mismo autor que fueron invalidados tras una auditoria, y en que documenta de forma transparente el proceso de reparacion de datos y la metodologia de evaluacion.
 
-Con aproximadamente 140,6 millones de parametros (la mayor parte corresponde a la tabla de embeddings de 256k tokens), 22 capas, dimension oculta 384 y 6 cabezas de atencion, el modelo esta entrenado sobre el split de entrenamiento oficial de AndroidControl y reporta un top-1 del 68,1% en validacion oficial. Es relevante ahora como ejemplo de modelo pequeno orientado a agentes de UI en dispositivo, y como caso de estudio de reparacion de datos y pipelines de evaluacion.
+La version "repaired" corrige fugas de informacion del pipeline anterior (las acciones fijas solo aparecian entre las candidatas cuando eran la respuesta correcta, y la validacion usaba el split de test oficial). Sobre el pipeline corregido alcanza un 68,1% de top-1 en la validacion oficial de AndroidControl, con la salvedad de que es una unica ejecucion y de que el split de test se mantuvo sellado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder), base `jhu-clsp/mmBERT-small`, 22 capas, hidden 384, 6 cabezas |
-| Parametros totales | 140.641.921 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (caps internos: goal 80 tokens, historial 255, pantalla 192, candidato 77) |
-| Tipos de cuantizacion | no disponible (pesos en float32, sin cuantizacion incluida) |
+| Arquitectura | ModernBERT (transformer encoder) con cabeza de clasificacion de 1 logit |
+| Parametros totales | 140.641.921 (la mayor parte corresponde a la tabla de embeddings de 256k tokens) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 22 capas, hidden 384, 6 cabezas; limites practicos por campo: goal 80 tokens, historial 255, pantalla 192, candidato 77 |
+| Tipos de cuantizacion | pesos en float32; repo incluye safetensors y GGUF, sin benchmark de cuantizacion ni de CPU de telefono |
 | Idiomas soportados | en (ingles) |
-| Licencia | other (ver seccion de licencia y procedencia del repo) |
-| Formato de pesos | safetensors (float32) |
+| Licencia | other (see-license-and-provenance-section) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `ModernBertForSequenceClassification` con una sola salida logit, construido sobre `jhu-clsp/mmBERT-small` y con una cabeza nueva de 1 logit. La innovacion principal no esta en la arquitectura sino en la ruta de scoring: se entrena y debe ejecutarse con un **shared-prefix scoring path**, donde el prefijo (tarea + historial + pantalla) atiende solo a si mismo, cada candidato atiende al prefijo y a si mismo, y el vector de fila es la media sobre los tokens del prefijo y del candidato. Alimentar `prefijo + candidato` con atencion ordinaria produce puntuaciones distintas (diferencia maxima de 2,9 en el ejemplo documentado). El script `hopa_scorer.py` implementa la ruta correcta, con version rapida cacheada y version lenta de referencia que coinciden en torno a 1e-5.
+El modelo es un `ModernBertForSequenceClassification` con una sola salida. Se entrena desde el checkpoint preentrenado `jhu-clsp/mmBERT-small` (no desde los repositorios anteriores) con una funcion de perdida listwise de entropia cruzada con softmax completo sobre todas las candidatas, AdamW con lr 2e-5, weight decay 0.01, batch de 4 pantallas, seed 0, autocast bf16 y 2 epocas. El checkpoint publicado corresponde al paso final de la epoca 2 (paso 33.340).
 
-El entrenamiento parte del modelo base preentrenado (no de los repos anteriores) sobre AndroidControl, con entropia cruzada listwise full-softmax sobre todos los candidatos, AdamW con lr 2e-5, weight decay 0,01, batch de 4 pantallas, semilla 0, autocast bf16 y 2 epocas. El checkpoint publicado es el paso final (33.340) de la epoca 2. Los datos son el split de entrenamiento oficial de AndroidControl reconstruido para esta release, con 69.555 pasos; el mismo constructor de candidatos se usa en entrenamiento y en uso en vivo, el objetivo correcto nunca se inserta en los candidatos y los objetivos no representables cuentan como fallos en lugar de descartarse. El codigo de referencia esta en `reference_training/` (rutas internas, no ejecutable tal cual).
+La innovacion clave no esta en la arquitectura sino en la ruta de puntuacion: el modelo debe ejecutarse con un "shared-prefix scoring path" en el que el prefijo (tarea + historial + pantalla) atiende solo a si mismo, cada candidata atiende al prefijo y a si misma, y el vector de fila es la media sobre los tokens del prefijo y de la candidata. Alimentar `prefijo + candidata` con atencion ordinaria produce puntuaciones distintas (diferencia maxima de 2,9 en el ejemplo documentado). El fichero `hopa_scorer.py` implementa la ruta correcta, con una version rapida con cache y una version de referencia lenta que coinciden en torno a 1e-5.
+
+El formato de entrada sigue la politica `P1-nocap-v1`: prefijo con `task:`, `prior_actions:` (ultimas 6 acciones como JSON compacto con claves ordenadas) y `screen:` (textos de nodos pulsables unidos por " ; ", maximo 800 caracteres); despues una fila por nodo pulsable con texto no vacio y siete filas fijas (scroll en cuatro direcciones, back, home, open app). El texto de nodo proviene de accesibilidad, descripcion de contenido, hint o tooltip y cola del resource-id; los nodos de ventanas de aplicacion van primero. Los datos de entrenamiento proceden del split oficial de train de AndroidControl reconstruido para esta version (69.555 pasos), con el mismo constructor de candidatas para entrenamiento y uso en vivo, sin insertar nunca el objetivo correcto entre las candidatas y contando como fallo los objetivos no representables.
 
 ## Capacidades
 
-- Ranking de acciones candidatas para agentes de UI en Android a partir de texto de accesibilidad.
-- Puntuacion de nodos de UI tappables con texto no vacio (texto de accesibilidad, content description, hint, tooltip y cola del resource-id).
-- Puntuacion de 7 acciones fijas: scroll up, scroll down, scroll left, scroll right, navigate back, navigate home y open app.
-- Condicionamiento por tarea e historial de las ultimas 6 acciones en formato JSON compacto con claves ordenadas.
-- Clasificacion de texto en ingles (pipeline `text-classification`).
-- No es un agente visual: no procesa capturas de pantalla.
-- No escribe texto para teclear: no genera contenido de entrada.
-- No soporta tool calling ni function calling en el sentido de API de herramientas.
-- No dispone de modo thinking ni de razonamiento multi-paso explicito mas alla del ranking de un paso.
-- Capacidades multilingues limitadas al ingles.
+- Ranking de acciones candidatas para agentes de interfaz de Android: devuelve una puntuacion por nodo pulsable y por cada una de las siete acciones fijas.
+- Condicionamiento por historial: incorpora las ultimas seis acciones como contexto para desambiguar la siguiente.
+- Comprension de texto de accesibilidad de interfaz: etiquetas, descripciones de contenido, hints, tooltips y resource-id.
+- Clasificacion de texto con cabeza de una salida (pipeline `text-classification`).
+- Soporte de extraccion de caracteristicas (`feature-extraction` en los tags).
+- No soporta vision: no procesa capturas de pantalla.
+- No genera texto para teclear ni escribe contenido.
+- Sin soporte documentado de tool calling ni function calling generico.
+- Sin capacidades multilingues: solo ingles.
+- Sin modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Seleccion de accion en agentes de UI Android: dado un objetivo, el historial reciente y el arbol de accesibilidad, el modelo puntua cada nodo tappable y cada accion fija, permitiendo elegir la siguiente accion sin capturas de pantalla. Es adecuado por su tamano reducido y su entrenamiento especifico sobre AndroidControl.
-- Componente de decision en dispositivo: con 140,6M de parametros y pesos float32, el modelo esta disenado para ejecutarse en un telefono dentro del diseno HOPA, reduciendo la dependencia de servicios en la nube.
-- Automatizacion de tareas de configuracion: el ejemplo documentado ("turn Wi-Fi off" en Settings) muestra su uso para tareas de navegacion por menus del sistema, puntuando nodos como "Network & internet" o "Battery".
-- Investigacion en agentes de UI: sirve como baseline reproducible de ranking de acciones en AndroidControl, con pipeline de candidatos documentado y codigo de referencia.
-- Evaluacion de pipelines de datos: el caso de la release "repaired" ilustra como auditar y corregir fugas de informacion en la construccion de candidatos y en la seleccion de splits.
-- Prototipado de controladores con guardas: puede integrarse en un controlador escrito a mano que combine el ranking con reglas de navegacion deterministas y comprobaciones independientes del estado del sistema, como en la prueba en vivo sobre AndroidWorld.
-- Filtrado previo de candidatos: al puntuar nodos y acciones fijas de forma comparable dentro de un mismo conjunto, puede usarse para descartar acciones poco probables antes de un controlador mas costoso.
+- Desambiguacion de acciones en agentes de Android: dado un objetivo y el estado textual de la pantalla, el modelo puntua que nodo pulsar o que accion fija ejecutar, sirviendo como cabecera de decision en un bucle de agente que corre en el propio telefono.
+- Navegacion guiada por reglas con guardas: integrado en un controlador con reglas deterministas de navegacion y un guard que bloquea pulsaciones erroneas, como en la prueba en vivo documentada sobre AndroidWorld (tarea "turn Wi-Fi off", 1/1 en dos ensayos).
+- Pre-filtrado de candidatas en pipelines de automatizacion de pruebas: reducir el conjunto de nodos plausibles antes de un paso de ejecucion, aprovechando que las puntuaciones solo son comparables dentro de un mismo conjunto de candidatas.
+- Investigacion sobre agentes de interfaz: el modelo y su codigo de referencia permiten estudiar ranking de acciones con un modelo pequeno y reproducible sobre AndroidControl.
+- Prototipado en dispositivos con recursos limitados: al ser un modelo de 140,6M parametros y solo texto, es candidato a ejecucion en CPU de telefono, aunque no se incluye benchmark de CPU movil.
+- Extraccion de caracteristicas de texto de interfaz: usar el encoder ModernBERT subyacente para representaciones de textos de accesibilidad en tareas auxiliares.
+- Evaluacion comparativa de estrategias de representacion de historial: el autor publico anteriormente un repositorio de comparacion de historial, lo que permite reutilizar el pipeline para experimentos controlados.
 
 ## Benchmarks y rendimiento
 
@@ -58,55 +60,52 @@ Evaluacion sobre la validacion oficial de AndroidControl (634 pasos no-wait):
 |---|---|
 | Top-1 en todos los pasos (objetivos no cubiertos cuentan como fallo) | 68,1% (432/634, IC 95% 64,4 a 71,6) |
 | Top-1 donde el objetivo es representable (605 pasos) | 71,4% |
-| Objetivos sobre nodos de UI | 318/445 (71,5%) |
-| Objetivos sobre acciones fijas (scroll, back, etc.) | 114/160 (71,3%) |
-| Objetivos no representables como candidato (contados como fallo) | 29 |
+| Objetivos de nodo de interfaz | 318/445 (71,5%) |
+| Objetivos de accion fija (scroll, back, etc.) | 114/160 (71,3%) |
+| Objetivos no representables como candidata (contados como fallo) | 29 |
 
-Notas de lectura: es una sola ejecucion sobre un solo split; la epoca 2 se eligio con la perdida de validacion, por lo que la cifra es ligeramente optimista. A mitad de epoca alcanzo un pico del 69,4%; la epoca 1 dio 65,0%; la epoca 3 aumento la perdida de validacion y se descarto. El split de test oficial no se evaluo (se mantuvo sellado). Esta es una puntuacion de ranking offline con candidatos tomados del arbol de accesibilidad de AndroidControl y no dice nada por si sola sobre el exito de la tarea. El modelo eligio una accion fija en el 27% de los pasos de validacion (los objetivos fijos son el 25%).
-
-Resultado en vivo (AndroidWorld): muy limitado. Con el modelo dentro de un controlador escrito a mano (reglas de navegacion deterministas, guarda que bloquea toques erroneos y comprobaciones independientes del estado del sistema para la finalizacion), la tarea "turn Wi-Fi off" obtuvo 1/1 en el checker propio de AndroidWorld en cada uno de dos intentos. Es una sola tarea y parte del trabajo lo hizo el controlador, no solo el ranker. Ejecuciones anteriores con el modelo y un bucle simple dieron 0/3 en tres tareas de prueba (Wi-Fi, brillo).
+Notas de lectura: es una unica ejecucion sobre un unico split; la epoca 2 se eligio por perdida de validacion, por lo que la cifra es ligeramente optimista (a mitad de epoca alcanzo un pico del 69,4%; la epoca 1 dio 65,0%; la epoca 3 aumento la perdida y se descarto). El split de test oficial no se puntuo (se mantuvo sellado). El modelo eligio una accion fija en el 27% de los pasos de validacion, frente a un 25% de objetivos fijos. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 140,6M de parametros en float32, el peso de los pesos ronda los 0,56 GB, por lo que la inferencia en CPU es viable.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cualquier GPU consumer moderna es suficiente, aunque no se han publicado benchmarks.
-- Cabe en GPU consumer: si, por el tamano del modelo, aunque el autor no incluye benchmark en CPU de telefono ni en GPU.
-- Opciones de despliegue: `transformers>=5` (probado con 5.20.2), `torch`, `tokenizers` y `huggingface_hub`; el script `example.py` se ejecuta en CPU. El repo es compatible con text-embeddings-inference y endpoints, segun los tags.
-- Latencia y throughput: no disponibles. No se incluye benchmark en CPU de telefono, ni cuantizacion, ni bf16.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 140,6M parametros en float32 el peso ronda los 560 MB, y en bf16/fp16 unos 280 MB, mas el overhead de activaciones y la tabla de embeddings de 256k tokens.
+- GPU recomendadas: no disponibles en la informacion; por tamano cabe en cualquier GPU consumer moderna (RTX 3060 en adelante) y en CPU.
+- Cabe en GPU consumer: si, por tamano; sin benchmark publicado.
+- Opciones de despliegue: `transformers>=5` (probado con 5.20.2), `torch`, `tokenizers`, `huggingface_hub`; el repo incluye pesos GGUF; tags de `text-embeddings-inference` y `endpoints_compatible`.
+- Latencia y throughput: no disponibles; el ejemplo `example.py` se ejecuta en CPU, pero no se publican cifras de latencia ni de throughput, ni benchmark de CPU de telefono.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sef1/android-ui-action-scorer-mmbert-small-v2-repaired | 140,6M | no disponible | Ranking de acciones UI Android (texto) | other | Hugging Face |
-| sef1/android-ui-action-scorer-mmbert-small (invalidado) | no disponible | no disponible | Ranking de acciones UI Android (pipeline defectuoso) | no disponible | Hugging Face, resultados no validos |
-| sef1/android-ui-action-scorer-history-comparison (invalidado) | no disponible | no disponible | Ranking de acciones UI Android (pipeline defectuoso) | no disponible | Hugging Face, resultados no validos |
-| jhu-clsp/mmBERT-small (modelo base) | no disponible | no disponible | Encoder multilingue ModernBERT | no disponible | Hugging Face |
+| Este modelo (mmBERT-small action scorer) | 140,6M | limites por campo (goal 80, historial 255, pantalla 192) | Ranking de acciones UI Android | other | Hugging Face |
+| jhu-clsp/mmBERT-small (base) | aprox. 140,6M | no disponible | Encoder de texto general | no disponible | Hugging Face |
+| Repos anteriores del autor (invalidados) | no disponible | no disponible | Ranking de acciones UI Android | no disponible | Hugging Face (invalidados) |
 
-No se dispone de otros modelos comparables de ranking de acciones de UI Android en la informacion proporcionada. Los dos repositorios anteriores del mismo autor estan explicitamente invalidados y no deben compararse con esta version.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada; la comparacion con los repositorios anteriores es cualitativa: el pipeline reparado obtiene 68,1% de top-1, mientras que el checkpoint antiguo, re-puntuado sobre el pipeline corregido, elegia una accion fija en cada pantalla y obtenia un 2,8%.
 
 ## Limitaciones y advertencias
 
-- No es un agente visual: no procesa capturas de pantalla, solo texto de accesibilidad.
-- No escribe texto para teclear; no cubre acciones de entrada de texto.
+- No es un agente visual: no procesa capturas de pantalla y no escribe texto para teclear.
 - No esta validado para control desatendido ni para entornos sensibles a la seguridad.
-- Las puntuaciones solo son comparables dentro de un mismo conjunto de candidatos.
-- El uso con `AutoModel` ordinario no es equivalente: es obligatorio el shared-prefix scoring path de `hopa_scorer.py`, o las puntuaciones diferiran (hasta 2,9 de diferencia maxima en el ejemplo).
-- Resultado en vivo muy limitado: una sola tarea en AndroidWorld con un controlador escrito a mano; 0/3 en pruebas previas con bucle simple.
-- Evaluacion en una sola ejecucion y un solo split; la epoca se eligio con la perdida de validacion, por lo que la cifra es ligeramente optimista.
-- El split de test oficial no se evaluo; no hay resultados de test.
-- Brecha de datos conocida: los controles deshabilitados no se guardaron como deshabilitados, por lo que la validacion offline incluye controles que un agente en vivo excluiria.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un clasificador de ranking, el riesgo se manifiesta como eleccion de acciones incorrectas mas que como texto inventado.
-- Idioma limitado al ingles.
-- Licencia "other" con seccion de licencia y procedencia en el repo; es necesario revisarla antes de uso comercial.
-- El codigo de entrenamiento de referencia no es ejecutable tal cual (rutas internas).
-- No hay benchmark de latencia ni de consumo en telefono, a pesar de estar disenado para ejecutarse en dispositivo.
+- Resultado en vivo muy limitado: una sola tarea ("turn Wi-Fi off") con 1/1 en dos ensayos, y parte del trabajo lo hizo el controlador, no solo el ranker; ejecuciones previas con un bucle simple dieron 0/3 en tres tareas de prueba.
+- Evaluacion offline unica y sobre un solo split, con seleccion de epoca por perdida de validacion (cifra ligeramente optimista); el split de test no se puntuo.
+- Las puntuaciones solo son comparables dentro de un mismo conjunto de candidatas.
+- Es imprescindible usar la ruta de puntuacion shared-prefix; con atencion ordinaria las puntuaciones difieren (hasta 2,9 en el ejemplo).
+- Hueco de datos conocido: los controles deshabilitados no se guardaron como deshabilitados, por lo que la validacion offline incluye controles que un agente en vivo excluiria.
+- Solo ingles; sin capacidades multilingues.
+- Licencia "other" con seccion de procedencia y licencia; revisar las condiciones antes de uso comercial.
+- Riesgo de alucinacion en el sentido de seleccion erronea de accion: el modelo puede elegir una accion fija cuando no corresponde (27% de los pasos frente a un 25% de objetivos fijos).
+- Los repositorios anteriores del autor estan invalidados; no comparar sus cifras (81,05%, 75,67%) con las de este modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sef1/android-ui-action-scorer-mmbert-small-v2-repaired
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Repo anterior invalidado: https://huggingface.co/sef1/android-ui-action-scorer-mmbert-small
-- Repo anterior invalidado: https://huggingface.co/sef1/android-ui-action-scorer-history-comparison
-- Paper de AndroidControl (arxiv:2406.03679): https://arxiv.org/abs/2406.03679
-- Paper referenciado (arxiv:2509.06888): https://arxiv.org/abs/2509.06888
+- Repositorio anterior invalidado: https://huggingface.co/sef1/android-ui-action-scorer-mmbert-small
+- Repositorio de comparacion de historial invalidado: https://huggingface.co/sef1/android-ui-action-scorer-history-comparison
+- Paper de AndroidControl (arXiv:2406.03679): https://arxiv.org/abs/2406.03679
+- Paper referenciado (arXiv:2509.06888): https://arxiv.org/abs/2509.06888
+- Codigo de referencia de entrenamiento: carpeta `reference_training/` del repositorio (rutas internas, no ejecutable tal cual)
+- Script de puntuacion: `hopa_scorer.py` del repositorio
+- Ejemplo de uso: `example.py` del repositorio

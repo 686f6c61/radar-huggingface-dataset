@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/RasGulla1-7b-GGUF",
+  "slug": "mradermacher-rasgulla1-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/RasGulla1-7b-GGUF",
+  "created_at": "2024-12-23T14:22:30.000Z",
+  "updated_at": "2026-12-08T15:42:11.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "finetuned",
+    "vendor-names",
+    "zip-codes",
+    "cities",
+    "en",
+    "dataset:your_dataset_name",
+    "base_model:AbacusResearch/RasGulla1-7b",
+    "base_model:quantized:AbacusResearch/RasGulla1-7b",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 229,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929810816,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "AbacusResearch/RasGulla1-7b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

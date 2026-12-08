@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje y visión de tipo mezcla de expertos (MoE) desarrollado por Qwen (Alibaba) y convertido a formato GGUF/LMK por lm-kit para su uso con el SDK LM-Kit. El modelo cuenta con 35.000 millones de parámetros totales, de los cuales aproximadamente 3.000 millones se activan por token, e incorpora una tabla de embeddings n-gram de 20.000 millones de parámetros que incrementa notablemente el tamaño del artefacto. Soporta entrada de texto e imágenes, llamada a herramientas y razonamiento configurable en cuatro niveles.
+Qwen4 35B-A3B es un modelo de lenguaje y visión de tipo mixto de expertos (MoE) desarrollado por Qwen. La versión aquí descrita, `lm-kit/qwen4-35b-a3b-lmk`, es una conversión a formato GGUF y LMK realizada por LM-Kit a partir del checkpoint oficial en BF16. El modelo cuenta con 35B parámetros totales, de los cuales aproximadamente 3B se activan por token, e incorpora una tabla de embeddings de n-gramas de 20B de parámetros. Su ventana de contexto entrenada alcanza los 1.048.576 tokens.
 
-La relevancia de esta conversión radica en que empaqueta el modelo completo (backbone de texto, proyector de visión y borrador de predicción multi-token) en un archivo LMK de 31,7 GiB, listo para su descarga y caché automática desde el SDK. El contexto entrenado alcanza 1.048.576 tokens, aunque el contexto utilizable depende de la configuración de inferencia y de la memoria disponible en el equipo.
+El modelo resuelve tareas multimodales de texto e imagen, con soporte explícito de tool calling y razonamiento configurable en cuatro niveles (off, low, high, xhigh). La conversión de LM-Kit está pensada para su uso en el runtime LM-Kit (.NET) y en LM-Kit One, e incluye el proyector visual y un borrador de predicción multi-token (MTP) para decodificación especulativa.
 
-Esta ficha se centra en la conversión publicada por lm-kit, que cuantiza el checkpoint BF16 original de Qwen con una receta mixta Q4_K/Q6_K/Q4_0 y distribuye los pesos bajo licencia Apache 2.0. El modelo base es Qwen/Qwen4-35B-A3B, y esta versión sustituye en el catálogo a qwen3.6:35b-a3b.
+La relevancia de esta ficha radica en que ofrece una vía práctica de ejecución local de un modelo multimodal de gran contexto en hardware de consumo, gracias a la cuantización Q4_K_M y al formato GGUF, con licencia Apache 2.0 tanto para los pesos originales como para la conversión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con backbone transformer, vision projector y prediccion multi-token (MTP); tabla de embeddings n-gram |
-| Parametros totales | 35B (backbone) + 20B (tabla n-gram) |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | 1.048.576 tokens entrenados; el contexto usable depende de la configuracion de inferencia y la memoria |
-| Tipos de cuantizacion | Q4_K_S (receta compacta); matrices LM en Q4_K, matriz de salida en Q6_K, tabla n-gram en Q4_0, proyector y borrador en Q8_0 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer mixto de expertos (MoE) con tabla de embeddings de n-gramas y proyector visual |
+| Parámetros totales | 35B (más 20B en la tabla de embeddings de n-gramas) |
+| Parámetros activos | ~3B por token |
+| Longitud de contexto | 1.048.576 tokens entrenados (el contexto usable depende de la configuración de inferencia y la memoria disponible) |
+| Tipos de cuantización | Q4_K_M (backbone), Q4_0 (tabla de n-gramas y proyector visual), Q8_0 (borrador MTP); fallbacks F16 y F32 en el proyector |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (.gguf) y archivo LMK (.lmk) |
-| Tamano del repositorio | 68,2 GB |
-| Tamano del archivo LMK | 34.083.173.812 bytes (31,7 GiB) |
-| SHA-256 del archivo LMK | 9818ff95a3ba873d157bd4bdc1f9823ea995967c1ede23e5d13ca2366a6b264e |
-| Pipeline | image-text-to-text |
+| Formato de pesos | GGUF, LMK (archivo propio de LM-Kit), safetensors (checkpoint original en BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos sobre un backbone transformer, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de la inferencia frente a un modelo denso del mismo tamaño. A esta base se le añade una tabla de embeddings n-gram de 20.000 millones de parámetros, responsable de buena parte del tamaño del artefacto y del incremento en el presupuesto de memoria respecto a la generación anterior. El modelo es multimodal: incorpora un proyector de visión que permite procesar imágenes junto con texto.
+El modelo es un transformer de mezcla de expertos con 35B parámetros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional por paso de decodificación frente a un modelo denso del mismo tamaño. Incorpora una tabla de embeddings de n-gramas de 20B parámetros, una innovación que incrementa el tamaño del artefacto pero no el cómputo por token. El modelo es multimodal: procesa texto e imágenes mediante un proyector visual independiente. Además, incluye un cabezal de predicción multi-token (MTP) que actúa como borrador para decodificación especulativa, acelerando la generación.
 
-La conversión de lm-kit parte del checkpoint BF16 fijado de Qwen y aplica una receta de cuantización mixta: Q4_K para las matrices compatibles del modelo de lenguaje, Q6_K para la matriz de salida, Q4_0 para la tabla n-gram (con filas de 128 elementos) y Q8_0 para el proyector de visión y el borrador de predicción multi-token. Se conservan en coma flotante las capas de normalización y los tensores cuyas dimensiones lo requieren. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en esta conversión.
-
-Entre las innovaciones destacables están el razonamiento configurable en cuatro niveles (off, low, high y xhigh, mapeados en LM-Kit como None, Low, Medium y High) y la presencia de un borrador de predicción multi-token (MTP) que habilita decodificación especulativa para acelerar la generación.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF, DPO) en la información proporcionada. El checkpoint original está en BF16 y la conversión de LM-Kit aplica cuantización Q4_K_M al backbone, Q4_0 a las filas de 128 elementos de la tabla de n-gramas y Q8_0 a los pesos compatibles del borrador MTP, con fallbacks F16 y F32 en el proyector visual.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con nivel de esfuerzo configurable (off, low, high, xhigh).
-- Comprensión de imágenes junto con texto (pipeline image-text-to-text) mediante proyector de visión dedicado.
-- Llamada a herramientas y funciones (tool calling), indicado en las etiquetas del repositorio.
-- Razonamiento multi-paso y flujos de agente gracias al soporte de tool use y al contexto largo.
-- Contexto de hasta 1.048.576 tokens entrenados, útil para documentos extensos y conversaciones multi-turno.
-- Decodificación especulativa mediante el borrador MTP incluido en el archivo LMK.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto y razonamiento con niveles configurables (off, low, high, xhigh).
+- Comprensión de imágenes: OCR, tablas, gráficos y preguntas espaciales.
+- Tool calling y function calling.
+- Razonamiento multi-paso y uso en agentes.
+- Decodificación especulativa mediante borrador MTP.
+- Capacidades multilingües: no disponible en detalle.
+- Modo de razonamiento configurable mapeado a etiquetas think internas del modelo.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto muy largo (hasta 1.048.576 tokens entrenados), lo que permite arrastrar historial extenso y documentación de producto sin truncar.
-- Análisis de documentos con imágenes: al combinar entrada de texto e imagen, puede extraer información de capturas, diagramas o formularios escaneados junto con el texto que los acompaña.
-- Generación de código en producción: el soporte de tool calling permite integrarlo en pipelines de CI/CD para invocar linters, ejecutar tests o consultar APIs durante la generación.
-- Agentes autónomos multi-paso: los niveles de razonamiento configurables permiten ajustar el esfuerzo computacional según la complejidad de la tarea, reservando el nivel alto para planificación y el bajo para tareas rutinarias.
-- Asistentes de investigación: el contexto de un millón de tokens facilita el resumen y la consulta sobre corpus extensos, como varios papers o bases de conocimiento completas.
-- Despliegue en aplicaciones .NET: el SDK LM-Kit permite cargar el modelo por identificador de catálogo con `LM.LoadFromModelID("qwen4:35b-a3b")` y cachearlo automáticamente en el primer uso, lo que simplifica la integración en aplicaciones de escritorio o servidor.
-- Migración desde qwen3.6:35b-a3b: el modelo sustituye a la generación anterior en el catálogo, por lo que es el candidato natural para actualizar aplicaciones existentes tras revisar el presupuesto de memoria.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1.048.576 tokens entrenados) y tool calling para consultar sistemas internos, lo que permite resolver incidencias sin perder el hilo de la conversación.
+- Extracción de datos de documentos escaneados: gracias a sus capacidades de OCR y comprensión de tablas, puede procesar facturas, formularios e informes en imagen y devolver campos estructurados.
+- Análisis de gráficos y dashboards: interpreta capturas de gráficos y responde preguntas espaciales o de tendencia, útil en herramientas de business intelligence.
+- Asistente de código en pipelines de CI/CD: con tool calling puede invocar linters, tests o APIs de repositorios y razonar sobre errores en varios pasos.
+- Agente de automatización de escritorio: combinado con capturas de pantalla, puede interpretar la interfaz y decidir acciones, apoyándose en el proyector visual.
+- Procesamiento local en hardware de consumo: la cuantización Q4_K_M (archivo de 33 GiB) permite desplegar el modelo en una estación de trabajo con una sola GPU de gama alta, preservando privacidad de datos.
+- Migración desde modelos anteriores: sustituye a `qwen3.6:35b-a3b` en el catálogo de LM-Kit, por lo que sirve para actualizar asistentes existentes con soporte de visión y contexto ampliado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card de LM-Kit reporta una comparación interna entre releases sobre 26 prompts de texto y 24 prompts sintéticos de visión (OCR, tablas, gráficos y preguntas espaciales), con decodificación greedy, contexto de 2.048 tokens en una RTX 4080 Super y decodificación especulativa desactivada. Los valores son coincidencias exactas normalizadas.
+
+| Backbone y proyector | Texto | Visión |
+|---|---:|---:|
+| Q4_K_S y Q8_0 | 16/26 | 21/24 |
+| Q4_K_S y Q4_0 | — | 20/24 |
+| Q4_K_M y Q4_0 | 17/26 | 20/24 |
+
+Ambos releases obtuvieron 5/6 en OCR. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo LMK ocupa 31,7 GiB en disco; en inferencia hay que sumar el espacio para el contexto y los buffers, por lo que se recomienda al menos 40 GB de memoria combinada (VRAM o VRAM más RAM) para contexto moderado, y más para contextos largos.
-- GPU recomendadas: A100 (40/80 GB), H100 (80 GB) o configuraciones multi-GPU para contextos extensos. El tamaño del artefacto hace inviable su carga completa en GPUs de consumo de 24 GB sin offloading a RAM.
-- GPU de consumo: no cabe entero en una RTX 4090 (24 GB); requeriría descarga parcial a memoria del sistema, con la penalización de latencia correspondiente.
-- Opciones de despliegue: SDK LM-Kit (LM-Kit.NET y LM-Kit One con `lmkit pull qwen4:35b-a3b`); el GGUF base y el proyector de visión pueden usarse con runtimes que soporten la arquitectura y el tokenizador de Qwen4.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el archivo LMK del catálogo ocupa 33,0 GiB (35.441.043.916 bytes); se necesita margen adicional para el contexto y los buffers de inferencia. Con contexto de 2.048 tokens la comparación se realizó en una RTX 4080 Super (16 GB), lo que sugiere que el runtime gestiona offloading parcial o que el presupuesto de memoria es ajustado.
+- GPU recomendadas: RTX 4080 Super o superior para el archivo cuantizado; A100 o H100 para contexto largo y mayor throughput.
+- Cabe en GPU de consumo: sí, en GPUs con suficiente VRAM y gestión de offloading; el tamaño del artefacto exige planificación de memoria.
+- Opciones de despliegue: runtime LM-Kit (.NET), LM-Kit One (`lmkit pull qwen4:35b-a3b`), y cualquier runtime que soporte la arquitectura y el tokenizer de Qwen4 con GGUF y proyector visual.
+- Latencia y throughput: no disponible de forma numérica; la decodificación especulativa con el borrador MTP puede reducir la latencia, pero la comparación publicada la desactivó.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (esta conversion, lm-kit) | 35B / ~3B + 20B n-gram | 1.048.576 | Apache 2.0 | GGUF, LMK | Vision, tool calling, razonamiento configurable, MTP |
-| Qwen3.6-35B-A3B | No disponible | No disponible | No disponible | No disponible | Generacion anterior en el catalogo LM-Kit; sustituida por Qwen4 |
-| Qwen4-35B-A3B (original, Qwen) | 35B / ~3B + 20B n-gram | 1.048.576 | Apache 2.0 | BF16 (safetensors, presumiblemente) | Checkpoint sin cuantizar del que parte esta conversion |
+| Qwen4 35B-A3B (LM-Kit) | 35B (+20B n-gramas) | ~3B | 1.048.576 | Apache 2.0 | GGUF, LMK |
+| qwen3.6:35b-a3b | no disponible | no disponible | no disponible | no disponible | LMK |
+| Modelos densos de ~30-35B | ~30-35B | ~30-35B | variable | variable | safetensors, GGUF |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos de otros fabricantes en la información proporcionada, por lo que no es posible una comparación de rendimiento cuantitativa.
+La comparación con alternativas concretas no está disponible en la información proporcionada; el único punto de referencia documentado es el modelo anterior `qwen3.6:35b-a3b`, que Qwen4 sustituye en el catálogo de LM-Kit.
 
 ## Limitaciones y advertencias
 
-- El tamaño del artefacto (31,7 GiB) y la tabla n-gram de 20B parámetros elevan el presupuesto de memoria; hay que revisarlo antes de migrar desde qwen3.6:35b-a3b.
-- El contexto usable es inferior al entrenado (1.048.576 tokens) y depende de la configuración de inferencia y de la memoria disponible; no debe asumirse el máximo en producción.
-- No se dispone de información sobre sesgos, tasas de alucinación ni evaluación de seguridad del modelo base.
-- No se especifican los idiomas soportados, por lo que el rendimiento multilingüe no está verificado.
-- La licencia Apache 2.0 permite uso comercial, pero conviene conservar los avisos de atribución a Qwen y a lm-kit.
-- El uso del GGUF base requiere un runtime compatible con la arquitectura y el tokenizador de Qwen4; el archivo LMK solo funciona con compilaciones del SDK que incluyan soporte para Qwen4.
-- La decodificación especulativa mediante el borrador MTP depende del soporte del runtime; sin él, se pierde la aceleración.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: inherente a los modelos generativos; la comparación interna muestra fallos en coincidencia exacta por añadir explicaciones, lo que indica tendencia a verbosidad.
+- Limitaciones de contexto o idioma: el contexto usable depende de la configuración de inferencia y la memoria; los idiomas soportados no están documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del checkpoint original y del runtime LM-Kit.
+- El tamaño del artefacto (33 GiB) y la tabla de n-gramas incrementan los requisitos de descarga y memoria; revisar el presupuesto antes de migrar desde `qwen3.6:35b-a3b`.
+- La calidad medida en la comparación interna es limitada (17/26 en texto), por lo que conviene validar en el dominio de producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversión: https://huggingface.co/lm-kit/qwen4-35b-a3b-lmk
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint fijado usado en la conversión: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- Licencia: https://huggingface.co/lm-kit/qwen4-35b-a3b-lmk/blob/main/LICENSE
+- [Hugging Face: lm-kit/qwen4-35b-a3b-lmk](https://huggingface.co/lm-kit/qwen4-35b-a3b-lmk)
+- [Modelo base: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Checkpoint fijado (BF16)](https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920)
+- [Licencia](LICENSE)

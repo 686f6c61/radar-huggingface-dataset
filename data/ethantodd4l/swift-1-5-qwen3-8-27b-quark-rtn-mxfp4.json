@@ -49,31 +49,5 @@
   "renamed_to": "ethanwtodd/Swift-1.5-Qwen3.8-27b-Quark-RTN-MXFP4",
   "renamed_at": "2026-11-11T05:12:24.673Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Swift 1.5 Qwen3.8-27B | UkisAI",
-      "url": "https://ukisai.com/swift-1-5-27b",
-      "snippet": "The results below compare Qwen3.8-27B, the foundation base model, Swift 1.0, the first UkisAI adaptation, and Swift 1.5. All three use the same saved evaluation protocols, and every score is a final five-repeat aggregate."
-    },
-    {
-      "title": "ukisai/Swift-1.5-Qwen3.8-27b-INT4 · Hugging Face",
-      "url": "https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b-INT4",
-      "snippet": "The external results below compare Qwen3.8-27B, the foundation base model, and Swift 1.5. Both models use the same saved evaluation protocols, and all scores are reported as final aggregate percentages."
-    },
-    {
-      "title": "ukisai/Swift-1.5-Qwen3.8-27b-NVFP4 · Hugging Face",
-      "url": "https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b-NVFP4",
-      "snippet": "The external results below compare Qwen3.8-27B, the foundation base model, and Swift 1.5. Both models use the same saved evaluation protocols, and all scores are reported as final aggregate percentages."
-    },
-    {
-      "title": "Run Swift-1.5-Qwen3.8-27B API (Easy Deployment & Flat-Rate Pricing)",
-      "url": "https://featherless.ai/models/ukisai/Swift-1.5-Qwen3.8-27b",
-      "snippet": "Swift 1.5 Qwen3.8-27B is a 27 billion parameter language model developed by UkisAI, derived from Qwen3.8-27B. This model is optimized for reasoning efficiency, using 58.5% fewer \"thinking tokens\" while achieving a 0.35% higher score than its base model, resulting in a 1.95x speed-up on various tasks. It excels particularly in coding and agentic tasks, making it suitable for applications ..."
-    },
-    {
-      "title": "Swift-Qwen3.8-27B: less overthinking | UkisAI",
-      "url": "https://ukisai.com/news/introducing-swift",
-      "snippet": "Swift produces shorter reasoning traces, and we observe fewer overthinking errors in our testing. Swift includes a transfer component derived from BottleCap AI&#x27;s ThinkingCap-Qwen3.6-27B. The resulting model uses the standard Qwen3.8 interface and retains text, image, and video support. Benchmark results"
-    }
-  ]
+  "sources": []
 }

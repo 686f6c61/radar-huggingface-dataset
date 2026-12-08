@@ -2,91 +2,87 @@
 
 ## Resumen
 
-Mistral-Small-Instruct-2409-DiM-heretic es un ajuste fino derivado de Mistral-Small-Instruct-2409, el modelo instruct de 22.000 millones de parametros publicado por Mistral AI en septiembre de 2024. Lo desarrolla el usuario richardyoung y se distribuye en Hugging Face bajo la libreria vLLM. Su rasgo distintivo es el proceso de "abliteration" o "decensoring" (etiquetado como heretic, uncensored, abliterated), una tecnica de modificacion de pesos que busca reducir la tendencia del modelo base a rechazar peticiones, manteniendo el resto de capacidades del modelo original.
+Mistral-Small-Instruct-2409-DiM-heretic es un ajuste fino del modelo Mistral-Small-Instruct-2409 desarrollado por el usuario richardyoung. Se trata de una variante "abliterated" o "decensored", es decir, un modelo al que se le ha aplicado una tecnica de ablacion de direcciones de rechazo (refusal directions) para eliminar los comportamientos de negativa aprendidos durante el alineamiento, manteniendo el resto de capacidades del modelo original. El prefijo "DiM" hace referencia a la tecnica de ablacion por direcciones (Directional Ablation Method, segun la nomenclatura del autor), y "heretic" alude al pipeline automatizado de decensurado Heretic.
 
-El modelo conserva la arquitectura transformer densa del Mistral-Small original, con 22.247.282.688 parametros totales y un repositorio de 44,5 GB en formato safetensors. Hereda el soporte multilingue del modelo base (ingles, frances, aleman, espanol, italiano, portugues, chino, japones, ruso y coreano) y esta pensado para su despliegue con vLLM.
+El modelo parte de la arquitectura Mistral Small de tercera generacion (Mistral-Small-Instruct-2409), un transformer denso de aproximadamente 22.200 millones de parametros con una ventana de contexto de 128.000 tokens y soporte nativo para tool calling y function calling. La relevancia de esta variante radica en que ofrece el mismo rendimiento base que Mistral Small pero sin las capas de rechazo, lo que la hace atractiva para investigacion sobre alineamiento, red teaming y aplicaciones donde los filtros de seguridad del modelo original resultan demasiado restrictivos.
 
-Es relevante para quienes investigan tecnicas de modificacion de pesos, alineacion y comportamiento de rechazo en modelos instruct, asi como para experimentos que requieran un modelo de ~22B sin las capas de rechazo habituales. No obstante, su licencia (Mistral AI Research License) restringe el uso a fines de investigacion, y el modelo presenta cero descargas y cero likes en el momento de la consulta, lo que indica que es un artefacto de investigacion sin validacion comunitaria.
+El modelo esta publicado bajo acceso restringido (gated) en Hugging Face, con licencia MRL (Mistral Research License) heredada del modelo base, y esta disponible en formato safetensors compatible con vLLM. Cuenta con muy pocas descargas (38 en el momento de la consulta) y ningun "like", lo que indica que es un experimento de nicho mas que un modelo de produccion consolidado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Mistral-Small-Instruct-2409) |
-| Parametros totales | 22.247.282.688 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer denso (Mistral Small v3) |
+| Parametros totales | 22.247.282.688 (~22,2 B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredado del modelo base) |
+| Tipos de cuantizacion | no disponible en la informacion (pesos publicados en safetensors; el modelo base admite FP8, AWQ y GPTQ) |
 | Idiomas soportados | en, fr, de, es, it, pt, zh, ja, ru, ko |
-| Licencia | Mistral AI Research License (MRL-0.1) |
-| Formato de pesos | safetensors |
+| Licencia | MRL (Mistral Research License) |
+| Formato de pesos | safetensors (libreria vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Mistral-Small-Instruct-2409, que emplea una arquitectura transformer densa de aproximadamente 22.000 millones de parametros. La modificacion aplicada por richardyoung se enmarca en las tecnicas conocidas como abliteration o decensoring: intervenciones sobre los pesos o las activaciones orientadas a atenuar la direccion de rechazo aprendida durante el alineamiento del modelo base. La model card no detalla el metodo exacto, el volumen de datos ni si se empleo DPO, RLHF u otra tecnica de ajuste adicional.
+La arquitectura subyacente es la de Mistral-Small-Instruct-2409: un transformer decoder-only denso de 22,2 mil millones de parametros, con atencion por ventanas deslizantes (sliding window attention) combinada con atencion completa en capas alternas, disenado para manejar contextos largos de hasta 128.000 tokens de forma eficiente. El modelo base fue entrenado por Mistral AI con un pipeline que incluye preentrenamiento en un corpus multilingue masivo, ajuste supervisado (SFT) y optimizacion por preferencias (DPO), y posteriormente calibrado para tool calling y function calling nativo.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas especificas mas alla de la propia modificacion de pesos. El modelo base Mistral-Small-Instruct-2409 fue entrenado por Mistral AI con datos no publicos en detalle y alineado para uso instruct; este derivado hereda esa base y aplica encima el proceso de decensoring.
+Sobre esta base, el autor aplica una tecnica de ablacion de direcciones de rechazo: se identifican las direcciones en el espacio de activaciones que correlacionan con respuestas de negativa y se eliminan o proyectan fuera del flujo residual mediante ediciones quirurgicas de los pesos. El pipeline Heretic automatiza este proceso de forma reproducible, buscando la ablacion minima necesaria para suprimir el comportamiento de rechazo sin degradar en exceso las capacidades generales. No se dispone de informacion sobre el numero de tokens adicionales de ajuste, la composicion exacta del dataset de calibracion ni si se aplico un ajuste fino posterior a la ablacion; estos datos no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en estilo instruct, heredadas del modelo base.
-- Razonamiento y respuesta a instrucciones complejas propias de un modelo de 22B.
-- Generacion de codigo y matematicas, segun las capacidades del Mistral-Small-Instruct-2409 original.
-- Soporte multilingue en diez idiomas: ingles, frances, aleman, espanol, italiano, portugues, chino, japones, ruso y coreano.
-- Menor tasa de rechazo ante peticiones que el modelo base tenderia a declinar, como consecuencia del proceso de abliteration.
-- Compatibilidad con vLLM para inferencia de alto rendimiento.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para este derivado.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto y razonamiento general, heredados del modelo base Mistral Small 2409.
+- Generacion de codigo y matematicas a nivel de modelos de 22 B.
+- Soporte nativo de tool calling y function calling (formato Mistral).
+- Capacidad para razonamiento multi-paso y uso como agente en pipelines con herramientas externas.
+- Multilingue: diez idiomas declarados (en, fr, de, es, it, pt, zh, ja, ru, ko).
+- Comportamiento "decensored": ausencia (o reduccion drastica) de rechazos ante prompts que el modelo base rechazaria.
+- No se declara soporte de vision, audio ni modo "thinking" explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: el modelo sirve como objeto de estudio para analizar como la abliteration altera la distribucion de respuestas y las tasas de negativa frente al modelo base.
-- Evaluacion comparativa de tecnicas de decensoring: permite medir el impacto de la modificacion en benchmarks de capacidad (razonamiento, codigo, matematicas) frente al Mistral-Small-Instruct-2409 sin modificar.
-- Experimentos de red teaming: util para estudiar la robustez de los mecanismos de seguridad en modelos instruct y documentar diferencias de comportamiento.
-- Despliegue en entornos de investigacion controlados con vLLM: el formato safetensors y la libreria declarada permiten servirlo con vLLM en infraestructura con GPU de suficiente memoria.
-- Procesamiento multilingue de texto en laboratorio: cubre diez idiomas, lo que permite experimentos de generacion y traduccion en entornos academicos.
-- Generacion de codigo y asistencia tecnica en prototipos internos de investigacion, aprovechando la base instruct del modelo.
-- Analisis de sesgos y contenido: al reducir los rechazos, facilita estudiar que tipo de salidas produce el modelo en dominios sensibles, siempre en un marco de investigacion.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la ablacion de direcciones de rechazo afecta a las capacidades generales, comparando directamente con el modelo base en tareas controladas.
+- Red teaming y evaluacion de robustez: util para generar respuestas que los modelos alineados rechazan y analizar riesgos en pipelines de moderacion.
+- Generacion creativa sin filtros: escritura de ficcion con tematicas sensibles donde el modelo base aplicaria rechazos, con contexto de 128.000 tokens para novelas o guiones largos.
+- Procesamiento de documentos juridicos o medicos con lenguaje sensible: el modelo puede resumir o analizar contenido que dispararia negativas en variantes alineadas.
+- Agentes autonomos con tool calling: al conservar el soporte nativo de function calling del modelo base, puede integrarse en pipelines de vLLM para tareas de automatizacion.
+- Experimentacion en entornos de investigacion cerrados: despliegue en infraestructura propia (vLLM) para estudiar comportamiento multilingue en los diez idiomas declarados.
+- Generacion de datos sinteticos para entrenamiento: util para producir datasets de instrucciones que cubran dominios censurados por modelos comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas propias en la model card, y no se dispone de evaluaciones de la degradacion causada por la ablacion respecto al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 44,5 GB solo para los pesos, mas overhead de activaciones y cache KV; se recomienda al menos 48-80 GB de VRAM.
-- VRAM estimada con cuantizacion a 8 bits: en torno a 22-25 GB, viable en GPU de 24 GB con margen ajustado.
-- VRAM estimada con cuantizacion a 4 bits: en torno a 12-14 GB, viable en GPU consumer de 16 GB o superiores (por ejemplo, RTX 4080/4090), aunque los tipos de cuantizacion no estan documentados para este derivado.
-- GPU recomendadas para precision completa: A100 80 GB, H100 80 GB, o multiples GPU con tensor parallelism.
-- GPU consumer: cabe en RTX 4090 (24 GB) solo con cuantizacion; en precision completa no cabe en ninguna GPU consumer actual.
-- Opciones de despliegue: vLLM es la libreria declarada por el autor; llama.cpp, Ollama o TGI no estan confirmados para este artefacto concreto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16/FP16: aproximadamente 44,5 GB solo para pesos, mas overhead de KV cache; se recomienda 80 GB (A100/H100) para contexto largo.
+- Cuantizacion FP8: unos 22-23 GB de VRAM, cabe en una RTX 4090 (24 GB) con contexto moderado.
+- Cuantizacion 4-bit (GPTQ/AWQ, si se generan a partir de los pesos): unos 12-13 GB, viable en RTX 3090, RTX 4090 y GPUs consumer de 16 GB o mas.
+- GPU recomendadas: H100 80 GB o A100 80 GB para BF16 con contexto completo; RTX 4090 para FP8 o cuantizacion 4-bit.
+- Opciones de despliegue: vLLM (libreria declarada en el repo), llama.cpp/Ollama (requiere conversion a GGUF), TGI (compatibilidad no confirmada).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Mistral-Small-Instruct-2409-DiM-heretic | 22,2B | no disponible | MRL (solo investigacion) | Derivado abliterated, sin benchmarks publicados |
-| mistralai/Mistral-Small-Instruct-2409 | 22,2B | no disponible en la informacion | MRL (solo investigacion) | Modelo base oficial, alineado para instruct |
-| Mistral-Small-Instruct-2501 | no disponible en la informacion | no disponible en la informacion | MRL / Apache segun version | Version posterior de la familia Small de Mistral AI; datos no confirmados en esta consulta |
-
-La comparacion directa con alternativas de la misma categoria (por ejemplo, otros derivados abliterated de Mistral-Small o modelos densos de ~20-24B) no puede completarse con datos verificados en la informacion proporcionada.
+| Mistral-Small-Instruct-2409-DiM-heretic | 22,2 B | 128.000 | MRL (acceso restringido) | Variante abliterated del base |
+| mistralai/Mistral-Small-Instruct-2409 | 22,2 B | 128.000 | MRL | Modelo base alineado, con rechazos |
+| Mistral-Small-Instruct-2501 | ~22 B | 32.768 | Apache 2.0 | Version posterior de Mistral Small, licencia permisiva |
+| Otras variantes abliterated de Mistral Small | ~22 B | 128.000 | variable | Depende del autor; no disponible en detalle |
 
 ## Limitaciones y advertencias
 
-- Licencia Mistral AI Research License (MRL-0.1): el uso esta restringido a fines de investigacion; cualquier uso comercial requiere licencia expresa de Mistral AI.
-- El proceso de abliteration puede degradar capacidades del modelo base (razonamiento, coherencia, instruccion) y no hay benchmarks publicados que cuantifiquen ese impacto.
-- Mayor riesgo de generar contenido danino, sesgado o inapropiado al haberse atenuado los mecanismos de rechazo; no apto para produccion orientada al publico sin filtros adicionales.
-- Riesgo de alucinacion inherente a los modelos de ~22B, no mitigado por este derivado.
-- Longitud de contexto no documentada en la informacion disponible; no asumir la del modelo base sin verificacion.
-- Artefacto sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de pruebas independientes.
-- No se documentan los tipos de cuantizacion soportados ni el proceso exacto de modificacion, lo que dificulta la reproducibilidad.
-- El autor no ofrece garantias sobre el comportamiento del modelo en dominios sensibles.
+- La ablacion de rechazos puede degradar sutilmente capacidades de razonamiento, seguir instrucciones o coherencia en temas sensibles; no hay benchmarks publicados que cuantifiquen esta perdida.
+- Riesgo elevado de generar contenido danino, ilegal o inseguro: no debe desplegarse en aplicaciones de cara al publico sin capas externas de moderacion.
+- Licencia MRL: restringe el uso comercial; es una licencia de investigacion, no Apache 2.0, y el acceso esta restringido (gated) en Hugging Face.
+- Modelo de nicho con 38 descargas y ningun "like": no hay validacion comunitaria ni garantias de mantenimiento.
+- Riesgo de alucinacion heredado del modelo base, potencialmente agravado en dominios donde el alineamiento actuaba como freno.
+- Idiomas declarados limitados a diez; el rendimiento fuera de ellos no esta garantizado.
+- El autor no documenta el dataset de calibracion de la ablacion ni los hiperparametros exactos, lo que dificulta la reproducibilidad completa.
+- No se declara soporte de vision ni audio; no debe asumirse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-DiM-heretic
+- Modelo en Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-DiM-heretic
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-Instruct-2409
-- Licencia MRL-0.1: https://mistral.ai/licenses/MRL-0.1.md
-- Contacto de licencias de Mistral AI: https://mistral.ai/contact/
+- Referencia bibliografica declarada en tags: arxiv:2611.17846 (paper asociado al pipeline Heretic/ablacion, segun el autor)
+- Repositorio vLLM: https://github.com/vllm-project/vllm

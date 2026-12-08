@@ -5,7 +5,7 @@
   "author": "tetu-AI",
   "url": "https://huggingface.co/tetu-AI/Tetu-Code-3",
   "created_at": "2026-12-04T19:55:20.000Z",
-  "updated_at": "2026-12-04T19:56:01.000Z",
+  "updated_at": "2026-12-08T13:08:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,6 @@
     "custom-architecture",
     "tool-use",
     "opencode",
-    "web-ui",
     "text-generation",
     "en",
     "fr",
@@ -33,11 +32,11 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 195,
+  "downloads_30d": 229,
   "trending_score": 0,
   "parameters": 1154480427,
   "parameters_human": "1.15B",
-  "storage_bytes": 2349243157,
+  "storage_bytes": 2349247422,
   "storage_human": "2.3 GB",
   "context_length": null,
   "base_model": null,
@@ -73,7 +72,7 @@
       "snippet": "incarner divertir célébrer Tetu.com, votre dose quotidienne d’actualité LGBTQI+ Instagram Facebook LinkedIn"
     },
     {
-      "title": "News et actualites LGBT+- têtu· Page 1 sur 708",
+      "title": "News et actualites LGBT+- têtu· Page 1 sur 709",
       "url": "https://tetu.com/category/news/",
       "snippet": "Rubrique News et Actualités LGBT+ de TÊTU. Informer, incarner, divertir, célébrer : TETU.com vous offre votre dose quotidienne …Read more"
     },
@@ -83,9 +82,9 @@
       "snippet": "Sous l'impulsion de Romain Burrel, le site d'information TETU.com devient une véritable plateforme d'actualité. Les députés LREM …Read more"
     },
     {
-      "title": "Définition de têtu | Dictionnaire français - La langue française",
-      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/tetu",
-      "snippet": "Apr 28, 2024 · Définition de têtu : dictionnaire, étymologie, phonétique, citations littéraires, synonymes et antonymes de « têtu »"
+      "title": "Boutique TÊTU",
+      "url": "https://boutique.tetu.com/",
+      "snippet": "Découvrez la boutique TÊTU pour explorer des articles exclusifs, magazines et produits dédiés à la communauté LGBT+ et à ses alliés."
     }
   ]
 }

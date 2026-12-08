@@ -2,87 +2,91 @@
 
 ## Resumen
 
-gpt-oss-20b-BF16 es una redistribucion de los pesos de openai/gpt-oss-20b en la que los expertos originalmente cuantizados en MXFP4 se han decodificado a bf16. El modelo base, gpt-oss-20b, es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por OpenAI y publicado bajo licencia Apache 2.0, con aproximadamente 21.000 millones de parametros totales y del orden de 3.600 millones de parametros activos por token. Esta version concreta la mantiene el usuario roger33303 y su proposito es servir de punto de partida para ajuste fino supervisado (SFT), ya que los pesos en bf16 son mas adecuados para entrenamiento que los tensores empaquetados en MXFP4.
+`roger33303/gpt-oss-20b-BF16` es una redistribución en BF16 del modelo `openai/gpt-oss-20b`, publicada por el usuario roger33303 como parte de su participación en la competición White Circle Halo. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de precisión: los expertos del modelo original, almacenados en MXFP4, se han decodificado a tensores BF16 planos mediante la herramienta `Mxfp4Decode` de Halo 1.3.0. Los pesos subyacentes son los mismos que los del modelo de OpenAI.
 
-La relevancia de esta ficha radica en que no se trata de un modelo nuevo, sino de una conversion de precision: el autor ha utilizado el cargador de entrenamiento de Halo 1.3.0 (con la funcion `Mxfp4Decode` y `convert_moe_packed_tensors` de transformers) para descomprimir los expertos, manteniendo el resto de tensores sin cambios. El resultado es un repositorio de 41,9 GB en safetensors, coherente con 20.914.757.184 parametros almacenados en bf16.
+La relevancia de esta versión radica en dos usos concretos que el autor documenta: sirve como base para fusionar adaptadores LoRA (los checkpoints `merged/` de sus experimentos de SFT son adaptadores plegados sobre este modelo) y como línea base de evaluación servida con vLLM 0.32.0 sobre una GPU H200. Al estar en BF16 plano, permite operaciones que el formato MXFP4 original complica, como la fusión de adaptadores y el despliegue en motores de inferencia que no soportan nativamente la cuantización de bloques de OpenAI.
 
-Al estar basado en gpt-oss-20b, hereda las capacidades del modelo original (razonamiento, generacion de codigo, tool calling y modo de pensamiento), pero conviene tener presente que esta publicacion no aporta datos propios de evaluacion ni una model card detallada mas alla de la nota de conversion.
+El modelo conserva la licencia Apache-2.0 del original y mantiene el pipeline de generación de texto. El repositorio ocupa 41,9 GB, coherente con almacenar los 20.914.757.184 parámetros en BF16 (aproximadamente 2 bytes por parámetro más overhead). Es un artefacto técnico orientado a flujos de trabajo de ajuste fino e inferencia con vLLM, no un modelo orientado al usuario final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) transformer, segun el modelo base gpt-oss-20b |
-| Parametros totales | 20.914.757.184 (20,9 B) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), derivada de `openai/gpt-oss-20b`; pesos en BF16 tras decodificar los expertos MXFP4 |
+| Parametros totales | 20.914.757.184 (~20,9 mil millones) |
 | Parametros activos | no disponible en la informacion proporcionada |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Pesos publicados en bf16; el modelo base usa MXFP4 en los expertos |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | BF16 (este repositorio); el modelo base usa MXFP4 para los expertos |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base openai/gpt-oss-20b, un transformer con capas de mezcla de expertos. En la version original, los expertos estan almacenados en formato MXFP4 (4 bits con escalas compartidas); en este repositorio se han decodificado a bf16 mediante el cargador de entrenamiento de Halo 1.3.0, que aplica `Mxfp4Decode` y la funcion `convert_moe_packed_tensors` de transformers. El resto de tensores se copian sin modificacion desde la revision `6cee5e81ee83917806bbde320786a8fb61efebee` del modelo base.
+La arquitectura corresponde al modelo `openai/gpt-oss-20b` de OpenAI, un transformer con mezcla de expertos (MoE) según la información del repositorio base. La contribución de este repositorio no es de entrenamiento sino de conversión de precisión: los expertos originalmente cuantizados en MXFP4 se han expandido a BF16 mediante `Mxfp4Decode` de Halo 1.3.0, produciendo tensores BF16 estándar. No se ha realizado ningún reentrenamiento, RLHF ni DPO adicional sobre estos pesos; el autor los emplea como base para fusionar adaptadores LoRA de sus propios experimentos de SFT.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo original en la informacion proporcionada. Tampoco se documentan innovaciones adicionales introducidas por esta conversion: se trata de un cambio de precision orientado a facilitar el ajuste fino, no de un reentrenamiento.
+La innovación técnica relevante es precisamente esa decodificación: al disponer de pesos en BF16 plano, se habilitan dos operaciones que el formato MXFP4 dificulta. Por un lado, la fusión de adaptadores LoRA en los pesos base (los checkpoints `merged/` del autor son adaptadores plegados sobre este modelo). Por otro, el despliegue en vLLM, que el autor confirma que funciona con la versión 0.32.0. No se documentan detalles sobre el dataset de entrenamiento original, el número de tokens ni la composición del corpus, ya que esa información pertenece al modelo base de OpenAI y no se reproduce aquí.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del modelo base gpt-oss-20b.
-- Generacion de codigo y resolucion de problemas matematicos: propias del modelo base, aunque no se detallan en esta ficha.
-- Tool calling y function calling: soportado por el modelo base.
-- Razonamiento multi-paso y uso como agente: disponible en el modelo base.
-- Modo de pensamiento (etiquetas think): presente en el modelo base.
-- Capacidades multilingues: no documentadas en la informacion proporcionada.
-- Vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional, heredada del modelo base `openai/gpt-oss-20b`.
+- Razonamiento de múltiples pasos, con control mediante el parámetro `reasoning_effort` (el autor usa `low` en sus evaluaciones), según la model card.
+- Capacidad de servir como base para ajuste fino con LoRA: los adaptadores pueden fusionarse en estos pesos BF16.
+- Compatibilidad con vLLM para inferencia de alto rendimiento (probado con vLLM 0.32.0 sobre H200).
+- Evaluación en tareas de cumplimiento normativo (EU AI Act) y en benchmarks de conocimiento general (MMLU) y de gobernanza de IA (AIReg-Bench), según las métricas reportadas por el autor.
+- Capacidades de tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Ajuste fino supervisado (SFT): es el caso de uso principal declarado por el autor; los pesos en bf16 permiten entrenar con frameworks que no manejan bien los tensores MXFP4 empaquetados.
-- Investigacion sobre cuantizacion: sirve como referencia en bf16 para comparar el impacto de MXFP4 frente a bf16 en calidad y rendimiento.
-- Destilacion y adaptacion con LoRA: al estar en bf16, se puede aplicar LoRA o QLoRA sobre el modelo para tareas de dominio especifico.
-- Evaluacion comparativa de precision: util para medir diferencias de perplexity o exactitud entre la version original y la decodificada.
-- Generacion de codigo en pipelines internos: el modelo base soporta tool calling, lo que permite integrarlo en flujos de asistencia al desarrollo.
-- Prototipado de agentes conversacionales: el modelo base admite razonamiento multi-paso, adecuado para pruebas de concepto con contexto medio.
-- Reproducibilidad de experimentos: al fijar la revision del modelo base, facilita replicar resultados de entrenamiento.
+- Fusión de adaptadores LoRA: el caso de uso principal documentado por el autor. Un equipo que entrene adaptadores sobre `gpt-oss-20b` puede plegarlos sobre estos pesos BF16 en lugar de sobre el modelo MXFP4, simplificando el pipeline de publicación de checkpoints fusionados.
+- Línea base de evaluación: sirve como referencia reproducible para comparar el rendimiento de modelos ajustados. El autor lo usa con vLLM 0.32.0, temperatura 0.3, `reasoning_effort` bajo y `max_tokens` 16000.
+- Despliegue en vLLM: al estar en BF16 plano, se integra en infraestructuras de serving basadas en vLLM que no manejan de forma nativa la cuantización MXFP4 de OpenAI.
+- Auditoría de cumplimiento del EU AI Act: el autor evalúa tanto este modelo base como su variante ajustada (v5 Charlie) en una tarea específica de detección de brechas normativas, lo que permite medir cuánto aporta el ajuste fino frente al modelo sin ajustar.
+- Investigación sobre cuantización: útil para estudiar el impacto de la decodificación MXFP4 a BF16 en precisión y comportamiento, comparando las métricas del modelo base con las de variantes ajustadas.
+- Evaluación de gobernanza de IA: el benchmark AIReg-Bench (120 ítems, kappa 0.744 con parseo indulgente) permite usar el modelo como referencia en tareas de clasificación de riesgos regulatorios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Medida | Este modelo (BF16) | v5 Charlie (LoRA SFT) |
+|---|---|---|
+| Puntuación tarea EU AI Act, split test (media de 3 semillas) | 0.411 | 0.887 |
+| Precisión MMLU validación | 0.896 | 0.847 |
+| Precisión MMLU test (14.042 preguntas) | 0.840 | 0.794 |
+| Kappa AIReg-Bench (parseo indulgente, 120 ítems) | 0.744 | 0.761 |
+
+Datos extraídos de la model card del autor. La inferencia se realizó con vLLM 0.32.0 sobre 1x H200, temperatura 0.3, `reasoning_effort` bajo y `max_tokens` 16000. No se han publicado resultados de otros benchmarks (HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 42 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se necesitan 48-80 GB.
-- Cuantizaciones alternativas: al estar en bf16, se puede cuantizar a 8 bits (unos 21 GB) o 4 bits (unos 11 GB) con herramientas como bitsandbytes, GPTQ o AWQ, aunque no se documenta soporte oficial.
-- GPU recomendadas: A100 80 GB, H100 80 GB o multiples GPU para bf16; en consumer, RTX 4090 (24 GB) solo con cuantizacion agresiva a 4 bits.
-- Despliegue: vLLM, TGI y llama.cpp son opciones habituales para modelos de este tamano, aunque no se confirma compatibilidad explicita en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 42 GB solo para pesos (20,9 mil millones de parámetros a 2 bytes), más overhead de KV cache y activaciones; en la práctica se requiere al menos una GPU de 80 GB para contextos moderados.
+- GPU recomendadas: H200 (configuración usada por el autor), A100 80 GB, H100 80 GB. Para contextos largos puede requerirse más de una GPU o tensor parallelism.
+- GPU de consumo: no cabe en GPUs de consumo de 24 GB (RTX 4090) en BF16 sin cuantización adicional; sería necesario cuantizar a 8 o 4 bits, lo que no es el propósito de este repositorio.
+- Opciones de despliegue: vLLM 0.32.0 confirmado por el autor. Otras opciones como llama.cpp, Ollama o TGI no están documentadas en la información proporcionada.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| gpt-oss-20b-BF16 (este) | 20,9 B | no disponible | Apache 2.0 | safetensors bf16 |
-| openai/gpt-oss-20b | 20,9 B (MoE) | no disponible | Apache 2.0 | safetensors MXFP4 |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (`gpt-oss-20b-BF16`) | ~20,9 mil millones | no disponible | Apache-2.0 | safetensors BF16 | Hugging Face, 67 descargas |
+| `openai/gpt-oss-20b` (base) | ~20,9 mil millones | no disponible | Apache-2.0 | safetensors MXFP4 | Hugging Face, oficial de OpenAI |
+| `roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c` | ~20,9 mil millones (adaptador LoRA) | no disponible | Apache-2.0 | LoRA | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparación principal es con el modelo base de OpenAI: misma arquitectura y mismos pesos, pero distinto formato de precisión. La versión BF16 facilita la fusión de LoRA y el serving en vLLM, a costa de un mayor tamaño en disco y VRAM (41,9 GB frente al modelo cuantizado). La variante v5 Charlie es un ajuste fino del autor sobre esta misma base, con mejor rendimiento en la tarea específica del EU AI Act pero peor en MMLU general.
 
 ## Limitaciones y advertencias
 
-- Es una conversion de precision, no un modelo nuevo: no aporta mejoras de calidad respecto al modelo base.
-- No se documentan sesgos especificos; se heredan los del modelo original, no evaluados en esta publicacion.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; no se han publicado evaluaciones.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion de la comunidad.
-- La model card es minima y no incluye datos de entrenamiento, evaluacion ni limitaciones.
-- El uso comercial esta permitido por la licencia Apache 2.0, pero conviene verificar las condiciones del modelo base.
-- El tamano en bf16 (41,9 GB) dificulta el despliegue en hardware consumer sin cuantizacion adicional.
-- No se confirma compatibilidad con frameworks de inferencia concretos.
+- No es un modelo nuevo: hereda todos los sesgos y limitaciones del modelo base `openai/gpt-oss-20b`, que no se detallan en la información proporcionada.
+- Riesgo de alucinación: presente como en cualquier modelo generativo; el autor usa `reasoning_effort` bajo, lo que puede reducir el razonamiento profundo a cambio de velocidad.
+- El repositorio no documenta idiomas soportados ni longitud de contexto; conviene consultar la model card del modelo base de OpenAI para esos datos.
+- Requisitos de hardware elevados: BF16 implica ~42 GB solo en pesos, lo que excluye GPUs de consumo sin cuantización adicional.
+- Uso comercial permitido por Apache-2.0, pero el autor no ofrece garantías sobre el rendimiento en producción; las métricas reportadas son de su propio entorno (H200, vLLM 0.32.0).
+- Las puntuaciones de benchmarks corresponden a configuraciones específicas (temperatura 0.3, semillas concretas) y pueden no reproducirse exactamente en otros entornos.
+- El repositorio tiene muy poca tracción (67 descargas, 0 likes) y fue creado en diciembre de 2026; no hay evidencia de validación independiente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/roger33303/gpt-oss-20b-BF16
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Revision del modelo base: `6cee5e81ee83917806bbde320786a8fb61efebee`
-- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion proporcionada.
+- Variante ajustada v5 Charlie: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c
+- Space del proyecto (auditor EU AI Act): https://huggingface.co/spaces/roger33303/charlie-eu-ai-act-gap-auditor

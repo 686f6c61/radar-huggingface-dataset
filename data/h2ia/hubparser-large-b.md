@@ -2,58 +2,65 @@
 
 ## Resumen
 
-HubParser-Large-B es un modelo de análisis sintáctico completo (dependency parsing) para portugués brasileño, desarrollado por H2IA como parte de la disertación de máster HubParser (Guilherme Dallman Lima, PPGC/UFPel, 2026). Resuelve la tarea de anotación lingüística integral en una sola pasada: a partir de una frase ya tokenizada en palabras, predice conjuntamente UPOS (categoría gramatical), LEMMA, FEATS (rasgos morfológicos), HEAD (cabeza sintáctica) y DEPREL (relación de dependencia), emitiendo directamente formato CoNLL-U.
+HubParser-Large-B es un analizador sintáctico completo de dependencias universales (Universal Dependencies) para portugués brasileño, desarrollado por H2IA. Combina un encoder BERTimbau Large de 335 millones de parámetros con una cabeza biaffine que predice de forma conjunta la categoría gramatical (UPOS), el lema, los rasgos morfológicos (FEATS), la cabeza sintáctica (HEAD) y la relación de dependencia (DEPREL) a partir de frases ya tokenizadas.
 
-El modelo combina un encoder BERTimbau Large (335 millones de parámetros, 24 capas) con un cabezote Biaffine inspirado en Dozat y Manning (2017): clasificadores lineales para UPOS, LEMMA y FEATS, y puntuadores biafines sobre MLPs de 500 y 100 dimensiones para arcos y relaciones. La decodificación puede ser voraz, Eisner (árbol proyectivo) o MST/Chu-Liu-Edmonds (árbol no proyectivo), seleccionable en inferencia.
+El modelo resuelve el problema del análisis morfosintáctico completo en una sola pasada, sustituyendo pipelines tradicionales de POS tagging, lematización y parsing por un único modelo entrenado sobre el corpus Porttinari-base. Forma parte de la disertación de máster HubParser (Guilherme Dallmann Lima, PPGC/UFPel, 2026) y se publica bajo licencia MIT, lo que facilita su integración en herramientas de procesamiento del lenguaje natural para portugués.
 
-Su relevancia radica en que unifica cinco tareas de anotación morfosintáctica con precisión muy alta (LAS 96,16, MLAS 92,69 en el test de Porttinari) y ofrece una exportación ONNX en fp16 de 643 MB que ejecuta el parser íntegramente en el navegador mediante WebGPU o WebAssembly. Forma parte de una familia de cuatro modelos con el mismo protocolo de entrenamiento, lo que permite comparar el efecto del tamaño del encoder y del tipo de cabezote.
+Su relevancia actual radica en dos factores: por un lado, ofrece métricas de estado del arte en el test de Porttinari (UPOS 99,38, LAS 96,16 con decodificación Eisner) dentro de la familia HubParser; por otro, incluye una exportación ONNX en fp16 de 643 MB que permite ejecutarlo íntegramente en el navegador mediante WebGPU o WebAssembly, sin infraestructura de servidor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (BERTimbau Large) con cabezote Biaffine |
-| Parámetros totales | 335.731.610 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (subtokens, incluyendo [CLS] y [SEP]) |
-| Tipos de cuantización | fp16 (ONNX); no se documentan otras |
-| Idiomas soportados | Portugués (pt), variante brasileña |
+| Arquitectura | Transformer encoder BERT (BERTimbau Large) con cabeza biaffine (Dozat & Manning, 2017) |
+| Parametros totales | 335.731.610 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 subtokens (limite de entrada del encoder; una frase por vez sin padding en ONNX) |
+| Tipos de cuantizacion | Exportacion ONNX en fp16 (643 MB); el resto de cuantizaciones no disponible |
+| Idiomas soportados | Portugues (variante brasileña) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch), ONNX (model_fp16.onnx, 643 MB) |
+| Formato de pesos | safetensors, ONNX (model_fp16.onnx) |
+| Capas del encoder | 24 |
+| Dimension de la cabeza biaffine | MLP de 500 dimensiones (arco) y 100 dimensiones (relacion) |
+| Etiquetas UPOS | 16 |
+| Etiquetas DEPREL | 44 |
+| Reglas de lematizacion | 252 reglas de edicion |
+| Conjuntos de FEATS | 174 conjuntos completos de rasgos morfologicos |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura encoder-only basada en BERTimbau Large (24 capas, 335 M de parámetros) sobre la que se monta un cabezote Biaffine. UPOS, LEMMA y FEATS se resuelven mediante clasificadores lineales; HEAD y DEPREL se calculan con puntuadores biafines (Dozat y Manning, 2017) sobre MLPs de 500 dimensiones para el arco y 100 para la relación. La columna objetivo de HEAD es el primer subtoken de la palabra padre, y la raíz se representa con el token [CLS]. LEMMA se formula como clasificación sobre 252 reglas de edición (caja, caracteres eliminados del final y sufijo añadido), y FEATS como clasificación sobre 174 conjuntos completos de rasgos morfológicos.
+El modelo sigue una arquitectura encoder-only: un BERTimbau Large (24 capas, 335 M de parametros, vocabulario cased) procesa la frase tokenizada y genera representaciones contextuales por subtoken. Sobre ellas se aplican dos tipos de cabezas: clasificadores lineales para UPOS, LEMMA y FEATS, y puntuadores biaffines para HEAD y DEPREL. La cabeza de arco opera sobre un MLP de 500 dimensiones y la de relación sobre uno de 100. La columna objetivo de HEAD es el primer subtoken de la palabra padre, y la raíz se representa mediante el token [CLS]. La lematización se formula como clasificación sobre 252 reglas de edición (caja, caracteres eliminados del final y sufijo añadido), y FEATS como clasificación sobre 174 conjuntos completos de rasgos morfológicos.
 
-El entrenamiento se realizó sobre Porttinari-base (8.418 frases, split de la disertación), con LEMMA y FEATS provenientes de UD_Portuguese-Porttinari r2.18 alineado. La decodificación admite tres modos: voraz, Eisner (árbol proyectivo) y MST/Chu-Liu-Edmonds (árbol no proyectivo), elegidos en tiempo de inferencia. La exportación ONNX en fp16 difiere del modelo PyTorch en un máximo de 0,006 puntos porcentuales en el test completo de Porttinari, para cualquier métrica y decodificación. No se documentan detalles sobre volumen de tokens, composición del dataset ni uso de RLHF o DPO.
+El entrenamiento se realizó sobre Porttinari-base (8.418 frases, split de la disertación), con LEMMA y FEATS provenientes de UD_Portuguese-Porttinari r2.18 debidamente alineados. El modelo admite tres estrategias de decodificación seleccionables en inferencia: voraz, Eisner (árbol proyectivo) y MST/Chu-Liu-Edmonds (árbol no proyectivo). No se documenta en la información disponible el uso de RLHF, DPO ni detalles sobre el número total de tokens de entrenamiento más allá del corpus citado.
 
 ## Capacidades
 
-- Etiquetado UPOS (16 clases) a nivel de palabra, con predicción en el primer subtoken de cada palabra.
+- Análisis morfosintáctico completo en una sola pasada: UPOS, lema, FEATS, cabeza y relación de dependencia.
+- Etiquetado POS con 16 categorías UPOS.
 - Lematización mediante clasificación sobre 252 reglas de edición.
-- Etiquetado de rasgos morfológicos FEATS (174 conjuntos completos).
-- Análisis de dependencias: predicción conjunta de HEAD y DEPREL (44 relaciones) con decodificación voraz, Eisner o MST.
-- Salida directa en formato CoNLL-U mediante el método `to_conllu`.
-- Procesamiento por frases ya tokenizadas en palabras (entrada tipo columna FORM de CoNLL-U).
-- Inferencia en navegador mediante ONNX Runtime Web (WebGPU o WebAssembly), una frase por vez, sin padding.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo discriminativo de extracción de características y etiquetado de tokens.
-- Capacidad monolingüe: únicamente portugués brasileño.
+- Etiquetado morfológico con 174 conjuntos de rasgos (FEATS).
+- Parsing de dependencias con tres decodificadores: voraz, Eisner y MST/Chu-Liu-Edmonds.
+- Salida en formato CoNLL-U mediante el método `to_conllu`.
+- Ejecución en navegador mediante ONNX Runtime Web (WebGPU o WebAssembly) con el modelo fp16.
+- Acceso programático a las listas de etiquetas a través de `model.config.upos_labels`, `deprel_labels`, `lemma_rules` y `feats_labels`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de etiquetado, no generativo.
+- No dispone de capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Anotación automática de corpus lingüísticos: el modelo genera árboles de dependencias completos en CoNLL-U a partir de texto tokenizado, lo que permite construir corpus anotados morfosintácticamente para investigación en lingüística computacional sin anotación manual.
-- Preprocesamiento para pipelines de PLN: UPOS, LEMMA y DEPREL sirven como entrada estructurada para sistemas posteriores de extracción de información, resolución de correferencia o análisis de sentimiento basado en sintaxis.
-- Etiquetado morfológico para motores de búsqueda y recuperación: la lematización y los rasgos FEATS permiten normalizar consultas y documentos en portugués antes de indexar.
-- Herramientas educativas de análisis gramatical: la salida CoNLL-U con categorías, lemas y relaciones es directamente interpretable para enseñar sintaxis a estudiantes de portugués.
-- Despliegue en aplicaciones web sin backend: la versión ONNX fp16 (643 MB) ejecuta el parser en el navegador del usuario mediante WebGPU o WebAssembly, como demuestra el Space HubParser, lo que evita enviar texto a servidores externos.
-- Enriquecimiento de datasets para entrenamiento de modelos generativos: la anotación sintáctica de alta precisión (LAS 96,16) puede usarse para filtrar, estructurar o aumentar datos de entrenamiento en portugués.
-- Análisis de dependencias no proyectivas: el modo MST/Chu-Liu-Edmonds cubre construcciones con cruces de arcos que la decodificación proyectiva de Eisner no puede representar.
+- Análisis sintáctico de corpus lingüísticos: el modelo procesa frases tokenizadas y devuelve árboles de dependencias en formato CoNLL-U, lo que permite anotar corpus de portugués brasileño para investigación lingüística o entrenamiento de modelos posteriores con métricas de LAS superiores al 96 %.
+- Construcción de treebanks y validación de anotaciones: al predecir conjuntamente UPOS, FEATS y DEPREL, puede usarse como preanotador en proyectos de anotación manual, reduciendo el esfuerzo de etiquetado y sirviendo como referencia para detectar discrepancias.
+- Extracción de relaciones y estructuras gramaticales: la salida de cabeza y relación de dependencia permite identificar sujetos, objetos, modificadores y cláusulas subordinadas, útil en pipelines de extracción de información sobre textos en portugués.
+- Lematización y normalización de texto: la clasificación sobre 252 reglas de edición permite obtener formas canónicas para indexación, búsqueda o análisis de frecuencia de términos en motores de búsqueda en portugués.
+- Procesamiento en el navegador sin backend: la exportación ONNX fp16 de 643 MB ejecutable con WebGPU o WebAssembly permite ofrecer análisis gramatical interactivo en aplicaciones web educativas o de demostración sin coste de servidor, como demuestra el Space HubParser.
+- Enseñanza de gramática y herramientas educativas: la representación CoNLL-U con etiquetas UPOS y FEATS facilita generar ejercicios de análisis morfosintáctico o resaltar estructuras gramaticales en textos para estudiantes de portugués.
+- Preprocesamiento para sistemas de PLN downstream: las representaciones y etiquetas generadas pueden alimentar sistemas de traducción, resumen o generación en portugués que se beneficien de información sintáctica explícita.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el test de Porttinari-base (1.683 frases, 33.580 palabras), no verificados de forma independiente:
+Resultados declarados por el autor en el test de Porttinari-base (1.683 frases, 33.580 palabras), con predicción en el primer subtoken de cada palabra.
 
-| Decodificación | UPOS | LEMMA | FEATS | UAS | LAS |
+| Decodificacion | UPOS | LEMMA | FEATS | UAS | LAS |
 |---|---|---|---|---|---|
 | Voraz | 99,38 | 99,09 | 99,10 | 97,18 | 96,15 |
 | Eisner | 99,38 | 99,09 | 99,10 | 97,20 | 96,16 |
@@ -61,7 +68,7 @@ Resultados declarados por el autor en el test de Porttinari-base (1.683 frases, 
 
 Evaluación oficial CoNLL 2018 (`conll18_ud_eval.py`) sobre la salida MST: UFeats 99,13 · AllTags 98,84 · Lemmas 99,09 · UAS 97,19 · LAS 96,29 · CLAS 94,47 · MLAS 92,69 · BLEX 93,00.
 
-Comparativa dentro de la familia HubParser (test de Porttinari, decodificación Eisner; MLAS según evaluación oficial CoNLL 2018 sobre salida MST):
+Comparativa dentro de la familia HubParser (test, decodificación Eisner; MLAS según evaluación oficial CoNLL 2018 sobre salida MST):
 
 | Modelo | UPOS | LEMMA | FEATS | UAS | LAS | MLAS |
 |---|---|---|---|---|---|---|
@@ -72,44 +79,45 @@ Comparativa dentro de la familia HubParser (test de Porttinari, decodificación 
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,3-1,5 GB para los pesos (335 M de parámetros) más memoria de activaciones para secuencias de hasta 512 subtokens.
-- VRAM estimada en fp16 (ONNX): aproximadamente 650-800 MB para los pesos, más activaciones.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; A100, H100 o RTX 4090 no son necesarias para este tamaño, aunque aceleran el procesamiento por lotes.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores; también en iGPU modernas mediante WebGPU.
-- Despliegue: PyTorch con `transformers` y `trust_remote_code=True`; ONNX Runtime (WebGPU o WebAssembly) para navegador; no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
+- VRAM estimada para inferencia en fp32: en torno a 1,3-1,5 GB para los 335 M de parámetros, más el consumo de activaciones durante el parsing (la matriz de arcos tiene forma [1, L, L], lo que incrementa la memoria con frases largas).
+- VRAM estimada en fp16: aproximadamente 0,7-0,9 GB para los pesos, más activaciones.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para fp16; A100, H100 o RTX 4090 sobredimensionadas para este modelo, útiles solo en procesamiento por lotes de alto volumen.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; también en GPUs integradas modestas si se usa la versión ONNX fp16.
+- Despliegue: transformers con `trust_remote_code=True` (PyTorch), ONNX Runtime Web para navegador (WebGPU o WebAssembly). No se documenta soporte específico para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | LAS (Porttinari) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | LAS (Porttinari) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HubParser-Large-B | 335 M | 512 | 96,16 | MIT | Hugging Face, ONNX |
-| HubParser-Large-L | no disponible | 512 | 93,79 | MIT | Hugging Face |
-| HubParser-Base-B | no disponible | 512 | 95,94 | MIT | Hugging Face |
-| HubParser-Base-L | no disponible | 512 | 92,77 | MIT | Hugging Face |
+| HubParser-Large-B | 335 M | 512 subtokens | 96,16 | MIT | Hugging Face |
+| HubParser-Base-B | no disponible (BERTimbau Base) | 512 subtokens | 95,94 | MIT | Hugging Face |
+| HubParser-Large-L | 335 M | 512 subtokens | 93,79 | MIT | Hugging Face |
+| HubParser-Base-L | no disponible (BERTimbau Base) | 512 subtokens | 92,77 | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks de otros parsers de dependencias para portugués en la información proporcionada, por lo que la comparación se limita a la propia familia HubParser.
+Las alternativas comparables dentro de la información disponible son los otros tres miembros de la familia HubParser, entrenados con el mismo protocolo y sobre el mismo corpus. No se dispone de datos de otros parsers de dependencias para portugués (por ejemplo, basados en UDPipe o Stanza) en la información proporcionada, por lo que la comparación con ellos queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo portugués brasileño; no procesa otros idiomas ni variantes del portugués europeo de forma fiable.
-- Requiere entrada ya tokenizada en palabras: no realiza segmentación de frases ni tokenización; el usuario debe proporcionar listas de palabras.
-- Límite de 512 subtokens por frase, incluyendo [CLS] y [SEP]; frases más largas deben dividirse.
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en la model card).
-- No es un modelo generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso; usarlo para esas tareas no es adecuado.
-- Riesgo de errores en construcciones sintácticas ambiguas o poco representadas en Porttinari-base; el corpus de entrenamiento (8.418 frases) es relativamente pequeño.
-- La decodificación voraz y Eisner no capturan árboles no proyectivos; para esos casos debe usarse MST.
-- Licencia MIT: permite uso comercial y modificación, pero se recomienda citar el trabajo original de la disertación.
-- La exportación ONNX procesa una frase por vez sin padding, lo que limita el throughput en comparación con el procesamiento por lotes en PyTorch.
+- Solo soporta portugués brasileño; no está entrenado para otras lenguas ni variantes.
+- Requiere entrada ya tokenizada en palabras (columna FORM del CoNLL-U); no realiza segmentación de frases ni tokenización.
+- La longitud de entrada está limitada a 512 subtokens, lo que restringe el análisis a frases o fragmentos cortos.
+- Al ser un modelo discriminativo, puede producir análisis gramaticales incorrectos en construcciones ambiguas o poco representadas en Porttinari-base; no genera texto ni razona, por lo que el riesgo de alucinación se manifiesta como etiquetas erróneas.
+- Los resultados de benchmarks están declarados por el autor y marcados como `verified: false` en el model-index; no han sido verificados de forma independiente.
+- El uso requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene auditar dicho código antes de desplegarlo en producción.
+- La licencia MIT permite uso comercial, pero no se documentan garantías ni soporte por parte del autor.
+- La exportación ONNX fp16 difiere del modelo PyTorch en un máximo de 0,006 puntos porcentuales en el test completo de Porttinari, según el autor; es una diferencia menor pero debe tenerse en cuenta en evaluaciones estrictas.
+- El modelo se creó en noviembre de 2026 según los metadatos del repositorio; verificar la vigencia de la información si se consulta con posterioridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/H2IA/HubParser-Large-B
-- Modelo base BERTimbau Large: https://huggingface.co/neuralmind/bert-large-portuguese-cased
+- Modelo base: https://huggingface.co/neuralmind/bert-large-portuguese-cased
 - HubParser-Base-L: https://huggingface.co/H2IA/HubParser-Base-L
 - HubParser-Base-B: https://huggingface.co/H2IA/HubParser-Base-B
 - HubParser-Large-L: https://huggingface.co/H2IA/HubParser-Large-L
-- Demo en navegador (Space): https://huggingface.co/spaces/H2IA/HubParser
-- Documentación de ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
-- Paper de referencia del cabezote Biaffine: Dozat y Manning (2017), "Deep Biaffine Attention for Neural Dependency Parsing" (no se proporciona URL en la información disponible)
-- Disertación HubParser: Guilherme Dallman Lima, PPGC/UFPel, 2026 (no se proporciona URL en la información disponible)
+- Demo en el navegador (Space): https://huggingface.co/spaces/H2IA/HubParser
+- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Referencia de la cabeza biaffine: Dozat & Manning, 2017 (Deep Biaffine Attention for Neural Dependency Parsing)
+- Corpus UD_Portuguese-Porttinari r2.18: no disponible enlace directo en la información proporcionada
+- Disertación HubParser (Guilherme Dallmann Lima, PPGC/UFPel, 2026): no disponible enlace directo en la información proporcionada

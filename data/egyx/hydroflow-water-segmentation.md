@@ -2,107 +2,107 @@
 
 ## Resumen
 
-HydroFlow Water Segmentation es un modelo de segmentación semántica binaria de agua sobre imágenes satelitales multiespectrales Sentinel-2, publicado por el usuario egyx en Hugging Face bajo licencia MIT. Se distribuye como una plataforma completa (aplicación Flask, API REST y pesos) más que como un modelo aislado, e incluye los pesos en PyTorch y ONNX junto con un motor de inferencia autocontenido. El modelo resuelve la delimitación automática de masas de agua (lagos, ríos, embalses, arroyos y marismas) a partir de 12 canales de entrada, una tarea relevante para monitorización de inundaciones, gestión hídrica y agricultura de precisión.
+HydroFlow es un modelo de segmentación semántica binaria de agua superficial a partir de imágenes multiespectrales Sentinel-2 de 12 bandas. Lo desarrolla el autor independiente egyx (repositorio GitHub de markegyptian55-cloud) y se publica en Hugging Face bajo licencia MIT. Resuelve un problema clásico de teledetección: extraer la máscara de agua de una escena satelital de forma precisa y desplegable en producción, incluyendo navegador y dispositivos edge.
 
-La arquitectura es una U-Net con encoder ResNet-34 preentrenado y 12 canales de entrada, construida sobre segmentation_models_pytorch (SMP). El autor reporta un rendimiento global de 81,66 % de IoU, 91,48 % de precisión y 89,91 % de F1-Score. La inferencia se acelera con ONNX Runtime multihilo, alcanzando latencias declaradas por debajo de 25 ms por tesela (22,45 ms en el ejemplo de la API), con caché LRU de teselas y pooling de conexiones HTTP para la recuperación de imágenes satelitales.
+Técnicamente es una U-Net con backbone ResNet-34 preentrenado en ImageNet y adaptado a 12 canales de entrada espectrales, con 24,46 millones de parámetros. Alcanza un IoU global de píxel del 81,66% y un F1 de 89,91% sobre 62 escenas de validación estrictamente no vistas (1.015.808 píxeles). Se distribuye en tres formatos: pesos PyTorch, ONNX FP32 y ONNX INT8 (24,6 MB), este último pensado para inferencia en CPU y navegador.
 
-El modelo se publica dentro de un ecosistema de despliegue (Hugging Face Spaces, Dockerfile, scripts de exportación a ONNX y suite de tests) que facilita su uso como servicio. Es un modelo de visión por computador de tamano reducido (pesos de aproximadamente 93-98 MB), lo que permite desplegarlo en hardware modesto, pero con un alcance limitado a la segmentación de agua y sin capacidades generativas ni de lenguaje.
+Su relevancia actual radica en la combinación de precisión competitiva con un empaquetado de despliegue completo (API en Render, plataforma web en GitHub Pages, modelos cuantizados) y en un benchmark comparativo reproducible de seis configuraciones que aísla el efecto del preentrenamiento y del número de bandas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net con encoder ResNet-34 preentrenado, definida con segmentation_models_pytorch (SMP) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; en los ejemplos de la API la entrada es de 12 canales x 128 x 128 píxeles por tesela |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de segmentación de imagen, sin entrada de texto) |
+| Arquitectura | U-Net con backbone ResNet-34 (segmentation-models-pytorch) |
+| Parametros totales | 24,46 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada por parche/imagen) |
+| Tipos de cuantizacion | FP32 (ONNX), INT8 dinámica (ONNX); pesos PyTorch en FP32 |
+| Idiomas soportados | no disponible (la model card declara `en` para documentación; la tarea es de imagen, no de texto) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`weights/best_model.pth`, ~98 MB) y ONNX (`weights/best_model.onnx`, ~93 MB) |
+| Formato de pesos | PyTorch state dict (.pth), ONNX FP32, ONNX INT8 |
+| Canales de entrada | 12 bandas Sentinel-2 |
+| Tarea | Segmentación binaria de agua (image-segmentation) |
+| Tamaño del repo | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una U-Net de segmentación semántica con encoder ResNet-34 preentrenado, adaptada a una entrada de 12 canales en lugar de los 3 canales RGB habituales. La entrada de 12 bandas corresponde a datos multiespectrales de Sentinel-2, lo que permite explotar información fuera del espectro visible (por ejemplo, infrarrojo) para discriminar agua frente a otras coberturas. La definición del modelo se encuentra en `models/pretrained_smp.py` y la calibración de las 12 bandas en `config.py`. La salida es una máscara binaria de agua, con un umbral configurable (por defecto 0,50 en la API).
+La arquitectura es una U-Net encoder-decoder con backbone ResNet-34 preentrenado en ImageNet, adaptada para aceptar 12 canales espectrales en lugar de los 3 canales RGB originales. El modelo se entrena con transferencia desde el backbone preentrenado, lo que según el benchmark del autor aporta la mayor parte de la mejora: la misma U-Net entrenada desde cero con 12 bandas obtiene 73,33% de IoU frente al 81,66% de la versión con transferencia, una diferencia de más de 8 puntos con el mismo número de bandas.
 
-No se han publicado en la información disponible detalles sobre el conjunto de datos de entrenamiento (número de teselas, composición exacta, regiones geográficas o balance de clases), ni sobre el uso de técnicas de ajuste como RLHF o DPO, que no aplican a este tipo de modelo. La información sí menciona tres escenas de validación empaquetadas procedentes del split de test (lago, río y arroyo) con sus métricas de referencia. La innovación técnica declarada es de despliegue y eficiencia más que de arquitectura: exportación a ONNX con ejes dinámicos, ejecución multihilo en ONNX Runtime con latencias por debajo de 25 ms, caché LRU en memoria de 128 teselas y pooling de conexiones con `requests.Session` para la descarga de imágenes satelitales.
+El conjunto de datos es propio ("custom" en los metadatos) y la model card lo describe como Sentinel-2 Multispectral Water Dataset. La evaluación se realiza sobre 62 escenas de validación estrictamente no vistas, con un total de 1.015.808 píxeles. La model card menciona además un conjunto de seis notebooks de reproducibilidad en Kaggle (EDA, entrenamiento desde cero, ablación, flow matching y transfer learning), aunque no se detalla el número de tokens ni la composición exacta del dataset. No se documenta uso de RLHF/DPO, algo esperable en un modelo de segmentación.
+
+Como innovaciones destacables, el proyecto incluye calibración física min-max de las bandas Sentinel-2 en `config.json`, un benchmark de ablación de 6 configuraciones y una variante INT8 con una caída de solo 0,03% de IoU y 75% de ahorro de memoria, con 44 ms de latencia en CPU.
 
 ## Capacidades
 
-- Segmentación semántica binaria de agua (máscara de agua / no agua) sobre imágenes multiespectrales de 12 canales de Sentinel-2.
-- Procesamiento de teselas de imagen con dimensiones de ejemplo de 128 x 128 píxeles y 12 bandas.
-- Cálculo de telemetría por inferencia: porcentaje de agua, recuento de píxeles de agua, píxeles totales, confianza media y latencia.
-- Exportación de resultados en dos formatos: máscara PNG binaria en streaming o payload JSON con vistas base64.
-- Ajuste de umbral de decisión en la llamada a la API (parámetro `threshold`).
-- Integración con mapas interactivos mediante Leaflet.js y Esri World Imagery para recuperar imágenes bajo demanda y superponer la predicción.
-- API REST autocontenida con endpoints `/predict`, `/predict_geo`, `/samples` y `/health`.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, funciones de agente ni capacidades multilingües, por tratarse de un modelo de visión especializado.
+- Segmentación binaria de agua superficial sobre imágenes Sentinel-2 de 12 bandas.
+- Extracción de máscaras a resolución de píxel con salida de mapa de probabilidad.
+- Inferencia por lotes dinámicos en ONNX Runtime (CPU, CUDA, TensorRT).
+- Inferencia en navegador mediante el modelo INT8 (24,6 MB).
+- Endpoint de inferencia en la nube (`/predict` y `/predict_geo`) sobre Render.
+- Cálculo de índices auxiliares como NDWI en el dashboard del proyecto.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo puramente visual.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Monitorización de inundaciones: dada una imagen Sentinel-2 de una zona afectada, el modelo devuelve la extensión de la lámina de agua en segundos (latencias declaradas por debajo de 25 ms por tesela), lo que permite generar cartografía de emergencia casi en tiempo real a partir del endpoint con formato JSON.
-- Gestión de embalses y recursos hídricos: el porcentaje de agua devuelto por la API (`X-Water-Percentage`) permite hacer seguimiento de la superficie inundada de un embalse a lo largo del tiempo y estimar variaciones estacionales de volumen superficial.
-- Agricultura de precisión y riego: la delimitación de canales, acequias y balsas de riego facilita la planificación de infraestructura hídrica y la detección de cambios en la red de distribución de agua.
-- Detección de cambios en costas y riberas: comparando máscaras de agua entre distintas fechas se puede cuantificar la erosión o sedimentación en orillas, deltas y zonas de marisma.
-- Vigilancia de cauces fluviales: el modelo distingue ríos y afluentes estrechos (el ejemplo de arroyo reporta 8,02 % de cobertura real con 87,38 % de IoU), útil para inventariado hidrográfico y seguimiento de caudales superficiales.
-- Cartografía hidrológica para SIG: la salida como máscara PNG o como payload JSON con coordenadas permite integrar las predicciones en pipelines de QGIS, PostGIS o cualquier sistema de información geográfica.
-- Seguimiento de sequías: la evolución del porcentaje de agua por tesela a lo largo de una serie temporal sirve como indicador proxy del estrés hídrico de una región.
-- Validación y benchmarking interno: la plataforma incluye tres escenas de validación con ground truth empaquetadas, lo que permite reproducir las métricas y comparar contra futuros modelos en un pipeline propio.
+- Monitorización de masas de agua continentales: procesar tiles Sentinel-2 periódicamente para generar series temporales de superficie de embalses y lagos, aprovechando el IoU de 81,66% sobre escenas no vistas.
+- Detección de inundaciones: desplegar el ONNX INT8 en un servicio de CPU para clasificar escenas de emergencia en minutos, con 44 ms de latencia por inferencia y sin necesidad de GPU.
+- Análisis costero y de deltas: usar las 12 bandas (incluidas SWIR y NIR) para separar agua de superficies húmedas y turbias, donde los índices clásicos tipo NDWI fallan con frecuencia.
+- Aplicaciones web de exploración geoespacial: integrar el modelo INT8 en el navegador para que un usuario suba un raster y obtenga la máscara de agua sin enviar datos a un servidor.
+- Agricultura y gestión de regadíos: cuantificar láminas de agua en canales y balsas a partir de imágenes multiespectrales de alta frecuencia.
+- Investigación reproducible en teledetección: reutilizar los pesos PyTorch con `segmentation-models-pytorch` como línea base para fine-tuning sobre regiones o sensores propios.
+- Validación cruzada de productos de agua existentes: usar las máscaras del modelo como referencia independiente para auditar datasets globales de superficie de agua.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| IoU global | 81,66 % |
-| Precisión | 91,48 % |
-| F1-Score | 89,91 % |
-| Latencia (ONNX Runtime) | 22,45 ms en el ejemplo de la API (el autor declara por debajo de 25 ms) |
+Resultados declarados por el autor (no verificados de forma independiente), sobre 62 escenas de validación no vistas y 1.015.808 píxeles:
 
-| Escena de validación | Cobertura ground truth | IoU |
-|---|---|---|
-| Sample 1 (lago / embalse) | 76,90 % | 93,88 % |
-| Sample 2 (río / orilla) | 35,28 % | 96,15 % |
-| Sample 3 (arroyo / marisma) | 8,02 % | 87,38 % |
+| Experimento | Backbone | Bandas | Params | IoU global | Precision | Recall | F1 |
+|---|---|---|---|---|---|---|---|
+| W1-Scratch-12ch | U-Net desde cero | 12 | 7,77 M | 73,33% | 86,85% | 82,50% | 84,62% |
+| W1-Scratch-6ch | U-Net desde cero | 6 | 7,76 M | 64,92% | 84,81% | 73,47% | 78,73% |
+| W2-Pretrained-ResNet34-12ch | ResNet-34 | 12 | 24,46 M | 81,66% | 91,48% | 88,39% | 89,91% |
+| W2-Pretrained-ResNet34-6ch | ResNet-34 | 6 | 24,46 M | 79,80% | 91,83% | 85,89% | 88,75% |
+| W2-Pretrained-EffNetB0-12ch | EfficientNet-B0 | 12 | 6,25 M | 76,56% | 86,73% | 86,72% | 86,72% |
+| W2-Pretrained-EffNetB0-6ch | EfficientNet-B0 | 6 | 6,25 M | no disponible en el extracto | no disponible | no disponible | no disponible |
 
-No se han publicado en la información disponible comparaciones numéricas frente a otros modelos en los mismos conjuntos de datos de referencia (por ejemplo, MMLU, HumanEval o GSM8K no aplican a un modelo de segmentación).
+La model card menciona además un pico de validación de 82,10% de IoU. El checkpoint INT8 conserva el rendimiento con una caída de 0,03% de IoU y 75% de ahorro de memoria.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: baja. Con pesos ONNX de ~93 MB y una ResNet-34 como encoder, el modelo cabe con holgura en GPUs de gama de entrada; no se proporciona una cifra oficial de VRAM.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el modelo también puede ejecutarse en CPU. Se declara aceleración con ONNX Runtime multihilo, pero no se especifican modelos concretos de GPU.
-- Compatibilidad con GPU de consumo: sí, cabe en GPUs de consumo como las de la gama RTX (incluidas series 30 y 40) e incluso en hardware más modesto, dado el reducido tamano del modelo.
-- Opciones de despliegue: ONNX Runtime y PyTorch para la inferencia; servidor Flask con Dockerfile incluido; desplegable en Hugging Face Spaces; incluye script `export_onnx.py` para reexportar a ONNX con ejes dinámicos.
-- Latencia y throughput estimados: latencia declarada por debajo de 25 ms por tesela (22,45 ms en el ejemplo de la API). No se proporciona una cifra de throughput agregado.
-- Almacenamiento: repositorio de aproximadamente 0,2 GB, incluyendo pesos, aplicación y escenas de ejemplo.
+- VRAM estimada: inferior a 1 GB para inferencia en FP32 por imagen; el modelo INT8 requiere aproximadamente 25 MB de pesos y puede ejecutarse en CPU.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente (RTX 3050, T4, L4); para lotes grandes, A100 o H100 no aportan ventaja significativa por el tamaño reducido del modelo.
+- Cabe en cualquier GPU de consumo, e incluso en navegador y dispositivos edge con el ONNX INT8.
+- Despliegue: ONNX Runtime (CPU/CUDA/TensorRT), PyTorch con `segmentation-models-pytorch`, y el backend propio en Render. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: 44 ms por inferencia en CPU con el modelo INT8 (dato del autor). Throughput en GPU no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Params | Entrada | IoU declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| HydroFlow Water Segmentation (egyx) | U-Net ResNet-34, 12 canales Sentinel-2 | no disponible | 12 canales x 128 x 128 píxeles (ejemplo) | IoU 81,66 %, F1 89,91 %, precisión 91,48 % | MIT | Hugging Face |
-| Modelos SAM / MobileSAM para segmentación de agua (hydrocam/water-segmentation) | Segment Anything y Segformer sobre imagen RGB | no disponible | RGB | no disponible | no disponible | GitHub |
-| Habaek (arXiv 2410.15794) | Segmentación de agua de alto rendimiento | no disponible | imágenes de alta resolución | no disponible | no disponible | paper / código no confirmado |
-| GeoAI water module | Segmentación a partir de satélite y aérea | no disponible | satélite y aérea | no disponible | no disponible | opengeoai.org |
+| HydroFlow (ResNet-34, 12ch) | U-Net + ResNet-34 | 24,46 M | 12 bandas Sentinel-2 | 81,66% | MIT | Hugging Face, ONNX, PyTorch |
+| HydroFlow (EfficientNet-B0, 12ch) | U-Net + EfficientNet-B0 | 6,25 M | 12 bandas Sentinel-2 | 76,56% | MIT | mismo repo |
+| HydroFlow (scratch, 12ch) | U-Net desde cero | 7,77 M | 12 bandas Sentinel-2 | 73,33% | MIT | mismo repo |
+| Alternativas externas (p. ej. modelos de water segmentation en HF) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La información disponible no permite una comparación cuantitativa directa entre estos modelos: solo HydroFlow publica métricas concretas (IoU, precisión y F1), mientras que las alternativas encontradas son repositorios o publicaciones sin cifras comparables en la misma fuente.
+La comparativa se limita a las variantes del propio proyecto porque la información proporcionada no incluye modelos de terceros comparables con métricas verificables.
 
 ## Limitaciones y advertencias
 
-- Alcance funcional restringido: solo realiza segmentación binaria de agua; no genera texto, no razona y no soporta tool calling ni agentes.
-- Datos de entrenamiento no documentados: se desconoce la composición del dataset, la cobertura geográfica y el balance de clases, lo que dificulta evaluar posibles sesgos por región o tipo de masa de agua.
-- Riesgo de degradación en masas de agua pequenas o de bajo contraste: la propia validación muestra que el escenario de arroyo (8,02 % de cobertura) obtiene un IoU de 87,38 %, inferior al de escenarios con más agua.
-- Dependencia de la entrada multiespectral: el modelo espera 12 canales alineados con las bandas de Sentinel-2; usar imágenes RGB u otro satélite sin la calibración adecuada (`config.py`) puede producir resultados incorrectos.
-- Dependencia de la calidad de la imagen de origen y de la resolución efectiva de la fuente satelital empleada (por ejemplo, Esri World Imagery en el explorador interactivo), que no es multispectral Sentinel-2 y puede introducir desajustes.
-- Sensibilidad al umbral de decisión: la salida binaria depende del umbral configurado (0,50 por defecto), por lo que en producción conviene calibrarlo por escenario.
-- Licencia MIT: permite uso comercial, modificación y redistribución, pero el modelo se distribuye sin garantías explícitas de exactitud para aplicaciones críticas.
-- No se han documentado procesos de validación en campo ni métricas operativas más allá del test interno del autor.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
+- Los resultados de benchmarks son declarados por el autor y marcados como no verificados; no hay evaluación independiente.
+- El dataset de entrenamiento es propio y no se documenta su composición, cobertura geográfica ni balance de clases, lo que impide estimar sesgos regionales.
+- Riesgo de falsos positivos en superficies con firma espectral similar al agua (sombras de nubes, nieve, superficies asfaltadas húmedas) y de falsos negativos en agua turbia o con vegetación flotante.
+- Solo segmenta agua binaria; no distingue tipos de masa de agua ni proporciona profundidad o calidad.
+- Depende de la calibración min-max física de las bandas Sentinel-2 incluida en `config.json`; entradas de otros sensores requieren recalibración.
+- La licencia MIT permite uso comercial, pero no hay garantías ni soporte del autor.
+- El backend público en Render puede tener arranque en frío y límites de recursos; para producción conviene desplegar el ONNX propio.
+- No es un modelo de lenguaje: no procesa texto, no soporta instrucciones ni razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/egyx/hydroflow-water-segmentation
-- Repositorio HydroFlow AI (referencia relacionada): https://github.com/ira4234/hydroflow_ai
-- Repositorio hydrocam/water-segmentation (SAM y Segformer): https://github.com/hydrocam/water-segmentation
-- Paper Habaek, segmentación de agua de alto rendimiento: https://arxiv.org/abs/2410.15794
-- Evaluación de modelos de deep learning para segmentación automática de agua (IEEE): https://ieeexplore.ieee.org/document/9553345
-- Módulo water de GeoAI: https://opengeoai.org/water/
+- Repositorio GitHub: https://github.com/markegyptian55-cloud/HydroFlow-12Channel-Water-Segmentation
+- Plataforma web: https://markegyptian55-cloud.github.io/HydroFlow-12Channel-Water-Segmentation/
+- Dashboard de analítica: https://markegyptian55-cloud.github.io/HydroFlow-12Channel-Water-Segmentation/dashboard.html
+- API en Render: https://hydroflow-backend-t7f9.onrender.com/health
+- Colección de notebooks en Kaggle: https://www.kaggle.com/work/collections/19309568

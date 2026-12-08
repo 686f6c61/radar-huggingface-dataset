@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "RheinMetal/PocketTTS-ZH-6L-ONNX",
+  "slug": "rheinmetal-pockettts-zh-6l-onnx",
+  "author": "RheinMetal",
+  "url": "https://huggingface.co/RheinMetal/PocketTTS-ZH-6L-ONNX",
+  "created_at": "2026-12-08T16:17:48.000Z",
+  "updated_at": "2026-12-08T16:36:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnxruntime",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "text-to-speech",
+    "mandarin",
+    "voice-cloning",
+    "cpu",
+    "zh",
+    "base_model:hustfyb/PocketTTS-ZH-6L",
+    "base_model:quantized:hustfyb/PocketTTS-ZH-6L",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 233433930,
+  "storage_human": "233 MB",
+  "context_length": null,
+  "base_model": "hustfyb/PocketTTS-ZH-6L, kyutai/pocket-tts",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

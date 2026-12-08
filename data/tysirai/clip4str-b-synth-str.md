@@ -2,90 +2,105 @@
 
 ## Resumen
 
-CLIP4STR-B-Synth-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face bajo el identificador `tysirai/CLIP4STR-B-Synth-STR`. Se trata de una conversión de los pesos originales del modelo CLIP4STR (Zhao et al., arXiv:2305.14014) al formato y grafo de ejecución de la librería TysirAI, que empaqueta el modelo como un operador hospedado con una interfaz declarativa de entrada y salida.
+CLIP4STR-B-Synth-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face. Se trata de una implementacion basada en CLIP4STR, la arquitectura presentada en el paper arXiv:2305.14014, que combina un codificador visual derivado de CLIP con un decodificador de texto para transcribir palabras presentes en imagenes naturales. El sufijo "B" indica que emplea la variante base del backbone visual, y "Synth" que el entrenamiento se ha realizado exclusivamente con datos sinteticos (MJSynth y SynthText).
 
-El modelo resuelve la tarea de transcribir texto presente en imágenes naturales (carteles, matrículas, señales, capturas) a una secuencia de caracteres. La arquitectura combina un codificador visual CLIP ViT-B/16 preentrenado con un decodificador autorregresivo multimodal (cross-modal decoder) que predice los caracteres uno a uno. La variante "B" corresponde a la base con parches de 16x16 y la variante "Synth" indica que el entrenamiento se realizó únicamente con datos sintéticos: MJSynth y SynthText.
+El modelo resuelve la tarea de image-to-text aplicada a la lectura automatica de rotulos, senalizacion, matricula, carteles y cualquier texto incrustado en fotografias. Con 158.256.318 parametros y un peso de repositorio de 0,6 GB en formato safetensors, es un modelo compacto pensado para despliegue en produccion con requisitos de hardware moderados. Su relevancia actual radica en que ofrece una linea base solida entrenada solo con datos sinteticos, lo que evita dependencias de datasets reales anotados y facilita la reproducibilidad.
 
-Es relevante en el contexto de pipelines de OCR y visión por computador porque ofrece un baseline sencillo, con licencia Apache-2.0 en pesos y código, y con una interfaz estandarizada que abstrae la carga del checkpoint original. El modelo tiene 158.256.318 parámetros y un tamaño de repositorio de 0,6 GB, lo que lo sitúa en el rango de modelos ligeros desplegables en GPU de consumo.
+La licencia Apache-2.0 tanto para codigo como para pesos lo hace apto para uso comercial sin restricciones adicionales, si bien la procedencia de los datos de entrenamiento figura como desconocida en la model card. El modelo se distribuye a traves de la libreria propietaria `tysirai` y esta integrado en el leaderboard STR del propio autor (version 2026.3).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-language: codificador CLIP ViT-B/16 + decodificador autorregresivo cross-modal |
+| Arquitectura | CLIP4STR (codificador visual tipo CLIP + decodificador de texto) |
 | Parametros totales | 158.256.318 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de reconocimiento, no de lenguaje; longitud de secuencia de salida limitada por el decodificador) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible (reconoce 94 caracteres: letras en mayúscula y minúscula, dígitos y puntuación) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento: desconocida |
-| Formato de pesos | safetensors (convertidos desde el checkpoint original `.ckpt`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocido |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-CLIP4STR sigue un diseño de dos etapas dentro de un único grafo. El codificador visual es `openai/clip-vit-base-patch16`, cargado desde su repositorio con un commit fijado (`57c216476eefef5ab752ec549e440a49ae4ae5f3`) y bajo licencia MIT. Sobre las representaciones visuales actúa un decodificador autorregresivo que genera la secuencia de caracteres; las leyendas (captions) de este decodificador se tokenizan con el tokenizador lento de CLIP del mismo repositorio. La conversión a TysirAI divide las proyecciones de atención fusionadas de CLIP en sus componentes q, k y v, y el mapa de pesos se define en `configs/str/<name>/weight_map.yaml` del repositorio de TysirAI.
+CLIP4STR es una arquitectura de reconocimiento de texto en escena que aprovecha un codificador visual preentrenado con objetivos tipo CLIP para extraer representaciones robustas de la imagen de entrada, sobre las que opera un decodificador autorregresivo que genera la secuencia de caracteres. La variante "B" corresponde al tamano base del backbone, lo que explica el recuento de 158 millones de parametros. El modelo esta especializado en la tarea `str/recognition` y produce salida image-to-text.
 
-El entrenamiento se realizó exclusivamente con datos sintéticos: MJSynth y SynthText en el split de entrenamiento. No se documenta en la información disponible el número de tokens, la composición exacta del dataset ni si hubo fases de ajuste fino con RLHF o DPO (no aplicables a esta tarea). La fidelidad de la conversión se verificó contra la implementación original (VL4STR) decodificando con su `test.py` sin el adaptador de charset, con tolerancias `atol=0` y `rtol=0` sobre la salida `text:labels`. El protocolo de evaluación compara palabras en minúscula y sin puntuación, aunque el modelo predice 94 caracteres incluyendo mayúsculas y signos.
+El entrenamiento se ha realizado unicamente con datos sinteticos: MJSynth y SynthText, segun los tags y la model card. No se documenta en la informacion disponible el numero exacto de tokens o imagenes utilizadas, la composicion detallada del dataset, ni si se aplicaron fases de ajuste fino supervisado, RLHF o DPO (estas ultimas no aplican a un modelo de reconocimiento). Tampoco se detalla si se empleo decodificacion especulativa u otras optimizaciones de inferencia. La ausencia de datos reales en el entrenamiento es una decision de diseno relevante: permite entrenar sin depender de anotaciones manuales costosas, a costa de un rendimiento inferior en dominios alejados de la distribucion sintetica.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR): transcripción de palabras y cadenas cortas presentes en imágenes naturales.
-- Predicción de 94 caracteres: letras en ambos casos, dígitos y puntuación.
-- Entrada de tipo imagen por lotes (`images`, tipo `image`), salida `text:labels` de tipo `Text(B) [text]`.
-- Integración como operador hospedado mediante `tysirai.load("hf://tysirai/CLIP4STR-B-Synth-STR@v1")`.
-- No soporta tool calling ni function calling: es un modelo de reconocimiento, no un modelo de lenguaje conversacional.
-- No soporta razonamiento multi-paso ni modo de pensamiento (thinking).
-- Capacidades multilingües: no documentadas; el conjunto de 94 caracteres sugiere cobertura limitada a alfabetos latinos y signos ASCII.
-- No dispone de capacidades de visión general (VQA, captioning) más allá del reconocimiento de texto.
+- Reconocimiento de texto en escena (STR): transcribe palabras contenidas en imagenes naturales, incluyendo rotulos, carteles y senalizacion.
+- Salida image-to-text: recibe una imagen y devuelve la cadena de texto reconocida.
+- Evaluacion en benchmarks estandar de STR: IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los subconjuntos de Union14M-L (curve, multi-oriented, artistic).
+- No se documenta soporte de tool calling ni function calling (no aplica a un modelo de vision especializado).
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles en la informacion proporcionada; el entrenamiento con MJSynth y SynthText sugiere un sesgo hacia texto en caracteres latinos, pero no se confirma.
+- No se documentan modos especiales como thinking mode, vision general o audio; la unica modalidad de salida es texto transcrito.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo transcribe líneas de texto recortadas de facturas, formularios o recibos, siempre que se le pasen como imágenes individuales y se respete el protocolo de comparación en minúsculas.
-- Lectura de matrículas y señalización: útil en sistemas de control de acceso o inventario de vehículos donde la cadena a reconocer es corta y alfanumérica, aprovechando la cobertura de dígitos y letras.
-- Extracción de texto en capturas de pantalla: para pipelines de accesibilidad o indexación de imágenes de interfaz, alimentando el modelo con recortes de la región de texto.
-- Preprocesado en sistemas de OCR de dos etapas: como detector-recortador previo seguido de CLIP4STR para la fase de reconocimiento, ya que su naturaleza de modelo STR encaja en arquitecturas cascada.
-- Análisis de imágenes de producto y catálogo: lectura de etiquetas, precios y marcas en fotos de e-commerce, con la salvedad de que el entrenamiento sintético puede degradar el rendimiento en dominios muy distintos.
-- Evaluación comparativa de baselines STR: al estar convertido y verificado contra la implementación original, sirve como referencia reproducible en experimentos académicos sobre reconocimiento de texto.
-- Prototipado rápido con la librería TysirAI: la carga en una línea y la interfaz declarativa permiten integrar el reconocimiento en demos sin gestionar checkpoints ni dependencias del repositorio original.
+- Digitalizacion de documentos y facturas escaneadas: el modelo puede extraer palabras de recortes de imagen con texto impreso, integrándose en pipelines de OCR para digitalizar archivos fisicos con una precision declarada del 96,83 % en IIIT5K.
+- Lectura de matricula y senalizacion en imagenes de trafico: adecuado para sistemas de reconocimiento de placas o carteles viales, aunque con cautela por el bajo rendimiento en dominios alejados del sintetico (26,0 % en multi-oriented de Union14M-L).
+- Indexacion de contenido visual en plataformas multimedia: permite generar metadatos textuales a partir de texto presente en miniaturas, capturas y fotos, facilitando la busqueda semantica sobre imagenes.
+- Automatizacion de la entrada de datos en formularios: a partir de fotografias de campos rellenados o etiquetas, el modelo transcribe el texto para rellenar bases de datos sin intervencion manual.
+- Preprocesamiento para sistemas RAG multimodales: la transcripcion de texto en imagenes complementa la extraccion de informacion de documentos escaneados antes de alimentar un indice vectorial.
+- Control de calidad en lineas de produccion: lectura de codigos, numeros de lote o etiquetas en fotografias industriales, con despliegue ligero gracias a sus 158 millones de parametros y 0,6 GB de pesos.
+- Moderacion de contenido y deteccion de texto ofensivo en imagenes: la transcripcion previa permite aplicar filtros de texto sobre el contenido visual de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta la verificación de fidelidad de la conversión (salida idéntica a la implementación original con `atol=0`, `rtol=0`), pero no incluye métricas de precisión sobre conjuntos de evaluación estándar como IIIT5K, SVT, IC13 o CUTE80.
+Resultados declarados por el autor en la model card (model-index). El campo `verified` es `false` en todas las metricas, por lo que deben tratarse como datos no verificados de forma independiente.
+
+| Dataset | Word accuracy | 1 - NED |
+|---|---|---|
+| IIIT5K | 96,83 | 99,01 |
+| SVT | 94,44 | 97,48 |
+| IC03 | 95,32 | 96,92 |
+| IC13 | 95,16 | 97,15 |
+| IC15 | 83,53 | 92,11 |
+| SVTP | 90,39 | 95,11 |
+| CUTE80 | 94,44 | 97,48 |
+| SVHN | 68,74 | 70,05 |
+| COCO-Text-V2 (valid) | 68,93 | 80,75 |
+| TextZoom | 92,11 | 95,91 |
+| Union14M-L curve | 70,65 | 87,16 |
+| Union14M-L multi-oriented | 26,00 | 39,80 |
+| Union14M-L artistic | 62,78 | 86,64 |
+
+No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP32, aproximadamente 0,63 GB solo para pesos (158 M parámetros × 4 bytes); en FP16, unos 0,32 GB. Con activaciones y el codificador CLIP incluido, un presupuesto de 2-4 GB es holgado para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas. Para lotes grandes conviene una GPU de datacenter.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier modelo con 4 GB o más (GTX 1650, RTX 3050 en adelante).
-- Opciones de despliegue: la vía documentada es la librería TysirAI (`tysirai.load`). No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que además no son adecuadas para un modelo de reconocimiento visual.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al tratarse de un modelo de 158 millones de parametros en fp32, los pesos ocupan aproximadamente 0,6 GB; en fp16 o bf16 se reduce a unos 0,3 GB, y en int8 a unos 0,16 GB. La VRAM total depende del tamano de lote y de la resolucion de imagen de entrada, pero en cualquier caso es inferior a 2 GB en configuraciones tipicas.
+- GPU recomendadas: cualquier GPU moderna es suficiente. Una RTX 4090, RTX 3090 o incluso una RTX 3060 pueden ejecutar el modelo con holgura. Para despliegues en servidor, A100 o H100 no son necesarias pero funcionarian sin problema.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con al menos 2 GB de VRAM, e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: al usar una libreria propietaria (`tysirai`), no se documenta soporte directo en vLLM, llama.cpp, Ollama o TGI. El despliegue requerira el runtime especifico del autor o una integracion manual a partir de los pesos safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CLIP4STR-B-Synth-STR (este) | 158,3 M | no disponible | STR | Apache-2.0 | Hugging Face (TysirAI) |
-| CLIP4STR original (VL4STR, checkpoint oficial) | no disponible en la informacion | no disponible | STR | según repositorio VamosC/CLIP4STR | GitHub releases |
-| CLIP ViT-B/16 (openai/clip-vit-base-patch16) | ~150 M (codificador visual) | 77 tokens de texto | Vision-language general | MIT | Hugging Face |
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos alternativos de reconocimiento de texto en escena (como PARSeq, ABINet o TRBA) en los mismos benchmarks, por lo que no es posible establecer una comparativa cuantitativa fiable. A continuacion se indican las dimensiones que si pueden compararse estructuralmente:
 
-La comparación con otros reconocedores STR (PARSeq, TrOCR, ABINet) no está disponible en la información proporcionada, por lo que no se incluyen cifras de rendimiento comparado.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CLIP4STR-B-Synth-STR | 158.256.318 | no aplica (vision) | Apache-2.0 | Hugging Face (libreria tysirai) |
+| Alternativas STR (PARSeq, ABINet, TRBA) | no disponible | no aplica | no disponible | no disponible |
+
+No disponible para una comparativa de rendimiento, contexto y licencia con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con datos sintéticos (MJSynth y SynthText): el rendimiento en imágenes reales puede ser inferior al de modelos ajustados con datos reales, y no se aportan métricas que lo cuantifiquen.
-- La licencia de los datos de entrenamiento es desconocida (`training_data: unknown`), lo que introduce incertidumbre sobre la procedencia y posibles restricciones de uso comercial de los pesos derivados.
-- El tokenizador se carga desde `openai/clip-vit-base-patch16`, repositorio que no declara licencia en el Hub; el código de CLIP del que proviene es MIT, pero conviene verificar la cadena de licencias antes de un despliegue comercial.
-- El modelo predice 94 caracteres, pero el protocolo de evaluación compara en minúsculas y sin puntuación; las mayúsculas y signos generados pueden no ser fiables.
-- Cobertura idiomática no documentada: no es adecuado para alfabetos no latinos (cirílico, árabe, CJK) sin verificación previa.
-- Riesgo de alucinación en el sentido de transcripciones incorrectas: al ser un decodificador autorregresivo, puede generar secuencias plausibles pero erróneas en imágenes borrosas o con texto ocluido.
-- No es un modelo conversacional ni de propósito general: no admite tool calling, agentes ni razonamiento multi-paso.
-- Dependencia de la librería TysirAI y del commit fijado de CLIP: cambios en esos repositorios pueden romper la carga del modelo.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del funcionamiento en producción.
+- Sesgos conocidos: el entrenamiento exclusivo con datos sinteticos (MJSynth y SynthText) puede introducir un sesgo hacia tipografias y condiciones de iluminacion propias de esas fuentes, con degradacion en texto real de dominios no representados.
+- Riesgo de alucinacion: como todo modelo generativo de transcripcion, puede producir caracteres o palabras plausibles que no aparecen en la imagen, especialmente en recortes de baja calidad o con texto parcialmente ocluido.
+- Limitaciones de contexto o idioma: no se documentan los idiomas soportados; el uso de MJSynth y SynthText sugiere un enfoque en caracteres latinos, pero no se confirma. El rendimiento en texto multi-orientado es muy bajo (26,0 % de word accuracy en Union14M-L multi-oriented), lo que limita su uso en escenas no frontales.
+- Restricciones de licencia para uso comercial: la licencia Apache-2.0 permite uso comercial de codigo y pesos, pero la procedencia de los datos de entrenamiento figura como desconocida, lo que puede plantear riesgos legales en despliegues comerciales que requieran trazabilidad del dataset.
+- Caveats para produccion: las metricas de benchmark estan marcadas como no verificadas (`verified: false`), por lo que conviene validar el modelo con datos propios antes de desplegarlo. Ademas, la dependencia de una libreria propietaria (`tysirai`) puede limitar la portabilidad y la integracion con herramientas estandar del ecosistema.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/CLIP4STR-B-Synth-STR
-- Paper: https://arxiv.org/abs/2305.14014
-- Código original: https://github.com/VamosC/CLIP4STR
-- Pesos originales: https://github.com/VamosC/CLIP4STR/releases/download/1.0.0/clip4str_base16x16_synth_a5e3386222.ckpt
-- Codificador CLIP: https://huggingface.co/openai/clip-vit-base-patch16
+- Modelo en Hugging Face: https://huggingface.co/tysirai/CLIP4STR-B-Synth-STR
+- Paper CLIP4STR: https://arxiv.org/abs/2305.14014
+- Leaderboard de resultados STR del autor: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
+- Dataset MJSynth: no disponible como enlace directo en la informacion proporcionada
+- Dataset SynthText: no disponible como enlace directo en la informacion proporcionada

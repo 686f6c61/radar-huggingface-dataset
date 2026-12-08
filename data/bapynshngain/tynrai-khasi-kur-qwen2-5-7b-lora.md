@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Tynrai-Khasi-Kur-Qwen2.5-7B-LoRA es un adaptador LoRA publicado por el usuario Bapynshngain sobre el modelo base Qwen2.5-7B-Instruct, en su variante ya cuantizada a 4 bits distribuida por Unsloth (unsloth/Qwen2.5-7B-Instruct-unsloth-bnb-4bit). El nombre sugiere un ajuste fino orientado a las lenguas khasi y kur, aunque la model card disponible no documenta el corpus ni el objetivo exacto del entrenamiento. El repositorio tiene un tamano de 0,3 GB, coherente con un adaptador LoRA y no con un modelo completo.
+Tynrai-Khasi-Kur-Qwen2.5-7B-LoRA es un adaptador LoRA (PEFT) desarrollado por el usuario Bapynshngain que se aplica sobre el modelo base Qwen/Qwen2.5-7B-Instruct. Su propósito declarado, según los tags del repositorio, es el trabajo con la lengua khasi (código `kha`), genealogía y GraphRAG, lo que lo sitúa en el ámbito de los modelos de nicho para lenguas de bajos recursos y para tareas de recuperación estructurada de conocimiento.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad declarada con transformers y text-generation-inference. El acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo. En el momento de la informacion disponible no registra descargas ni likes, y no se ha publicado informacion sobre benchmarks, datos de entrenamiento ni evaluaciones.
+El adaptador se ha entrenado con QLoRA y la librería Unsloth, una combinación habitual para ajustar modelos de 7B en hardware de consumo. Al ser un adaptador y no un modelo completo, requiere cargar el modelo base Qwen2.5-7B-Instruct y aplicar los pesos LoRA encima; el repositorio ocupa aproximadamente 0,3 GB, coherente con un adaptador de rango bajo sobre un transformer de 7B.
 
-Por su naturaleza (adaptador LoRA sobre un Qwen2.5-7B-Instruct cuantizado), resulta relevante para quien quiera experimentar con ajuste fino de bajo coste en lenguas de bajos recursos, pero no debe considerarse un modelo listo para produccion sin una evaluacion propia previa: la documentacion publicada es practicamente inexistente.
+La relevancia del proyecto es doble: por un lado, aborda una lengua minoritaria (khasi, hablada principalmente en Meghalaya, India) para la que existen pocos recursos de ajuste fino publicados; por otro lado, integra el paradigma GraphRAG para consultas genealógicas. No obstante, el modelo está publicado con licencia CC BY-NC 4.0, con acceso restringido (gated) y con un volumen de descargas muy bajo, lo que limita su uso en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con adaptador LoRA sobre Qwen2.5-7B-Instruct |
-| Parametros totales | 7B en el modelo base; el adaptador LoRA ocupa 0,3 GB en el repositorio |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-7B-Instruct soporta hasta 32.768 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | base en 4 bits (bnb-4bit via Unsloth); el adaptador se distribuye en safetensors |
-| Idiomas soportados | en (segun los tags del repositorio); el nombre sugiere khasi y kur, sin confirmacion documental |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA); requiere el modelo base cuantizado para su uso |
-| Libreria | transformers |
-| Acceso | restringido (gated) |
-| Tamano del repositorio | 0,3 GB |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (PEFT) |
+| Parámetros totales | 7B en el modelo base; el adaptador LoRA añade un subconjunto no especificado |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información del adaptador; el modelo base Qwen2.5-7B-Instruct soporta hasta 32 768 tokens (ampliable) |
+| Tipos de cuantización | no disponible para el adaptador; el modelo base admite cuantizaciones estándar (GGUF, AWQ, GPTQ) |
+| Idiomas soportados | en (inglés) según la model card; tag `kha` (khasi) asociado al propósito del ajuste |
+| Licencia | cc-by-nc-4.0 (no comercial) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado sobre Qwen2.5-7B-Instruct en su version cuantizada a 4 bits de Unsloth. La arquitectura subyacente es un transformer decoder-only de la familia Qwen2, con 7.000 millones de parametros en el modelo base. El adaptador anade matrices de bajo rango sobre las capas del transformer, de modo que solo se actualizan esos parametros durante el ajuste fino, lo que explica el reducido tamano del repositorio (0,3 GB).
+El adaptador se monta sobre Qwen2.5-7B-Instruct, un transformer decoder-only con atención por ventanas deslizantes combinada con atención completa global, RoPE y normalización RMSNorm, entrenado por Alibaba con un corpus multilingüe de varios billones de tokens y posteriormente alineado mediante SFT y DPO. El adaptador en sí es un LoRA de bajo rango, entrenado con QLoRA (cuantización de 4 bits del modelo base durante el ajuste) y la librería Unsloth, que optimiza el uso de memoria y acelera el entrenamiento en GPUs de consumo.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni de innovaciones tecnicas especificas. Los tags del repositorio mencionan las librerias unsloth y trl, lo que es coherente con un flujo de trabajo tipico de fine-tuning eficiente (Unsloth para el entrenamiento acelerado y TRL para el alineamiento supervisado o preferencias). Cualquier detalle adicional sobre hiperparametros, rangos LoRA o datos utilizados no esta disponible.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, el rango del LoRA, el alpha, la tasa de aprendizaje ni si se aplicó RLHF o DPO adicional sobre el adaptador. Tampoco se detalla la estrategia de GraphRAG (construcción del grafo, esquema de entidades, recuperación) más allá de la etiqueta del repositorio. La combinación de QLoRA + Unsloth sugiere un ajuste de bajo coste orientado a un dominio concreto (genealogía khasi) más que a una mejora general del modelo.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva heredada del base Qwen2.5-7B-Instruct.
-- Razonamiento y respuesta a instrucciones, al estar construido sobre una variante Instruct.
-- Generacion de codigo y matematicas basicas, capacidades propias del modelo base.
-- Soporte de tool calling / function calling heredado de Qwen2.5-Instruct (no verificado tras el ajuste LoRA).
-- Capacidades multilingues limitadas segun los tags (solo en declarado); el nombre del modelo sugiere orientacion a khasi y kur, pero no hay documentacion que lo confirme.
-- No se documentan capacidades de vision, audio ni modo thinking.
-- No se dispone de informacion sobre soporte de agentes o razonamiento multi-paso especifico de este adaptador.
+- Generación de texto conversacional heredada del modelo base Qwen2.5-7B-Instruct.
+- Ajuste específico orientado a la lengua khasi (tag `kha`), aunque la model card declara únicamente inglés como idioma soportado.
+- Soporte declarado para GraphRAG: consultas sobre grafos de conocimiento, presumiblemente en contextos genealógicos.
+- Genealogía: razonamiento sobre relaciones familiares y linajes, según los tags del repositorio.
+- Tool calling y function calling: no confirmado para el adaptador; el modelo base Qwen2.5-7B-Instruct los soporta de forma nativa.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas tras el ajuste; disponibles en el modelo base.
+- Capacidades multilingües: limitadas según la model card (solo `en` declarado); el modelo base es multilingüe, pero el ajuste puede haber degradado otros idiomas.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Experimentacion con lenguas de bajos recursos: el adaptador puede emplearse como punto de partida para evaluar como responde un Qwen2.5-7B ajustado a khasi o kur, comparando con el modelo base sin ajustar.
-- Prototipado de asistentes conversacionales en entornos de investigacion: al ser un LoRA pequeno (0,3 GB), permite iterar rapidamente sobre el modelo base sin reentrenar los 7B completos.
-- Fine-tuning incremental: sirve como ejemplo de pipeline Unsloth + TRL para equipos que quieran replicar el flujo en otras lenguas o dominios.
-- Evaluacion academica de adaptadores LoRA: util para estudios comparativos sobre la eficacia del ajuste de bajo rango en modelos de 7B.
-- Despliegue de bajo coste en TGI: al declararse compatible con text-generation-inference, puede servirse junto al base cuantizado en una unica GPU consumer.
-- Base para experimentos de alineamiento: al haberse entrenado con TRL, puede reutilizarse como punto de partida para DPO o RLHF en la misma lengua.
-- Demostraciones y pruebas de concepto: dado su reducido tamano y licencia permisiva, es adecuado para talleres y entornos docentes donde no se requiere calidad de produccion.
+- Consulta genealógica asistida: el adaptador puede responder preguntas sobre linajes y parentescos en khasi, apoyándose en el modelo base para la generación y en un grafo de conocimiento externo para la verificación de hechos. Es adecuado por su ajuste específico al dominio, aunque requiere validación humana.
+- Digitalización de archivos familiares: uso del modelo para estructurar registros históricos en khasi y transformarlos en tripletas (persona, relación, persona) que alimenten un grafo. Encaja por el enfoque GraphRAG declarado.
+- Preservación lingüística: generación y paráfrasis de textos en khasi para proyectos de documentación de lenguas minoritarias, aprovechando el ajuste sobre Qwen2.5-7B-Instruct.
+- Asistente conversacional de bajo coste: despliegue del adaptador sobre el modelo base cuantizado en una GPU de consumo para prototipos de chat en inglés con sesgo hacia el dominio genealógico.
+- Investigación académica en NLP de bajos recursos: punto de partida para experimentos de ajuste LoRA sobre lenguas minoritarias, comparando con otros adaptadores del mismo modelo base.
+- Enriquecimiento de bases de datos históricas: extracción de entidades y relaciones de documentos en khasi para su integración en pipelines de GraphRAG, con revisión posterior por parte de expertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base en 4 bits requiere aproximadamente 5-6 GB de VRAM para los pesos, mas overhead de contexto y activaciones; el adaptador anade un consumo marginal.
-- GPU recomendadas: RTX 3090, RTX 4090, A10G, L4 o superiores para inferencia comoda; A100/H100 solo si se necesita alto throughput o contexto largo.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas (por ejemplo RTX 3060 Ti, RTX 4060 Ti, RTX 4070) usando el base en 4 bits.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador, text-generation-inference (declarado compatible), y potencialmente llama.cpp/Ollama si se fusiona y convierte el adaptador a GGUF (no documentado).
+- El adaptador LoRA ocupa aproximadamente 0,3 GB; el modelo base Qwen2.5-7B-Instruct requiere cargarse aparte.
+- VRAM estimada para inferencia en FP16: en torno a 15-16 GB para el modelo base más el adaptador, más overhead de activaciones y caché KV.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 8-9 GB; en 4 bits (GPTQ/AWQ/GGUF Q4): en torno a 5-6 GB.
+- GPU recomendadas: A100 40/80 GB, H100 para despliegues concurrentes; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 (16-24 GB) para cuantización 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB o superior con cuantización de 4 bits y contexto reducido.
+- Opciones de despliegue: vLLM y TGI con soporte de adaptadores LoRA; llama.cpp/Ollama requieren fusionar el adaptador con el modelo base y convertir a GGUF; transformers + PEFT para prototipos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Tynrai-Khasi-Kur-Qwen2.5-7B-LoRA | 7B (base) + LoRA | no disponible | Apache 2.0 | Gated en HF | Adaptador de bajo rango, sin benchmarks |
-| Qwen2.5-7B-Instruct | 7B | 32.768 tokens (segun documentacion del base) | Apache 2.0 | Publico en HF | Modelo base sin ajuste |
-| Qwen2.5-7B (base) | 7B | 32.768 tokens (segun documentacion del base) | Apache 2.0 | Publico en HF | Version no instruida |
-| Llama 3.1 8B Instruct | 8B | 128.000 tokens | Llama 3.1 Community License | Gated en HF | Alternativa de tamano similar con licencia mas restrictiva |
+| Tynrai-Khasi-Kur-Qwen2.5-7B-LoRA | 7B (base) + LoRA | 32 768 (base) | CC BY-NC 4.0 | Khasi, genealogía, GraphRAG | Gated en HF |
+| Qwen/Qwen2.5-7B-Instruct | 7B | 32 768 (ampliable) | Apache 2.0 (según versión) | Propósito general, multilingüe | Pública en HF |
+| Adaptadores LoRA para lenguas minoritarias (varios autores) | 7B (base) | Según base | Variable | Ajuste lingüístico de nicho | Variable |
+| Modelos específicos para genealogía (p. ej., ajustes sobre Llama/Mistral) | 7-8B | 8 000-32 000 | Variable | Extracción de relaciones familiares | Variable |
 
-La comparativa se limita a datos publicos del modelo base; no hay informacion de rendimiento especifica del adaptador que permita una comparacion cuantitativa.
+La comparación directa con alternativas específicas para khasi no está disponible en la información proporcionada; el principal referente es el propio modelo base, que supera al adaptador en cobertura idiomática y licencia permisiva, mientras que el adaptador aporta especialización de dominio.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: no hay model card detallada, ni datos de entrenamiento, ni evaluaciones publicadas.
-- Riesgo elevado de alucinacion y de degradacion del rendimiento respecto al base, al no haberse validado el ajuste.
-- Idiomas: solo se declara en; el soporte de khasi y kur es una inferencia a partir del nombre, no una garantia.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
-- Requiere el modelo base cuantizado de Unsloth para funcionar; no es un modelo autonomo.
-- Sin descargas ni likes: no hay evidencia de uso o validacion por parte de la comunidad.
-- Licencia Apache 2.0 permisiva para uso comercial, pero la ausencia de evaluacion hace arriesgado su despliegue en produccion sin pruebas propias.
-- No se documentan sesgos especificos; hereda los del base Qwen2.5-7B-Instruct.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial del adaptador; cualquier despliegue en producción con fines lucrativos requiere autorización expresa.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que añade fricción a la reproducibilidad y a la integración en pipelines automatizados.
+- Idioma declarado únicamente inglés (`en`): aunque el propósito sea el khasi, la model card no garantiza un rendimiento fiable en esa lengua; conviene evaluarlo empíricamente.
+- Riesgo de alucinación en genealogía: las relaciones familiares generadas pueden ser plausibles pero falsas; es imprescindible verificar contra fuentes documentales o el grafo de conocimiento.
+- Sesgos heredados del modelo base Qwen2.5, especialmente en temas culturales y de representación de lenguas minoritarias.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base ni de degradación en tareas generales.
+- Volumen de descargas muy bajo (40) y ausencia de likes: escasa validación comunitaria; el proyecto debe considerarse experimental.
+- Fecha de creación en el repositorio (2026-11-18) posterior a la fecha actual de referencia habitual; verificar la integridad y procedencia de los pesos antes de usarlos.
+- No se documentan hiperparámetros del LoRA ni el dataset, lo que dificulta la auditoría y la reproducción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Bapynshngain/Tynrai-Khasi-Kur-Qwen2.5-7B-LoRA
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct-unsloth-bnb-4bit
-- Repositorio Unsloth: https://github.com/unslothai/unsloth
-- Repositorio TRL: https://github.com/huggingface/trl
-- Documentacion de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Librería PEFT: https://github.com/huggingface/peft
+- Unsloth: https://github.com/unslothai/unsloth
+- Documentación de Qwen2.5: https://qwen.readthedocs.io/

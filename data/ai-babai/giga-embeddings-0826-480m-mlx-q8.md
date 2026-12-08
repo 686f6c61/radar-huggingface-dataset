@@ -2,97 +2,118 @@
 
 ## Resumen
 
-Giga Embeddings 0826 480M MLX Q8 es una cuantización de 8 bits del modelo de embeddings `ai-sage/Giga-Embeddings-instruct-480M-0826`, realizada de forma independiente por el usuario `ai-babai` para ejecución local en Apple Silicon mediante MLX. El modelo original pertenece a la familia GigaEmbeddings, desarrollada por `ai-sage` sobre la base de un LLM decoder-only (GigaChat-3B en las versiones grandes, aunque esta variante de 480M es la más compacta de la familia). Está diseñado específicamente para búsqueda semántica, RAG, similitud de textos, clustering y clasificación en ruso e inglés, con una ventana de contexto de 8192 tokens y una dimensión de embedding de 1024.
+Giga Embeddings 0826 480M MLX Q8 es una cuantización de 8 bits del modelo de embeddings `ai-sage/Giga-Embeddings-instruct-480M-0826`, publicada por el usuario independiente ai-babai y empaquetada específicamente para Apple Silicon mediante la librería MLX. El modelo original lo desarrolla ai-sage y se describe en el paper arXiv:2608.23806 como un encoder basado en mezcla de expertos (MoE) orientado a embeddings de alto rendimiento; esta versión concreta conserva el encoder `qwen3_bidirec` de 483.717.632 parámetros y lo distribuye en formato safetensors cuantizado de forma afín directa desde BF16 con tamaño de grupo 64.
 
-La relevancia de esta versión Q8 radica en su reducido tamaño (0,525 GB de descarga) y su bajo consumo de memoria Metal (1,339 GB en una prueba de 16 textos de 1024 tokens), lo que la convierte en una opción práctica para entornos locales en Mac. El autor reporta una preservación de calidad frente al modelo BF16 nativo: el cambio agregado en NDCG@10 es de +0,00289, sin regresión medida en su conjunto de pruebas congelado. El modelo original alcanza un Russian MTEB de 70,98 según el paper de los autores.
+El problema que resuelve es el despliegue local de búsqueda semántica y RAG en ruso e inglés sobre hardware de Apple, donde el consumo de memoria unificado es el factor limitante. Frente al modelo nativo en BF16 para MLX, el artefacto Q8 reduce la descarga de 0,978 GB a 0,525 GB (46 % menos) y el pico de memoria Metal de 1,792 GB a 1,339 GB (25 % menos) en una prueba con 16 textos de 1024 tokens, manteniendo una similitud coseno mínima de 0,992867 y media de 0,998627 respecto al BF16 nativo.
+
+Es relevante ahora porque permite ejecutar un encoder de 1024 dimensiones y 8192 tokens de contexto máximo en un Mac sin GPU dedicada, con un tiempo típico de 0,071 s por texto de 512 tokens en un M4 Pro y un throughput de 6,38 documentos/s en lotes de 16 textos de 1024 tokens. La licencia MIT del modelo original facilita su uso comercial, aunque se trata de una conversión no oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only con atención bidireccional (tag `qwen3_bidirec`), derivada de Giga-Embeddings-instruct-480M-0826 |
-| Parametros totales | 136.090.112 (comercialmente denominado 480M) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | Q8 (8-bit affine, group size 64) |
+| Arquitectura | Transformer encoder bidireccional `qwen3_bidirec` (modelo original descrito como MoE en el paper) |
+| Parametros totales | 483.717.632 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8192 tokens (longitud máxima de secuencia) |
+| Tipos de cuantizacion | Q8 afín directa desde BF16, group size 64 (8 bits) |
 | Idiomas soportados | Ruso (ru), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (MLX), con `manifest.json` para inventario y hashes SHA-256 |
+| Formato de pesos | safetensors (MLX), 0,525 GB; existe release GGUF separada del mismo autor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Giga-Embeddings-instruct-480M-0826` pertenece a la familia GigaEmbeddings, que según el paper de referencia (arXiv:2608.23806) se entrena mediante un pipeline de tres etapas: preentrenamiento contrastivo a gran escala sobre corpus web, ajuste fino con hard negatives y tuning por instrucciones multitarea. La arquitectura es decoder-only con atención bidireccional, una configuración que permite generar embeddings contextuales de alta calidad. El modelo produce vectores de 1024 dimensiones mediante pooling de atención latente (latent-attention pooling), según la descripción del paper original de GigaEmbeddings (arXiv:2510.22369).
+El modelo base es un encoder `qwen3_bidirec`, es decir, una variante de Qwen3 con atención bidireccional adaptada a la extracción de representaciones (feature-extraction) en lugar de generación autorregresiva. El paper de ai-sage lo enmarca como un encoder de mezcla de expertos para embeddings de texto de alto rendimiento, con una dimensión de embedding de 1024. El uso previsto distingue entre consultas y documentos: las consultas requieren una instrucción explícita (por ejemplo, "Given a question, retrieve passages that answer the question"), mientras que los documentos se codifican sin prefijo.
 
-Esta versión MLX Q8 es una conversión directa del modelo BF16 original, cuantizada con affine Q8 y group size 64. El autor no ha reentrenado el modelo; solo ha convertido los pesos y verificado la preservación de la calidad de recuperación mediante pruebas locales. No se dispone de información detallada sobre el número exacto de tokens de entrenamiento ni la composición del dataset para esta variante de 480M, más allá de la mezcla de ruso e inglés mencionada en la documentación.
+Esta release no entrena el modelo: aplica cuantización afín de 8 bits con tamaño de grupo 64 directamente sobre los pesos BF16 y los convierte al formato MLX. El autor documenta la revisión base `2d0c1a92716eef0e5b6972df85b5883eb5b4f57a`, el commit del conversor `dfbc6a375ccdb637d1932529acbcfbf4db5025b6` y hashes SHA-256 en `manifest.json` para reproducibilidad. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica y recuperación de información.
-- Soporte de RAG (retrieval-augmented generation) mediante codificación separada de consultas y documentos.
-- Cálculo de similitud coseno entre textos para clustering, deduplicación y clasificación.
-- Multilingüe limitado a ruso e inglés, con instrucciones específicas para consultas (las queries requieren un prefijo de instrucción explícito; los documentos no llevan prefijo).
-- Longitud de contexto de 8192 tokens, adecuada para párrafos largos o documentos extensos.
-- No incluye capacidades de generación de texto, tool calling, agentes, visión ni audio; es exclusivamente un modelo de embeddings.
+- Generación de embeddings de texto de 1024 dimensiones para similitud semántica y recuperación.
+- Búsqueda semántica y recuperación de pasajes (retrieval) en ruso e inglés.
+- Codificación asimétrica consulta/documento con instrucción explícita en la consulta.
+- Soporte de RAG (generación aumentada por recuperación) como componente de indexación y búsqueda.
+- Agrupamiento (clustering) y clasificación de textos a partir de representaciones vectoriales.
+- Procesamiento de secuencias de hasta 8192 tokens, adecuado para documentos largos.
+- Ejecución local en Apple Silicon mediante MLX, sin dependencia de servicios en la nube.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Búsqueda semántica en ruso: permite indexar documentos en ruso y recuperar pasajes relevantes a partir de consultas en lenguaje natural, gracias a su entrenamiento específico en ruso y su ventana de 8192 tokens.
-- RAG para documentación técnica o legal: se puede integrar en un pipeline de generación aumentada por recuperación, codificando documentos y consultas por separado y usando la similitud coseno para seleccionar los fragmentos más relevantes antes de pasarlos a un LLM generativo.
-- Clasificación de textos: los embeddings de 1024 dimensiones pueden alimentar clasificadores ligeros (regresión logística, SVM) para tareas como análisis de sentimiento o categorización de contenido en ruso e inglés.
-- Deduplicación de contenidos: comparar embeddings de artículos, noticias o entradas de base de datos para detectar duplicados o variantes casi idénticas, aprovechando la alta concordancia top-1 (98,44% frente al modelo BF16).
-- Sistemas de recomendación basados en contenido: representar ítems (productos, artículos, vídeos) como vectores y calcular similitudes para sugerir elementos relacionados.
-- Moderación o filtrado de contenido: clasificar textos según su temática o toxicidad mediante embeddings y un clasificador entrenado sobre ellos, con la ventaja de ejecutarse localmente en Mac sin enviar datos a la nube.
+- Búsqueda semántica local en macOS: indexar una base documental en ruso o inglés y recuperar pasajes relevantes con similitud coseno, aprovechando que el modelo cabe en 1,339 GB de memoria Metal y funciona sin GPU dedicada.
+- RAG sobre documentación interna: usar el modelo como recuperador en un pipeline que alimente a un LLM generativo, con codificación de documentos sin prefijo y consultas con instrucción para mejorar la precisión del retrieval.
+- Clasificación de tickets de soporte: generar embeddings de cada ticket y entrenar un clasificador ligero encima, con throughput de 6,38 documentos/s en lotes de 1024 tokens suficiente para volúmenes moderados.
+- Deduplicación y agrupamiento de corpus: calcular embeddings de un conjunto de textos y aplicar clustering para detectar duplicados o temas, usando la ventana de 8192 tokens para documentos completos.
+- Motor de búsqueda para aplicaciones de escritorio en Mac: integrar la librería `giga-embeddings-mlx` en una app nativa y realizar búsquedas en tiempo real con latencias de ~0,071 s por texto de 512 tokens en un M4 Pro.
+- Filtrado semántico previo a un reranker: usar el modelo como primera etapa de recuperación barata en memoria y disco (0,525 GB) antes de aplicar un modelo de reranking más costoso.
+- Análisis de similitud entre documentos bilingües ru/en: comparar textos en ambos idiomas en el mismo espacio vectorial para tareas de alineación o detección de traducciones.
 
 ## Benchmarks y rendimiento
 
-El modelo original (BF16) alcanza un Russian MTEB de 70,98 según el paper de los autores. El autor de la cuantización Q8 no ha reejecutado el suite completo de MTEB, pero ha realizado una comprobación local de preservación de la calidad de recuperación. Los resultados disponibles son:
+Los datos disponibles corresponden a la verificación de preservación de la cuantización realizada por ai-babai, no a una repetición completa de MTEB sobre Q8. El resultado oficial de MTEB en ruso (70,98) pertenece al modelo original en BF16.
 
-| Modelo | Russian MTEB (original BF16) | Comprobación Q8 (NDCG@10 Δ vs BF16 MLX) |
-|---|---|---|
-| Giga Embeddings 0826 480M Q8 | 70,98 | +0,00289 |
-| Giga Embeddings 0826 3B Q8 | 74,56 | +0,00181 |
-| Giga Embeddings 0826 10B-A1.8B Q8 | 74,98 | −0,00046 |
+| Metrica | Valor |
+|---|---|
+| MTEB ruso (modelo original BF16, paper) | 70,98 |
+| Cambio agregado NDCG@10 vs MLX BF16 nativo | +0,00289 |
+| Coseno mínimo / medio de vectores vs BF16 nativo | 0,992867 / 0,998627 |
+| Acuerdo top-1 | 98,44 % |
+| Solapamiento medio top-10 | 96,72 % |
+| Descarga (Q8 vs BF16 nativo) | 0,525 GB vs 0,978 GB (46 % menos) |
+| Pico de memoria Metal (16 textos de 1024 tokens) | 1,339 GB vs 1,792 GB (25 % menos) |
+| Tiempo por texto de 512 tokens (M4 Pro) | 0,071 s |
+| Throughput en lote (16 textos de 1024 tokens) | 6,38 documentos/s |
 
-Además, en la prueba local del autor: tiempo típico de 0,071 s para un texto de 512 tokens en un M4 Pro, y velocidad de 6,38 documentos/s para 16 textos de 1024 tokens. La similitud coseno mínima/media frente al modelo BF16 nativo es de 0,992867 / 0,998627, con una concordancia top-1 del 98,44% y una superposición media top-10 del 96,72%. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) porque se trata de un modelo de embeddings, no generativo.
+Comparativa interna de la familia MLX Q8 publicada por el mismo autor:
+
+| Modelo | Descarga Q8 | MTEB ruso original | Chequeo de retrieval Q8 |
+|---|---:|---:|---:|
+| 3B MLX Q8 | 3,755 GB | 74,56 | NDCG@10 Δ +0,00181 |
+| 480M MLX Q8 | 0,525 GB | 70,98 | NDCG@10 Δ +0,00289 |
+| 10B-A1.8B MLX Q8 | 11,144 GB | 74,98 | Δ agregado −0,00046 |
 
 ## Requisitos de hardware
 
-- Diseñado exclusivamente para Apple Silicon (macOS) mediante MLX; no hay soporte CUDA ni para GPUs NVIDIA.
-- Pico de memoria Metal medido: 1,339 GB para 16 textos de 1024 tokens, lo que indica que cabe en Mac con 8 GB de RAM unificada o más.
-- Tamaño de descarga: 0,525 GB; el repositorio ocupa 0,5 GB.
-- Inferencia típica: 0,071 s por texto de 512 tokens en un M4 Pro; 6,38 documentos/s en lote de 16 textos de 1024 tokens.
-- Despliegue mediante la librería Python `giga-embeddings-mlx` (disponible en PyPI), que gestiona la carga del modelo y la codificación.
-- No se recomienda para servidores Linux con GPUs; para esos entornos existe el modelo original BF16 en formato estándar.
+- VRAM/memoria: pico de 1,339 GB de memoria Metal para 16 textos de 1024 tokens; descarga de 0,525 GB en disco.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). El modelo está pensado para memoria unificada, no para GPUs NVIDIA o AMD.
+- Cabe en cualquier Mac con Apple Silicon; el límite práctico es la memoria unificada disponible, no la del modelo.
+- Despliegue: librería `giga-embeddings-mlx` (PyPI), cargando con `load_embedding_model("480m-q8")`. La importación directa en LM Studio u Ollama no está verificada; para esas aplicaciones el autor remite a la release GGUF de 480M.
+- Latencia y throughput: 0,071 s por texto de 512 tokens en M4 Pro; 6,38 documentos/s en lotes de 16 textos de 1024 tokens.
+- Nota: Q8 es principalmente una optimización de memoria y disco, no una mejora de velocidad garantizada frente a BF16.
 
 ## Comparativa con modelos similares
 
-Dentro de la familia Giga Embeddings 0826, las alternativas son las versiones de mayor tamaño:
+| Modelo | Parametros | Contexto | MTEB ruso | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Giga Embeddings 0826 480M MLX Q8 (esta ficha) | 483,7 M | 8192 | 70,98 (BF16 original) | MIT | Hugging Face, MLX |
+| Giga Embeddings 0826 3B MLX Q8 | no disponible | no disponible | 74,56 | MIT | Hugging Face, MLX |
+| Giga Embeddings 0826 10B-A1.8B MLX Q8 | no disponible (MoE, 1,8 B activos) | no disponible | 74,98 | MIT | Hugging Face, MLX |
+| Giga Embeddings 0826 480M GGUF | 483,7 M | no disponible | 70,98 (BF16 original) | MIT | Hugging Face, GGUF |
 
-| Modelo | Parámetros | Descarga | Russian MTEB | Contexto | Licencia |
-|---|---|---|---|---|---|
-| Giga Embeddings 0826 480M Q8 (este) | 136M | 0,525 GB | 70,98 | 8192 | MIT |
-| Giga Embeddings 0826 3B Q8 | ~3B | 3,755 GB | 74,56 | 8192 | MIT |
-| Giga Embeddings 0826 10B-A1.8B Q8 | ~10B (MoE) | 11,144 GB | 74,98 | 8192 | MIT |
-
-La versión 480M es la más pequeña y rápida, con una pérdida de calidad de unos 3,6 puntos de MTEB frente a la 3B, pero con una huella de memoria mucho menor. La versión 10B-A1.8B es la de mayor calidad, aunque el autor advierte de un "code warning" en su documentación. No se dispone de comparativas con modelos de embeddings de otros proveedores (como E5, BGE o GTE) en la información proporcionada.
+No se dispone en la información proporcionada de comparaciones con encoders de otros fabricantes (por ejemplo, familias de embeddings multilingües de terceros), por lo que esa comparación se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Cuantización independiente realizada por `ai-babai`, no es un lanzamiento oficial de `ai-sage`; el autor no ha reejecutado el suite completo de MTEB sobre los pesos Q8, solo una comprobación local de recuperación.
-- La cuantización Q8 es principalmente una optimización de memoria y disco; no se garantiza una aceleración frente al BF16 nativo.
-- El modelo solo soporta ruso e inglés; no cubre otros idiomas.
-- Las consultas requieren una instrucción explícita en el momento de la codificación; si se omite, la calidad de recuperación puede degradarse.
-- No se han documentado sesgos específicos, pero al estar entrenado con datos web en ruso e inglés, puede reflejar sesgos presentes en esos corpus.
-- Riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero la calidad de la recuperación depende de la calidad de los documentos indexados.
-- Para uso en producción, se recomienda validar el comportamiento en el conjunto de datos específico, dado que la comprobación del autor se realizó sobre un conjunto congelado limitado.
+- Solo cubre ruso e inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
+- Es un modelo de embeddings, no generativo: no responde preguntas ni genera texto por sí mismo.
+- Riesgo de recuperación sesgada o incompleta si el corpus difiere de la distribución de entrenamiento del modelo original; no se detallan sesgos específicos en la información disponible.
+- La cuantización Q8 introduce pequeñas diferencias numéricas (coseno mínimo 0,992867); aunque el chequeo no muestra regresión agregada, no se ha reejecutado MTEB completo sobre Q8.
+- Es una conversión independiente de ai-babai, no una release oficial de ai-sage; la licencia MIT se hereda del modelo original en la revisión indicada.
+- La importación directa en LM Studio u Ollama no está verificada; para esos entornos debe usarse la release GGUF.
+- Requiere hardware Apple Silicon y la librería `giga-embeddings-mlx`; no es portable a CUDA sin conversión adicional.
+- Las consultas deben llevar instrucción explícita y los documentos no; omitir esta asimetría degrada la calidad del retrieval.
+- Q8 no garantiza aceleración frente a BF16; el beneficio principal es memoria y disco.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-babai/giga-embeddings-0826-480m-mlx-q8
-- Modelo base original: https://huggingface.co/ai-sage/Giga-Embeddings-instruct-480M-0826
+- Modelo original: https://huggingface.co/ai-sage/Giga-Embeddings-instruct-480M-0826
 - Paper original: https://arxiv.org/abs/2608.23806
-- Paper de GigaEmbeddings (framework general): https://arxiv.org/pdf/2510.22369
-- Repositorio GitHub de la librería MLX: https://github.com/ai-babai/giga-embeddings-mlx
+- Paper (HTML): https://arxiv.org/html/2608.23806
+- Repositorio GitHub: https://github.com/ai-babai/giga-embeddings-mlx
 - Paquete PyPI: https://pypi.org/project/giga-embeddings-mlx/
-- Colección de modelos MLX Q8 de la familia: https://huggingface.co/collections/ai-babai/giga-embeddings-0826-for-apple-silicon-mlx-q8-6a8eec40b26f6543f5da3244
-- Informe de benchmarks y metodología: https://github.com/ai-babai/giga-embeddings-mlx/blob/main/docs/benchmarks/0826-results.md
+- Colección MLX: https://huggingface.co/collections/ai-babai/giga-embeddings-0826-for-apple-silicon-mlx-q8-6a8eec40b26f6543f5da3244
+- Release GGUF 480M: https://huggingface.co/ai-babai/giga-embeddings-0826-480m-gguf
+- Modelo 3B MLX Q8: https://huggingface.co/ai-babai/giga-embeddings-0826-3b-mlx-q8
+- Modelo 10B-A1.8B MLX Q8: https://huggingface.co/ai-babai/giga-embeddings-0826-10b-a1.8b-mlx-q8
+- Informe de benchmarks: https://github.com/ai-babai/giga-embeddings-mlx/blob/main/docs/benchmarks/0826-results.md

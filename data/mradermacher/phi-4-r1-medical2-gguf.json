@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/phi-4-R1-medical2-GGUF",
+  "slug": "mradermacher-phi-4-r1-medical2-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/phi-4-R1-medical2-GGUF",
+  "created_at": "2025-03-20T10:30:39.000Z",
+  "updated_at": "2026-12-08T20:29:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "llama",
+    "trl",
+    "sft",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 43,
+  "trending_score": 0,
+  "parameters": 14659507200,
+  "parameters_human": "14.66B",
+  "storage_bytes": 100656685536,
+  "storage_human": "100.7 GB",
+  "context_length": 16384,
+  "base_model": "c00cjz00/phi-4-R1-medical2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

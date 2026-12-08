@@ -2,82 +2,92 @@
 
 ## Resumen
 
-Esta ficha corresponde a un repositorio de cuantizacion GGUF del modelo Gemma 2 9B IT, desarrollado por Google y convertido a formato GGUF por el usuario elrashid en Hugging Face. El modelo base, google/gemma-2-9b-it, es la version ajustada por instrucciones (instruction-tuned) de Gemma 2 9B, un modelo de lenguaje de la familia Gemma 2 de Google, orientado a tareas conversacionales y de seguimiento de instrucciones.
+`elrashid/gemma-2-9b-it-GGUF` es una republicación cuantizada del modelo `google/gemma-2-9b-it`, la variante de 9.241.705.984 parámetros (aproximadamente 9,2 mil millones) de la familia Gemma 2 de Google DeepMind, publicada originalmente en junio de 2024. El autor de esta ficha, elrashid, no entrena ni modifica los pesos: se limita a convertir el checkpoint original a formato GGUF y a generar cinco variantes de cuantización para su uso con llama.cpp y derivados. El modelo base es un transformer decoder-only denso, ajustado por instrucciones (IT), con una ventana de contexto de 8.192 tokens en su configuración canónica.
 
-El proposito de este repositorio no es introducir un modelo nuevo, sino facilitar la ejecucion del modelo original en hardware de consumo mediante el formato GGUF, compatible con llama.cpp, Ollama y otras herramientas de inferencia locales. La conversion se realizo con llama.cpp en el commit `f5e6915c28f10330885fcb9243a93ae98d3115ab` y genera un archivo en precision F16.
+La relevancia de esta republicación es puramente práctica: permite ejecutar un modelo de 9B con calidad conversacional en hardware de consumo mediante cuantizaciones de 4 y 3 bits, sin depender de GPUs de datacenter. Los ficheros se generaron con llama-cpp-python 0.3.38 sobre el commit `f5e6915c28f10330885fcb9243a93ae98d3115ab` de llama.cpp, y se ofrecen en F16, Q8_0, Q4_K_M, Q3_K_M y Q2_K. El repositorio ocupa 42,6 GB en total y acumula 1.344 descargas.
 
-Es relevante para desarrolladores que buscan un modelo ligero de 9 mil millones de parametros con buen rendimiento conversacional y capacidad de ejecutarse localmente sin depender de servicios en la nube. El modelo conserva la licencia Gemma del modelo original.
+Conviene subrayar que esta ficha describe una cuantización, no un modelo nuevo: todas las capacidades, sesgos y limitaciones provienen de `google/gemma-2-9b-it`. La licencia aplicable es la Gemma License, heredada del modelo fuente, con sus condiciones de uso comercial y restricciones de redistribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (familia Gemma 2) |
+| Arquitectura | Transformer decoder-only denso (familia Gemma 2), ajustado por instrucciones |
 | Parametros totales | 9.241.705.984 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (unico archivo publicado en el repo) |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma |
-| Formato de pesos | GGUF |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens (configuración canónica del modelo base) |
+| Tipos de cuantizacion | F16, Q8_0, Q4_K_M, Q3_K_M, Q2_K (GGUF) |
+| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base declara multilingue, sin listado cerrado en esta ficha) |
+| Licencia | Gemma License (heredada de `google/gemma-2-9b-it`) |
+| Formato de pesos | GGUF (un fichero por cuantización) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Gemma 2 9B IT, es un transformer decoder denso (no MoE) de la segunda generacion de la familia Gemma de Google. La version IT ha sido ajustada con tecnicas de alineacion por instrucciones aunque el repositorio original de Google detalla el proceso, no se incluye esa informacion en la model card de este fork.
+El modelo subyacente es Gemma 2 9B, un transformer decoder-only denso con normalización RMSNorm, activación GeGLU, atención con RoPE y atención local/global alternada según el diseño de la familia Gemma 2 (las capas alternan ventanas de atención locales y completas para reducir coste de contexto). El ajuste por instrucciones (IT) se realizó sobre el checkpoint preentrenado mediante supervisión y preferencias, según la documentación de Google. Los detalles exactos de composición del dataset, número de tokens de entrenamiento y uso de RLHF/DPO no se recogen en la información proporcionada para esta ficha.
 
-Sobre el proceso de entrenamiento, la composicion del dataset, el numero de tokens utilizados y las tecnicas de alineacion (RLHF, DPO u otras), no se dispone de datos en la informacion proporcionada. La unica transformacion tecnica documentada en este repositorio es la conversion a GGUF en precision F16 mediante llama.cpp, lo que garantiza compatibilidad con el ecosistema de inferencia local de llama.cpp y derivados.
+Esta republicación no introduce ninguna innovación arquitectónica: es una conversión mecánica a GGUF. El pipeline declarado es conversión del checkpoint fuente a `F16.gguf` y, a partir de ese fichero, cuantización con los ajustes por defecto del cuantizador de llama.cpp para producir Q8_0, Q4_K_M, Q3_K_M y Q2_K. No hay destilación, pruning ni calibración adicional documentada.
 
 ## Capacidades
 
-Las capacidades corresponden al modelo base google/gemma-2-9b-it:
-
-- Generacion de texto conversacional con seguimiento de instrucciones (instruction tuning).
-- Razonamiento general, redaccion, resumen y respuesta a preguntas.
-- Generacion y comprension de codigo (con limitaciones frente a modelos especializados).
-- Razonamiento matematico basico.
-- Capacidades multilingues (Gemma 2 fue entrenado con cobertura multilingue, aunque el detalle no figura en este repo).
-- Capacidades de tool calling, agentes o vision: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno en inglés y otros idiomas del modelo base.
+- Razonamiento de propósito general y respuesta a instrucciones.
+- Generación y explicación de código en lenguajes habituales.
+- Resolución de problemas matemáticos de nivel escolar y universitario básico.
+- Soporte de tool calling / function calling: no documentado en la información proporcionada para esta cuantización.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente; el modelo base no está optimizado para flujos agénticos largos.
+- Capacidades multilingües: el modelo base declara soporte multilingüe, pero el listado concreto de idiomas no está disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en esta variante.
 
 ## Casos de uso
 
-- Chatbots locales de proposito general: el formato GGUF permite desplegar un asistente conversacional en un equipo domestico con llama.cpp u Ollama, sin coste de API.
-- Prototipado rapido de aplicaciones LLM: al ser la version instruction-tuned, responde directamente a prompts sin necesidad de plantillas complejas de few-shot.
-- Asistencia a la redaccion y resumen de documentos: adecuado para tareas de procesamiento de texto en castellano e ingles con un modelo de tamano contenido.
-- Generacion de codigo asistida en el editor: puede integrarse con extensiones locales de completado de codigo, aunque con menor precision que modelos especializados en programacion.
-- Inferencia en servidor con recursos limitados: la precision F16 del archivo GGUF permite ejecutar el modelo completo en GPUs de gama media o en CPU con suficiente RAM.
-- Experimentacion y evaluacion de modelos: util como punto de partida reproducible para investigadores que quieren comparar cuantizaciones o afinar el modelo base.
+- Asistente conversacional local en estación de trabajo: con Q4_K_M (aproximadamente 5,5 GB) el modelo cabe en una GPU de consumo de 8 GB o en CPU con 16 GB de RAM, permitiendo un chatbot privado sin conexión a Internet.
+- Generación de código en entornos sin red: integrable en editores o scripts mediante llama-cpp-python, adecuado para autocompletado y explicación de fragmentos en proyectos con requisitos de confidencialidad.
+- Prototipado rápido de aplicaciones NLP: la cuantización Q8_0 ofrece una degradación mínima respecto a F16 y permite validar pipelines antes de migrar a infraestructura con GPU.
+- Procesamiento por lotes de documentos en CPU: con Q4_K_M o Q3_K_M se pueden resumir y clasificar textos en servidores sin GPU, aceptando menor throughput a cambio de coste cero de acelerador.
+- Educación y experimentación: útil para docentes y estudiantes que quieran estudiar el comportamiento de un modelo de 9B cuantizado sin depender de APIs comerciales.
+- Evaluación comparativa de cuantizaciones: los cinco ficheros permiten medir empíricamente la pérdida de calidad entre F16, Q8_0, Q4_K_M, Q3_K_M y Q2_K sobre el mismo prompt set.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta cuantización no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones de perplejidad por nivel de cuantización.
 
 ## Requisitos de hardware
 
-- El archivo publicado es F16 GGUF, lo que implica aproximadamente 18,5 GB de peso (coincide con el tamano del repositorio indicado).
-- Con F16, se necesita una GPU con al menos 20 GB de VRAM (por ejemplo RTX 3090, RTX 4090, A100) para cargar el modelo completo en GPU, o bien ejecutarlo en CPU con 20 GB o mas de RAM disponible, con velocidad considerablemente menor.
-- No se han publicado en este repositorio versiones cuantizadas mas agresivas (Q4_K_M, Q5, Q8, etc.), por lo que no hay opciones de reduccion de VRAM dentro de este repo concreto; se pueden obtener cuantizaciones de la comunidad en otros repositorios de Gemma 2 9B IT GGUF.
-- Herramientas de despliegue compatibles: llama.cpp (herramienta de conversion original), Ollama, LM Studio, KoboldCpp y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia (pesos + overhead de contexto):
+  - F16: aproximadamente 18,5 GB.
+  - Q8_0: aproximadamente 10 GB.
+  - Q4_K_M: aproximadamente 5,5-6 GB.
+  - Q3_K_M: aproximadamente 4,5 GB.
+  - Q2_K: aproximadamente 3,5 GB.
+- GPU recomendadas: A100 40 GB o H100 para F16 con contexto completo; RTX 4090 (24 GB) para F16 o Q8_0; RTX 4080/4070 Ti (16 GB) para Q8_0; RTX 4060 Ti 16 GB, RTX 3060 12 GB o RTX 4070 para Q4_K_M.
+- Cabe en GPU de consumo: sí, desde Q4_K_M en 8 GB y Q2_K en 6 GB, con contexto reducido.
+- Opciones de despliegue: llama.cpp, llama-cpp-python, Ollama (importando el GGUF), LM Studio, text-generation-webui. vLLM y TGI no consumen GGUF de forma nativa en todas sus versiones; requerirían convertir a safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Comentario |
-|---|---|---|---|---|
-| google/gemma-2-9b-it (original) | 9.240 millones | safetensors | Gemma | Modelo fuente; requiere GPU con ~18 GB en FP16 |
-| google/gemma-2-9b-it GGUF (otros forks) | 9.240 millones | GGUF (varias cuantizaciones) | Gemma | Alternativas con cuantizaciones Q4/Q5 si se busca menor VRAM |
-| Llama 3.1 8B Instruct | 8.030 millones | safetensors, GGUF (comunidad) | Llama 3.1 Community | Competidor directo en tamano; mayor ventana de contexto |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| elrashid/gemma-2-9b-it-GGUF (esta ficha) | 9,24 B | 8.192 | Gemma License | GGUF | Cuantización comunitaria del base de Google |
+| google/gemma-2-9b-it | 9,24 B | 8.192 | Gemma License | safetensors | Modelo fuente oficial, requiere GPU de 24 GB o más en F16 |
+| Mistral 7B Instruct (cuantizado GGUF) | 7,24 B | 32.768 | Apache 2.0 | GGUF | Alternativa con licencia más permisiva y mayor contexto |
+| Llama 3.1 8B Instruct (cuantizado GGUF) | 8,03 B | 131.072 | Llama 3.1 Community License | GGUF | Mayor contexto y ecosistema de herramientas más amplio |
 
 ## Limitaciones y advertencias
 
-- Licencia Gemma: permite uso comercial pero impone condiciones de la Gemma Terms of Use, incluyendo restricciones de uso y requisitos de aceptacion; conviene revisarlas antes de desplegar en produccion.
-- Repositorio con cuarenta y cero descargas ylikes registrados: se trata de una conversion de comunidad sin verificacion amplia; se recomienda validar los archivos antes de uso en produccion.
-- Solo se publica un archivo F16: no hay cuantizaciones ligeras en este repo, lo que limita su utilidad en GPUs de consumo de 8-12 GB de VRAM.
-- Riesgo de alucinacion inherente a modelos de lenguaje de este tamano; no debe usarse como fuente unica de verdad en tareas criticas.
-- Sin documentacion de benchmarks ni de idiomas en la model card: cualquier evaluacion debe realizarse por cuenta del usuario.
-- La conversion corresponde a un commit concreto de llama.cpp; actualizaciones posteriores de llama.cpp podrian requerir reconversion o verificacion de compatibilidad.
+- Sesgos: hereda los sesgos del modelo base Gemma 2, documentados por Google en su model card original; esta cuantización no los mitiga.
+- Riesgo de alucinación: presente como en cualquier LLM de 9B; aumenta en cuantizaciones agresivas (Q3_K_M y Q2_K), donde la perplejidad se degrada de forma notable.
+- Limitaciones de contexto: 8.192 tokens es una ventana modesta frente a modelos actuales de 32K o 128K; no apto para análisis de documentos muy largos en una sola pasada.
+- Limitaciones de idioma: el listado concreto de idiomas no está disponible en la información proporcionada; el rendimiento en castellano no está verificado para esta cuantización.
+- Restricciones de licencia: la Gemma License impone condiciones de uso comercial, obligaciones de atribución y restricciones de redistribución; debe revisarse antes de desplegar en producción.
+- Caveat de producción: el autor no garantiza paridad con el modelo original; las cuantizaciones Q3_K_M y Q2_K pueden producir degradación perceptible en tareas de razonamiento y código.
+- Fecha de creación del repositorio: 2026-12-05, dato que conviene verificar antes de asumir compatibilidad con versiones recientes de llama.cpp.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/elrashid/gemma-2-9b-it-GGUF
+- Repositorio Hugging Face: https://huggingface.co/elrashid/gemma-2-9b-it-GGUF
 - Modelo base: https://huggingface.co/google/gemma-2-9b-it
-- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- llama-cpp-python: https://github.com/abetlen/llama-cpp-python
+- Documentación de Gemma 2 (Google): https://ai.google.dev/gemma/docs/gemma-2
+- Paper de Gemma 2: https://arxiv.org/abs/2408.00118

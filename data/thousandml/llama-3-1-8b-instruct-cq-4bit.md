@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-CQ-4bit es una versión cuantizada a 4 bits del modelo meta-llama/Llama-3.1-8B-Instruct, publicado por thousandml en Hugging Face. La cuantización emplea Coded Quantization (CQ), un método post-training sin calibración (calibration-free) que no necesita un dataset representativo para estimar los parámetros de cuantización, evitando así que el modelo cuantizado quede ligado a la distribución de un corpus concreto.
+Llama-3.1-8B-Instruct-CQ-4bit es una version cuantizada a 4 bits del modelo Llama 3.1 8B Instruct de Meta, publicada por ThousandML. La cuantizacion empleada es CQ (una tecnica propia de ThousandML que no requiere datos de calibracion), aplicada exclusivamente a las capas lineales, mientras que los embeddings, las normas y la capa de salida se mantienen en 16 bits. El modelo base es un transformer denso de 8 mil millones de parametros, ajustado por instrucciones, con una ventana de contexto nativa de 128 000 tokens.
 
-El problema que resuelve es doble: por un lado reduce drásticamente la memoria de pesos respecto al despliegue en BF16/FP16 (el repositorio ocupa 10,4 GB frente a los ~16 GB que ocuparían los pesos en BF16), y por otro pretende mantener la fidelidad al modelo original sin el sesgo introducido por datos de calibración. El modelo se ejecuta de forma nativa en vLLM mediante un plugin de cuantización CQ y kernels CUDA personalizados distribuidos en una imagen Docker de ThousandML.
+El interes de esta publicacion no reside en el modelo en si (cuyas capacidades son las del Llama 3.1 8B Instruct original), sino en el ecosistema de despliegue y ajuste que lo acompana: el plugin de cuantizacion CQ para vLLM, los adaptadores GCMP (alternativa a LoRA que entrena menos parametros sobre la base congelada en 4 bits) y la herramienta Training Factory. Esto permite servir el modelo con una huella de memoria notablemente reducida y ajustarlo sin desplegar los pesos completos en precision alta.
 
-Es relevante como alternativa a otros formatos de cuantización a 4 bits (GPTQ, AWQ) para despliegues de inferencia servida con vLLM, manteniendo intactas las capacidades de Llama 3.1 8B Instruct: generación de texto conversacional, razonamiento y tool calling, con licencia Llama 3.1 Community.
+Es relevante para desarrolladores que quieran ejecutar un Llama 3.1 8B en hardware mas modesto manteniendo un pipeline compatible con OpenAI, y para quienes necesiten multiples adaptadores servidos simultaneamente desde una sola instancia de vLLM. Conviene senalar que el conteo de parametros que muestra el Hub (1 101 271 040) no refleja el tamano real del modelo, sino los tensores empaquetados en 4 bits, tal y como advierte el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Llama 3.1) |
-| Parametros totales | 8B (el Hub muestra 1.101.271.040 por el empaquetado 4-bit de CQ) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3.1 soporta 128K tokens) |
-| Tipos de cuantizacion | Coded Quantization (CQ) 4-bit, sin calibración |
-| Idiomas soportados | no disponible (el modelo base soporta oficialmente 8 idiomas: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés) |
-| Licencia | Llama 3.1 Community License Agreement |
-| Formato de pesos | safetensors (representación empaquetada 4-bit CQ) |
+| Arquitectura | Transformer denso (Llama 3.1), pesos lineales cuantizados con CQ 4-bit |
+| Parametros totales | 8 mil millones (modelo base); 1 101 271 040 segun el conteo de tensores empaquetados del Hub |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128 000 tokens (heredada de Llama 3.1 8B Instruct) |
+| Tipos de cuantizacion | CQ 4-bit en capas lineales; embeddings, normas y capa de salida en 16-bit; matrices con error superior a -22 dB (NMSE) se mantienen en 16-bit |
+| Idiomas soportados | No disponible |
+| Licencia | Llama 3.1 Community License (con politica de uso aceptable de Meta) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Llama 3.1: un transformer decoder autorregresivo optimizado para inferencia, con atención agrupada de consultas (GQA) según la familia base. No se trata de un modelo entrenado desde cero ni de un fine-tuning: es el checkpoint instruct de 8B de Meta convertido a una representación cuantizada. Por tanto, no hay datos de entrenamiento adicionales, ni RLHF/DPO propios de esta versión; todo el proceso de alineación corresponde al modelo base de Meta.
+El modelo es una cuantizacion del Llama 3.1 8B Instruct original de Meta, un transformer decoder-only denso con atencion por grupos (GQA), ajustado por instrucciones mediante un proceso de post-entrenamiento que Meta no detalla en esta ficha. ThousandML no ha reentrenado el modelo: aplica su esquema de cuantizacion CQ sobre los pesos existentes. La innovacion tecnica principal es que CQ no necesita datos de calibracion, a diferencia de tecnicas como GPTQ o AWQ, y que incorpora una verificacion por matriz: si el error cuadratico medio normalizado supera el umbral de -22 dB, esa matriz se conserva en 16 bits y se carga automaticamente.
 
-La innovación técnica de este repositorio es el método de cuantización. Coded Quantization (CQ) es un enfoque post-training cuantización sin calibración: a diferencia de métodos como GPTQ o AWQ, que optimizan los parámetros de cuantización usando un dataset de calibración (lo que puede degradar el rendimiento en dominios no cubiertos por ese dataset), CQ no requiere corpus de calibración alguno. Según el autor, esto permite una mayor generalización a cargas de trabajo diversas manteniendo la fidelidad al modelo original. Los pesos se almacenan en una representación empaquetada de 4 bits, y la inferencia requiere el plugin de cuantización `cq` de vLLM junto con kernels CUDA personalizados incluidos en la imagen Docker de ThousandML.
+El ecosistema de ajuste se apoya en GCMP, un sustituto de LoRA que entrena muchos menos parametros y mantiene la base congelada en CQ 4-bit, permitiendo servir varios adaptadores desde un unico servidor vLLM seleccionandolos por nombre en cada peticion. Las herramientas de entrenamiento (Training Factory) y los kernels nativos de CQ y GCMP requieren una comprobacion de licencia de ThousandML, gratuita durante el acceso anticipado.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada de Llama 3.1 8B Instruct.
-- Razonamiento general y resolución de problemas de instrucciones complejas.
-- Generación y comprensión de código (capacidad del modelo base).
-- Resolución de problemas matemáticos (capacidad del modelo base).
-- Soporte de tool calling / function calling, heredado del modelo base Llama 3.1 Instruct.
-- Capacidades multilingües del modelo base (8 idiomas oficiales, entre ellos el español).
-- Compatibilidad con la API OpenAI-compatible de vLLM para integración en aplicaciones.
-- No incluye capacidades nativas de visión, audio ni modo de razonamiento extendido (thinking).
+- Generacion de texto y razonamiento general, heredados de Llama 3.1 8B Instruct.
+- Generacion y asistencia en codigo, con soporte para lenguajes habituales.
+- Razonamiento matematico basico y de varios pasos.
+- Soporte de tool calling / function calling (capacidad del modelo base).
+- Conversaciones multi-turno con contexto largo (hasta 128 000 tokens).
+- Capacidades multilingues del modelo base (el detalle de idiomas no esta disponible en esta ficha).
+- Despliegue mediante API compatible con OpenAI a traves de vLLM con el plugin CQ.
+- Ajuste fino mediante adaptadores GCMP sobre la base cuantizada, con multiples adaptadores servidos simultaneamente.
 
 ## Casos de uso
 
-- Servidor de inferencia autoalojado con API OpenAI: el despliegue recomendado expone directamente el endpoint `/v1/chat/completions` de vLLM en el puerto 8000, lo que permite integrarlo con cualquier cliente compatible con OpenAI (LangChain, openai-python, etc.).
-- Chatbots y asistentes conversacionales: al ser una versión instruct cuantizada a 4 bits, reduce el coste de memoria por instancia y permite servir más usuarios concurrentes por GPU en producción.
-- Ahorro de VRAM en GPUs de consumo y de gama media: con pesos en 4 bits (~10,4 GB el repositorio completo), el modelo cabe en GPUs con 16-24 GB de VRAM, algo inviable en BF16 para configuraciones con contexto largo.
-- Evaluación de la cuantización CQ sin calibración: útil para equipos que quieren comparar la degradación de CQ frente a GPTQ/AWQ en dominios no cubiertos por datasets de calibración típicos.
-- Prototipado rápido de aplicaciones LLM: la imagen Docker de ThousandML encapsula vLLM, el plugin CQ y los kernels CUDA, eliminando la fricción de instalación y permitiendo levantar el servicio con un solo comando.
-- Procesamiento por lotes de texto (análisis, resumen, clasificación): el throughput de vLLM con pesos en 4 bits maximiza el número de peticiones por hora en cargas offline.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con historiales largos gracias a su ventana de 128 000 tokens, y servirse con vLLM detras de una API compatible con OpenAI para integrarse en un backend existente.
+- Generacion de codigo en produccion: admite tool calling y puede integrarse en pipelines de CI/CD o asistentes de IDE; la cuantizacion 4-bit reduce el coste de servir una instancia dedicada.
+- Despliegue en hardware limitado: al ocupar menos memoria que los pesos en 16 bits, permite ejecutar un 8B en GPUs de gama media o en entornos con presupuesto de VRAM ajustado.
+- Multiples variantes por cliente con un solo servidor: gracias a los adaptadores GCMP, una unica instancia de vLLM puede atender varios adaptadores especializados (por dominio o por cliente) seleccionandolos por nombre en cada peticion.
+- Ajuste fino economico sobre base congelada: equipos que quieran especializar el modelo en un dominio concreto pueden entrenar adaptadores GCMP sin necesidad de reentrenar ni desplegar los pesos completos en precision alta.
+- Prototipado y evaluacion rapida: el despliegue con la imagen Docker de ThousandML y el endpoint compatible con OpenAI permite montar un entorno de pruebas en minutos para comparar respuestas frente al modelo original.
+- Procesamiento de documentos largos: resumen, extraccion y preguntas sobre contratos, informes o transcripciones que quepan en la ventana de contexto extendida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye comparativas de calidad (MMLU, HumanEval, GSM8K, etc.) entre el modelo original en BF16 y la versión CQ 4-bit, por lo que no es posible verificar cuantitativamente la fidelidad del método de cuantización.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones de perplejidad frente al modelo original en 16 bits.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10-12 GB solo de pesos (repo de 10,4 GB), más la memoria para la KV cache según la longitud de contexto configurada; 16 GB de VRAM es un mínimo razonable para uso práctico.
-- GPU recomendadas: cualquier GPU NVIDIA moderna con soporte CUDA (los kernels CQ son CUDA personalizados); RTX 4090, RTX 5090, A100 o H100 son opciones adecuadas.
-- Cabe en GPUs de consumo: sí, en modelos con 16 GB o más de VRAM (RTX 4060 Ti 16GB, RTX 4080, RTX 4090); en GPUs de 12 GB puede ser ajustado según el contexto.
-- Despliegue: exclusivamente mediante la imagen Docker `docker.io/thousandml/cq:4bit-main`, que incluye vLLM con el plugin de cuantización `cq` y los kernels CUDA personalizados. No es compatible con llama.cpp, Ollama ni TGI, y en vLLM estándar requiere pasar `--quantization cq`.
-- En WSL2, si vLLM reporta que UVA no está disponible, hay que activar la variable `VLLM_WSL2_ENABLE_PIN_MEMORY=1`.
-- Latencia y throughput estimados: no disponible (no se publican cifras).
+- VRAM estimada para inferencia: el repositorio ocupa 10,4 GB, por lo que se necesita al menos esa cantidad de VRAM para cargar los pesos, mas el espacio para la cache KV (que crece con la longitud de contexto). Con contexto corto, una GPU de 16 GB es suficiente; para contextos largos conviene 24 GB o mas.
+- GPU recomendadas: A100, H100 o L40S para produccion con contextos largos y concurrencia alta; RTX 4090 (24 GB) para despliegues de un solo usuario o pruebas.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas (RTX 4080, 4090, A4000 de 16 GB), siempre que se limite la longitud de contexto y el numero de peticiones concurrentes.
+- Opciones de despliegue: vLLM con el plugin CQ (via imagen Docker `thousandml/cq:4bit-main` o con Training Factory instalado). No se mencionan soporte para llama.cpp, Ollama ni TGI.
+- En Windows con WSL2 se debe anadir `-e VLLM_WSL2_ENABLE_PIN_MEMORY=1` al arrancar el contenedor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Runtime | Licencia |
-|---|---|---|---|---|
-| thousandml/Llama-3.1-8B-Instruct-CQ-4bit | 8B | CQ 4-bit (sin calibración) | vLLM + kernels CQ (Docker propio) | Llama 3.1 Community |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | BF16 (sin cuantizar) | vLLM, TGI, llama.cpp, Ollama | Llama 3.1 Community |
-| Versiones GPTQ/AWQ 4-bit de Llama 3.1 8B Instruct (comunidad) | 8B | GPTQ o AWQ 4-bit (con calibración) | vLLM, ExLlama, Transformers | Llama 3.1 Community |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.1-8B-Instruct-CQ-4bit | 8B (dense) | 128 000 | CQ 4-bit (lineales) | Llama 3.1 Community | Hugging Face, requiere plugin CQ |
+| meta-llama/Llama-3.1-8B-Instruct | 8B (dense) | 128 000 | 16-bit (original) | Llama 3.1 Community | Hugging Face |
+| Cuantizaciones GPTQ/AWQ de Llama 3.1 8B | 8B (dense) | 128 000 | 4-bit con calibracion | Llama 3.1 Community | Hugging Face, soporte amplio en vLLM/llama.cpp |
 
-La diferencia principal frente a las variantes GPTQ/AWQ es que CQ no emplea dataset de calibración, lo que según el autor mejora la generalización a dominios no cubiertos. A cambio, la compatibilidad de runtimes es más limitada: solo funciona con el ecosistema Docker/vLLM de ThousandML, mientras que GPTQ y AWQ cuentan con soporte mucho más amplio.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad de runtime muy restringida: solo funciona con la imagen Docker de ThousandML (vLLM + plugin CQ + kernels CUDA); no es compatible con llama.cpp, Ollama, TGI ni con la mayoría de herramientas del ecosistema local.
-- Requiere GPU NVIDIA con soporte CUDA; no hay ruta de ejecución en CPU ni en Apple Silicon documentada.
-- Ausencia de benchmarks publicados: no hay datos verificables de la degradación de calidad respecto al modelo original en BF16, un riesgo habitual en cualquier cuantización a 4 bits.
-- La cuantización a 4 bits puede introducir ligera degradación en tareas sensibles (matemáticas, código complejo, instrucciones muy precisas), aunque CQ afirma minimizarla; conviene validar en el dominio de uso concreto.
-- Posible riesgo de alucinación heredado del modelo base Llama 3.1 8B Instruct, que puede generar información incorrecta con apariencia plausible.
-- Licencia: Llama 3.1 Community License Agreement permite uso comercial, pero impone restricciones (límite de 700 millones de usuarios activos mensuales sin licencia específica de Meta, política de uso aceptable y requisitos de atribución/nomenclatura). Hay que revisar los términos del modelo base de Meta.
-- El contador de parámetros del Hub (1.101.271.040) no refleja el tamaño real del modelo (8B) porque CQ almacena los pesos empaquetados en 4 bits; esto puede confundir en herramientas automatizadas que filtren por tamaño.
-- Proyecto de un autor individual (thousandml) con pocas descargas (283) y sin comunidad consolidada: conviene evaluar el riesgo de mantenimiento y soporte a largo plazo antes de usarlo en producción.
+- La cuantizacion 4-bit introduce perdida de precision respecto al modelo original en 16 bits; el autor mitiga el caso peor manteniendo en 16-bit las matrices con error superior a -22 dB, pero no publica una evaluacion global de la degradacion.
+- El conteo de parametros del Hub es enganoso (1,1 B frente a los 8 B reales) porque cuenta tensores empaquetados; no debe usarse para dimensionar el despliegue.
+- El despliegue requiere el plugin CQ de ThousandML; no es compatible de forma nativa con llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
+- Los kernels nativos de CQ y GCMP requieren una comprobacion de licencia de ThousandML (gratuita en acceso anticipado, pero sujeta a cambios futuros).
+- Uso comercial sujeto a la Llama 3.1 Community License y a la politica de uso aceptable de Meta.
+- Riesgo de alucinacion y sesgos heredados del modelo base; no se han publicado evaluaciones especificas de sesgo para esta version cuantizada.
+- Idiomas soportados no documentados en esta ficha; conviene verificar el comportamiento multilingue antes de usarlo en produccion.
+- Proyecto con muy poca traccion (46 descargas, 1 like en el momento de la consulta): menor comunidad, menos validacion independiente y mayor riesgo de abandono.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thousandml/Llama-3.1-8B-Instruct-CQ-4bit
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Sitio web de ThousandML (información sobre Coded Quantization): https://thousandml.com
-- Imagen Docker de CQ: docker.io/thousandml/cq:4bit-main
-- Paper, blog técnico o demos adicionales: no disponible
+- Repositorio Training Factory: https://github.com/thousandml/training-factory
+- Licencia de Training Factory: https://github.com/thousandml/training-factory/blob/main/LICENSE.md
+- Incidencias y soporte: https://github.com/thousandml/training-factory/issues
+- Contacto: contact@thousandml.com

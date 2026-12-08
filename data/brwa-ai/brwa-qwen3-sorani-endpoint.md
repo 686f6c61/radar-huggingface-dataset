@@ -2,107 +2,90 @@
 
 ## Resumen
 
-BRWA-AI/brwa-qwen3-sorani-endpoint es un ajuste fino del modelo Qwen/Qwen3-ASR-1.7B orientado al reconocimiento automatico del habla (ASR) en kurdo central o sorani (codigo ISO ckb). Lo publica el usuario BRWA-AI sobre la base multimodal Qwen3-ASR-1.7B de Alibaba Qwen, y su objetivo declarado es cubrir un idioma de bajos recursos para el que existen pocos sistemas de transcripcion de calidad. El repositorio acumula 2.038.052.480 parametros (unos 2,04 B) en formato safetensors, con un tamano de repositorio de 10,1 GB, licencia apache-2.0 y etiqueta endpoints_compatible.
+BRWA-AI/brwa-qwen3-sorani-endpoint es un ajuste fino (fine-tuning) del modelo Qwen3-ASR-1.7B de Alibaba, especializado en reconocimiento automatico del habla (ASR) para kurdo central, tambien conocido como sorani o ckb (codigo ISO 639-3). Lo desarrolla el usuario BRWA-AI y resuelve un problema concreto: la escasez de sistemas ASR de calidad para una lengua de bajos recursos como el sorani, que cuenta con millones de hablantes en Irak e Iran pero con poca representacion en los corpus de entrenamiento de los grandes modelos multimodales.
 
-El modelo resuelve el problema de la transcripcion de audio en kurdo sorani reutilizando el decodificador linguistico de un modelo multimodal de Qwen3, en lugar de entrenar un ASR desde cero. Segun la model card, el comportamiento es muy bueno con habla estandar, academica o formal (informativos, audiolibros, discursos), con ortografia, gramatica y puntuacion cercanas a lo correcto; con dialectos muy marcados (por ejemplo el de Hewleri/Erbil) o habla conversacional rapida el resultado es aproximado y el modelo tiende a mapear la pronunciacion dialectal a la grafia estandar mas cercana.
+El modelo parte de una arquitectura de modelo de lenguaje multimodal (LMM) de 1.700 millones de parametros, adaptada para procesar audio y generar transcripciones. El ajuste fino ensena al modelo la ortografia, la gramatica y la puntuacion del sorani, de modo que no solo transcribe foneticamente, sino que corrige y normaliza la salida hacia una forma escrita correcta. Segun el autor, rinde muy bien con habla formal o academica y ofrece resultados razonables con dialectos regionales marcados.
 
-Su relevancia actual es doble: por un lado aporta una primera version especifica para ckb sobre una base multimodal moderna, y por otro se posiciona explicitamente como checkpoint de partida para ajustes de dominio (terminologia medica, legal o acentos regionales concretos). No se han publicado resultados cuantitativos de benchmarks ni un volumen de descargas o valoraciones que permitan validacion independiente (0 descargas y 0 likes en el momento del analisis).
+Es relevante ahora porque demuestra que un modelo base relativamente pequeno (1.700 millones de parametros) puede adaptarse a una lengua de bajos recursos con recursos limitados, y porque se publica con licencia Apache 2.0, lo que facilita su uso comercial y su reutilizacion como punto de partida para ajustes de dominio (medico, legal, acentos regionales).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo multimodal (LMM) de tipo ASR basado en Qwen3-ASR-1.7B: codificador de audio y decodificador tipo transformer Qwen3. Detalle interno de capas y atencion: no disponible |
-| Parametros totales | 2.038.052.480 (~2,04 B) segun safetensors |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Qwen3-ASR (modelo de lenguaje multimodal con encoder de audio y decoder tipo transformer) |
+| Parametros totales | 2.038.052.480 (2,04 mil millones) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | safetensors en bfloat16 en los ejemplos de uso; no se documentan cuantizaciones GGUF, AWQ, GPTQ ni similares |
-| Idiomas soportados | kurdo central / sorani (ku, ckb). Etiqueta de idioma del repo: ku |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repositorio de 10,1 GB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor recomienda bfloat16) |
+| Idiomas soportados | kurdo (ku), especificamente kurdo central / sorani (ckb) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el resultado como un modelo multimodal grande (LMM) adaptado, partiendo de Qwen/Qwen3-ASR-1.7B. Es decir, se conserva la pila de un ASR multimodal de la familia Qwen3 (codificacion de audio mas decodificacion autoregresiva con el modulo linguistico de Qwen3) y se realiza un ajuste fino supervisado sobre datos de audio y transcripciones en sorani. El autor afirma haber ensenado al modelo el idioma, de modo que el ajuste se centra en la lengua y la ortografia mas que en la capacidad acustica bruta.
+El modelo es un ajuste fino de Qwen/Qwen3-ASR-1.7B, un modelo de lenguaje multimodal de la familia Qwen3 disenado para reconocimiento automatico del habla. La arquitectura combina un encoder de audio con un decoder de lenguaje, de forma que el audio se procesa como una entrada multimodal dentro de una conversacion con estructura de chat (system prompt, mensaje de usuario con el audio y generacion de la transcripcion). El modelo trabaja con audio remuestreado a 16 kHz, que es la frecuencia usada durante el entrenamiento.
 
-No se especifican en la informacion disponible el numero de tokens de audio utilizados, la composicion del dataset, la duracion total en horas, ni si hubo etapas de RLHF, DPO o preferencias. Tampoco se detallan innovaciones tecnicas propias mas alla del propio ajuste al idioma. Un detalle operativo relevante que si aparece es la infraestructura de inferencia: envoltorio Python `qwen_asr` con `Qwen3ASRModel`, audio remuestreado a 16 kHz, `dtype=torch.bfloat16`, `device_map="cuda:0"` y decodificacion por haces (`num_beams=5`, `max_new_tokens=256` en el ejemplo). El autor tambien indica que la logica LLM interna del modelo ayuda a mapear pronunciaciones dialectales a grafias correctas, lo que implica que parte del comportamiento depende del conocimiento linguistico aprendido y no solo de la senal acustica.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion exacta del corpus de audio kurdo utilizado, ni sobre si se aplicaron tecnicas de RLHF o DPO. El autor indica que el ajuste fino se centro en ensenar al modelo la ortografia y la gramatica del sorani, y que la logica interna del LLM subyacente ayuda a mapear pronunciaciones dialectales a la grafia kurda mas cercana. Se menciona el uso de un system prompt con instrucciones sobre prestamos del persa y del arabe, lo que sugiere un entrenamiento orientado a la normalizacion ortografica. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en kurdo central (sorani, ckb) con salida en alfabeto arabe-persa y ortografia estandar.
-- Transcripcion de habla formal, academica y de medios (informativos, audiolibros, discursos) con puntuacion y gramatica cuidadas segun el autor.
-- Manejo aproximado de dialectos regionales (por ejemplo Hewleri/Erbil) y de habla conversacional rapida, priorizando una salida plausible sobre una transcripcion literal.
-- Reconocimiento de prestamos del persa y el arabe, con indicacion de transcribirlos en su forma escrita estandar mediante `system_prompt` personalizado.
-- Soporte de prompt de sistema para definir el rol del transcriptor y las reglas de normalizacion.
-- Procesamiento de audio largo por fragmentos mediante el envoltorio `qwen_asr` y la libreria `librosa`.
-- Punto de partida para ajuste fino de dominio (medico, legal, acentos concretos) segun la propia model card.
-- Compatibilidad declarada con Hugging Face Inference Endpoints (etiqueta `endpoints_compatible`).
-- Integracion en flujo grafico mediante el nodo ComfyUI-Qwen3-ASR.
-- Tool calling, function calling, agentes, vision, audio generativo o modo de razonamiento explicito: no documentado en la informacion disponible.
+- Transcripcion de audio a texto en kurdo central (sorani), con ortografia, gramatica y puntuacion normalizadas.
+- Reconocimiento robusto de habla formal y academica (noticias, audiolibros, discursos formales), con resultados cercanos a la perfeccion ortografica segun el autor.
+- Manejo de dialectos regionales marcados (por ejemplo, el dialecto de Hewler/Erbil) y habla conversacional rapida, con mapeo fonetico y contextual hacia la grafia correcta.
+- Procesamiento de prestamos del persa y del arabe mediante instrucciones en el system prompt.
+- Soporte de estructura de chat multimodal (mensajes de sistema y de usuario con audio).
+- Generacion con busqueda por haces (num_beams configurable) y control de longitud de salida.
+- Capacidad de servir como checkpoint base para ajustes finos de dominio.
+- No se documentan capacidades de tool calling, agentes, vision, audio de salida ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Transcripcion de informativos y radio en kurdo sorani: el modelo rinde especialmente bien con locucion formal y estandar, por lo que es adecuado para generar texto de archivo a partir de boletines y programas de noticias sin apenas post-edicion.
-- Subtitulado y audiolibros: para narracion academica o literaria, el autor reporta ortografia y puntuacion casi perfectas, lo que permite generar subtitulos o transcripciones de libros hablados con revision minima.
-- Creacion de corpus linguisticos para investigacion: al producir texto en ortografia estandar, sirve para construir corpus de sorani etiquetados a partir de entrevistas y grabaciones, un recurso escaso para idiomas de bajos recursos.
-- Ajuste fino especifico de dominio: al ser un checkpoint ya adaptado al idioma, se puede afinar sobre un conjunto pequeno de terminologia medica, juridica o administrativa en kurdo, reduciendo el coste de computo frente a partir del modelo base.
-- Indexacion y busqueda de archivos sonoros: transcribir un archivo de radio o television y volcar el texto a un indice de busqueda permite localizar fragmentos por palabra clave, algo inviable sin ASR en el idioma.
-- Accesibilidad y documentacion de reuniones: transcripcion de sesiones y actas en kurdo central para posteriores resumenes automaticos, asumiendo revision humana cuando haya dialectos marcados.
-- Atencion al cliente en kurdo sorani: reconocimiento de consultas habladas para enrutarlas a un flujo de texto; conviene mantener una capa de validacion por el riesgo de normalizacion excesiva en habla coloquial.
-- Preservacion de patrimonio oral: transcripcion de grabaciones historicas y entrevistas con hablantes mayores, con el modelo como primer paso y curacion posterior por linguistas nativos.
+- Transcripcion de noticias y medios audiovisuales en sorani: el modelo esta entrenado para habla formal y academica, por lo que es adecuado para generar subtitulos y transcripciones de boletines informativos con ortografia y puntuacion correctas.
+- Digitalizacion de archivos de audio historicos y entrevistas: permite convertir grabaciones de discursos, entrevistas y programas de radio en texto buscable, facilitando la preservacion y el acceso a patrimonio oral kurdo.
+- Generacion de subtitulos para video bajo demanda: integrado en un pipeline de postproduccion, transcribe el audio y produce subtitulos en sorani que luego pueden revisarse manualmente.
+- Asistentes de voz y dictado para kurdo: sirve como motor ASR en aplicaciones de dictado o interfaces conversacionales para hablantes de sorani, con la ventaja de que el modelo corrige la ortografia en la salida.
+- Punto de partida para ajustes de dominio: el autor lo presenta explicitamente como base para fine-tuning en terminologia medica, procedimientos legales o acentos regionales concretos, reutilizando el conocimiento linguistico ya adquirido y reduciendo el coste computacional.
+- Investigacion en lenguas de bajos recursos: util para experimentos de ASR en kurdo central, evaluacion de tecnicas de normalizacion ortografica y comparacion con modelos multilingues como Whisper.
+- Accesibilidad: transcripcion automatica de reuniones, clases o consultas para personas con discapacidad auditiva en comunidades kurdo-parlantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks (tipo WER o CER) en la informacion disponible. La model card unicamente ofrece una valoracion cualitativa del autor, resumida aqui para no confundirla con mediciones:
-
-| Escenario | Evaluacion del autor (cualitativa) | Metrica cuantitativa |
-|---|---|---|
-| Kurdo sorani academico o estandar | Muy bueno, con ortografia, gramatica y puntuacion casi perfectas | no disponible |
-| Dialectos marcados (Hewleri/Erbil) y habla conversacional rapida | Aproximado; prioriza la grafia kurda mas cercana sobre la literalidad | no disponible |
-| Comparacion con Whisper u otros ASR | no disponible | no disponible |
-
-No se dispone de WER, CER, ni resultados sobre conjuntos publicos de kurdo, ni de comparaciones medidas contra Whisper large-v3, MMS u otros sistemas para ckb.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el rendimiento de forma cualitativa (muy bueno en habla formal, razonable en dialectos) pero no aporta cifras de WER, CER ni comparaciones numericas con otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: unos 4,1 GB solo para pesos (2,04 B parametros), mas activaciones y cache de decodificacion; en la practica, del orden de 6 a 8 GB para audio de duracion corta.
-- VRAM estimada en fp32: unos 8,2 GB para pesos, mas overhead; el repositorio de 10,1 GB apunta a que los pesos pueden estar en mayor precision de la esperada para bf16, aunque este extremo no esta documentado.
-- GPU profesionales: A100, H100, L40S o A10G son suficientes de sobra; el modelo es pequeno para este segmento.
-- GPU de consumo: cabe con holgura en RTX 3090, RTX 4090, RTX 4080 y RTX 4070 Ti (12-24 GB); en tarjetas de 8 GB (RTX 3060 Ti, RTX 4060) es viable en bf16 con audio corto y sin batching agresivo.
-- CPU: no se documenta soporte ni rendimiento en CPU; el unico ejemplo oficial usa `device_map="cuda:0"` con bfloat16.
-- Opciones de despliegue: envoltorio `qwen_asr` (libreria oficial de Qwen3-ASR), Hugging Face Inference Endpoints (etiqueta `endpoints_compatible`) y el nodo ComfyUI-Qwen3-ASR. Soporte en vLLM, TGI, llama.cpp u Ollama: no documentado.
-- Latencia y throughput: no disponibles. Los ejemplos de inferencia usan decodificacion por haces con 5 beams, lo que penaliza la latencia frente a decodificacion greedy.
+- VRAM estimada para inferencia: en bfloat16, los 2,04 mil millones de parametros ocupan aproximadamente 4,1 GB de pesos; con overhead de activaciones y cache, se recomienda al menos 6-8 GB de VRAM.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM; el autor usa `device_map="cuda:0"` con bfloat16. Una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 son suficientes.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en bfloat16; en cuantizacion de 8 bits o 4 bits cabria en GPUs mas modestas, aunque no se documentan pesos cuantizados oficiales.
+- Opciones de despliegue: la libreria `qwen-asr` (pip install qwen-asr) con `Qwen3ASRModel.from_pretrained`, y el nodo ComfyUI-Qwen3-ASR (https://github.com/DarioFT/ComfyUI-Qwen3-ASR). No se documenta soporte explicito para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. La generacion usa por defecto `max_new_tokens=256` y `num_beams=5`, lo que incrementa el coste frente a decodificacion greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en sorani (ckb) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| brwa-qwen3-sorani-endpoint | 2,04 B | no disponible | Valoracion cualitativa del autor: bueno en habla estandar, aproximado en dialectos | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-ASR-1.7B (base) | 1,7 B (nombre); 2,04 B en el ajuste segun safetensors | no disponible | No especifico para kurdo; requiere ajuste | no disponible en la informacion proporcionada | Hugging Face |
-| Whisper large-v3 | ~1,55 B | 30 s por ventana | Multilingue, cobertura de kurdo limitada y sin ajuste especifico | MIT (habitual en Whisper) | Amplia, muy desplegado |
-| rzgar/qwen3-asr-sorani-kurdish-ckb-v1 y rzgar/whisper-large-v3-sorani-kurdish-ckb-v2 | no disponible | no disponible | no disponible | no disponible | Referenciados como origen de audios de demo en la model card |
+| brwa-qwen3-sorani-endpoint | 2,04 mil millones | no disponible | kurdo (sorani) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-ASR-1.7B (base) | 1,7 mil millones (aproximado) | no disponible | multilingue | no disponible en la informacion | Hugging Face |
+| Whisper large-v3 | no disponible en la informacion | no disponible | multilingue (incluye kurdo) | no disponible en la informacion | Hugging Face / OpenAI |
 
-No se dispone de datos que permitan una comparacion cuantitativa de calidad (WER/CER) entre estas alternativas.
+No se dispone de datos de rendimiento comparativo (WER/CER) entre estos modelos en la informacion proporcionada, por lo que la comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validacion cuantitativa: no hay WER ni CER publicados, y el repositorio tiene 0 descargas y 0 likes, por lo que no existe retroalimentacion de la comunidad que confirme las afirmaciones de la model card.
-- Riesgo de normalizacion y alucinacion: el propio autor indica que, ante dialectos, el modelo mapea la pronunciacion a la grafia estandar mas cercana. Esto implica que puede producir texto plausible pero no literal, lo que es inaceptable en contextos forenses o legales sin verificacion humana.
-- Variabilidad dialectal: el rendimiento cae en habla conversacional rapida y dialectos regionales (Hewleri/Erbil); el modelo no esta garantizado para todas las variedades del kurdo.
-- Cobertura linguistica limitada: la etiqueta de idioma es `ku` con foco en sorani (ckb); no se documenta soporte para kurmanji (kmr), zazaki ni otras variedades.
-- Prestamos linguisticos: requiere instrucciones explicitas en el `system_prompt` para transcribir prestamos del persa y el arabe de forma estandarizada, lo que anade dependencia del prompt.
-- Sin datos de entrenamiento publicados: se desconoce el dataset, su procedencia, la duracion de audio y si existe consentimiento o licencia sobre las grabaciones; esto complica la evaluacion de sesgos y de cumplimiento.
-- Cuantizacion no documentada: no hay versiones GGUF ni formatos para despliegue en CPU o en hardware muy limitado.
-- Licencia apache-2.0: permite uso comercial y modificacion, pero obliga a conservar avisos de copyright y licencia y a declarar cambios; conviene verificar tambien las condiciones del modelo base Qwen3-ASR-1.7B.
-- Higiene de repositorio: la model card mezcla rutas de audio alojadas en otros repositorios (`rzgar/...`) y un ejemplo de codigo truncado, lo que sugiere un mantenimiento minimo y poca verificacion del material publicado.
-- Tamano del repositorio de 10,1 GB para 2,04 B parametros: superior al esperado para pesos bf16 (~4,1 GB), lo que puede indicar pesos en fp32 o ficheros adicionales; conviene inspeccionar el repositorio antes de desplegarlo.
+- El rendimiento cae con dialectos regionales marcados y habla conversacional rapida; en esos casos el modelo aproxima la grafia en lugar de garantizar una transcripcion exacta.
+- Riesgo de alucinacion y de normalizacion excesiva: al apoyarse en la logica del LLM para corregir la ortografia, puede "corregir" palabras o nombres propios hacia formas mas probables, alterando el contenido original.
+- Sesgo hacia el habla formal y academica, que es el dominio mejor representado en el ajuste fino; el habla coloquial y los registros informales estan peor cubiertos.
+- Cobertura limitada a un unico idioma (kurdo central/sorani); no es un modelo multilingue.
+- No se documentan la longitud de contexto, los datos de entrenamiento ni las metricas de evaluacion, lo que dificulta estimar su robustez en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-ASR-1.7B puede tener sus propias condiciones que conviene verificar antes de desplegar.
+- El repositorio tiene un tamano de 10,1 GB, superior a lo esperado para 2,04 mil millones de parametros en bfloat16, lo que sugiere la presencia de archivos adicionales (posiblemente checkpoints o demos) que conviene revisar.
+- La model card incluye ejemplos de audio enlazados a otros repositorios (rzgar/qwen3-asr-sorani-kurdish-ckb-v1 y rzgar/whisper-large-v3-sorani-kurdish-ckb-v2), no al repositorio actual, lo que puede indicar procedencia o reutilizacion de material de terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BRWA-AI/brwa-qwen3-sorani-endpoint
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Documentacion de entorno y uso del base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B#environment-setup
-- Nodo ComfyUI para Qwen3-ASR: https://github.com/DarioFT/ComfyUI-Qwen3-ASR
-- Repositorio de audio de demo citado en la model card: https://huggingface.co/rzgar/qwen3-asr-sorani-kurdish-ckb-v1
-- Repositorio de audio de demo (Whisper sorani) citado en la model card: https://huggingface.co/rzgar/whisper-large-v3-sorani-kurdish-ckb-v2
-- Las busquedas web realizadas no han devuelto papers, blogs ni repositorios relevantes sobre este modelo concreto; los unicos resultados obtenidos eran foros sin relacion con el tema.
+- Documentacion de entorno del modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B#environment-setup
+- Nodo ComfyUI-Qwen3-ASR: https://github.com/DarioFT/ComfyUI-Qwen3-ASR
+- Repositorio de demos del autor (referenciado en la model card): https://huggingface.co/rzgar/qwen3-asr-sorani-kurdish-ckb-v1
+- Repositorio Whisper sorani del autor (referenciado en la model card): https://huggingface.co/rzgar/whisper-large-v3-sorani-kurdish-ckb-v2

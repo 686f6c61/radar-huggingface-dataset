@@ -2,52 +2,51 @@
 
 ## Resumen
 
-FrogNano-4B-2609-oQ5e-mtp-MLX es una cuantizacion del modelo microsoft/FrogNano-4B-2609, publicada por el usuario dicksondickson en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversion de pesos orientada a ejecucion local en hardware de Apple: el checkpoint se genero con la herramienta oMLX 0.7.0 empleando imatrix, un esquema de cuantizacion de 5 bits (etiqueta oQ5e) y conservando los tensores considerados importantes en bf16. El repositorio ocupa 3,8 GB y declara 4.659.865.088 parametros (aproximadamente 4,66 mil millones).
+FrogNano-4B-2609-oQ5e-mtp-MLX es una cuantizacion de 5 bits del modelo base microsoft/FrogNano-4B-2609, publicada por el usuario dicksondickson. El checkpoint se ha generado con la herramienta oMLX 0.7.3 aplicando cuantizacion oQe con matriz de importancia (imatrix) y dejando los tensores criticos en bf16, una decision orientada a preservar la calidad numerica en chips Apple M3 y posteriores. El resultado es un artefacto listo para ejecutarse en el stack MLX de Apple, no un modelo entrenado desde cero.
 
-El formato de pesos es safetensors sobre la libreria MLX, el framework de aprendizaje automatico de Apple para silicio unificado. Segun las etiquetas del autor, el modelo base pertenece a la familia Qwen3 (marcadores qwen, qwen3.5, qwen3.8), lo que situa esta ficha en la categoria de modelos densos de ~4B pensados para inferencia eficiente en Mac. El sufijo mtp del nombre apunta a multi-token prediction, aunque la model card no documenta esa caracteristica de forma explicita.
+El modelo base pertenece a la familia Qwen (las etiquetas del repositorio mencionan qwen, qwen3.8 y qwen3_5), con 4.659.865.088 parametros reales segun los safetensors, es decir, aproximadamente 4,66 mil millones. Se distribuye bajo licencia MIT, lo que permite uso comercial sin las restricciones habituales de otras familias abiertas. El repositorio ocupa 11,3 GB y acumula 31 descargas y 1 like en el momento de la consulta.
 
-Su relevancia practica es acotada y muy especifica: permite desplegar un modelo de ~4B en un Mac con chip M3 o posterior reduciendo el peso a ~3,8 GB gracias a la cuantizacion de 5 bits, a costa de renunciar a los formatos GGUF/CUDA convencionales. La licencia es MIT, lo que facilita el uso comercial, pero el modelo tiene cero descargas y un unico "me gusta" en el momento de redactar esta ficha, por lo que carece de validacion por parte de la comunidad y no se han publicado resultados de benchmarks.
+La relevancia de esta ficha es acotada: se trata de un derivado de cuantizacion con muy poca documentacion propia. La model card se limita a indicar el modelo base, la version de oMLX empleada y el enlace al repositorio de la herramienta. No hay informacion publicada sobre arquitectura interna, datos de entrenamiento, benchmarks ni idiomas soportados, por lo que muchos campos de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basada en Qwen3 (etiquetas qwen/qwen3.5/qwen3.8); no confirmado en detalle |
-| Parametros totales | 4.659.865.088 (~4,66 mil millones) |
+| Arquitectura | no disponible (modelo base etiquetado como qwen / qwen3.8 / qwen3_5) |
+| Parametros totales | 4.659.865.088 (aprox. 4,66 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ5e (5 bits) con imatrix; tensores importantes en bf16 |
+| Tipos de cuantizacion | 5 bits (oQe con imatrix, tensores criticos en bf16) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base, microsoft/FrogNano-4B-2609, mas alla de las etiquetas que lo vinculan a la familia Qwen3. Todo apunta a un transformer denso de aproximadamente 4,66 mil millones de parametros, sin indicios de que sea un modelo de mezcla de expertos (MoE); el campo de parametros activos queda por tanto sin dato. El checkpoint aqui descrito no introduce cambios arquitectonicos: es una recuantizacion de los pesos originales, de modo que la arquitectura efectiva es la del modelo base.
+No se dispone de informacion sobre la arquitectura interna del modelo base mas alla de las etiquetas del repositorio, que lo asocian a la familia Qwen (qwen, qwen3.8, qwen3_5). Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El unico dato estructural verificable es el recuento de parametros de los safetensors: 4.659.865.088.
 
-Respecto al proceso de conversion, la model card indica que se realizo con oMLX 0.7.0 con imatrix habilitado. El esquema oQ5e aplica 5 bits a la mayoria de tensores, mientras que los tensores considerados sensibles se mantienen en bf16, una decision que mejora la fidelidad numerica pero obliga a disponer de chips Apple M3 o posteriores. No hay informacion sobre el dataset de entrenamiento original, el numero de tokens vistos, la composicion de los datos ni si se aplicaron tecnicas de alineacion como RLHF o DPO, ya que esos detalles corresponderian al modelo base y no se reproducen en esta ficha.
+Lo que si esta documentado es el proceso de cuantizacion. El checkpoint se genero con oMLX 0.7.3, una herramienta de cuantizacion para el ecosistema MLX de Apple, aplicando cuantizacion oQe con matriz de importancia (imatrix) y manteniendo los tensores considerados importantes en bf16. Segun la model card, esa preservacion en bf16 esta pensada para chips Apple M3 y posteriores. El sufijo mtp del nombre del repositorio no se explica en la documentacion disponible. La model card incluye una nota de actualizacion del 3 de noviembre de 2026 que recomienda volver a descargar el modelo si se tenia una copia anterior, por haberse re-cuantizado con una version mejorada de oQe.
 
 ## Capacidades
 
-- Generacion de texto: al ser una cuantizacion de un modelo denso de ~4B de la familia Qwen3, se espera capacidad de generacion y conversacion, aunque no hay documentacion especifica que lo detalle.
-- Razonamiento y matematicas: no disponible; no se aportan datos de evaluacion ni descripcion de capacidades.
-- Generacion de codigo: no disponible; sin datos en la informacion proporcionada.
+- Generacion de texto: capacidad esperable por tratarse de un modelo de la familia Qwen, aunque no se detalla en la informacion disponible.
+- Razonamiento y codigo: no documentado en la model card.
+- Matematicas: no documentado.
+- Vision: no documentado; las etiquetas no indican modalidad de imagen.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas soportados.
-- Capacidades especiales (modo thinking, vision, audio): no disponible. El sufijo mtp del nombre sugiere multi-token prediction, pero no se confirma en la documentacion.
-- Restriccion de plataforma: la inferencia esta pensada para MLX y chips Apple M3 o posteriores por el uso de tensores bf16.
+- Capacidades multilingues: no disponible; el campo de idiomas no figura en el repositorio.
+- Capacidades especiales (modo thinking, audio, etc.): no disponible.
+- Ejecucion en Apple Silicon: capacidad confirmada por el formato MLX y la recomendacion explicita de oMLX y chips M3 o posteriores.
 
 ## Casos de uso
 
-- Inferencia local en Mac: el uso principal es ejecutar un modelo de ~4B directamente en un Mac con chip M3 o posterior mediante MLX u oMLX, aprovechando que el checkpoint ocupa 3,8 GB y cabe en memoria unificada de 16 GB o mas.
-- Desarrollo y prototipado sin conexion: permite experimentar con generacion de texto en local sin depender de servicios en la nube, util para entornos con requisitos de privacidad o sin acceso a Internet.
-- Pruebas de integracion de MLX: sirve como banco de pruebas para validar flujos de trabajo con oMLX 0.7.0, imatrix y cuantizacion oQ5e antes de aplicarlos a modelos mayores.
-- Evaluacion comparativa de cuantizaciones: util para medir la degradacion de calidad entre el modelo base en bf16 y esta version de 5 bits, si el equipo dispone de un conjunto de evaluacion propio.
-- Automatizacion de tareas de texto en escritorio: resumen, reformulacion o clasificacion de documentos gestionados localmente, donde el modelo actua como componente de una aplicacion nativa de macOS.
-- Docencia y experimentacion academica: entorno reproducible y de bajo coste en hardware Apple para estudiar cuantizacion, imatrix y ejecucion de transformers en silicio unificado.
-
-Nota: al no existir benchmarks ni documentacion de capacidades del modelo base, estos casos son escenarios plausibles derivados del tamano y el formato, no caracteristicas verificadas.
+- Inferencia local en Mac con Apple Silicon: el checkpoint esta empaquetado en formato MLX y cuantizado a 5 bits, por lo que se puede cargar con oMLX en equipos con chip M3 o posterior sin necesidad de GPU dedicada.
+- Prototipado rapido de aplicaciones de texto en entornos de desarrollo macOS: al ocupar 11,3 GB el repositorio, cabe en la memoria unificada de muchos Mac modernos y permite iterar sin infraestructura en la nube.
+- Pruebas de comparacion de calidad de cuantizacion: al conservar tensores criticos en bf16, sirve para evaluar cuanto degrada una cuantizacion de 5 bits respecto al modelo base en tareas concretas del equipo.
+- Despliegue de bajo coste en estaciones de trabajo Apple: para tareas internas de generacion de texto donde no se requiere maxima precision y se prioriza no depender de servicios externos.
+- Evaluacion de la cadena de herramientas oMLX: util para equipos que quieran validar el flujo de cuantizacion oQe con imatrix antes de aplicarlo a modelos mayores.
+- Base para experimentos de ajuste fino ligero en MLX: el formato safetensors y la licencia MIT facilitan reutilizar los pesos en pipelines propios, siempre que el caso de uso tolere la perdida de precision de la cuantizacion.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el peso del checkpoint es de 3,8 GB en disco; en memoria se recomienda reservar al menos 6-8 GB para pesos y cache KV, aunque la cifra exacta no esta documentada.
-- GPU compatibles: requiere silicio Apple. El autor indica que los tensores en bf16 estan pensados para chips Apple M3 o posteriores.
-- Cabe en GPU de consumo: cabe en Macs con memoria unificada de 16 GB o superior y chip M3 o posterior; no es ejecutable directamente en GPU NVIDIA/AMD mediante CUDA o ROCm.
-- Opciones de despliegue: oMLX 0.7.0 (https://github.com/jundot/omlx); al ser formato MLX, no es compatible con llama.cpp, vLLM, TGI ni Ollama sin conversion previa.
-- Latencia y throughput: no disponible; no se aportan mediciones.
+- VRAM/memoria estimada: el repositorio pesa 11,3 GB en cuantizacion de 5 bits con tensores en bf16; la memoria necesaria para inferencia sera del orden de esa cifra mas el overhead del runtime MLX.
+- GPU recomendadas: no aplica GPU dedicada; el formato MLX esta pensado para Apple Silicon. La model card indica chips Apple M3 y posteriores.
+- Cabe en consumer GPU: no es el objetivo del checkpoint; esta orientado a memoria unificada de Mac, no a GPUs NVIDIA o AMD convencionales.
+- Opciones de despliegue: oMLX (https://github.com/jundot/omlx) es la herramienta indicada por el autor. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dicksondickson/FrogNano-4B-2609-oQ5e-mtp-MLX | 4,66B | no disponible | safetensors (MLX, 5 bits) | MIT | Cuantizacion para Apple M3+ |
-| microsoft/FrogNano-4B-2609 (base) | no disponible | no disponible | no disponible | no disponible | Modelo original del que deriva esta version |
-| Alternativas de la familia Qwen3 4B en GGUF | no disponible | no disponible | GGUF | no disponible | Comparacion no verificada; sin datos en la informacion proporcionada |
+| FrogNano-4B-2609-oQ5e-mtp-MLX (este) | 4,66 B | no disponible | 5 bits oQe + bf16 | MIT | Hugging Face, formato MLX |
+| microsoft/FrogNano-4B-2609 (base) | 4,66 B (segun derivado) | no disponible | bf16 original | no disponible en esta ficha | Hugging Face |
+| Alternativas Qwen de ~4 B | no disponible | no disponible | varias | variable | Hugging Face |
 
-No se dispone de datos de rendimiento del modelo base ni de alternativas comparables verificadas en el contexto de esta ficha, por lo que la comparacion cuantitativa no es posible.
+No se dispone de datos de rendimiento del modelo base ni de alternativas comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion no oficial: el checkpoint lo publica un tercero (dicksondickson), no Microsoft ni el equipo del modelo base; no cuenta con aval del autor original.
-- Perdida de precision por cuantizacion: el esquema de 5 bits (oQ5e) reduce la fidelidad numerica respecto al bf16 original; se desconoce la magnitud de la degradacion al no haber benchmarks.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje generativos; no hay datos especificos de este checkpoint.
-- Sesgos: no disponibles; no se documenta la composicion de los datos de entrenamiento.
-- Limitaciones de idioma: no se declaran idiomas soportados; se desconoce el rendimiento en castellano.
-- Contexto: se desconoce la longitud de contexto del modelo base, lo que impide planificar tareas que dependan de ventanas largas.
-- Restriccion de plataforma: la inferencia esta limitada a MLX y a chips Apple M3 o posteriores; no es portable a hardware CUDA sin conversion.
-- Licencia MIT: permite uso comercial y modificacion, pero el usuario debe verificar las condiciones del modelo base y la ausencia de garantias.
-- Falta de validacion: cero descargas y un unico "me gusta" en Hugging Face; el modelo no ha sido probado por la comunidad.
+- La cuantizacion a 5 bits introduce perdida de precision respecto al modelo base; la magnitud de esa perdida no esta medida en la documentacion.
+- No hay informacion publicada sobre sesgos, tasas de alucinacion ni comportamiento en dominios sensibles.
+- Se desconoce la longitud de contexto soportada, lo que impide planificar cargas con documentos largos.
+- No se documentan los idiomas soportados; no se puede asumir un buen rendimiento en castellano sin evaluacion previa.
+- El checkpoint esta atado al ecosistema MLX y a chips Apple M3 o posteriores; no es portable a otros runtimes sin conversion.
+- La licencia MIT permite uso comercial, pero el autor del derivado no ofrece garantias sobre el modelo base ni sobre el proceso de cuantizacion.
+- El repositorio tiene muy poca traccion (31 descargas, 1 like) y una unica fuente de publicacion, lo que reduce la validacion por parte de la comunidad.
+- La model card advierte de que hubo una re-cuantizacion en noviembre de 2026; conviene verificar la version descargada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dicksondickson/FrogNano-4B-2609-oQ5e-mtp-MLX
+- Repositorio Hugging Face: https://huggingface.co/dicksondickson/FrogNano-4B-2609-oQ5e-mtp-MLX
 - Modelo base: https://huggingface.co/microsoft/FrogNano-4B-2609
-- Herramienta de cuantizacion oMLX: https://github.com/jundot/omlx
+- Herramienta oMLX: https://github.com/jundot/omlx

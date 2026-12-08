@@ -5,7 +5,7 @@
   "author": "sliderforthewin",
   "url": "https://huggingface.co/sliderforthewin/Looped-Qwen3.8-Flash-Next",
   "created_at": "2026-12-02T05:15:01.000Z",
-  "updated_at": "2026-12-04T15:56:04.000Z",
+  "updated_at": "2026-12-07T19:14:16.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "math",
     "arxiv:2610.02185",
     "base_model:Qwen/Qwen3.8-Flash-Next",
-    "base_model:finetune:Qwen/Qwen3.8-Flash-Next",
+    "base_model:adapter:Qwen/Qwen3.8-Flash-Next",
     "license:mit",
     "region:us"
   ],

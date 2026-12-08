@@ -2,100 +2,87 @@
 
 ## Resumen
 
-Xananthium/OLMoE-1B-7B-0924-INT8-W8A8 es una cuantizacion en INT8 W8A8 del modelo base allenai/OLMoE-1B-7B-0924, publicada por el usuario Xananthium. Se trata de un transformer decoder-only con mezcla de expertos dispersa (MoE) que conserva la arquitectura del original: 6.919.161.856 parametros totales (segun los safetensors) y alrededor de 1.3B de parametros activos por token, segun la documentacion del modelo base.
+OLMoE-1B-7B-0924-INT8-W8A8 es una cuantizacion de 8 bits del modelo OLMoE-1B-7B-0924 de AI2 (Allen Institute for AI), publicada por el usuario Xananthium. El modelo base es un transformer con arquitectura Mixture of Experts (MoE) de 6.919 millones de parametros totales, de los cuales aproximadamente 1.300 millones se activan por token, lo que le permite operar con un coste computacional cercano a un modelo denso de 1B. Esta version concreta aplica cuantizacion INT8 con esquema W8A8 (pesos y activaciones en 8 bits) mediante la libreria compressed-tensors, reduciendo el peso del checkpoint a 7,1 GB.
 
-El problema que resuelve es el de despliegue: el checkpoint original en BF16 ocupa unos 14 GB en pesos, mientras que esta version cuantizada reduce el repositorio a 7.1 GB, con cuatro shards que suman aproximadamente 6.7 GiB. El autor ha verificado el funcionamiento en vLLM 0.30.0 sobre una unica RTX 3090, lo que situa el modelo en el rango de GPU de consumo para inferencia.
+La relevancia de este artefacto es fundamentalmente practica: permite ejecutar localmente un modelo MoE con contexto largo y licencia Apache 2.0 en hardware mas modesto que el checkpoint original en bf16. El autor lo publica como checkpoint "completo para inferencia local" orientado a evaluacion, aunque advierte explicitamente que este artefacto concreto no fue evaluado en la comparacion de precision del 2026-10-06 y que el informe adjunto describe otros checkpoints, no este.
 
-Es relevante ahora porque permite ejecutar un MoE abierto y plenamente documentado en hardware asequible, a costa de una cuantizacion sin dataset de calibracion y sin benchmarks formales de precision publicados. Conviene tener en cuenta que el checkpoint cuantizado parte del modelo base (no del Instruct), por lo que no es un modelo conversacional afinado.
+Conviene subrayar que se trata de una publicacion de terceros con 40 descargas y sin validacion independiente; el modelo de referencia y la documentacion solida siguen estando en el repositorio original de AI2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con mezcla de expertos dispersa (MoE) |
-| Parametros totales | 6.919.161.856 (≈6.9B, segun safetensors del checkpoint cuantizado) |
-| Parametros activos | ≈1.3B por token (segun documentacion del modelo base) |
-| Longitud de contexto | 4096 tokens (segun la documentacion del modelo base allenai/OLMoE-1B-7B-0924) |
-| Tipos de cuantizacion | INT8 W8A8: pesos y activaciones de 8 bits (activaciones dinamicas) en proyecciones de atencion y de expertos; routing gates, embeddings, normalizacion y cabeza de salida en BF16. No se publican variantes GGUF |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con formato compressed-tensors (4 shards, ≈6.7 GiB) |
-| Modelo base | allenai/OLMoE-1B-7B-0924 |
-| Tamano del repositorio | 7.1 GB |
-| Libreria declarada | transformers |
-| Pipeline | text-generation |
+| Arquitectura | Transformer Mixture of Experts (MoE) |
+| Parametros totales | 6.919.161.856 (~6,92B) |
+| Parametros activos | ~1,3B por token (segun el modelo base; no verificado en este artefacto) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base declara 4096 tokens) |
+| Tipos de cuantizacion | INT8 W8A8 (pesos y activaciones en 8 bits), formato compressed-tensors |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors), libreria transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de OLMoE: un transformer decoder-only con capas de mezcla de expertos dispersa. Segun el paper de OLMoE (arXiv 2409.02060), el modelo tiene 16 capas, 64 expertos por capa y enrutamiento top-8, con aproximadamente 1.3B de parametros activos sobre 6.9B totales, y fue preentrenado con 5 billones de tokens. El repositorio oficial de AllenAI publica de forma abierta los datos, el codigo y los logs de entrenamiento, algo poco habitual en modelos de esta categoria.
+El modelo base OLMoE-1B-7B-0924 emplea una arquitectura transformer con capas de mezcla de expertos: 64 expertos por capa con enrutamiento top-k, de modo que cada token activa solo una fraccion de los parametros. Esta diseno desacopla la capacidad total del coste de inferencia, lo que explica que un checkpoint de ~6,9B de parametros pueda ejecutarse con el coste de un modelo de ~1,3B activos. El modelo base fue entrenado por AI2 con un corpus predominantemente en ingles y publicado con licencia Apache 2.0, incluyendo datos de entrenamiento y recetas abiertas.
 
-Sobre esta base, el autor de la ficha aplica una cuantizacion INT8 W8A8 con llmcompressor: las proyecciones de atencion y de expertos pasan a pesos de 8 bits y activaciones dinamicas de 8 bits, mientras que las puertas de enrutamiento, los embeddings, las capas de normalizacion y la cabeza de salida se mantienen en BF16. La cuantizacion es data-free, con redondeo al vecino mas cercano (round-to-nearest) y sin dataset de calibracion, lo que simplifica el proceso pero no incorpora informacion sobre la distribucion real de activaciones. La model card indica explicitamente que no se han ejecutado benchmarks formales de precision ni de throughput.
+Sobre el entrenamiento del artefacto cuantizado no hay informacion en la model card: no se detalla el calibrado, el conjunto de datos usado para las escalas de cuantizacion ni la metodologia de redondeo. La unica referencia tecnica es que se usa compressed-tensors con esquema W8A8, que cuantiza tanto pesos como activaciones a 8 bits enteros. No se documentan fases de RLHF, DPO ni decodificacion especulativa para esta version.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, heredada del modelo base preentrenado.
-- Razonamiento y conocimiento general propios de un LM preentrenado con 5 billones de tokens.
-- Generacion de codigo y resolucion de tareas de conocimiento comun, al nivel del modelo base.
-- Inferencia eficiente en parametros activos: al activar top-8 expertos, el coste por token se aproxima al de un modelo de ~1.3B.
-- Ejecucion compatible con vLLM mediante el formato compressed-tensors, verificada en la version 0.30.0.
-- Capacidades multilingues limitadas al ingles, segun la etiqueta de idioma del repositorio.
-- No es un modelo instruido: no esta afinado con RLHF/DPO ni optimizado para seguir instrucciones, tool calling o razonamiento multi-paso.
+- Generacion de texto en ingles con calidad cercana al modelo base, sujeta a la perdida de precision propia de la cuantizacion INT8.
+- Razonamiento y conocimiento general heredados del modelo base OLMoE-1B-7B-0924.
+- Generacion de codigo basica, limitada por el entrenamiento original del modelo base.
+- Inferencia local en CPU y GPU con transformers y compressed-tensors, sin necesidad de GPU de gran memoria.
+- No hay evidencia en la informacion proporcionada de soporte de tool calling, function calling, agentes o razonamiento multi-paso verificado para este artefacto.
+- Capacidades multilingues limitadas al ingles segun la metadata del repositorio.
+- No se documentan modos especiales (thinking, vision, audio) en este artefacto.
 
 ## Casos de uso
 
-- Servicio de generacion de texto en ingles en GPU de consumo: el checkpoint cuantizado ocupa unos 6.7 GiB en pesos y el autor lo ha validado en una RTX 3090, por lo que es viable como endpoint de completado en hardware de una sola tarjeta.
-- Evaluacion y benchmarking de tecnicas de cuantizacion: al tratarse de una cuantizacion INT8 W8A8 de un modelo abierto con baseline BF16 publico, sirve como punto de comparacion para medir la degradacion introducida por cuantizar sin calibracion.
-- Prototipado de pipelines de NLP en ingles: clasificacion, resumen extractivo, reescritura o generacion de texto donde no se requiere un modelo conversacional, con coste de inferencia bajo gracias a los ~1.3B parametros activos.
-- Experimentacion academica con arquitecturas MoE: permite reproducir estudios sobre enrutamiento y especializacion de expertos con un modelo completamente abierto, en una sola GPU.
-- Autocompletado de codigo o texto tecnico: el modelo base rinde razonablemente en continuacion de codigo; la version cuantizada reduce el coste por token para uso interactivo.
-- Backend de bajo coste para generacion por lotes: al caber en 24 GB de VRAM, permite procesar volumenes moderados de documentos en ingles con lotes grandes en vLLM.
-- Base para un posterior ajuste fino ligero: es posible partir de este checkpoint como inicializacion para tareas especificas en ingles, asumiendo la degradacion de la cuantizacion.
-- No es adecuado para atencion al cliente ni asistentes conversacionales directos: para esos casos debe usarse la variante allenai/OLMoE-1B-7B-0924-Instruct o el modelo base Instruct sin cuantizar.
+- Prototipado local en estaciones de trabajo sin GPU dedicada: el checkpoint de 7,1 GB en INT8 puede cargarse en memoria RAM de 16 GB y ejecutarse en CPU con transformers, lo que permite probar un MoE abierto sin infraestructura cloud.
+- Evaluacion de degradacion por cuantizacion: util para comparar la salida de este W8A8 frente al bf16 original en tareas de generacion y medir la perdida de calidad antes de adoptar cuantizacion en produccion.
+- Generacion de texto en ingles para tareas de resumen y reescritura en entornos con requisitos de soberania de datos, al no requerir enviar texto a APIs externas.
+- Fines educativos y de investigacion sobre enrutamiento MoE: al ser un checkpoint completo y abierto, permite inspeccionar el comportamiento de los expertos y las activaciones cuantizadas.
+- Relleno y autocompletado en herramientas de documentacion interna en ingles, con latencia aceptable en GPU consumer de 8-12 GB.
+- Base para experimentos de ajuste fino con QLoRA sobre un modelo cuantizado, aprovechando la licencia Apache 2.0 para derivados.
+- Despliegue en entornos air-gapped donde no se permite descargar modelos en tiempo de ejecucion y se prefiere un artefacto unico de menos de 8 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card del checkpoint cuantizado indica explicitamente que el autor no ha ejecutado benchmarks formales de precision (accuracy) ni de throughput, y que la cuantizacion se realizo sin dataset de calibracion. El paper de OLMoE (arXiv 2409.02060) si incluye resultados del modelo base e Instruct, pero no se reproducen aqui al no formar parte de la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que este checkpoint no fue evaluado en la comparacion de precision del 2026-10-06 y que el informe adjunto (`results/precision-comparison.json`) describe otros checkpoints. Cualquier cifra de MMLU, HumanEval o GSM8K correspondiente al modelo base no debe atribuirse a este artefacto sin medicion propia.
 
 ## Requisitos de hardware
 
-- Peso de los pesos en INT8: aproximadamente 6.7 GiB en cuatro shards; el repositorio completo ocupa 7.1 GB.
-- VRAM estimada para inferencia: en torno a 8-10 GB para pesos mas overhead de runtime con contexto corto; 16 GB permiten trabajar con comodidad; 24 GB permiten lotes mayores y contexto completo. Estas cifras son estimaciones derivadas del tamano de los pesos, no datos publicados.
-- GPU recomendadas: RTX 3090 (validada por el autor con vLLM 0.30.0), RTX 4090, A10G, L4, A100 y H100. Se requiere una GPU con soporte de kernels INT8 (Ampere o posterior recomendado); las arquitecturas anteriores pueden no disponer de rutas optimizadas W8A8.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas; en 8 GB el margen es muy ajustado y dependera de la longitud de contexto y el tamano de lote.
-- Opciones de despliegue: vLLM (probado por el autor, version 0.30.0, con ejecucion eager y el sampler FlashInfer opcional desactivado), transformers con soporte de compressed-tensors, y llmcompressor para reproducir o generar nuevas cuantizaciones. No se publica conversion a GGUF, por lo que llama.cpp y Ollama no son compatibles sin trabajo adicional.
-- Latencia y throughput: no disponibles; el autor no ha medido throughput formalmente y no se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 7-8 GB para el checkpoint INT8 mas overhead de activaciones y cache KV; con contexto largo la cache KV incrementa el consumo.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 3090 (24 GB) y A100/H100 para despliegues con concurrencia.
+- Cabe en GPU consumer de 8 GB o mas (por ejemplo RTX 3060 Ti, RTX 4060 Ti 16 GB) con margen ajustado; en 8 GB exactos puede requerir reducir el contexto.
+- Opciones de despliegue: transformers con compressed-tensors (soporte nativo declarado); vLLM y TGI no estan confirmados para este formato en la informacion disponible; llama.cpp y Ollama requeririan una conversion a GGUF que no se publica en este repositorio.
+- Latencia y throughput: no disponibles; no se aportan mediciones en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Cuantizacion | Licencia |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xananthium/OLMoE-1B-7B-0924-INT8-W8A8 | 6.9B | ≈1.3B | 4096 | INT8 W8A8 (mixta con BF16) | Apache-2.0 |
-| allenai/OLMoE-1B-7B-0924 (BF16) | 6.9B | ≈1.3B | 4096 | BF16 | Apache-2.0 |
-| allenai/OLMoE-1B-7B-0924-Instruct | 6.9B | ≈1.3B | 4096 | BF16 | Apache-2.0 |
-| Mixtral 8x7B | ≈46.7B | ≈12.9B | 32768 | BF16 | Apache-2.0 |
+| OLMoE-1B-7B-0924-INT8-W8A8 (este) | ~6,92B | ~1,3B | no disponible | Apache 2.0 | Hugging Face, 40 descargas |
+| allenai/OLMoE-1B-7B-0924 (base bf16) | ~6,92B | ~1,3B | 4096 tokens | Apache 2.0 | Hugging Face, oficial de AI2 |
+| Qwen1.5-MoE-A2.7B | ~14,3B | ~2,7B | 32K tokens | Apache 2.0 | Hugging Face |
+| Mixtral-8x7B | ~46,7B | ~12,9B | 32K tokens | Apache 2.0 | Hugging Face |
 
-Frente al checkpoint BF16, la version INT8 reduce el peso de los pesos aproximadamente a la mitad y facilita el despliegue en una sola GPU de consumo, a cambio de una precision no validada experimentalmente. Frente a OLMoE-1B-7B-0924-Instruct, la diferencia funcional es mayor que la de tamano: esta version no esta afinada por instrucciones. Mixtral 8x7B es una alternativa MoE de mayor tamano, con mas contexto, pero requiere hardware de gama alta y no comparte la trazabilidad total de datos y logs propia de la familia OLMoE.
+La comparativa de rendimiento entre estos modelos no esta disponible para este artefacto; las cifras publicadas del modelo base no son trasladables sin medicion.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion es data-free y con redondeo al vecino mas cercano, sin dataset de calibracion; es esperable cierta degradacion en tareas sensibles a la precision, aunque no se ha cuantificado publicamente.
-- No existen benchmarks de precision ni de throughput publicados para este checkpoint, por lo que cualquier uso en produccion exige una validacion propia contra el modelo base en BF16.
-- El checkpoint deriva del modelo base preentrenado, no del Instruct; no sigue instrucciones de forma fiable ni esta optimizado para dialogos, tool calling o agentes.
-- Longitud de contexto limitada a 4096 tokens, insuficiente para casos de contexto largo (documentos extensos, conversaciones muy largas).
-- Modelo unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- Riesgo de alucinacion caracteristico de un LM preentrenado con datos web; no incorpora mecanismos de grounding ni de citacion de fuentes.
-- Sesgos potenciales heredados de los datos de preentrenamiento web a gran escala; el modelo base documenta su composicion de datos, pero no se ha publicado una evaluacion de sesgos para esta version cuantizada.
-- Es una cuantizacion de terceros con cero descargas y cero likes en el momento de la consulta, no validada por AllenAI; conviene tratarla como un artefacto no oficial del modelo original.
-- La mezcla de capas INT8 y BF16 depende del soporte de compressed-tensors en el backend; en runtimes sin esa ruta la carga puede fallar o degradarse a un camino mas lento.
-- Licencia Apache-2.0: permite uso comercial, modificacion y redistribucion, siempre que se conserven los avisos de copyright y licencia y se indiquen los cambios realizados.
+- La model card advierte que este checkpoint no fue evaluado en la comparacion de precision y que el informe adjunto se refiere a otros artefactos; no hay garantia documentada de la calidad INT8 frente al bf16.
+- Publicacion de terceros con 40 descargas y sin likes: no hay validacion independiente de la integridad del checkpoint ni de las escalas de cuantizacion.
+- Idioma limitado al ingles segun la metadata; el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion y de degradacion adicional por cuantizacion W8A8, especialmente en tareas de matematicas y codigo sensible a la precision numerica.
+- Sesgos heredados del corpus de entrenamiento del modelo base, no documentados en esta ficha.
+- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo base de AI2 y citar correctamente la autoria original.
+- Para produccion se recomienda partir del checkpoint oficial de AI2 y cuantizar con un pipeline propio y validado, en lugar de depender de un artefacto de terceros sin evaluacion.
 
 ## Enlaces
 
-- Checkpoint cuantizado en Hugging Face: https://huggingface.co/Xananthium/OLMoE-1B-7B-0924-INT8-W8A8
+- Repositorio del artefacto: https://huggingface.co/Xananthium/OLMoE-1B-7B-0924-INT8-W8A8
 - Modelo base: https://huggingface.co/allenai/OLMoE-1B-7B-0924
-- Variante Instruct: https://huggingface.co/allenai/OLMoE-1B-7B-0924-Instruct
-- Repositorio oficial de OLMoE: https://github.com/allenai/OLMoE
-- Paper "OLMoE: Open Mixture-of-Experts Language Models": https://arxiv.org/html/2409.02060v2
-- Ficha de referencia del modelo base: https://www.aimodels.fyi/models/huggingFace/olmoe-1b-7b-0924-allenai
+- Informe de comparacion de precision citado: `results/precision-comparison.json` dentro del repositorio del artefacto
+- Paper y blog de OLMoE (AI2): no disponible en la informacion proporcionada

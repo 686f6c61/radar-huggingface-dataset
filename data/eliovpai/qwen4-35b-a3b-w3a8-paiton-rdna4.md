@@ -2,116 +2,112 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización a 3 bits (W3A8) del modelo Qwen4-35B-A3B, un modelo MoE de texto de la familia Qwen, preparada por EliovpAI para ejecutarse en una única GPU AMD Radeon AI PRO R9700 de 32 GB con arquitectura RDNA4. La cuantización forma parte del ecosistema Paiton, un conjunto de herramientas y kernels HIP propios que se integran con vLLM 0.29 mediante un plugin, y no carga en vLLM estándar.
+Qwen4-35B-A3B-W3A8-Paiton-RDNA4 es una cuantización de 3 bits del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado originalmente por Alibaba Qwen. La versión publicada por EliovpAI está optimizada específicamente para ejecutarse en una única GPU AMD Radeon AI PRO R9700 de 32 GB mediante el runtime Paiton y kernels HIP propios, servida sobre vLLM 0.29 con un plugin dedicado. El objetivo es claro: hacer viable un modelo MoE de gran tamaño en hardware de consumo profesional AMD, un ecosistema tradicionalmente menos cubierto que el de NVIDIA.
 
-El objetivo del proyecto es resolver un problema práctico muy concreto: hacer caber un modelo de 35 parámetros totales (con unos 3 activados por token) en la VRAM de una tarjeta profesional AMD de 32 GB, manteniendo la calidad del original de 16 bits y un rendimiento de decodificación alto. Los datos publicados por el autor muestran 284,9 tok/s con una petición y 668,6 tok/s con ocho concurrentes, con una desviación mínima respecto al modelo de referencia.
+El modelo base Qwen4-35B-A3B activa una fracción reducida de sus parámetros por token (arquitectura MoE), lo que permite un throughput alto con un coste computacional contenido. Esta cuantización mantiene los expertos enrutados en 3 bits (con las proyecciones down de las capas 20 a 39 en 4 bits, unos 3,29 bits por peso de experto) y deja la atención, el experto compartido y el resto de pesos densos en fp8 e4m3. El resultado son 41,2 GB de pesos que caben en una GPU de 32 GB junto con caché KV.
 
-Es relevante porque combina varias técnicas de optimización: pesos de expertos en 3 bits, atención en fp8, decodificación especulativa con un drafter propio, contexto de casi 500.000 tokens por petición y despliegue íntegro en hardware AMD vía ROCm.
+La relevancia actual del modelo reside en su combinación de contexto muy largo (499.712 tokens por petición), soporte de visión opcional, decodificación especulativa integrada y unas cifras de rendimiento notables en una sola tarjeta: 333,6 tok/s en decodificación con una petición y 677,7 tok/s con ocho en vuelo. La licencia Apache 2.0 facilita su uso comercial, aunque el despliegue exige el runtime propietario del autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con multi-token prediction |
-| Parametros totales | 35.000 millones aprox. (base Qwen4-35B-A3B); el repo cuantizado pesa 41,2 GB |
-| Parametros activos | no disponible (el sufijo A3B sugiere unos 3.000 millones activados por token, pero no consta en la ficha) |
-| Longitud de contexto | 499.712 tokens por petición; KV cache total de 656.064 tokens (páginas fp8 QSA) |
-| Tipos de cuantizacion | Expertos enrutados: códigos de 3 bits con grupos de escala de 64 pesos (down projections de capas 20-39 en 4 bits, ~3,29 bits por peso de experto); atención, shared expert y demás pesos densos: fp8 e4m3 con una escala por fila |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (qwen4_moe), con capa de predicción multi-token (MTP) |
+| Parámetros totales | 1.534.110.464 (según safetensors del repo; discrepancia con el nombre del modelo "35B-A3B", ver limitaciones) |
+| Parámetros activos | No disponible (el nombre indica A3B, ~3B activos, pero no se confirma en la información) |
+| Longitud de contexto | 499.712 tokens por petición; caché KV de 685.440 tokens en total (573.376 con `--vision`) |
+| Tipos de cuantización | Expertos enrutados a 3 bits (down projections de capas 20-39 a 4 bits, ~3,29 bits/peso); atención, experto compartido y densos en fp8 e4m3 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato Paiton personalizado, con FORMAT.md y manifest.json) |
+| Formato de pesos | safetensors (formato Paiton propietario, con `FORMAT.md` y `manifest.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de la familia Qwen. Sobre esa arquitectura, EliovpAI aplica un esquema mixto de cuantización: los expertos enrutados se comprimen a códigos de 3 bits con grupos de escala de 64 pesos, salvo las proyecciones down de las capas 20 a 39, que se dejan en 4 bits (unos 3,29 bits medios por peso de experto); la atención, el experto compartido y el resto de pesos densos usan coma flotante de 8 bits e4m3 con una escala por fila. El repositorio incluye también la tabla n-gram (PLE), los expertos de la capa de multi-token prediction y los fragmentos de 16 bits compartidos entre los dos juegos de pesos publicados.
+El modelo es una cuantización del Qwen4-35B-A3B original, un transformer de mezcla de expertos. La estructura de pesos se organiza en ficheros por capa del decodificador (`layers/`), una capa MTP separada (`mtp/`) y componentes comunes (`common/`) que incluyen una tabla n-gram (PLE) y las partes en 16 bits compartidas entre los dos conjuntos de pesos publicados (3 y 4 bits). La cuantización emplea códigos de 3 bits con grupos de escala de 64 pesos para los expertos enrutados, 4 bits para las proyecciones down de las capas 20 a 39, y fp8 e4m3 con una escala por fila para atención y pesos densos.
 
-Sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no hay datos en la información disponible. La innovación destacable de esta publicación está en el sistema de inferencia: kernels HIP propios para RDNA4, un plugin Paiton para vLLM 0.29, KV cache en fp8 (páginas QSA) y decodificación especulativa con un drafter propio (Paiton-Q4-35B-Draft), activado por defecto en la imagen de despliegue.
+No se dispone de información sobre el proceso de entrenamiento original (número de tokens, composición del dataset, RLHF/DPO) en la documentación proporcionada. La innovación técnica destacable de esta release es el stack de inferencia: kernels HIP propios, decodificación especulativa mediante el drafter Paiton-Q4-35B-Draft (activado por defecto) y una capa MTP que acelera la generación. La fidelidad de la cuantización se midió con KL divergence respecto al modelo de 16 bits (0,0593 [0,0537, 0,0652], frente a 0,0142 del 16 bits contra sí mismo) y con una coincidencia del 90,65 % en el token top-1.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Razonamiento con modo de pensamiento opcional: el thinking está desactivado por defecto y se activa por petición con `chat_template_kwargs: {"enable_thinking": true}`.
-- Aritmética y matemáticas: 94,2 % en GSM8K (con thinking activado y drafter activado).
-- Generación de código: 98,8 % en HumanEval en las mismas condiciones.
-- Conocimiento y razonamiento académico: 84,5 % en MMLU-Pro (subconjunto emparejado).
-- Razonamiento multi-paso y agentes: la evaluación de fidelidad se hizo sobre 118 conversaciones de chat y agente.
-- Contexto ultra-largo: hasta 499.712 tokens por petición, con primer token en 13,5 s con un prompt de 114.004 tokens.
-- No hay indicios de capacidades de visión o audio en la información disponible.
+- Generación de texto conversacional y razonamiento, con modo de pensamiento opcional activable por petición mediante `chat_template_kwargs` con `enable_thinking`.
+- Razonamiento matemático: 94,2 % en GSM8K con el drafter activado.
+- Generación de código: 98,8 % en HumanEval con thinking y drafter activados.
+- Conocimiento general y razonamiento avanzado: 84,5 % en MMLU-Pro (subconjunto emparejado).
+- Soporte de visión opcional: al arrancar el servidor con `--vision` se pueden enviar imágenes; los ficheros del procesador de imagen están en el repositorio.
+- Decodificación especulativa integrada mediante el drafter Paiton-Q4-35B-Draft, activado por defecto.
+- Predicción multi-token (capa MTP) para acelerar la generación.
+- Servidor compatible con la API de OpenAI en el puerto 8000 (nombre de modelo `qwen4`).
+- Soporte de tool calling y agentes: no confirmado explícitamente en la información disponible, aunque el modelo base Qwen4 lo soporta y la model card menciona conversaciones de agente en la evaluación.
 
 ## Casos de uso
 
-- Chatbots de asistencia técnica con documentos largos: con casi 500.000 tokens de contexto, el modelo puede ingerir manuales completos o historiales extensos y responder sobre ellos; el primer token con un prompt de 114.000 tokens llega en 13,5 s, razonable para este caso.
-- Generación de código y asistentes de programación: el 98,8 % en HumanEval lo hace adecuado para autocompletado, revisión y refactorización de código, especialmente con thinking activado.
-- Servicios de inferencia multiusuario en una sola GPU: con 668,6 tok/s agregados para ocho peticiones concurrentes, sirve para despliegues de equipo o pequeñas empresas sobre un único nodo AMD sin necesidad de clúster.
-- Procesado masivo de documentos (RAG a gran escala): la lectura de prompts se mantiene en torno a 8.700-9.300 tok/s incluso con prompts de 47.000 tokens, ideal para indexar o resumir corpus grandes en lote.
-- Agentes con cadenas largas de herramientas: la evaluación de fidelidad se realizó sobre conversaciones de agente, y el bajo KL (0,0594) frente al modelo de 16 bits indica comportamiento prácticamente equivalente en escenarios multi-paso.
-- Razonamiento matemático y extracción de datos estructurados: el 94,2 % en GSM8K y la estabilidad del log-likelihood (+0,0006) frente al original lo hacen apto para tareas de cálculo y transformación de datos en producción.
-- Despliegue en entornos AMD/ROCm: es una de las pocas cuantizaciones optimizadas específicamente para RDNA4, útil para organizaciones que no usan hardware NVIDIA.
+- Asistencia conversacional de contexto largo: con 499.712 tokens por petición, el modelo puede mantener conversaciones multi-turno o procesar documentos extensos sin truncar, adecuado para atención al cliente con historial completo o análisis de contratos.
+- Generación de código en producción: el 98,8 % en HumanEval y el soporte de servidor compatible con OpenAI permiten integrarlo en pipelines de CI/CD o asistentes de IDE que necesiten completar y revisar código con baja latencia.
+- Razonamiento matemático y análisis cuantitativo: el 94,2 % en GSM8K lo hace apto para tutoría, resolución de problemas financieros o verificación de cálculos en herramientas internas.
+- Procesamiento de documentos con imágenes: con `--vision` activado, puede extraer información de capturas, diagramas o formularios escaneados combinándola con texto largo.
+- Despliegue on-premise en hardware AMD: pensado para organizaciones con GPUs Radeon AI PRO R9700 que quieran servir un MoE grande sin depender de NVIDIA; una sola tarjeta de 32 GB basta.
+- Agentes multi-paso y automatización: la ventana de contexto y la velocidad de lectura de prompt (9.624 tok/s con 23.560 tokens) permiten agentes que consulten herramientas y mantengan estado extenso.
+- Evaluación e investigación de cuantización: el repositorio incluye métricas de fidelidad (KL, coincidencia top-1) útiles para estudiar el impacto de la cuantización de 3 bits en MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (con thinking activado; drafter activado/desactivado):
+Resultados de tareas (thinking activado, comparando 3 bits frente a 4 bits, con y sin drafter):
 
-| Benchmark | 3 bits (drafter on / off) | 4 bits (drafter on / off) |
+| Tarea | 3 bits, drafter on / off | 4 bits, drafter on / off |
 |---|---|---|
 | GSM8K (1.319 preguntas) | 94,2 / 94,1 % | 93,3 / 94,0 % |
 | HumanEval (164) | 98,8 / 97,0 % | 95,7 / 95,7 % |
 | MMLU-Pro (subconjunto emparejado) | 84,5 / 84,5 % | 84,2 / 83,8 % |
 
-Ninguna de las diferencias es estadísticamente significativa: todos los intervalos de confianza del 95 % contienen el cero. El KL frente al modelo de 16 bits es 0,0594 (el propio modelo de 16 bits contra sí mismo da 0,0142) y coincide en el token superior con el original en el 90,64 % de las posiciones.
+Ninguna diferencia es estadísticamente significativa (todos los intervalos del 95 % contienen cero). MMLU-Pro compara solo las preguntas completadas en ambos brazos (1.306 para 3 bits, 1.193 para 4 bits).
 
-Rendimiento en una Radeon AI PRO R9700 (32 GB, 300 W, BetterBench 0.6.0, temperatura 0,7, thinking off, drafter on):
+Rendimiento de inferencia en una R9700 (BetterBench 0.6.0, temperatura 0,7, thinking off, drafter on, imagen r2.1, tarjeta a 300 W):
 
 | Métrica | Valor |
 |---|---|
-| Decodificación, 1 / 2 / 4 / 8 peticiones | 284,9 / 377,0 / 524,5 / 668,6 tok/s |
-| Lectura de prompts (1.528 a 47.028 tokens) | 9.308 a 8.669 tok/s |
-| Primer token, prompt corto / 114.004 tokens | 57 ms / 13,5 s |
-| Decodificación tras prompt de 28.241 / 114.004 tokens | 212,5 / 225,8 tok/s |
+| Decodificación, 1 / 2 / 4 / 8 peticiones | 333,6 / 382,6 / 540,4 / 677,7 tok/s |
+| Lectura de prompt (1.528 / 5.906 / 11.813 / 23.560 / 47.028 tokens) | 10.005 / 9.911 / 9.752 / 9.624 / 9.421 tok/s |
+| Primer token, prompt corto / 113.994 tokens | 54 ms / 12,6 s |
+| Decodificación tras prompt de 28.230 / 113.994 tokens, 1 petición | 201,3 / 188,8 tok/s |
 
-No se han publicado comparaciones directas con otros modelos en benchmarks estándar (MMLU, etc.) de modelos rivales en la información disponible.
+Fidelidad respecto al modelo de 16 bits: KL de 0,0593 [0,0537, 0,0652]; coincidencia del token top-1 del 90,65 %; diferencia de log-verosimilitud de +0,0015 [-0,0017, +0,0045] sobre 118 conversaciones (169.310 tokens puntuados).
 
 ## Requisitos de hardware
 
-- GPU objetivo: una única AMD Radeon AI PRO R9700 de 32 GB (RDNA4); los pesos ocupan 41,2 GB en disco pero caben en los 32 GB de VRAM gracias a la cuantización mixta 3/4/8 bits.
-- Software: imagen de runtime Paiton con vLLM 0.29 y el plugin Paiton; los pesos NO cargan en vLLM estándar ni en llama.cpp u Ollama (no hay soporte GGUF).
-- Despliegue: script `run-qwen4-35b.sh` desde el repositorio paiton-vllm-plugin; el servidor expone una API compatible con OpenAI en el puerto 8000 (nombre de modelo `qwen4`), con verificación SHA256 de todos los ficheros.
-- Decodificación especulativa: el drafter Paiton-Q4-35B-Draft va incluido en la imagen y activado por defecto.
-- Consumo: la tarjeta se mide a 300 W en el perfil de benchmark.
-- Requisitos de VRAM exactos para otras configuraciones, latencia en otras GPUs y throughput en hardware NVIDIA: no disponible.
+- VRAM: los pesos ocupan 41,2 GB, por lo que requieren una GPU de al menos 48 GB o una R9700 de 32 GB con el runtime Paiton, que gestiona la caché KV en fp8 QSA pages (685.440 tokens en total, 573.376 con visión).
+- GPU recomendada: AMD Radeon AI PRO R9700 (32 GB) es el objetivo de diseño; no se documenta soporte para otras GPU AMD ni NVIDIA.
+- GPU de consumo: cabe en la R9700, una tarjeta profesional de consumo; no se confirma funcionamiento en GPUs de consumo de gama alta con menos VRAM.
+- Despliegue: exclusivamente mediante el runtime Paiton (imagen Docker con vLLM 0.29 + plugin `paiton-vllm-plugin`); no carga en vLLM estándar.
+- Latencia y throughput: 333,6 tok/s en decodificación con una petición y 677,7 tok/s con ocho; primer token en 54 ms con prompt corto y 12,6 s con 113.994 tokens.
+- Arranque: `bash models/Qwen4-35B-A3B/run-qwen4-35b.sh` desde el checkout del plugin, que verifica cada fichero con `SHA256SUMS` y levanta un servidor OpenAI en el puerto 8000.
 
 ## Comparativa con modelos similares
 
-Comparativa con el modelo base de 16 bits y con el juego de pesos alternativo de 4 bits del mismo autor:
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (16 bits) | ~35B (A3B) | No disponible | Apache 2.0 | Hugging Face | Modelo base de referencia; mayor precisión, más VRAM |
+| Qwen4-35B-A3B-W3A8 (4 bits, mismo autor) | ~35B (A3B) | No disponible | Apache 2.0 | Hugging Face | Alternativa de 4 bits; ligeramente más lenta pero similar en precisión |
+| Este modelo (3 bits) | 1.534.110.464 en safetensors | 499.712 | Apache 2.0 | Hugging Face | Optimizado para una R9700 con runtime propietario |
 
-| Característica | Esta ficha (3 bits W3A8) | Qwen4-35B-A3B 4 bits (mismo autor) | Qwen/Qwen4-35B-A3B (base) |
-|---|---|---|---|
-| Precisión | 3/4 bits expertos, fp8 atención | 4 bits | 16 bits |
-| Tamaño de pesos | 41,2 GB | no disponible | no disponible |
-| GSM8K (thinking, drafter on) | 94,2 % | 93,3 % | no disponible |
-| HumanEval (thinking, drafter on) | 98,8 % | 95,7 % | no disponible |
-| MMLU-Pro (emparejado) | 84,5 % | 84,2 % | no disponible |
-| Contexto | 499.712 tokens | no disponible | no disponible |
-| Licencia | Apache 2.0 | Apache 2.0 (presumible) | Apache 2.0 |
-| Hardware objetivo | 1x R9700 (RDNA4) | 1x R9700 (RDNA4) | general |
-| Runtime | Paiton + vLLM 0.29 | Paiton + vLLM 0.29 | vLLM estándar |
-
-Comparativas con modelos de otros fabricantes de tamaño similar: no disponible.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación de rendimiento cuantitativa más allá de las cifras del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Los pesos no cargan en vLLM estándar, ni en llama.cpp, Ollama o TGI: dependen por completo del ecosistema Paiton y de kernels HIP específicos para RDNA4, lo que ata el despliegue a hardware AMD R9700 y a la imagen del autor.
-- El KL frente al modelo de 16 bits (0,0594) es una cota inferior del valor real, pues solo usa los 64 tokens más probables por posición; existe una desviación real, aunque el 90,64 % de coincidencia en el token superior y la diferencia de log-likelihood (+0,0006) sugieren que es pequeña.
-- El thinking está desactivado por defecto; hay que activarlo explícitamente por petición, lo que puede sorprender en integraciones que esperen razonamiento extendido.
-- Idiomas soportados, parámetros activos exactos y datos de entrenamiento del modelo base: no disponible en la ficha del repositorio.
-- Proyecto de autor individual (EliovpAI) con muy pocas descargas (18) y sin likes: menor respaldo comunitario, menor detección de errores y menor garantía de mantenimiento a largo plazo que los repositorios oficiales de Qwen.
-- Sesgos y riesgo de alucinación: heredados del modelo base Qwen4-35B-A3B; no hay evaluaciones específicas de sesgo o veracidad en la información disponible.
-- Licencia Apache 2.0: permite uso comercial sin restricciones relevantes.
-- El primer token con prompts muy largos (13,5 s con 114.004 tokens) puede ser un problema para aplicaciones interactivas con contextos enormes.
+- Discrepancia de parámetros: el nombre del modelo indica "35B-A3B", pero el recuento de safetensors del repositorio es de 1.534.110.464 parámetros; conviene verificar el recuento real antes de dimensionar el despliegue.
+- Dependencia del runtime Paiton: los pesos no cargan en vLLM estándar ni en llama.cpp, Ollama o TGI; el despliegue queda atado al plugin y la imagen del autor.
+- Hardware restringido: diseñado para una AMD Radeon AI PRO R9700; no se documenta soporte para otras GPU, lo que limita la portabilidad.
+- Pérdida de fidelidad por cuantización: KL de 0,0593 frente al 16 bits y solo 90,65 % de coincidencia en el token top-1; puede afectar a tareas sensibles a la precisión.
+- Idiomas no especificados: la model card no detalla la cobertura lingüística; el rendimiento en castellano no está verificado.
+- Riesgo de alucinación: inherente a los modelos generativos; no se documentan medidas específicas de mitigación.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero el runtime Paiton y los kernels HIP propios pueden tener condiciones adicionales no detalladas.
+- Visión opcional: requiere arrancar con `--vision`, lo que reduce la caché KV disponible (573.376 frente a 685.440 tokens).
+- Modo de pensamiento desactivado por defecto: hay que activarlo explícitamente por petición.
+- Fecha de creación futura (2026-12-04) en los metadatos: conviene tratar las cifras como provisionales hasta verificación independiente.
 
 ## Enlaces
 
-- Modelo cuantizado: https://huggingface.co/EliovpAI/Qwen4-35B-A3B-W3A8-Paiton-RDNA4
+- Repositorio Hugging Face: https://huggingface.co/EliovpAI/Qwen4-35B-A3B-W3A8-Paiton-RDNA4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Plugin Paiton para vLLM: https://github.com/Eliovp-BV/paiton-vllm-plugin
-- Guía del modelo (README completo con tabla de velocidades): https://github.com/Eliovp-BV/paiton-vllm-plugin/blob/qwen4-35b-a3b-rocm10-vllm029-20261205-r1/models/Qwen4-35B-A3B/README.md
+- Plugin de vLLM (Paiton): https://github.com/Eliovp-BV/paiton-vllm-plugin
+- Guía del modelo: https://github.com/Eliovp-BV/paiton-vllm-plugin/blob/qwen4-35b-a3b-rocm10-vllm029-20261207-r2.1/models/Qwen4-35B-A3B/README.md

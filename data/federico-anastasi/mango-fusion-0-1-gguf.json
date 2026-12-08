@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "federico-anastasi/Mango-Fusion-0.1-GGUF",
+  "slug": "federico-anastasi-mango-fusion-0-1-gguf",
+  "author": "federico-anastasi",
+  "url": "https://huggingface.co/federico-anastasi/Mango-Fusion-0.1-GGUF",
+  "created_at": "2026-12-08T14:49:21.000Z",
+  "updated_at": "2026-12-08T14:50:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "it"
+  ],
+  "tags": [
+    "gguf",
+    "agent",
+    "vision",
+    "image-text-to-text",
+    "en",
+    "it",
+    "base_model:inclusionAI/Ling-3.0-tiny",
+    "base_model:quantized:inclusionAI/Ling-3.0-tiny",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7893392832,
+  "parameters_human": "7.89B",
+  "storage_bytes": 5680699264,
+  "storage_human": "5.7 GB",
+  "context_length": 131072,
+  "base_model": "inclusionAI/Ling-3.0-tiny",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

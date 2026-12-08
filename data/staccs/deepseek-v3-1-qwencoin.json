@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/DeepSeek-V3.1-Qwencoin",
   "created_at": "2026-12-01T20:17:06.000Z",
-  "updated_at": "2026-12-06T21:34:01.000Z",
+  "updated_at": "2026-12-08T02:30:47.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 661,
+  "downloads_30d": 835,
   "trending_score": 0,
   "parameters": 684489845504,
   "parameters_human": "684.49B",

@@ -2,111 +2,104 @@
 
 ## Resumen
 
-Flâneur (anteriormente Posibrain) es una política de navegación y exploración autónoma para drones, desarrollada por Erdem Aslan y publicada bajo licencia Apache 2.0. No es un modelo de lenguaje: es una red neuronal convolucional pequeña entrenada con PPO (reinforcement learning) en un simulador de bosque y pantano de 1 km x 1 km, y cuantizada a int8 completo para ejecutarse en un microcontrolador ESP32-P4. El modelo resuelve el problema de la búsqueda y el rescate autónomos en entornos con restricciones de energía, vegetación y falsos positivos (pájaros), sin conocer de antemano la ubicación de la persona a rescatar.
+Flâneur (anteriormente Posibrain) es una política de navegación y exploración autónoma para microcontroladores de la clase ESP32, desarrollada por Erdem Aslan y publicada bajo licencia Apache 2.0. No es un modelo de lenguaje: es una red neuronal convolucional pequeña entrenada con PPO (proximal policy optimization) en un simulador de bosque y pantano de 1 km x 1 km, cuyo objetivo es localizar a una persona desaparecida y reportar su posición dentro de un radio de 50 m. El modelo se distribuye en formato TFLite con cuantización completa a int8, lo que permite ejecutarlo en la SRAM interna de un ESP32-P4.
 
-La red tiene 52.420 parámetros en su configuración completa y ocupa 60,2 KB en formato int8, con una variante "nano" de 13.656 parámetros y 21,2 KB. La entrada combina un parche local del mapa, una máscara global de exploración y un vector de escalares; la salida son 12 acciones discretas (8 direcciones de movimiento, escaneo, subir, bajar y reportar). El contexto no es un contexto textual: es la ventana de observación del mapa y el estado de la batería.
+La red tiene 52.420 parámetros en su versión completa (60,2 KB en int8) y 13.656 parámetros en la variante nano de anchura 0,5 (21,2 KB en int8). En la placa ESP32-P4 (rev v1.3) el modelo completo infiere en 1,655 ms con un arena de 12,0 KB, y la variante nano en 0,888 ms con 10,9 KB. El repositorio de Hugging Face ocupa 0,0 GB y acumula 332 descargas.
 
-Su relevancia actual radica en que demuestra que una política RL entrenada desde cero puede superar a una regla heurística ajustada en un simulador concreto (84,2% frente a 80,6% de éxito) y ejecutarse en tiempo real en hardware de menos de 1 dólar de clase ESP32, abriendo la puerta a la robótica autónoma de bajo consumo. El autor es explícito sobre las limitaciones: no se ha volado en un dron real, el entrenamiento y la evaluación son en simulación y varias extensiones (multi-dron, cabeza de probabilidad de éxito, poda) fallaron.
+El interés del modelo es su naturaleza TinyML de extremo a extremo: aprendizaje por refuerzo desde cero en simulación, cuantización int8 sin pérdida apreciable de rendimiento y despliegue medido en hardware real. El autor advierte explícitamente de que el modelo no se ha volado todavía en un dron real y de que todas las condiciones del simulador (batería, viento, detección, pantano, pájaros) son supuestos del entorno.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN pequeña (parche local + máscara global + vector escalar) con política PPO |
-| Parámetros totales | 52.420 (completo); 13.656 (nano, ancho 0,5) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de observación del mapa de 1 km x 1 km con celdas de 10 m) |
-| Tipos de cuantización | int8 completo (I/O int8); versión float de referencia |
-| Idiomas soportados | no disponible (no aplica; no procesa lenguaje) |
+| Arquitectura | CNN pequeña (parche local del mapa + máscara global de exploración + vector escalar) con cabeza de política PPO |
+| Parámetros totales | 52.420 (versión completa); 13.656 (nano, anchura 0,5) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada: parche de mapa y vector de estado, sin contexto textual) |
+| Tipos de cuantización | int8 completo (entrada/salida int8); versión float de referencia |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (librería `tflite`), pesos int8 y float |
-| Tamaño en disco | 60,2 KB (completo int8); 21,2 KB (nano int8) |
-| Acciones | 12 discretas: 8 direcciones, escaneo, subir, bajar, reportar |
-| Entorno de entrenamiento | Simulador de bosque/pantano 1 km x 1 km, celdas de 10 m, generación procedural |
+| Formato de pesos | TFLite (int8 y float); tamaño 60,2 KB (completo int8) y 21,2 KB (nano int8) |
 
 ## Arquitectura y entrenamiento
 
-La política es una CNN pequeña que recibe tres entradas: un parche local del mapa alrededor del dron, una máscara global de las zonas ya exploradas y un vector de escalares (batería, altitud, estado). Se entrena con PPO en TensorFlow sobre GPU (WSL Ubuntu), mientras el simulador corre en CPU con numba. El entrenamiento es desde cero, sin inicialización a partir de otro modelo, y el autor reporta una sola ejecución por configuración, por lo que la varianza entre ejecuciones no está medida; la evaluación durante el entrenamiento oscila decenas de puntos entre checkpoints.
+La política es una CNN pequeña que recibe tres entradas: un parche local del mapa, una máscara global de exploración y un vector de escalares de estado. El espacio de acciones tiene 12 elementos: movimiento en 8 direcciones, escaneo (hover), subida de altitud, bajada de altitud y reporte. El entrenamiento se realizó con PPO en TensorFlow sobre GPU (WSL Ubuntu), mientras que el simulador corre en CPU con numba. El mundo se genera de forma procedural: cada episodio tiene un terreno nuevo y una posición aleatoria de la persona; el dron parte de la esquina de origen con batería completa y sin pista sobre la ubicación.
 
-El entorno modela un compromiso real de altitud: volar alto da un barrido más ancho pero la copa de los árboles oculta más a las personas; volar bajo es preciso pero estrecho. La recompensa proviene principalmente de un reporte correcto (posición a menos de 50 m de la persona), con penalización por falsas alarmas (los pájaros generan detecciones falsas) y un coste energético por segundo. Una calibración inicial del simulador no tenía este compromiso (una regla simple de "volar alto" alcanzaba el 93,5%), por lo que el autor recalibró con una penalización de copa dependiente de la altitud; los resultados publicados corresponden al simulador corregido.
+La recompensa principal proviene de un reporte correcto (posición a menos de 50 m de la persona), con penalización por falsas alarmas (los pájaros generan detecciones falsas) y un coste energético por segundo. La altitud es un compromiso real: a mayor altura el barrido es más ancho, pero la copa del bosque oculta a las personas; a baja altura la detección es precisa pero estrecha. Se entrenó una ejecución por configuración, sin medir la varianza entre ejecuciones, y los checkpoints se seleccionaron sobre semillas distintas a las de evaluación.
 
 ## Capacidades
 
-- Navegación autónoma y exploración de un mapa de 1 km x 1 km sin conocer la posición del objetivo.
-- Toma de decisiones con 12 acciones discretas, incluyendo gestión de altitud y reporte final.
-- Gestión implícita de la batería y del coste energético por segundo.
-- Discriminación de falsos positivos (pájaros) frente a detecciones reales, con penalización de falsas alarmas.
-- Ejecución en tiempo real en microcontrolador ESP32-P4: 1,655 ms por inferencia (completo) y 0,888 ms (nano).
-- Variante nano de 21,2 KB con rendimiento casi equivalente a la regla heurística.
-- No soporta tool calling, function calling, agentes multi-paso, ni capacidades multilingües: no es un modelo de lenguaje.
-- No soporta visión, audio ni modo de razonamiento explícito; la percepción es el mapa simulado, no sensores reales.
+- Navegación autónoma y exploración en un mapa 2D de 1 km x 1 km con celdas de 10 m.
+- Toma de decisiones con 12 acciones discretas (8 direcciones, escaneo, subida y bajada de altitud, reporte).
+- Gestión implícita del compromiso altitud-cobertura-detección aprendida por refuerzo.
+- Reporte de posición con criterio de acierto a 50 m y penalización de falsas alarmas.
+- Ejecución en microcontrolador con inferencia int8 en 1,655 ms (modelo completo) y 0,888 ms (nano) sobre ESP32-P4.
+- No soporta tool calling, función calling, agentes multi-paso, capacidades multilingües, visión, audio ni modo de razonamiento explícito: es una política de control, no un modelo generativo.
+- El autor documenta que un cabezal auxiliar de probabilidad de éxito y los experimentos multi-dron (2 y 4 drones) no funcionaron y se conservan en el repositorio como resultados negativos.
 
 ## Casos de uso
 
-- Búsqueda y rescate en bosque o pantano: el dron parte de una esquina conocida con batería llena y debe localizar a una persona y reportar su posición a menos de 50 m; el modelo gestiona la altitud para equilibrar cobertura y precisión.
-- Exploración de terreno desconocido con restricción energética: la política incorpora el coste por segundo y la batería en el estado, adecuada para misiones de patrulla con presupuesto de energía fijo.
-- Despliegue en hardware de bajo coste: al ocupar 60,2 KB int8 y ejecutarse en 1,655 ms en un ESP32-P4, permite dotar de autonomía básica a drones de menos de 1 dólar de cómputo sin conexión a la nube.
-- Prototipado de robótica de enjambre (con reservas): aunque el multi-dron falló en las pruebas del autor, la política individual sirve como base para experimentos de coordinación con reglas externas de separación (40 m entre drones).
-- Investigación en RL aplicado a sistemas empotrados: el repositorio incluye los resultados negativos (multi-dron, cabeza de probabilidad, poda) y las ejecuciones descartadas, útil como referencia metodológica.
-- Evaluación de compromisos de altitud en simulación: el simulador corregido permite estudiar políticas de barrido con copa de árbol dependiente de la altitud antes de transferir a un dron real.
-- Detección de falsos positivos en misiones de rescate: el modelo aprende a no reportar pájaros, un comportamiento relevante para sistemas de alerta temprana con sensores ruidosos.
+- Búsqueda y rescate en exteriores: el dron recorre un área boscosa o pantanosa sin pista previa y reporta la posición estimada de una persona; el modelo está entrenado exactamente para esa tarea y cabe en el microcontrolador de a bordo.
+- Exploración de terreno desconocido: la máscara global de exploración permite cubrir zonas no visitadas de forma adaptativa, útil en misiones de cartografiado preliminar con drones de bajo coste.
+- Patrullaje de perímetros: la política puede reutilizarse como cerebro de patrulla cambiando la recompensa de la tarea, según indica el autor al describir la misión como intercambiable.
+- Despliegue en enjambres ligeros: aunque los experimentos multi-dron fallaron en simulación (2 drones al 58,1 %, 4 drones al 0 %), el modelo sirve como base para investigar coordinación con políticas compartidas y separación mínima de 40 m.
+- Investigación en TinyML y RL: el par float/int8 y las variantes completa y nano permiten estudiar la pérdida de rendimiento por cuantización (aproximadamente 1 punto) en hardware real medido.
+- Prototipado educativo de robótica embebida: el tamaño de 21,2 KB en int8 y la inferencia sub-milisegundo en ESP32-P4 lo hacen adecuado para demostraciones de aprendizaje por refuerzo en placas de bajo coste.
+- Validación de simuladores: los resultados negativos documentados (multi-dron, cabezal de probabilidad, poda) sirven como referencia para calibrar entornos de entrenamiento antes de invertir en hardware.
 
 ## Benchmarks y rendimiento
 
-Evaluación en test reservado: semillas 2.000.000+, 2.000 episodios, intervalos de confianza Wilson al 95%. Los checkpoints se eligieron en semillas distintas (1.000.000+).
+Evaluación en test retenido con semillas 2.000.000+, 2.000 episodios e intervalos de confianza de Wilson al 95 %, en un mapa de 1 km con un dron:
 
-| Política | Tasa de éxito (IC 95%) | Tamaño int8 |
+| Política | Tasa de éxito (IC 95 %) | Tamaño int8 |
 |---|---|---|
-| Vuelo aleatorio | 27,4% (25,5 - 29,4) | - |
-| Barrido "lawn-mower", altitud media (regla) | 74,9% (72,9 - 76,7) | - |
-| Barrido "lawn-mower", altitud alta (mejor regla) | 80,6% (78,8 - 82,3) | - |
-| Flâneur float (52.420 params) | 84,2% (82,5 - 85,7) | - |
-| Flâneur int8 completo (1,655 ms, arena 12,0 KB en ESP32-P4) | 83,2% (81,5 - 84,8) | 60,2 KB |
-| Flâneur nano ancho 0,5, float (13.656 params) | 82,0% (80,2 - 83,6) | - |
-| Flâneur nano ancho 0,5, int8 completo (0,888 ms, arena 10,9 KB) | 80,7% (78,9 - 82,4) | 21,2 KB |
+| Vuelo aleatorio | 27,4 % (25,5 - 29,4) | - |
+| Barrido en franjas, altitud media (regla) | 74,9 % (72,9 - 76,7) | - |
+| Barrido en franjas, altitud alta (mejor regla) | 80,6 % (78,8 - 82,3) | - |
+| Flâneur float (52.420 parámetros) | 84,2 % (82,5 - 85,7) | - |
+| Flâneur int8 completo (1,655 ms, 12,0 KB arena en ESP32-P4) | 83,2 % (81,5 - 84,8) | 60,2 KB |
+| Flâneur nano anchura 0,5, float (13.656 parámetros) | 82,0 % (80,2 - 83,6) | - |
+| Flâneur nano anchura 0,5, int8 (0,888 ms, 10,9 KB arena en ESP32-P4) | 80,7 % (78,9 - 82,4) | 21,2 KB |
 
-El autor señala que la política float supera a la mejor regla en unos 3,6 puntos, pero los intervalos de confianza apenas se separan (82,5 frente a 82,3), por lo que la conclusión honesta es "ligeramente mejor que una regla ajustada en este simulador". La cuantización int8 pierde aproximadamente 1 punto, dentro del ruido. La red nano de medio ancho está a la par de la regla con menos de 22 KB.
+El autor señala que la política float supera a la mejor regla escrita por unos 3,6 puntos, con intervalos de confianza que apenas se separan (82,5 frente a 82,3), y que la cuantización int8 pierde aproximadamente 1 punto, dentro del ruido. Una calibración anterior del simulador, en la que una regla simple de "volar alto" alcanzaba el 93,5 %, fue descartada por no reflejar un compromiso real de altitud; los resultados de esa ejecución se conservan en `results/runs/t1_1km` y están marcados como superados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo corre en microcontrolador, no en GPU.
-- Memoria en dispositivo: arena de 12,0 KB (modelo completo int8) y 10,9 KB (nano int8) en ESP32-P4.
-- Hardware medido: ESP32-P4 rev v1.3, con latencias de 1,655 ms (completo) y 0,888 ms (nano) por inferencia.
-- Cabe en microcontroladores de clase ESP32; no requiere GPU de escritorio ni servidor.
-- Opciones de despliegue: TFLite (formato de pesos publicado), con el código del repositorio de GitHub para integración en firmware.
-- Latencia y throughput: 1,655 ms por inferencia en el modelo completo y 0,888 ms en el nano, medidos en placa real; no se reporta throughput agregado.
-- Nota: el autor indica que aún no se ha volado en un dron real; las cifras de velocidad y RAM son medidas en placa, no en vuelo.
+- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en SRAM de microcontrolador (12,0 KB de arena para el completo int8, 10,9 KB para el nano).
+- Hardware de referencia medido: ESP32-P4 (rev v1.3), con 1,655 ms por inferencia (completo) y 0,888 ms (nano).
+- No requiere GPU para inferencia; el entrenamiento se realizó en GPU con TensorFlow (WSL Ubuntu) y el simulador en CPU con numba.
+- Cabe en cualquier microcontrolador con al menos 60,2 KB de almacenamiento para los pesos y 12,0 KB de RAM para el arena (modelo completo).
+- Opciones de despliegue: TFLite Micro (formato del repositorio); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 1,655 ms por inferencia en ESP32-P4 para el modelo completo; el autor no publica throughput agregado ni latencia en otras placas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (políticas RL para microcontroladores en búsqueda y rescate) en la documentación proporcionada. La comparación más directa que ofrece el autor es contra reglas heurísticas en el mismo simulador:
+| Modelo | Parámetros | Tamaño int8 | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Flâneur (completo) | 52.420 | 60,2 KB | Navegación y exploración autónoma | Apache 2.0 | Hugging Face + GitHub |
+| Flâneur nano (anchura 0,5) | 13.656 | 21,2 KB | Navegación y exploración autónoma | Apache 2.0 | Hugging Face + GitHub |
+| Regla de barrido en franjas (altitud alta) | no aplica | no aplica | Navegación por regla fija | no aplica | Referencia del propio autor |
+| Vuelo aleatorio | no aplica | no aplica | Línea base | no aplica | Referencia del propio autor |
 
-| Alternativa | Tipo | Tasa de éxito (IC 95%) | Tamaño | Licencia |
-|---|---|---|---|---|
-| Flâneur float | RL (PPO) | 84,2% (82,5 - 85,7) | 60,2 KB int8 | Apache 2.0 |
-| Flâneur int8 | RL (PPO) | 83,2% (81,5 - 84,8) | 60,2 KB | Apache 2.0 |
-| Flâneur nano int8 | RL (PPO) | 80,7% (78,9 - 82,4) | 21,2 KB | Apache 2.0 |
-| Barrido altitud alta (regla) | Heurística | 80,6% (78,8 - 82,3) | - | - |
-| Barrido altitud media (regla) | Heurística | 74,9% (72,9 - 76,7) | - | - |
-| Vuelo aleatorio | Aleatorio | 27,4% (25,5 - 29,4) | - | - |
+No se dispone de información sobre otros modelos TinyML de navegación autónoma comparables en la documentación proporcionada; la única comparación publicada es contra reglas heurísticas y vuelo aleatorio dentro del mismo simulador.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento y evaluación exclusivamente en simulación: batería, velocidad, probabilidades de detección, pantano y pájaros son suposiciones del simulador.
-- No se ha volado en un dron real; el rendimiento en vuelo es desconocido.
-- Una sola ejecución de entrenamiento por configuración: la varianza entre ejecuciones no está medida y la evaluación oscila decenas de puntos entre checkpoints.
-- La ventaja sobre la mejor regla heurística es pequeña (3,6 puntos) y los intervalos de confianza apenas se separan; no debe interpretarse como una superioridad robusta.
-- El multi-dron falló: 2 drones alcanzan 58,1% frente al 80,1% de la regla, y 4 drones puntúan 0%; no está resuelto.
-- La cabeza de probabilidad de éxito está mal calibrada (Brier 0,285 frente a 0,179 de un predictor constante), por lo que el repositorio no ofrece probabilidades calibradas.
-- La poda estructurada a ancho 0,5 no supera el entrenamiento desde cero (74,1% tras 300 iteraciones frente a 82,0% con 800), aunque los presupuestos no son iguales.
-- No hay acción de "volver a casa" en el mapa Terra; el autor lo señala explícitamente.
-- No hay radar, sonido ni térmica: la percepción se limita al mapa simulado.
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes multi-paso, y no tiene capacidades multilingües.
-- Licencia Apache 2.0: permite uso comercial, pero el autor incluye un archivo NOTICE que debe conservarse; conviene revisar las condiciones del repositorio de GitHub.
+- Todos los resultados proceden de simulación: batería, velocidad, probabilidades de detección, pantano y pájaros son supuestos del simulador, no mediciones de campo.
+- El modelo no se ha volado en un dron real; el rendimiento en vuelo es desconocido.
+- Una sola ejecución de entrenamiento por configuración: la varianza entre ejecuciones no está medida y la evaluación entre checkpoints oscila decenas de puntos.
+- La ventaja sobre la mejor regla heurística es pequeña (3,6 puntos) y los intervalos de confianza apenas se separan; un resumen justo es "ligeramente mejor que una regla ajustada en este simulador".
+- Los experimentos multi-dron fallaron: 2 drones alcanzan el 58,1 % frente al 80,1 % de la línea base de regla, y 4 drones se quedan en el 0 %.
+- El cabezal de probabilidad de éxito no está calibrado (Brier 0,285 frente a 0,179 de un predictor constante) y empeoró la política (77,2 % en float); el repositorio no ofrece probabilidades calibradas.
+- La poda estructurada a anchura 0,5 no superó el entrenamiento desde cero (74,1 % tras 300 iteraciones frente a 82,0 % con 800 iteraciones), aunque los presupuestos no son iguales.
+- No hay acción de "volver a casa" en el mapa Terra (`env_offshore.py` impone una reserva RTH; Terra no).
+- No dispone de radar, sonido ni sensores térmicos.
+- Licencia Apache 2.0: permite uso comercial, pero el autor incluye un archivo NOTICE que conviene revisar y citar.
+- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no soporta instrucciones en castellano ni en ningún otro idioma.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/inviolus/Flaneur
 - GitHub: https://github.com/ErdemWilkinson/Flaneur
-- Repositorio de resultados y ejecuciones descartadas: rutas `results/runs/t1_1km`, `t2_2dron`, `t3_4dron`, `t2b_2dron`, `t3b_4dron` en el repositorio de GitHub
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Resultados de entrenamiento citados en la model card: `results/runs/t1_1km`, `results/runs/t2_2dron`, `results/runs/t3_4dron`, `results/runs/t2b_2dron`, `results/runs/t3b_4dron`
+- Archivos de licencia y aviso legal del repositorio: `LICENSE`, `NOTICE`

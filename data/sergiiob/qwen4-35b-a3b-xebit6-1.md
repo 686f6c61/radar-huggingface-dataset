@@ -2,128 +2,129 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-XeBit6.1 es una cuantizacion de 6,11 bits por peso del modelo Qwen4-35B-A3B, publicada por el usuario SergiioB dentro de la coleccion "xe-serve" orientada a GPUs Intel Arc Xe2 (Battlemage). El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de Qwen, con 35.0376B parametros en el decodificador (excluyendo la tabla PLE alojada en host/NVMe) y capacidades multimodales de imagen a texto. Esta version concreta empaqueta los pesos en formato nativo para el runtime xe-serve v0.5.0 o superior, incluyendo el safetensors de vision (`qwen4_vision.safetensors`, 851,8 MiB) y un manifiesto de hashes SHA-256 con validacion fail-closed.
+Qwen4-35B-A3B-XeBit6.1 es una cuantizacion de 6,11 bits por peso del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario SergiioB dentro del ecosistema xe-serve. No se trata de un modelo nuevo, sino de un checkpoint optimizado especificamente para GPUs Intel Arc Xe2 (Battlemage), lo que permite ejecutar un MoE de vision y lenguaje de 35 mil millones de parametros en tarjetas de consumo profesional como la Arc Pro B70 de 32 GB.
 
-El checkpoint ocupa 24,9 GiB en disco para los shards del decodificador y requiere 23,66 GiB de VRAM de GPU (11,81 GiB por GPU con `--tp 2`). La receta de cuantizacion combina W8A16 INT8 para las capas densas, shared y el `down_proj` enrutado de las 40 capas, XeBit4 para el `gate_up` enrutado y W8A16 por fila para el `lm_head`. Con una sola Arc Pro B65 o B70 se verifican 192K tokens de contexto por defecto (224K maximo), y con dos B65/B70 se alcanza 1M de contexto manteniendo vision.
+El modelo base es una arquitectura MoE multimodal (image-text-to-text) con 35.0376B parametros en el decoder y 851,8 MiB adicionales del codificador de vision. La cuantizacion emplea una receta mixta: INT8 W8A16 para capas densas, shared experts, todas las 40 capas de down_proj enrutadas y el lm_head; y XeBit4 para gate_up enrutadas. El resultado ocupa 24,9 GiB en disco y 23,66 GiB de VRAM de pesos en GPU.
 
-Su relevancia es doble: por un lado ofrece una ruta practica para ejecutar un MoE de 35B con contexto muy largo en hardware Intel Arc de consumo/prosumer; por otro, publica mediciones de calidad (KL, Top-K, perplejidad) frente a la referencia BF16, algo poco habitual en cuantizaciones comunitarias y util para evaluar el coste real de la compresion.
+Es relevante ahora porque demuestra que es posible servir un modelo MoE multimodal de 35B con contexto verificado de 192K en una unica GPU Intel Arc de 32 GB, con velocidades de prefill de 7.504 tok/s a 2K y decodificacion de 114 tok/s en modo serial, alcanzando 197 tok/s con decodificacion especulativa DFlash-K7. Esto abre el despliegue local de modelos grandes fuera del ecosistema NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con vision; cuantizacion XeBit6.1 (W8A16 INT8 denso + XeBit4 en gate_up enrutado) |
-| Parametros totales | 35.0376B en el decodificador (excluye tabla PLE host/NVMe); safetensors reportan 16.872.711.331 tensores cuantizados |
-| Parametros activos | no disponible (modelo base A3B, dato concreto no publicado en la informacion) |
-| Longitud de contexto | 192K por defecto en 1x B65/B70 (224K maximo verificado); 768K en 2x B60; 1M + vision en 2x B65/B70 |
-| Tipos de cuantizacion | XeBit6.1 (6,11 bpw efectivos); variantes de la misma familia: XeBit3, XeBit4.3, XeBit4.9, XeBit8.6 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE transformer multimodal (image-text-to-text), base Qwen4-35B-A3B |
+| Parametros totales | 35.0376B en decoder (16.872.711.331 en safetensors del repo cuantizado) |
+| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, dato no confirmado) |
+| Longitud de contexto | 192K por defecto en 1x B65/B70; 224K maximo verificado; 768K en 2x B60; 1M + Vision en 2x B65/B70 |
+| Tipos de cuantizacion | XeBit6.1 (6.11 bpw): W8A16 INT8 densas + XeBit4 en gate_up enrutadas + W8A16 VNNI Hyper-Connections + W8A16 per-row lm_head |
+| Idiomas soportados | no disponible (heredados del modelo base Qwen4-35B-A3B) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards nativos para xe-serve); vision en `qwen4_vision.safetensors`; manifiesto `tensor_sha256_manifest.json` |
+| Formato de pesos | safetensors (shards), manifiesto tensor_sha256_manifest.json, vision en qwen4_vision.safetensors |
+| Tamano del repo | 32,8 GB |
+| Tamano en disco (decoder) | 24,9 GiB + 851,8 MiB de vision |
+| VRAM de pesos en GPU | 23,66 GiB |
+| VRAM total a 12K | 24,40 GiB (sin vision) |
+| Libreria de inferencia | xe-serve v0.5.0+ |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos y capacidad multimodal de imagen a texto (pipeline `image-text-to-text`). El checkpoint XeBit6.1 no reentrena el modelo: aplica una receta de cuantizacion post-entrenamiento sobre los pesos del base. La receta es mixta en precision: capas densas, capas shared y el `down_proj` enrutado de las 40 capas en W8A16 INT8; el `gate_up` enrutado en XeBit4; y el `lm_head` en W8A16 por fila. El resultado son 6,11 bits por peso efectivos, con 24,9 GiB en disco y 23,66 GiB de VRAM.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) y capacidad multimodal de entrada imagen-texto. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO, ya que la model card del checkpoint cuantizado no los detalla.
 
-Una innovacion destacable del empaquetado es la separacion de la tabla PLE (ngram) al host/NVMe, lo que reduce la VRAM necesaria y permite compartirla entre los cuatro niveles de la familia (XeBit4.3, 4.9, 6.1 y 8.6). El runtime xe-serve v0.5.0 soporta ademas decodificacion especulativa: MTP-2 (multi-token prediction) y DFlash-2 (drafter lossless de 0,74 GiB), con ganancias medidas en tokens por segundo. Tambien existe un adaptador Looped experimental compatible con `sliderforthewin/Looped-Qwen4-35B-A3B` via `--loop` con profundidad 2 o 3. No se detallan en la informacion disponible los datos de entrenamiento del modelo base ni si hubo RLHF/DPO.
+La innovacion tecnica de este checkpoint reside en la receta de cuantizacion XeBit6.1, disenada para el backend VNNI de las GPUs Intel Arc Xe2. Emplea INT8 W8A16 en las capas densas, expertos compartidos, todas las 40 capas de down_proj enrutadas y el lm_head (con cuantizacion per-row), mientras que las proyecciones gate_up enrutadas usan XeBit4. Las Hyper-Connections se mantienen en W8A16 sin perdida. El checkpoint incluye un manifiesto SHA-256 fail-closed para verificar la integridad de los tensores y una tabla PLE (host/NVMe) separada que se descarga una sola vez y se comparte entre las cuatro variantes de la escalera (XeBit4.3, 4.9, 6.1 y 8.6). Ademas, soporta decodificacion especulativa DFlash-K7 con un drafter sin perdida de terceros (RadixArk) y un adaptador Looped opcional compatible con sliderforthewin/Looped-Qwen4-35B-A3B.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagenes (image-text-to-text): el repo incluye el safetensors de vision y se activa con `--vision`.
-- Contexto largo: hasta 1M de tokens en configuracion 2x B65/B70 con vision, y 224K en una sola GPU.
-- Decodificacion especulativa con MTP-2 y DFlash-2 para acelerar la inferencia.
-- Compatibilidad con adaptadores Looped para profundidad recursiva experimental.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno con contexto largo (hasta 192K por defecto en una sola GPU).
+- Razonamiento y generacion de codigo, con calidad medida frente a referencia BF16 (Top-1 del 92,38% en dominio Code).
+- Comprension de imagenes (image-text-to-text) mediante el codificador de vision incluido, activable con el flag --vision.
+- Soporte de decodificacion especulativa DFlash-K7 para acelerar la generacion (hasta 197,83 tok/s a 0K).
+- Compatibilidad con adaptador Looped para profundidad recursiva configurable (--loop-depth 2 o 3).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes intercaladas: gracias a los 1M de tokens de contexto en 2x B65/B70 con vision activada, se pueden procesar informes, manuales o expedientes completos con figuras y tablas sin trocear el contenido.
-- Asistente conversacional de contexto largo en una sola GPU Arc: con 192K-224K tokens en una B65/B70, encaja en escenarios de atencion al cliente donde el historial completo de la conversacion debe permanecer en contexto.
-- Procesamiento por lotes de imagenes y texto en entornos con hardware Intel Arc: el pipeline image-text-to-text permite clasificar, describir o extraer informacion de capturas y fotografias en un servidor con una o dos Battlemage.
-- Despliegue en estaciones de trabajo con VRAM limitada: los 23,66 GiB de VRAM y la tabla PLE en host/NVMe permiten ejecutar un MoE de 35B en configuraciones de 24 GB (B60) o 2x B580 con `--no-mtp`.
-- Evaluacion comparativa de cuantizaciones: las metricas KL, Top-K y perplejidad publicadas frente a BF16 permiten medir el impacto de la compresion antes de adoptar el checkpoint en produccion.
-- Prototipado de agentes con decodificacion especulativa: MTP-2 y DFlash-2 elevan el throughput a 85-88 tok/s en una B70 y 121,9 tok/s en 2x B70 con `--tp 2`, adecuado para iteraciones rapidas de agentes.
-- Investigacion en adaptadores recursivos: el soporte `--loop` con Looped-Qwen4 permite experimentar con profundidad variable sin reentrenar el modelo base.
+- Asistente de codigo en local sobre GPU Intel Arc: el modelo permite autocompletado y generacion de funciones en un unico Arc Pro B70 con 114 tok/s seriales y 197 tok/s con DFlash, suficiente para integracion en editores y pipelines de CI/CD sin depender de la nube.
+- Analisis de documentos largos con contexto de 192K: informes, contratos o bases de codigo que caben en una sola ventana, sin necesidad de chunking ni recuperacion externa.
+- Procesamiento multimodal de imagenes y texto: con --vision activado se pueden enviar capturas, diagramas o documentos escaneados junto a instrucciones textuales, usando los 851,8 MiB del codificador de vision incluidos.
+- Servicio de inferencia en estaciones de trabajo con multiples GPUs Arc: en configuracion 2x B65/B70 se alcanza 1M de contexto con vision, adecuado para resumen de corpus extensos o agentes con memoria de largo plazo.
+- Despliegue en clústeres de bajo coste con 2x B60: permite 768K de contexto con hardware de gama media Intel, util para atencion al cliente automatizada con historial extenso.
+- Evaluacion e investigacion de cuantizacion: la escalera de cuatro niveles (4.3, 4.9, 6.1, 8.6 bpw) con metricas KL y Top-1/5/10 frente a BF16 permite estudiar el compromiso entre tamano y calidad en hardware Intel.
+- Prototipado de agentes multi-paso: la combinacion de contexto largo, vision y decodificacion especulativa facilita iteraciones rapidas en entornos de desarrollo con una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Calidad medida con `xe-serve v0.5.0 --eval-seq-logits` frente a referencia BF16, 4.096 tokens (4x512 WikiText-2 + 4x512 Code), intervalos de confianza bootstrap al 95%:
+Calidad runtime-faithful medida con xe-serve v0.5.0, n=2.048 (4x512 ventanas) frente a referencia BF16 sin cuantizar:
 
-| Metrica | WikiText-2 | Code |
-|---|---|---|
-| KL divergencia | 0,0660 [0,058; 0,074] | 0,1208 [0,104; 0,139] |
-| Top-1 | 89,5% | 92,6% |
-| Top-5 | 99,3% | 99,2% |
-| Top-10 | 99,7% | 99,6% |
-| Perplejidad | 7,353 | 2,170 |
+| Dominio | Mean KL | Top-1 | Top-5 | Top-10 |
+|---|---:|---:|---:|---:|
+| WikiText-2 | 0,05206 | 90,53% | 99,71% | 99,90% |
+| Code | 0,10755 | 92,38% | 99,56% | 99,76% |
 
-Rendimiento de inferencia (B70 Silicon, `--ngram-residency ram`, `ndiff = 0`):
+Velocidad medida en Arc Pro B70 (32 GB, 230 W), n=3 mediana, --max-seq 12288, chunk=2048, --no-vision, --no-prefix-cache:
 
-| Configuracion | Serial (tok/s) | MTP-2 (tok/s) | DFlash-2 (tok/s) |
+| Metrica | 0K | 2K | 8K |
 |---|---:|---:|---:|
-| 1x Arc Pro B70 | 79,8 | 85,3 | 88,4 |
-| 2x Arc Pro B70 (`--tp 2`) | 109,0 | 121,9 | 83,7 |
+| Prefill (tok/s) | no disponible | 7.504,7 | 6.256,9 |
+| Serial (tok/s) | 114,12 | no disponible | 103,20 |
+| DFlash-K7 (tok/s) | 197,83 | no disponible | 158,17 |
 
-Comparativa dentro de la familia (mismas condiciones de medida):
-
-| Tier | bpw | Disco / VRAM (GiB) | WT2 KL | WT2 Top-1 | Code KL | Code Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| XeBit4.3 | 4,29 | 17,5 / 16,24 | 0,1165 | 85,5% | 0,1915 | 90,6% |
-| XeBit4.9 | 4,91 | 20,0 / 18,74 | 0,0749 | 88,1% | 0,1351 | 91,9% |
-| XeBit6.1 | 6,11 | 24,9 / 23,66 | 0,0660 | 89,5% | 0,1208 | 92,6% |
-| XeBit8.6 | 8,56 | 34,9 / 33,58 | 0,0455 | 90,6% | 0,0930 | 93,6% |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Carga en frio por CLI: ~6,86 s con mmap-fast PLE y 32 grafos de replay pregrabados en ~37 ms.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 23,66 GiB para los pesos del decodificador en GPU (11,81 GiB por GPU con `--tp 2`); vision anade 1,0 GiB cuando se activa `--vision`.
-- Almacenamiento: 24,9 GiB para los shards del decodificador mas 851,8 MiB del safetensors de vision; la tabla PLE ocupa aparte (version completa `ngram_int8_row128.bin`, version reducida de 9,54 GiB `ngram_lm4_row128.bin`).
-- GPU objetivo: Intel Arc Xe2 Battlemage (B50, B60, B65, B70, B570, B580). Una sola B65 o B70 soporta 192K de contexto (224K maximo); 2x B60 alcanzan 768K; 2x B65/B70 llegan a 1M con vision.
-- GPUs de 24 GB: en B60 se recomienda `--no-mtp` para recuperar unos 0,72 GiB de VRAM; 2x B580 requiere tambien `--no-mtp` y limita el contexto a 128K.
-- GPUs de 16 GB: la B50 (16 GB) no soporta este tier; el autor remite a XeBit3 con `--no-mtp` (~24K de KV en BF16).
-- GPUs de 10-12 GB: B570 y B580 en configuracion single-card con MoE en RAM del host estan planificadas para xe-serve v0.6.0.
-- Despliegue: exclusivamente mediante xe-serve v0.5.0 o superior; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Throughput: 79,8-88,4 tok/s en 1x B70 y 83,7-121,9 tok/s en 2x B70 segun modo de decodificacion.
-- Acelerador opcional: DFlash-2 lossless drafter de 0,74 GiB (`RadixArk/Qwen4-35B-A3B-Dflash2`).
+- VRAM de pesos: 23,66 GiB; VRAM total a 12K: 24,40 GiB sin vision.
+- Vision anade +1,0 GiB de VRAM y reduce ~44K de KV en 1 GPU.
+- GPU objetivo: Intel Arc Xe2 Battlemage (B50, B60, B65, B70, B570, B580).
+- Configuracion minima verificada: 1x Arc B65 o B70 para 192K de contexto (224K maximo).
+- 2x B60: 768K de contexto.
+- 2x B65/B70: 1M de contexto con vision.
+- En B60 de 24 GB y 2x B580 se recomienda --no-mtp para recuperar ~0,72 GiB de VRAM.
+- No cabe en GPUs de consumo de 16 GB ni en NVIDIA/AMD con xe-serve; requiere backend Intel Arc.
+- Despliegue: exclusivamente mediante xe-serve v0.5.0+ (no compatible con vLLM, llama.cpp, Ollama ni TGI).
+- Requiere descargar aparte la tabla PLE (ngram_int8_row128.bin o la variante reducida ngram_lm4_row128.bin de 9,54 GiB).
+- Recompilacion obligatoria de 19 packs de kernels AOT al actualizar desde v0.4.x (bash kernels/build_all.sh o ./install.sh --install-bin).
+- Throughput: prefill 7.504 tok/s a 2K y 6.256 tok/s a 8K; decodificacion serial 114 tok/s a 0K y 103 tok/s a 8K; con DFlash-K7 197 tok/s a 0K y 158 tok/s a 8K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (WT2 KL / Top-1) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-XeBit6.1 | 35.0376B decodificador | 192K-1M segun GPU | 0,0660 / 89,5% | Apache 2.0 | HF, runtime xe-serve |
-| Qwen4-35B-A3B-XeBit4.9 | 35.0376B decodificador | 112K-1M segun GPU | 0,0749 / 88,1% | Apache 2.0 | HF, runtime xe-serve |
-| Qwen4-35B-A3B-XeBit8.6 | 35.0376B decodificador | 256K-896K | 0,0455 / 90,6% | Apache 2.0 | HF, runtime xe-serve |
-| Qwen4-35B-A3B (base BF16) | 35.0376B decodificador | no disponible | referencia | Apache 2.0 | HF |
+Comparativa dentro de la propia escalera XeBit del mismo modelo base:
 
-No se dispone en la informacion proporcionada de comparativas con modelos de otros fabricantes o de tamano similar.
+| Version | bpw | Disco / VRAM pesos | WT2 Mean KL | Code Mean KL | Contexto verificado |
+|---|---:|---:|---:|---:|---|
+| XeBit4.3 | 4,29 | 17,5 / 16,24 GiB | 0,11106 | 0,18396 | 1x B60 224K; 1x B65/B70 448K |
+| XeBit4.9 | 4,91 | 20,0 / 18,74 GiB | 0,06581 | 0,11622 | 1x B65/B70 384K; 2x B65/B70 1M |
+| XeBit6.1 | 6,11 | 24,9 / 23,66 GiB | 0,05206 | 0,10755 | 1x B65/B70 192K; 2x B65/B70 1M + Vision |
+| XeBit8.6 | 8,56 | 34,9 / 32,22 GiB | 0,03194 | no disponible | TP=2 |
+
+Frente a alternativas fuera del ecosistema Intel (por ejemplo, cuantizaciones GGUF del mismo Qwen4-35B-A3B para llama.cpp), no se dispone de datos comparativos en la informacion proporcionada, ya que este checkpoint solo funciona con xe-serve.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime xe-serve v0.5.0 o superior y del hardware Intel Arc Xe2; no es portable a CUDA, ROCm ni CPU sin conversiones no documentadas.
-- La cuantizacion introduce degradacion medible: KL de 0,0660 en WikiText-2 y 0,1208 en Code frente a BF16, con Top-1 del 89,5% y 92,6% respectivamente.
-- El contexto maximo depende de la configuracion de GPU y del uso de `--tp`; en una sola B60 baja a 112K (128K headless, 144K con `--no-mtp`).
-- Activar vision resta aproximadamente 44K de contexto KV en una sola GPU y suma 1,0 GiB de VRAM.
-- El adaptador Looped es experimental y sus deltas de KL/Top-1 frente a `T=1` quedan dentro del ruido de medida.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion independiente por parte de la comunidad.
-- Riesgo de alucinacion y sesgos del modelo base: no se documentan en la informacion disponible.
-- Idiomas soportados: no disponible; conviene validar el comportamiento en castellano antes de usarlo en produccion.
-- Aunque la licencia es Apache 2.0, el uso comercial esta condicionado por la licencia del modelo base Qwen4-35B-A3B, que no se detalla en la informacion proporcionada.
-- El manifiesto `tensor_sha256_manifest.json` es fail-closed: cualquier discrepancia de hash impide la carga, lo que exige descargar los ficheros completos y verificar su integridad.
+- Dependencia total de xe-serve v0.5.0+: no es compatible con vLLM, llama.cpp, Ollama, TGI ni ninguna otra libreria de inferencia.
+- Requiere hardware Intel Arc Xe2 (Battlemage); no funciona en NVIDIA, AMD ni en Arc de generacion anterior.
+- La tabla PLE se descarga aparte y consume espacio en host o NVMe; la version completa no esta incluida en el repo.
+- El drafter DFlash-2 es de terceros (RadixArk) y no tiene fichero de licencia, por lo que no se incluye en el paquete y debe instalarse manualmente.
+- El adaptador Looped es experimental y su uso anade VRAM (+0,2 GiB de pesos y 16,5 KiB/token de KV, equivalente a +2,27 GiB a 128K).
+- Idiomas soportados no documentados en la model card; se heredan del modelo base sin verificacion explicita.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; aplican los del modelo base Qwen4-35B-A3B.
+- La cuantizacion introduce perdida medible (Mean KL 0,052 en WikiText-2 y 0,108 en Code) frente a BF16.
+- El contexto maximo depende de la configuracion de GPU: 192K en una sola B65/B70, 224K maximo verificado; contextos mayores requieren multiples GPU.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
+- El checkpoint fue creado el 5 de diciembre de 2026 y actualizado el 7 de diciembre de 2026, con solo 80 descargas y 0 likes; no hay validacion comunitaria amplia.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit6.1
-- Coleccion xe-serve Qwen4-35B-A3B: https://huggingface.co/collections/SergiioB/xe-serve-qwen4-35b-a3b-arc-pro-b50-b60-b70-6b13db5dbb20ee56eb44363f
-- Repositorio xe-serve: https://github.com/SergiioB/xe-serve
-- Tabla PLE compartida: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE
-- Drafter DFlash-2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Adaptador Looped: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
-- Tier XeBit3: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3
-- Tier XeBit4.3: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4.3
-- Tier XeBit4.9: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4.9
-- Tier XeBit8.6: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit8.6
+- Hugging Face: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit6.1
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repo xe-serve: https://github.com/SergiioB/xe-serve
+- Guia de actualizacion v0.5.0: https://github.com/SergiioB/xe-serve/blob/main/docs/AGENT-UPGRADE-v0.5.0.md
+- Tiers de cuantizacion: https://github.com/SergiioB/xe-serve/blob/main/docs/QUANTIZATION-TIERS.md
+- Benchmarks: https://github.com/SergiioB/xe-serve/blob/main/docs/BENCHMARKS.md
+- Coleccion Qwen4-35B-A3B para Intel Arc: https://huggingface.co/collections/SergiioB/xe-serve-qwen4-35b-a3b-intel-arc-battlemage-6b13db5dbb20ee56eb44363f
+- Tabla PLE: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE
+- XeBit4.3: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4.3
+- XeBit4.9: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4.9
+- XeBit8.6: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit8.6
+- Adaptador Looped: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B

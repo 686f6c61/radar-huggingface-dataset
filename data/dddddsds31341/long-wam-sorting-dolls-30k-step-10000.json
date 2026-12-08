@@ -44,14 +44,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Long-WAM-Nesting-Doll-Unclipped-Step-20000 - Hugging Face",
-      "url": "https://huggingface.co/dddddsds31341/Long-WAM-Nesting-Doll-Unclipped-Step-20000",
-      "snippet": "Evaluation-only BF16 checkpoint at optimizer step 20000 / 30000 from the independent nesting-doll-unclipped-30k-20261103-020414 fine-tune on SIP ..."
+      "title": "COP28: A summary - EY",
+      "url": "https://assets.ey.com/content/dam/ey-sites/ey-com/en_gl/topics/financial-services-asia-pacific/cop28-finance-day-report.pdf",
+      "snippet": "EY | Building a better working world EY exists to build a better working world, helping to create long-term value for clients, people …Read more"
     },
     {
-      "title": "dddddsds31341/Long-WAM-Nesting-Doll-Epoch-1 · Hugging Face",
-      "url": "https://huggingface.co/dddddsds31341/Long-WAM-Nesting-Doll-Epoch-1",
-      "snippet": "Nest the Russian dolls from smallest to largest by placing each smaller doll inside the next larger one, repeating until all dolls are nested securely inside the largest doll. The original training configuration retains SIP filesystem paths. For a different machine, set the model-assets root via ..."
+      "title": "Hong Kong Banking and Capital Markets Regulatory - EY",
+      "url": "https://assets.ey.com/content/dam/ey-sites/ey-com/en_gl/topics/financial-services-asia-pacific/ey-hk-banking-regulatory-report-2022.pdf?AA.tsrc=ownedsocial",
+      "snippet": "EY | Building a better working world EY exists to build a better working world, helping to create long-term value for clients, people …Read more"
     }
   ]
 }

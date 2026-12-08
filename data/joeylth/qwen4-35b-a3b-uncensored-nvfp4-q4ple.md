@@ -2,90 +2,97 @@
 
 ## Resumen
 
-El modelo identificado como `Joeylth/Qwen4-35B-A3B-Uncensored-NVFP4-Q4PLE` es un artefacto publicado en Hugging Face por el usuario Joeylth. Por el nombre se infiere que se trata de una variante sin censura (uncensored) de un supuesto modelo Qwen4 con arquitectura MoE de 35B parametros totales y 3B activos, cuantizado en formato NVFP4 y Q4PLE. Sin embargo, la model card publicada no contiene ninguna descripcion tecnica: se limita a declarar la licencia Apache 2.0, y el resto de metadatos de la ficha de Hugging Face no aporta informacion sobre arquitectura, entrenamiento ni capacidades.
+Qwen4-35B-A3B-Uncensored-NVFP4-Q4PLE es un repack en formato GGUF del modelo abliterado Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) desarrollado originalmente por el equipo Qwen y posteriormente modificado por OpenUncensored para reducir su comportamiento de rechazo. El autor de este repositorio, Joeylth, se limita a recomprimir el formato: conserva los tensores NVFP4 de los expertos enrutados del repositorio fuente y recuantiza la tabla de n-gramas (PLE) de FP8 a IQ4_NL para reducir el tamano en disco.
 
-El dato mas relevante y contradictorio es el recuento real de parametros en safetensors: 446.571.248, es decir, unos 446 millones de parametros, muy lejos de los 35B que sugiere el nombre. El tamano del repositorio es de 0,9 GB. Esto indica que o bien el nombre es enganoso, o bien se trata de un subconjunto, un adaptador o un artefacto incompleto. No hay descargas ni likes, y el repositorio se creo y actualizo el mismo dia (5 de diciembre de 2026), lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad.
+El modelo resuelve el problema de desplegar un MoE de gran tamano en hardware de consumo: ofrece dos variantes (Budget y Full) que ocupan entre 31,32 GiB y 34,52 GiB, con los expertos siempre en NVFP4 y la unica diferencia en la precision de las capas densas (Q8_0 frente a BF16). Incluye la cabeza MTP para decodificacion especulativa y un proyector de vision separado para entrada de imagen.
 
-Por todo ello, esta ficha debe leerse con cautela: la mayor parte de las especificaciones tecnicas no estan disponibles y no deben inferirse del nombre del repositorio. No se recomienda su uso en produccion sin una verificacion independiente de los pesos y del comportamiento del modelo.
+Es relevante ahora porque permite ejecutar un modelo con 56.376.752.000 parametros totales (segun safetensors) en una unica GPU de consumo como la RTX 5070 de 12 GB, apoyandose en offload a RAM del sistema, con un rendimiento medido de aproximadamente 1.700 tok/s en prefill y 70 tok/s en decodificacion en esa configuracion. La licencia Apache-2.0 heredada facilita su uso comercial, aunque la naturaleza abliterada introduce riesgos de contenido que deben evaluarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 446.571.248 (segun safetensors); el nombre indica 35B, dato no verificado |
-| Parametros activos | no disponible (el nombre sugiere 3B, sin confirmar) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con cabeza MTP y proyector de vision |
+| Parametros totales | 56.376.752.000 (dato real de safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 y Q4PLE (segun el nombre del repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | gguf (tag del repositorio); safetensors presente en los metadatos |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), IQ4_NL (tabla PLE), Q8_0 o BF16 (capas densas), F32 (escalas), BF16 (proyector de vision) |
+| Idiomas soportados | zh, en (segun model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (dos tiers: BUDGET y FULL) mas mmproj GGUF separado para vision |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura en la model card. El nombre del repositorio sugiere una arquitectura de mezcla de expertos (MoE) con 35B parametros totales y 3B activos, pero el recuento real de parametros en safetensors (446,5 millones) contradice esa cifra y no permite confirmar la estructura del modelo. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste fino instructivo.
+El modelo es un transformer MoE derivado de Qwen4-35B-A3B. La arquitectura combina capas densas con expertos enrutados y una tabla de n-gramas denominada PLE (n-gram table), ademas de una cabeza MTP (multi-token prediction) que permite decodificacion especulativa. El repositorio incluye tambien un proyector de vision (`mmproj-Qwen4-35B-A3B-NVFP4-BF16.gguf`, 0,84 GiB) que se carga por separado para entrada de imagen, lo que confirma capacidades multimodales de tipo image-text-to-text.
 
-Respecto a las innovaciones tecnicas, el unico indicio es la cuantizacion en NVFP4 (formato de 4 bits de NVIDIA para inferencia en GPU Blackwell) y Q4PLE, un esquema de cuantizacion de 4 bits por capa. No se aporta ninguna descripcion del proceso de cuantizacion, de la perdida de calidad asociada ni de las herramientas utilizadas para generarla. La etiqueta "Uncensored" sugiere un ajuste fino para eliminar rechazos de seguridad, pero no se documenta el procedimiento ni el dataset empleado.
+En cuanto al proceso de cuantizacion aplicado en este repositorio: los expertos enrutados (120 tensores, 16,88 GiB) no se recuantizan y conservan los tensores NVFP4 del repositorio fuente, con precision mixta ModelOpt de 4 bits y una escala E4M3 por cada 16 pesos. La tabla PLE, almacenada en origen como FP8 (E4M3) con una escala global, se recuantiza a IQ4_NL (32 valores por bloque, 18 bytes, cuantizador de tabla), con un RMSE relativo muestreado frente a FP8 de aproximadamente un 8,0 %, reduciendo el tamano de 19,07 GiB a 10,73 GiB. Las capas densas se mantienen en Q8_0 en el tier Budget y en BF16 sin tocar en el tier Full. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No se especifican idiomas soportados.
-- No se confirma soporte de vision, audio ni modo de razonamiento explicito.
-- El nombre indica una variante "uncensored", lo que implicaria una reduccion de los filtros de seguridad, pero este extremo no esta documentado ni verificado.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector de vision separado.
+- Razonamiento y respuesta a instrucciones, con comportamiento de rechazo reducido por el proceso de abliteration.
+- Decodificacion especulativa habilitable gracias a la cabeza MTP incluida en el archivo.
+- Soporte multilingue limitado a chino e ingles segun la model card.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-Dada la ausencia de documentacion tecnica y la discrepancia entre el nombre y el recuento real de parametros, no es posible recomendar casos de uso concretos con garantias. Los siguientes escenarios son hipoteticos y requeririan una validacion previa del artefacto:
-
-- Experimentacion en local con llama.cpp u otro runtime compatible con GGUF, para evaluar el comportamiento real de los pesos antes de cualquier uso serio.
-- Investigacion sobre tecnicas de cuantizacion de 4 bits (NVFP4, Q4PLE), comparando la salida del modelo cuantizado con la de un modelo de referencia.
-- Pruebas de robustez y seguridad en entornos controlados, dado el caracter "uncensored" declarado en el nombre.
-- Analisis forense del repositorio para determinar si los pesos corresponden realmente a un modelo de 35B o a un artefacto distinto.
-- Desarrollo de pipelines de evaluacion automatizada que comparen artefactos de la comunidad frente a modelos oficiales.
-- Docencia sobre riesgos de consumir modelos de Hugging Face sin model card ni validacion de la comunidad.
-
-En ningun caso se recomienda su despliegue en atencion al cliente, generacion de codigo en produccion ni aplicaciones con usuarios finales sin una auditoria completa.
+- Despliegue local en estacion de trabajo con GPU de consumo: el tier Budget (31,32 GiB) con offload de capas a RAM permite ejecutar el modelo en una RTX 5070 de 12 GB con 64 GB de RAM, segun las pruebas del autor, adecuado para prototipado e investigacion sin infraestructura de datacenter.
+- Investigacion sobre alineacion y seguridad: al ser un modelo abliterado, sirve para estudiar el comportamiento de rechazo, sesgos y contenido no filtrado en entornos controlados de evaluacion.
+- Procesamiento de documentos con imagen: el proyector de vision permite tareas de image-text-to-text como descripcion de figuras o extraccion de informacion de capturas, cargando el mmproj junto al modelo principal.
+- Generacion de texto creativo sin restricciones editoriales: el caracter uncensored lo hace util para escritura de ficcion o guiones donde los filtros estandar resultan limitativos, siempre con revision humana.
+- Experimentacion con decodificacion especulativa: la cabeza MTP incluida permite medir aceleraciones de inferencia en pipelines de investigacion sobre tecnicas de decodificacion.
+- Evaluacion comparativa de cuantizaciones: los dos tiers (Q8_0 frente a BF16 en capas densas) permiten estudiar el impacto de la precision de capas densas en calidad y velocidad sobre el mismo esqueleto de expertos NVFP4.
+- Servicio conversacional de bajo coste en ingles o chino: con un throughput medido de unos 70 tok/s en decodificacion y 1.700 tok/s en prefill en la configuracion probada, puede sostener chat interactivo en hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Los unicos datos de rendimiento son mediciones de inferencia del autor en una RTX 5070 (12 GB VRAM) con 64 GB DDR4-2666 y Windows:
+
+| Metrica | Valor medido | Configuracion |
+|---|---|---|
+| Prefill (contexto largo) | ~1.700 tok/s | PolyStrata / KVMem, ajustes KVMem afinados |
+| Decodificacion | ~70 tok/s | PolyStrata / KVMem, ajustes KVMem afinados |
+| Ventaja tier Budget frente a Full | hasta ~30 % mas rapido | LM Studio, llama.cpp CUDA 12 runtime 2.86.0, offload y MTP activados |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Con 446,5 millones de parametros en 4 bits, la inferencia cabria en menos de 1 GB de VRAM, pero si el modelo real fuese de 35B en 4 bits, requeriria en torno a 18-20 GB.
-- GPU recomendadas: no disponible. NVFP4 esta pensado para GPUs NVIDIA Blackwell (serie B200 y posteriores); Q4PLE y GGUF pueden ejecutarse en GPUs mas antiguas.
-- Cabe en GPU de consumo: probablemente si, dado el recuento real de parametros, pero no confirmado.
-- Opciones de despliegue: llama.cpp u otros runtimes compatibles con GGUF; vLLM y TGI solo si los pesos fuesen compatibles, lo cual no esta documentado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el tier Budget ocupa 31,32 GiB y el Full 34,52 GiB en disco; con offload de capas a RAM puede ejecutarse en GPUs de 12 GB como la RTX 5070 probada por el autor.
+- RAM del sistema: 64 GB DDR4-2666 en la configuracion de referencia; recomendable al menos esa cantidad para el offload.
+- GPU recomendadas: RTX 5070 (12 GB) verificada; para carga completa en VRAM sin offload se necesitarian GPUs de 40-48 GB o superiores (A100 80 GB, H100, RTX 6000 Ada), aunque no se han probado en la informacion disponible.
+- Cabe en GPU de consumo: si, con offload parcial; el tier Budget es el recomendado para VRAM limitada.
+- Opciones de despliegue: LM Studio con runtime llama.cpp CUDA 12 (version 2.86.0 probada), PolyStrata y KVMem (probados); otros motores no verificados. El tensor PLE requiere que el loader soporte IQ4_NL o Q8_0.
+- Latencia y throughput: ~1.700 tok/s en prefill y ~70 tok/s en decodificacion en la maquina de referencia con contexto largo.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque no se conoce la arquitectura real ni el rendimiento del modelo. Como referencia orientativa de la categoria que sugiere el nombre:
+| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-NVFP4-Q4PLE (este) | 56,38 B | no disponible | GGUF (NVFP4 + IQ4_NL) | Apache-2.0 | Abliterado, dos tiers, vision via mmproj |
+| stien95/Qwen4-35B-A3B-Uncensored-NVFP4 (fuente) | no disponible | no disponible | NVFP4 (ModelOpt) | Apache-2.0 | Modelo base del que se repacka este GGUF |
+| Qwen/Qwen4-35B-A3B (original) | no disponible | no disponible | safetensors | Apache-2.0 | Version oficial sin abliteration |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Joeylth/Qwen4-35B-A3B-Uncensored-NVFP4-Q4PLE | 446,5 M reales (35B en el nombre) | no disponible | Apache 2.0 | Hugging Face, sin descargas |
-| Qwen2.5-32B-Instruct | 32B densos | 128K | Apache 2.0 | Hugging Face, ampliamente validado |
-| Qwen3-30B-A3B | 30B totales, 3B activos | 128K | Apache 2.0 | Hugging Face, ampliamente validado |
-| Mixtral 8x7B | 46,7B totales, 12,9B activos | 32K | Apache 2.0 | Hugging Face, ampliamente validado |
-
-La comparativa con Qwen2.5-32B-Instruct, Qwen3-30B-A3B y Mixtral 8x7B es solo orientativa: no hay datos de rendimiento del modelo analizado que permitan una comparacion real.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia critica entre el nombre (35B) y el recuento real de parametros (446,5 M): el artefacto puede no ser lo que el nombre indica.
-- Model card practicamente vacia: sin arquitectura, datos de entrenamiento, idiomas ni benchmarks.
-- La etiqueta "Uncensored" implica una reduccion de los filtros de seguridad; no se documenta el alcance ni el metodo.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al no haber evaluacion publica.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad.
-- Fecha de creacion y actualizacion el mismo dia, sin historial de versiones.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el contenido ni sobre los derechos de los datos de entrenamiento.
-- No usar en produccion sin auditoria de pesos, evaluacion de seguridad y verificacion de la procedencia.
+- Modelo abliterado: el comportamiento de rechazo reducido no garantiza que las salidas sean correctas o seguras; el propio autor advierte que el riesgo debe evaluarse por cuenta propia.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- Idiomas limitados a chino e ingles segun la model card; el rendimiento en castellano no esta documentado.
+- Longitud de contexto no especificada en la informacion disponible.
+- El tensor PLE solo es compatible con loaders que soporten IQ4_NL o Q8_0; una build temprana con Q4_0 producia salidas incoherentes en algunos motores.
+- Solo se han verificado las configuraciones LM Studio, PolyStrata y KVMem en Windows con RTX 5070; otros hardware y runtimes pueden comportarse de forma distinta.
+- Licencia Apache-2.0 permite uso comercial, pero exige conservar el aviso de copyright upstream, declarar los cambios realizados y no presentar el resultado como una release oficial de Qwen.
+- El rendimiento depende criticamente del offload a RAM; sin suficiente RAM del sistema el modelo no cargara.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Joeylth/Qwen4-35B-A3B-Uncensored-NVFP4-Q4PLE
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/Joeylth/Qwen4-35B-A3B-Uncensored-NVFP4-Q4PLE
+- Modelo base (NVFP4): https://huggingface.co/stien95/Qwen4-35B-A3B-Uncensored-NVFP4
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia Apache-2.0 del original: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- LM Studio: https://lmstudio.ai/
+- PolyStrata: https://github.com/simplexai-labs/PolyStrata
+- KVMem: https://github.com/kvmem/kvmem

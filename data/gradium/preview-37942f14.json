@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "gradium/preview-37942f14",
+  "slug": "gradium-preview-37942f14",
+  "author": "gradium",
+  "url": "https://huggingface.co/gradium/preview-37942f14",
+  "created_at": "2026-12-08T19:03:33.000Z",
+  "updated_at": "2026-12-08T19:04:01.000Z",
+  "license": "gradium-preview",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 92107968,
+  "parameters_human": "92.1M",
+  "storage_bytes": 566060032,
+  "storage_human": "566 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Gradium: Fastest Voice API for Voice AI Agents",
+      "url": "https://gradium.ai/",
+      "snippet": "Built by the pioneers of voice AI Gradium translates years of peer-reviewed work into production-grade APIs that handle the hard …Read more"
+    },
+    {
+      "title": "Sign in · Gradium",
+      "url": "https://studio.gradium.ai/",
+      "snippet": "Sign in · Gradium English"
+    },
+    {
+      "title": "Gradium, la nouvelle start-up française spécialiste d’IA vocale",
+      "url": "https://www.lemonde.fr/economie/article/2025/12/02/gradium-nouvelle-start-up-francaise-specialiste-d-ia-vocale_6655699_3234.html",
+      "snippet": "Dec 2, 2025 · La France et l’Europe comptent une start-up supplémentaire capable de créer ses propres modèles d’intelligence …Read more"
+    },
+    {
+      "title": "Gradium: Solving voice",
+      "url": "https://gradium.ai/blog/gradium",
+      "snippet": "Dec 2, 2025 · Today we're excited to launch Gradium, the core engine powering the next generation of voice products and interactions."
+    },
+    {
+      "title": "Documentation de l'API Gradium",
+      "url": "https://docs.gradium.ai/fr/index",
+      "snippet": "Créez des applications vocales avec les API de synthèse vocale et de transcription à faible latence de Gradium : guides SDK, …Read more"
+    }
+  ]
+}

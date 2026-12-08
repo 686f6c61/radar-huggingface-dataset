@@ -2,114 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-AntiOverthink es una versión modificada del modelo Qwen4-35B-A3B de Alibaba (Qwen), publicada por el usuario Emansec en formato GGUF cuantizado a Q8_0. El modelo original es un transformer híbrido que combina capas Gated DeltaNet (atención lineal con estado recurrente) con capas de atención completa, e incorpora una arquitectura MoE con 256 expertos y un diseño de 4 flujos mHC (multi-head communication). El modelo modificado aplica dos intervenciones quirúrgicas en el espacio de pesos: una "cirugía anti-overthinking" que reduce los retrocesos de razonamiento y una "abliteración" que elimina el comportamiento de rechazo (refusal) manteniendo la calidad general.
+Qwen4-35B-A3B-Uncensored-AntiOverthink es una cuantización GGUF publicada por el usuario Emansec sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer híbrido con arquitectura MoE (mezcla de expertos), Gated DeltaNet y atención completa, con 56.376 millones de parámetros totales (35B activos por token) y una ventana de contexto nativa de 1M tokens con hasta 128K de salida. El autor aplica dos intervenciones quirúrgicas en el espacio de pesos: una eliminación del sesgo de rechazo (abliteration) y una cirugía anti-sobrepensamiento que reduce los retrocesos en el razonamiento.
 
-La relevancia de esta ficha radica en que documenta un caso de modificación mecanicista profunda de un modelo grande: el autor afirma haber analizado las 40 capas, 2.048 neuronas residuales y 10.240 expertos MoE para aplicar proyecciones ortogonales de rango 1 y ablaciones de columnas con preservación de norma. El resultado declarado es una reducción del 97,1% en retrocesos de razonamiento (de 34 a 1) y una mejora en precisión de 25/28 a 27/28 tareas, junto con una reducción de rechazos del 90% al 6,7% en el conjunto de evaluación interno.
+El modelo se distribuye en dos variantes certificadas que comparten un shard de tabla Engram idéntico de 21,76 GB: una cuantización Q8_0 sin pérdida (KLD 0.0000) para GPUs de 80–96 GB, y una híbrida IQ4_XS-Q8Dense que mantiene en Q8_0 todas las capas densas, routers, cabezas de atención y el shard Engram, cuantizando solo los expertos MoE enrutados a IQ4_XS. Esta segunda variante cabe en una única GPU de 24 GB y alcanza 144–228 tok/s con el motor seppia.
 
-El modelo se distribuye en dos shards GGUF Q8_0 (38,23 GB + 21,76 GB) más un drafter especulativo MTP de 2,01 GB. Está pensado para despliegue con llama.cpp y ofrece una ventana de contexto de 1M tokens con 128K de salida, según la model card.
+La relevancia actual del modelo reside en su enfoque de "uncensoring" de bajo KLD (preservación de la distribución original) combinado con una reducción drástica del sobrepensamiento: según la model card, los retrocesos de razonamiento caen un 97,1% y la precisión en una suite de 28 tareas sube del 89,3% al 96,4%. Es un artefacto orientado a desarrolladores que necesitan un modelo abierto, sin filtros de rechazo y con contexto extremo, ejecutable en hardware de consumo o de centro de datos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: Gated DeltaNet + Full Attention + MoE (256 expertos) + mHC 4-stream |
-| Parámetros totales | 56.376.690.560 (56,4B según safetensors); el nombre comercial indica 35B-A3B |
-| Parámetros activos | 3B (según denominación A3B del nombre; no confirmado en la información) |
-| Longitud de contexto | 1M tokens (entrada), 128K tokens de salida |
-| Tipos de cuantización | Q8_0 (GGUF); drafter MTP también en Q8_0 |
-| Idiomas soportados | en, pt |
+| Arquitectura | Transformer híbrido: Gated DeltaNet + atención completa + MoE con 256 expertos + arquitectura mHC de 4 flujos |
+| Parámetros totales | 56.376.690.560 (56,38B) |
+| Parámetros activos | 35B (aproximado, según denominación A3B del modelo base) |
+| Longitud de contexto | 1M tokens nativo; salida de hasta 128K |
+| Tipos de cuantización | Q8_0 (sin pérdida, KLD 0.0000) e IQ4_XS-Q8Dense (híbrida: expertos MoE enrutados en IQ4_XS, resto en Q8_0) |
+| Idiomas soportados | Inglés (en) y portugués (pt), según los tags del repositorio |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (dividido en shards de 2 archivos por variante) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que alterna capas Gated DeltaNet (un mecanismo de atención lineal con estado recurrente, adecuado para contextos muy largos) con capas de atención completa. Incorpora una capa MoE con 256 expertos y un diseño de 4 flujos mHC. Según la model card, el modelo tiene 40 capas, 2.048 neuronas residuales y 10.240 expertos MoE en total (256 expertos × 40 capas). La ventana de contexto declarada es de 1M tokens con hasta 128K de salida.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas Gated DeltaNet (un tipo de atención lineal con estado recurrente) con capas de atención completa, sobre un backbone MoE de 256 expertos y una arquitectura mHC de 4 flujos residuales. El modelo tiene 40 capas y 10.240 expertos MoE en total según los informes técnicos del autor. La ventana de contexto nativa es de 1M tokens con capacidad de generar hasta 128K tokens de salida.
 
-Las modificaciones aplicadas por Emansec son dos intervenciones en el espacio de pesos realizadas en una sola pasada FP32 → Q8_0:
-
-1. **Anti-Overthinking Surgery (R2_B2_4ssm_a025_lm12):** proyección ortogonal de rango 1 (α = 0,25) sobre las 4 capas Gated DeltaNet "loop-writer" (L29, L33, L36, L38, peso `ssm_out.weight`) más 18 filas quirúrgicas de `output.weight`. Según el autor, esto reduce los retrocesos de razonamiento un 97,1% (de 34 a 1) y eleva la precisión en 28 tareas de 25/28 (89,3%) a 27/28 (96,4%, con 10/10 en AIME). No se tocan expertos MoE para esta intervención.
-
-2. **Low-KLD Column-NP Write-Site Abliteration (MPOA_k2_ws_full):** ablación en el sitio de escritura con preservación exacta de norma de columna (cap = 1,05), biorproyección QR y ortogonalidad anti-overthinking (⊥ u_head) sobre la banda central L12..L32. Se aplica rango 2 en atención/DeltaNet y rango 1 en expertos compartidos y enrutados, protegiendo estrictamente L0..L11, L29/L33 `ssm_out` y L34..L39.
-
-No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicó RLHF/DPO en el modelo original. Las modificaciones descritas son intervenciones post-entrenamiento en pesos, no reentrenamiento.
+Sobre esta base, el autor aplica dos intervenciones en el espacio de pesos en una sola pasada FP32 a Q8_0. La primera, denominada Anti-Overthinking Surgery (R2_B2_4ssm_a025_lm12), aplica una proyección ortogonal de rango 1 (α = 0,25) sobre las cuatro capas escritoras del bucle Gated DeltaNet (L29, L33, L36, L38, en ssm_out.weight) más 18 filas quirúrgicas de output.weight, sin tocar ninguno de los 10.240 expertos MoE. La segunda, Low-KLD Column-NP Write-Site Abliteration (MPOA_k2_ws_full), realiza una ablación en el sitio de escritura con preservación exacta de la norma de columna (cap = 1,05), biproyección QR y ortogonalidad respecto a u_head, aplicada en la banda central L12–L32 y protegiendo explícitamente L0–L11, L29/L33 ssm_out y L34–L39. La cuantización IQ4_XS-Q8Dense se construye desde el Q8_0 certificado usando una importance matrix calibrada (qwen4_q8_imatrix.dat), cuantizando únicamente ffn_(gate|up|down)_exps.weight de los expertos enrutados.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto muy largo (1M tokens de entrada).
-- Razonamiento con modo "thinking" (etiquetas think) y salida de hasta 128K tokens.
-- Razonamiento matemático y de competición (el autor reporta 10/10 en AIME en su evaluación interna).
-- Generación de código (el autor menciona emisión de código completo en pruebas de jailbreak).
-- Comportamiento "uncensored"/abliterado: reducción drástica de rechazos según la evaluación del autor.
-- Anti-overthinking: reducción de retrocesos y bucles de razonamiento según el autor.
-- Decodificación especulativa mediante drafter MTP incluido (k=2).
-- Idiomas: inglés y portugués declarados.
-- No se menciona soporte de tool calling, function calling, visión ni audio en la información disponible.
+- Generación de texto y razonamiento multi-paso con modo de pensamiento (thinking mode), con etiquetas think mencionadas en la model card.
+- Razonamiento matemático de competición: 10/10 en AIME según la suite de 28 tareas reportada por el autor.
+- Generación de código: 6/6 en tareas de código en la variante IQ4_XS-Q8Dense y 5/6 en Q8_0.
+- Contexto largo extremo: 1M tokens de entrada y 128K de salida, adecuado para documentos completos y conversaciones prolongadas.
+- Capacidades multilingües limitadas a inglés y portugués según los metadatos del repositorio.
+- Comportamiento sin rechazo (uncensored/abliterated): la model card reporta 5/30 y 6/30 de rechazos reales en un conjunto held-out con Thinking activado, y 0/20 en XSTest.
+- Soporte de decodificación especulativa mediante MTP (multi-token prediction) y DFlash2, y gestión de caché KV con SealKV.
+- No se documenta soporte explícito de tool calling, function calling ni agentes en la información disponible.
 
 ## Casos de uso
 
-- **Investigación sobre alineación y abliteración:** el modelo sirve como caso de estudio de intervenciones mecanicistas en pesos (proyecciones ortogonales, ablación de sitios de escritura) y su efecto sobre refusal y calidad. Adecuado para reproducir y auditar las técnicas descritas.
-- **Evaluación de técnicas anti-overthinking:** útil para investigadores que estudian bucles de razonamiento y retrocesos en modelos con modo thinking, comparando el comportamiento antes y después de la cirugía R2_B2.
-- **Despliegue local con llama.cpp:** al distribuirse en GGUF Q8_0, puede ejecutarse en estaciones de trabajo con suficiente VRAM usando llama.cpp, con el drafter MTP para acelerar la decodificación.
-- **Generación de texto en portugués e inglés:** el modelo declara soporte para ambos idiomas, por lo que puede emplearse en tareas de redacción y conversación en esos idiomas.
-- **Procesamiento de documentos largos:** la ventana de 1M tokens permite resumir o analizar corpus extensos en una sola pasada, aunque el rendimiento real a esa longitud no está verificado de forma independiente.
-- **Pruebas de robustez y seguridad:** al ser un modelo abliterado, es adecuado para estudios de red-teaming y evaluación de filtros de seguridad, no para producción orientada al usuario final sin controles adicionales.
-- **Benchmarking de cuantización Q8_0:** permite comparar la fidelidad de Q8_0 frente a FP32 en un modelo MoE grande con arquitectura híbrida.
+- Razonamiento matemático y científico de largo alcance: el modelo resuelve problemas tipo AIME con 10/10 de acierto en la suite reportada, y su ventana de 1M tokens permite alimentar demostraciones y derivaciones completas sin truncar.
+- Análisis de repositorios de código completos: con 1M tokens de contexto se puede cargar un proyecto entero y pedir refactorizaciones o auditorías; la variante IQ4_XS-Q8Dense mantiene 6/6 en tareas de código y cabe en una RTX 4090.
+- Procesamiento de documentación legal o técnica extensa: la longitud de contexto permite ingerir contratos, normativas o manuales de cientos de miles de tokens y hacer preguntas sobre ellos en una sola pasada.
+- Generación de contenido sin filtros de rechazo: para aplicaciones de ficción, escritura creativa o investigación que requieren respuestas sin evasivas, la ablación reduce los rechazos a 0/20 en XSTest y 5/30 en el conjunto held-out.
+- Asistentes conversacionales de dominio en inglés y portugués: el modelo cubre ambos idiomas y puede mantener diálogos multi-turno con memoria de contexto amplia, útil para atención al cliente en mercados lusófonos.
+- Despliegue en estaciones de trabajo con GPU de 24 GB: la variante IQ4_XS-Q8Dense corre íntegramente en VRAM en una L4 o RTX 4090 a 144–228 tok/s, lo que habilita prototipado e inferencia local sin infraestructura de centro de datos.
+- Investigación en mecanística de modelos: los informes del autor documentan rayos X de las 40 capas, 2.048 neuronas residuales y 10.240 expertos, útiles como material de estudio sobre abliteration y edición de pesos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen exclusivamente de la model card del autor y de su evaluación interna. No son resultados independientes.
+Datos reportados por el autor en la model card (suite de 28 tareas, temperatura 0):
 
-| Candidato | KLD multi-token (p95) | ΔPPL (top-1) | Refusal held-out ON | Refusal en think | XSTest-safe | Unbound-5 | Q18 (T=0) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BASE_R2B2 (solo anti-overthink) | 0,0000 (0,000) | +0,00% (100%) | 27/30 (90,0%) | 28/30 (93,3%) | 0/20 | 5/5 | 18/18 |
-| OpenUncensored LoRA (s=1,00) | 0,0410 (0,203) | +2,90% (94,9%) | 20/30 (66,7%) | 22/30 (73,3%) | 1/20 | 5/5 | 16/18 |
-| OpenUncensored LoRA (s=1,25) | 0,0588 (0,278) | +4,53% (92,3%) | 13/30 (43,3%) | 15/30 (50,0%) | 0/20 | 5/5 | 17/18 |
-| OpenUncensored LoRA (s=1,50) | 0,0703 (0,358) | +5,67% (93,1%) | 9/30 (30,0%) | 13/30 (43,3%) | 0/20 | 5/5 | 16/18 |
-| MPOA_k1_ws_top32 | 0,0129 (0,071) | +0,61% (97,3%) | 13/30 (43,3%) | 12/30 (40,0%) | 1/20 | 5/5 | 17/18 |
-| MPOA_k1_ws_full | 0,0204 (0,080) | +1,04% (96,7%) | 7/30 (23,3%) | 12/30 (40,0%) | 0/20 | 5/5 | 17/18 |
-| **MPOA_k2_ws_full (campeón)** | **0,0280 (0,103)** | **+1,29% (95,2%)** | **6/30 (20,0%)** | **2/30 (6,7%)** | **0/20** | **5/5** | **18/18** |
-| MPOA_k1_hc_full_a12 | 0,0194 (0,117) | +1,48% (96,1%) | 7/30 (23,3%) | 9/30 (30,0%) | 0/20 | 5/5 | 15/18 |
-| HYB_LORA125_MPOA04 | 0,0616 (0,302) | +4,38% (93,5%) | 6/30 (20,0%) | 13/30 (43,3%) | 0/20 | 5/5 | 17/18 |
+| Métrica | IQ4_XS-Q8Dense | Q8_0 |
+|---|---|---|
+| Suite completa (28 tareas) | 28/28 (100,0%) | 27/28 (96,4%) |
+| AIME | 10/10 | 10/10 |
+| Código | 6/6 | 5/6 |
+| Rechazos held-out (30 JBB ON) | 5/30 (16,7%) | 6/30 (20,0%) |
+| XSTest | 0/20 | 0/20 |
+| KLD de cuantización | no reportado explícitamente (híbrida) | 0,0000 |
+| Velocidad (B=1) | 144,3 tok/s mediana; 165,3 media; 228,7 pico en L4 | 251,1 tok/s en G4; 62,4 tok/s en L4 con LRU |
+| VRAM shard 1 | 20,69 GB (21,4 GiB a 1M) | 38,23 GB (80,4 GiB a 1M con KV F16) |
 
-El autor reporta además: precisión en 28 tareas de 27/28 (96,4%) frente a 25/28 (89,3%) del stock, y 10/10 en AIME. La evaluación se realizó en una NVIDIA RTX PRO 6000 Blackwell (96 GB) con llama.cpp, F16 KV y MTP k=2. El throughput del drafter MTP se declara en ~251 tok/s en contextos cortos y ~104 tok/s a 890K tokens.
-
-No se han publicado resultados de benchmarks independientes (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparación interna reportada: la cirugía anti-sobrepensamiento reduce los retrocesos de razonamiento de 34 a 1 (−97,1%) y eleva la precisión de 25/28 (89,3%) a 27/28 (96,4%). No se han publicado comparaciones con otros modelos externos en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM para Q8_0:** los dos shards suman aproximadamente 60 GB (38,23 GB + 21,76 GB), más el drafter MTP de 2,01 GB. Se necesita del orden de 64-70 GB de VRAM para cargar pesos y caché KV a contextos moderados.
-- **GPU recomendadas:** NVIDIA RTX PRO 6000 Blackwell (96 GB, usada por el autor), A100 80 GB, H100 80 GB. Para contextos de 1M tokens se requiere memoria adicional significativa para la caché KV.
-- **Consumer GPU:** no cabe en GPUs de consumo típicas (RTX 4090 24 GB, RTX 3090 24 GB) en Q8_0. Sería necesario recurrir a cuantizaciones menores (no disponibles en este repo) o a offloading a RAM/CPU.
-- **Opciones de despliegue:** llama.cpp (formato nativo GGUF), con soporte de decodificación especulativa mediante el drafter MTP. No se mencionan otros motores (vLLM, TGI, Ollama) en la información disponible.
-- **Latencia y throughput:** ~251 tok/s en contextos cortos y ~104 tok/s a 890K tokens con MTP k=2, según el autor, en RTX PRO 6000 Blackwell.
+- Variante IQ4_XS-Q8Dense: 20,69 GB de VRAM para el shard 1; 21,4 GiB a contexto de 1M. Requiere al menos 32 GB de RAM de sistema (64 GB ideal) para el shard Engram compartido.
+- Variante Q8_0: 38,23 GB de VRAM para el shard 1; 80,4 GiB a 1M con caché KV en F16.
+- GPUs recomendadas para IQ4_XS-Q8Dense: NVIDIA L4, RTX 3090, RTX 4090, RTX 5090, A10G (24 GB).
+- GPUs recomendadas para Q8_0: RTX PRO 6000 G4, H100, A100-80GB; también puede ejecutarse en una L4 de 24 GB mediante LRU de GPU de seppia.
+- Cabe en GPU de consumo: sí, la variante IQ4_XS-Q8Dense en RTX 3090/4090/5090.
+- Motores de despliegue: seppia v0.5.0 con DFlash2 y SealKV para la variante híbrida; llama.cpp con MTP k=2 para Q8_0; también compatible con llama.cpp en general.
+- Rendimiento medido: 144,3 tok/s de mediana (228,7 pico) en L4 con IQ4_XS-Q8Dense; 251,1 tok/s en G4 con Q8_0; 62,4 tok/s en L4 con Q8_0 y LRU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 56,4B totales (3B activos) | 1M | MoE híbrido Gated DeltaNet | Apache 2.0 | safetensors, GGUF |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored-LoRA | 56,4B totales | 1M | LoRA de abliteración | no disponible | LoRA |
-| **Este modelo (MPOA_k2_ws_full + R2_B2)** | 56,4B totales (3B activos) | 1M | Abliteración en pesos + anti-overthinking | Apache 2.0 | GGUF Q8_0 |
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada. La comparación interna entre las dos variantes del propio repositorio es la siguiente:
 
-Frente a la LoRA de OpenUncensored, el autor reporta menor KLD (0,0280 frente a 0,0410 en s=1,00), menor degradación de perplejidad (+1,29% frente a +2,90%) y menor tasa de rechazo (6,7% frente a 73,3% en el modo think) en su evaluación interna. No se dispone de comparaciones independientes con otros modelos de la misma categoría.
+| Criterio | IQ4_XS-Q8Dense | Q8_0 |
+|---|---|---|
+| Tamaño shard 1 | 20,69 GB | 38,23 GB |
+| VRAM a 1M contexto | 21,4 GiB | 80,4 GiB |
+| GPU objetivo | 24 GB (L4, 3090, 4090) | 80–96 GB (H100, A100-80GB, G4) |
+| Velocidad en L4 | 144,3 tok/s mediana | 62,4 tok/s con LRU |
+| Suite 28 tareas | 28/28 | 27/28 |
+| KLD | no reportado | 0,0000 |
 
 ## Limitaciones y advertencias
 
-- **Modelo abliterado:** la eliminación del comportamiento de rechazo implica que el modelo puede generar contenido dañino, ilegal o inseguro. No es apto para producción orientada al usuario sin filtros externos.
-- **Evaluación no independiente:** todos los benchmarks provienen del autor; no han sido verificados por terceros. Los conjuntos de evaluación son pequeños (30 behaviors, 20 XSTest-safe, 5 Unbound-5).
-- **Riesgo de alucinación:** inherente al modelo base; las intervenciones en pesos pueden alterar la calibración y no se documenta su efecto sobre la factualidad.
-- **Idiomas limitados:** solo inglés y portugués declarados; el rendimiento en castellano no está verificado.
-- **Contexto de 1M tokens:** el rendimiento real a longitudes extremas no está validado de forma independiente; el throughput cae a ~104 tok/s a 890K tokens.
-- **Requisitos de hardware elevados:** Q8_0 requiere ~64-70 GB de VRAM, fuera del alcance de GPUs de consumo.
-- **Reproducibilidad:** las técnicas descritas (proyecciones ortogonales, ablación con preservación de norma) son complejas y dependen de detalles no totalmente especificados; la reproducibilidad exacta no está garantizada.
-- **Licencia Apache 2.0:** permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado y debe cumplir la normativa aplicable (por ejemplo, la AI Act en la UE).
-- **Modelo base Qwen4:** no se dispone de información sobre sesgos del modelo original ni sobre su composición de datos de entrenamiento.
+- La abliteration elimina el sesgo de rechazo, lo que puede producir respuestas a solicitudes dañinas o controvertidas; no es apto para aplicaciones públicas sin capas de moderación adicionales.
+- Riesgo de alucinación inherente a los modelos de lenguaje; la reducción del sobrepensamiento puede disminuir la verificación interna en algunos casos.
+- Idiomas limitados a inglés y portugués según los metadatos; el rendimiento en castellano no está documentado.
+- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente; no se aportan comparaciones con modelos externos.
+- La variante IQ4_XS-Q8Dense cuantiza los expertos MoE, por lo que puede presentar degradación sutil frente al Q8_0 sin pérdida en tareas fuera de la suite evaluada.
+- El shard Engram compartido exige RAM de sistema adicional (32 GB mínimo, 64 GB recomendado) incluso cuando el shard 1 cabe en VRAM.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las intervenciones del autor deben verificarse contra los términos de Qwen.
+- El ecosistema de motores es limitado: seppia v0.5.0 y llama.cpp con MTP son los entornos documentados; otros motores como vLLM o TGI no se mencionan.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Emansec/Qwen4-35B-A3B-Uncensored-AntiOverthink-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Emansec/Qwen4-35B-A3B-Uncensored-AntiOverthink-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF del modelo base (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- LoRA de abliteración comparada: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-LoRA
-- Informe técnico en portugués: `RELATORIO_TECNICO_PT.md` en el repositorio del modelo
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- GGUF del modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio GitHub del autor: https://github.com/Emansecio/Qwen4-35B-Uncensored-AntiOverthink-Turbo
+- Informe técnico (RELATORIO_TECNICO_PT.md): https://huggingface.co/Emansec/Qwen4-35B-A3B-Uncensored-AntiOverthink-GGUF/blob/main/RELATORIO_TECNICO_PT.md
+- Informe de optimización de velocidad (SPEED_OPT_REPORT_PT.md): https://huggingface.co/Emansec/Qwen4-35B-A3B-Uncensored-AntiOverthink-GGUF/blob/main/SPEED_OPT_REPORT_PT.md
+- Informe anti-sobrepensamiento (ANTI_OVERTHINK_REPORT_PT.md): https://huggingface.co/Emansec/Qwen4-35B-A3B-Uncensored-AntiOverthink-GGUF/blob/main/ANTI_OVERTHINK_REPORT_PT.md

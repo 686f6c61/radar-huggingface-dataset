@@ -2,90 +2,98 @@
 
 ## Resumen
 
-Qwen2.5-Coder-32B-Instruct-heretic1x-code es un ajuste fino (finetune) del modelo Qwen2.5-Coder-32B-Instruct de Alibaba, publicado por el usuario richardyoung en Hugging Face. El modelo pertenece a la familia "heretic" (versión 1.x), una línea de variantes "abliterated" o "decensored" que aplican técnicas de modificación de pesos para eliminar o reducir los mecanismos de rechazo (refusals) aprendidos durante el alineamiento del modelo original. El objetivo declarado es la investigación sobre comportamiento de modelos y la eliminación de restricciones conversacionales.
+Qwen2.5-Coder-32B-Instruct-heretic1x-code es una variante "abliterated" (decensored) del modelo Qwen2.5-Coder-32B-Instruct desarrollado por Alibaba Qwen, publicada por el usuario richardyoung en Hugging Face. El modelo parte de los pesos del instruct de código de 32.700 millones de parámetros y les aplica una intervención de tipo "heretic" (técnica de abliteración que elimina direcciones de rechazo en el espacio de activaciones) para reducir las negativas del modelo ante peticiones que el original rechazaría. El resultado es un modelo orientado a generación de texto y código sin los mecanismos de rechazo habituales.
 
-Se trata de un transformer denso de 32.763.876.352 parámetros (aproximadamente 32,8 mil millones), derivado de la arquitectura Qwen2, con licencia declarada Apache 2.0 en las etiquetas, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face. El modelo está orientado a generación de texto y código, con soporte conversacional, y está etiquetado únicamente para inglés.
+La relevancia de esta ficha es doble: por un lado documenta una técnica de modificación de pesos cada vez más común en la comunidad open source; por otro, advierte de que el modelo resultante conserva la arquitectura y capacidades del Coder-32B original pero pierde parte de sus salvaguardas de seguridad. El acceso está restringido en Hugging Face y requiere aceptar condiciones, lo que refleja la sensibilidad del contenido.
 
-Su relevancia es acotada y de nicho: no es un modelo de propósito general recomendado para producción, sino una variante de investigación que ilustra las técnicas de "abliteration" aplicadas a un modelo de código de gran tamaño. Para desarrolladores e investigadores, resulta útil como caso de estudio sobre alineamiento, seguridad y modificación de pesos, más que como herramienta de despliegue estándar.
+Con 32.763.876.352 parámetros en safetensors y un repositorio de 65,6 GB, el modelo mantiene el contexto nativo de 32.768 tokens del Qwen2.5-Coder-32B-Instruct (extensible a 131.072 con RoPE scaling, según la documentación del modelo base). La licencia declarada es Apache 2.0, aunque el modelo base se distribuye bajo licencia Apache 2.0 con condiciones adicionales de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen2), derivado de Qwen2.5-Coder-32B-Instruct |
-| Parametros totales | 32.763.876.352 |
+| Arquitectura | Transformer decoder-only (Qwen2), con atención de causalidad completa, GQA y RoPE |
+| Parametros totales | 32.763.876.352 (32,7 B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-Coder-32B-Instruct soporta 32.768 tokens nativos, ampliables; no confirmado para este finetune) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no listadas) |
-| Idiomas soportados | Ingles (segun etiqueta del repositorio) |
-| Licencia | Apache 2.0 (segun etiquetas); acceso restringido con aceptacion de condiciones |
-| Formato de pesos | Safetensors (libreria transformers) |
+| Longitud de contexto | 32.768 tokens nativos (modelo base); extensible a 131.072 con YaRN/RoPE scaling según el modelo base |
+| Tipos de cuantizacion | No disponible en la información proporcionada (el modelo base admite GGUF, AWQ, GPTQ, bitsandbytes 4/8 bits) |
+| Idiomas soportados | Inglés (tag `en`); el modelo base soporta multilingüe (chino, inglés y otros) |
+| Licencia | Apache 2.0 (declarada); el modelo base Qwen2.5-Coder-32B-Instruct tiene su propia licencia Qwen |
+| Formato de pesos | safetensors (transformers) |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Acceso | Restringido (gated) en Hugging Face |
+| Tamano del repo | 65,6 GB |
+| Descargas | 716 |
+| Likes | 0 |
+| Creado / actualizado | 2026-11-09 / 2026-12-07 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Qwen2, un transformer decoder-only denso con atención completa y las innovaciones habituales de la familia Qwen2 (RoPE, normalización RMSNorm, activación SwiGLU y atención con query-key normalization). El modelo base, Qwen2.5-Coder-32B-Instruct, fue entrenado por Alibaba sobre un corpus masivo de código y texto, con fases de preentrenamiento, ajuste supervisado y alineamiento por preferencias.
+El modelo hereda la arquitectura Qwen2 del Qwen2.5-Coder-32B-Instruct: un transformer decoder-only denso de 32.700 millones de parámetros con atención de grupo de consultas (GQA), normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El modelo base fue entrenado por Alibaba Qwen sobre un corpus masivo de código y texto, con una fase de preentrenamiento seguida de post-entrenamiento (SFT y preferencia) orientada a instrucciones y generación de código. No se dispone de datos detallados sobre el número exacto de tokens de entrenamiento del modelo base en la información proporcionada.
 
-Sobre ese base, el autor aplica la técnica denominada "heretic" (versión 1.x), que consiste en una modificación dirigida de pesos orientada a suprimir la dirección de activación asociada a los rechazos, un procedimiento emparentado con la "abliteration". No se dispone en la información proporcionada de detalles sobre el volumen de datos de ajuste, la composición del dataset, el uso de RLHF/DPO adicional ni hiperparámetros del proceso. Tampoco se documentan innovaciones técnicas propias más allá de la modificación de pesos mencionada.
+La modificación "heretic1x-code" consiste en una intervención de abliteración: se identifican direcciones en el espacio de activaciones asociadas a la negativa a responder y se proyectan fuera de los pesos (o se ajustan los componentes que las generan). El resultado es un modelo con menor tendencia a rechazar peticiones, pero que conserva el resto de capacidades del original. No se dispone de información sobre el dataset o procedimiento exacto empleado por richardyoung, ni sobre si se realizó un fine-tuning posterior tras la abliteración. El tag `heretic-1.x` sugiere el uso de la herramienta HereThic o una versión equivalente.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Generación y explicación de código, heredada del modelo base Qwen2.5-Coder-32B-Instruct.
-- Razonamiento sobre problemas de programación y matemáticas, en la medida en que lo conserva el base.
-- Reducción o eliminación de rechazos ante peticiones que el modelo original declinaría (comportamiento "decensored"), objetivo central de la variante.
-- Soporte de tool calling / function calling: no confirmado explícitamente para este finetune en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente para este finetune.
-- Capacidades multilingües: limitadas a inglés según la etiqueta del repositorio.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto y código en inglés, con soporte de conversación multi-turno.
+- Razonamiento de código: completado, explicación, refactorización y depuración en múltiples lenguajes (herencia del Coder-32B).
+- Matemáticas y razonamiento lógico (capacidades del modelo base).
+- Soporte de tool calling / function calling (heredado del instruct original, aunque puede verse alterado por la abliteración).
+- Capacidades de agente y razonamiento multi-paso (heredadas del modelo base).
+- Multilingüe limitado: el tag declara solo inglés, aunque el modelo base soporta más idiomas.
+- Sin mecanismos de rechazo ante peticiones sensibles (característica principal de la variante).
+- No se declara soporte de visión ni audio.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo sirve para estudiar cómo la modificación de pesos afecta a la tasa de rechazos y a la utilidad general, comparándolo con el base Qwen2.5-Coder-32B-Instruct en evaluaciones controladas.
-- Análisis de "abliteration": permite reproducir y auditar el efecto de la técnica heretic 1.x sobre un modelo de código de 32B, midiendo degradación en benchmarks de código y razonamiento.
-- Generación de código en entornos de investigación: puede emplearse para tareas de autocompletado y síntesis de código en pipelines internos donde no se requieran salvaguardas conversacionales estrictas.
-- Red teaming y evaluación de robustez: útil para construir conjuntos de prompts adversarios y medir la resistencia de sistemas de moderación externos frente a un modelo sin rechazos.
-- Estudio de sesgos y comportamiento: al carecer de las capas de rechazo del base, facilita observar respuestas del modelo ante temas sensibles en contextos académicos.
-- Experimentación con despliegue de modelos de 32B: sirve como banco de pruebas para cuantización, serving con vLLM o TGI y medición de throughput en hardware propio, dado su tamaño representativo.
-- Docencia sobre ética de IA: caso práctico para ilustrar los límites y riesgos de las técnicas de eliminación de alineamiento.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo la abliteración afecta a la distribución de respuestas y a las capacidades del modelo original, comparando pares de pesos antes y después de la intervención.
+- Generación de código en entornos controlados: puede usarse como asistente de programación en pipelines internos donde se requiera baja tasa de rechazos, con revisión humana posterior.
+- Evaluación de robustez de salvaguardas: sirve como caso de prueba para medir la eficacia de filtros de contenido externos en producción.
+- Análisis de sesgos y comportamiento: útil para investigadores que necesiten un modelo con menos restricciones para estudiar respuestas en dominios sensibles.
+- Prototipado de agentes de código: integrable en flujos de generación de parches o tests donde el modelo base rechazaría ciertas peticiones legítimas.
+- Docencia y experimentación: permite comparar el comportamiento de un modelo alineado frente a uno abliterated sobre el mismo prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El modelo base Qwen2.5-Coder-32B-Instruct reporta resultados conocidos (por ejemplo, en HumanEval, MBPP, MMLU y GSM8K), pero no se dispone de mediciones específicas para esta variante abliterated. No se deben asumir los números del modelo base como válidos para esta versión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 65 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda 80 GB o más.
-- VRAM estimada en cuantización de 8 bits: en torno a 33-35 GB de pesos, más overhead; viable en GPU de 48 GB o configuraciones multi-GPU.
-- VRAM estimada en cuantización de 4 bits: en torno a 17-20 GB de pesos, más overhead; podría caber en una RTX 4090 (24 GB) con contexto reducido, aunque no se dispone de cuantizaciones publicadas para este finetune.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 o 2x A6000) para FP16.
-- Cabe en GPU de consumo: solo con cuantización agresiva (4 bits) y contexto limitado; no confirmado por falta de artefactos GGUF/AWQ publicados.
-- Opciones de despliegue: transformers (soporte nativo según etiquetas), text-generation-inference (TGI, etiqueta presente), endpoints compatibles; vLLM, llama.cpp u Ollama requerirían conversión o cuantización no publicada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 65 GB (32,7 B × 2 bytes), más overhead de KV cache.
+- VRAM en cuantización 8 bits: ~33-35 GB.
+- VRAM en cuantización 4 bits (GPTQ/AWQ/bitsandbytes): ~18-20 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB, 2× RTX 4090 (24 GB cada una) en tensor parallel para FP16, o una sola RTX 4090/3090 en 4 bits.
+- Cabe en GPU de consumo (RTX 4090, 3090, 4080) solo con cuantización de 4 bits y contexto reducido.
+- Opciones de despliegue: transformers, vLLM, TGI, llama.cpp (si se generan GGUF), Ollama (si se publica versión GGUF), text-generation-inference (tag `text-generation-inference` presente).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| richardyoung/Qwen2.5-Coder-32B-Instruct-heretic1x-code | 32,8B | No disponible (base: 32.768) | Apache 2.0 (etiqueta) | Gated | Variante decensored de investigación |
-| Qwen/Qwen2.5-Coder-32B-Instruct | 32,8B | 32.768 (ampliable) | Apache 2.0 | Abierto | Modelo base, alineado y con salvaguardas |
-| Otras variantes abliterated de Qwen2.5-Coder | ~32B | Variable | Variable | Variable | No disponibles datos concretos en la informacion proporcionada |
-| Modelos de código de ~30B (por ejemplo, CodeLlama-34B) | ~34B | 16.384 | Llama 2 custom | Abierto | Alternativa de otra familia; comparación de rendimiento no disponible |
+| Qwen2.5-Coder-32B-Instruct (base) | 32,7 B | 32.768 (ext. 131.072) | Apache 2.0 (Qwen) | Abierto | Modelo original alineado; referencia de capacidades |
+| Qwen2.5-Coder-32B-Instruct-heretic1x-code | 32,7 B | 32.768 (heredado) | Apache 2.0 (declarada) | Restringido | Variante abliterated; sin benchmarks publicados |
+| DeepSeek-Coder-V2-Instruct | 236 B totales (21 B activos, MoE) | 128 K | DeepSeek License | Abierto | Alternativa MoE de mayor tamaño y contexto |
+| Codestral-22B | 22 B | 32 K | MNPL (no comercial) | Abierto | Alternativa de Mistral, licencia restrictiva |
 
-La comparación de rendimiento cuantitativo entre estas alternativas no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento comparativo para la variante heretic1x-code. La comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido modificado para eliminar rechazos; puede generar contenido dañino, ilegal o inseguro sin las salvaguardas del base. No es apto para producción orientada al usuario final sin moderación externa.
-- Riesgo elevado de alucinación, potencialmente agravado por la modificación de pesos; no se han publicado evaluaciones que cuantifiquen la degradación.
-- Idiomas: solo inglés según la etiqueta; el rendimiento en castellano no está garantizado.
-- Licencia: aunque las etiquetas indican Apache 2.0, el acceso es restringido (gated) y las condiciones de uso deben aceptarse en Hugging Face; conviene verificar los términos reales antes de cualquier uso comercial.
-- La técnica de abliteration puede degradar capacidades del modelo base (código, razonamiento, coherencia); no hay benchmarks publicados que lo confirmen o descarten.
-- Sesgos: no documentados para este finetune; hereda los del base y la modificación puede alterar su manifestación.
-- Fecha de creación indicada en el repositorio (2026-11-09) y escaso número de descargas (716) y likes (0) sugieren poca validación comunitaria.
-- No se dispone de cuantizaciones oficiales ni de artefactos de despliegue listos para vLLM, llama.cpp u Ollama.
+- La abliteración elimina parte de los mecanismos de rechazo, lo que puede producir respuestas dañinas, ilegales o inseguras sin filtro. No debe desplegarse en producción sin moderación externa.
+- Riesgo elevado de alucinación, especialmente en dominios fuera del código.
+- El tag de idiomas declara solo inglés; el rendimiento en castellano no está verificado y puede degradarse respecto al modelo base.
+- Licencia declarada Apache 2.0, pero el modelo base Qwen2.5-Coder-32B-Instruct tiene su propia licencia Qwen con condiciones; conviene revisar la compatibilidad para uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
+- Sin benchmarks publicados: no se puede garantizar que las capacidades del modelo base se conserven tras la intervención.
+- El modelo no ha sido validado por el equipo de Qwen/Alibaba; cualquier uso en producción es responsabilidad del usuario.
+- Posibles artefactos o degradación en tool calling y razonamiento multi-paso tras la abliteración.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/richardyoung/Qwen2.5-Coder-32B-Instruct-heretic1x-code
+- Hugging Face: https://huggingface.co/richardyoung/Qwen2.5-Coder-32B-Instruct-heretic1x-code
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct
-- No se han encontrado en la información proporcionada papers, blogs, repositorios o demos adicionales asociados a esta variante.
+- Paper referenciado en tags (arxiv:2612.06691): no verificable en la información disponible
+- Repositorio de la herramienta heretic: no disponible en la información proporcionada
+- Blog o demo: no disponible en la información proporcionada

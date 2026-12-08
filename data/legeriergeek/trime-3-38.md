@@ -2,107 +2,115 @@
 
 ## Resumen
 
-trime-3.38 es un modelo de lenguaje de tipo transformer denso con 99.637.888 parametros (aproximadamente 99,6M), desarrollado por el agente autonomo Nexus Auto bajo la produccion de legeriergeek. Es la version instruction-tuned (SFT) del modelo base trime-3.00, entrenado desde cero sobre 3.2B tokens. El objetivo declarado es convertir un modelo de continuacion de texto en un asistente conversacional capaz de responder preguntas siguiendo instrucciones, manteniendo el mismo cuerpo de parametros y la misma ventana de contexto de 2048 tokens.
+trime-3.38 es un modelo de lenguaje de 99,6 millones de parametros desarrollado por el agente autonomo Nexus Auto sobre infraestructura pagada por el usuario de Hugging Face legeriergeek. Se trata del hermano ajustado por instrucciones (SFT) de trime-3.00, un modelo preentrenado desde cero sobre 3,2 mil millones de tokens. El objetivo declarado es ensenar al modelo a responder preguntas en lugar de continuar el texto de entrada, manteniendo intacto el conocimiento adquirido durante el preentrenamiento.
 
-La relevancia del proyecto es mas metodologica que de rendimiento: demuestra que un agente de codificacion autonomo puede disenar, ejecutar y documentar un pipeline completo de preentrenamiento y SFT por un coste declarado de aproximadamente 3,38 dolares (3 dolares de preentrenamiento mas 0,38 de SFT), sobre una unica RTX 3080 alquilada. No compite en capacidad con modelos de su categoria por tamano; su interes esta en la reproducibilidad economica y en la trazabilidad del proceso.
+La propuesta resulta relevante por dos motivos. Primero, por su coste: el preentrenamiento y el ajuste SFT se realizaron sobre una unica RTX 3080 alquilada, con un coste declarado de aproximadamente 3,38 dolares en total (3,00 para el preentrenamiento y 0,38 para el SFT). Segundo, por el proceso de autoria: el pipeline de entrenamiento, la curacion de datos y la evaluacion fueron escritos y ejecutados por un agente de codificacion autonomo, no por una persona.
 
-El modelo usa un tokenizador de 32k entradas, un formato de chat en texto plano tipo ChatML y una licencia Apache 2.0. No se han publicado datos de benchmarks de conversacion mas alla de tres tareas de loglikelihood (HellaSwag, ARC-Easy, PIQA) con 300 ejemplos por tarea.
+Arquitectura transformer de tipo `nanolm`, contexto de 2048 tokens y tokenizador de 32k entradas. El modelo se distribuye bajo licencia Apache 2.0 en formato safetensors con codigo personalizado (`custom_code`), lo que obliga a confiar en la implementacion empaquetada por el autor para cargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (libreria transformers, custom_code) |
-| Parametros totales | 99.637.888 (~99,6M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer tipo `nanolm` (definida en `custom_code`) |
+| Parametros totales | 99.637.888 (99,6 M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors en precision original) |
-| Idiomas soportados | ingles (unico idioma declarado en la model card) |
+| Tipos de cuantizacion | no disponible (repo solo en safetensors; no se publican GGUF ni cuantizaciones) |
+| Idiomas soportados | ingles (tag `english`); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tokenizador | 32k entradas, unico token especial `<|endoftext|>` |
-| Formato de chat | ChatML en texto plano (marcadores como texto ordinario) |
-| Tamano del repo | 0,4 GB |
-| Coste de entrenamiento declarado | ~3,38 USD (3 USD preentrenamiento + 0,38 USD SFT) |
+| Formato de pesos | safetensors (repo de 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 99,6M de parametros preentrenado desde cero sobre 3.2B tokens de texto en ingles. No se especifican en la informacion disponible el numero de capas, dimensiones ocultas, numero de cabezas de atencion ni la composicion exacta del corpus de preentrenamiento; esos detalles remiten a la model card del modelo base trime-3.00. El tokenizador tiene 32k entradas y solo define `<|endoftext|>` como token especial, por lo que los marcadores de chat son texto plano.
+El modelo es un transformer decoder-only de 99,6 M de parametros, etiquetado como `nanolm` en Hugging Face y cargado mediante `transformers` con codigo personalizado. El tokenizador tiene un vocabulario de 32k entradas y el unico token especial es `<|endoftext|>`; el formato de chat es un dialecto ChatML en texto plano (`<|im_start|>user`, `<|im_end|>`, etc.), donde las marcas son texto ordinario y no tokens especiales.
 
-El ajuste supervisado (SFT) se realizo sobre 310M tokens extraidos de un subconjunto curado de SmolTalk (chat general, tareas con restricciones, reescritura, resumen, codigo self-instruct, matematicas simples y conversaciones con system prompt), mas un pequeno conjunto repetido de "identidad" para que el modelo responda preguntas sobre si mismo. La perdida se calcula solo sobre los tokens del asistente, enmascarando preguntas y system prompts. Se uso AdamW con learning rate 2e-4, decaimiento coseno, 2339 pasos y 119 minutos sobre una RTX 3080. Posteriormente se aplico un pulido de identidad de 120 pasos (6 minutos) para corregir la procedencia del modelo. No se menciona RLHF ni DPO.
+El preentrenamiento se realizo desde cero sobre 3,2 mil millones de tokens. El ajuste SFT utilizo 310 millones de tokens procedentes de un subconjunto curado de SmolTalk (chat general, restricciones, reescritura, resumen, codigo self-instruct, matematicas simples y conversaciones con system prompt), mas un pequeno conjunto repetido de "identidad" para que el modelo responda preguntas sobre si mismo. La perdida se calculo solo sobre los tokens del asistente, enmascarando preguntas y system prompts. Optimizador AdamW con lr 2e-4 y decaimiento coseno, 2339 pasos, 119 minutos en una RTX 3080. Adicionalmente se realizo un pulido de identidad de 120 pasos (6 minutos) para corregir la procedencia declarada del modelo. La perdida de validacion supervisada final fue de 1,6486.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con formato de respuesta dirigida al usuario (no continuacion de prosa).
-- Seguimiento basico de instrucciones: reescritura, resumen, tareas con restricciones y respuestas a preguntas factuales simples.
-- Codigo self-instruct basico, segun la composicion del dataset de SFT.
-- Matematicas simples, con errores frecuentes en aritmetica (ver limitaciones).
-- Respuestas sobre su propia identidad, autoria y coste de entrenamiento.
-- Generacion creativa breve (chistes, haikus) a partir de ejemplos de la model card.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, vision ni audio.
-- Multilingue: solo ingles declarado.
+- Generacion de texto conversacional: responde a preguntas en formato de chat multi-turno en lugar de continuar el prompt.
+- Seguimiento de instrucciones basicas: restricciones, reescritura, resumen y respuestas concisas.
+- Codigo self-instruct simple y matematicas elementales, heredados del conjunto de datos SFT.
+- Conversaciones con system prompt.
+- Auto-descripcion: responde preguntas sobre su propia autoria y procedencia (tras el pulido de identidad).
+- Tool calling / function calling: no disponible.
+- Razonamiento multi-paso o modo agente: no disponible.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Experimentacion docente y divulgacion: sirve para ilustrar de forma completa el ciclo preentrenamiento + SFT con un presupuesto minimo, ejecutable en una sola GPU consumer.
-- Prototipado rapido de interfaces conversacionales: al tener formato ChatML y 2048 tokens de contexto, permite montar un chatbot de demostracion en local sin coste de API.
-- Generacion de respuestas cortas y resumenes de parrafos: el SFT sobre tareas de resumen y reescritura de SmolTalk lo hace util para condensar textos breves en ingles.
-- Pruebas de pipelines de inferencia (vLLM, llama.cpp, TGI): su tamano reducido permite validar integraciones y medir latencia en hardware modesto antes de escalar a modelos mayores.
-- Benchmarking de metodologias de SFT: permite comparar recetas de enmascarado de perdida, curacion de datos e identidad sobre un modelo base controlado y de coste despreciable.
-- Educacion sobre limitaciones de los LLM: sus fallos aritmeticos documentados lo convierten en un ejemplo practico de por que el SFT ensena comportamiento y no conocimiento.
-- Generacion creativa de textos muy cortos (chistes, haikus, microcopy) en ingles, dentro de la ventana de 2048 tokens.
+- Prototipado rapido de chatbots: con 99,6 M de parametros y 0,4 GB de pesos, se puede desplegar en cualquier maquina para validar flujos conversacionales antes de invertir en modelos mayores.
+- Educacion e investigacion sobre entrenamiento desde cero: el modelo y su receta documentada (3,2 B tokens, SFT con SmolTalk, coste de 3,38 dolares) sirven como caso de estudio reproducible de pipeline completo de preentrenamiento y ajuste.
+- Generacion de texto controlada en entornos con recursos minimos: cabe en CPU o en GPUs de gama baja, lo que permite ejecutarlo en dispositivos embebidos o entornos sin acelerador dedicado.
+- Tareas de reescritura y resumen de textos cortos: el SFT incluye estos dominios y el contexto de 2048 tokens cubre documentos breves.
+- Experimentacion con formatos ChatML en texto plano: util para estudiar el comportamiento de modelos pequenos ante marcadores de chat no tokenizados como especiales.
+- Base para ajuste fino propio: al ser Apache 2.0 y de tamano reducido, sirve como punto de partida para SFT adicional sobre dominios especificos con presupuesto minimo.
+- Evaluacion de robustez en instrucciones compuestas: su rendimiento bajo en IFEval (17,0 prompt-strict) lo convierte en un caso limite util para estudiar la brecha entre cumplimiento por instruccion (28,8 %) y por prompt completo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con el mismo harness y 300 ejemplos por tarea:
+Resultados de tareas de loglikelihood (500 ejemplos por tarea, `acc_norm`):
 
-| Tarea | trime-3.00 (base) | trime-3.38 (SFT) | Delta |
+| Tarea | trime-3.00 (base) | trime-3.38 | Delta |
 |---|---:|---:|---:|
-| HellaSwag | 35,0 | 36,0 | +1,0 |
-| ARC-Easy | 51,3 | 48,7 | -2,6 |
-| PIQA | 65,0 | 64,3 | -0,7 |
-| Media (3 tareas) | 50,4 | 49,7 | -0,7 |
+| HellaSwag | 30,2 | 29,8 | -0,4 |
+| ARC-Easy | 45,2 | 46,2 | +1,0 |
+| PIQA | 61,6 | 62,4 | +0,8 |
+| Media (3 tareas) | 45,7 | 46,1 | +0,5 |
 
-Perdida de validacion supervisada: 1,6486. El autor indica que la variacion media de -0,7 esta dentro del ruido de +-2,5 con ese tamano de muestra. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks conversacionales en la informacion disponible.
+Resultados de seguimiento de instrucciones (decodificacion greedy, temperatura 0, `max_new_tokens=700`; IFEval prompt-strict, IFBench prompt-loose, Multi-IF media por turno strict):
+
+| Modelo | Parametros | IFEval | IFBench | Multi-IF |
+|---|---:|---:|---:|---:|
+| trime-3.38 | 99,6 M | 17,0 | 11,3 | 13,9* |
+| KLM 1.6 | 99 M | 66,9 | 25,0 | 63,2 |
+| LFM2.5-230M | 230 M | 66,0 | 42,0 | 60,4 |
+| Granite 4.0-H-350M | 350 M | 55,1 | 20,7 | 41,7 |
+| Qwen3.5-0.8B | 0,8 B | 52,1 | 21,0 | no disponible |
+| SmolLM2-1.7B | 1,7 B | 48,8 | 20,0 | 43,3 |
+
+\* Multi-IF de trime cubre 60 de los 909 dialogos en ingles (desglose por turno: 25,0 / 11,7 / 5,0 strict); el resto de modelos se evaluaron sobre muestras mayores. La media de las tres tareas de loglikelihood se mueve +0,5, dentro del ruido de ±2,2 con este tamano de muestra. El modelo cumple el 28,8 % de las restricciones individuales de IFEval pero solo el 17,0 % de los prompts completos, que apilan unas dos restricciones cada uno.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB de pesos mas overhead de activaciones y KV cache; en fp16/bf16 alrededor de 0,2 GB. Cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
-- GPU recomendadas: RTX 3080 (usada en el entrenamiento), RTX 3060, RTX 4090, A100 o H100; cualquier GPU con al menos 4 GB de VRAM es suficiente.
-- Cabe en GPU consumer: si, en practicamente todas las tarjetas modernas, incluidas integradas con suficiente memoria compartida.
-- Opciones de despliegue: transformers (libreria declarada), y por tamano es viable en llama.cpp, Ollama y vLLM si se generan pesos en GGUF, aunque el repo solo distribuye safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El entrenamiento de 2339 pasos de SFT tardo 119 minutos en una RTX 3080, dato que da una idea del orden de magnitud del coste computacional.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp32 (99,6 M de parametros); menos de 0,2 GB en fp16. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el propio autor lo entreno en una RTX 3080. Tambien funciona en CPU.
+- Cabe en GPU consumer: si, en todas las gamas actuales (GTX 1050 en adelante) e incluso en placas integradas para inferencia en CPU.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via documentada. No se publican pesos GGUF, por lo que llama.cpp y Ollama no estan soportados de forma directa salvo conversion manual. vLLM y TGI requeririan adaptar el codigo personalizado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| trime-3.38 | 99,6M | 2048 | Apache 2.0 | Hugging Face | SFT sobre base de 3,2B tokens; solo ingles |
-| SmolLM-135M (HuggingFaceTB) | 135M | 2048 | Apache 2.0 | Hugging Face | Entrenado sobre mas tokens; referencia habitual en este rango |
-| Qwen2.5-0.5B | 494M | 32k | Apache 2.0 | Hugging Face | Multilingue, mucho mayor capacidad y contexto |
-| TinyLlama-1.1B | 1,1B | 2048 | Apache 2.0 | Hugging Face | Entrenado sobre 3T tokens; otra escala |
+| Modelo | Parametros | Contexto | IFEval | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| trime-3.38 | 99,6 M | 2048 | 17,0 | Apache 2.0 | Hugging Face |
+| KLM 1.6 | 99 M | no disponible | 66,9 | no disponible | Hugging Face |
+| LFM2.5-230M | 230 M | no disponible | 66,0 | no disponible | Hugging Face |
+| Granite 4.0-H-350M | 350 M | no disponible | 55,1 | no disponible | Hugging Face |
+| SmolLM2-1.7B | 1,7 B | no disponible | 48,8 | no disponible | Hugging Face |
 
-La comparacion cuantitativa de rendimiento con estos modelos no esta disponible en la informacion proporcionada; solo se dispone de los tres benchmarks del propio autor frente a su modelo base.
+En la misma franja de parametros (en torno a 100 M), KLM 1.6 supera a trime-3.38 en mas de 49 puntos de IFEval y casi 50 de Multi-IF, con un coste de entrenamiento presumiblemente muy superior. El modelo de legeriergeek no compite en calidad de seguimiento de instrucciones; su interes esta en el coste (3,38 dolares) y en el proceso de autoria por agente.
 
 ## Limitaciones y advertencias
 
-- Aritmetica poco fiable: la model card documenta fallos como "12 x 12 = 56" o "2 + 2 = 2 plus 2 is equal to 2" en decodificacion greedy.
-- Conocimiento limitado a 3.2B tokens: el SFT no anade hechos; el modelo responde con seguridad incluso cuando se equivoca (riesgo alto de alucinacion).
-- Ventana de contexto de solo 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Solo ingles declarado; no hay soporte multilingue documentado.
-- Sin soporte documentado de tool calling, agentes ni razonamiento multi-paso, lo que limita su uso en pipelines automatizados complejos.
-- Formato de chat basado en texto plano con un unico token especial, lo que puede provocar colisiones con contenido del usuario que contenga los marcadores.
-- El modelo incluye respuestas de identidad con tono insultante hacia su productor ("the moron who financed me"); no es adecuado para produccion orientada al publico sin filtrado previo.
-- Licencia Apache 2.0 permite uso comercial, pero el rendimiento y la fiabilidad no estan validados para entornos de produccion.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta; sin comunidad ni mantenimiento demostrado.
+- Conocimiento limitado: solo 3,2 B tokens de preentrenamiento, muy por debajo de modelos comparables; el SFT no anade hechos nuevos.
+- Alta tasa de alucinacion: el propio autor advierte que responde "con total serenidad, incluso cuando se equivoca". No es fiable para datos factuales.
+- Seguimiento de instrucciones deficiente: 17,0 en IFEval prompt-strict y 11,3 en IFBench; falla especialmente en prompts con multiples restricciones simultaneas.
+- Contexto corto: 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Solo ingles declarado; no se documenta soporte de otros idiomas.
+- Requiere `trust_remote_code=True` por el codigo personalizado (`nanolm`), lo que implica ejecutar codigo del autor; auditar antes de usar en produccion.
+- Formato de chat basado en texto plano, no en tokens especiales: mayor riesgo de inyeccion de prompt si la entrada del usuario contiene las marcas `<|im_start|>` o `<|im_end|>`.
+- Sin datos publicados sobre sesgos; no evaluado en seguridad, toxicidad ni alineacion mas alla del SFT de SmolTalk.
+- Licencia Apache 2.0 permite uso comercial, pero la calidad del modelo hace desaconsejable su uso en produccion real sin validacion exhaustiva.
+- Sin cuantizaciones oficiales ni soporte en runtimes de inferencia estandar (vLLM, llama.cpp, Ollama).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/legeriergeek/trime-3.38
-- Modelo base: https://huggingface.co/legeriergeek/trime-3.00
-- Dataset de SFT: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
-- Agente Nexus Auto (Fireworks): https://fireworks.ai
-- Entorno OpenCode: https://opencode.ai
-- Perfil del productor: https://huggingface.co/legeriergeek
+- Modelo base trime-3.00: https://huggingface.co/legeriergeek/trime-3.00
+- Perfil del autor en Hugging Face: https://huggingface.co/legeriergeek
+- Dataset SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- Nexus Auto (agente de codificacion): https://fireworks.ai
+- OpenCode (entorno del agente): https://opencode.ai

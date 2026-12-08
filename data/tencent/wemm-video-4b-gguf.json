@@ -5,7 +5,7 @@
   "author": "tencent",
   "url": "https://huggingface.co/tencent/WeMM-Video-4B-GGUF",
   "created_at": "2026-11-17T08:57:49.000Z",
-  "updated_at": "2026-12-01T10:43:27.000Z",
+  "updated_at": "2026-12-08T04:32:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "video-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 8,
-  "downloads_30d": 17582,
+  "downloads_30d": 18263,
   "trending_score": 0,
   "parameters": 1072483848,
   "parameters_human": "1.07B",

@@ -5,10 +5,10 @@
   "author": "smolnikov",
   "url": "https://huggingface.co/smolnikov/ameli",
   "created_at": "2026-09-29T20:30:57.000Z",
-  "updated_at": "2026-11-28T23:46:29.000Z",
+  "updated_at": "2026-12-08T02:56:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [
     "ru",
@@ -16,6 +16,7 @@
   ],
   "tags": [
     "gguf",
+    "moe",
     "agent",
     "tool-use",
     "russian",
@@ -23,6 +24,7 @@
     "mtp",
     "llama-cpp",
     "ameli",
+    "image-text-to-text",
     "ru",
     "en",
     "license:apache-2.0",

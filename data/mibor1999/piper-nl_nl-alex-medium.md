@@ -2,88 +2,94 @@
 
 ## Resumen
 
-Piper Dutch — Alex (Medium) es una voz de síntesis de voz (text-to-speech) para neerlandés de los Países Bajos (`nl-NL`) empaquetada en formato ONNX para su uso con el motor Piper TTS. El modelo no ha sido entrenado por el autor del repositorio (Mibor1999), sino que es un reempaquetado de la voz original `nl_NL-alex-medium` publicada por el proyecto rhasspy/piper-voices. Su función es convertir texto neerlandés en audio inteligible con una calidad calificada como "medium" dentro de la escala de Piper.
+Piper Dutch — Alex (Medium) es un modelo de síntesis de voz (text-to-speech) para neerlandés de los Países Bajos (`nl-NL`) construido sobre el motor Piper TTS y distribuido en formato ONNX. Lo publica el usuario Mibor1999 como un reempaquetado del modelo original de la voz Alex del repositorio oficial de voces de Rhasspy, adaptado para que sea compatible con el registro de modelos de Speaches. No se trata de un modelo entrenado desde cero por este autor, sino de una redistribución con la estructura de ficheros que espera Speaches.
 
-El repositorio existe principalmente para facilitar el consumo de esta voz desde Speaches, un servidor de inferencia de voz compatible con la API de OpenAI que resuelve modelos a través del registro de Hugging Face. Por tanto, su relevancia es operativa: permite desplegar una voz neerlandesa concreta sin tener que descargar manualmente los ficheros del repositorio original de Piper.
+La relevancia de este repositorio es práctica: facilita el despliegue de una voz neerlandesa de calidad media dentro de infraestructuras que ya usan Speaches como servidor de TTS, sin necesidad de descargar manualmente los artefactos del repositorio de Rhasspy ni de adaptar la configuración. El modelo ocupa aproximadamente 0,1 GB y genera audio a 22.050 Hz.
 
-Se trata de un artefacto pequeño (aproximadamente 0,1 GB), sin métricas de adopción (0 descargas, 0 likes en el momento de la consulta) y sin licencia declarada en la ficha de Hugging Face, lo que condiciona su uso en producción. No es un modelo de lenguaje ni un sistema multimodal: es exclusivamente un modelo acústico de TTS.
+Se trata de un modelo pequeño y especializado, no de un LLM: no procesa instrucciones ni mantiene conversaciones, sino que convierte texto neerlandés en una forma de onda de audio. Su licencia MIT permite uso comercial sin restricciones adicionales, lo que lo hace adecuado para integrarse en productos de accesibilidad, lectura de contenidos o asistentes de voz en neerlandés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Piper TTS (modelo acústico VITS exportado a ONNX; detalles internos no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (TTS; la longitud de entrada la limita el motor de segmentación, no disponible) |
-| Tipos de cuantizacion | no disponible (el repositorio distribuye pesos ONNX; no se documentan variantes de cuantización) |
-| Idiomas soportados | neerlandés (`nl`, variante `nl-NL`) |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (compatible con Piper y Speaches) |
+| Arquitectura | Piper TTS (modelo acústico neuronal con sintetizador vocacional, exportado a ONNX) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo text-to-speech; procesa texto de entrada, sin ventana de contexto publicada) |
+| Tipos de cuantización | no disponible (el repositorio solo distribuye `model.onnx`) |
+| Idiomas soportados | neerlandés (`nl-NL`) |
+| Licencia | MIT |
+| Formato de pesos | ONNX (`model.onnx` + `config.json`) |
+| Frecuencia de muestreo | 22.050 Hz |
+| Voz | Alex (calidad medium) |
+| Tamaño del repositorio | ~0,1 GB |
+| Motor | Piper TTS |
+| Compatibilidad | Speaches (modelo Piper personalizado) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que se trata de una voz del motor Piper TTS, un sistema de síntesis neuronal ligero orientado a inferencia en CPU. Piper emplea habitualmente modelos de la familia VITS (generativos adversarios condicionados por texto con alineamiento monotónico) exportados a ONNX para su despliegue, pero la model card no confirma explícitamente esta arquitectura para esta voz concreta, por lo que debe tomarse como referencia general del ecosistema y no como dato verificado del repositorio.
+El modelo sigue la arquitectura de Piper TTS, un sistema de síntesis de voz neuronal ligero pensado para inferencia en CPU y en dispositivos de recursos limitados. Piper combina un modelo acústico que predice representaciones intermedias a partir del texto fonemizado con un vocoder que genera la forma de onda final; el conjunto se exporta a ONNX para su ejecución con ONNX Runtime. El repositorio no detalla la topología interna concreta (número de capas, dimensión oculta ni parámetros), por lo que esos datos no están disponibles.
 
-Tampoco se documentan el volumen de datos de entrenamiento, la composición del corpus, la duración del audio, el hablante de referencia ni si hubo ajuste fino o etapas de alineamiento posteriores. La voz se etiqueta como "medium" dentro de la escala de calidad de Piper, lo que en ese ecosistema suele implicar un compromiso entre fidelidad acústica y coste computacional, pero no se aportan métricas objetivas (MOS, WER de transcripción inversa, etc.).
+Según la model card, la voz Alex se entrenó con los OHF Voice Datasets (licencia CC0) y se obtuvo mediante fine-tuning a partir de la voz neerlandesa RDH medium. El autor del reempaquetado no aporta información sobre número de tokens, horas de audio, composición exacta del dataset ni sobre si se aplicaron técnicas de alineamiento o ajuste fino adicionales más allá de lo indicado. Tampoco se documentan innovaciones técnicas propias de esta redistribución: el valor añadido es la estructura de ficheros compatible con Speaches.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en neerlandés de los Países Bajos (`nl-NL`).
-- Generación de audio en formato ONNX ejecutable con el motor Piper, apto para inferencia en CPU.
-- Integración con Speaches como modelo personalizado del registro de Hugging Face.
-- Voz única identificada como "Alex", de calidad "medium".
-- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje.
-- No dispone de modo thinking, visión, audio de entrada ni otras capacidades multimodales.
-- No se documenta control de prosodia, emoción, velocidad ni estilo más allá de los parámetros que exponga el motor Piper en tiempo de inferencia.
+- Síntesis de voz a partir de texto en neerlandés (`nl-NL`) con la voz Alex en calidad medium.
+- Generación de audio a 22.050 Hz en formato ONNX, ejecutable con ONNX Runtime.
+- Integración directa con Speaches como modelo Piper personalizado, identificado por `Mibor1999/piper-nl_NL-alex-medium`.
+- Conversión de texto a voz orientada a lectura de contenidos y respuestas habladas; no realiza razonamiento, traducción ni generación de texto.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo TTS.
+- Capacidad multilingüe limitada al neerlandés; no se documentan otras lenguas.
+- No dispone de modo de razonamiento, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de contenidos en neerlandés: convertir artículos, documentación o avisos a audio para accesibilidad o consumo pasivo, aprovechando que el modelo está empaquetado para Speaches y se puede invocar vía API compatible con OpenAI.
-- Asistentes de voz para aplicaciones dirigidas al mercado neerlandés: integrar la voz en un pipeline de STT + LLM + TTS donde el componente de síntesis sea Piper y el idioma de salida sea `nl-NL`.
-- Generación de avisos y notificaciones locutadas: producir clips de audio cortos para sistemas de megafonía, transporte o alertas internas en organizaciones neerlandófonas.
-- Prototipado de interfaces conversacionales: al ser un artefacto de ~0,1 GB y ejecutable en CPU, permite iterar en local sin GPU dedicada antes de comprometerse con un proveedor de TTS comercial.
-- Doblaje y previsualización de vídeo: generar pistas de voz temporales en neerlandés para maquetas o revisiones de contenido antes de contratar una locución profesional.
-- Pruebas de regresión de pipelines de voz: usar una voz fija y determinista como referencia para validar el correcto funcionamiento de un servidor Speaches o de una integración TTS propia.
-- Accesibilidad web: dotar de lectura por voz a portales públicos neerlandeses donde se requiera una voz local y de bajo coste computacional.
+- Lectura de artículos y contenidos web en neerlandés: el modelo convierte el texto de una página en audio a 22.050 Hz, adecuado para integrarse en extensiones de lectura o sistemas de accesibilidad para usuarios neerlandeses.
+- Asistentes de voz para atención al cliente en neerlandés: se puede encadenar un LLM que genere la respuesta y usar este modelo para vocalizarla, aprovechando su licencia MIT y su bajo coste de inferencia en CPU.
+- Sistemas de navegación y avisos hablados: la voz medium ofrece una latencia baja y un tamaño reducido (~0,1 GB), lo que permite desplegarla en dispositivos embebidos o en el edge para instrucciones de conducción o mensajes de estado.
+- Accesibilidad para personas con discapacidad visual: lectura de documentos, correos o interfaces en neerlandés dentro de aplicaciones de escritorio o móviles que ejecuten ONNX Runtime.
+- Generación de audio para contenidos educativos y podcasts: producción de narraciones en neerlandés para cursos, audiolibros o material formativo, con la ventaja de que la licencia MIT permite uso comercial.
+- Pruebas y prototipado de pipelines TTS con Speaches: al estar reempaquetado para el registro de Speaches, sirve para validar flujos de síntesis en entornos de desarrollo sin tener que preparar manualmente los artefactos de Rhasspy.
+- Integración en sistemas de megafonía o anuncios automatizados: generación de avisos pregrabados o dinámicos en neerlandés para estaciones, aeropuertos o comercios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de calidad (MOS), inteligibilidad (WER), latencia ni comparaciones con otras voces.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de calidad (MOS, WER, MCD) ni comparaciones objetivas con otras voces Piper o sistemas TTS comerciales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso habitual; Piper está diseñado para ejecutarse en CPU. No se dispone de cifras de memoria para esta voz concreta.
-- GPU recomendadas: no disponibles; no se requiere GPU para el flujo estándar de Piper.
-- Compatibilidad con GPU de consumo: irrelevante para el caso de uso previsto; el modelo está pensado para CPU.
-- Opciones de despliegue: motor Piper, servidor Speaches (API compatible con OpenAI) y cualquier runtime capaz de ejecutar el grafo ONNX.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Tamaño en disco: aproximadamente 0,1 GB para el repositorio completo.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de ~0,1 GB, es probable que quepa en memoria de CPU sin GPU dedicada, pero no se documenta el consumo exacto.
+- GPU recomendadas: no disponibles; Piper está diseñado para ejecutarse en CPU con ONNX Runtime, por lo que no requiere GPU.
+- ¿Cabe en GPU de consumo? Sí, con toda probabilidad, dado el tamaño del repositorio, aunque no se especifican modelos concretos (RTX 4090, etc.).
+- Opciones de despliegue: Speaches (compatibilidad declarada), ONNX Runtime y, por herencia del ecosistema Piper, herramientas compatibles con modelos Piper en formato ONNX. No se documenta soporte explícito para vLLM, llama.cpp, Ollama ni TGI, que no están orientados a TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Formato | Calidad declarada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Piper nl_NL-alex-medium (este repo) | nl-NL | ONNX | medium | no disponible | Hugging Face (Mibor1999) |
-| Piper nl_NL-alex-medium (rhasspy/piper-voices) | nl-NL | ONNX | medium | no disponible en la información consultada | Hugging Face (rhasspy) |
-| Otras voces Piper nl_NL | nl-NL | ONNX | variable (low/medium/high) | no disponible | Hugging Face (rhasspy) |
+| Modelo | Idioma | Calidad | Formato | Licencia | Contexto | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Piper nl_NL Alex medium (este) | neerlandés | medium | ONNX | MIT | no aplica | Hugging Face (reempaquetado para Speaches) |
+| Piper nl_NL RDH medium | neerlandés | medium | ONNX | MIT | no aplica | Repositorio rhasspy/piper-voices |
+| Piper nl_NL otras voces (medium) | neerlandés | medium | ONNX | MIT | no aplica | Repositorio rhasspy/piper-voices |
+| Coqui TTS (voces neerlandesas) | neerlandés | variable | varios | según modelo | no aplica | Repositorios comunitarios |
 
-No se dispone de datos de rendimiento ni de licencia para establecer una comparación cuantitativa con alternativas comerciales o de otros motores (por ejemplo, Coqui TTS o modelos TTS de proveedores cloud), por lo que la comparativa se limita a la disponibilidad y al formato.
+La comparación directa con alternativas comerciales (ElevenLabs, Azure TTS) no está disponible en la información proporcionada. Frente a otras voces Piper, la diferencia principal de este repositorio es el reempaquetado para Speaches y la voz Alex concreta; el rendimiento objetivo no se ha publicado.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: la ausencia de licencia en la ficha de Hugging Face impide asumir derechos de uso comercial; es imprescindible verificar la licencia de la voz original en rhasspy/piper-voices antes de cualquier despliegue en producción.
-- Modelo reempaquetado: el autor del repositorio no es el entrenador original; cualquier corrección, actualización o soporte depende del proyecto Piper, no de este repositorio.
-- Cobertura lingüística limitada a `nl-NL`: no se garantiza un comportamiento correcto con neerlandés de Bélgica (`nl-BE`), afrikáans ni texto mixto con otros idiomas.
-- Sin métricas de calidad publicadas: no hay MOS ni evaluaciones subjetivas que permitan estimar la naturalidad frente a otras voces.
-- Riesgo de pronunciación incorrecta en nombres propios, siglas, números, unidades y palabras extranjeras, habitual en sistemas TTS sin normalización de texto específica.
-- Adopción nula (0 descargas, 0 likes): no hay evidencia de uso en producción ni de validación por parte de la comunidad.
-- La calidad "medium" implica un compromiso deliberado entre fidelidad y coste; para aplicaciones de locución profesional puede resultar insuficiente.
-- No apto para clonación de voz, emoción controlada ni síntesis multihablante.
+- Es un modelo TTS, no un LLM: no razona, no responde preguntas ni mantiene conversaciones; cualquier expectativa de ese tipo es un error de uso.
+- Solo soporta neerlandés (`nl-NL`); el texto en otros idiomas puede producir una pronunciación incorrecta o ininteligible.
+- No se han publicado métricas de calidad (MOS, WER) ni evaluaciones de sesgos o naturalidad; la calidad medium de Piper es funcional pero inferior a la de sistemas TTS neuronales de mayor tamaño.
+- Riesgo de prosodia incorrecta en textos con abreviaturas, siglas, números o nombres propios no cubiertos por el fonemizador de Piper.
+- La licencia MIT permite uso comercial, pero el autor del reempaquetado no ofrece garantías sobre el modelo original; conviene conservar el aviso de copyright incluido en el repositorio.
+- El modelo es una redistribución, no un entrenamiento nuevo: los fallos o limitaciones de la voz Alex original se heredan sin cambios.
+- No se documentan requisitos de hardware ni latencias, por lo que la planificación de producción debe basarse en pruebas propias.
+- El repositorio tiene muy pocas descargas (40) y ningún like, lo que sugiere poca validación comunitaria; conviene verificar la integridad de los ficheros antes de desplegarlo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Mibor1999/piper-nl_NL-alex-medium
-- Voz original en rhasspy/piper-voices: https://huggingface.co/rhasspy/piper-voices/tree/main/nl/nl_NL/alex/medium
-- Proyecto Piper (motor TTS): https://github.com/rhasspy/piper
-- Speaches (servidor de inferencia de voz): no disponible en la información proporcionada
+- Repositorio original de voces Piper (Rhasspy): https://huggingface.co/rhasspy/piper-voices/tree/main/nl/nl_NL/alex/medium
+- OHF Voice Datasets: https://github.com/OHF-Voice/voice-datasets
+- Proyecto Piper TTS: https://github.com/rhasspy/piper
+- Speaches: no se ha proporcionado enlace en la información disponible.

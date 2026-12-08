@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado originalmente por el equipo Qwen (Alibaba). Esta ficha concreta, publicada por el usuario txgcdtmz, es una variante cuantizada en formato GGUF que combina dos piezas de distintos repositorios: los pesos abliterated (sin alineamiento de seguridad) del repositorio de SC117, cuantizados con el esquema Unsloth Dynamic UD-Q4_K_M, y una tabla PLE (per-layer embedding) o engram de tipo n-gram cuantizada en Q8_0 procedente del repositorio oficial de unsloth. El resultado es un único fichero GGUF de 45,42 GB que integra ambos componentes y evita tener que descargar la tabla por separado.
+Qwen4-35B-A3B-Q4_K_M-engramQ8-abliterated es una distribución GGUF de un solo archivo del modelo Qwen4-35B-A3B, una arquitectura Mixture of Experts (MoE) de la familia Qwen con 35.000 millones de parámetros totales y 3.000 millones activos por token. La publica el usuario txgcdtmz combinando dos piezas ya existentes: los pesos UD-Q4_K_M del repositorio abliterated de SC117 y la tabla PLE/engram en Q8_0 publicada por unsloth, unidas mediante `llama-gguf-split --merge`. El resultado pesa 45,42 GB y sustituye la tabla IQ4_NL de 11,5 GB del upstream por una tabla Q8_0 de 21,76 GB con mayor fidelidad de consulta.
 
-La relevancia de esta variante es doble. Por un lado, sustituye la tabla PLE IQ4_NL de 11,5 GB que distribuía el repositorio original por una tabla Q8_0 de 21,76 GB, lo que incrementa la fidelidad de las consultas de n-gram a costa de aumentar el tamaño del fichero en unos 10 GB. Por otro, al ser un modelo abliterated, carece de las capas de rechazo del modelo base, lo que lo orienta a investigación y evaluación más que a despliegues en producción con requisitos de seguridad.
+La relevancia de esta ficha es doble. Por un lado documenta el funcionamiento de las tablas PLE (per-layer embeddings) o engram, un componente de 20.500 millones de parámetros que en Qwen4 actúa como memoria asociativa de n-gramas y que domina el tamaño del artefacto. Por otro, describe una variante abliterated, es decir, con el comportamiento de rechazo eliminado por edición de direcciones de activación, lo que la inhabilita para uso en producción con usuarios finales.
 
-El modelo declara una ventana de contexto teórica de 1.048.576 tokens, aunque el autor solo ha verificado 131.072 tokens en su hardware de pruebas. La licencia es Apache-2.0 y los idiomas declarados son chino e inglés. No se han publicado resultados de benchmarks en la información disponible.
+El modelo está pensado para investigación y evaluación en entornos con poca VRAM: la model card reporta decodificación de 45,1 tok/s a 512K de contexto en una RTX 4060 Laptop de 8 GB con 32 GB de RAM, gracias a mantener los expertos y la tabla PLE en memoria del sistema y solo el trunk en GPU. La licencia es Apache-2.0 y los idiomas declarados son chino e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4-35B-A3B (MoE con tabla PLE/engram de n-gram) |
-| Parametros totales | 56.376.690.560 (según safetensors); 35B en el trunk + 20,5B en la tabla PLE |
-| Parametros activos | 3B (según model card) |
-| Longitud de contexto | 1.048.576 teóricos; 131.072 verificados en pruebas locales |
-| Tipos de cuantizacion | Pesos: UD-Q4_K_M (mezcla Q4_K / Q5_K / Q8_0); tabla PLE: Q8_0 |
-| Idiomas soportados | zh, en |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con tabla PLE/engram por capa |
+| Parametros totales | 56.376.690.560 (56,4B, incluye la tabla PLE de 20,5B); 35B en el trunk segun la model card |
+| Parametros activos | 3B por token (trunk MoE) |
+| Longitud de contexto | 262.144 de entrenamiento; metadatos GGUF 1.048.576; mas alla de 256K requiere YaRN |
+| Tipos de cuantizacion | Pesos UD-Q4_K_M (mezcla Q4_K / Q5_K / Q8_0); tabla PLE en Q8_0; KV cache configurable en fp16, int8, k8v4 o q4_0 |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero único, 912 tensores) |
+| Formato de pesos | GGUF de un solo archivo (45,42 GB, 912 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen4-35B-A3B, un transformer con capas Mixture of Experts en el que se activan aproximadamente 3.000 millones de parámetros por token sobre un total de 35.000 millones en el trunk. A esta estructura se le añade una tabla PLE (per-layer token embedding) o engram de n-gram, con dimensiones 128 × 160.003.584, que actúa como memoria de consulta directa y que en esta variante está cuantizada en Q8_0. El conjunto de pesos, incluyendo la tabla, suma 56.376.690.560 parámetros según los metadatos de safetensors.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 35.000 millones de parámetros en el trunk de los que se activan aproximadamente 3.000 millones por token, lo que reduce el coste computacional de decodificación manteniendo capacidad de representación. Sobre esa base, Qwen4 incorpora una tabla PLE (per-layer token embedding) de 128 filas por 160.003.584 columnas, es decir, 20.500 millones de parámetros adicionales que funcionan como memoria de n-gramas consultada por capa. En este repositorio esa tabla se almacena en Q8_0 (21,76 GB) en lugar del IQ4_NL de 11,5 GB del upstream, lo que eleva el total del archivo pero mejora la precisión de la consulta.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. El proceso de abliteration (eliminación de la dirección de rechazo en el espacio de activaciones) fue realizado por SC117 sobre el modelo base; esta ficha solo reempaqueta esos pesos junto con la tabla Q8_0 de unsloth mediante `llama-gguf-split --merge`, sin modificar los valores numéricos de los pesos. La única innovación técnica destacable documentada es la sustitución de la tabla PLE IQ4_NL por la Q8_0 para mejorar la precisión de las consultas de n-gram.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. La variante abliterated implica una edición post-entrenamiento que elimina la dirección de activación asociada al rechazo, sin reentrenamiento adicional documentado. El proceso de este repositorio concreto es puramente de empaquetado: se toma el shard 1 de SC117 sin modificar y se fusiona con la tabla Q8_0 de unsloth mediante `llama-gguf-split --merge`, que solo reescribe cabeceras y offsets de tensores, sin tocar los valores de los pesos. La model card indica que no se incluyen los pesos del modelo borrador de decodificación especulativa DFlash2.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés, con soporte multi-turno.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen4-35B-A3B.
-- Consulta de n-gram mediante la tabla PLE/engram integrada, que actúa como memoria de recuperación léxica.
-- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible, aunque probablemente heredado del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en la información disponible.
-- Modo thinking: no documentado en la información disponible.
-- Capacidades de visión o audio: no disponibles.
-- Al estar abliterated, no aplica rechazo ante peticiones que el modelo base rechazaría.
+- Generación de texto conversacional multi-turno en chino e inglés.
+- Razonamiento y respuesta a instrucciones sobre el trunk MoE de 3B activos.
+- Consulta de memoria asociativa de n-gramas mediante la tabla PLE, que aporta conocimiento factual y patrones de secuencia con bajo coste por token.
+- Contexto largo: hasta 262.144 tokens sin escalado y hasta 1.048.576 con YaRN según metadatos.
+- Compatible con llama.cpp y con el motor Strata (layout `qwen4exp`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar el comportamiento de un LLM sin capas de rechazo, comparándolo con el modelo base alineado para analizar qué direcciones de activación codifican la negativa.
-- Evaluación de cuantizaciones y tablas PLE: sirve para medir el impacto de sustituir una tabla IQ4_NL por una Q8_0 en tareas de recuperación léxica y perplejidad, gracias a que los pesos del trunk son idénticos a los del repositorio de SC117.
-- Despliegue local en hardware de consumo: con 45,42 GB en disco y la tabla PLE fijada en CPU mediante `-ot per_layer_token_embd=CPU`, puede ejecutarse en un portátil con GPU de 8 GB y 32 GB de RAM, como demuestra la prueba del autor a unos 52 tok/s de decodificación.
-- Procesamiento de documentos largos en chino e inglés: la ventana verificada de 131.072 tokens permite resumir o extraer información de contratos, informes técnicos o expedientes extensos en esos dos idiomas.
-- Generación de texto creativo sin restricciones: útil en entornos de investigación donde se necesita explorar respuestas que un modelo alineado filtraría, siempre con revisión humana posterior.
-- Experimentación con el motor Strata: el repositorio incluye scripts de conversión (`tools/qwen4_split_gguf.py`) para adaptar el GGUF al layout `qwen4exp`, lo que permite probar optimizaciones de caché de expertos y cuantización de KV en un modelo MoE real.
-- Base para fine-tuning o destilación: al estar en Apache-2.0 y en formato GGUF, puede servir como punto de partida para estudios de adaptación, aunque la cuantización Q4_K_M limita la precisión para entrenamiento.
+- Investigación sobre alineación y comportamiento de rechazo: la variante abliterated permite estudiar qué representaciones internas codifican la negativa a responder, comparando activaciones con el modelo base alineado en tareas controladas de laboratorio.
+- Evaluación de tablas PLE y engram: al sustituir la tabla IQ4_NL por Q8_0, el artefacto sirve para medir cuánta calidad se gana en tareas de recuperación factual y modelado de n-gramas al subir la precisión de la tabla, manteniendo el resto de pesos constante.
+- Procesamiento de documentos largos en chino e inglés: con 262K tokens nativos y hasta 512K con YaRN x2 en 32 GB de RAM, permite resumir o extraer información de contratos, informes o expedientes completos en una sola pasada.
+- Despliegue en hardware de consumo: la configuración documentada (RTX 4060 Laptop 8 GB + 32 GB RAM, expertos y PLE en CPU) habilita prototipos de inferencia local a 45 tok/s a 512K, útil para demos y pruebas de concepto sin clúster.
+- Análisis de código y texto técnico bilingüe: el modelo puede procesar repositorios o documentación extensa en chino e inglés dentro de la misma ventana de contexto, útil para auditoría estática asistida.
+- Generación de datos sintéticos para ajuste fino: al no tener rechazo, produce continuaciones sobre temas que un modelo alineado filtraría, lo que resulta útil para construir datasets de entrenamiento de clasificadores de seguridad o de robustez.
+- Experimentación con motores de inferencia: el repositorio incluye scripts de conversión para Strata y permite comparar rendimiento entre llama.cpp y Strata con el mismo artefacto, midiendo latencia, throughput y uso de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card solo publica mediciones de decodificación en hardware concreto (Strata 0.1.74, RTX 4060 Laptop 8 GB, 32 GB RAM, trunk de 40 capas, tabla Q8_0, caché de expertos automática, KV en memoria):
 
-El único dato de rendimiento medido por el autor es de inferencia, no de calidad: en una RTX 4060 Laptop de 8 GB con 32 GB de RAM, contexto de 128K y `--kv q4_0`, se obtienen aproximadamente 52 tok/s de decodificación sin decodificación especulativa, con una caché de expertos de 1036 ranuras y una tasa de acierto del 69 %, ocupando unos 7,1 GB de los 8,2 GB de VRAM.
+| Contexto | KV | YaRN | Ubicacion cache expertos | Decodificacion |
+|---|---|---|---|---|
+| 256K | int8 2,58 GB | No | RAM | 47,4 tok/s |
+| 512K (recomendado) | int8 5,16 GB | x2 | RAM | 45,1 tok/s |
+| 576K | int8 5,80 GB | x2,25 | RAM | 44,1 tok/s |
+| 640K | int8 6,45 GB | x2,5 | SSD (no cabe) | No apto para uso diario |
+| 992K | q4_0 5,45 GB | x4 | RAM | 43,1 tok/s |
+| 1M | q4_0 5,63 GB | x4 | SSD (no cabe) | 12-13 tok/s |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 7,1 GB con `--kv q4_0` y contexto de 131.072 tokens, según la medición del autor; con contextos menores o formatos KV más comprimidos (`int8`, `k8v4`) el consumo baja.
-- GPU recomendadas: RTX 4060 Laptop 8 GB (verificada por el autor); GPUs de 12-24 GB (RTX 3060 12 GB, RTX 4090, A100, H100) permiten mantener más capas en VRAM y reducir la dependencia de CPU.
-- Cabe en GPU de consumo: sí, en GPUs de 8 GB o más, siempre que la tabla PLE se mantenga en RAM del sistema (`-ot per_layer_token_embd=CPU`) y se disponga de al menos 32 GB de RAM.
-- Opciones de despliegue: llama.cpp (build con pre-tokenizador `qwen4`, b12971 / PR #33626 o superior), motor Strata (previa conversión con `tools/qwen4_split_gguf.py`), y cualquier runtime compatible con GGUF que soporte el tokenizador Qwen4. vLLM, TGI y Ollama no están documentados para este fichero en la información disponible.
-- Latencia y throughput: aproximadamente 52 tok/s de decodificación en RTX 4060 Laptop 8 GB a 128K de contexto; no se dispone de datos de prefill ni de throughput en GPUs de mayor tamaño.
+- VRAM: el trunk cuantizado UD-Q4_K_M ocupa aproximadamente 23,66 GB; con `-ngl 99` y la tabla fijada a CPU (`-ot per_layer_token_embd=CPU`) la GPU solo aloja el trunk, por lo que 8 GB de VRAM son suficientes para el modo mixto documentado.
+- RAM del sistema: 32 GB es el mínimo práctico para 512K de contexto con caché de expertos en memoria; por debajo, los expertos se leen de SSD y la decodificación cae a 12-13 tok/s.
+- GPU recomendadas: RTX 4060 Laptop 8 GB (medido), RTX 4090 24 GB, A100 40/80 GB y H100 80 GB para alojar el trunk completo en VRAM y evitar el trasiego por PCIe.
+- Cabe en GPU de consumo: sí, en el modo mixto con tabla PLE en CPU; en una RTX 4090 de 24 GB el trunk Q4_K_M entra justo y permite mayor caché de expertos en VRAM.
+- Opciones de despliegue: llama.cpp (build b12971 o superior, PR #33626, con pre-tokenizador `qwen4`), motor Strata 0.1.74 con `--native` y `--ple-gguf`, y servidores compatibles con endpoints de llama.cpp. vLLM, TGI y Ollama no están documentados para esta arquitectura en la información disponible.
+- Latencia y throughput: 47,4 tok/s a 256K, 45,1 tok/s a 512K y 43,1 tok/s a 992K en el hardware de referencia; la conversión a layout Strata requiere unos 23 GB de espacio temporal y aproximadamente un minuto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros totales / activos | Contexto | Cuantizacion del artefacto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| txgcdtmz/qwen4-35b-a3b-q4km-engramq8-abliterated | 56,4B totales / 3B activos | 1.048.576 teóricos; 131.072 verificados | GGUF único (45,42 GB) | Apache-2.0 | Tabla PLE Q8_0; abliterated |
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B trunk + tabla PLE | No disponible | GGUF en dos shards (~35,18 GB) | Apache-2.0 | Tabla PLE IQ4_NL de 11,5 GB; abliterated |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B trunk + tabla PLE | No disponible | GGUF (pesos y engram por separado) | Apache-2.0 | Distribución oficial de Unsloth; tabla Q8_0 disponible aparte |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1.048.576 | safetensors | Apache-2.0 | Modelo original alineado; referencia de calidad |
+| Este modelo (txgcdtmz) | 56,4B (incluye PLE 20,5B) / 3B | 262K nativo, 1M con YaRN | UD-Q4_K_M + PLE Q8_0, 45,42 GB | Apache-2.0 | GGUF unico en HF |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 56,4B / 3B | 262K nativo | UD-Q4_K_M + PLE IQ4_NL, ~35,18 GB | Apache-2.0 | GGUF en dos shards |
+| unsloth/Qwen4-35B-A3B-GGUF | 56,4B / 3B | 262K nativo | Varias, con tabla engram Q8_0 separada | Apache-2.0 | GGUF + tabla engram aparte |
+| Qwen/Qwen4-35B-A3B (base alineado) | 56,4B / 3B | 262K nativo | safetensors y cuantizaciones de la comunidad | Apache-2.0 | Pesos originales |
+
+La diferencia frente a SC117 es únicamente la tabla PLE: Q8_0 en lugar de IQ4_NL, con 10,24 GB adicionales de tamaño a cambio de mayor fidelidad de consulta. Frente a unsloth, este repositorio integra la tabla en el mismo archivo y aplica la edición abliterated, mientras que unsloth distribuye la tabla por separado y sin ese tratamiento.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: no tiene alineamiento de seguridad ni capas de rechazo, por lo que puede producir contenido inapropiado, ofensivo o peligroso. El autor lo restringe explícitamente a investigación y evaluación.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; al ser una cuantización Q4_K_M del trunk, la precisión puede degradarse respecto al modelo en precisión completa.
-- Idiomas limitados: solo chino e inglés declarados; el rendimiento en castellano no está verificado y probablemente sea deficiente.
-- Contexto: aunque la model card declara 1.048.576 tokens, solo se han verificado 131.072 en pruebas locales; el comportamiento más allá de esa longitud no está documentado.
-- Dependencia de build específico: requiere una versión de llama.cpp con soporte del pre-tokenizador `qwen4` (b12971 / PR #33626 o superior); versiones anteriores no cargarán el modelo.
-- La tabla PLE Q8_0 añade unos 10 GB respecto al repositorio de SC117, lo que puede ser prohibitivo en discos pequeños o en despliegues con límites de almacenamiento.
-- No incluye los pesos del modelo draft de decodificación especulativa DFlash2, por lo que no se puede activar esa optimización sin descargarlos por separado.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de alineamiento de seguridad traslada al desplegador toda la responsabilidad legal y ética sobre las salidas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria de la integridad o calidad del fichero más allá de los checksums incluidos.
+- Modelo abliterated: el comportamiento de rechazo ha sido eliminado, por lo que puede generar contenido dañino, ilegal o sexualmente explícito sin filtro. No debe desplegarse de cara a usuarios finales ni en aplicaciones comerciales sin una capa de moderación externa.
+- Riesgo de alucinación: como cualquier modelo generativo, la tabla PLE aporta recuperación de n-gramas pero no verifica hechos; las respuestas factuales deben contrastarse.
+- Idiomas limitados a chino e inglés según la model card; el rendimiento en castellano no está documentado y probablemente sea degradado.
+- Contexto efectivo: aunque los metadatos declaren 1.048.576 tokens, más allá de 262.144 se depende de YaRN y la calidad decae; además, en 32 GB de RAM el millón de tokens obliga a leer expertos de SSD y cae a 12-13 tok/s.
+- Requiere una build específica de llama.cpp (b12971 / PR #33626) con pre-tokenizador `qwen4`; versiones anteriores no cargan el archivo.
+- El motor Strata exige una conversión previa del GGUF a layout de 40 capas de trunk, con 23 GB de espacio temporal adicional.
+- No incluye los pesos del modelo borrador de decodificación especulativa DFlash2, por lo que no se puede activar esa optimización con este artefacto.
+- La integridad del archivo debe verificarse con `checksums.sha256`; el proceso de fusión no altera los pesos, pero una descarga corrupta sí produciría salidas incorrectas.
+- Licencia Apache-2.0 permite uso comercial del artefacto, pero la ausencia de alineación traslada al desplegador toda la responsabilidad legal y ética sobre las salidas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/txgcdtmz/qwen4-35b-a3b-q4km-engramq8-abliterated
-- Modelo base (abliterated, Unsloth Dynamic GGUF): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
-- Repositorio de Unsloth con la tabla engram Q8_0: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- llama.cpp (PR #33626, soporte del tokenizador qwen4): https://github.com/ggml-org/llama.cpp/pull/33626
+- Modelo base abliterated (SC117): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Repositorio de cuantizaciones de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- llama.cpp (PR #33626, soporte del pre-tokenizador `qwen4`): https://github.com/ggml-org/llama.cpp/pull/33626

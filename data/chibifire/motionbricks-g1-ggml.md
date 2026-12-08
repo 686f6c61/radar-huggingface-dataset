@@ -2,77 +2,89 @@
 
 ## Resumen
 
-MotionBricks-G1-GGML es una conversión a formato GGML/GGUF de los checkpoints de generación de movimiento de NVIDIA MotionBricks, adaptados para el robot humanoide Unitree G1. El modelo ha sido convertido por el proyecto motion-bricks.cpp, que permite ejecutar la inferencia en CPU y mediante Vulkan. No es un modelo de lenguaje: se trata de un sistema de generación de movimiento que produce poses y trayectorias de cuerpo completo para un esqueleto de 34 articulaciones.
+MotionBricks-G1-GGML es una conversión nativa a formato GGML/GGUF de los checkpoints publicados por NVIDIA para MotionBricks, un modelo generativo latente de movimiento en tiempo real orientado al control interactivo de personajes. El repositorio lo mantiene el usuario chibifire y no contiene pesos entrenados desde cero, sino una reempaquetación reproducible de los pesos oficiales de NVIDIA para el esqueleto Unitree G1 de 34 articulaciones, junto con las primitivas de estilo originales en formato `.mbstyle`.
 
-El paquete incluye los checkpoints de pose, raíz y decodificador VQ, junto con 15 primitivas de estilo que permiten variar la expresividad del movimiento generado. Según la model card, el bundle completo contiene 183.148.382 parámetros F32 aprendidos, mientras que los metadatos de Hugging Face registran 136.588.272 parámetros en safetensors. El repositorio tiene un tamaño de 0,7 GB.
+El modelo resuelve un problema concreto: ejecutar generación de movimiento humanoide sobre CPU y Vulkan sin depender del stack de NVIDIA, mediante el runtime `motion-bricks.cpp`. Los pesos se distribuyen en F32 (sin cuantización), con un total de 136.588.272 parámetros y un tamaño de repositorio de 0,7 GB, lo que refleja que se trata de un modelo compacto de generación de movimiento y no de un modelo de lenguaje.
 
-La relevancia de este modelo radica en que acerca un modelo de generación de movimiento de NVIDIA a un formato abierto y portable (GGUF), facilitando su uso en aplicaciones de robótica y simulación sin necesidad de infraestructura de GPU especializada. La licencia es la NVIDIA Open Model License, que impone restricciones de redistribución y uso.
+Su relevancia actual radica en que NVIDIA publica los pesos de MotionBricks dentro del repositorio GR00T-WholeBodyControl vía Git LFS, sin un repositorio de modelo independiente en Hugging Face. Esta conversión ofrece un punto de descarga directo, con manifiesto y sumas SHA-256 para verificar procedencia, y un pipeline de ejecución alternativo para robótica humanoide y animación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible; pipeline de generación de movimiento con checkpoints de pose, raíz y decodificador VQ |
-| Parametros totales | 136.588.272 (según metadatos de Hugging Face); el bundle completo declara 183.148.382 parámetros F32 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de generación de movimiento, no aplica contexto de texto) |
-| Tipos de cuantizacion | F32 nativo (GGUF) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | NVIDIA Open Model License (etiqueta "other") |
-| Formato de pesos | GGUF (conversión nativa F32) |
+| Arquitectura | Modelo generativo latente de movimiento (MotionBricks) con decodificador VQ; checkpoints de pose, raíz y VQ-decoder |
+| Parametros totales | 136.588.272 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F32 nativo (GGML/GGUF); no se documentan otras precisiones |
+| Idiomas soportados | No aplica (generación de movimiento, no texto) |
+| Licencia | Apache 2.0 (código) + NVIDIA Open Model License (pesos) |
+| Formato de pesos | GGUF/GGML (F32), más ficheros `.mbstyle` para primitivas de estilo |
 
 ## Arquitectura y entrenamiento
 
-MotionBricks-G1-GGML no es un modelo de lenguaje, sino una conversión de los checkpoints de NVIDIA MotionBricks para generación de movimiento. La arquitectura interna no está documentada en la información disponible; se sabe que el paquete contiene checkpoints de pose, raíz y un decodificador VQ, así como 15 primitivas de estilo. El sistema genera movimiento de cuerpo completo para el esqueleto de 34 articulaciones del robot Unitree G1.
+MotionBricks es un modelo generativo latente para control de movimiento interactivo en tiempo real, desarrollado por NVIDIA (NVlabs). La conversión incluye tres componentes diferenciados: un checkpoint de pose, un checkpoint de raíz y un decodificador VQ, lo que sugiere una arquitectura de espacio latente discreto donde el decodificador VQ reconstruye el movimiento a partir de representaciones comprimidas, mientras los módulos de pose y raíz modelan la cinemática del esqueleto. El objetivo es el esqueleto Unitree G1 de 34 articulaciones.
 
-Los pesos originales proceden de NVIDIA y se distribuyen a través de Git LFS en el repositorio NVlabs/GR00T-WholeBodyControl. La conversión a GGUF fue realizada por el proyecto motion-bricks.cpp, que incluye un script de descarga de pesos (scripts/download_gguf_weights.py) y archivos MANIFEST.json y SHA256SUMS para verificar la procedencia. No se proporcionan datos sobre el entrenamiento original (tokens, composición del dataset, RLHF/DPO), por lo que este aspecto queda no disponible.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste por preferencias, ya que la model card del repositorio de conversión no los detalla y remite al código upstream. La innovación técnica destacable de esta publicación no está en el entrenamiento, sino en la portabilidad: la conversión a GGML permite inferencia en CPU y Vulkan a través de `motion-bricks.cpp`, con un manifiesto (`MANIFEST.json`) y sumas de verificación (`SHA256SUMS`) que fijan la revisión exacta del código fuente de NVIDIA (`a0732b6`).
 
 ## Capacidades
 
-- Generación de movimiento de cuerpo completo: produce poses y trayectorias para el esqueleto de 34 articulaciones del Unitree G1.
-- Incluye 15 primitivas de estilo que permiten variar la expresividad y el estilo del movimiento generado.
-- Incorpora un decodificador VQ para reconstruir movimientos a partir de representaciones latentes.
-- Inferencia en CPU y Vulkan gracias a la conversión GGML/GGUF.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, ni tiene capacidades multilingües, de visión o audio.
+- Generación de movimiento humanoide para el esqueleto Unitree G1 de 34 articulaciones.
+- Control interactivo en tiempo real mediante el runtime `motion-bricks.cpp`.
+- Aplicación de primitivas de estilo predefinidas (ficheros `.mbstyle`) sobre el movimiento generado.
+- Salida de pose, raíz y decodificación VQ como componentes separados.
+- Inferencia en CPU y en GPU vía Vulkan.
+- Verificación de integridad y procedencia mediante manifiesto y hashes SHA-256.
+- No soporta generación de texto, código, visión ni tool calling: es un modelo específico de movimiento.
 
 ## Casos de uso
 
-- Control de movimiento para robots humanoides Unitree G1: el modelo genera poses y trayectorias de cuerpo completo, lo que permite planificar movimientos para un robot real o simulado. Es adecuado porque está diseñado específicamente para el esqueleto de 34 articulaciones del G1.
-- Simulación robótica en entornos virtuales: se puede integrar en simuladores para generar movimientos realistas y validar comportamientos antes del despliegue físico. La conversión GGUF facilita la integración en pipelines de simulación.
-- Animación de personajes humanoides: las primitivas de estilo permiten generar animaciones variadas para personajes digitales, útil en videojuegos o producción audiovisual.
-- Investigación en aprendizaje por refuerzo: el modelo puede usarse para generar datos de demostración o como política de movimiento inicial en tareas de control de robots.
-- Prototipado en hardware de bajo consumo: al ejecutarse en CPU y Vulkan, permite probar el modelo en robots o estaciones de trabajo sin GPU dedicada, reduciendo la barrera de entrada.
-- Generación de movimientos con estilo controlado: las 15 primitivas de estilo ofrecen un mecanismo para ajustar la expresividad del movimiento, lo que resulta útil en aplicaciones de animación o en el diseño de comportamientos robóticos.
-- Integración en stacks de robótica: el modelo puede empaquetarse como un módulo de generación de movimiento en un sistema de control robótico, gracias a su formato GGUF y su ejecución en CPU.
+- Control de robots humanoides Unitree G1 en simulación: el modelo genera trayectorias de movimiento para las 34 articulaciones, y el runtime en CPU permite probar políticas sin acceso a GPU dedicada.
+- Animación procedural de personajes en motores gráficos: las primitivas de estilo permiten modular el movimiento generado (por ejemplo, variaciones de marcha) sin reentrenar.
+- Investigación en generación de movimiento latente: los checkpoints separados de pose, raíz y VQ-decoder permiten analizar cada etapa del pipeline de forma aislada.
+- Prototipado rápido en estaciones de trabajo sin CUDA: la conversión GGML con backend Vulkan habilita ejecución en equipos con GPU integrada o discreta no NVIDIA.
+- Integración en pipelines de robótica con verificación de artefactos: el manifiesto y los hashes SHA-256 permiten validar que los pesos desplegados coinciden con la revisión upstream fijada.
+- Reproducibilidad de experimentos académicos: al fijar la revisión `a0732b642c0333077e127a2f56ab0014c196bca4` y documentar rutas y tamaños, se facilita replicar resultados sobre los pesos oficiales de NVIDIA.
+- Docencia y demos interactivas: el tamaño compacto del repositorio (0,7 GB) y la ejecución en CPU reducen la barrera para demostraciones en aula.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El modelo es pequeño (0,7 GB en F32), pero no se especifica el consumo de VRAM.
-- GPU recomendadas: no se indican modelos concretos; cualquier GPU compatible con Vulkan puede ejecutar la inferencia.
-- Cabe en GPUs de consumo: sí, al ser un modelo de ~0,7 GB y ejecutarse en CPU/Vulkan.
-- Opciones de despliegue: motion-bricks.cpp (CPU y Vulkan).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: al tratarse de pesos F32 de 136,6 millones de parámetros, el peso bruto ronda los 0,55 GB; con overhead del runtime, se puede estimar en torno a 1 GB de memoria, aunque no se documenta una cifra oficial.
+- GPU recomendadas: no se especifican modelos concretos; el runtime soporta backend Vulkan, por lo que funciona con GPU compatibles con Vulkan de distintos fabricantes.
+- GPU de consumo: por el tamaño del modelo, cabe previsiblemente en cualquier GPU de consumo con soporte Vulkan, e incluso en CPU.
+- Opciones de despliegue: `motion-bricks.cpp` (CPU y Vulkan) mediante `scripts/download_gguf_weights.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada; la model card solo indica que el modelo upstream está diseñado para control interactivo en tiempo real.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| MotionBricks-G1-GGML (esta ficha) | 136,6 M | No aplica | Apache 2.0 + NVIDIA Open Model License | GGUF F32 | Hugging Face (conversión) |
+| MotionBricks original (NVlabs) | No disponible | No aplica | NVIDIA Open Model License | Checkpoints originales vía Git LFS | Repositorio GR00T-WholeBodyControl |
+| Alternativas de generación de movimiento | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de rendimiento ni de especificaciones de modelos alternativos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el modelo está sujeto a la NVIDIA Open Model License; la redistribución requiere conservar el acuerdo y la atribución de NVIDIA, y no otorga derechos adicionales.
-- No es un modelo de lenguaje: no puede generar texto ni realizar tareas de razonamiento lingüístico.
-- Pesos en F32 sin cuantizar: el tamaño del archivo es mayor que el de un GGUF cuantizado, lo que puede limitar el despliegue en dispositivos con poca memoria.
-- Dependencia de pesos externos: los pesos originales se distribuyen mediante Git LFS en el repositorio de NVIDIA, no en un repositorio Hugging Face separado.
-- Sin benchmarks publicados: no se dispone de métricas de rendimiento para comparar con otros modelos.
-- Posibles sesgos o limitaciones del modelo original no documentados: la información disponible no detalla el comportamiento en casos límite.
+- Es una conversión de pesos, no un modelo entrenado por el autor del repositorio; cualquier limitación del modelo original de NVIDIA se hereda íntegramente.
+- Dirigido exclusivamente al esqueleto Unitree G1 de 34 articulaciones; no es generalizable a otros humanoides o rigs sin conversión.
+- No es un modelo de lenguaje: no procesa texto, no soporta instrucciones en lenguaje natural ni tool calling.
+- Solo se distribuyen pesos en F32; no hay versiones cuantizadas documentadas, lo que limita optimizaciones de memoria en despliegues muy restringidos.
+- Doble licencia: el código es Apache 2.0, pero los pesos están sujetos a la NVIDIA Open Model License; es obligatorio conservar `UPSTREAM_LICENSE` y `NOTICE` al redistribuir.
+- Riesgo de desalineación con el upstream: si NVIDIA actualiza los checkpoints, esta conversión queda fijada a la revisión `a0732b6` y no se actualiza automáticamente.
+- Repositorio con muy baja adopción (40 descargas, 0 likes) y sin pipeline declarado; no hay evidencia comunitaria de validación en producción.
+- No se documentan sesgos, tasas de alucinación ni límites de contexto porque no aplican al dominio de generación de movimiento, pero tampoco se aportan métricas de calidad del movimiento generado.
 
 ## Enlaces
 
-- Hugging Face (chibifire): https://huggingface.co/chibifire/MotionBricks-G1-GGML
-- Hugging Face (LocalAI-io): https://huggingface.co/LocalAI-io/MotionBricks-G1-GGML
-- GitHub del proyecto motion-bricks.cpp: https://github.com/localai-org/motion-bricks.cpp
-- Repositorio original de NVIDIA (revisión fijada): https://github.com/NVlabs/GR00T-WholeBodyControl/tree/a0732b642c0333077e127a2f56ab0014c196bca4/motionbricks
+- Repositorio Hugging Face: https://huggingface.co/chibifire/MotionBricks-G1-GGML
+- Runtime de conversión e inferencia: https://github.com/localai-org/motion-bricks.cpp
+- Repositorio upstream de NVIDIA: https://github.com/NVlabs/GR00T-WholeBodyControl
+- Revisión fijada del upstream: https://github.com/NVlabs/GR00T-WholeBodyControl/tree/a0732b642c0333077e127a2f56ab0014c196bca4/motionbricks
+- Licencia del código: https://github.com/localai-org/motion-bricks.cpp/blob/HEAD/LICENSE
+- NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license

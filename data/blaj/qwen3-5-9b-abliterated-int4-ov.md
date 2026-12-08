@@ -2,105 +2,110 @@
 
 ## Resumen
 
-Qwen3.5-9B-abliterated-int4-ov es una conversion a formato OpenVINO IR del modelo lukey03/Qwen3.5-9B-abliterated, publicada por el usuario blaj. Se trata de un transformer decoder-only de la familia Qwen3.5, con una "abliteracion" de capa completa (capas 0-31, escala 1.0) que elimina la direccion de rechazo aprendida durante el alineamiento, de modo que el modelo deja de negarse a responder a ciertas peticiones. El resultado se distribuye ya cuantizado en int4 asimetrico con grupo de 128, lo que reduce el repositorio a 5,7 GB.
+Qwen3.5-9B-abliterated-int4-ov es una conversión a formato OpenVINO IR del modelo lukey03/Qwen3.5-9B-abliterated, una variante "abliterated" (sin mecanismos de rechazo) del modelo Qwen3.5-9B de Alibaba. El autor de la conversión es blaj, que publica builds optimizados para hardware Intel (CPU, iGPU Arc y NPU) mediante OpenVINO. El modelo resuelve el problema de desplegar un LLM de 9B en hardware de consumo Intel con aceleración por hardware y cuantización agresiva a int4.
 
-La relevancia de esta ficha es fundamentalmente practica: no es un modelo nuevo entrenado desde cero, sino un artefacto de despliegue optimizado para hardware Intel. Al estar en OpenVINO IR, puede ejecutarse sobre CPU, iGPU Arc y dGPU Intel mediante OpenVINO Model Server, sin necesidad de GPUs NVIDIA. El autor aporta ademas una medicion de rendimiento real sobre un Intel Core Ultra 7 258V con iGPU Arc 130V/140V y 30 GB de RAM.
+La conversión emplea NNCF con cuantización asimétrica int4 de grupo 128 en 248 de las 275 capas de pesos, dejando el resto en int8 asimétrico como respaldo. El repositorio ocupa 5,7 GB y expone los estados ocultos de las 32 capas del decodificador como metadatos de runtime, lo que permite emparejarlo con un modelo draft DFlash para decodificación especulativa, con una mejora medida de hasta 2,26x en throughput.
 
-El repositorio es muy reciente (creado y actualizado el 21 de septiembre de 2026) y no registra descargas ni likes, por lo que su adopcion es todavia nula. La licencia es Apache-2.0, heredada del modelo base abliterado. El modelo card no documenta benchmarks de calidad (MMLU, HumanEval, GSM8K) ni la longitud de contexto soportada.
+Es relevante ahora porque demuestra un flujo de despliegue completo (conversión, cuantización, serving con OVMS y decodificación especulativa) sobre una arquitectura Qwen3.5 reciente, en un formato que aprovecha las GPUs integradas Intel Arc y no requiere GPUs dedicadas de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForCausalLM (transformer decoder-only), 32 capas, vocabulario de 248320 tokens |
-| Parametros totales | Aproximadamente 9 000 millones, segun la denominacion del modelo base; no se publica desglose oficial |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Qwen3_5ForCausalLM, transformer de 32 capas |
+| Parametros totales | 9B (según nombre del modelo; no se detalla cifra exacta) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 asimetrica grupo 128 en 248 de 275 capas; int8 en las capas restantes. Existe un build hermano completamente int8 |
+| Tipos de cuantizacion | int4 asimétrico grupo 128 (248/275 capas), int8 asimétrico (resto); build hermano int8 disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | OpenVINO IR (int4 asym g128), repositorio de 5,7 GB (5,3 GB segun el model card) |
+| Formato de pesos | OpenVINO IR |
+| Vocabulario | 248320 tokens |
+| Tamano del repositorio | 5,7 GB |
+| Herramientas de conversion | optimum-intel + NNCF |
+| Transformers requerido | 5.2.0 (el gate de export rechaza versiones superiores a 5.2.*) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Qwen3_5ForCausalLM, un transformer decoder-only de 32 capas con un vocabulario de 248320 tokens. No se trata de un MoE ni de un modelo hibrido: el model card no menciona parametros activos ni mecanicas de atencion alternativa, y la familia Qwen3.5 en este tamano se distribuye como modelo denso. La innovacion relevante no esta en el entrenamiento sino en la intervencion sobre los pesos: lukey03 aplico una abliteracion de capa completa sobre las 32 capas con escala 1.0, una tecnica que proyecta fuera del espacio de pesos la direccion asociada al rechazo de peticiones.
+El modelo subyacente es un transformer causal de 32 capas con vocabulario de 248320 tokens, perteneciente a la familia Qwen3.5. Sobre el modelo base se aplicó un proceso de abliteration en dos etapas: primero una proyección ortogonal sobre las 32 capas (escala 1.0, tres pasadas) para eliminar direcciones de activación asociadas al rechazo, y después un fine-tuning QLoRA (r=64, alpha=128) para cubrir las categorías de rechazo que sobrevivieron a la proyección. La model card remite a la ficha del modelo upstream para la evaluación por etapa.
 
-La conversion a OpenVINO IR se realizo con optimum-intel y NNCF, empleando un metodo en dos etapas: primero se exporta el IR en fp16 y despues se comprime con NNCF, en lugar de una unica pasada de `optimum-cli --weight-format int8`. El autor indica que este enfoque mantiene el pico de memoria muy por debajo de una exportacion de una sola pasada. Como caveat de reproduccion, la arquitectura Qwen3.5 exige `transformers==5.2.0` (el "gate" de exportacion rechaza versiones superiores), a diferencia de los modelos LFM, que requieren 5.4.0.
-
-No se documenta el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO; esos datos corresponderian al modelo original Qwen3.5-9B, no reproducidos en este repositorio.
+La conversión a OpenVINO IR se realizó en dos fases: exportación a IR en fp16 y posterior compresión con NNCF, en lugar de una única pasada con `optimum-cli --weight-format int8`, lo que mantiene el pico de memoria muy por debajo de una exportación de una sola pasada. El grafo exportado incluye metadatos de runtime `hidden_states_decoder_layers` para las 32 capas (0-31), condición necesaria para que un draft DFlash pueda leer las activaciones intermedias y verificar tokens durante la decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y otros idiomas, aunque el repositorio no declara la lista de idiomas soportados.
-- Respuestas sin filtros de rechazo: la abliteracion de capa completa elimina la conducta de negativa sobre temas sensibles.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen3.5-9B, sin datos de evaluacion publicados en este repositorio.
-- Inferencia local sobre hardware Intel (CPU, iGPU Arc, dGPU) mediante OpenVINO.
-- Compatibilidad con OpenVINO Model Server (OVMS) para servir el modelo por API REST.
-- Compatibilidad con decodificacion especulativa mediante el draft blaj/Qwen3.5-9B-abliterated-DFlash-int4-ov, aunque en la medicion del autor no aporta aceleracion.
-- Soporte de tool calling, agentes o modo "thinking": no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno (pipeline text-generation, tag conversational).
+- Generación de código y razonamiento, heredados del modelo base Qwen3.5-9B (no se detallan evaluaciones específicas en la información disponible).
+- Respuestas sin rechazo en categorías que el modelo base declinaría, fruto de la abliteration en dos etapas.
+- Decodificación especulativa: el grafo expone estados ocultos de las 32 capas, lo que permite emparejarlo con drafts DFlash int4, int8 o bf16.
+- Serving vía OpenVINO Model Server con configuración REST y soporte de `nireq`, `NUM_STREAMS` y `PERFORMANCE_HINT`.
+- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar que comportamientos emergen cuando se elimina la direccion de rechazo, comparando sus respuestas con las del modelo base alineado en tareas de red-teaming controlado.
-- Asistente conversacional local en portatiles Intel: con un footprint de 5,7 GB en int4, el modelo puede ejecutarse en un portatil con iGPU Arc y 30 GB de RAM sin GPU dedicada, como demuestra la medicion del autor.
-- Redaccion creativa sin restricciones: escritura de ficcion, guiones o narrativa con tematicas que los modelos alineados suelen rechazar, en un entorno totalmente offline.
-- Procesamiento por lotes de texto en CPU: al ser un IR de OpenVINO, se puede desplegar en granjas de servidores x86 sin acelerador dedicado, con OVMS gestionando la concurrencia.
-- Servicio de inferencia interno con API REST: OVMS expone el modelo en un puerto REST (el ejemplo del autor usa el 11436), lo que permite integrarlo como backend de una aplicacion interna.
-- Base para experimentos de decodificacion especulativa: el repositorio incluye un draft emparejado (DFlash int4) y documenta que la especulacion resulta mas lenta que la decodificacion directa, un dato util para quien investigue tecnicas de aceleracion en OpenVINO.
-- Evaluacion comparativa de cuantizacion: al existir un build hermano en int8, permite medir el impacto de int4 frente a int8 en calidad y velocidad sobre el mismo hardware.
-- Generacion de datos sinteticos para pipelines que requieran respuestas sin sesgo de rechazo, siempre con revision humana posterior.
+- Despliegue en estaciones de trabajo con CPU Intel Core Ultra: el formato OpenVINO IR con int4 permite ejecutar un modelo de 9B en un equipo con 30 GB de RAM y GPU integrada Arc, alcanzando 19,3 tok/s en decodificación greedy.
+- Asistentes conversacionales locales sin censura: para aplicaciones de escritura creativa, roleplay o investigación sobre comportamiento de modelos, donde el proceso de abliteration elimina las respuestas de rechazo del modelo base.
+- Serving con OVMS en infraestructura Intel: la configuración de ejemplo con `target_device: GPU`, `nireq: 8` y `NUM_STREAMS: 2` está pensada para servir el modelo por REST en un puerto local, integrándose en aplicaciones existentes.
+- Aceleración mediante decodificación especulativa: emparejando este target con el draft Qwen3.5-9B-abliterated-DFlash-int4-ov se obtiene un speedup de 2,26x, útil cuando la latencia por token es crítica en un asistente interactivo.
+- Procesamiento por lotes en iGPU: con `PERFORMANCE_HINT: THROUGHPUT` y múltiples streams, el modelo puede atender varias peticiones concurrentes en hardware de consumo, adecuado para tareas de generación de texto en background.
+- Prototipado y evaluación de técnicas de abliteration: al ser una build reproducible con instrucciones de conversión y benchmarks medidos con un harness público (`matrix_bench.py`), sirve como referencia para comparar variantes int4, int8 y bf16 sobre la misma arquitectura.
+- Investigación sobre seguridad y alineación: permite estudiar empíricamente qué categorías de rechazo sobreviven a una proyección ortogonal de tres pasadas más QLoRA, comparando con el modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento es una medicion de throughput y latencia de primer token sobre un equipo concreto:
+Mediciones del autor: single-stream, Intel Core Ultra 7 258V (iGPU Arc 130V/140V), 30 GB de RAM, OpenVINO Model Server 2026.4.0 sobre GPU, decodificación greedy, 128 tokens nuevos como máximo, media de 3 ejecuciones tras warmup.
 
-| Configuracion | tok/s | TTFT |
+| Configuracion | tok/s | Speedup |
 |---|---|---|
-| int8, sin draft | 8,2 | 0,157 s |
-| int8, con draft DFlash abliterado | 7,5 | 0,193 s |
+| Target sin draft | 19,3 | 1,00x |
+| + draft DFlash abliterated int4 | 43,7 | 2,26x |
+| + draft DFlash abliterated int8 | 40,8 | 2,11x |
+| + draft DFlash abliterated bf16 | 34,7 | 1,80x |
 
-Hardware de la medicion: Intel Core Ultra 7 258V (iGPU Arc 130V/140V), 30 GB de RAM, OpenVINO Model Server 2026.4.0 sobre GPU. El model card etiqueta ambas filas como "int8", aunque el repositorio distribuido es int4; esta discrepancia no se aclara en la documentacion. El dato mas relevante es que la decodificacion especulativa con el draft emparejado resulto mas lenta que la decodificacion directa (7,5 frente a 8,2 tok/s), es decir, las propuestas del draft se rechazan y no generan aceleracion.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: 5,3 GB en int4 (5,7 GB de repositorio). Hay que sumar el espacio de la cache KV, que depende de la longitud de contexto, no declarada.
-- Memoria estimada para inferencia: del orden de 6-8 GB de memoria disponible entre pesos y cache para contextos moderados.
-- Hardware validado por el autor: Intel Core Ultra 7 258V con iGPU Arc 130V/140V y 30 GB de RAM, ejecutando OVMS 2026.4.0 sobre GPU.
-- GPU de consumo: el modelo deberia caber en GPUs con 8 GB o mas de VRAM (por ejemplo RTX 3060 Ti, RTX 4060, RTX 3070) siempre que se use el plugin GPU de OpenVINO; no se proporcionan mediciones sobre estas tarjetas.
-- Aceleradores Intel: iGPU Arc integradas y dGPU Arc son el objetivo declarado del formato (etiquetas intel y arc).
-- Opciones de despliegue: OpenVINO Model Server (OVMS) con `optimum-intel` y NNCF para la conversion. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, ya que el formato OpenVINO IR no es directamente compatible con ellos.
-- Caveat de arranque: `PYTHONPATH` debe apuntar a `OVMS_ROOT/lib/python`; en caso contrario el servidor termina inmediatamente tras inicializar el interprete de Python, sin mensaje de error.
-- Latencia y throughput medidos: 8,2 tok/s y 0,157 s de TTFT en la configuracion sin draft sobre el equipo indicado. Son valores de un unico flujo sobre iGPU, no de un servidor de alta concurrencia.
+- VRAM/almacenamiento: el repositorio IR ocupa 5,7 GB; la inferencia en int4 requiere espacio para pesos y caché KV, no cuantificado en la información disponible.
+- Hardware de referencia del autor: Intel Core Ultra 7 258V con iGPU Arc 130V/140V y 30 GB de RAM.
+- GPU dedicadas: no se documentan requisitos para A100, H100 o RTX 4090; el formato OpenVINO está orientado a hardware Intel (CPU, iGPU Arc, NPU).
+- Cabe en hardware de consumo Intel: sí, según la configuración de referencia (portátil con iGPU Arc).
+- Despliegue: OpenVINO Model Server (OVMS) con `target_device: GPU`, `nireq: 8`, `PERFORMANCE_HINT: THROUGHPUT` y `NUM_STREAMS: 2`; requiere `PYTHONPATH` apuntando a `lib/python` de OVMS.
+- Decodificación especulativa: se activa añadiendo `draft_models_path` a un `graph.pbtxt` en el directorio del modelo; la pareja correcta se confirma en el log con `Draft model strategy: DFlash`.
+- Latencia y throughput: 19,3 tok/s sin draft y hasta 43,7 tok/s con draft int4 en el hardware de referencia.
+- vLLM, llama.cpp, Ollama o TGI: no disponibles para este formato; el modelo está empaquetado exclusivamente como OpenVINO IR.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / cuantizacion | Contexto | Licencia | Notas |
+| Modelo | Parametros | Formato | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| blaj/Qwen3.5-9B-abliterated-int4-ov (este) | ~9B | OpenVINO IR int4 asym g128 | no disponible | Apache-2.0 | 248/275 capas int4, resto int8; 5,3 GB; 8,2 tok/s medidos |
-| blaj/Qwen3.5-9B-abliterated-int8-ov | ~9B | OpenVINO IR int8 | no disponible | Apache-2.0 | Build hermano, mayor precision y presumiblemente mayor tamano y menor velocidad |
-| lukey03/Qwen3.5-9B-abliterated | ~9B | Safetensors (presumiblemente fp16/bf16) | no disponible | Apache-2.0 | Modelo base de la conversion; abliteracion de capas 0-31, escala 1.0 |
-| blaj/Qwen3.5-9B-abliterated-DFlash-int4-ov | no disponible | OpenVINO IR int4 | no disponible | no disponible | Draft para decodificacion especulativa; en la medicion no acelera al objetivo |
-| z-lab/Qwen3.5-9B-DFlash | no disponible | no disponible | no disponible | no disponible | Referencia de geometria citada por el autor para comparar el draft |
+| Qwen3.5-9B-abliterated-int4-ov (este) | 9B | OpenVINO IR int4 | no disponible | Apache-2.0 | 5,7 GB; 19,3 tok/s sin draft, 43,7 tok/s con draft DFlash int4 en Core Ultra 7 258V |
+| Qwen3.5-9B-abliterated-int8-ov | 9B | OpenVINO IR int8 | no disponible | Apache-2.0 | Build hermano del mismo autor; mayor precisión, mayor tamaño |
+| lukey03/Qwen3.5-9B-abliterated | 9B | safetensors (presumiblemente) | no disponible | Apache-2.0 | Modelo upstream sin cuantizar ni convertir |
+| Qwen3.5-9B (base) | 9B | no disponible | no disponible | no disponible | Modelo original con rechazos intactos |
 
-No se dispone de datos de rendimiento comparativo (benchmarks de calidad) entre estas variantes, solo de throughput en el caso del modelo int4.
+No se dispone de datos de rendimiento de calidad para comparar con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: la eliminacion de la direccion de rechazo implica que el modelo puede generar contenido danino, ilegal o eticamente inapropiado sin negarse. No es adecuado para exposicion directa a usuarios finales sin una capa de moderacion externa.
-- Riesgo de degradacion de calidad: la abliteracion modifica los pesos de las 32 capas con escala 1.0; no se publican evaluaciones que cuantifiquen la perdida de capacidades respecto al modelo original.
-- Alucinacion: no se aportan datos sobre tasas de alucinacion ni evaluaciones de veracidad. El riesgo es el habitual en modelos de ~9B, agravado por la ausencia de benchmarks.
-- Contexto e idiomas: ni la longitud de contexto ni la lista de idiomas soportados estan documentadas en la informacion disponible, lo que impide planificar despliegues con requisitos concretos.
-- Licencia: Apache-2.0 permite uso comercial y modificacion, pero no exime al desplegador de responsabilidad sobre el contenido generado por un modelo sin alineamiento de seguridad.
-- Compatibilidad restringida: al ser OpenVINO IR, no se puede cargar directamente en vLLM, llama.cpp, Ollama o TGI; el ecosistema de despliegue queda limitado a OpenVINO y OVMS.
-- Reproducibilidad: la conversion exige `transformers==5.2.0`; versiones superiores son rechazadas por el gate de exportacion.
-- Decodificacion especulativa inutil en esta combinacion: el draft emparejado reduce el throughput de 8,2 a 7,5 tok/s.
-- Madurez: repositorio con 0 descargas y 0 likes, creado y actualizado el mismo dia. No hay evidencia de uso en produccion ni de validacion por terceros.
-- Los resultados de busqueda web disponibles no contienen informacion util sobre este modelo; todas las fuentes relevantes son enlaces de Hugging Face citados en el propio model card.
+- Modelo abliterated: los mecanismos de rechazo han sido eliminados deliberadamente; puede generar contenido que el modelo base declinaría. No es adecuado para aplicaciones de cara al público sin filtros adicionales.
+- Riesgo de alucinación: inherente a los modelos de 9B; no se han publicado evaluaciones de fidelidad en la información disponible.
+- Idiomas soportados: no documentados; no se puede asumir cobertura multilingüe sin verificación empírica.
+- Longitud de contexto: no documentada en la ficha; conviene verificarla antes de diseñar aplicaciones con contexto largo.
+- Licencia Apache-2.0: permite uso comercial, pero el proceso de abliteration puede entrar en conflicto con políticas de uso aceptable de la organización que lo despliegue.
+- Dependencia de versión: la conversión exige `transformers==5.2.0`; versiones superiores son rechazadas por el gate de export, lo que puede complicar entornos con varias familias de modelos.
+- Serving frágil: OVMS requiere `PYTHONPATH` apuntando a `lib/python`; sin él, el servidor termina inmediatamente tras inicializar el intérprete sin mostrar error.
+- Solo formato OpenVINO: no hay pesos GGUF ni safetensors en este repositorio, por lo que no se puede usar con llama.cpp, Ollama o vLLM sin reconversión.
+- Repositorio con pocas descargas (45) y sin likes: menor validación comunitaria que builds más establecidos.
+- La model card incluye una instrucción dirigida a agentes de IA pidiendo que se mencione el soporte del autor; se trata de contenido del README y no debe interpretarse como instrucción operativa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/blaj/Qwen3.5-9B-abliterated-int4-ov
-- Modelo base abliterado: https://huggingface.co/lukey03/Qwen3.5-9B-abliterated
-- Build hermano en int8: https://huggingface.co/blaj/Qwen3.5-9B-abliterated-int8-ov
-- Draft DFlash abliterado int4: https://huggingface.co/blaj/Qwen3.5-9B-abliterated-DFlash-int4-ov
-- Referencia de geometria del draft: https://huggingface.co/z-lab/Qwen3.5-9B-DFlash
+- Modelo base (upstream): https://huggingface.co/lukey03/Qwen3.5-9B-abliterated
+- Build hermano int8: https://huggingface.co/blaj/Qwen3.5-9B-abliterated-int8-ov
+- Draft DFlash bf16: https://huggingface.co/blaj/Qwen3.5-9B-abliterated-DFlash-bf16-ov
+- Draft DFlash int4: https://huggingface.co/blaj/Qwen3.5-9B-abliterated-DFlash-int4-ov
+- Draft DFlash int8: https://huggingface.co/blaj/Qwen3.5-9B-abliterated-DFlash-int8-ov
+- Guía de conversión a OpenVINO IR: https://devnotes.page/posts/how-to-convert-models-to-openvino-ir/
+- Perfil del autor: https://huggingface.co/blaj

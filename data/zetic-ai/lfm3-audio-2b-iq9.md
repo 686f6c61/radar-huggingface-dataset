@@ -2,91 +2,101 @@
 
 ## Resumen
 
-LFM3-Audio-2B-IQ9 es un paquete de despliegue del modelo multimodal de audio LFM3-Audio-2B de Liquid AI, adaptado por ZETIC-ai para ejecutarse en la NPU Hexagon del SoC Qualcomm Dragonwing IQ9 (QCS9075). No se trata de un modelo nuevo, sino de una conversión cuantizada y empaquetada del checkpoint original, orientada a inferencia completamente local en dispositivos edge. El paquete incluye pesos del modelo de lenguaje cuantizados en bloques de 4 bits, junto con el codificador de audio y el decodificador de voz exportados desde el modelo base.
+LFM3-Audio-2B-IQ9 es un paquete de despliegue del modelo de audio LFM3-Audio-2B de Liquid AI, empaquetado por ZETIC para ejecutarse en la NPU Hexagon del SoC Qualcomm Dragonwing IQ9 (QCS9075). No se trata de un modelo nuevo, sino de una conversión y cuantización del checkpoint original de Liquid AI orientada a inferencia en el dispositivo (on-device), con pesos del modelo de lenguaje cuantizados a 4 bits en bloques para la generación y 8 bits para la ruta de prefill.
 
-El modelo resuelve el problema de llevar reconocimiento de voz, preguntas habladas, síntesis de voz y conversación por voz a hardware embebido sin conexión a la nube. Su relevancia actual reside en que permite integrar un modelo any-to-any de audio en un SoC con NPU dedicada, manteniendo el modelo completo en el dispositivo y eliminando la dependencia de servicios externos para aplicaciones de voz.
+El modelo subyacente es un modelo any-to-any de audio: acepta texto y audio como entrada y produce texto y voz (24 kHz mono) como salida, cubriendo reconocimiento de voz (ASR), preguntas habladas, síntesis de voz (TTS) y conversación por voz. Con 2B parámetros, está pensado para escenarios de borde donde no hay conectividad a la nube ni presupuesto para GPUs dedicadas.
 
-La arquitectura subyacente es la del LFM3-Audio-2B de Liquid AI, con aproximadamente 2.000 millones de parámetros (el dato exacto no está disponible en la información proporcionada). El contexto por defecto es de 2.048 posiciones, ampliable hasta 131.072 en el paquete `v73` y hasta 4.096 en `v73-1nsp`, a costa de memoria adicional. La licencia es la LFM Open License v1.0 de Liquid AI.
+La relevancia de este paquete es el rendimiento que ZETIC reporta frente a llama.cpp sobre el mismo hardware: 570 ms hasta el primer token con 30 s de audio (2,5 veces más rápido), 57 tok/s de generación (1,5 veces más) y TTS a 2,7 veces tiempo real (2,5 veces más). El paquete se distribuye como ficheros `.ztc` que requieren el SDK ixian Hexagon 0.4.0 o superior, disponible por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de audio any-to-any de Liquid AI (LFM3-Audio-2B); pesos del LM cuantizados en bloques de 4 bits, codificador de audio y decodificador de voz exportados |
-| Parametros totales | Aproximadamente 2.000 millones (segun el nombre del modelo base; cifra exacta no disponible) |
+| Arquitectura | no disponible (modelo base Liquid AI LFM3-Audio-2B; codificador de audio y decodificador de voz incluidos) |
+| Parametros totales | 2B (modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 2.048 posiciones por defecto; hasta 131.072 en `v73` y hasta 4.096 en `v73-1nsp` mediante `LLMOptions::max_context` |
-| Tipos de cuantizacion | Cuantizacion en bloques de 4 bits de los pesos del modelo de lenguaje (paquete IQ9); no se ofrecen otras variantes en este repositorio |
-| Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (Liquid AI); el SDK se distribuye aparte con su propia licencia |
-| Formato de pesos | Paquete propietario para el runtime Ixian Hexagon (manifest.json, SHA256SUMS, tokenizer, configs y pesos); no es safetensors ni GGUF |
+| Longitud de contexto | 2.048 posiciones por defecto; hasta 131.072 con `LFM3-Audio-2B.ztc` (ambas NSP) y hasta 4.096 con `LFM3-Audio-2B-1nsp.ztc` (una NSP) |
+| Tipos de cuantizacion | 4 bits en bloques (ruta de generación), 8 bits (ruta de prefill); codificador de audio y decodificador de voz exportados tal cual |
+| Idiomas soportados | no disponible en la informacion proporcionada (la model card muestra ejemplos de ASR en ingles) |
+| Licencia | lfm1.0 (LFM Open License, marcada como `other` en Hugging Face) |
+| Formato de pesos | `.ztc` (paquete propietario de ZETIC con pesos, tokenizador, configuraciones y checksums) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM3-Audio-2B es un modelo de audio de Liquid AI que acepta texto y audio como entrada y produce texto y voz (24 kHz mono) como salida. La información disponible no detalla la arquitectura interna del modelo base (tipo de transformer, mecanismos de atención, composición del dataset de entrenamiento, número de tokens ni si se aplicaron técnicas de RLHF o DPO). El paquete IQ9 conserva el codificador de audio y el decodificador de voz tal como se exportaron desde el checkpoint upstream, mientras que los pesos del modelo de lenguaje se cuantizan en bloques de 4 bits para reducir la huella de memoria en la NPU.
+El paquete es una conversión del checkpoint `LiquidAI/LFM3-Audio-2B` (revision `9d49701c372d6011d900f6abb40c6b296fb706dd`). ZETIC describe los pesos como una derivada convertida del checkpoint original, no los pesos originales: el modelo de lenguaje se cuantiza a 4 bits en bloques para generación y a 8 bits para la ruta de prefill, mientras que el codificador de audio y el decodificador de voz se exportan tal cual. El empaquetado integra pesos, tokenizador, configuraciones y checksums en un único fichero `.ztc` que el SDK lee in situ.
 
-La innovación técnica principal de este paquete no está en el modelo, sino en el runtime: ZETIC ha desarrollado Ixian Hexagon, un runtime propio para la NPU Hexagon, junto con el ZeticMLange Hexagon SDK para el Dragonwing IQ9. El paquete se ofrece en dos variantes: `v73`, que usa ambas NSP (unidades de procesamiento neuronal) del SoC y ocupa 3,20 GB, y `v73-1nsp`, que usa una sola NSP, ocupa 2,46 GB y deja la otra libre para otras cargas de trabajo. El audio de entrada se limita a 30 segundos por fragmento y se remuestrea a 16 kHz mono antes de procesarse.
+No se detalla en la información proporcionada la arquitectura interna del modelo base (tipo de transformer, mecanismos de atención, composición del dataset de entrenamiento, número de tokens ni si hubo RLHF o DPO). Tampoco se especifican innovaciones de decodificación más allá de la propia optimización del runtime Hexagon. La innovación destacable de este paquete es el runtime ixian Hexagon de ZETIC, que ejecuta el modelo sobre las NPU Hexagon del QCS9075 y ofrece dos variantes de empaquetado: una que ocupa ambas NSP y otra que usa una sola NSP dejando la otra libre para otras cargas.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) con salida de texto a partir de audio de entrada.
-- Respuesta a preguntas habladas: el modelo acepta audio como entrada y genera texto como salida.
-- Síntesis de voz (TTS) a 24 kHz mono, con salida en streaming por chunks de tipo `StreamEvent::Type::Audio`.
-- Conversación por voz (voice chat): salida simultánea de texto y audio configurando `GenerationConfig::modalities = {Modality::Text, Modality::Audio}`.
-- Conversación multi-turno mediante la interfaz CLI con el flag `-i`.
-- Entrada multimodal: texto y audio en el mismo prompt, con mensajes de sistema para condicionar la tarea (por ejemplo, "Perform ASR in English.").
-- Procesamiento local en dispositivo sin conexión a la nube, gracias al runtime Ixian Hexagon sobre la NPU del QCS9075.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes o modos de razonamiento extendido en la documentación proporcionada.
+- Reconocimiento de voz (ASR) a partir de audio WAV o PCM, con mezcla a mono y remuestreo a 16 kHz.
+- Respuesta a preguntas habladas: entrada de audio y salida de texto.
+- Síntesis de voz (TTS) a 24 kHz mono, con streaming por chunks de audio.
+- Conversación por voz (voice chat) con salida simultánea de texto y audio.
+- Conversación multi-turno mediante el modo interactivo del CLI.
+- Entrada multimodal de texto y audio en el mismo turno.
+- Procesamiento de audio de hasta 30 s por parte de audio; los audios más largos deben dividirse en varias partes.
+- Contexto ampliable hasta 131.072 posiciones (ambas NSP) o 4.096 (una NSP), con coste de memoria adicional (unos 0,4 GB más a 32.768).
+- No se documenta en la información disponible soporte de tool calling, function calling, agentes, visión ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Transcripción de voz en dispositivos edge: el modelo puede realizar ASR directamente en el Dragonwing IQ9 sin enviar audio a la nube, lo que resulta adecuado para aplicaciones con requisitos de privacidad o conectividad intermitente. La validación del paquete `v73` reportó WER 0 en cuatro clips de prueba.
-- Asistentes de voz embebidos: con voice chat y salida de audio a 24 kHz, el modelo puede gestionar interacciones habladas completas (entrada de voz, respuesta hablada) en un dispositivo portátil o industrial.
-- Interfaces de voz para equipos industriales: el QCS9075 está orientado a dispositivos Dragonwing, y el modelo puede integrarse en paneles de control o terminales que requieran dictado y respuesta hablada local.
-- Accesibilidad: conversión de texto a voz y de voz a texto en dispositivos de asistencia, con latencia local y sin dependencia de servicios externos.
-- Preguntas y respuestas sobre audio: el modelo acepta una pregunta hablada y devuelve texto, lo que permite construir sistemas de consulta por voz en kioscos o terminales.
-- Procesamiento por lotes de clips cortos: dado el límite de 30 segundos por fragmento de audio, el modelo es adecuado para transcribir o responder a grabaciones cortas, dividiendo audios largos en varias partes.
-- Prototipado de aplicaciones de voz en edge: el SDK en C++ (`zetic_llm.h`) y la CLI permiten integrar el modelo en aplicaciones linux-arm64 sobre Qualcomm Linux con relativa rapidez.
+- Asistentes de voz en dispositivos de borde: el paquete corre íntegramente en la NPU Hexagon del Dragonwing IQ9, sin nube, lo que permite asistentes con conversación por voz en equipos industriales o embebidos con requisitos de privacidad.
+- Transcripción de reuniones y notas de voz: ASR con hasta 30 s por parte de audio y contexto ampliable hasta 131.072 posiciones, adecuado para dividir grabaciones largas en segmentos y mantener el hilo de la conversación.
+- Interfaces manos libres en entornos industriales: preguntas habladas y respuestas de voz a 2,7 veces tiempo real permiten operar equipos sin pantalla ni teclado.
+- Accesibilidad: lectura en voz alta de texto mediante TTS a 24 kHz y dictado por voz para usuarios con dificultades motoras o visuales.
+- Atención al cliente en kioscos o terminales locales: conversación multi-turno con salida de texto y voz, sin depender de conectividad ni de servicios externos.
+- Traducción o dictado en campo: captura de audio y generación de texto en el propio dispositivo para entornos con red intermitente, siempre que se validen los idiomas soportados.
+- Prototipado de producto de audio: el CLI del SDK permite probar ASR, TTS y voice chat con comandos concretos antes de integrar la API C++ `zetic_llm.h`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una validación funcional del paquete `v73`: chat de texto, reconocimiento de voz con WER 0 en cuatro clips de prueba y salida de voz verificada con un reconocedor de voz, realizada entre el 31 de octubre y el 2 de noviembre de 2026 con el SDK 0.1.0. El paquete `v73-1nsp` no fue validado por separado en una sola NSP.
+Rendimiento medido por ZETIC en la misma placa Dragonwing IQ9 frente a la configuración más rápida de llama.cpp probada sobre sus NPU Hexagon:
+
+| Carga de trabajo | llama.cpp | ZETIC | Mejora |
+|---|---:|---:|---:|
+| 30 s de audio hasta el primer token | 1.430 ms | 570 ms | 2,5x |
+| Generación | 38 tok/s | 57 tok/s | 1,5x |
+| Text-to-speech | 1,0x tiempo real | 2,7x tiempo real | 2,5x |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, WER de ASR, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo exclusivo: Qualcomm Dragonwing IQ9 (QCS9075) con NPU Hexagon, sobre Qualcomm Linux (linux-arm64). El paquete no está pensado para GPU de escritorio ni para otros SoC.
-- Huella de almacenamiento: 3,20 GB para `v73` (ambas NSP) y 2,46 GB para `v73-1nsp` (una NSP); total del repositorio 5,66 GB.
-- Memoria: el contexto por defecto es de 2.048 posiciones; ampliarlo a 32.768 consume aproximadamente 0,4 GB adicionales. No se dispone de cifras de VRAM o memoria RAM total requerida.
-- No cabe en GPU de consumo convencionales (RTX 4090, etc.) porque el formato de pesos es específico del runtime Ixian Hexagon y no es compatible con llama.cpp, vLLM, Ollama ni TGI.
-- Despliegue: mediante el ZeticMLange Hexagon SDK para el Dragonwing IQ9, distribuido por separado en GitHub (https://github.com/zetic-ai/IxianHexagon). Incluye biblioteca, cabeceras, herramientas de línea de comandos y la biblioteca Hexagon DSP.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware objetivo exclusivo: Qualcomm Dragonwing IQ9 (QCS9075) con NPU Hexagon, sobre Qualcomm Linux (linux-arm64). No se ejecuta en GPU convencionales ni en CPU de propósito general.
+- Paquete `LFM3-Audio-2B.ztc` (ambas NSP): 3,20 GB.
+- Paquete `LFM3-Audio-2B-1nsp.ztc` (una NSP): 2,46 GB, deja la otra NSP libre para otras cargas.
+- Contexto por defecto de 2.048 posiciones; ampliarlo a 32.768 añade aproximadamente 0,4 GB de memoria.
+- Requiere el SDK ixian Hexagon 0.4.0 o superior; versiones anteriores no pueden leer los ficheros `.ztc`. El SDK se distribuye por separado en GitHub.
+- Opciones de despliegue: CLI `zetic_lfm3_cli` (comandos `info`, `chat`, `--tts`, `-i` para multi-turno) y API C++ `LLM` (`zetic_llm.h`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en este paquete.
+- Latencia y throughput: 570 ms hasta el primer token con 30 s de audio, 57 tok/s de generación y TTS a 2,7 veces tiempo real, según las mediciones de ZETIC.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Plataforma | Licencia | Formato |
+| Modelo | Parametros | Contexto | Despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM3-Audio-2B-IQ9 (este) | ~2B | 2.048 por defecto; hasta 131.072 en `v73` | NPU Hexagon del Dragonwing IQ9 | LFM Open License v1.0 | Paquete propietario Ixian Hexagon |
-| LiquidAI/LFM3-Audio-2B | ~2B | no disponible | GPU/CPU convencionales | LFM Open License v1.0 | Pesos originales (no disponible el detalle) |
-| Modelos ASR/TTS edge genéricos | no disponible | no disponible | CPU/NPU variadas | variable | variable |
+| ZETIC-ai/LFM3-Audio-2B-IQ9 | 2B | 2.048 por defecto; hasta 131.072 | NPU Hexagon Dragonwing IQ9 (SDK propietario) | lfm1.0 | Paquete cuantizado del modelo de Liquid AI, optimizado para borde |
+| LiquidAI/LFM3-Audio-2B | 2B | no disponible en la informacion proporcionada | GPU/CPU convencionales (formato original) | lfm1.0 | Checkpoint original sin cuantizar; referencia de calidad |
+| llama.cpp sobre Dragonwing IQ9 | 2B (mismo modelo) | no disponible | NPU Hexagon | lfm1.0 | 1.430 ms al primer token, 38 tok/s, TTS a 1,0x tiempo real |
 
-La comparación con alternativas de la misma categoría (modelos de audio any-to-any en edge) no está disponible en la información proporcionada, ya que no se han encontrado datos de rendimiento ni especificaciones de modelos comparables.
+No se dispone de datos de otros modelos de audio de tamaño similar comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware: solo funciona en el Dragonwing IQ9 (QCS9075) con el runtime Ixian Hexagon y el SDK de ZETIC; no es portable a otras plataformas.
-- El SDK no está incluido en el repositorio y debe obtenerse por separado desde GitHub, con su propia licencia.
-- Límite de 30 segundos por fragmento de audio; los audios más largos deben dividirse en varias partes.
-- El paquete `v73-1nsp` no ha sido validado por separado en una sola NSP, por lo que su comportamiento en producción es menos predecible.
-- Los pesos son una conversión derivada del checkpoint upstream, no los pesos originales; pueden existir diferencias de comportamiento respecto al modelo base.
-- Idiomas soportados no disponibles; la validación de ASR se realizó con instrucciones en inglés, pero no se especifica la cobertura multilingüe.
-- Riesgo de alucinación y sesgos: no se dispone de información específica en la documentación proporcionada.
-- Licencia LFM Open License v1.0: es necesario leer el texto completo antes de usar o redistribuir el modelo, ya que puede imponer restricciones al uso comercial.
-- No se dispone de datos de latencia, throughput ni consumo energético, lo que dificulta planificar despliegues en producción.
+- Dependencia de hardware: solo funciona en el Qualcomm Dragonwing IQ9 (QCS9075); no es portable a GPU de escritorio ni a servidores convencionales.
+- Dependencia de software: requiere el SDK ixian Hexagon 0.4.0 o superior, distribuido aparte; los ficheros `.ztc` no se pueden leer con versiones anteriores.
+- Límite de audio: máximo 30 s por parte de audio; los audios más largos deben dividirse, lo que puede romper la coherencia en transcripciones largas.
+- Idiomas: no se documentan los idiomas soportados; los ejemplos de la model card usan inglés, por lo que el rendimiento en castellano no está verificado.
+- Licencia: el modelo se distribuye bajo LFM Open License (lfm1.0), con posibles restricciones para uso comercial; es necesario revisar el fichero LICENSE antes de producción.
+- Riesgo de alucinación: no se documentan métricas de calidad (WER, fidelidad de TTS) en la información disponible, por lo que conviene validar en el dominio de uso.
+- Sesgos: no se documentan sesgos conocidos en la información proporcionada.
+- Madurez: el paquete se publicó en noviembre de 2026 y cuenta con 42 descargas y 0 likes; la validación reportada se limita a la comprobación de checksums y a la transcripción de `jfk.wav` palabra por palabra.
+- Contexto ampliado: aumentar el contexto consume memoria adicional (aproximadamente 0,4 GB a 32.768 posiciones) y puede afectar al rendimiento en el dispositivo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ZETIC-ai/LFM3-Audio-2B-IQ9
+- Modelo en Hugging Face: https://huggingface.co/ZETIC-ai/LFM3-Audio-2B-IQ9
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Audio-2B
-- Revisión upstream concreta: https://huggingface.co/LiquidAI/LFM3-Audio-2B/tree/9d49701c372d6011d900f6abb40c6b296fb706dd
-- SDK ZeticMLange Hexagon para el Dragonwing IQ9: https://github.com/zetic-ai/IxianHexagon
-- Licencia LFM Open License v1.0: incluida en el repositorio como `LICENSE`
+- Revisión del modelo base: https://huggingface.co/LiquidAI/LFM3-Audio-2B/tree/9d49701c372d6011d900f6abb40c6b296fb706dd
+- SDK ixian Hexagon: https://github.com/zetic-ai/IxianHexagon
+- Web de ZETIC: https://zetic.ai

@@ -2,119 +2,91 @@
 
 ## Resumen
 
-Lightning-30m-ft-src es un modelo de generacion de texto autoregresivo de tipo decoder-only, desarrollado por el usuario Aobangaming (firmado como AobanZ en la model card) y publicado en Hugging Face. Se presenta como un modelo "pequeno" orientado a generacion de texto conversacional y continuacion de narrativa, afinado a partir de un modelo previo denominado Aoban-2.7-L y entrenado sobre el dataset BookSum, compuesto por resumenes y texto de libros en ingles. La model card lo describe como una variante entrenada con FlashAttention y atencion multi-cabeza (MHA) sobre una GPU de consumo RTX 3050 de 6 GB.
+Lightning 30M es un modelo de lenguaje autoregresivo de tipo transformer decoder, desarrollado por el autor independiente AobanZ (usuario Aobangaming en Hugging Face). Con 28.800.512 parámetros, se posiciona como un modelo experimental de escala muy reducida, entrenado desde cero sobre el dataset BookSum (resúmenes de obras literarias) y afinado posteriormente. Su propósito declarado es la investigación, la experimentación y la generación de texto creativo breve, no la producción profesional.
 
-La relevancia de este modelo no esta en su rendimiento, sino en su naturaleza de artefacto de investigacion y experimentacion: con 4 capas, una dimension de modelo de 256, 4 cabezas de atencion y un vocabulario de aproximadamente 50.000 tokens, es un transformer deliberadamente minimo que cabe en cualquier hardware y sirve como banco de pruebas para pipelines de entrenamiento, tokenizacion y despliegue. El autor lo publica con licencia MIT y lo declara apto unicamente para investigacion, analisis y ajuste fino, no para uso profesional.
+La arquitectura emplea 4 capas transformer con un tamaño de embedding de 256 dimensiones y 4 cabezas de atención (64 dimensiones por cabeza), con una longitud de secuencia de 160 tokens y un vocabulario de aproximadamente 50.000 entradas. Incorpora FlashAttention y el optimizador AdamW, y fue entrenado en una única GPU RTX 3050 de 6 GB durante aproximadamente 1,5 horas, lo que da una idea de su escala y de las limitaciones que de ello se derivan.
 
-El repositorio no incluye resultados de benchmarks, no documenta cuantizaciones disponibles y no especifica el formato exacto de los pesos mas alla de que se requiere `trust_remote_code=True`. Ademas, la model card contiene referencias cruzadas a otros nombres ("Aoban 3.0", "Aoban-2.7-L", "Lightning-30M"), lo que sugiere que el documento se reutilizo de otros proyectos y debe interpretarse con cautela.
+El modelo es relevante únicamente como caso de estudio de entrenamiento de bajo coste y como base para experimentos de fine-tuning en dominios muy acotados. No compite con modelos de propósito general: su ventana de contexto de 160 tokens y su volumen de parámetros lo circunscriben a tareas de continuación de texto y prototipado educativo. La licencia MIT facilita su reutilización y modificación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only autoregresivo con FlashAttention y MHA |
-| Parametros totales | no disponible de forma explicita; el nombre del modelo sugiere ~30 M (con vocabulario de ~50.000 y d_model 256, la estimacion derivada de la configuracion publicada es de ~29 M, no confirmada por el autor) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 160 tokens (segun la tabla de hiperparametros de la model card) |
-| Tipos de cuantizacion | no disponible (no se publican versiones cuantizadas ni se documenta soporte) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer decoder autoregresivo (4 capas, MHA, FlashAttention) |
+| Parametros totales | 28.800.512 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 160 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente FP32/FP16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 0,8 GB y requiere `trust_remote_code=True`; no se confirma safetensors ni GGUF) |
-
-Otros hiperparametros declarados:
-
-| Parametro | Valor |
-|---|---|
-| Capas | 4 |
-| D_MODEL | 256 (64 dimensiones por cabeza) |
-| Cabezas de atencion | 4 |
-| Vocabulario | ~50.000 tokens |
-| Precision de entrenamiento | FP32 |
-| Optimizador | AdamW |
-| Learning rate | 5e-4 |
-| Batch size | 32 |
-| Modelo base | Aoban-2.7-L (finetuned from) |
-| Dataset | kmfoda/booksum |
-| Descargas / likes | 0 / 2 |
+| Formato de pesos | safetensors, PyTorch (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-Lightning es un transformer causal estandar, decoder-only, sin innovaciones arquitectonicas mas alla del uso de FlashAttention para acelerar el calculo de la atencion y de atencion multi-cabeza convencional. La configuracion es extremadamente compacta: 4 capas, d_model de 256 y 4 cabezas de 64 dimensiones cada una, con un vocabulario de aproximadamente 50.000 entradas y una longitud de secuencia de 160 tokens. La model card indica que el objetivo es ofrecer salidas rapidas y coherentes a costa de una capacidad de representacion ("embedding") limitada.
+Lightning es un transformer decoder causal de 4 capas con D_MODEL de 256, 4 cabezas de atención de 64 dimensiones cada una y un vocabulario de aproximadamente 50.000 tokens. La longitud máxima de secuencia es de 160 tokens. Utiliza FlashAttention para la atención y AdamW como optimizador, con precisión FP32, learning rate de 5e-4 y batch size de 32. El modelo se inicializó a partir de "Aoban-2.7-L" (según la model card) y se afinó sobre el dataset completo BookSum (kmfoda/booksum), que contiene resúmenes de obras literarias.
 
-El entrenamiento se realizo en dos fases: una primera etapa sobre un corpus amplio de libros y una segunda etapa de ajuste fino sobre un subconjunto menor. El dataset declarado es BookSum (`kmfoda/booksum`), orientado a resumenes de libros, con un volumen aproximado de 300 MB. Los hiperparametros documentados son precision FP32, optimizador AdamW, learning rate 5e-4 y batch size 32. No se documenta ningun proceso de alineacion (RLHF, DPO, SFT supervisado con preferencias) ni composicion detallada del dataset, numero de tokens vistos o estrategia de tokenizacion. Tampoco se especifica que tokenizador se usa, mas alla del ejemplo de codigo que invoca `tokenizers.Tokenizer.from_pretrained(model_id)`.
-
-El coste computacional declarado es minimo: 1,5 horas en una RTX 3050 de 6 GB, con una estimacion de 0,06 kg de CO2e, sobre un entorno Windows 11 con un Intel i5-10400. Esto confirma que se trata de un experimento de entrenamiento a pequena escala, no de un modelo producido con recursos industriales.
+El entrenamiento se realizó en una RTX 3050 de 6 GB durante aproximadamente 1,5 horas, con un consumo estimado de 0,06 kg de CO₂ equivalente. El proceso consistió en un entrenamiento inicial sobre un dataset grande y un posterior fine-tuning sobre un dataset más pequeño. No se documenta el número exacto de tokens de entrenamiento ni la composición detallada del dataset más allá de la referencia a BookSum. No se menciona el uso de RLHF, DPO ni técnicas de alineación adicionales. La model card indica que el modelo está diseñado para dar salidas rápidas y coherentes, con la contrapartida de un embedding limitado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, orientada a continuacion de fragmentos y respuestas conversacionales breves.
-- Generacion de narrativa y continuacion de historias, dado que el corpus de entrenamiento son libros y resumenes de libros.
-- Capacidad limitada de resumen o condensacion de texto, heredada parcialmente del dataset BookSum, aunque no hay evaluacion publicada que lo confirme.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes, razonamiento multi-paso ni planificacion.
-- No se documenta modo "thinking", vision, audio ni ninguna modalidad adicional: es exclusivamente texto.
-- Multilingue: no. La model card indica explicitamente que procesa ingles unicamente y que no puede ajustarse para otros usos.
-- Ajuste fino: el autor lo recomienda como base para ajustar en texto nuevo, por lo que la capacidad real de uso es como punto de partida para fine-tuning.
+- Generación de texto autoregresiva en inglés, orientada a continuación de prompts y texto creativo breve.
+- Conversación básica y generación de respuestas en formato conversacional, según los tags del repositorio.
+- Generación de historias y texto literario de extensión corta, dado el dominio de entrenamiento (BookSum).
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés; la model card restringe explícitamente el uso a texto en inglés.
+- No dispone de modo thinking, visión, audio ni otras capacidades multimodales.
+- No se documentan capacidades de código ni matemáticas.
 
 ## Casos de uso
 
-- Prototipado y docencia sobre transformers: por su tamano (4 capas, d_model 256) es adecuado para explicar el funcionamiento interno de un decoder causal, inspeccionar matrices de atencion y experimentar con tokenizacion sin necesidad de GPU dedicada.
-- Continuacion de texto narrativo en demos: dado su entrenamiento sobre BookSum, puede generar continuaciones de fragmentos literarios breves para demostraciones o entornos de prueba, siempre que la entrada quepa en 160 tokens.
-- Base para ajuste fino en dominios concretos: el autor recomienda explicitamente el fine-tuning; un equipo puede partir de este checkpoint para adaptarlo a un estilo o vocabulario especifico (por ejemplo, descripciones de producto o texto tecnico interno) con costes de computo minimos.
-- Generacion de datos sinteticos de baja calidad para pruebas de pipeline: util para rellenar fixtures y validar etapas de preprocesado, formateo o evaluacion sin depender de APIs externas.
-- Validacion de infraestructura de despliegue: sirve para probar extremo a extremo un flujo de carga con `trust_remote_code=True`, verificacion de tokenizador, generacion con `temperature`, `top_k` y `top_p`, y monitorizacion de latencia antes de escalar a modelos mayores.
-- Inferencia en entornos sin GPU: con ~30 M de parametros, el modelo puede ejecutarse en CPU o en dispositivos de borde para pruebas de concepto de generacion de texto en tiempo real.
-- Experimentos de eficiencia y cuantizacion: es un candidato comodo para medir el impacto de FP32 frente a FP16 o INT8 en latencia y uso de memoria, y para probar conversiones a formatos alternativos.
-- Evaluacion de riesgos y sesgos en modelos pequenos: util como caso de estudio de como un corpus de libros introduce sesgos de estilo, epoca y registro en un modelo con escasa capacidad de generalizacion.
+- Experimentación educativa en entrenamiento de transformers: el modelo sirve para estudiar el flujo completo de entrenamiento, desde la tokenización hasta la generación, con un coste computacional mínimo y en hardware de consumo.
+- Generación de continuaciones literarias breves: dado su entrenamiento sobre BookSum, puede producir fragmentos de texto narrativo coherente en prompts cortos, útil para prototipos de escritura creativa.
+- Fine-tuning en dominios acotados: su licencia MIT y su reducido tamaño permiten adaptarlo a corpus específicos (por ejemplo, resúmenes de un género concreto) en una sola GPU de consumo.
+- Pruebas de pipelines de inferencia: sirve como modelo de prueba para validar integraciones con Hugging Face Transformers, tokenizers personalizados y despliegues ligeros antes de escalar a modelos mayores.
+- Demostraciones de generación de texto en entornos con recursos limitados: puede ejecutarse en CPU o en GPU integradas para talleres y demostraciones docentes.
+- Investigación sobre sesgos y alucinación en modelos pequeños: su escala reducida facilita el análisis controlado de fallos de coherencia y repetición en contextos de 160 tokens.
+- Base para modelos de continuación de texto en aplicaciones de nicho: con fine-tuning adicional, puede emplearse en autocompletado de frases o sugerencias dentro de herramientas de escritura muy específicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K, perplexity ni ninguna otra evaluacion cuantitativa, y la busqueda web realizada no ha devuelto resultados relevantes sobre este modelo (los resultados obtenidos correspondian a tutoriales de Windows y no guardan relacion con el modelo).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~30 M de parametros, los pesos en FP32 ocupan aproximadamente 120 MB; en FP16, unos 60 MB; en INT8, alrededor de 30 MB. Sumando activaciones y buffers para una secuencia de 160 tokens, el consumo total se mantiene muy por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente. Funciona sobradamente en RTX 3050, RTX 3060, RTX 4090, T4, A100 o H100; ninguna de estas ultimas aporta ventaja practica por el reducido tamano del modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo de los ultimos diez anos, e incluso en CPU sin aceleracion dedicada.
-- Opciones de despliegue: la via documentada es `transformers` con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)` y un tokenizador cargado con la libreria `tokenizers`. No se documenta soporte oficial para vLLM, TGI, llama.cpp, Ollama ni LM Studio; llama.cpp u Ollama requeririan una conversion a GGUF que no se ha publicado. El tag `custom_code` implica que es necesario habilitar codigo remoto, lo que anade riesgo de seguridad en despliegues de produccion.
-- Latencia y throughput estimados: no se publican mediciones. Por el tamano del modelo, la latencia por token en GPU moderna seria del orden de milisegundos y el throughput muy alto, pero se trata de una estimacion basada en el numero de parametros, no de un dato medido.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (28,8 M de parámetros ocupan aproximadamente 115 MB en FP32 y 58 MB en FP16), más el overhead del runtime y del tokenizer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el propio autor entrenó el modelo en una RTX 3050 de 6 GB. Funciona también en CPU.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1050, RTX 3050, RTX 4060 o inferiores, así como en GPUs integradas.
+- Opciones de despliegue: Hugging Face Transformers con `trust_remote_code=True` (requerido por el código personalizado), y potencialmente llama.cpp u Ollama si se generan pesos GGUF, aunque no se documenta conversión oficial.
+- Latencia y throughput estimados: no disponibles; por el tamaño del modelo, la latencia debería ser de milisegundos por token en GPU moderna, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de Lightning, por lo que la comparacion se limita a caracteristicas estructurales. Los datos de los modelos alternativos provienen de su documentacion publica y no han sido verificados en esta busqueda; deben confirmarse antes de citarlos.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Lightning 30M (este modelo) | 28,8 M | 160 tokens | MIT | Hugging Face | Entrenado en BookSum, solo inglés |
+| GPT-2 small | 124 M | 1.024 tokens | MIT | Hugging Face | Referencia clásica de modelos pequeños; 4 veces más parámetros y contexto muy superior |
+| TinyLlama 1.1B | 1.100 M | 2.048 tokens | Apache 2.0 | Hugging Face | Modelo pequeño de propósito general con contexto y capacidades muy superiores |
+| DistilGPT-2 | 82 M | 1.024 tokens | MIT | Hugging Face | Destilado de GPT-2, más pequeño que GPT-2 small y con contexto amplio |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Lightning-30m-ft-src | ~30 M (segun nombre y configuracion publicada) | 160 tokens | MIT | Hugging Face, requiere `trust_remote_code` |
-| GPT-2 small | 124 M | 1.024 tokens | MIT modificada | Ampliamente disponible, multiples formatos y cuantizaciones |
-| TinyStories-33M | 33 M | 1.024 tokens (arquitectura tipo GPT-Neo) | no verificada en esta busqueda | Hugging Face |
-| Pythia-70M | 70 M | 2.048 tokens | Apache-2.0 | Hugging Face, con suite completa de checkpoints |
-
-Frente a estas alternativas, Lightning destaca negativamente en longitud de contexto (160 tokens frente a 1.024 o 2.048) y en madurez del ecosistema (sin cuantizaciones publicadas, sin benchmarks, sin soporte en motores de inferencia habituales). Su ventaja relativa es el tamano minimo y el coste de entrenamiento declarado (1,5 horas en una RTX 3050).
+La comparación evidencia que Lightning 30M es sustancialmente más pequeño y con una ventana de contexto mucho más reducida que las alternativas habituales de la categoría de modelos pequeños. Su principal ventaja es el coste de entrenamiento mínimo y la licencia permisiva; su desventaja es la limitación severa de contexto y capacidad.
 
 ## Limitaciones y advertencias
 
-- La model card es internamente inconsistente: mezcla los nombres "Lightning", "Aoban 3.0" y "Aoban-2.7-L", y enlaza un repositorio de descarga distinto (`Aobangaming/Lightning-30M`). Esto dificulta saber a que checkpoint concreto se refiere cada afirmacion.
-- No hay ninguna evaluacion cuantitativa publicada, ni siquiera perplexity sobre el conjunto de validacion. No es posible estimar su calidad relativa de forma objetiva.
-- Longitud de contexto de solo 160 tokens: cualquier caso de uso que requiera memoria conversacional o documentos largos queda descartado.
-- Entrenado exclusivamente en ingles; el autor afirma que no puede ajustarse para otros usos ni idiomas. No hay capacidades multilingues.
-- Corpus de entrenamiento reducido (300 MB de libros): alta probabilidad de sobreajuste al dominio literario, vocabulario sesgado hacia el registro de los libros y reproduccion de sesgos de epoca, genero y cultura presentes en esas fuentes.
-- Riesgo elevado de alucinacion, repeticion y salidas incoherentes. El propio autor advierte de salidas "incompletas, inexactas, repetitivas o no relacionadas con la entrada".
-- No apto para consejo profesional, redaccion real ni cargas de trabajo intensivas, segun la model card.
-- Requiere `trust_remote_code=True` (tag `custom_code`), lo que implica ejecutar codigo del autor al cargar el modelo; conviene auditar el repositorio antes de usarlo en entornos compartidos o de produccion.
-- No se ha publicado ningun formato cuantizado (GGUF, AWQ, GPTQ) ni pesos en safetensors confirmados, lo que complica el despliegue en herramientas estandar.
-- Licencia MIT: permite uso comercial y modificacion, pero la falta de garantias y la baja calidad de salida hacen desaconsejable su uso en produccion.
-- Posible solapamiento de contenido con obras protegidas por derechos de autor en el dataset subyacente (BookSum deriva de libros); conviene revisar las condiciones del dataset antes de reutilizar salidas con fines comerciales.
-- El repositorio tiene 0 descargas y 2 likes, y las fechas de creacion y actualizacion indicadas en los metadatos (2026-09-12) son posteriores a la fecha de consulta habitual, lo que sugiere un problema de metadatos o un repositorio de prueba.
+- Sesgos conocidos: al entrenarse exclusivamente sobre BookSum, el modelo puede reflejar sesgos presentes en resúmenes literarios; no se documenta ninguna mitigación.
+- Riesgo de alucinación: la model card advierte explícitamente de que las salidas pueden ser incompletas, inexactas, repetitivas o no relacionadas con la entrada.
+- Limitación de contexto: la ventana de 160 tokens restringe severamente la coherencia en conversaciones multi-turno y en documentos largos.
+- Limitación de idioma: solo procesa inglés; la model card indica que no debe afinarse para otros usos como robótica.
+- Restricciones de licencia: la licencia MIT permite uso comercial, pero la model card desaconseja el uso para asesoramiento profesional, escritura real o trabajos pesados.
+- Caveat para producción: el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; debe auditarse antes de desplegarlo.
+- Riesgo de sobrecarga: la model card advierte de que un uso intensivo puede provocar salidas corruptas o desinformación si se integra en aplicaciones mayores.
+- Inconsistencias en la documentación: la model card menciona nombres como "Aoban 3.0" y "Aoban-2.7-L" que no coinciden con el identificador del modelo, lo que dificulta la trazabilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aobangaming/lightning-30m-ft-src
-- Repositorio de descarga citado en la model card: https://huggingface.co/Aobangaming/lightning-30m-ft
-- Repositorio alternativo citado: https://huggingface.co/Aobangaming/Lightning-30M/tree/main
-- Dataset de entrenamiento BookSum: https://huggingface.co/datasets/kmfoda/booksum
-- Articulo sobre estimacion de emisiones citado en la model card: https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental en machine learning: https://mlco2.github.io/impact
-- Modelo base "Aoban-2.7-L": enlace no disponible, no se proporciona URL en la model card.
-- Repositorio de codigo, paper o demo adicional: no disponible.
-- Resultados de busqueda web sobre el modelo: no se han encontrado enlaces relevantes; las busquedas devolvieron unicamente tutoriales de Windows sin relacion con el modelo.
+- Repositorio alternativo citado en la model card: https://huggingface.co/Aobangaming/lightning-30m-ft
+- Descarga de pesos: https://huggingface.co/Aobangaming/Lightning-30M/tree/main
+- Dataset BookSum: https://huggingface.co/datasets/kmfoda/booksum
+- Paper de estimación de emisiones (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental: https://mlco2.github.io/impact

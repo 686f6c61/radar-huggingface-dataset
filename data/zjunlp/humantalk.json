@@ -5,7 +5,7 @@
   "author": "zjunlp",
   "url": "https://huggingface.co/zjunlp/HumanTalk",
   "created_at": "2026-12-06T09:30:28.000Z",
-  "updated_at": "2026-12-07T11:35:35.000Z",
+  "updated_at": "2026-12-08T12:33:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube",
-      "url": "https://fr.youtube.com/",
-      "snippet": "Profitez des vidéos et de la musique que vous aimez, mettez en ligne des contenus originaux, et partagez-les avec vos amis, vos …"
-    },
-    {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/",
-      "snippet": "Explore and share videos, music, and more on YouTube, the leading platform for online video streaming and sharing."
-    },
-    {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/feed/accueil",
-      "snippet": "AboutPressCopyrightContact usCreatorsAdvertiseDevelopersTermsPrivacyPolicy & SafetyHow YouTube worksTest new …"
-    },
-    {
-      "title": "YouTube — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/YouTube",
-      "snippet": "YouTube, prononcé en français [ ju.tyb] Écouter ⓘ ou [ ju.tjub], est la principale plateforme de vidéos en ligne en Occident, sous …"
-    },
-    {
-      "title": "- YouTube",
-      "url": "https://www.youtube.com/watch?v=M_ytB..",
-      "snippet": "Enjoy videos and music, upload original content, and share it with friends, family, and the world on YouTube."
-    }
-  ]
+  "sources": []
 }

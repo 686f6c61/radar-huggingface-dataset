@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "MachinePulseAI/karpo-decision-31B-NVFP4",
+  "slug": "machinepulseai-karpo-decision-31b-nvfp4",
+  "author": "MachinePulseAI",
+  "url": "https://huggingface.co/MachinePulseAI/karpo-decision-31B-NVFP4",
+  "created_at": "2026-12-08T13:33:18.000Z",
+  "updated_at": "2026-12-08T14:01:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "decision-model",
+    "decision-index",
+    "system-one",
+    "nvfp4",
+    "fp4",
+    "compressed-tensors",
+    "text-classification",
+    "base_model:MachinePulseAI/karpo-decision-31B",
+    "base_model:quantized:MachinePulseAI/karpo-decision-31B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 31273088876,
+  "parameters_human": "31.27B",
+  "storage_bytes": 20484460250,
+  "storage_human": "20.5 GB",
+  "context_length": null,
+  "base_model": "MachinePulseAI/karpo-decision-31B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "typed decision (choice / noul / score)",
+      "dataset": "Decision Index 0.3 public suite (140,178 scored requests; the index averages 37 benchmarks)",
+      "metric": "Decision Index 0.3, public index (own run of the official kit)",
+      "value": 74.66
+    }
+  ],
+  "sources": []
+}

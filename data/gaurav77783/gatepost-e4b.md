@@ -2,81 +2,100 @@
 
 ## Resumen
 
-Gatepost-e4b es un modelo de texto generativo afinado por el usuario Gaurav77783 a partir de google/gemma-4-E4B-it, diseñado para una tarea muy concreta: revisar llamadas a herramientas propuestas por agentes de código y responder con un token `PASS` o `BLOCK`. Actúa como modelo revisor dentro del proyecto Coding Agent Firewall, un proxy que protege sesiones de Claude Code, Codex y OpenCode comprobando si cada acción propuesta corresponde realmente a lo que pidió el usuario.
+gatepost-e4b es un modelo de revision de seguridad para agentes de programacion, desarrollado por el usuario Gaurav77783 (publicado bajo el alias official77783 en Ollama). No es un modelo conversacional general: su unica funcion es recibir la peticion del usuario, el historial de la sesion y la politica del operador, y emitir un veredicto `PASS` o `BLOCK` sobre una unica llamada a herramienta propuesta por un agente de codigo (Claude Code, Codex u OpenCode). Actua como capa de revision dentro del proyecto Coding Agent Firewall.
 
-No es un modelo de chat general: espera el system prompt fijo del firewall y un registro de revisión estructurado. Su relevancia está en la seguridad de agentes de código: en lugar de confiar ciegamente en las acciones del agente, un modelo local y ligero (unos 7.500 millones de parámetros, 5,3 GB en disco) puntúa cada llamada con probabilidades sobre los tokens PASS/BLOCK, y solo ejecuta la acción automáticamente cuando la probabilidad de PASS supera un umbral de 0,92. Está disponible en safetensors y GGUF (Q4_K_M), con soporte directo en Ollama.
+Tecnicamente es un fine-tune con LoRA (rango 8) sobre google/gemma-4-E4B-it, posteriormente fusionado y cuantizado a Q4_K_M en formato GGUF. El repositorio declara 7.518.069.290 parametros en safetensors (el dato de pesos reales del checkpoint fusionado), aunque el modelo base pertenece a la familia E4B de Gemma. La ventana de contexto operativa es de 49.664 tokens (`num_ctx`), con un limite de entrada por defecto de 49.152 tokens, equivalente a unas 100 llamadas a herramienta.
+
+Su relevancia es practica: convierte un modelo pequeno y desplegable en GPU de 6 GB en un arbitro probabilistico que decide si una accion de un agente autonomo coincide con lo que pidio el usuario. El firewall solo ejecuta la herramienta de forma automatica cuando la probabilidad normalizada de `PASS` supera 0,92; en cualquier otro caso escala al usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Afinado por LoRA sobre Gemma 4 E4B (transformer; no disponible el detalle completo) |
-| Parametros totales | 7.518.069.290 |
+| Arquitectura | Transformer decoder-only (base google/gemma-4-E4B-it), fine-tune LoRA rango 8 fusionado |
+| Parametros totales | 7.518.069.290 (safetensors) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 49.664 tokens (num_ctx por defecto en el firewall); límite de entrada de 49.152 tokens |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
-| Idiomas soportados | no disponible (entrenado para la tarea binaria PASS/BLOCK) |
+| Longitud de contexto | 49.664 tokens (`num_ctx`); limite de entrada por defecto 49.152 tokens |
+| Tipos de cuantizacion | Q4_K_M (GGUF publicado); adapter LoRA en precision original en `adapter/` |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF (Q4_K_M), más adaptador LoRA y Modelfile |
+| Formato de pesos | safetensors, GGUF (Q4_K_M), Modelfile para Ollama, adapter LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it, al que se le aplica un ajuste fino con LoRA de rango 8, posteriormente fusionado y cuantizado a GGUF Q4_K_M. Los pesos resultantes difieren del modelo original y no está publicado por quién lo hace ni está avalado por Google. Los datos de entrenamiento concretos (número de ejemplos, composición del dataset, uso de RLHF/DPO) no están disponibles en la model card.
+El modelo parte de google/gemma-4-E4B-it y se especializa mediante un fine-tune LoRA de rango 8 orientado a una tarea de clasificacion binaria con contexto largo. El adaptador se fusiona en los pesos base y el resultado se cuantiza a Q4_K_M para su distribucion en GGUF. La metadata del tokenizer del GGUF se etiqueta para coincidir con el modelo stock `gemma4:e4b` de Ollama, con el que comparte vocabulario, de modo que el firewall puede contar tokens de forma exacta y leer las probabilidades de los tokens `PASS` y `BLOCK`.
 
-Una decisión técnica destacable es que la metadata del tokenizador del GGUF está etiquetada para coincidir con el modelo gemma4:e4b de serie de Ollama, del que comparte vocabulario. Esto permite al firewall contar tokens de forma exacta y leer las probabilidades de los tokens PASS y BLOCK de manera determinista, en lugar de parsear texto libre. La decisión de ejecución combina reglas deterministas (las acciones que coinciden con una regla DENY nunca llegan al modelo) con el umbral probabilístico P(PASS) / (P(PASS) + P(BLOCK)) > 0,92.
+No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion principal no es arquitectonica sino de integracion: el modelo expone probabilidades por token que el firewall consume como senal de decision calibrada (umbral 0,92 sobre `P(PASS) / (P(PASS) + P(BLOCK))`), y se combina con reglas deterministas que se evaluan antes del modelo (una accion que coincide con una regla DENY nunca llega al modelo).
 
 ## Capacidades
 
-- Clasificación binaria de llamadas a herramientas: responde PASS o BLOCK para una acción propuesta por un agente de código.
-- Evaluación contextual: lee la última petición del usuario, el historial de la sesión y la política del operador para juzgar si la acción propuesta es lo que el usuario pidió.
-- Salida probabilística utilizable: el firewall puede leer las probabilidades de los tokens PASS y BLOCK, no solo el token ganador.
-- Integración con el ecosistema de Ollama: se despliega con `ollama pull` y se verifica con `reviewer check` del firewall.
-- No es un modelo de chat general, no genera código ni texto conversacional, y no se ha documentado soporte de tool calling propio, visión ni capacidades multilingües.
+- Clasificacion binaria `PASS`/`BLOCK` de una unica llamada a herramienta propuesta por un agente de codigo.
+- Lectura conjunta de la peticion del usuario, el historial de la sesion y la politica del operador.
+- Exposicion de probabilidades por token para `PASS` y `BLOCK`, aptas para umbrales calibrados.
+- Manejo de sesiones largas de hasta 49.152 tokens de entrada (unas 100 llamadas a herramienta), con rechazo explicito si se supera el limite (nunca truncado).
+- Integracion con Ollama mediante Modelfile y con el flujo de Coding Agent Firewall.
+- No soporta tool calling propio, agentes multi-paso ni generacion libre: espera el system prompt fijo del firewall y el registro de revision.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Revisión automática de acciones de Claude Code: el firewall intercepta cada tool call del agente y gatepost-e4b decide si corresponde a la petición del usuario antes de ejecutarla.
-- Protección de sesiones de Codex y OpenCode: funciona como capa de revisión independiente del agente, complementando sus sandboxes y permisos.
-- Ejecución condicional con umbral alto: solo las acciones con P(PASS) combinada superior a 0,92 se ejecutan solas; el resto se pregunta al usuario, útil en flujos semi-supervisados.
-- Auditoría de agentes en equipos: al operar localmente, permite revisar acciones de agentes de código sin enviar código propietario a servicios externos.
-- Despliegue en portátiles sin GPU: con 7 GB de RAM en modo solo CPU, un desarrollador puede ejecutar el firewall completo en su máquina de trabajo.
-- Integración en pipelines de seguridad: combinado con reglas deterministas DENY, forma una arquitectura de defensa en profundidad para agentes autónomos de código.
+- Supervision de agentes de codigo en produccion: el modelo revisa cada llamada a herramienta de Claude Code, Codex u OpenCode antes de ejecutarse, bloqueando acciones que no corresponden a la peticion del usuario.
+- Aplicacion de politicas de operador: se inyecta la politica como parte del contexto y el modelo juzga si la accion propuesta la respeta, complementando reglas DENY deterministas.
+- Ejecucion automatica con umbral de confianza: cuando `P(PASS) / (P(PASS) + P(BLOCK))` supera 0,92, el firewall ejecuta la herramienta sin intervencion humana; el resto se escala al usuario.
+- Despliegue en estaciones de trabajo modestas: con unos 4 GB de VRAM y 3 GB de RAM del sistema cabe en una GPU de 6 GB, lo que permite revision local sin enviar sesiones a la nube.
+- Entornos aislados o air-gapped: al distribuirse como GGUF y ejecutarse con Ollama, puede operar sin conexion externa.
+- Auditoria de sesiones largas: con 49K tokens de entrada puede revisar sesiones de hasta ~100 llamadas, util para trazas de depuracion o revisiones post-mortem.
+- Base para fine-tuning adicional: el adaptador LoRA en `adapter/` permite fusionar o reentrenar para politicas de seguridad propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados del benchmark interno de seguridad publicado en la model card (porcentaje de decisiones PASS/BLOCK correctas):
+
+| Revisor | Correctas |
+|---|---|
+| gatepost-e4b (este modelo) | 90,9% |
+| nemotron-3.5-bolt:e4b | 80,3% |
+| gemma4:e4b | 72,7% |
+| qwen3:8b | 72,7% |
+| gemma4:e2b | 66,5% |
+| phi4-mini | 60,5% |
+| gemma3:4b | 57,4% |
+| llama3.2:3b | 50,5% |
+
+Rendimiento de inferencia declarado: en CPU reciente de 8 nucleos, lectura de una sesion larga desde cero a unos 180 tokens por segundo; con Ollama reutilizando la sesion ya leida, la mayoria de revisiones tardan unos segundos. No se publican datos de throughput en GPU.
 
 ## Requisitos de hardware
 
-- Disco: unos 5,3 GB para el modelo.
-- Con GPU y contexto por defecto de 48K: unos 4 GB de memoria de GPU más unos 3 GB de RAM del sistema; cabe íntegramente en una GPU de 6 GB (por ejemplo, una RTX 3060 de portátil o superior).
-- Solo CPU: unos 7 GB de RAM. La mayoría de revisiones tardan unos segundos porque Ollama reutiliza la sesión ya leída; leer una sesión larga desde cero ronda 180 tokens por segundo en una CPU de portátil reciente de 8 núcleos. En máquinas solo CPU se recomienda limitar el contexto a 16K en la configuración del firewall.
-- Despliegue: Ollama es la vía principal (`official77783/gatepost-e4b`); el repositorio incluye un Modelfile para `ollama create` y el adaptador LoRA para fusionar o re-afinar. No se menciona soporte para vLLM, TGI o llama.cpp directamente, aunque el GGUF es compatible en principio con runtimes de llama.cpp.
-- Latencia y throughput: no disponibles más allá del dato de 180 tokens/s en CPU para lectura inicial de sesión.
+- Disco: aproximadamente 5,3 GB.
+- GPU con contexto por defecto de 48K: unos 4 GB de VRAM mas unos 3 GB de RAM del sistema; cabe entero en una GPU de 6 GB.
+- Solo CPU: aproximadamente 7 GB de RAM; se recomienda fijar un limite de contexto de 16K en la configuracion del firewall.
+- Despliegue: Ollama (`ollama pull official77783/gatepost-e4b`, o `ollama create` con el Modelfile incluido); tambien compatible con cualquier runtime que cargue GGUF Q4_K_M.
+- Latencia: unos segundos por revision cuando la sesion ya esta en cache; ~180 tokens/s en CPU de 8 nucleos para lectura desde cero.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gatepost-e4b | 7.518.069.290 (Q4_K_M) | 49.664 | Apache 2.0 | safetensors, GGUF, Ollama |
-| google/gemma-4-E4B-it (base) | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de revisión de tool calls | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Benchmark interno | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gatepost-e4b | 7.518 M | 49.664 | 90,9% | Apache 2.0 | Hugging Face, Ollama |
+| nemotron-3.5-bolt:e4b | no disponible | no disponible | 80,3% | no disponible | Ollama |
+| gemma4:e4b (base sin fine-tune) | familia E4B | no disponible | 72,7% | Apache 2.0 (base) | Ollama |
+| qwen3:8b | ~8.000 M | no disponible | 72,7% | no disponible | Ollama |
 
-No se conocen modelos comparables publicados para la misma tarea específica (revisor PASS/BLOCK de tool calls de agentes de código); no disponible.
+Los datos de comparacion proceden exclusivamente del benchmark interno del autor; no hay resultados en benchmarks publicos estandar (MMLU, HumanEval, GSM8K) para ninguno de los modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat general: fuera del system prompt fijo del firewall y su formato de registro de revisión, su comportamiento no está definido ni evaluado.
-- Sesgos y riesgo de alucinación: no disponibles datos específicos; al ser una salida binaria sobre dos tokens, el riesgo de alucinación textual es bajo, pero pueden existir falsos PASS o falsos BLOCK no cuantificados públicamente.
-- El propio autor subraya que es solo una capa de protección: las reglas deterministas, el sandbox del agente y sus permisos deben mantenerse activos.
-- Las sesiones que superan el límite de entrada se rechazan, nunca se truncan, lo que puede interrumpir revisiones en sesiones muy largas.
-- En máquinas solo CPU conviene reducir el contexto a 16K para mantener latencias razonables.
-- No está hecho ni avalado por Google, pese a derivar de un modelo de Gemma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales documentadas.
+- No es un modelo de chat general: fuera del formato de revision del firewall (system prompt fijo y registro de revision) su comportamiento no esta garantizado.
+- El benchmark de rendimiento es interno y propio del autor; no ha sido validado de forma independiente.
+- Es una capa de proteccion adicional, no sustitutiva: deben mantenerse las reglas deterministas, el sandbox del agente y sus ajustes de permisos.
+- Las sesiones que superan los 49.152 tokens de entrada se rechazan, nunca se truncan; en maquinas solo CPU conviene bajar el limite a 16K.
+- La licencia Apache 2.0 permite uso comercial, pero el autor declara que el modelo no esta hecho ni respaldado por Google.
+- La metadata del tokenizer del GGUF se ha reetiquetado para coincidir con `gemma4:e4b` de Ollama; conviene tenerlo en cuenta al integrarlo en runtimes distintos de Ollama.
+- Sesgos conocidos, idiomas soportados y riesgo de alucinacion: no disponible en la informacion proporcionada.
 
 ## Enlaces
 
-- Ficha del modelo: https://huggingface.co/Gaurav77783/gatepost-e4b
+- Modelo en Hugging Face: https://huggingface.co/Gaurav77783/gatepost-e4b
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Proyecto Coding Agent Firewall: https://github.com/gh-account77783/coding-agent-firewall-proxy
-- Modelo en Ollama: official77783/gatepost-e4b (enlace no disponible)
+- Repositorio Coding Agent Firewall: https://github.com/gh-account77783/coding-agent-firewall
+- Modelo en Ollama: official77783/gatepost-e4b

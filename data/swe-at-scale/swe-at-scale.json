@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SWE: Championing Engineers and Advancing Inclusion for 75 Years",
-      "url": "https://swe.org/",
-      "snippet": "SWE Learning supports every step of your career with tailored programs, expert-led courses, and industry-recognized credentials, …"
-    },
-    {
-      "title": "DeepSWE",
-      "url": "https://deepswe.datacurve.ai/",
-      "snippet": "Sep 22, 2026 · Real-world complexity: Prompts are ~half the length of SWE-bench Pro's, yet solutions require 5.5x more code and …"
-    },
-    {
-      "title": "Nos Catalogues | sweeek",
-      "url": "https://www.sweeek.fr/cms/catalogue-sweeek",
-      "snippet": "Retrouvez les catalogues de sweeek ! Découvrez les dernières inspirations déco, canapés, luminaires et meubles pour toute la maison."
-    },
-    {
-      "title": "SWE — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/SWE",
-      "snippet": "Sigle SWE est un sigle pouvant désigner : Shallow water equations, en français : Équations de Barré de Saint-Venant ; Society of …"
-    },
-    {
-      "title": "Join SWE Europe's Global Network for Women in Tech & Engineering",
-      "url": "https://swe.org/europe/",
-      "snippet": "Gender parity in STEM is still decades away. SWE supports individuals and organisations working to close the gap. SWE …"
-    }
-  ]
+  "sources": []
 }

@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "self-use male model - Free AI LORA | TensorHub Art",
-      "url": "https://tensorhub.art/models/886492416004107308",
-      "snippet": "Download self-use male model - free LORA SDXL 1.0 AI model on TENSORHUB ART. MALE CHARACTER, SDXL, STYLE. By YUI"
-    },
-    {
-      "title": "yui - AI Art Model | PixAI",
-      "url": "https://pixai.art/en/model/1792730872704391327",
-      "snippet": "Generate stunning anime art with the &#x27;yui&#x27; model on PixAI. Browse artworks made with this model and try it free."
-    },
-    {
-      "title": "Candydoll - Yuliya Zabihalyuk - Free AI LORA | Tensor.Art",
-      "url": "https://tensor.art/models/752877208567131062",
-      "snippet": "Download Candydoll - free LORA SD 1.5 AI model on TENSOR. TWEEN GIRL, CANDYDOLL, WOMAN. By Hani Hebe Bali"
-    },
-    {
-      "title": "YUI - Best AI Art & Models | Tensor.Art",
-      "url": "https://tensor.art/u/871218678002134960",
-      "snippet": "Explore YUI&#x27;s AI creations on TENSOR self-use male model-self-use male model"
-    },
-    {
-      "title": "Yui - 2025-10-27 02:47:48 - Free AI Model | TensorHub Art",
-      "url": "https://tensorhub.art/models/924551864970661810",
-      "snippet": "Version Detail Uploaded Oct 27, 2025 3:33 AMTrained by Tensor Base Model Pony Epoch 10 Trigger Words Yui mature female long hair grey hair yellow eyes mole under eye"
-    }
-  ]
+  "sources": []
 }

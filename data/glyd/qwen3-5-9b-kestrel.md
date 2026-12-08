@@ -2,107 +2,109 @@
 
 ## Resumen
 
-Qwen3.5-9B-kestrel es una cuantizacion con perdida (lossy) del modelo Qwen/Qwen3.5-9B, publicada por el usuario glyd dentro de su propio catalogo de niveles de compresion. El nivel "kestrel" mantiene aproximadamente 6,54 bits por peso, lo que reduce el peso del modelo de 16,68 GiB en bf16 a 6,82 GiB, es decir, un 59 % menos de espacio en disco y en memoria. No es una cuantizacion sin perdida: el propio autor lo indica explicitamente en la model card.
+Qwen3.5-9B-kestrel es una cuantización con pérdida del modelo Qwen/Qwen3.5-9B publicada por el usuario glyd dentro de su familia de niveles de compresión (penguin, kestrel, swift). Reduce el peso de 17,9 GB en bf16 a 7,3 GB, un 59% menos, manteniendo unos 6,5 bits por peso y una divergencia KL de 0,0147 frente al original medida sobre WikiText-2. El checkpoint se generó cuantizando una sola vez los pesos bf16 originales del modelo base.
 
-El interes de esta ficha es doble. Por un lado, documenta un formato de compresion alternativo a GGUF o AWQ, ligado a un motor propietario (Glyd), que exige Linux con GPU NVIDIA, driver 580 o superior y la version 0.29.3 o posterior de la CLI glyd. Por otro, sirve como caso de estudio de un modelo publicado con metadatos incompletos: no se declaran contexto, idiomas, arquitectura detallada ni benchmarks, y el contador de parametros que muestra el Hub (7,29 B) no coincide con el numero real de parametros del modelo (8.953.803.264), porque el Hub cuenta cada byte empaquetado como un parametro.
+El modelo subyacente es un transformer de Qwen con 8.953.803.264 parámetros según la model card (el recuento real en safetensors es de 7.285.080.730 tensores empaquetados), orientado a generación de texto y conversación. Esta variante conserva únicamente la parte de texto: el componente de visión del modelo base no está incluido. Su interés práctico está en que permite ejecutar un modelo de casi 9B con contexto de 32k en GPUs de consumo como la RTX 4090, a 122 tokens por segundo y con 8,6 GB de memoria en uso.
 
-El modelo base es Qwen3.5-9B (licencia apache-2.0), y esta cuantizacion hereda esa licencia para los pesos. Sin embargo, el motor necesario para ejecutarla es BUSL-1.1: gratuito para uso personal y no comercial en equipos propios, y sujeto a licencia de pago para uso comercial. Este detalle es critico para cualquier evaluacion de produccion.
+La relevancia es doble: por un lado demuestra una compresión agresiva con degradación mínima en tareas de razonamiento matemático (GSM8K pasa de 95,5% en bf16 a 95,8% en kestrel); por otro, está atada a un motor propietario de inferencia (Glyd), lo que limita su portabilidad frente a otras cuantizaciones estándar como GGUF o AWQ.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se documenta en la model card; derivada del modelo base Qwen/Qwen3.5-9B) |
-| Parametros totales | 8.953.803.264 parametros segun la model card; el Hub muestra 7.285.080.730 porque cuenta cada byte empaquetado como un parametro |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | kestrel: aproximadamente 6,54 bits por peso (lossy). El tag del repo indica "8-bit" |
+| Arquitectura | Transformer (Qwen3.5), cuantizacion de pesos con perdida |
+| Parametros totales | 8.953.803.264 (modelo base); 7.285.080.730 en safetensors empaquetados |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 32k tokens (soportado en RTX 4090, L40S, RTX A6000 y RTX 2000 Ada) |
+| Tipos de cuantizacion | Aproximadamente 6,5 bits por peso (etiquetado como "8-bit" en el Hub por contar bytes empaquetados) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 para los pesos; el motor Glyd es BUSL-1.1 (uso comercial requiere licencia) |
-| Formato de pesos | safetensors con empaquetado propio de Glyd; no compatible con vLLM ni transformers |
-| Modelo base | Qwen/Qwen3.5-9B (commit c202236235762e1c871ad0ccb60c8ee5ba337b9a) |
-| Tamano del repositorio | 7,3 GB |
-| Tamano en memoria (pesos) | 6,82 GiB (frente a 16,68 GiB en bf16) |
-| Motor de inferencia | Glyd (`glyd run`), version 0.29.3 o superior |
-| Requisitos de plataforma | Linux con GPU NVIDIA, driver 580 o superior |
-| Componentes excluidos | model.visual, mtp.fc, mtp.layers, mtp.norm, mtp.pre_fc_norm_embedding, mtp.pre_fc_norm_hidden |
-| Fecha de publicacion | 9 de octubre de 2026 |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se aporta informacion sobre la arquitectura interna del modelo base en la documentacion disponible. El paquete se limita a redistribuir los pesos de Qwen/Qwen3.5-9B recomprimidos a 6,54 bits por peso mediante el esquema propietario de Glyd. La unica informacion estructural indirecta son los nombres de los tensores excluidos de la conversion: la presencia de un modulo `model.visual` en el modelo base indica que este incorpora una torre de vision, y los prefijos `mtp.*` (multi-token prediction) indican que el modelo base incluye cabezas adicionales de prediccion multi-token. Ninguno de esos componentes se incluye en esta cuantizacion.
+El modelo es una cuantizacion post-entrenamiento del checkpoint bf16 de Qwen/Qwen3.5-9B (commit c2022362), realizada una sola vez desde los pesos originales. No hay reentrenamiento ni ajuste fino: se trata de una compresion con perdida a unos 6,5 bits por peso que reduce el tamano un 59% respecto a bf16. La divergencia KL de 0,0147 frente al modelo original, medida sobre WikiText-2, cuantifica el desplazamiento en las probabilidades del siguiente token.
 
-No hay datos sobre volumen de tokens de entrenamiento, composicion del dataset, ni sobre si el modelo base paso por RLHF, DPO u otras fases de alineamiento. Tampoco se documenta el proceso de calibracion de la cuantizacion: no se especifica el conjunto de calibracion, si se aplico escalado por canal o por grupo, ni el error de reconstruccion resultante. La model card se limita a advertir que la conversion "not lossless" (no es sin perdida), sin cuantificar la degradacion.
+La arquitectura interna corresponde al modelo base de Qwen, del que no se detallan en la informacion disponible ni la composicion del dataset de entrenamiento, ni el numero de tokens, ni si hubo fases de RLHF o DPO. La innovacion tecnica destacable no esta en el modelo sino en el pipeline de cuantizacion de Glyd, que ofrece tres niveles con distintos compromisos entre tamano y fidelidad: penguin (sin perdida, 12,7 GB), kestrel (6,5 bits, 7,3 GB) y swift (6,2 GB, KL de 0,0373).
 
 ## Capacidades
 
-- Generacion de texto: heredada del modelo base Qwen3.5-9B, aunque la model card no detalla tareas ni idiomas concretos.
-- Vision: no incluida. El tensor model.visual queda fuera de la cuantizacion, por lo que este paquete es exclusivamente de texto.
-- Prediccion multi-token: no incluida. Los tensores mtp.* quedan fuera del paquete, de modo que no se puede usar decodificacion especulativa basada en MTP con esta version.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: no disponibles; el repositorio no declara lista de idiomas.
-- Modos especiales (thinking, audio, etc.): no disponibles en la documentacion proporcionada.
-- Ejecucion: unicamente mediante el motor Glyd; no hay soporte para vLLM, transformers, llama.cpp, Ollama ni TGI.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
+- Razonamiento matematico: 95,8% en GSM8K con 10 ejemplos, en modo no-thinking.
+- Razonamiento general y respuesta a instrucciones heredados del modelo base Qwen3.5-9B.
+- Contexto largo de hasta 32k tokens en GPUs de consumo y de gama profesional.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision: no incluida en este checkpoint (solo texto).
+- Modo thinking: la model card menciona evaluacion en modo no-thinking, lo que sugiere que el modelo base dispone de etiquetas think, aunque no se detalla su comportamiento en esta cuantizacion.
 
 ## Casos de uso
 
-- Inferencia local en estacion de trabajo con GPU de gama alta: con 6,82 GiB de pesos, el modelo cabe en GPUs NVIDIA de 12 GB o mas, lo que permite ejecutar un modelo de ~9 B de parametros en hardware de escritorio sin depender de servicios en la nube.
-- Procesamiento de datos sensibles con requisito de no exfiltracion: al ejecutarse integramente en local mediante `glyd run`, es apto para flujos donde el texto no puede salir de la maquina (documentacion legal, historiales clinicos, codigo propietario), siempre que la licencia BUSL-1.1 encaje con el uso previsto.
-- Evaluacion comparativa de niveles de compresion: el mismo autor publica los niveles penguin (sin perdida), kestrel (6,54 bpw) y swift (5,5 bpw) sobre el mismo modelo base, lo que permite medir la degradacion de calidad frente al ahorro de memoria en un mismo entorno de ejecucion.
-- Despliegue en servidores con GPU de 16 GB: al ocupar 6,82 GiB de pesos, deja margen para cache KV y para atender varias peticiones concurrentes, algo impracticable con los 16,68 GiB del modelo en bf16 en ese mismo hardware.
-- Reproduccion de experimentos sobre cuantizacion: util para investigadores que quieran estudiar el comportamiento de un esquema de empaquetado propietario frente a alternativas estandar, comparando perplejidad y calidad de generacion con el modelo base.
-- Entornos con almacenamiento limitado: 7,3 GB de repositorio frente a los aproximadamente 17 GB del modelo en bf16 facilitan el versionado y la distribucion del modelo en imagenes de contenedor o en equipos con discos pequenos.
-- Pruebas de integracion del motor Glyd: sirve como caso de validacion para equipos que quieran evaluar la CLI `glyd run`, su instalador y su rendimiento antes de comprometerse con el formato.
+- Asistente conversacional local: con 8,6 GB de memoria en uso a contexto de 4k, el modelo cabe en una RTX 4090 y permite desplegar un chatbot multi-turno en estacion de trabajo sin depender de la nube.
+- Procesamiento de documentos largos: la ventana de 32k tokens permite resumir contratos, informes o articulos completos en una sola pasada, con la ventaja de que el modelo mantiene el contexto completo en memoria en GPUs de 24 GB o menos.
+- Razonamiento matematico y resolucion de problemas: el 95,8% en GSM8K lo hace adecuado para tutoria automatica, generacion de ejercicios resueltos o verificacion de calculos en pipelines educativos.
+- Prototipado e investigacion: al ser una cuantizacion con KL medido, sirve para experimentar con modelos de ~9B en hardware modesto antes de escalar a bf16 o a GPUs de datacenter.
+- Generacion de texto en lote sobre GPU unica: los 122 tok/s en RTX 4090 y los 95 tok/s en L40S permiten procesar volumenes moderados de texto (clasificacion, extraccion, reescritura) en una sola tarjeta.
+- Despliegue en estaciones de trabajo con GPU de gama baja: la RTX 2000 Ada Generation, con 30 tok/s y 8,3 GB de memoria, permite ejecutar el modelo en equipos compactos para tareas de asistencia interna.
+- Evaluacion comparativa de cuantizaciones: el nivel kestrel puede usarse como referencia para medir el impacto de la compresion frente a penguin (sin perdida) y swift (mas agresivo) en tareas propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K, perplejidad ni ninguna otra metrica, ni para el modelo cuantizado ni para el modelo base. Tampoco se documentan latencia, throughput ni comparaciones de calidad frente a bf16.
+| Benchmark | kestrel (esta cuantizacion) | bf16 (original) |
+|---|---:|---:|
+| GSM8K (10-shot, numeric match, non-thinking) | 95,8% | 95,5% |
+
+Evaluado con Inspect AI 0.3.278 (inspect_evals 0.24.0) a traves de `glyd serve`; la columna bf16 corresponde al modelo original servido con vLLM con el mismo harness y ajustes.
+
+Rendimiento de inferencia medido el 2026-10-10 con glyd 0.29.4, una GPU por prueba y contexto de 4k tokens:
+
+| GPU | Tokens/s | Primer token | Memoria a 4k | Contexto 32k |
+|---|---:|---:|---:|---|
+| RTX 4090 | 122 | 141 ms | 8,6 GB | si |
+| L40S | 95 | 129 ms | 8,7 GB | si |
+| RTX A6000 | 89 | 212 ms | 8,5 GB | si |
+| RTX 2000 Ada Generation | 30 | 517 ms | 8,3 GB | si |
+
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para los pesos: 6,82 GiB (dato del autor). No se publica el consumo total de VRAM, que sera superior al sumar cache KV y activaciones.
-- Estimacion de VRAM total: a partir de 8-9 GB en contextos cortos, cifra orientativa derivada del tamano de los pesos y no confirmada por el autor.
-- GPU recomendadas: cualquier NVIDIA con 12 GB o mas de VRAM. Encajan RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090, RTX 3090, L4, A10, A100 y H100. En GPUs de 8 GB el margen es muy ajustado o insuficiente.
-- GPU de consumo: si, cabe en graficas de consumo con 12 GB o mas de VRAM, siempre que se cumpla el requisito de controlador.
-- Requisitos de software: Linux con driver NVIDIA 580 o superior y Glyd 0.29.3 o posterior. No hay soporte para macOS, Apple Silicon ni GPU AMD en la informacion disponible.
-- Opciones de despliegue: exclusivamente el motor Glyd (`glyd run`). No compatible con vLLM, transformers, llama.cpp, Ollama ni TGI. No se ofrecen pesos en GGUF.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada: 8,3-8,7 GB en uso a contexto de 4k, segun la GPU; el repo ocupa 7,3 GB en disco.
+- GPUs validadas: RTX 4090 (122 tok/s), L40S (95 tok/s), RTX A6000 (89 tok/s) y RTX 2000 Ada Generation (30 tok/s).
+- Cabe en GPU de consumo: si, en RTX 4090 y en tarjetas profesionales de 16 GB o mas; la RTX 2000 Ada Generation (16 GB) tambien lo ejecuta.
+- Contexto de 32k: confirmado en las cuatro GPUs anteriores.
+- Despliegue: exclusivamente mediante el motor Glyd (`glyd run`, version 0.33.0 o superior), sobre Linux con GPU NVIDIA y driver 580 o superior. No es compatible con vLLM ni con transformers por el momento.
+- Latencia: primer token entre 129 ms (L40S) y 517 ms (RTX 2000 Ada); throughput de 30 a 122 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo / nivel | Bits por peso | Tamano de pesos | Perdida | Licencia de pesos | Motor compatible |
-|---|---|---|---|---|---|
-| glyd/Qwen3.5-9B-kestrel | ~6,54 | 6,82 GiB | Si (lossy) | apache-2.0 | Glyd (BUSL-1.1) |
-| glyd/Qwen3.5-9B-penguin | no disponible | no disponible (aprox. un tercio menos que bf16) | No (lossless) | apache-2.0 | Glyd (BUSL-1.1) |
-| glyd/Qwen3.5-9B-swift | ~5,5 | no disponible | Si (lossy) | apache-2.0 | Glyd (BUSL-1.1) |
-| Qwen/Qwen3.5-9B (bf16) | 16 | 16,68 GiB | No | apache-2.0 | vLLM, transformers y otros |
+| Modelo | Tamano | Menor que bf16 | KL vs bf16 | RTX 4090 | Licencia |
+|---|---:|---:|---:|---:|---|
+| Qwen3.5-9B bf16 (original) | 17,9 GB | - | 0 | no indicado | Apache-2.0 |
+| Qwen3.5-9B-penguin (sin perdida) | 12,7 GB | 29% | 0 | no indicado | Apache-2.0 |
+| **Qwen3.5-9B-kestrel** | **7,3 GB** | **59%** | **0,0147** | **122 tok/s** | **Apache-2.0** |
+| Qwen3.5-9B-swift | 6,2 GB | 65% | 0,0373 | 138 tok/s | Apache-2.0 |
 
-No se dispone de datos sobre cuantizaciones equivalentes de terceros (por ejemplo, formatos GGUF o AWQ del mismo modelo base) en la informacion proporcionada, por lo que no se puede establecer una comparacion de calidad ni de rendimiento con ellas.
+Las tres variantes comparten modelo base, licencia y motor de ejecucion; la diferencia esta en el compromiso entre tamano, fidelidad y velocidad. No se dispone de comparativas con cuantizaciones de otros formatos (GGUF, AWQ, GPTQ) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion con perdida: el autor advierte explicitamente de que la conversion no es sin perdida y no publica ninguna medicion del error introducido. La calidad real de generacion es desconocida.
-- Sin benchmarks: no hay ningun dato objetivo de rendimiento, lo que impide justificar su uso en produccion frente al modelo en bf16.
-- Dependencia de un motor propietario: solo funciona con Glyd. Queda fuera de vLLM, transformers, llama.cpp, Ollama y TGI, lo que limita la portabilidad y ata el despliegue a un unico proveedor.
-- Licencia del motor: Glyd se distribuye bajo BUSL-1.1. El uso comercial requiere licencia de pago, aunque los pesos conserven la licencia apache-2.0 del modelo base. Es una restriccion relevante para cualquier producto.
-- Requisitos de plataforma estrictos: Linux y driver NVIDIA 580 o superior; sin soporte para otros sistemas operativos o aceleradores en la documentacion disponible.
-- Componentes ausentes: no incluye la torre de vision ni los modulos de prediccion multi-token del modelo base, por lo que no se pueden usar capacidades multimodales ni decodificacion especulativa basada en MTP.
-- Metadatos incompletos: no se declaran contexto, idiomas, arquitectura ni pipeline. Cualquier integracion requiere verificacion previa.
-- Riesgo de alucinacion: no cuantificado. Se desconoce si la cuantizacion agresiva incrementa la tasa de alucinacion respecto al modelo base.
-- Sesgos: no documentados. No hay evaluaciones de sesgo ni de seguridad para este paquete.
-- Madurez: cero descargas y cero likes en el momento de la consulta, con publicacion muy reciente (9 de octubre de 2026). Es un artefacto sin validacion por parte de la comunidad.
-- Ausencia de datos de calibracion: no se detalla como se construyo la cuantizacion, lo que dificulta auditar su comportamiento.
+- Cuantizacion con perdida: la divergencia KL de 0,0147 implica un desplazamiento real en las distribuciones de probabilidad, aunque en GSM8K el resultado sea practicamente identico al bf16.
+- Dependencia del motor Glyd: no funciona en vLLM ni en transformers, solo en el runtime propietario de Glyd sobre Linux con GPU NVIDIA y driver 580 o superior, lo que limita su integracion en stacks estandar.
+- Sin vision: el componente multimodal del modelo base no esta incluido; solo procesa texto.
+- Idiomas no documentados: no se especifica la cobertura linguistica de esta variante.
+- Sin datos sobre sesgos, alucinacion o comportamiento en tool calling: no disponibles en la informacion proporcionada.
+- Madurez baja: 40 descargas y 1 like en el momento de la consulta, con creacion en octubre de 2026; conviene validar el comportamiento en el caso de uso concreto antes de produccion.
+- Etiquetado confuso en el Hub: la etiqueta "8-bit" y el campo de tamano cuentan bytes empaquetados, no bits por peso reales (6,5).
+- Licencia Apache-2.0: permite uso comercial, pero el motor de ejecucion tambien es Apache-2.0 y debe verificarse su madurez y soporte antes de un despliegue en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/glyd/Qwen3.5-9B-kestrel
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Commit concreto del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a
-- Nivel penguin (lossless): https://huggingface.co/glyd/Qwen3.5-9B-penguin
-- Nivel swift (~5,5 bits por peso): https://huggingface.co/glyd/Qwen3.5-9B-swift
-- Sitio del motor Glyd: https://getglyd.com
+- Commit del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a
+- Variante sin perdida (penguin): https://huggingface.co/glyd/Qwen3.5-9B-penguin
+- Variante mas agresiva (swift): https://huggingface.co/glyd/Qwen3.5-9B-swift
+- Repositorio del motor Glyd: https://github.com/surya-koritala/Glyd
 - Instalador de Glyd: https://getglyd.com/install.sh
-
-Nota: la busqueda web asociada a esta ficha no devolvio ningun resultado relevante sobre el modelo, el autor o el motor Glyd; los enlaces anteriores provienen unicamente de la informacion del repositorio de Hugging Face.

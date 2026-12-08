@@ -2,110 +2,100 @@
 
 ## Resumen
 
-e3smv3-lr-hist-samudrace es un conjunto de emuladores acoplados atmósfera-océano de una simulación histórica de E3SMv3, publicado por el usuario mahf708 en Hugging Face. No es un modelo de lenguaje: combina la arquitectura ACE para la atmósfera (operador neuronal de Fourier esférico, spherical Fourier neural operator) con la arquitectura Samudra para el océano (U-Net), acopladas mediante `fme.coupled` siguiendo el esquema de SamudrACE. El modelo card indica explícitamente que no se trata de un lanzamiento de Ai2 y que no está respaldado por los desarrolladores de ACE ni de Samudra.
+E3SMv3 LR historical coupled emulator (prerelease rc3) es un emulador acoplado atmosfera-oceano de una simulacion historica de baja resolucion de E3SMv3, desarrollado por el equipo de E3SM. Combina una atmosfera ACE de naturaleza estocastica con un oceano Samudra que incluye hielo marino, acoplados mediante `fme.coupled` siguiendo el esquema de SamudrACE. No es un lanzamiento de Ai2 ni esta respaldado por los desarrolladores de ACE o Samudra.
 
-El repositorio se distribuye como prerelease para pruebas, ocupa 226,7 GB y contiene tres variantes de acoplamiento: C0A0 (sin entrada de CO2 ni aerosoles), C1A0 (con CO2) y C1A1 (con CO2 y aerosoles, en tres configuraciones temporales distintas). El estado acoplado compartido comprende 38 variables atmosféricas y 80 oceánicas, incluidas fracción y volumen de hielo marino y 19 capas oceánicas hasta 6380 m. Está pensado para emular una simulación histórica de E3SMv3 con rejilla gaussiana de 1 grado (180 x 360), paso acoplado de 5 días y calendario noleap.
+El modelo sustituye la ejecucion del modelo climatico fisico completo por un emulador neuronal de dos componentes que opera sobre una rejilla gaussiana de 1 grado (180 x 360). La atmosfera avanza en pasos de 6 horas (20 pasos por ciclo acoplado) y el oceano en pasos de 5 dias, de modo que un paso acoplado completo cubre 5 dias de simulacion. Los datos de entrenamiento provienen de los campos de la simulacion E3SMv3 `v3.LR.historical_0101`, con calendario noleap.
 
-Su relevancia actual radica en la emulación climática de bajo coste computacional: permite generar realizaciones de un modelo terrestre completo (atmósfera, océano y hielo marino) sin ejecutar el modelo físico, con forzamientos disponibles de 1940 a 2064. Al ser una prerelease, los autores advierten de que los ficheros y el historial pueden cambiar y piden contacto antes de publicar resultados basados en estos modelos.
+Es relevante ahora porque permite generar trayectorias climaticas decenales (hasta 10 anos de integracion libre) y hindcasts inicializados de 24 meses a una fraccion del coste computacional de E3SMv3, con condiciones de forzamiento disponibles para 1940-2064. Se distribuye como prerelease para pruebas, con checkpoints de 1,82 GB (atmosfera) y 345 MB (oceano), y requiere una version concreta de `fme` del repositorio E3SM-Project/ace.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida acoplada: atmósfera ACE (spherical Fourier neural operator) + océano Samudra (U-Net), unidas mediante `fme.coupled` estilo SamudrACE |
+| Arquitectura | Emulador climatico acoplado: atmosfera ACE (estocastica) + oceano Samudra con hielo marino (estocastico), acoplados via `fme.coupled` |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (emulador numérico; la ventana temporal la fija la configuración de simulación) |
-| Tipos de cuantizacion | no disponible (los checkpoints se publican como ficheros `.tar`) |
-| Idiomas soportados | no aplicable (no procesa texto; produce campos numéricos climáticos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana temporal de integracion de hasta 10 anos en configuracion de inferencia) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | Checkpoints `.tar` (C0A0.tar, C1A0.tar, C1A1.tar) cargados por la librería `fme` |
-| Variantes publicadas | C0A0, C1A0, C1A1 (opciones de aerosol `60mo`, `12mo`, `01mo`) |
-| Variables de estado acoplado | 38 atmosféricas, 80 oceánicas (incluye fracción y volumen de hielo marino; 19 capas oceánicas hasta 6380 m) |
-| Rejilla | Gaussiana de 1 grado (180 x 360) |
-| Resolución temporal | Atmósfera cada 6 horas; océano en medias de 5 días; 1 paso acoplado = 5 días = 20 pasos atmosféricos |
-| Calendario | noleap |
-| Cobertura de forzamiento | 1940-2064, un fichero por año y tipo |
-| Condiciones iniciales incluidas | 1985-01-01 (índice 0) y 2015-01-01 (índice 1) |
-| Tamaño del repositorio | 226,7 GB |
-| Librería | `fme` |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | checkpoints en archivos tar (`checkpoints/atmosphere.tar`, `checkpoints/ocean.tar`); datos en NetCDF (`.nc`) |
+| Libreria | `fme` (commit `190f4ab3f` de E3SM-Project/ace) |
+| Rejilla | Gaussiana 1 grado (180 x 360), calendario noleap |
+| Paso temporal | Atmosfera: 6 h (20 pasos por ciclo). Oceano: 5 dias. Paso acoplado: 5 dias |
+| Tamano del repo | 231,7 GB |
+| Descargas | 201 |
+| Fecha de creacion | 2026-10-06 |
+| Ultima actualizacion | 2026-12-02 |
 
 ## Arquitectura y entrenamiento
 
-La componente atmosférica emplea ACE, un operador neuronal de Fourier sobre esfera que opera en la rejilla gaussiana de 1 grado, mientras que la componente oceánica emplea Samudra, una U-Net que predice el estado oceánico y el hielo marino. Ambas se entrenaron con salidas de E3SMv3 por el equipo de E3SM y se acoplan a través de `fme.coupled`, de forma análoga a SamudrACE. El estado acoplado es único para las tres variantes: 38 variables atmosféricas y 80 oceánicas, e incluye la fracción de hielo marino y la fracción oceánica que ve la atmósfera, ambas procedentes de la predicción del propio océano. La atmósfera es estocástica: las configuraciones fijan `seed: 0` y permiten generar otras realizaciones cambiando la semilla o `n_ensemble_per_ic`.
+El emulador es un sistema acoplado de dos redes neuronales estocasticas. La componente atmosferica (ACE) opera con un paso de 6 horas y se ejecuta 20 veces por cada paso del oceano; la componente oceanica (Samudra), que incluye hielo marino, avanza en pasos de 5 dias. El acoplamiento se gestiona mediante `fme.coupled`, el mismo mecanismo empleado en SamudrACE. Ambas componentes son estocasticas, lo que permite generar miembros de ensemble y repeticiones no identicas salvo cuando se fuerza `deterministic=true`.
 
-Los datos de entrenamiento provienen de la simulación E3SMv3 `v3.LR.historical_0101`, reejecutada con salida en línea para el emulador (`v3.LR.historical_0101.aigo`). La salida de EAM se remapeó desde ne30pg2, y la de MPAS-Ocean y MPAS-Seaice desde IcoswISC30E3r5 mediante un mapa bilineal (trintbilin), hasta la rejilla gaussiana de 1 grado. Las tres variantes se diferencian en el forzamiento externo que consumen: C0A0 lee SOLIN, PHIS y LANDFRAC; C1A0 añade `global_mean_co2`; C1A1 añade además dos diagnósticos de aerosoles de EAM (`aerindexall` y `colccn.3`) suavizados de tres formas alternativas sobre datos de 6 horas (medias mensuales centradas de 5 años más su ciclo diurno medio; media móvil centrada de 12 meses más ciclo estacional y diurno medios de 5 años; interpolación entre medias mensuales del año más el ciclo diurno medio del mes). No se documentan en la información disponible detalles sobre el número de tokens o épocas de entrenamiento ni sobre uso de RLHF o DPO.
+El entrenamiento se realizo sobre los campos de la simulacion E3SMv3 `v3.LR.historical_0101`, remuestreados a una rejilla gaussiana de 1 grado (EAM desde ne30pg2 y MPAS desde IcoswISC30E3r5, interpolacion bilineal). No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables en este dominio). El forzamiento se suministra como ficheros anuales (1940-2064) por tipo; la subcarpeta `forcing_data/aerosol/` solo la usan los checkpoints de la revision `rc1`. La version rc3 incorpora una rampa de hielo marino respecto a rc2.
 
 ## Capacidades
 
-- Emulación acoplada atmósfera-océano-hielo marino: reproduce la evolución de un estado de 118 variables (38 atmosféricas y 80 oceánicas) a lo largo de pasos acoplados de 5 días.
-- Integración de forzamientos externos: las variantes C1A0 y C1A1 aceptan CO2 global medio y, en el caso de C1A1, índices de aerosoles, lo que permite explorar sensibilidad a forzamientos.
-- Generación de ensembles: al ser la atmósfera estocástica, admite múltiples realizaciones mediante `seed` y `n_ensemble_per_ic`.
-- Simulación multi-anual: la configuración por defecto ejecuta 10 años (730 pasos acoplados de 5 días) desde la condición inicial; las condiciones iniciales disponibles son 1985-01-01 y 2015-01-01.
-- Salida de medias mensuales: genera medias mensuales de todas las variables en `results/{flavor}/atmosphere/monthly_mean_predictions.nc` y `ocean/monthly_mean_predictions.nc`.
-- Escritura de estado final: guarda el estado al final de la ejecución en `restart.nc`, lo que permite encadenar tramos.
-- Verificación de reproducibilidad: el script de smoke test ejecuta cada variante 10 días dos veces con `seed: 0` y comprueba finalización, repetición bit a bit y NaNs solo donde los hay en la condición inicial.
-- No dispone de tool calling, function calling, razonamiento multi-paso, capacidades multilingües ni modo de pensamiento, al no ser un modelo de lenguaje.
+- Emulacion de la atmosfera con paso de 6 horas y del oceano con paso de 5 dias, acoplados de forma consistente.
+- Integracion libre de hasta 10 anos (730 pasos acoplados) desde condiciones iniciales suministradas (1985-01-01 y 2015-01-01).
+- Hindcasts inicializados de 24 meses en modo ensemble desde un estado inicial proporcionado por el usuario.
+- Generacion de miembros de ensemble y repeticiones (comportamiento estocastico por defecto; determinista si se configura).
+- Conversion de ficheros de reinicio de E3SM a condiciones iniciales mediante `scripts/ic_recipe/`.
+- Evaluacion contra salidas de E3SM: ejecucion acoplada iniciada desde una salida de E3SM y comparacion directa (`configs/evaluator.yaml`).
+- Soporte de ejecucion en CPU (`FME_FORCE_CPU=1`), aunque lenta, y en GPU (Colab).
+- Comprobaciones de integridad: smoke test con verificacion bit a bit y de mascara de NaN.
+- No dispone de tool calling, agentes ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Exploración de escenarios climáticos históricos y futuros: ejecutar la variante C1A1 con las opciones de aerosol `60mo`, `12mo` o `01mo` para comparar cómo cambia la respuesta del sistema acoplado según el tratamiento temporal del forzamiento.
-- Generación de ensembles para análisis de incertidumbre: fijar `n_ensemble_per_ic` y distintas semillas para obtener varias realizaciones del mismo periodo y estimar la dispersión interna del sistema emulado.
-- Emulación de periodos largos a bajo coste: ejecutar décadas de simulación acoplada sin invocar el modelo físico completo, útil para estudios que requieren muchas réplicas o barridos de parámetros.
-- Encadenamiento de tramos con `restart.nc`: continuar una simulación desde el estado final de una ejecución previa (por ejemplo, empezar en 1985 y extender hasta 2064 con los forzamientos disponibles).
-- Generación de datos sintéticos para entrenamiento de modelos auxiliares: producir campos mensuales de atmósfera y océano que sirvan como conjunto de datos para downscaling estadístico o para modelos de emulación secundarios.
-- Comparación con la simulación de referencia E3SMv3: usar el emulador como referencia rápida frente a `v3.LR.historical_0101` en estudios de sesgo y de fidelidad de emuladores.
-- Docencia y reproducción rápida: el notebook de Colab descarga lo necesario para C1A0, ejecuta 40 días desde 1985-01-01 y representa la salida, lo que permite demostrar el flujo de trabajo en un entorno con GPU.
-- Validación de infraestructura de acoplamiento: usar el smoke test (10 días, dos ejecuciones por variante, ~8 GB de descarga) como comprobación de que la instalación de `fme` y los checkpoints funcionan en un entorno nuevo.
+- Generacion de trayectorias climaticas decenales: ejecutar 10 anos de integracion libre desde 1985-01-01 con `configs/inference.yaml` para estudiar la variabilidad interna del sistema acoplado sin el coste de E3SMv3.
+- Hindcasts inicializados estacionales a interanuales: usar `configs/hindcast.yaml` para producir ensembles de 24 meses desde un estado inicial y evaluar la predictibilidad de la atmosfera y el oceano.
+- Generacion de ensembles de incertidumbre: aprovechar la naturaleza estocastica de ambas componentes para crear multiples miembros y cuantificar la dispersion de las predicciones.
+- Evaluacion de emuladores frente al modelo fisico: emplear `configs/evaluator.yaml` para arrancar desde salidas de E3SM y comparar directamente las trayectorias, midiendo el error de deriva del emulador.
+- Estudios de sensibilidad al forzamiento: modificar los ficheros anuales de `forcing_data/` (1940-2064) para analizar la respuesta del sistema acoplado a distintos escenarios.
+- Prototipado rapido en docencia o investigacion: el notebook de Colab y el smoke test (descarga de unos 2,6 GB) permiten validar el flujo de trabajo en una GPU de consumo o incluso en CPU antes de lanzar ejecuciones largas.
+- Preparacion de condiciones iniciales personalizadas: convertir ficheros de reinicio de E3SM con `scripts/ic_recipe/` y validarlos con `scripts/check_ic.py` para iniciar experimentos desde fechas arbitrarias.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La información disponible únicamente describe dos comprobaciones funcionales, no comparativas: el smoke test (ejecución de 10 días por variante, repetida dos veces con `seed: 0`, verificando finalización, repetición bit a bit y ausencia de NaNs salvo donde los hay en la condición inicial) y la ejecución de referencia del notebook de Colab (40 días desde 1985-01-01 con C1A0). No se aportan métricas de error frente a la simulación E3SMv3 de referencia ni comparaciones numéricas con SamudrACE.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La información proporcionada no especifica memoria de GPU necesaria para ninguna de las variantes.
-- GPU recomendadas: no disponible. El notebook de Colab indica únicamente que se seleccione un entorno de ejecución con GPU.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta si las variantes caben en GPUs de consumo ni en cuáles.
-- Almacenamiento: el repositorio completo ocupa 226,7 GB. Una ejecución de la walkthrough 1 (checkpoint C1A0, configuraciones, condiciones iniciales y forzamiento 1985-1995) requiere unos 4,4 GB de descarga; el smoke test descarga unos 8 GB.
-- Salida en disco: cada ejecución de 10 años produce aproximadamente 4,4 GB de medias mensuales, además del `restart.nc`.
-- Opciones de despliegue: la vía documentada es `fme` instalado con pixi desde el repositorio `E3SM-Project/ace`, rama `e3sm/release/e3smv3-lr-hist-samudrace`, y ejecución mediante `python -m fme.coupled.inference configs/<flavor>.yaml`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; los checkpoints suman aproximadamente 2,2 GB (1,82 GB atmosfera + 345 MB oceano), por lo que el modelo cabe holgadamente en GPUs de consumo, aunque el consumo real depende del tamano de lote y de la rejilla.
+- GPU recomendadas: no se especifican; el quick start esta pensado para un entorno de ejecucion GPU de Colab.
+- Cabe en GPU de consumo: si, segun el tamano de los checkpoints; no se detalla el modelo minimo.
+- Opciones de despliegue: `fme` desde E3SM-Project/ace en el commit `190f4ab3f` (las versiones publicadas de ai2cm/ace no cargan estos checkpoints); ejecucion via `uv` o `pip`; modo CPU con `FME_FORCE_CPU=1`.
+- Latencia y throughput: no disponibles. El smoke test ejecuta dos simulaciones de 10 dias con `deterministic=true`; la configuracion de inferencia cubre 730 pasos acoplados (10 anos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Rejilla / acoplamiento | Forzamientos | Licencia | Disponibilidad |
+| Modelo | Tipo | Componentes | Paso acoplado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| e3smv3-lr-hist-samudrace | Emulador acoplado atmósfera-océano (ACE + Samudra, vía `fme.coupled`) | Gaussiana 1 grado; atmósfera 6 h, océano 5 días | CO2 y aerosoles según variante; 1940-2064 | BSD-3-Clause | Hugging Face, prerelease, 226,7 GB |
-| SamudrACE | Emulador acoplado atmósfera-océano con el mismo esquema de acoplamiento | no disponible | no disponible | no disponible | referenciado en la model card |
-| ACE (Ai2) | Emulador atmosférico (spherical Fourier neural operator) | no disponible | no disponible | no disponible | referenciado en la model card |
-| Samudra (Ai2) | Emulador oceánico (U-Net) | no disponible | no disponible | no disponible | referenciado en la model card |
+| E3SMv3 LR historical coupled emulator (rc3) | Emulador climatico acoplado | ACE + Samudra | 5 dias | BSD-3-Clause | Hugging Face (prerelease) |
+| SamudrACE | Emulador climatico acoplado | ACE + Samudra | no disponible | no disponible | no disponible |
+| E3SMv3 (modelo fisico) | Modelo climatico completo | Atmosfera + oceano fisicos | no disponible | no disponible | E3SM-Project |
 
-Los tres modelos comparables se mencionan en la propia model card como origen de las arquitecturas empleadas y como esquema de acoplamiento de referencia. La información disponible no incluye parámetros, contexto, resultados de rendimiento ni licencia de esas alternativas, por lo que no es posible una comparación cuantitativa.
+No se dispone de datos de rendimiento comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una prerelease explícita: los autores advierten de que los ficheros y el historial pueden cambiar y piden contacto antes de publicar resultados que usen estos modelos.
-- No es un lanzamiento de Ai2 y no está respaldado por los desarrolladores de ACE ni de Samudra; la atribución debe hacerse al equipo de E3SM y al autor del repositorio.
-- El alcance está acotado a la emulación de una única simulación de referencia (`v3.LR.historical_0101` / `v3.LR.historical_0101.aigo`); no se documenta su validez fuera de ese escenario.
-- Componente atmosférica estocástica: los resultados dependen de `seed`; reproducir exactamente una ejecución exige mantener semilla y configuración.
-- Los forzamientos deben ser contiguos y con el mismo año inicial para todos los tipos, lo que impone disciplina en la preparación de datos de entrada.
-- Los ficheros de forzamiento cubren 1940-2064, lo que limita cualquier extensión más allá de ese rango.
-- Las variantes C1A1 dependen de dos diagnósticos de aerosoles de EAM tratados con suavizados alternativos; la elección entre `60mo`, `12mo` y `01mo` afecta a la entrada del modelo y debe justificarse.
-- Uso comercial: la licencia BSD-3-Clause permite uso comercial con obligación de conservar el aviso de copyright y la cláusula de exención de responsabilidad, pero la condición de prerelease y la falta de validación publicada desaconsejan su uso en producción sin verificación propia.
-- Riesgo de alucinación: no aplica en el sentido habitual; el riesgo equivalente es la deriva del emulador respecto al modelo físico, cuya magnitud no se cuantifica en la información disponible.
-- Sesgos conocidos: no disponible. No se documentan análisis de sesgo del emulador frente a la referencia.
-- Idiomas: no aplicable; el modelo no procesa ni genera texto.
-- No se especifican requisitos de VRAM, GPU compatibles, latencia ni throughput, lo que dificulta planificar el despliegue.
+- Es una prerelease para pruebas: los ficheros y el historial pueden cambiar; el autor pide contacto antes de publicar resultados que usen el modelo.
+- No es un lanzamiento de Ai2 ni esta respaldado por los desarrolladores de ACE o Samudra.
+- Requiere una version concreta de `fme` (commit `190f4ab3f` de E3SM-Project/ace); las versiones publicadas de ai2cm/ace no pueden cargar los checkpoints.
+- Entrenado exclusivamente sobre una simulacion historica de baja resolucion de E3SMv3, por lo que hereda los sesgos del modelo fisico de origen y no debe interpretarse como observacion real.
+- Riesgo de deriva en integraciones largas: la configuracion de evaluacion existe precisamente para medir la desviacion frente a E3SM.
+- Ambas componentes son estocasticas; los resultados no son reproducibles bit a bit salvo con `deterministic=true`.
+- La ejecucion en CPU es posible pero lenta.
+- El repositorio ocupa 231,7 GB; las descargas parciales requieren seleccion explicita de ficheros.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, vision ni capacidades multilingues.
+- Licencia BSD-3-Clause: permite uso comercial con atribucion, pero la condicion de prerelease y la falta de validacion publicada desaconsejan su uso en produccion sin evaluacion previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mahf708/e3smv3-lr-hist-samudrace
-- Notebook de inicio rápido en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/mahf708/e3smv3-lr-hist-samudrace/blob/main/notebooks/colab_quickstart.ipynb
-- Script de smoke test: https://huggingface.co/mahf708/e3smv3-lr-hist-samudrace/resolve/main/scripts/smoke_test.py
-- Repositorio del código `fme` (rama de esta publicación): https://github.com/E3SM-Project/ace
-- Instalador de pixi: https://pixi.sh/install.sh
-- Proyecto E3SM: https://e3sm.org
+- Revision rc1: https://huggingface.co/mahf708/e3smv3-lr-hist-samudrace/tree/rc1
+- Revision rc2: https://huggingface.co/mahf708/e3smv3-lr-hist-samudrace/tree/rc2
+- Notebook de inicio rapido en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/mahf708/e3smv3-lr-hist-samudrace/blob/rc3/notebooks/colab_quickstart.ipynb
+- Repositorio E3SM-Project/ace (commit requerido): https://github.com/E3SM-Project/ace/commit/190f4ab3f7d98a461cae54d3d71e4c6b8f5c8fd1
+- Script de smoke test: https://huggingface.co/mahf708/e3smv3-lr-hist-samudrace/resolve/rc3/scripts/smoke_test.py

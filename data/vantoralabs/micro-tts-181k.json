@@ -52,31 +52,5 @@
   "renamed_to": "VantoraLabs/Vocetta-181K",
   "renamed_at": "2026-11-11T04:07:26.917Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Il Messaggero",
-      "url": "https://www.ilmessaggero.it/",
-      "snippet": "Il Messaggero - Il giornale di Roma, da sempre"
-    },
-    {
-      "title": "ROMA - Il Messaggero",
-      "url": "https://www.ilmessaggero.it/ROMA/",
-      "snippet": "Tutte le news di Roma - approfondimenti, foto e video da Il Messaggero"
-    },
-    {
-      "title": "MOTORI - Il Messaggero.it",
-      "url": "https://motori.ilmessaggero.it/",
-      "snippet": "Leggi su motori.ilmessaggero.it tutte le news sul mondo dell'automobile: prove, anteprime e ultime novità dai saloni"
-    },
-    {
-      "title": "Servizio necrologie - Il Messaggero",
-      "url": "https://necrologie.ilmessaggero.it/tariffe.html",
-      "snippet": "Servizio fornito da Piemme S.p.A. Condizioni di utilizzo PRIVACY COOKIE POLICY P. IVA 05122191009"
-    },
-    {
-      "title": "Il Messaggero Shop - Vetrina_tutti_abbonamenti",
-      "url": "https://shop.ilmessaggero.it/vetrina_tutti_abbonamenti",
-      "snippet": "Il Messaggero Online Accesso a tutti i contenuti del sito ilmessaggero.it da web, mobile e app. Tante notizie locali, approfondimenti e …"
-    }
-  ]
+  "sources": []
 }

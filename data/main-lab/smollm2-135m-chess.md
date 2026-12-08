@@ -2,101 +2,101 @@
 
 ## Resumen
 
-MAIN-Lab/smollm2-135m-chess es un ajuste fino (full fine-tune) del modelo SmolLM2-135M-Instruct de HuggingFaceTB, especializado en resolver problemas de ajedrez (puzzles) a partir de una representación textual del tablero. Lo desarrolla MAIN Lab y su proposito es responder con el mejor movimiento en notacion UCI (por ejemplo, `e2e4`) dada una posicion de ajedrez, sin realizar busqueda: una unica pasada forward por movimiento. El modelo resuelve un problema muy concreto de razonamiento simbolico en un modelo diminuto de 134.515.008 parametros.
+MAIN-Lab/smollm2-135m-chess es un ajuste fino de SmolLM2-135M-Instruct, un modelo transformer decoder-only de 134.515.008 parámetros desarrollado por MAIN Lab. El modelo resuelve un problema muy acotado: leer una posición de ajedrez representada como texto y proponer la mejor jugada en notación UCI, sin realizar búsqueda alguna. Cada predicción se obtiene en un único forward pass, lo que contrasta con los motores de ajedrez clásicos basados en búsqueda alfa-beta.
 
-La relevancia reside en el contraste de rendimiento: partiendo de un modelo base que apenas acierta movimientos legales en texto libre (0,0 %), el ajuste fino eleva esa cifra al 86,8 % y resuelve el 24,7 % de 2.500 puzzles de Lichess no vistos, frente al 0,6 % del modelo base. Supera en todas las pruebas a Gemma 3 270M y a SmolLM3-3B, un modelo mas de veinte veces mayor, con significacion estadistica (McNemar pareado, p < 0,01).
+El ajuste se realizó sobre posiciones extraídas de la base de datos de puzles de Lichess, con soluciones verificadas por Stockfish, que actúa como profesor en un esquema de destilación. El resultado es un modelo especializado que resuelve el 24,7% de 2.500 puzles no vistos, frente al 0,6% del modelo base, y que escribe una jugada legal en el 86,8% de los casos en texto libre.
 
-Se entrenó sobre posiciones verificadas por Stockfish extraidas de la base de datos de puzzles de Lichess (CC0), con licencia Apache-2.0. Su interes es doble: como demostracion de que la destilacion de conocimiento de motor en modelos muy pequenos funciona para tareas de ajedrez acotadas, y como caso de estudio de especializacion que sacrifica capacidad conversacional general en favor de una unica habilidad.
+El interés actual reside en que demuestra que un modelo de 135 millones de parámetros, entrenable en CPU, puede adquirir competencia táctica concreta en ajedrez cuando se le da el formato de entrada adecuado y datos verificados por motor. La licencia Apache-2.0 y su reducido tamaño lo hacen atractivo para experimentación y despliegue en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama, base SmolLM2-135M-Instruct) |
+| Arquitectura | Transformer decoder-only (familia Llama, base SmolLM2) |
 | Parametros totales | 134.515.008 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | no disponible (el modelo opera sobre notacion de ajedrez y UCI, no sobre lenguaje natural) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no declarada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en bf16; cuantizaciones GGUF no publicadas por el autor) |
+| Idiomas soportados | no disponible; entrenado exclusivamente con notacion de ajedrez en ingles y UCI |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de SmolLM2-135M-Instruct y se somete a un full fine-tune (todos los pesos actualizados, no LoRA). El entrenamiento se realizo en CPU (4 nucleos, autocast bf16), con perdida calculada unicamente sobre los tokens del movimiento, optimizador AdamW con learning rate 3e-4 y scheduler coseno, batch de 32 y 4.800 pasos, lo que suma 153.600 posiciones (4.800 × 32). El "profesor" es Stockfish a traves de la base de datos de puzzles de Lichess: cada solucion esta verificada por motor. Los datos provienen de 693.547 movimientos solucion de 300.000 puzzles del shard 0 de `Lichess/chess-puzzles`.
+El modelo parte de SmolLM2-135M-Instruct, un transformer decoder-only con atención causal estándar de la familia Llama. El ajuste es completo (full fine-tune), no LoRA, realizado en CPU con 4 núcleos y autocast en bf16, con optimizador AdamW, learning rate 3e-4 con decaimiento coseno, batch de 32 y 4.800 pasos. La pérdida se calcula únicamente sobre los tokens de la jugada, no sobre el tablero ni el prompt.
 
-La entrada es una representacion textual del tablero dibujada **desde el lado que mueve** (para negras, la fila 1 va arriba y las columnas en orden h→a), con mayusculas para blancas, minusculas para negras y `.` para casillas vacias, seguida de la indicacion de turno y derechos de enroque. La salida es un unico movimiento UCI seguido de salto de linea. El mejor resultado se obtiene puntuando por log-verosimilitud todos los movimientos legales y eligiendo el maximo, aunque la generacion greedy tambien produce movimientos legales en el 86,8 % de los casos. No hay innovaciones de inferencia como decodificacion especulativa ni atencion lineal; la clave es la especializacion por destilacion de motor.
+El conjunto de entrenamiento consta de 153.600 posiciones derivadas de 693.547 jugadas solución de 300.000 puzles del shard 0 de `Lichess/chess-puzzles` (CC0), con cada solución verificada por Stockfish. Los puzles de test (identificadores hasheados al bucket 0 de 50) y todas las posiciones contenidas en ellos fueron eliminados del entrenamiento, evitando fuga de datos. La innovación principal no es arquitectónica sino de representación: el tablero se dibuja desde el punto de vista del bando que mueve, con piezas blancas en mayúscula, negras en minúscula y puntos para casillas vacías, y la respuesta es una jugada UCI seguida de salto de línea.
 
 ## Capacidades
 
-- Resolucion de puzzles de ajedrez: identifica el mejor movimiento dada una posicion textual, en notacion UCI.
-- Movimientos legales en texto libre: 86,8 % de las respuestas son movimientos legales segun las reglas.
-- Razonamiento tactico acotado: mates en 1 (44,2 %) y mates en 2 (24,8 %), asi como puzzles faciles, medios y dificiles.
-- Puntuacion por log-verosimilitud: permite evaluar todos los movimientos legales y seleccionar el mas probable, mejorando la precision frente a la generacion directa.
-- No soporta tool calling ni function calling (no documentado).
-- No soporta agentes ni razonamiento multi-paso (una unica pasada forward, sin busqueda).
-- Capacidades multilingues: no disponibles; el modelo no conserva ni mide su habilidad conversacional general.
-- Capacidad especial: lectura de tableros en formato textual con orientacion desde el lado que mueve.
+- Predicción de la mejor jugada en posiciones de puzle táctico, en formato UCI.
+- Lectura de tableros en representación textual FEN-like con orientación desde el bando que mueve.
+- Puntuación por verosimilitud de todas las jugadas legales para seleccionar la mejor, además de generación greedy en texto libre.
+- Manejo de información de enroque en el prompt (campo "Castling").
+- Generación de jugadas legales en texto libre en el 86,8% de los casos.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni modo thinking.
+- Capacidades multilingües no conservadas ni medidas; el modelo base de chat no se mantuvo.
 
 ## Casos de uso
 
-- Entrenamiento y evaluacion de pipelines de ajedrez: el modelo puede integrarse como componente de sugerencia de movimientos en herramientas de analisis de puzzles, con la ventaja de una unica pasada forward y bajo coste computacional.
-- Aplicaciones educativas de ajedrez: para generar pistas en ejercicios tacticos (mates en 1 y 2), donde alcanza el 44,2 % y el 24,8 % respectivamente, suficiente para un asistente de practica que propone candidatos.
-- Generacion de datasets sinteticos de ajedrez: usar el modelo para etiquetar posiciones con movimientos candidatos y filtrar despues con un motor, aprovechando su alta tasa de legalidad (86,8 %).
-- Investigacion en destilacion de conocimiento: sirve como caso de referencia para estudiar como un modelo de 135M absorbe conocimiento de un motor de ajedrez sin busqueda, con codigo de benchmark disponible en el repositorio de MAIN Lab.
-- Despliegue en entornos con recursos minimos: al tener 134,5M parametros y pesos safetensors de 0,5 GB, cabe en CPU y en GPUs de consumo, lo que permite ejecutarlo en dispositivos embebidos o sin acelerador dedicado.
-- Filtrado y clasificacion de puzzles: en una base de datos de ejercicios, el modelo puede priorizar posiciones donde acierta con alta confianza (puzzles faciles) y descartar las que falla, segmentando por dificultad.
-- Prototipado rapido de interfaces de ajedrez: para validar la viabilidad de un asistente de movimientos antes de invertir en modelos mayores o en integracion con Stockfish.
+- Análisis táctico rápido en aplicaciones de ajedrez: dado un tablero, el modelo propone una jugada en un solo forward pass, útil como sugerencia instantánea o como heurística previa a un motor de búsqueda.
+- Filtrado y priorización de puzles: integrado en un pipeline que ordena puzles por dificultad aparente, usando la confianza del modelo sobre las jugadas legales como señal.
+- Generación de datasets sintéticos de ajedrez: el modelo puede etiquetar posiciones con jugadas candidatas para entrenar otros sistemas o para aumentar datos.
+- Enseñanza de táctica básica: en posiciones de mate en 1 y mate en 2, donde acierta el 44,2% y el 24,8% respectivamente, puede servir como pista en herramientas educativas.
+- Despliegue en dispositivos con recursos mínimos: sus 135 millones de parámetros permiten inferencia en CPU o en GPUs de gama baja para demos y prototipos.
+- Investigación sobre destilación de motores: sirve como caso de estudio reproducible de cómo un profesor basado en búsqueda (Stockfish) transfiere conocimiento táctico a un modelo lingüístico pequeño.
+- Benchmarking de representaciones de tablero: útil para comparar formatos de prompt y esquemas de puntuación en tareas de ajedrez con modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-Resultados del Benchmark #005 del autor: porcentaje de puzzles resueltos (todos los movimientos de la solucion correctos) sobre 2.500 puzzles de Lichess no vistos, 500 por conjunto. Cada movimiento se elige entre los legales por log-verosimilitud, igual para todos los modelos. SmolLM3-3B se ejecuto sobre 200 por conjunto.
+Resultados del Benchmark #005 sobre 2.500 puzles de Lichess no vistos (500 por conjunto; SmolLM3-3B evaluado sobre 200 por conjunto). Porcentaje de puzles resueltos con todas las jugadas de la solución correctas.
 
 | Test | Azar | SmolLM2-135M (antes) | Gemma 3 270M | SmolLM3-3B | Este modelo |
 |---|---|---|---|---|---|
 | Mate en 1 | 3,4 | 0,8 | 0,4 | 1,5 | 44,2 |
 | Mate en 2 | 0,1 | 0,0 | 0,0 | 0,0 | 24,8 |
-| Facil (< 1200) | 1,3 | 1,0 | 1,0 | 0,5 | 35,6 |
+| Fácil (< 1200) | 1,3 | 1,0 | 1,0 | 0,5 | 35,6 |
 | Medio (1200–1800) | 0,4 | 0,6 | 0,8 | 0,5 | 14,4 |
-| Dificil (≥ 1800) | 0,2 | 0,4 | 0,2 | 0,5 | 4,6 |
-| Movimiento legal (texto libre) | – | 0,0 | 2,4 | 2,0 | 86,8 |
+| Difícil (≥ 1800) | 0,2 | 0,4 | 0,2 | 0,5 | 4,6 |
+| Escribe jugada legal (texto libre) | – | 0,0 | 2,4 | 2,0 | 86,8 |
 
-En conjunto, resuelve el 24,7 % de los 2.500 puzzles, frente al 0,6 % del modelo base. El autor indica que gana en todas las pruebas con McNemar pareado p < 0,01, tambien frente al modelo de 3B.
+Resultado global: 24,7% de los 2.500 puzles resueltos, frente al 0,6% del modelo base. El autor reporta significación estadística con prueba de McNemar pareada (p < 0,01) frente a todos los comparadores, incluido SmolLM3-3B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 134,5M parametros, aproximadamente 0,27 GB en fp16/bf16 y alrededor de 0,14 GB en int8; en fp32, unos 0,54 GB. Cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre; el entrenamiento se realizo incluso en CPU (4 nucleos, bf16).
-- Cabe en GPU de consumo: si, en todas las gamas actuales (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y cualquier runtime compatible con safetensors. No se documentan pesos GGUF, por lo que llama.cpp u Ollama requeririan conversion previa.
-- Latencia y throughput: no disponibles en la informacion proporcionada; al ser una unica pasada forward por movimiento, la latencia esperada es muy baja en GPU y aceptable en CPU.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB en bf16 (134,5 M de parámetros), inferior a 0,2 GB en cuantización de 8 bits y en torno a 0,1 GB en 4 bits (estimación teórica; no se publican cuantizaciones oficiales).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobredimensionada; el modelo cabe holgadamente en GPUs integradas y en CPU.
+- Cabe en cualquier GPU consumer e incluso en inferencia exclusiva por CPU; el propio autor lo entrenó en CPU con 4 núcleos.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta endpoints_compatible), y potencialmente llama.cpp u Ollama si se generan pesos GGUF, aunque el autor no los publica.
+- Latencia y throughput: no disponibles de forma oficial; por su tamaño, la latencia esperada es de milisegundos por jugada en GPU y de decenas de milisegundos en CPU, aunque no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en puzzles | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resolucion puzles (global) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MAIN-Lab/smollm2-135m-chess | 134,5M | no disponible | 24,7 % global; 44,2 % mate en 1 | Apache-2.0 | Hugging Face |
-| SmolLM2-135M-Instruct (base) | 135M | no disponible | 0,6 % global; 0,8 % mate en 1 | Apache-2.0 | Hugging Face |
-| Gemma 3 270M | 270M | no disponible | 0,0 % mate en 1; 2,4 % legal en texto libre | no disponible | Hugging Face |
-| SmolLM3-3B | 3B | no disponible | 0,0 % mate en 1; 2,0 % legal en texto libre | no disponible | Hugging Face |
+| MAIN-Lab/smollm2-135m-chess | 134,5 M | no disponible | 24,7% | Apache-2.0 | Hugging Face |
+| SmolLM2-135M-Instruct (base) | 135 M | no disponible | 0,6% | Apache-2.0 | Hugging Face |
+| Gemma 3 270M | 270 M | no disponible | no reportado global; 0,4% en mate en 1 | Gemma license | Hugging Face |
+| SmolLM3-3B | 3.000 M | no disponible | no reportado global; 1,5% en mate en 1 | Apache-2.0 | Hugging Face |
 
-El modelo especializado supera a alternativas generalistas mas grandes en la tarea concreta de puzzles, a costa de perder capacidad conversacional. La comparacion es valida solo en el dominio de ajedrez.
+La comparación se limita a los datos del benchmark del autor; no se dispone de resultados de otros modelos especializados en ajedrez de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo resuelve puzzles: no fue entrenado con aperturas, posiciones tranquilas ni partidas completas, por lo que su uso fuera de ese dominio es limitado.
-- No realiza busqueda: falla especialmente en combinaciones profundas (puzzles dificiles, ≥ 1800, con solo 4,6 % de acierto).
-- Perdida de capacidad conversacional: su habilidad de chat general no se conservo ni se midio; no debe usarse como asistente general.
-- Riesgo de alucinacion: aunque el 86,8 % de las respuestas en texto libre son movimientos legales, el 13,2 % restante puede ser ilegal o invalido; en produccion conviene filtrar con un validador de reglas.
-- Sesgos: no documentados por el autor; el modelo hereda los sesgos del modelo base en la medida en que persistan tras el ajuste fino.
-- Limitaciones de idioma: no se documentan idiomas soportados; el modelo opera sobre notacion de ajedrez, no sobre lenguaje natural.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base (SmolLM2-135M-Instruct) tambien es Apache-2.0 y los datos (Lichess) son CC0; no se identifican restricciones adicionales.
-- Caveat de produccion: el formato de prompt debe respetarse exactamente (tablero desde el lado que mueve, mayusculas/minusculas, UCI); desviarse de el degrada el rendimiento.
+- Solo resuelve puzles: no fue entrenado con aperturas, posiciones tranquilas ni partidas completas, por lo que su uso fuera de contextos tácticos es limitado.
+- No realiza búsqueda; falla especialmente en combinaciones profundas (4,6% en puzles difíciles de rating ≥ 1800).
+- Su capacidad de chat general no se conservó ni se midió; no debe usarse como asistente conversacional.
+- Riesgo de alucinación en la generación en texto libre: aunque escribe una jugada legal en el 86,8% de los casos, el 13,2% restante produce salidas no legales o malformadas.
+- Sesgos conocidos: no documentados por el autor; el entrenamiento se limita a la base de datos de Lichess, lo que puede introducir sesgos de distribución de posiciones y estilos de juego.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base SmolLM2-135M-Instruct también es Apache-2.0 y los datos son CC0, por lo que no hay restricciones adicionales conocidas.
+- Para producción, requiere validación de la jugada generada contra las reglas del ajedrez, ya que el modelo no garantiza legalidad.
+- La longitud de contexto no está declarada; prompts con tableros y metadatos extensos podrían exceder la ventana efectiva del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MAIN-Lab/smollm2-135m-chess
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Dataset de puzzles de Lichess: https://huggingface.co/datasets/Lichess/chess-puzzles
-- Codigo del prompt, scoring y benchmark (`chessft/`): repositorio de MAIN Lab (enlace no disponible en la informacion proporcionada)
-- Paper, blog o demo: no disponibles en la informacion proporcionada
+- Dataset de puzles: https://huggingface.co/datasets/Lichess/chess-puzzles
+- Repositorio MAIN Lab (código de prompt, scoring y benchmark en `chessft/`): no disponible como URL en la información proporcionada
+- Paper o blog del autor: no disponible en la información proporcionada

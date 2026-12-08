@@ -2,138 +2,115 @@
 
 ## Resumen
 
-DLA-102-X es un modelo de clasificación de imágenes publicado por Qualcomm en su organización de Hugging Face, distribuido como parte del ecosistema Qualcomm AI Hub Models. Se trata de una reimplementación optimizada de la arquitectura DLA (Deep Layer Aggregation), concretamente del checkpoint `timm/dla102x.in1k`, pensada para ejecutarse en los aceleradores NPU de los chipsets Snapdragon y Dragonwing de Qualcomm. El modelo clasifica imágenes del dataset ImageNet a una resolución de entrada de 224x224 y puede emplearse también como backbone para tareas de visión por computador posteriores.
+DLA-102-X es una red neuronal convolucional para clasificación de imágenes (ImageNet) publicada por Qualcomm en su catálogo Qualcomm AI Hub Models. No es un modelo entrenado por Qualcomm: es una reexportación optimizada del checkpoint `timm/dla102x.in1k` de la librería `timm` (PyTorch Image Models), un backbone de la familia Deep Layer Aggregation (DLA) descrito en el paper arXiv:1707.06484. Qualcomm se limita a compilar, perfilar y empaquetar los pesos para ejecutarse de forma eficiente sobre la NPU de sus chipsets Snapdragon y Dragonwing.
 
-La arquitectura DLA, descrita en el paper arXiv:1707.06484 (Deep Layer Aggregation, Yu et al.), agrega jerárquicamente las características de distintas capas de la red para mejorar la propagación de información y gradientes. El modelo cuenta con aproximadamente 26,3 millones de parámetros y ocupa unos 100 MB en precisión float, lo que lo sitúa en una franja de tamaño media, adecuada para inferencia en dispositivo.
+El modelo tiene 26,3 millones de parámetros, entrada de 224x224 píxeles y un tamaño de checkpoint en coma flotante de aproximadamente 100 MB. Se distribuye en varios runtimes (ONNX, QNN_DLC y TFLite) y en dos precisiones (float y w8a8), lo que permite desplegarlo tanto en dispositivos móviles de gama alta como en plataformas de borde industriales.
 
-Su relevancia actual reside en que Qualcomm distribuye artefactos pre-exportados listos para desplegar (ONNX, QNN_DLC y TFLITE, tanto en float como en cuantización w8a8), junto con métricas de latencia por chipset. Esto permite ejecutar clasificación de imágenes con tiempos de inferencia inferiores a 1 ms en los SoC más recientes, siempre sobre la NPU del dispositivo, sin necesidad de recompilar el modelo para configuraciones estándar.
+Su relevancia actual es práctica: sirve como referencia de despliegue de clasificación de imágenes en NPU con latencias de milisegundos (entre 0,69 ms y 4,2 ms según chipset y precisión) y como backbone reutilizable para tareas de visión aguas abajo. Es una ficha de interés para desarrolladores que necesitan un clasificador ligero y cuantizado listo para producción en hardware Qualcomm, no para quienes buscan un modelo de propósito general o generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DLA (Deep Layer Aggregation), red convolucional con agregación iterativa y jerárquica |
+| Arquitectura | CNN de la familia Deep Layer Aggregation (DLA), variante DLA-102-X; backbone de clasificación de imágenes |
 | Parametros totales | 26,3 M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de clasificación de imágenes) |
-| Tipos de cuantizacion | float (FP32) y w8a8 (pesos y activaciones a 8 bits) |
-| Idiomas soportados | No disponible (modelo de visión, no procesa texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224x224) |
+| Tipos de cuantizacion | float (FP32/FP16 según runtime) y w8a8 (pesos y activaciones a 8 bits) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | PyTorch (checkpoint base), ONNX, QNN_DLC, TFLITE |
-
-Otras especificaciones relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Resolucion de entrada | 224 x 224 |
-| Dataset de referencia | ImageNet |
-| Tamano del modelo (float) | 100 MB |
-| Tamano del repositorio | 2,6 GB |
-| Tarea (pipeline) | image-classification |
-| Uso secundario | backbone para visión por computador |
-| Version de SDK indicada | QAIRT 2.50 |
+| Formato de pesos | ONNX, QNN_DLC, TFLite (exportaciones precompiladas); pesos originales en PyTorch/timm |
 
 ## Arquitectura y entrenamiento
 
-DLA (Deep Layer Aggregation) es una arquitectura de red neuronal convolucional que organiza la agregación de características de forma iterativa (fusionando bloques de resolución creciente) y jerárquica (combinando bloques semánticos y de resolución a lo largo de la red). Este diseño busca preservar información de múltiples niveles de abstracción, a diferencia de las conexiones residuales simples o las densas. El paper de referencia es arXiv:1707.06484. El modelo es un backbone puro sin cabeza de detección ni segmentación; en esta ficha se emplea con su cabeza de clasificación ajustada a ImageNet.
+DLA-102-X es una red convolucional pura, sin mecanismos de atención, diseñada para clasificación de imágenes y como extractor de características. La familia DLA (Deep Layer Aggregation) combina conexiones jerárquicas y de agregación iterativa entre bloques para mejorar la propagación de gradientes y la reutilización de características sin aumentar excesivamente la profundidad efectiva. La variante "X" amplía el ancho de los canales respecto a las variantes base.
 
-En cuanto al entrenamiento, Qualcomm no detalla en la información disponible el número de tokens (concepto no aplicable a imágenes), la composición exacta del dataset más allá de ImageNet, ni si se aplicaron etapas de RLHF o DPO (tampoco aplicables a un clasificador de imágenes). El checkpoint de partida es `timm/dla102x.in1k`, entrenado sobre ImageNet-1k a 224x224. Qualcomm no documenta en la model card procesos de ajuste fino posteriores; su aportación consiste principalmente en el pipeline de exportación y optimización para NPU mediante Qualcomm AI Hub Workbench y QAIRT.
+El checkpoint de origen es `dla102x.in1k` de `timm`, entrenado sobre ImageNet-1k; Qualcomm no aporta información sobre el número de tokens/epochs, la composición del dataset ni si hubo fases de ajuste fino adicionales. Tampoco se documenta el uso de técnicas como RLHF o DPO, que no aplican a un clasificador. La innovación relevante de esta publicación no está en el entrenamiento, sino en el pipeline de compilación de Qualcomm AI Hub Workbench: conversión a ONNX, QNN_DLC y TFLite, cuantización w8a8 y perfilado sobre NPU de distintos chipsets, con métricas de latencia y memoria pico por dispositivo.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases de ImageNet a 224x224.
-- Extracción de características como backbone para tareas posteriores (detección, segmentación, recuperación, clasificación personalizada).
-- Inferencia acelerada en NPU de chipsets Qualcomm Snapdragon y Dragonwing.
-- Ejecución con cuantización w8a8 para reducir latencia y huella de memoria.
-- Soporte de exportación con pesos personalizados, formas de entrada personalizadas y configuraciones de runtime específicas mediante la librería Qualcomm AI Hub Models.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de visión.
-- No se documentan capacidades multilingües, de audio ni de vídeo.
+- Clasificación de imágenes de ImageNet-1k: predicción de clase a partir de entradas RGB de 224x224.
+- Extracción de características: uso como backbone para detección, segmentación o clasificación con cabezas personalizadas.
+- Inferencia en NPU: ejecución acelerada por hardware en chipsets Snapdragon y Dragonwing, con latencias de milisegundos.
+- Ejecución cuantizada w8a8: reduce el coste computacional y de memoria frente a float, con pérdida de precisión no cuantificada en la información disponible.
+- Despliegue multiplataforma: exportaciones ONNX, QNN_DLC y TFLite para distintos runtimes y SDK (QAIRT 2.51, ONNX Runtime 1.30.0).
+- Personalización: la librería `qai-hub-models` permite reexportar con pesos ajustados, formas de entrada propias y configuraciones de dispositivo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo puramente visual y de clasificación.
 
 ## Casos de uso
 
-- Clasificación de imágenes en aplicaciones móviles Android: el modelo se ejecuta sobre la NPU con latencias inferiores a 2 ms en los Snapdragon recientes, lo que permite etiquetar fotos o frames de cámara en tiempo real dentro de una app sin enviar datos a la nube.
-- Preprocesado en pipelines de visión en dispositivo: usar DLA-102-X como filtro rápido para descartar o priorizar imágenes antes de pasarlas a modelos más pesados (detección, OCR o segmentación), reduciendo consumo energético.
-- Organización automática de galerías fotográficas: clasificación de las imágenes de un dispositivo en categorías ImageNet para agruparlas, buscar por contenido o generar etiquetas sin conexión.
-- Backbone para modelos personalizados: fine-tuning de la red sobre un dataset propio y exportación con AI Hub Models para desplegar un clasificador específico (por ejemplo, control de calidad industrial) en hardware Qualcomm.
-- Sistemas de visión embebidos en robótica y drones con SoC Dragonwing: la inferencia sobre NPU con presupuestos de memoria de decenas de MB permite integrar clasificación continua en plataformas con restricciones térmicas y de batería.
-- Moderación y filtrado de contenido en el borde: clasificar imágenes entrantes para marcar posibles contenidos inapropiados antes de subirlos a un servidor.
-- Aplicaciones de realidad aumentada: identificar objetos o escenas en tiempo real para superponer información contextual, aprovechando el bajo tiempo de inferencia por frame.
-- Telemetría y análisis en kioscos o cámaras inteligentes: clasificación local de imágenes capturadas por dispositivos IoT con Snapdragon, evitando costes de ancho de banda.
+- Clasificación de imágenes en aplicaciones móviles: integración en apps Android mediante TFLite u ONNX para etiquetar fotos en el dispositivo con latencias de 0,7-1,9 ms en chipsets Snapdragon de gama alta, sin enviar datos a la nube.
+- Moderación de contenido visual en el borde: filtrado preliminar de imágenes en cámaras o dispositivos IoT usando la NPU del chipset, aprovechando el bajo consumo y la inferencia local.
+- Backbone para visión industrial: extracción de características en pipelines de inspección de calidad sobre plataformas Dragonwing (por ejemplo, QCS8550 o IQ-8275) con latencias de 1,3-2,6 ms en float.
+- Preetiquetado en flujos de anotación: clasificación automática de grandes volúmenes de imágenes para reducir el trabajo manual antes del etiquetado fino.
+- Prototipado de modelos de visión en hardware Qualcomm: uso como referencia para validar el pipeline de exportación, cuantización y perfilado antes de portar modelos propios.
+- Clasificación en robótica y drones: inferencia de baja latencia y bajo consumo en plataformas embebidas con NPU, adecuada para tareas de percepción en tiempo real.
+- Investigación en eficiencia: comparación de precisión float frente a w8a8 y de latencia entre chipsets para estudios de cuantización y despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (top-1, top-5 u otros) en la información disponible. La model card únicamente proporciona métricas de latencia y memoria por chipset. Se reproduce a continuación una selección representativa de la tabla de rendimiento publicada (runtime ONNX):
+No se han publicado resultados de benchmarks de precisión (top-1/top-5 en ImageNet) en la información disponible. La model card solo incluye métricas de rendimiento de inferencia por dispositivo:
 
-| Chipset | Precision | Tiempo de inferencia (ms) | Rango de memoria pico (MB) | Unidad de computo |
+| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) |
 |---|---|---|---|---|
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | float | 1,24 | 0 - 107 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | w8a8 | 0,732 | 0 - 120 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | float | 1,555 | 0 - 103 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | w8a8 | 0,862 | 0 - 119 | NPU |
-| Snapdragon X2 Elite | float | 1,335 | 2 - 2 | NPU |
-| Snapdragon X2 Elite | w8a8 | 0,699 | 1 - 1 | NPU |
-| Snapdragon X Elite | float | 2,67 | 55 - 55 | NPU |
-| Snapdragon X Elite | w8a8 | 1,383 | 27 - 27 | NPU |
-| Snapdragon 8 Gen 3 Mobile | float | 1,86 | 0 - 156 | NPU |
-| Snapdragon 8 Gen 3 Mobile | w8a8 | 0,993 | 0 - 156 | NPU |
-| Snapdragon 8 Gen 1 Mobile | float | 3,705 | 1 - 133 | NPU |
-| Snapdragon 8 Gen 1 Mobile | w8a8 | 1,727 | 0 - 157 | NPU |
-| Dragonwing IQ-8275 | float | 4,432 | 0 - 5 | NPU |
-| Dragonwing IQ-8275 | w8a8 | 1,511 | 0 - 4 | NPU |
-| Dragonwing QCS8550 (Proxy) | float | 2,622 | 0 - 57 | NPU |
-| Dragonwing QCS8550 (Proxy) | w8a8 | 1,387 | 0 - 31 | NPU |
-| Dragonwing Q-8750 | float | 1,555 | 0 - 103 | NPU |
-| Dragonwing Q-8750 | w8a8 | 0,862 | 0 - 11 | NPU |
-| Dragonwing IQ-9075 | float | 3,987 | 0 - 4 | NPU |
-| Dragonwing IQ-9075 | w8a8 | 1,667 | 0 - 3 | NPU |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 1,194 | 0 - 105 |
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 1,231 | 0 - 107 |
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | w8a8 | 0,72 | 0 - 122 |
+| Snapdragon 8 Elite For Galaxy | ONNX | float | 1,538 | 0 - 105 |
+| Snapdragon 8 Elite For Galaxy | ONNX | w8a8 | 0,851 | 0 - 120 |
+| Snapdragon X2 Elite | ONNX | float | 1,33 | 2 - 2 |
+| Snapdragon X2 Elite | ONNX | w8a8 | 0,694 | 1 - 1 |
+| Snapdragon X Elite | ONNX | float | 2,66 | 55 - 55 |
+| Snapdragon 8 Gen 3 Mobile | ONNX | float | 1,86 | 0 - 156 |
+| Snapdragon 8 Gen 3 Mobile | ONNX | w8a8 | 0,993 | 0 - 156 |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 3,708 | 1 - 134 |
+| Dragonwing IQ-8275 | ONNX | float | 4,227 | 1 - 5 |
+| Dragonwing IQ-8275 | ONNX | w8a8 | 1,345 | 0 - 5 |
+| Dragonwing QCS8550 (Proxy) | ONNX | w8a8 | 1,38 | 0 - 31 |
+| Dragonwing IQ-9075 | ONNX | w8a8 | 1,545 | 0 - 4 |
+| QCS8450 | ONNX | w8a8 | 1,735 | 0 - 159 |
 
-Se observa que la cuantización w8a8 reduce aproximadamente a la mitad el tiempo de inferencia respecto a float en prácticamente todos los chipsets listados. No se proporcionan cifras de throughput en imágenes por segundo ni datos de precisión tras la cuantización.
+La información de la model card se trunca en la tabla original; los valores restantes no están disponibles.
 
 ## Requisitos de hardware
 
-- El modelo está optimizado específicamente para NPU de Qualcomm (Snapdragon y Dragonwing); el rendimiento publicado se refiere siempre a la NPU como unidad de cómputo principal.
-- Huella de memoria: 100 MB en float y aproximadamente 26 MB en w8a8 (derivados de 26,3 M de parámetros), con rangos de memoria pico reportados entre 1 MB y 223 MB según chipset y precisión.
-- No requiere GPU de escritorio para su despliegue objetivo; el hardware destino son SoC móviles y embebidos Qualcomm.
-- Chipsets validados con métricas publicadas: Snapdragon 8 Elite Gen 5, Snapdragon 8 Elite, Snapdragon X2 Elite, Snapdragon X Elite, Snapdragon 8 Gen 3, Snapdragon 8 Gen 1, Dragonwing IQ-8275, IQ-9075, IQ-X7181, QCS6490, QCS8550, QCS8450, Q-6690, Q-7790 y Q-8750.
-- Opciones de despliegue: QAIRT 2.50 con formatos ONNX (ONNX Runtime 1.30.0), QNN_DLC y TFLITE; exportación personalizada mediante la librería `qai_hub_models` y compilación con Qualcomm AI Hub Workbench.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de visión y no de lenguaje.
-- Latencia observada: desde 0,699 ms (Snapdragon X2 Elite, w8a8) hasta 10,496 ms (Dragonwing Q-6690, w8a8) en los datos publicados.
-- No se proporcionan cifras de throughput ni de consumo energético.
+- VRAM estimada: el checkpoint float ocupa unos 100 MB; en w8a8 se reduce aproximadamente a la cuarta parte. La memoria pico medida en NPU oscila entre 1 MB y 159 MB según chipset y precisión.
+- GPU recomendadas: no aplica en el caso de uso principal; el modelo está optimizado para NPU de Qualcomm (Snapdragon 8 Gen 1/3, 8 Elite, X Elite, X2 Elite, Dragonwing QCS6490/8550, IQ-8275/9075, QCS8450, Q-8750, Q-6690).
+- Cabe en GPU de consumo: sí, por tamaño (26,3 M de parámetros), aunque no es el objetivo del paquete; en una RTX 4090 o similar se ejecutaría sin problema mediante ONNX Runtime o PyTorch, sin las optimizaciones de NPU.
+- Opciones de despliegue: QAIRT 2.51 (QNN_DLC), ONNX Runtime 1.30.0, TensorFlow Lite; exportación personalizada con la librería `qai-hub-models`; pesos originales en PyTorch vía `timm`.
+- Latencia y throughput: 0,69-1,2 ms en float en chipsets de gama alta; 0,72-1,7 ms en w8a8 en la mayoría de plataformas; hasta 4,2 ms en plataformas de borde de menor potencia. El throughput no se documenta explícitamente.
 
 ## Comparativa con modelos similares
 
-La información disponible no ofrece métricas de precisión que permitan comparar el rendimiento del modelo frente a alternativas equivalentes. En la tabla se comparan únicamente características estructurales con backbones de clasificación de uso común, indicando que los datos de exactitud no están disponibles.
+| Modelo | Parametros | Entrada | Licencia | Enfoque |
+|---|---|---|---|---|
+| DLA-102-X (esta ficha) | 26,3 M | 224x224 | BSD-3-Clause | CNN DLA optimizada para NPU Qualcomm |
+| ResNet-50 (referencia) | 25,6 M | 224x224 | BSD-3-Clause (torchvision) | CNN clásica, ampliamente desplegada |
+| MobileNetV3-Large | 5,4 M | 224x224 | BSD-3-Clause | CNN móvil de bajo coste |
+| EfficientNet-B0 | 5,3 M | 224x224 | Apache-2.0 | CNN con escalado compuesto |
 
-| Modelo | Parametros | Entrada | Contexto/aplicacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DLA-102-X (Qualcomm) | 26,3 M | 224x224 | Clasificación de imágenes en NPU Qualcomm | BSD-3-Clause | Hugging Face y Qualcomm AI Hub |
-| ResNet-50 | ~25,6 M | 224x224 | Clasificación de imágenes, backbone genérico | BSD-3-Clause (implementaciones) | Múltiples repositorios |
-| DenseNet-121 | ~8,0 M | 224x224 | Clasificación de imágenes, backbone | BSD-3-Clause (implementaciones) | Múltiples repositorios |
-
-Tanto ResNet-50 como DenseNet-121 son referencias ampliamente utilizadas como backbone, pero la comparación de exactitud con DLA-102-X no puede realizarse con la información proporcionada, ya que Qualcomm no publica resultados de top-1 o top-5 en esta model card.
+No se dispone de datos de precisión comparada (top-1) en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y orientación de despliegue. DLA-102-X ofrece más parámetros que las alternativas móviles, lo que sugiere mayor capacidad, a costa de un tamaño de checkpoint mayor (unos 100 MB en float).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan análisis de sesgo ni de equidad en la información disponible. Al haber sido entrenado sobre ImageNet, hereda los sesgos y las limitaciones de cobertura de dicho dataset.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí puede producir clasificaciones erróneas o excesivamente confiadas en imágenes fuera de la distribución de ImageNet.
-- Limitación de idioma: no aplica, es un modelo de visión. No procesa texto ni audio.
-- Limitación de contexto: no aplica; la entrada es una imagen de 224x224 y no maneja secuencias.
-- La cuantización w8a8 reduce el tiempo de inferencia pero puede degradar la precisión; la model card no publica la pérdida de exactitud asociada.
-- Restricciones de licencia: BSD-3-Clause permite uso comercial y modificación, siempre que se conserven los avisos de copyright y la cláusula de exención de responsabilidad. No se ha detectado una restricción adicional específica para uso comercial.
-- Dependencia de hardware: los artefactos pre-exportados están optimizados para NPU Qualcomm y pueden no funcionar o hacerlo con bajo rendimiento en otras plataformas.
-- El rendimiento reportado depende de versiones concretas de SDK (QAIRT 2.50, ONNX Runtime 1.30.0) y puede variar con otras versiones.
-- Algunas entradas de la tabla de rendimiento, como QCS8550 (Proxy), se marcan como proxy, por lo que sus métricas son aproximadas.
-- Cualquier fine-tuning debe reexportarse mediante AI Hub Models; los pesos pre-exportados no admiten reemplazo directo de parámetros sin recompilación.
+- Solo clasifica imágenes de ImageNet-1k; no genera texto, no razona y no soporta tool calling ni agentes.
+- No hay datos publicados de precisión top-1/top-5 en la información disponible, por lo que no se puede evaluar su calidad frente a alternativas sin medirla.
+- El rendimiento medido corresponde a la NPU de chipsets Qualcomm concretos; extrapolar latencias a otros hardware no es válido.
+- La cuantización w8a8 puede degradar la precisión de clasificación; no se documenta la caída exacta.
+- Posibles sesgos heredados de ImageNet-1k (clases desequilibradas, sesgos culturales y geográficos en las anotaciones).
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificaciones erróneas con alta confianza en imágenes fuera de distribución.
+- La licencia BSD-3-Clause permite uso comercial con atribución; conviene revisar también las condiciones del checkpoint original `timm/dla102x.in1k` y de los runtimes de Qualcomm.
+- El repositorio tiene un tamaño de 2,6 GB por incluir múltiples exportaciones; conviene descargar solo el artefacto necesario.
+- La información de la model card está truncada en la tabla de rendimiento; faltan filas para varios chipsets.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qualcomm/DLA-102-X
-- Checkpoint base en timm: https://huggingface.co/timm/dla102x.in1k
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/dla102x
-- Repositorio Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models
-- Codigo del modelo en AI Hub Models (v0.64.0): https://github.com/qualcomm/ai-hub-models/blob/v0.64.0/src/qai_hub_models/models/dla102x
-- Paper de la arquitectura DLA (arXiv:1707.06484): https://arxiv.org/abs/1707.06484
-- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Registro en Qualcomm AI Hub: https://myaccount.qualcomm.com/signup
-- Documentacion de despliegue en Quectel Pi (referencia a `qai_hub_models.models.dla102x`): https://developer.quectel.com/doc/sbc/Quectel-Pi-H1/en/NPU-Applications/qcom_ai.html
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
+- Hugging Face: https://huggingface.co/qualcomm/DLA-102-X
+- Modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/dla102x
+- Repositorio GitHub de AI Hub Models (DLA-102-X): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/dla102x
+- Checkpoint original en timm: https://huggingface.co/timm/dla102x.in1k
+- Paper de DLA: https://arxiv.org/abs/1707.06484
+- Workbench de Qualcomm AI Hub: https://workbench.aihub.qualcomm.com
+- Qualcomm AI Hub Models (librería): https://github.com/qualcomm/ai-hub-models
+- Qualcomm: https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

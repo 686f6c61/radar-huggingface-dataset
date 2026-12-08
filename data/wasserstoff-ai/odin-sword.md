@@ -2,106 +2,119 @@
 
 ## Resumen
 
-Wstf-Odin-Sword v1.0 es un modelo multimodal de visión-lenguaje ultracompacto de 0,8 mil millones de parámetros desarrollado por Wasserstoff Innovation. Forma parte de la suite Odin On-Device Intelligence, junto a Wstf-Odin-Spear (extracción de documentos) y Wstf-Odin-Forge (razonamiento agéntico). El modelo está afinado a partir de Qwen/Qwen3.5-0.8B y está diseñado para ejecutarse íntegramente en local, sin llamadas a la nube, en teléfonos móviles y equipos de escritorio.
+Wstf-Odin-Sword v3.0 es un modelo multimodal de tipo visión-lenguaje (image-text-to-text) ultracompacto de 0,8 mil millones de parámetros desarrollado por Wasserstoff Innovation (Wasserstoff-AI). Está construido sobre el modelo base Qwen/Qwen3.5-0.8B y forma parte de la suite Odin On-Device Intelligence, junto a Odin-Spear (extracción de documentos) y Odin-Forge (razonamiento agéntico). Su propósito es ejecutar tareas de comprensión de escenas, reconocimiento de entorno e indexación universal de archivos íntegramente en local, sin subir nada a la nube, en teléfonos, portátiles y discos conectados.
 
-Su propósito principal es la curación y organización de fototecas: inspecciona cualquier foto de cámara, captura de pantalla, documento o gráfico reenviado y, en una sola pasada, genera una descripción rica con OCR, localiza objetos y personas mediante cajas delimitadoras normalizadas en escala 0-1000, asigna etiquetas canónicas aprendidas (person:*, place:*, thing:*) y puntúa cada imagen con un keep_score de 0 a 100 para decidir si conservarla, revisarla o limpiarla.
+El modelo aborda tres problemas concretos: la búsqueda contextual de fotos al estilo Google Photos mediante descripciones ricas de 2-3 frases (unas 61 palabras) y búsqueda BM25 sobre SQLite FTS5; la lectura estructurada de entorno (setting, scene, time_of_day, lighting, weather, mood, color_palette, composition, activities); y la curación de archivos en siete familias (imágenes, PDFs, documentos Office, hojas de cálculo, código fuente y secretos redactados, vídeo y audio, instaladores y archivos comprimidos). Todo ello con salida en JSON estructurado y etiquetas canónicas para filtrado instantáneo.
 
-El modelo resulta relevante porque demuestra que tareas de estructuración JSON estricta, grounding visual y deduplicación perceptual pueden resolverse en el dispositivo con un paquete cuantizado de apenas 739,7 MB (Q4_K_M más proyector visual), lo que lo hace viable en móviles con 6-8 GB de RAM. La licencia es Apache 2.0 y el único idioma declarado es el inglés.
+La relevancia actual del modelo reside en su tamaño: con 852.985.920 parámetros reales (según safetensors) y un peso total de 739,7 MB en cuantización Q4_K_M más mmproj, cabe en dispositivos móviles y consumer hardware, con licencia Apache-2.0 que permite uso comercial. Está disponible en formatos safetensors y GGUF, con soporte para Ollama, y declara compatibilidad con endpoints.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje) derivado de Qwen3.5-0.8B con proyector visual F16 |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (safetensors), Q4_K_M (4-bit K-Quant), Q8_0 (8-bit), proyector visual F16 |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Arquitectura | Vision-language model (image-text-to-text) sobre base Qwen3.5-0.8B; arquitectura interna del transformer base no detallada en la información disponible |
+| Parámetros totales | 852.985.920 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4_K_M (con mmproj); GGUF disponible; otros tipos no especificados |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un vision-language model construido sobre el transformer Qwen3.5-0.8B, al que se añade un proyector visual en F16 (mmproj) que actúa como codificador de visión. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se emplearon técnicas de RLHF o DPO; esa información figura como no disponible. El pipeline declarado es image-text-to-text y la librería de referencia es transformers.
+El modelo se construye sobre Qwen/Qwen3.5-0.8B, un transformer multimodal de tipo image-text-to-text. Wasserstoff-AI añade capacidades específicas de comprensión de escenas, lectura estructurada de entorno e indexación de archivos, de forma aditiva sobre las versiones v1.0 (localización visual) y v2.0 (curación universal de archivos de 7 familias). La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-La innovación principal no reside en la arquitectura sino en el ajuste fino orientado a salidas estructuradas: el modelo emite un único registro JSON compacto y estricto cuando el prompt de indexación contiene METADATA_CONTEXT, con campos como summary, category, items (nombre y canonical_tag), cajas delimitadoras normalizadas [x1, y1, x2, y2] en rango 0-1000 y una puntuación keep_score. El sistema completo se apoya en extracción local de metadatos EXIF GPS, geofences offline y bancos de nombres aprendidos por el usuario, además de hashing perceptual (SHA-256, dHash, pHash y vector espacial de color) para la deduplicación entre carpetas y discos. La model card menciona etiquetas think como parte del formato conversacional heredado, aunque el foco del ajuste es la salida JSON determinista.
+La innovación técnica destacable es la combinación de un modelo compacto con un pipeline determinista externo: deduplicación mediante SHA-256, dHash/pHash y SimHash con guarda de paridad de ID numérico, y búsqueda mediante SQLite FTS5 con Porter-BM25. El modelo genera descripciones estructuradas en JSON y etiquetas canónicas (env:, time:, light:, weather:, mood:, color:) que alimentan ese pipeline. La model card reporta métricas sobre conjuntos held-out estrictamente disjuntos (Suite A, B, C y D) con cero fuga de datos.
 
 ## Capacidades
 
-- Generación de descripciones ricas de escenas con OCR integrado (identificaciones, recibos, códigos OTP, carteles).
-- Localización de objetos y personas mediante cajas delimitadoras normalizadas en escala 0-1000.
-- Etiquetado canónico consistente con nombres aprendidos (person:*, place:*, thing:*) para búsqueda multi-etiqueta fiable.
-- Puntuación de curación explicable (keep_score 0-100) con veredicto keep/review/clean y frontera de protección estricta para personas reconocidas, documentos oficiales y recibos financieros.
-- Detección de spam y ruido visual: capturas de OTP caducadas, pantallas de bloqueo accidentales, reenvíos promocionales, memes de bajo valor, fotogramas negros de bolsillo y desenfoque severo.
-- Respuesta visual a preguntas en lenguaje natural sin forzar JSON cuando no se solicita.
-- Soporte de salida JSON estructurada estricta para pipelines de indexación.
-- Capacidades multilingües: no disponibles (solo inglés declarado).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de descripciones contextuales ricas de fotos en 2-3 frases (unas 60,9 palabras de media), capturando sujetos en primer plano, ropa, acciones, entorno de fondo, iluminación, colores, atmósfera y ubicación EXIF.
+- Lectura estructurada de entorno por imagen y keyframe de vídeo: setting, scene, time_of_day, lighting, weather, mood, color_palette, composition y activities (null para archivos de texto no visuales).
+- Detección de bounding boxes de 0 a 1000 para objetos y personas, OCR y geovallas GPS offline con EXIF.
+- Nombrado aprendido de personas, lugares y cosas (person:/place:/thing:) con 96,3% de adherencia zero-shot a entidades no vistas.
+- Detección de basura visual (spam, OTP, anuncios, desenfoques, fotos de bolsillo) con F1 del 100,0%.
+- Curación universal de archivos en 7 familias: imágenes, PDFs, documentos Office (.docx/.pptx/.md), hojas de cálculo (.xlsx/.csv), código fuente y secretos redactados (.env/.pem/.key), vídeo y audio (.mp4/.mov/.mp3) e instaladores y archivos (.dmg/.pkg/.apk/.zip).
+- Salida en JSON estructurado con esquema estricto y etiquetas canónicas para filtrado.
+- Deduplicación entre formatos (PDF ↔ DOCX, XLSX ↔ CSV, Hi-Res ↔ WhatsApp JPG) en combinación con hashes deterministas.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidades de agente multi-paso: no confirmadas; la suite incluye Odin-Forge para razonamiento agéntico, lo que sugiere que Sword se centra en percepción e indexación.
+- Multilingüe: limitado a inglés según la model card.
 
 ## Casos de uso
 
-- Curación automática de fototecas en móvil: el modelo puntúa cada imagen con keep_score y clasifica en keep/review/clean, lo que permite limpiar capturas de OTP caducadas, memes y reenvíos promocionales sin intervención manual, respetando la frontera de protección sobre documentos y personas reconocidas.
-- Organización de fotos entre carpetas y discos: combinado con EXIF GPS, geofences offline y hashing perceptual, agrupa imágenes por persona, lugar y objeto, habilitando búsquedas del tipo person:rohan + place:goa + thing:bruno_dog.
-- Deduplicación entre resoluciones: detecta copias reescaladas por WhatsApp o recodificadas de PNG a JPEG y conserva el máster de mayor resolución; la suite companion reporta F1 de 100 % en agrupación de duplicados a 3,8 ms por imagen en CPU.
-- Extracción de texto de documentos e identificaciones: el OCR integrado permite digitalizar recibos, carnés y carteles directamente en el dispositivo, sin enviar datos sensibles a la nube.
-- Indexación local de archivos multimedia en escritorio: con la variante Q8_0 (811,8 MB) y el proyector F16, se puede construir un índice estructurado en JSON de una biblioteca completa manteniendo la privacidad.
-- Asistente visual conversacional offline: responde preguntas directas sobre una imagen en inglés sin forzar el esquema JSON, útil para aplicaciones de accesibilidad o consulta rápida en movilidad.
-- Moderación de contenido reenviado en mensajería: el detector de spam y ruido visual (F1 de 100 % en el conjunto de prueba) puede filtrar forwards y promociones antes de almacenarlos.
+- Búsqueda de fotos en el carrito de cámara del móvil: el modelo genera descripciones de unas 61 palabras por foto que se indexan en SQLite FTS5 con BM25; el usuario busca en lenguaje natural ("foto en la playa al atardecer con mi hermana") y obtiene el resultado correcto con Recall@1 del 91,1% en el conjunto held-out. Es adecuado porque corre 100% en local y no requiere subir imágenes.
+- Curación y limpieza de almacenamiento en portátiles y discos externos: indexa y clasifica archivos de las 7 familias con precisión de categoría del 100,0% en el benchmark, permitiendo identificar duplicados y basura sin intervención manual.
+- Deduplicación cross-format en gestión documental: empareja Contract.pdf con Contract (1).docx o Ledger.xlsx con Ledger_copy.csv usando SHA-256, dHash/pHash y SimHash combinados con la salida del modelo, con F1 del 100,0% y retención del mejor máster del 100,0%.
+- Organización automática de fotos por entorno y momento: las etiquetas canónicas env:, time:, light:, weather:, mood: y color: permiten crear colecciones y filtros instantáneos (por ejemplo, "todas las fotos nocturnas en interiores con ambiente cálido") sin etiquetado manual.
+- Detección de spam, OTP y fotos basura en galerías: el modelo filtra capturas de pantalla irrelevantes, anuncios y fotos de bolsillo con F1 del 100,0%, reduciendo el ruido en la galería y en los resultados de búsqueda.
+- Indexación de keyframes de vídeo y audio: procesa fotogramas clave de .mp4/.mov/.mp3 para generar metadatos de escena y entorno (100,0% en los atributos evaluados sobre keyframes), útil en archivos multimedia domésticos.
+- Clasificación y redacción de secretos en repositorios de código: identifica archivos .env/.pem/.key y aplica redacción con seguridad legal/financiera/secretos/código del 100,0% en el benchmark, adecuado para auditorías locales de higiene de secretos.
+- Asistente de memoria personal en el dispositivo: responde preguntas VQA/Env-QA sobre imágenes no vistas (Suite A) manteniendo los datos en el terminal, lo que encaja en escenarios de privacidad estricta (sanidad, finanzas personales, menores).
 
 ## Benchmarks y rendimiento
 
-Evaluación apples-to-apples contra el modelo base Qwen/Qwen3.5-0.8B sobre n = 116 muestras held-out no vistas (104 fotos reales, capturas, spam, documentos protegidos con nombres zero-shot no vistos, más 12 comprobaciones de Q&A visual) y una suite de 60 archivos para duplicados entre resoluciones. Ambos modelos evaluados con max_new_tokens = 360 en Apple Silicon MPS y lado máximo de imagen de 320 px.
+Datos reportados por el autor sobre conjuntos held-out disjuntos (Suite A, B, C, D). No se han verificado de forma independiente.
 
-| Benchmark de capacidad | Base Qwen3.5-0.8B | Wstf-Odin-Sword v1.0 | Mejora |
-|---|---|---|---|
-| Cumplimiento estricto del esquema Odin-Sword (n=104) | 0,0 % | 95,2 % | +95,2 pp |
-| Salida JSON estructurada válida (n=104) | 43,3 % | 95,2 % | +51,9 pp |
-| Precisión de categoría en 12 buckets (n=104) | 0,0 % | 79,8 % | +79,8 pp |
-| Precisión de veredicto de curación (keep/review/clean) | 0,0 % | 92,3 % | +92,3 pp |
-| F1 de etiquetas canónicas de búsqueda (person/place/thing/cat/year) | 0,0 % | 86,6 % | +86,6 pp |
-| Adherencia zero-shot a nombres aprendidos no vistos | 0,0 % | 87,8 % | +87,8 pp |
-| IoU medio de cajas delimitadoras de objetos y personas (0-1000) | 10,8 % | 70,5 % | +59,7 pp |
-| F1 de detección de spam/OTP/anuncios/desenfoque/bolsillo | 37,0 % | 100,0 % (100 % P / 100 % R) | +63,0 pp |
-| Seguridad de personas y documentos protegidos (cero falsos clean) | 22,6 % | 90,6 % (100 % con guardrail) | +68,0 pp |
-| Q&A visual directo en chat natural (zero-regression, n=12) | 66,7 % | 100,0 % | +33,3 pp |
-| F1 de agrupación de duplicados entre tamaños (60 archivos) | — | 100,0 % (3,8 ms/img CPU) | — |
-| Retención del máster original en duplicados (15 clústeres) | — | 100,0 % | — |
+Suite D — búsqueda contextual de memoria tipo Google Photos (45 fotos no vistas × 45 consultas naturales, SQLite FTS5 Porter-BM25):
 
-Nota de la model card: las 5 salidas no cerradas (4,8 %) se produjeron en fotos grupales densas que excedían 360 tokens; con max_new_tokens = 512 (recomendado en producción y configurado en el Modelfile incluido) se resuelve la truncación manteniendo 0,0 % de falsos clean.
+| Métrica | Base Qwen3.5-0.8B (texto bruto) | Odin-Sword v2.0 | Odin-Sword v3.0 | v3.0 vs v2.0 |
+|---|---|---|---|---|
+| Recall@1 | 82,2% | 84,4% | 91,1% | +6,7 pp |
+| Recall@3 | 97,8% | 93,3% | 97,8% | +4,5 pp |
+| Recall@5 | 100,0% | 95,6% | 97,8% | +2,2 pp |
+| MRR | 90,2% | 89,4% | 94,4% | +5,0 pp |
+| Longitud media de descripción | 93,6 palabras (0% JSON estricto) | 22,4 palabras | 60,9 palabras (JSON estructurado + env) | 2,7× más rico |
+
+Suite A-Env — lectura estructurada de entorno y escena (v3.0, visuales no vistos):
+
+| Atributo de entorno | Imágenes no vistas (n=104) | Keyframes de vídeo (n=7) |
+|---|---|---|
+| Setting (indoor/outdoor/screen_ui/document_scan/…) | 91,3% | 100,0% |
+| Weather (sunny/cloudy/rainy/snowy/not_applicable/…) | 89,4% | 100,0% |
+| F1 de paleta de color dominante | 84,4% | 100,0% |
+| Time of Day (morning/daytime/golden_hour/night/…) | 83,7% | 100,0% |
+| Composition / Framing (close_up/portrait/wide_shot/…) | 82,7% | 100,0% |
+| Mood & Atmosphere (vibrant_joyful/calm_scenic/cozy_warm/…) | 81,7% | 100,0% |
+| Lighting (bright_sunlight/natural_daylight/warm_golden/…) | 74,0% | 100,0% |
+
+Otras métricas reportadas en la model card: 100,0% de precisión de categoría de archivo, 100,0% de adherencia a entidades no vistas, 100,0% de F1 de basura, 100,0% de seguridad legal/financiera/secretos/código, 100,0% de F1 en deduplicación cross-format y 96,3% de adherencia zero-shot en nombrado de personas/lugares/cosas. Los datos de la Suite A-Env se cortan en el atributo "Overall 6-Attri" en la información proporcionada, por lo que el agregado no está disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: BF16 necesita aproximadamente 1,6 GB para los pesos más el proyector visual F16 (205 MB); Q8_0 requiere unos 812 MB más proyector; Q4_K_M requiere unos 535 MB más proyector (paquete total 739,7 MB).
-- GPU recomendadas: cualquier GPU con soporte MPS (Apple Silicon) o CUDA; los benchmarks se ejecutaron en Apple Silicon MPS.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2-3 GB de memoria libre; también en móviles con 6-8 GB de RAM usando Q4_K_M.
-- Opciones de despliegue: transformers (PyTorch), llama.cpp, Ollama (Modelfile incluido), endpoints compatibles.
-- Latencia y throughput: la suite de duplicados companion reporta 3,8 ms por imagen en CPU; no se han publicado cifras de latencia de inferencia del modelo visual en la información disponible.
+- VRAM estimada: el paquete completo en Q4_K_M más mmproj ocupa 739,7 MB, por lo que la inferencia cabe holgadamente en GPUs de 4 GB de VRAM o incluso en ejecución CPU/RAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) puede ejecutarlo con enorme margen; también A100/H100, aunque el modelo está sobredimensionado para ellas. El diseño apunta a móviles y portátiles.
+- Cabe en GPU consumer: sí, en cualquier GPU con 4 GB o más; también en iGPU y en CPU.
+- Opciones de despliegue: transformers (librería declarada), GGUF con Ollama (tag presente), llama.cpp para GGUF, y endpoints compatibles (tag endpoints_compatible). vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Wstf-Odin-Sword v1.0 | 0,85 B | no disponible | Apache 2.0 | VLM on-device para curación de fotos y JSON estructurado | Hugging Face, GGUF, Ollama |
-| Qwen/Qwen3.5-0.8B (base) | 0,8 B | no disponible | no disponible en la información | VLM generalista | Hugging Face |
-| Wstf-Odin-Spear (misma suite) | no disponible | no disponible | no disponible en la información | Extracción de documentos | Hugging Face |
-| Wstf-Odin-Forge (misma suite) | no disponible | no disponible | no disponible en la información | Razonamiento agéntico | Hugging Face |
+No se dispone de datos de benchmarks independientes ni de especificaciones completas de alternativas en la información proporcionada. Comparativa cualitativa con modelos de la misma categoría (visión-lenguaje compactos para uso en dispositivo):
 
-No se dispone de datos de benchmarks de modelos de terceros comparables en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Wstf-Odin-Sword v3.0 | 0,85 B | No disponible | Apache-2.0 | Escenas, entorno e indexación universal de archivos en dispositivo |
+| Qwen3.5-0.8B (base) | 0,8 B | No disponible | No disponible en la información | Modelo base multimodal generalista |
+| Wstf-Odin-Spear | No disponible | No disponible | No disponible | Extracción de documentos (misma suite) |
+| Wstf-Odin-Forge | No disponible | No disponible | No disponible | Razonamiento agéntico (misma suite) |
+
+No se dispone de datos de rendimiento comparables de terceros (MMLU, HumanEval, GSM8K, etc.) para establecer una comparación cuantitativa con alternativas externas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: el modelo puede generar descripciones o etiquetas plausibles pero incorrectas; la model card no reporta métricas específicas de fidelidad descriptiva.
-- Limitación de idioma: solo se declara inglés; el OCR y las respuestas en otros idiomas no están garantizados.
-- Limitación de contexto: no se especifica la longitud de contexto; en fotos grupales densas las salidas pueden truncarse con max_new_tokens = 360, por lo que se recomienda 512 en producción.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base Qwen3.5-0.8B, que no se detalla en la información disponible.
-- Caveat de producción: la frontera de protección (personas reconocidas, documentos, recibos) alcanza 100 % de cero falsos clean solo con el guardrail adicional; sin él, la cifra reportada es 90,6 %.
-- Dependencia de componentes externos: el rendimiento completo en deduplicación y organización requiere EXIF GPS, geofences offline y hashing perceptual implementados fuera del modelo.
-- La model card menciona etiquetas think heredadas del formato conversacional; los pipelines que las procesen deben contemplarlas.
+- Idiomas: solo inglés según la model card; el soporte multilingüe no está garantizado.
+- Sesgos conocidos: no documentados en la información disponible; al ser un modelo pequeño entrenado sobre datos no especificados, es probable que reproduzca sesgos presentes en su corpus, pero no hay evidencia publicada.
+- Riesgo de alucinación: las descripciones generadas y los campos estructurados (mood, weather, lighting) son predicciones del modelo y pueden ser incorrectas; las métricas reportadas son del autor y no han sido verificadas de forma independiente.
+- Limitaciones de contexto: la longitud de contexto no está especificada, lo que impide planificar escenarios de conversación o documentos largos.
+- Dependencia del pipeline: métricas como la deduplicación al 100,0% combinan el modelo con hashes deterministas (SHA-256, dHash/pHash, SimHash) y SQLite FTS5; el rendimiento end-to-end depende de esa infraestructura, no solo del modelo.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-0.8B por si impusieran restricciones adicionales no reflejadas en la información disponible.
+- Producción: los benchmarks se basan en conjuntos pequeños (n=45, n=104, n=92, n=15 clusters) y de un único autor; la generalización a dominios muy distintos (por ejemplo, imágenes médicas o documentos legales no ingleses) no está validada.
+- El modelo está orientado a percepción e indexación, no a razonamiento agéntico complejo; para esa función la suite propone Odin-Forge.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Wasserstoff-AI/odin-sword
-- Sitio del autor: https://thewasserstoff.com
+- Wasserstoff Innovation: https://thewasserstoff.com
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio, paper, blog o demo adicionales: no disponibles en la información proporcionada.

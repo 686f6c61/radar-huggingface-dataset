@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "Freckle/DeepSeek-V4-Flash",
+  "slug": "freckle-deepseek-v4-flash",
+  "author": "Freckle",
+  "url": "https://huggingface.co/Freckle/DeepSeek-V4-Flash",
+  "created_at": "2026-12-08T14:34:18.000Z",
+  "updated_at": "2026-12-08T14:34:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deepseek_v4",
+    "text-generation",
+    "arxiv:2606.19348",
+    "license:mit",
+    "endpoints_compatible",
+    "8-bit",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 290944616402,
+  "parameters_human": "290.94B",
+  "storage_bytes": 159618149394,
+  "storage_human": "159.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Freckle by Renaissance | Reach Every Student at Their Level",
+      "url": "https://freckle.com/en-us/",
+      "snippet": "Freckle helps K-12 teachers differentiate instruction and reach every student at their own level across Math, ELA, Social Studies and …Read more"
+    },
+    {
+      "title": "Freckle Student Dashboard",
+      "url": "https://student.freckle.com/",
+      "snippet": "Practice Math and ELA in your Freckle account and earn coins for the piggy store."
+    },
+    {
+      "title": "Freckle: A Kids Phone Built for Real-World Adventure",
+      "url": "https://freckle.tech/",
+      "snippet": "Freckle is a phone that offers kids more tools to explore the world, free from feeds designed to pull them away from it. Powered by …Read more"
+    },
+    {
+      "title": "Freckle Teacher Dashboard",
+      "url": "https://classroom.freckle.com/",
+      "snippet": "Freckle helps K-12 teachers differentiate instruction and reach every student at their own level across Math, ELA, Social Studies and …Read more"
+    },
+    {
+      "title": "Freckle - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Freckle",
+      "snippet": "Freckle ... Freckles are clusters of concentrated melaninized cells which are most easily visible on people with a fair complexion."
+    }
+  ]
+}

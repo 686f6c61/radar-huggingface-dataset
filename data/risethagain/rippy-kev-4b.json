@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "jaredpalmer/kev-4b · Hugging Face",
-      "url": "https://huggingface.co/jaredpalmer/kev-4b",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - jaredpalmer/kev: Jev-like family of decision models built on ...",
-      "url": "https://github.com/jaredpalmer/kev/tree/main",
-      "snippet": "Kev-4B and Kev-9B are about as close on classification-shaped sources like routing, entailment and science questions. All of them trail on knowledge questions, which depend mostly on the base model (MMLU: Kev-9B 0.74, Kev-27B 0.84, Jev 0.90), and the smaller models also trail on day-precision date arithmetic."
-    },
-    {
-      "title": "Kev - a jaredpalmer Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/jaredpalmer/kev",
-      "snippet": "Jev-inspired decision models: typed questions in, calibrated probabilities out, one forward pass. Named by base model size."
-    },
-    {
-      "title": "Kev 4B — Free Playground & Decision API - Jev AI Model",
-      "url": "https://jevaimodel.net/model/kev-4b",
-      "snippet": "Try Jared Palmer&#x27;s Kev 4B decision model online. Use Choice, Score and Noul with the same request format and input-token credit rate as Jev."
-    },
-    {
-      "title": "Kev 4B: Specifications & Sources - gradually.ai",
-      "url": "https://www.gradually.ai/en/ai-models/kev-4b/",
-      "snippet": "Kev 4B by Jared Palmer. Technical specifications, availability, and official sources."
-    }
-  ]
+  "sources": []
 }

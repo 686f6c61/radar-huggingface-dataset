@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Sokoban World Model (Qwen3-0.6B, v4) es un ajuste fino completo del modelo base Qwen/Qwen3-0.6B-Base, desarrollado por el autor independiente into-the-night (Abhay Shukla). No es un solucionador de Sokoban ni un agente de juego: es un modelo de mundo (world model) que, dado un tablero y una accion, predice el siguiente estado del tablero. Es decir, aprende las consecuencias fisicas deterministas del juego en lugar de la estrategia para resolverlo.
+Sokoban World Model (Qwen3-0.6B, v4) es un ajuste fino completo del modelo base Qwen/Qwen3-0.6B-Base, desarrollado por el autor independiente into-the-night (Abhay Shukla), que convierte un modelo de lenguaje de 0,6 mil millones de parametros en un modelo de mundo para el juego Sokoban. Dado un tablero y una accion, el modelo escribe el estado resultante, es decir, predice las consecuencias fisicas de las acciones en lugar de elegir movimientos. No es un solucionador de Sokoban ni un agente de planificacion.
 
-El modelo emplea la arquitectura transformer decoder-only de Qwen3 (596.049.920 parametros, aproximadamente 0,6 mil millones) y se ha entrenado para escribir transcripciones de estado en un formato textual estricto, manteniendo la coherencia durante 32 o mas pasos leyendo sus propias predicciones. El interes tecnico radica en estudiar como un modelo de lenguaje aprende relaciones causales (fisica) y generaliza a tamanos de tablero y numero de cajas no vistos durante el entrenamiento.
+El modelo resuelve una pregunta de investigacion concreta: como aprende un modelo de lenguaje las consecuencias (la fisica de un entorno) frente a la estrategia (que movimiento es bueno), y que hace falta para que un modelo de mundo textual generalice fuera de sus datos de entrenamiento. Sokoban es un banco de pruebas ideal porque sus reglas son deterministas y un simulador exacto permite verificar cada prediccion. El proyecto se inspira en el Code World Model de Meta FAIR (arXiv 2510.02387).
 
-Es relevante como artefacto de investigacion reproducible (entrenado en una sola GPU Kaggle T4) y como ejemplo de uso de modelos de lenguaje como simuladores de entorno, una linea inspirada por el Code World Model de Meta FAIR. Su licencia Apache 2.0 facilita la experimentacion, aunque su utilidad practica esta acotada al dominio Sokoban y al formato de transcripcion definido.
+La relevancia actual es metodologica: demuestra que un modelo de 0,6B, entrenado con 12.000 transcripciones generadas por simulador y aumentacion de coordenadas, mantiene una supervivencia del 98-100% a 32 pasos en tableros y numeros de cajas no vistos durante el entrenamiento. Es un artefacto de investigacion, no un producto: su formato de entrada es estricto y no tiene nocion de objetivos ni de valor de las jugadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino completo |
+| Arquitectura | Transformer decoder-only (Qwen3) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo de uso emplea float16) |
-| Idiomas soportados | no disponible (dominio restringido a transcripciones de Sokoban en formato estructurado) |
+| Idiomas soportados | no disponible (el modelo opera sobre un formato de transcripcion en ingles con simbolos de rejilla) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B-Base, un transformer decoder-only, y se somete a un ajuste fino completo con pesos maestros en fp32 y autocast en fp16 sobre una unica GPU Kaggle T4. Los datos consisten en 12.000 transcripciones (aproximadamente 100.000 estados supervisados) generadas por un simulador exacto de Sokoban. Los tableros abarcan de 6x6 a 8x8 con 1 a 4 cajas, las transcripciones llegan hasta 16 pasos y las acciones estan sesgadas hacia interacciones con cajas.
+El modelo es un transformer decoder-only denso de Qwen3 con 596 millones de parametros, ajustado completamente (full fine-tune) desde Qwen/Qwen3-0.6B-Base con pesos maestros en fp32 y autocast en fp16, sobre una unica GPU Kaggle T4. Los datos consisten en 12.000 transcripciones (aproximadamente 100.000 estados supervisados) generadas por un simulador exacto de Sokoban, con tableros de 6x6 a 8x8, entre 1 y 4 cajas y transcripciones de hasta 16 pasos, sesgando las acciones hacia interacciones con cajas.
 
-Se aplican dos aumentaciones clave: asignacion aleatoria de letras a las cajas (A-H) y un desplazamiento aleatorio de 0 a 4 sumado a cada coordenada escrita, de modo que el modelo no pueda aprender atajos como "7 significa muro". La funcion de perdida se calcula unicamente sobre los tokens de estado (no sobre cabecera ni acciones), con teacher forcing, 2 epocas, learning rate 5e-5 y tamano de lote 16. El formato de una linea por objeto con cabecera `BOXES` resulto determinante para generalizar al numero de cajas.
+La innovacion tecnica clave esta en la aumentacion: letras de caja aleatorias (A-H) y un desplazamiento aleatorio de 0 a 4 sumado a cada coordenada escrita, de modo que el modelo no puede aprender atajos como "7 significa muro". El objetivo de perdida se aplica solo a los tokens de estado, con teacher forcing durante 2 epocas, learning rate 5e-5 y tamano de lote 16. El formato de una linea por objeto con cabecera BOXES fue lo que permitio generalizar al numero de cajas, y el desplazamiento de coordenadas lo que permitio generalizar al tamano de tablero.
 
 ## Capacidades
 
-- Prediccion de dinamica determinista: dado un estado de Sokoban y una accion (UP, DOWN, LEFT, RIGHT), genera el siguiente estado en formato de transcripcion.
-- Mantenimiento de coherencia autoregresiva durante 32 o mas pasos leyendo sus propias predicciones como entrada.
-- Generalizacion a tamanos de tablero no vistos (9x9 y 10x10) y a recuentos de cajas no vistos (5 y 6 cajas).
-- Manejo de multiples cajas identificadas por letras (A-H) con seguimiento de posiciones.
-- Interpretacion de simbolos de rejilla: `#` muro, `.` suelo, `P` jugador, `B` caja, `g` objetivo, `X` caja sobre objetivo, `p` jugador sobre objetivo.
-- Generacion de texto estructurado con delimitador `END` y parada controlada.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito.
+- Prediccion de dinamica determinista: dado un estado de Sokoban y una accion (UP, DOWN, LEFT, RIGHT), genera el siguiente estado exacto en el formato de transcripcion.
+- Prediccion autoregresiva multi-paso: lee sus propias predicciones y mantiene la coherencia durante 32 o mas pasos.
+- Generalizacion a tamanos de tablero no vistos: funciona en tableros de 9x9 y 10x10 pese a entrenarse solo hasta 8x8.
+- Generalizacion al numero de cajas: maneja 5 cajas (no vistas en entrenamiento) con 98% de supervivencia y 6 cajas con 80%.
+- Generacion de texto en formato estructurado: cabecera con SIZE, filas de rejilla, WALLS, BOXES, bloques STATE y ACTION terminados en END.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso orientado a objetivos (solo simulacion de dinamica).
+- Capacidades multilingues: no disponibles; el modelo esta especializado en un formato en ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Simulacion de entorno para planificacion: combinado con un procedimiento de busqueda y un evaluador, el modelo puede usarse como simulador de transiciones para explorar planes sin invocar el simulador real.
-- Investigacion sobre world models: banco de pruebas controlado para estudiar como un modelo de lenguaje aprende relaciones causales y generaliza fuera de distribucion.
-- Aprendizaje por refuerzo basado en modelo: las predicciones de estado pueden alimentar rollouts sinteticos en algoritmos de RL que requieran un modelo de dinamica.
-- Validacion de tecnicas de augmentacion: el exito de los desplazamientos de coordenadas y del formato de una linea por objeto sirve como referencia metodologica para otros dominios estructurados.
-- Generacion de datos sinteticos: produccion de trayectorias de estado verificables para aumentar conjuntos de entrenamiento de otros modelos en Sokoban.
-- Docencia y divulgacion: ejemplo reproducible (entrenable en una T4) de ajuste fino de un LLM para una tarea de simulacion determinista.
-- Pruebas de robustez autoregresiva: evaluacion de la degradacion de un modelo al realimentar sus propias salidas durante decenas de pasos.
+- Verificacion de simuladores: usar el modelo como oraculo independiente que predice el siguiente estado y comparar con la salida de un simulador propio para detectar discrepancias en la implementacion de reglas de Sokoban.
+- Planificacion con busqueda externa: combinar el modelo de mundo con un procedimiento de busqueda y un evaluador de estados para explorar secuencias de acciones sin necesidad del simulador original, tal como indica el autor.
+- Investigacion sobre modelos de mundo: estudiar como un modelo de lenguaje aprende fisica determinista frente a estrategia, y analizar la generalizacion fuera de distribucion en tamano de tablero y numero de objetos.
+- Generacion de datos sinteticos de Sokoban: producir trayectorias de estados coherentes para aumentar conjuntos de datos de entrenamiento o de evaluacion en tareas de razonamiento sobre entornos.
+- Docencia y divulgacion: ilustrar de forma reproducible (una T4 de Kaggle) el ajuste fino completo de un modelo de 0,6B y la construccion de un modelo de mundo textual.
+- Pruebas de robustez de modelos pequenos: evaluar la degradacion de coherencia autoregresiva a 32 pasos y el efecto de errores tempranos propagados, como hace el propio autor en sus versiones v5 y v6.
+- Prototipado de entornos grid-world: adaptar el formato de transcripcion a otros dominios de rejilla deterministas para experimentar con modelos de mundo a pequena escala.
 
 ## Benchmarks y rendimiento
 
-La metrica empleada es la supervivencia a 32 pasos: porcentaje de 40 transcripciones retenidas que siguen siendo exactamente correctas tras 32 pasos leyendo sus propias salidas (el doble del horizonte de entrenamiento).
+La metrica es la supervivencia a 32 pasos: proporcion de 40 transcripciones retenidas que siguen siendo exactas tras leer las propias salidas del modelo durante 32 pasos, el doble del horizonte de entrenamiento.
 
 | Conjunto de prueba | Supervivencia |
 |---|---|
 | En rango (tableros 6-8, 1-3 cajas) | 98% |
 | 8x8, 4 cajas | 100% |
-| 8x8, 5 cajas (recuento no visto) | 98% |
+| 8x8, 5 cajas (numero no visto) | 98% |
 | Tableros 9x9 (tamano no visto) | 100% |
 | Tableros 10x10 (tamano no visto) | 100% |
 | 8x8, 6 cajas (dos mas que en entrenamiento) | 80% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo no esta orientado a esas tareas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en float16 (596 M parametros); en torno a 2,4 GB de almacenamiento para el repositorio completo en safetensors.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el modelo fue entrenado en una Kaggle T4 y la inferencia cabe holgadamente en ella.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en GPUs de gama baja con suficiente memoria.
-- Opciones de despliegue: transformers (referencia del autor), text-generation-inference (etiqueta `text-generation-inference` en el repositorio) y endpoints compatibles. No se documentan integraciones con vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la generacion de cada estado esta limitada a 60 tokens nuevos con decodificacion greedy y parada en `END`.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en fp16 para los 596 millones de parametros, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits o 4 bits (si se generan pesos GGUF, no publicados) cabria en menos de 1 GB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente; el autor entreno en una unica T4 de Kaggle.
+- Cabe en GPU consumer: si, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores.
+- Opciones de despliegue: transformers (referencia del autor), text-generation-inference (tag text-generation-inference) y endpoints compatibles; llama.cpp u Ollama requeririan conversion a GGUF no publicada.
+- Latencia y throughput estimados: no disponibles. La generacion usa decodificacion greedy (do_sample=False) con max_new_tokens=60 y parada en la cadena END.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sokoban World Model (Qwen3-0.6B) | 596 M | no disponible | World model de Sokoban | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-0.6B-Base | ~0,6 B | no disponible | LLM generalista | Apache 2.0 | Hugging Face |
-| Code World Model (Meta FAIR, referencia) | no disponible | no disponible | World model de codigo | no disponible | paper arXiv:2510.02387 |
+| Sokoban World Model (Qwen3-0.6B, v4) | 596 M | no disponible | Modelo de mundo para Sokoban | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B-Base | 596 M | no disponible | Modelo de lenguaje general | Apache 2.0 | Hugging Face |
+| Meta FAIR Code World Model | no disponible | no disponible | Modelo de mundo para codigo | no disponible | paper arXiv 2510.02387 |
 
-La comparacion con modelos de proposito general no es directa: el Sokoban World Model no compite en tareas de lenguaje general, sino en prediccion de dinamica de un dominio concreto. Frente a su modelo base, sacrifica capacidades generales a cambio de precision en el formato de transcripcion de Sokoban.
+No se dispone de datos de benchmarks comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
 - No se recupera de sus propios errores: casi todos los fallos son un desliz temprano arrastrado indefinidamente; el entrenamiento de recuperacion (v5 y v6) redujo la supervivencia al 25-57%, por lo que esta version no lo incorpora.
 - Formato estrecho: solo entiende la transcripcion descrita, con tableros cuadrados de hasta aproximadamente 10x10 y hasta unas 6 cajas.
 - Solo modela dinamica: no tiene nocion de objetivos, valores ni de cual es una buena jugada; no es un solucionador de Sokoban.
-- Riesgo de alucinacion en estados: fuera del rango de entrenamiento puede generar estados inconsistentes sin senalizarlo.
-- Idiomas y sesgos generales: no hay informacion sobre sesgos; el modelo no esta disenado para lenguaje natural abierto.
-- Licencia Apache 2.0 permite uso comercial, pero la utilidad practica esta limitada al dominio y formato descritos.
-- Para produccion, requiere integracion con busqueda y evaluador externos; no debe usarse como planificador autonomo.
+- Riesgo de alucinacion: al ser un modelo generativo, puede producir estados sintacticamente validos pero fisicamente incorrectos, especialmente fuera de las condiciones de entrenamiento.
+- Sesgos conocidos: no documentados; la aumentacion de coordenadas y letras de caja busca mitigar atajos espurios, pero no se han publicado analisis de sesgo.
+- Limitaciones de idioma: el modelo esta especializado en un formato en ingles y no se han documentado capacidades multilingues.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo es un artefacto de investigacion sin garantias de correccion en produccion.
+- Caveat para produccion: requiere validacion externa de cada prediccion; no debe usarse como sustituto de un simulador exacto en sistemas criticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/into-the-night/sokoban-world-model-qwen3-0.6b
-- Repositorio de codigo y notebooks: https://github.com/into-the-night/sokoban-world-model
-- Paper de referencia (Code World Model, Meta FAIR): https://arxiv.org/abs/2510.02387
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Blog post "I Taught a Language Model to Push Boxes": enlace no disponible (la model card contiene un marcador de posicion)
+- Repositorio de codigo y notebooks: https://github.com/into-the-night/sokoban-world-model
+- Blog del autor: https://abhayshukla.substack.com/p/can-language-models-learn-consequences
+- Paper inspirador (Code World Model, Meta FAIR): https://arxiv.org/abs/2510.02387

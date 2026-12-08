@@ -50,6 +50,31 @@
   "removal_pattern": null,
   "renamed_to": "kalyan-ks/Ammu-1.0-OffOnTopic-Guardrail-nano",
   "renamed_at": "2026-11-11T05:52:36.690Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Off On Topic Guardrail Classification",
+      "dataset": "Off On Topic Guardrail Benchmark Test Set",
+      "metric": "Macro-F1 (Overall)",
+      "value": 0.8731
+    },
+    {
+      "task": "Off On Topic Guardrail Classification",
+      "dataset": "Off On Topic Guardrail Benchmark Test Set",
+      "metric": "Macro-F1 (Easy)",
+      "value": 0.9177
+    },
+    {
+      "task": "Off On Topic Guardrail Classification",
+      "dataset": "Off On Topic Guardrail Benchmark Test Set",
+      "metric": "Macro-F1 (Medium)",
+      "value": 0.8655
+    },
+    {
+      "task": "Off On Topic Guardrail Classification",
+      "dataset": "Off On Topic Guardrail Benchmark Test Set",
+      "metric": "Macro-F1 (Hard)",
+      "value": 0.8639
+    }
+  ],
   "sources": []
 }

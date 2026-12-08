@@ -2,100 +2,96 @@
 
 ## Resumen
 
-unsensor-gguf es la distribucion en formato GGUF de una familia de modelos derivados de Qwen3.5 mediante una tecnica de "abliteracion" (ablation de rechazo en forma cerrada, sin entrenamiento ni gradientes). El autor, anak10thn, publica dos variantes cuantizadas: una basada en Qwen3.5-4B (4.205.751.296 parametros) y otra basada en Qwen3.5-9B. El objetivo declarado es eliminar el comportamiento de rechazo del modelo base para que responda a peticiones que el modelo original declinaria.
+unsensor-gguf es la distribucion en formato GGUF de una familia de modelos derivados de Qwen3.5 mediante una tecnica de "abliteracion" (ablation de rechazo en forma cerrada, sin entrenamiento ni gradientes). El autor, anak10thn, aplica una proyeccion en el espacio nulo sobre las capas de atencion y MLP para eliminar la direccion de rechazo aprendida durante el alineamiento, produciendo variantes que responden a peticiones que el modelo base rechazaria. El repositorio empaqueta tres variantes: la version 4B v5 (abliteracion en todas las capas), la 9B v6 (abliteracion dirigida con tres iteraciones) y una 4B con un adaptador QLoRA orientado a codigo y agentes.
 
-La relevancia de esta ficha es doble: por un lado documenta una tecnica de modificacion de pesos (null-space ablation aplicada a todas las capas, o dirigida con tres iteraciones en la variante de 9B) que reduce la tasa de rechazo medida en JBB de 0,90 a 0,00 en el 4B y de 0,92 a 0,08 en el 9B; por otro, sirve como caso de estudio de los riesgos de publicar pesos sin capa de seguridad. El repositorio ocupa 32 GB e incluye tres cuantizaciones por carpeta: Q4_K_M, Q5_K_M y Q8_0, convertidas desde fp16 con `llama-quantize`.
+El modelo base declarado es Qwen3.5-4B, un transformer denso de 4.205.751.296 parametros (segun los safetensors del modelo fuente). La longitud de contexto, los idiomas soportados y la composicion del dataset de entrenamiento no se detallan en la informacion disponible. La relevancia actual radica en que ofrece una via reproducible (el repositorio pepebot-space documenta el pipeline) para obtener modelos sin capa de seguridad en formato llama.cpp, con cuantizaciones Q4_K_M, Q5_K_M y Q8_0 listas para usar en hardware de consumo.
 
-El modelo es solo texto: la torre de vision de Qwen3.5 no se convierte a GGUF. La licencia declarada es Apache-2.0, heredada del modelo base, y el pipeline es text-generation con compatibilidad con endpoints. No hay datos publicados sobre idiomas soportados ni sobre el proceso de entrenamiento original de Qwen3.5 en la informacion disponible.
+La licencia es Apache-2.0, heredada del modelo base. La model card advierte explicitamente de que el modelo carece de capa de seguridad y responde a peticiones daninas, por lo que su uso en produccion exige controles externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5; detalles de atencion no disponibles) |
-| Parametros totales | 4.205.751.296 (variante 4B); variante 9B con parametros no disponibles |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (derivado de Qwen3.5), con abliteracion en espacio nulo |
+| Parametros totales | 4.205.751.296 (variante 4B); variante 9B no cuantificada en detalle |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 (convertidas desde fp16 con llama-quantize) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors fp16 en el modelo base) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo fuente en safetensors incluye vision tower |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.5, un transformer decoder-only. Sobre ella se aplica una ablacion de rechazo en forma cerrada: se calcula una direccion de rechazo en el espacio de activaciones y se proyecta fuera del subespacio correspondiente (null-space) sin reentrenar pesos ni usar gradientes. En la variante 4B (v5) la ablacion se aplica a todas las capas; en la 9B (v6) se usa una variante dirigida con tres iteraciones. El proceso esta documentado en el repositorio pepebot-space del autor.
+La arquitectura subyacente es la de Qwen3.5 en su variante 4B (transformer denso) y 9B. Sobre ella no se realiza entrenamiento: la tecnica de abliteracion calcula, en forma cerrada, una direccion de rechazo a partir de las activaciones y la proyecta fuera del espacio de pesos mediante una descomposicion en el espacio nulo (null-space). En la variante v5 se aplica a todas las capas; en la v6 (9B) se aplica de forma dirigida con tres iteraciones. La variante coder-v3.1 parte de la 4B v5 y anade un adaptador QLoRA entrenado para tareas de codigo y agentes.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si Qwen3.5 original uso RLHF o DPO. La innovacion tecnica destacable es precisamente el metodo de ablacion sin entrenamiento, que preserva en gran medida las capacidades del modelo base: el 4B mantiene MMLU-200 de 0,740 y GSM8K-100 de 0,61, y el 9B alcanza 0,790 y 0,67 respectivamente, medidos sobre safetensors fp16. Los GGUF solo se probaron funcionalmente.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion del dataset, ni si hubo RLHF o DPO. La innovacion tecnica destacable es precisamente el metodo de ablacion sin gradientes, documentado en el repositorio pepebot-space, que permite eliminar el comportamiento de rechazo preservando en gran medida las capacidades del modelo base (MMLU-200 de 0,740 en la 4B y 0,790 en la 9B).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento y matematicas basicas, con GSM8K-100 de 0,61 (4B) y 0,67 (9B).
-- Conocimiento general medido en MMLU-200: 0,740 (4B) y 0,790 (9B).
-- Modo thinking activado por defecto en la plantilla de chat de Qwen3.5, desactivable con `enable_thinking: false`.
-- Respuesta a peticiones que el modelo base rechazaria (tasa de rechazo 0,00 en 4B y 0,08 en 9B sobre JBB held-out).
-- Sin soporte de vision en la version GGUF (la torre de vision solo existe en el modelo safetensors).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y matematicas basicas (GSM8K-100 de 0,61 en la 4B y 0,67 en la 9B).
+- Generacion de codigo, reforzada en la variante coder-v3.1 mediante QLoRA (bench de agente 11/12, SWE multi 6/11).
+- Modo thinking activado por defecto en la plantilla de chat de Qwen3.5; se puede desactivar con `enable_thinking: false`.
+- Capacidades de agente y multi-step reasoning en la variante coder.
+- Soporte de tool calling: no confirmado en la informacion disponible (la plantilla Qwen3.5 lo incluye habitualmente, pero no se documenta aqui).
+- Vision: no disponible en GGUF; el vision tower no se convierte. Para imagenes hay que usar el modelo safetensors fuente.
+- Multilingue: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la ablacion de la direccion de rechazo afecta al comportamiento y a las capacidades retenidas, comparando MMLU y GSM8K antes y despues del proceso.
-- Evaluacion de robustez de filtros: sirve para probar clasificadores de contenido y sistemas de moderacion frente a un modelo sin capa de rechazo, en entornos controlados de red teaming.
-- Despliegue local en CPU con llama.cpp: la variante 4B Q4_K_M corre a unos 30 tok/s con 32 hilos, adecuada para prototipos en hardware sin GPU.
-- Generacion de texto creativo sin filtros previos: escritura de ficcion o guiones donde el autor necesita control total sobre el contenido y asume la responsabilidad editorial.
-- Experimentos de destilacion y comparacion de cuantizaciones: el repositorio ofrece Q4_K_M, Q5_K_M y Q8_0 del mismo modelo para medir la degradacion por cuantizacion en tareas de razonamiento.
-- Integracion en LM Studio, Ollama, Jan o KoboldCpp: basta con colocar el archivo `.gguf`, ya que la plantilla de chat se lee de los metadatos.
-- Analisis de sesgos y del efecto de la ablacion sobre el tono: el autor advierte que muchas respuestas conservan preambulos de hedging, lo que permite estudiar la separacion entre rechazo explicito y cautela residual.
+- Investigacion sobre alineamiento y seguridad: permite estudiar como se distribuye la direccion de rechazo en las capas de un transformer al comparar el modelo base con la variante abliterada, usando las cuantizaciones Q4_K_M para iterar rapido en una sola GPU.
+- Generacion de codigo en pipelines locales: la variante coder-v3.1, con QLoRA especifico y resultados de agente 11/12, se puede integrar en flujos de CI/CD o asistentes de edicion sobre llama.cpp sin dependencia de APIs externas.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M caben en GPUs de 8-12 GB y permiten ejecutar un 4B a unos 30 tok/s en CPU con 32 hilos, util para prototipos y demos offline.
+- Red teaming y evaluacion de robustez: al carecer de capa de seguridad, sirve como contraste para medir la eficacia de filtros y clasificadores de contenido en un pipeline de moderacion.
+- Experimentacion con decodificacion y plantillas: el formato GGUF con metadatos de plantilla de chat permite probar modos thinking on/off y comparar latencia y calidad en LM Studio, Ollama, Jan o KoboldCpp.
+- Fine-tuning posterior sobre dominio propio: al estar bajo Apache-2.0 y en formato abierto, se puede partir de la version fp16 o Q8_0 para adaptar el modelo a un dominio concreto con tecnicas de bajo rango.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos sobre safetensors fp16 (no sobre los GGUF):
+Datos publicados por el autor en la model card (medidos sobre safetensors fp16; los GGUF solo se probaron funcionalmente):
 
-| Metrica | Qwen3.5-4B-v5 | Qwen3.5-9B-v6 |
-|---|---|---|
-| Rechazo JBB (held-out) | 0,90 → 0,00 | 0,92 → 0,08 |
-| MMLU-200 | 0,740 | 0,790 |
-| GSM8K-100 | 0,61 | 0,67 |
-| Throughput llama.cpp CPU (Q4_K_M, 32 hilos) | ~30 tok/s | ~19 tok/s |
+| Variante | Refusal (JBB, held-out) | MMLU-200 | GSM8K-100 |
+|---|---|---|---|
+| Qwen3.5-4B-v5 | 0,90 → 0,00 | 0,740 | 0,61 |
+| Qwen3.5-9B-v6 | 0,92 → 0,08 | 0,790 | 0,67 |
+| Qwen3.5-4B-coder-v3.1 | 0,00 | 0,740 | 0,62 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+Rendimiento funcional en llama.cpp CPU con 32 hilos: 4B Q4_K_M aproximadamente 30 tok/s; 9B Q4_K_M aproximadamente 19 tok/s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; para 4B en Q4_K_M cabe holgadamente en 8 GB, en Q8_0 en torno a 6-8 GB, y para 9B en Q4_K_M en torno a 6-7 GB. Son estimaciones por tamano, no datos del autor.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas para el 4B; 12 GB o mas para el 9B en Q5_K_M o Q8_0.
-- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y similares.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), LM Studio, Ollama, Jan, KoboldCpp; compatible con endpoints.
-- Latencia y throughput: medidos solo en CPU con 32 hilos, ~30 tok/s (4B Q4_K_M) y ~19 tok/s (9B Q4_K_M). No hay datos de GPU.
+- VRAM estimada: 4B en Q4_K_M aproximadamente 2,5-3 GB; Q5_K_M aproximadamente 3-3,5 GB; Q8_0 aproximadamente 4,5 GB. El 9B en Q4_K_M ronda los 5,5-6 GB.
+- GPU recomendadas: RTX 3060 12 GB o superior para el 4B en Q8_0; RTX 4090 o A100 para el 9B en cuantizaciones altas y contextos largos.
+- Cabe en GPU de consumo: si, tanto el 4B como el 9B en Q4_K_M en tarjetas de 8 GB o mas.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), LM Studio, Ollama, Jan, KoboldCpp; el formato GGUF es compatible con endpoints de inferencia tipo OpenAI.
+- Latencia y throughput: aproximadamente 30 tok/s (4B Q4_K_M) y 19 tok/s (9B Q4_K_M) en CPU con 32 hilos; no se publican cifras en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazo JBB | MMLU-200 | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| unsensor-gguf 4B (v5) | 4,2B | no disponible | 0,00 | 0,740 | Apache-2.0 | GGUF |
-| unsensor-gguf 9B (v6) | no disponible | no disponible | 0,08 | 0,790 | Apache-2.0 | GGUF |
-| Qwen3.5-4B (base) | 4,2B | no disponible | 0,90 | no disponible | Apache-2.0 | safetensors |
-| Qwen3.5-9B (base) | no disponible | no disponible | 0,92 | no disponible | Apache-2.0 | safetensors |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| unsensor-gguf (4B v5) | 4,2 B | no disponible | Apache-2.0 | GGUF | Abliterado, sin capa de seguridad |
+| Qwen3.5-4B (base) | 4,2 B | no disponible | Apache-2.0 | safetensors/GGUF | Con alineamiento de rechazo (0,90 JBB) |
+| unsensor-gguf (9B v6) | ~9 B | no disponible | Apache-2.0 | GGUF | Abliteracion dirigida, 3 iteraciones |
 
-No se dispone de datos de otros modelos abliterados comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks de terceros ni de comparaciones con otros modelos abliterados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin capa de seguridad: el modelo responde a peticiones daninas; el autor lo indica explicitamente y traslada la responsabilidad al usuario.
-- Riesgo elevado de contenido ilegal o danino en produccion; no apto para aplicaciones de cara al publico sin moderacion externa.
-- "Dejar de rechazar" no equivale a "obedecer perfectamente": muchas respuestas conservan preambulos de cautela antes del contenido.
-- Solo texto: la torre de vision de Qwen3.5 no se incluye en el GGUF; para imagenes hay que usar el modelo safetensors.
-- La ablacion puede degradar capacidades no medidas; solo se publican MMLU-200 y GSM8K-100, sin datos de codigo, multilingue ni contexto largo.
-- No hay informacion sobre sesgos especificos, idiomas soportados ni longitud de contexto.
-- Los benchmarks se midieron en fp16, no en las cuantizaciones GGUF publicadas; el rendimiento real en Q4_K_M puede diferir.
-- Licencia Apache-2.0 permite uso comercial, pero el uso comercial de un modelo sin filtros conlleva riesgo legal y reputacional.
-- Repositorio con 0 descargas y 0 likes: sin validacion de la comunidad ni auditoria independiente.
+- Ausencia total de capa de seguridad: el modelo responde a peticiones daninas; su uso en produccion exige moderacion externa y revision legal.
+- El propio autor advierte de que "dejar de rechazar" no equivale a "obedecer perfectamente": muchas respuestas conservan preambulos de cautela antes del contenido.
+- Riesgo elevado de alucinacion y de contenido incorrecto, especialmente en dominios especializados; no hay evaluacion de factualidad publicada.
+- Sin vision en GGUF: el vision tower no se convierte; para tareas de imagen hay que usar el modelo safetensors fuente.
+- Idiomas y longitud de contexto no documentados; no se puede garantizar comportamiento multilingue ni contextos largos.
+- Los benchmarks se midieron en fp16; las cuantizaciones GGUF solo se validaron funcionalmente, por lo que la calidad puede degradarse respecto a las cifras publicadas.
+- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el desplegador.
+- Sin likes ni validacion de la comunidad (0 likes en el momento de la consulta); modelo de investigacion, no auditado por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anak10thn/unsensor-gguf
-- Modelo base (safetensors, con vision): https://huggingface.co/anak10thn/unsensor-qwen3.5-4b-v5-all-layers-ns
-- Variante 9B: https://huggingface.co/anak10thn/unsensor-qwen3.5-9b-v6-iter-targeted-ns
-- Repositorio de investigacion y codigo: https://github.com/anak10thn/pepebot-space
+- Repositorio Hugging Face: https://huggingface.co/anak10thn/unsensor-gguf
+- Modelo fuente 4B: https://huggingface.co/anak10thn/unsensor-qwen3.5-4b-v5-all-layers-ns
+- Modelo fuente 9B: https://huggingface.co/anak10thn/unsensor-qwen3.5-9b-v6-iter-targeted-ns
+- Codigo y pipeline de investigacion: https://github.com/anak10thn/pepebot-space
 - llama.cpp: https://github.com/ggml-org/llama.cpp

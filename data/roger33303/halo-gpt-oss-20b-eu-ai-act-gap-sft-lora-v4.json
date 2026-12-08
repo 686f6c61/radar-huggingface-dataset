@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 167,
+  "downloads_30d": 170,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -56,6 +56,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "EU AI Act gap assessment",
+      "dataset": "EU AI Act Gap Cases",
+      "metric": "Task score, test split",
+      "value": 0.855
+    },
+    {
+      "task": "EU AI Act gap assessment",
+      "dataset": "EU AI Act Gap Cases",
+      "metric": "Task score, eval split",
+      "value": 0.88
+    },
+    {
+      "task": "MMLU (Halo exam_qa)",
+      "dataset": "MMLU",
+      "metric": "MMLU validation accuracy",
+      "value": 0.785
+    },
+    {
+      "task": "MMLU (Halo exam_qa)",
+      "dataset": "MMLU",
+      "metric": "MMLU test accuracy",
+      "value": 0.76
+    }
+  ],
   "sources": []
 }

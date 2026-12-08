@@ -2,89 +2,111 @@
 
 ## Resumen
 
-llama-3.2-3b-classification-gguf es un ajuste fino del modelo Llama 3.2 3B Instruct de Meta, publicado por el usuario Akash1207 en Hugging Face. El modelo se distribuye exclusivamente en formato GGUF, cuantizado en Q4_K_M, y está pensado para ejecutarse con llama.cpp y Ollama. El proceso de ajuste fino y la conversión a GGUF se realizaron con Unsloth, una herramienta que acelera el entrenamiento y la exportación de modelos Llama.
+`Akash1207/llama-3.2-3b-classification-gguf` es un ajuste fino del modelo Llama 3.2 3B Instruct de Meta, desarrollado por el usuario Akash1207 y publicado en Hugging Face. El modelo se ha especializado en una tarea de clasificación de texto en tres categorías (`SALES_TEAM`, `TECH_TEAM`, `SUPPORT_TEAM`) y se distribuye en formato GGUF con cuantización Q4_K_M, lo que permite su despliegue local en llama.cpp y Ollama.
 
-El nombre del repositorio sugiere un ajuste orientado a tareas de clasificación, aunque la model card no documenta el dataset de entrenamiento, las etiquetas objetivo ni el procedimiento de evaluación. Se trata de un modelo derivado de la arquitectura Llama 3.2 3B, un transformer decoder-only denso de 3.212.749.888 parámetros, con una ventana de contexto nominal de 128.000 tokens heredada del modelo base (no confirmada en la model card).
+El proyecto parte de la versión cuantizada a 4 bits de Unsloth (`unsloth/Llama-3.2-3B-Instruct-bnb-4bit`), sobre la que se aplicó un ajuste fino con el framework Unsloth y posteriormente se exportó y cuantizó a GGUF. El objetivo declarado por el autor es explorar el flujo completo de ajuste fino eficiente, cuantización y despliegue de modelos especializados en entornos con recursos limitados.
 
-La relevancia de esta ficha es limitada: el repositorio no tiene descargas ni likes, no declara licencia, idiomas ni pipeline, y la documentación es mínima. Resulta adecuado únicamente como experimento personal o como base para pruebas locales de clasificación con llama.cpp, no como componente para producción sin una evaluación previa por parte del usuario.
+Se trata de un modelo de 3.212.749.888 parámetros con arquitectura transformer causal, pensado para clasificación de mensajes entrantes (por ejemplo, enrutamiento de tickets a equipos de ventas, técnico o soporte). Su relevancia es limitada: los resultados publicados son preliminares y muestran una precisión del 60% sobre solo 10 muestras, con un fallo total en la categoría `TECH_TEAM`, lo que lo sitúa como una prueba de concepto más que como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (derivado de Llama 3.2 3B Instruct) |
+| Arquitectura | Transformer causal (Llama 3.2 3B) |
 | Parametros totales | 3.212.749.888 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la model card (el modelo base Llama 3.2 3B declara 128.000 tokens) |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado: `Llama-3.2-3B-Instruct.Q4_K_M.gguf`) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp); se incluye un Modelfile para Ollama |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Idiomas soportados | Ingles (segun model card) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama 3.2 3B Instruct, un transformer decoder-only denso con normalización RMSNorm, activación SwiGLU y atención con RoPE, entrenado originalmente por Meta con un pipeline de preentrenamiento, ajuste supervisado y optimización por preferencias. Sobre esa base, Akash1207 aplicó un ajuste fino adicional orientado a clasificación, aunque la model card no especifica el número de tokens de entrenamiento, la composición del dataset, las clases objetivo ni si se emplearon técnicas de RLHF o DPO en esta etapa.
+El modelo se basa en Llama 3.2 3B Instruct, un transformer causal decoder-only de aproximadamente 3.200 millones de parámetros. El ajuste fino se realizó con el framework Unsloth y Hugging Face TRL sobre la versión del modelo base cuantizada a 4 bits (`unsloth/Llama-3.2-3B-Instruct-bnb-4bit`). El flujo de trabajo descrito incluye carga del modelo base, preparación de un dataset de clasificación, ajuste fino, exportación a GGUF, cuantización a Q4_K_M y un ajuste de compatibilidad del token BOS para el motor de inferencia.
 
-La única innovación técnica documentada es el uso de Unsloth para el ajuste fino y la exportación a GGUF, que según el autor permitió entrenar "2x más rápido". También se menciona un ajuste del comportamiento del token BOS para garantizar la compatibilidad con GGUF. No se documentan técnicas como decodificación especulativa, atención lineal ni arquitecturas híbridas.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se especifica la longitud de contexto soportada. La innovación técnica destacable es el uso de Unsloth para acelerar el ajuste fino (el autor cita hasta 2× de velocidad frente a enfoques convencionales en configuraciones soportadas) y la exportación directa a GGUF para inferencia local.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Llama 3.2 3B Instruct.
-- Clasificación de texto (presunta, según el nombre del repositorio), sin documentación de las categorías ni del formato de salida esperado.
-- Ejecución local mediante llama.cpp (`llama-cli`) y Ollama (Modelfile incluido).
-- Compatibilidad con plantillas Jinja mediante el flag `--jinja`.
-- Soporte de tool calling y function calling: no disponible en la documentación.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto y clasificación en tres categorías predefinidas: `SALES_TEAM`, `TECH_TEAM`, `SUPPORT_TEAM`.
+- Clasificación de mensajes de texto individuales mediante prompts estructurados.
+- Inferencia local en llama.cpp y Ollama gracias al formato GGUF y a la cuantización Q4_K_M.
+- Compatibilidad con plantillas de chat de Llama 3.2 (`--jinja` en llama.cpp).
+- Soporte de conversación multi-turno heredado del modelo base Instruct, aunque no está validado para este ajuste.
+- Capacidades multilingües: no disponibles más allá del inglés declarado.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no documentados para este ajuste.
 
 ## Casos de uso
 
-- Clasificación de textos cortos en local: el modelo puede ejecutarse en CPU o GPU de gama baja gracias a la cuantización Q4_K_M y al tamaño de 3B parámetros, lo que permite prototipar clasificadores sin infraestructura en la nube.
-- Experimentación con llama.cpp: sirve como banco de pruebas para pipelines de inferencia GGUF, incluyendo el uso de `--jinja` para plantillas de chat.
-- Despliegue rápido con Ollama: el Modelfile incluido permite levantar el modelo con un solo comando para pruebas de concepto internas.
-- Etiquetado asistido en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen de la máquina, lo que encaja en flujos donde no se permite enviar texto a APIs externas.
-- Generación de texto conversacional básica: al derivar de Llama 3.2 3B Instruct, puede usarse para respuestas cortas en asistentes internos, siempre con validación humana.
-- Filtrado y triaje de tickets o correos: con un ajuste de clasificación, podría emplearse para preasignar categorías antes de la revisión humana, aunque requiere evaluar su precisión con datos propios.
+- Enrutamiento de tickets de soporte: el modelo puede clasificar un mensaje entrante en `SALES_TEAM`, `TECH_TEAM` o `SUPPORT_TEAM` para dirigirlo al equipo adecuado. Es adecuado como prueba de concepto en un pipeline interno, aunque el 0% de recall en `TECH_TEAM` limita su fiabilidad.
+- Prototipado de clasificadores locales: sirve para experimentar con el flujo Unsloth → GGUF → Ollama sin depender de APIs externas, en equipos con GPU de consumo.
+- Demostraciones de ajuste fino eficiente: útil en entornos docentes o de investigación para ilustrar el ciclo completo de fine-tuning y cuantización de un LLM de 3B.
+- Clasificación de correos o formularios web: se puede integrar en un script que envíe el texto del formulario al modelo vía Ollama y use la etiqueta devuelta para enrutar el caso.
+- Evaluación comparativa de cuantizaciones: al ser un GGUF Q4_K_M, permite medir el impacto de la cuantización en tareas de clasificación frente al modelo base en precisión completa.
+- Filtrado previo en atención al cliente: como primera capa de triaje en un sistema mayor, siempre que se combine con reglas o un segundo modelo para compensar la baja precisión en categorías técnicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos publicados corresponden a una evaluación preliminar sobre 10 muestras de test del modelo ajustado subyacente (no del GGUF, según advierte el autor).
+
+| Metrica | Resultado |
+|---|---:|
+| Muestras de test | 10 |
+| Predicciones correctas | 6 |
+| Predicciones incorrectas | 4 |
+| Precision (accuracy) | 60% |
+| Tasa de error | 40% |
+
+| Categoria | Correctas | Total | Recall |
+|---|---:|---:|---:|
+| SALES_TEAM | 3 | 3 | 100% |
+| TECH_TEAM | 0 | 4 | 0% |
+| SUPPORT_TEAM | 3 | 3 | 100% |
+
+| Real / Predicho | SALES_TEAM | TECH_TEAM | SUPPORT_TEAM |
+|---|---:|---:|---:|
+| SALES_TEAM | 3 | 0 | 0 |
+| TECH_TEAM | 1 | 0 | 3 |
+| SUPPORT_TEAM | 0 | 0 | 3 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,0 GB para el archivo Q4_K_M publicado (tamaño del repo: 2,0 GB), más overhead de contexto; con ventanas de contexto largas el consumo de KV cache crece de forma proporcional.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) para contexto moderado; A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 4 GB o más; también puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (Modelfile incluido); otras opciones como vLLM o TGI no están documentadas para este repositorio.
+- VRAM estimada para inferencia: aproximadamente 2 GB para el archivo Q4_K_M (el repositorio completo ocupa 2,0 GB).
+- GPU recomendadas: cualquier GPU con al menos 3-4 GB de VRAM libre; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna con 4 GB o más; también puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf Akash1207/llama-3.2-3b-classification-gguf --jinja`), Ollama mediante el Modelfile incluido (`ollama create llama-classification -f Modelfile`). No se documenta soporte para vLLM ni TGI en formato GGUF.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Precision en clasificacion |
 |---|---|---|---|---|---|
-| Akash1207/llama-3.2-3b-classification-gguf | 3.212.749.888 | no disponible (base: 128.000) | GGUF Q4_K_M | no disponible | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.2-3B-Instruct | 3.212.749.888 | 128.000 | safetensors, GGUF | Llama 3.2 Community License | Hugging Face, ampliamente usado |
-| Qwen2.5-3B-Instruct | 3.090.000.000 (aprox.) | 32.768 | safetensors, GGUF | Apache 2.0 | Hugging Face |
-| Phi-3.5-mini-instruct | 3.800.000.000 (aprox.) | 128.000 | safetensors, GGUF | MIT | Hugging Face |
+| Akash1207/llama-3.2-3b-classification-gguf | 3,2 B | No disponible | GGUF Q4_K_M | No disponible | 60% (10 muestras) |
+| Llama 3.2 3B Instruct (Meta) | 3,2 B | 128 K (segun Meta) | Safetensors, GGUF | Llama 3.2 Community License | No evaluado en esta tarea |
+| Qwen2.5 3B Instruct | 3,1 B | 32 K (segun Qwen) | Safetensors, GGUF | Apache 2.0 | No disponible |
+| Phi-3.5-mini Instruct | 3,8 B | 128 K (segun Microsoft) | Safetensors, GGUF | MIT | No disponible |
 
-La comparativa se basa en datos públicos de los modelos alternativos; para este repositorio concreto no hay benchmarks ni licencia declarada, por lo que la comparación de rendimiento no es posible.
+La comparativa se limita a la categoría de modelos de ~3B parámetros; no se dispone de resultados de clasificación comparables para las alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el ajuste de clasificación funcione mejor que el modelo base.
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o verificar la licencia del modelo base Llama 3.2 (Llama 3.2 Community License) antes de cualquier despliegue.
-- Documentación mínima: se desconoce el dataset de entrenamiento, las clases, el formato de salida y el procedimiento de evaluación, lo que impide reproducir o auditar el ajuste.
-- Riesgo de alucinación: inherente a los modelos Llama 3.2 3B, especialmente en tareas de clasificación si el prompt no restringe la salida a etiquetas válidas.
-- Sesgos: no documentados; el modelo base Llama 3.2 puede reproducir sesgos de sus datos de preentrenamiento.
-- Idiomas: no declarados; el modelo base está optimizado para inglés y ocho idiomas adicionales, pero este ajuste no confirma su comportamiento multilingüe.
-- Contexto: la ventana efectiva del ajuste no está verificada; el uso de contextos largos con Q4_K_M puede degradar la calidad.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, sin mantenimiento ni soporte documentado.
+- Precisión muy baja en la categoría `TECH_TEAM` (0% de recall sobre 4 muestras), lo que hace inviable su uso en producción sin reentrenamiento o datos adicionales.
+- Evaluación realizada sobre solo 10 muestras, insuficiente para extraer conclusiones estadísticamente significativas.
+- El autor advierte que los resultados corresponden al modelo ajustado subyacente y no al GGUF; la cuantización Q4_K_M puede alterar el comportamiento en inferencia.
+- Licencia no especificada: no se puede confirmar el uso comercial ni las restricciones de redistribución. Al derivar de Llama 3.2, probablemente herede la Llama 3.2 Community License, pero no está declarado.
+- Idiomas: solo se declara inglés; el rendimiento en castellano no está validado.
+- Longitud de contexto no documentada; el modelo base soporta 128 K según Meta, pero este ajuste no lo confirma.
+- Riesgo de alucinación y de generar etiquetas fuera del conjunto predefinido si el prompt no está bien estructurado.
+- Sesgos heredados del modelo base Llama 3.2, no evaluados en este ajuste.
+- Proyecto con 0 likes y 358 descargas: sin mantenimiento ni comunidad que garantice soporte.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Akash1207/llama-3.2-3b-classification-gguf
-- Unsloth (herramienta de ajuste y exportación): https://github.com/unslothai/unsloth
-- Modelo base Llama 3.2 3B Instruct: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/Akash1207/llama-3.2-3b-classification-gguf
+- Modelo base (Unsloth, 4-bit): https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-bnb-4bit
+- Framework Unsloth: https://github.com/unslothai/unsloth
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Ollama: https://ollama.com

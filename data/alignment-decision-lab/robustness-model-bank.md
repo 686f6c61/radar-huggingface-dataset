@@ -2,102 +2,114 @@
 
 ## Resumen
 
-Robustness model bank es un conjunto de puntos de control (checkpoints) de investigación publicados por el grupo alignment-decision-lab. No es un modelo único, sino un banco de 23 modelos gpt2-medium (aproximadamente 355 M de parámetros cada uno) afinados con KL-DRO (optimización robusta a la distribución basada en divergencia KL) sobre tres dominios distintos de The Pile: FreeLaw, PubMed Central y ArXiv. Cada dominio se ha entrenado con una rejilla de coeficientes de robustez lambda (0, 0,05, 0,1, 0,2, 0,3, 0,4, 0,5, 0,7 y 1), lo que permite estudiar el compromiso entre rendimiento medio y robustez frente a cambios de distribución.
+Robustness model bank es una coleccion de puntos de control (checkpoints) de GPT-2 medium entrenados con KL-DRO (KL divergence distributionally robust optimisation) sobre dominios especificos de The Pile. Lo desarrolla alignment-decision-lab y no es un modelo generativo de proposito general, sino un banco de modelos disenado para experimentos de seleccion e interpolacion de modelos conscientes del cambio de distribucion (shift-aware), consumido por los scripts `diagnostic_experiment/algorithm_2.py` y `diagnostic_experiment/hierarchical_routing.py`.
 
-El propósito del artefacto es servir de soporte empírico a dos componentes de código del propio proyecto: `diagnostic_experiment/algorithm_2.py` y `diagnostic_experiment/hierarchical_routing.py`, que implementan selección de modelo e interpolación conscientes del cambio de distribución. Por tanto, su valor no está en la generación de texto de propósito general, sino en proporcionar una familia controlada de modelos con la que comparar y enrutar según el dominio de destino.
+Cada checkpoint se entrena sobre un unico dominio (FreeLaw, PubMed Central o ArXiv) con un coeficiente de robustez lambda distinto, que va de 0 a 1. El banco completo previsto son 27 combinaciones para gpt2-medium, de las cuales 23 estan entrenadas; los directorios para gpt2Tiny, gpt2Small, gpt2Large y gpt2Xlarge existen como marcadores de posicion sin checkpoints.
 
-Es relevante ahora porque la mayor parte del lanzamiento original de The Pile está restringido o retirado (principalmente por el componente Books3), y este repositorio documenta explícitamente qué subconjuntos siguen siendo accesibles: 18 de los 22 componentes oficiales tienen fuente confirmada, y los 3 usados aquí (FreeLaw, PubMed Central, ArXiv) pertenecen al nivel de mayor fidelidad. El estado del banco es incompleto: solo gpt2-medium tiene checkpoints (23 de 27), y los directorios gpt2Tiny, gpt2Small, gpt2Large y gpt2Xlarge son marcadores de posición vacíos.
+La relevancia practica es acotada: sirve como material de investigacion reproducible para estudiar robustez frente a desplazamientos de dominio y para construir mezclas o enrutados jerarquicos entre modelos. El repositorio ocupa 1364,3 GB, lo que refleja que contiene decenas de checkpoints completos, no un unico modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2 medium, heredada del modelo base `openai-community/gpt2-medium`) |
-| Parametros totales | Aproximadamente 355 M por checkpoint (gpt2-medium); el banco contiene 23 checkpoints entrenados |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 1024 tokens (especificacion del modelo base gpt2-medium; la model card no declara otra) |
-| Tipos de cuantizacion | No disponible. El repositorio incluye las etiquetas `tflite`, `onnx` y `base_model:quantized:openai-community/gpt2-medium`, pero no se documenta ninguna receta de cuantizacion |
-| Idiomas soportados | No disponible (el modelo base GPT-2 esta entrenado principalmente en ingles, pero la model card no lo declara) |
+| Arquitectura | Transformer decoder-only (GPT-2 medium), entrenamiento con KL-DRO |
+| Parametros totales | 355 millones por checkpoint (arquitectura gpt2-medium) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens (heredada de la configuracion de gpt2-medium) |
+| Tipos de cuantizacion | no disponible en la model card; el repo incluye tags tflite y onnx, sin detalle de variantes |
+| Idiomas soportados | no disponible (los dominios de entrenamiento son mayoritariamente en ingles) |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` (ejemplo de carga con `transformers`); el repositorio tambien declara `tflite` y `onnx` |
-| Tamano del repositorio | 265,1 GB |
-| Descargas / likes | 6 descargas, 0 likes |
-| Fecha de creacion / actualizacion | 2026-08-22 / 2026-09-12 |
+| Formato de pesos | safetensors (tag), ademas de tflite y onnx segun los tags del repo |
+| Modelo base | openai-community/gpt2-medium |
+| Tamano del repositorio | 1364,3 GB |
+| Checkpoints entrenados | 23 de 27 para gpt2-medium; resto de tamanos sin entrenar |
+| Coeficientes lambda | 0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1 |
+| Dominios | FreeLaw, PubMed Central, ArXiv |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint es un GPT-2 medium completo (transformer decoder-only con atención causal) inicializado desde el modelo base y ajustado con KL-DRO. La innovación no está en la arquitectura, sino en el procedimiento de entrenamiento: el coeficiente lambda controla el grado de robustez frente a la distribución de datos de origen, de modo que lambda 0 corresponde a un ajuste convencional sobre el dominio y lambda 1 al régimen de máxima robustez contemplado en el banco. Los tres dominios usados son FreeLaw (texto legal), PubMed Central (literatura biomédica) y ArXiv (artículos científicos). Los datos proceden de componentes de The Pile: FreeLaw y ArXiv de espejos `timaeus/pile-*` (nivel 1, subconjunto exacto) y PubMed Central de `datajuicer/the-pile-pubmed-central-refined-by-data-juicer` (nivel 2, alternativa verificada). No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset por checkpoint ni el uso de RLHF, DPO o instrucciones.
+La arquitectura subyacente es GPT-2 medium, un transformer decoder-only denso de 355 millones de parametros con atencion causal completa y contexto de 1024 tokens. Sobre esa base, el proyecto aplica KL-DRO: en lugar de minimizar el riesgo empirico sobre la distribucion de entrenamiento, se optimiza un objetivo robusto que penaliza la divergencia KL entre la distribucion nominal y una distribucion adversaria dentro de un radio controlado por el coeficiente lambda. Un lambda de 0 corresponde al entrenamiento nominal; valores crecientes (hasta 1) endurecen la robustez frente a desplazamientos de dominio.
 
-El banco se generó con `diagnostic_experiment/models_bank.py` y la configuración `configs/diagnostic/models_bank.yaml`. La cobertura es irregular: ArXiv tiene los 9 coeficientes entrenados; FreeLaw y PubMed Central tienen 7 de 9 cada uno, con `lambda_0.3` y `lambda_0.4` pendientes en ambos casos. Los cuatro componentes de The Pile sin fuente confirmada en el proyecto son Books3, OpenSubtitles, PhilPapers y NIH ExPorter. La carga de un checkpoint concreto se realiza mediante `AutoModelForCausalLM.from_pretrained` indicando `subfolder="gpt2Medium/<dataset>/<lambda_dir>"`.
+Cada checkpoint se entrena de forma aislada sobre un unico componente de The Pile. Para FreeLaw y PubMed Central se cubren los valores 0, 0.05, 0.1, 0.2, 0.5, 0.7 y 1 (quedan pendientes 0.3 y 0.4); para ArXiv estan entrenados los nueve valores. La model card documenta con detalle la procedencia de los datos: de los 22 componentes oficiales de The Pile, 18 tienen fuente localizable, 8 mediante espejos exactos (`timaeus/pile-*`) y 10 mediante fuentes proxy o alternativas verificadas. Books3, OpenSubtitles, PhilPapers y NIH ExPorter no tienen fuente disponible. Los tres dominios usados en el banco (FreeLaw, PubMed Central, ArXiv) son Tier 1 o una alternativa cercana verificada. No se documentan fases de RLHF ni DPO, ni tecnicas de decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con la calidad y el conocimiento del modelo base GPT-2 medium, sin ajuste por instrucciones documentado.
-- Modelado de lenguaje de dominio: especialización declarada en texto legal (FreeLaw), biomédico (PubMed Central) y científico (ArXiv), con distintos grados de robustez según lambda.
-- Selección e interpolación de modelos: los checkpoints están pensados para alimentar rutinas de enrutamiento jerárquico y de interpolación consciente del cambio de distribución.
-- Comparación controlada de robustez: la rejilla de lambda permite medir el efecto de la robustez sobre el rendimiento en el dominio y fuera de él.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no declaradas en la model card).
-- Capacidades especiales (modo thinking, visión, audio, decodificación especulativa): no disponibles en la información proporcionada.
+- Generacion de texto autoregresiva limitada al dominio de entrenamiento de cada checkpoint (texto legal, biomedicina o preprints cientificos).
+- Modelado de lenguaje condicionado a dominio con un parametro de robustez ajustable en inferencia mediante seleccion del checkpoint.
+- Interpolacion y enrutado jerarquico entre checkpoints: el banco esta pensado para que `hierarchical_routing.py` seleccione o mezcle pesos segun el dominio observado.
+- Evaluacion de robustez frente a cambios de distribucion: permite medir la degradacion de perplejidad al pasar de un dominio a otro en funcion de lambda.
+- Carga directa con `transformers` mediante `AutoModelForCausalLM.from_pretrained` y el parametro `subfolder`.
+- Exportacion a tflite y onnx segun los tags del repositorio.
+- No dispone de tool calling, function calling, modo de razonamiento explicito, vision ni audio.
+- No se documentan capacidades multilingues; los dominios de The Pile empleados son predominantemente en ingles.
 
 ## Casos de uso
 
-- Investigación en robustez ante cambio de distribución: el banco permite entrenar y evaluar el mismo modelo base con distintos niveles de KL-DRO y comparar la degradación fuera de dominio entre lambda 0 y lambda 1, usando los tres dominios como pares de origen y destino.
-- Evaluación de algoritmos de enrutamiento: `hierarchical_routing.py` puede consumir los 23 checkpoints para decidir qué checkpoint asignar a cada consulta según el dominio detectado, y medir la ganancia frente a usar un único modelo.
-- Interpolación de pesos entre dominios: al compartir arquitectura y modelo base, los checkpoints de FreeLaw, PubMed Central y ArXiv se pueden interpolar para estudiar compromisos entre especializaciones sin cambiar la topología de la red.
-- Reproducción de subconjuntos de The Pile: el repositorio documenta fuentes verificadas (nivel 1 y nivel 2) para 18 de los 22 componentes, lo que sirve como referencia de trazabilidad de datos para otros proyectos que ya no pueden acceder al lanzamiento original.
-- Inicialización para ajuste fino vertical: un equipo que trabaje en legaltech o en procesamiento de literatura biomédica puede partir de `gpt2Medium/FreeLaw/lambda_0.1` o `gpt2Medium/PubMed_Central/lambda_0.2` en lugar de GPT-2 medium sin ajustar.
-- Análisis de perplejidad por dominio: con 9 coeficientes por dominio se puede trazar la curva de perplejidad frente a lambda y detectar el punto en el que la robustez deja de compensar la pérdida de ajuste.
-- Docencia y experimentación reproducible: el tamaño reducido de cada checkpoint (centenares de megabytes en fp16) permite reproducir experimentos de DRO en una única GPU consumer.
-- Estudios de selección de modelo bajo presupuesto: sirve para comparar estrategias de selección (mejor modelo único frente a enrutamiento por dominio) usando modelos del mismo tamaño y coste de inferencia.
+- Investigacion en robustez distributionally robust: comparar la perplejidad out-of-domain de los checkpoints lambda 0 frente a lambda 0.5 o 1 sobre un dominio no visto, para cuantificar la ganancia real de KL-DRO en modelos de 355 millones de parametros.
+- Seleccion de modelo consciente del cambio: usar los checkpoints como banco de candidatos que `algorithm_2.py` evalua y elige en funcion de la distribucion del lote de entrada, replicando el flujo experimental del proyecto.
+- Enrutado jerarquico por dominio: alimentar `hierarchical_routing.py` con los checkpoints de FreeLaw, PubMed Central y ArXiv para construir un enrutador que derive consultas legales, biomedicas o cientificas al submodelo correspondiente.
+- Analisis de sensibilidad al hiperparametro lambda: barrer los nueve valores disponibles en ArXiv y medir el compromiso entre rendimiento in-domain y robustez out-of-domain, con una curva completa y reproducible.
+- Generacion de texto especializado en derecho: el checkpoint FreeLaw puede usarse para completar o resumir texto legal en un entorno controlado, asumiendo la calidad propia de un GPT-2 medium.
+- Reproduccion de experimentos academicos: el repositorio incluye la configuracion (`configs/diagnostic/models_bank.yaml`) y los scripts de generacion (`diagnostic_experiment/models_bank.py`), lo que permite regenerar el banco y verificar resultados.
+- Punto de partida para fine-tuning: los checkpoints robustos pueden servir como inicializacion para tareas posteriores donde se espere deriva de dominio, en lugar de partir del GPT-2 medium original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, perplejidad ni ninguna otra métrica numérica, ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia por checkpoint: los pesos ocupan aproximadamente 1,4 GB en fp32, 0,7 GB en fp16/bf16, 0,35 GB en int8 y 0,18 GB en int4 (estimaciones derivadas del recuento de parámetros de gpt2-medium, no publicadas por el autor).
-- VRAM estimada en fp16 con la ventana completa de 1024 tokens: en torno a 2 GB incluyendo caché KV y overhead del runtime, para lotes pequeños.
-- Cabe en cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090) y en Apple Silicon mediante MPS.
-- GPU de centro de datos (A100, H100, L40S) no son necesarias para la inferencia de un checkpoint individual, pero sí útiles si se quiere cargar o evaluar muchos checkpoints del banco en paralelo.
-- Almacenamiento: el repositorio completo ocupa 265,1 GB, por lo que conviene descargar únicamente los subdirectorios necesarios mediante `subfolder`.
-- Despliegue: `transformers` con `AutoModelForCausalLM` es la vía documentada. No se publican pesos GGUF, por lo que llama.cpp u Ollama requerirían una conversión previa. vLLM o TGI son viables al usar formato `safetensors`, aunque no están documentados en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia en fp32: aproximadamente 1,4 GB de pesos por checkpoint, mas activaciones y cache KV; en la practica cabe holgadamente en 4-6 GB.
+- VRAM en fp16/bf16: alrededor de 0,7 GB de pesos, con un consumo total tipico por debajo de 3 GB.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente para un checkpoint individual; A100 o H100 solo tienen sentido para evaluar varios checkpoints en paralelo.
+- Cabe en GPU consumer: si, sin problema, al tratarse de un modelo de 355 millones de parametros.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM`, llama.cpp u Ollama si se convierten los pesos a GGUF, vLLM o TGI para servir un checkpoint concreto con throughput alto.
+- Almacenamiento: el repositorio completo ocupa 1364,3 GB; conviene descargar solo el subdirectorio necesario mediante `subfolder` en lugar de clonar el repo entero.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| robustness-model-bank (gpt2Medium) | ~355 M por checkpoint; 23 checkpoints | 1024 tokens | KL-DRO sobre FreeLaw, PubMed Central y ArXiv | MIT | Hugging Face, 265,1 GB, 6 descargas |
-| openai-community/gpt2-medium | ~355 M | 1024 tokens | Preentrenamiento sobre WebText | MIT modificada | Hugging Face, ampliamente usado |
-| openai-community/gpt2-large | ~774 M | 1024 tokens | Preentrenamiento sobre WebText | MIT modificada | Hugging Face |
-| Modelo de dominio con ajuste supervisado estandar | ~355 M | 1024 tokens | Ajuste no robusto sobre un unico dominio | Depende del autor | No disponible en este proyecto |
+| robustness-model-bank (este) | 355 M por checkpoint | 1024 | Banco KL-DRO multi-dominio sobre GPT-2 medium | MIT | Hugging Face, 23/27 checkpoints |
+| openai-community/gpt2-medium | 355 M | 1024 | Modelo base generativo generalista | MIT | Hugging Face |
+| GPT-2 large | 774 M | 1024 | Modelo base generativo generalista | MIT | Hugging Face |
+| Modelos DRO de proposito general | no disponible | no disponible | Optimizacion robusta a distribucion | no disponible | no disponible |
 
-La comparación de rendimiento entre estas alternativas no está disponible: el autor no publica métricas. La diferencia funcional del banco es la variante KL-DRO y la rejilla de lambda, no el tamaño ni la arquitectura.
+La comparacion directa con alternativas de investigacion en robustez no esta disponible en la informacion proporcionada; el unico contraste fiable es frente al GPT-2 medium original, del que este banco hereda arquitectura y tokenizador.
 
 ## Limitaciones y advertencias
 
-- Banco incompleto: solo 23 de los 27 checkpoints de gpt2-medium están entrenados; `lambda_0.3` y `lambda_0.4` faltan en FreeLaw y PubMed Central. Los directorios gpt2Tiny, gpt2Small, gpt2Large y gpt2Xlarge están vacíos y no deben usarse.
-- No es un modelo de chat ni está ajustado por instrucciones: no hay evidencia de RLHF, DPO o ajuste supervisado conversacional, por lo que no es adecuado como asistente directo.
-- Riesgo de alucinación: al derivar de GPT-2 medium, reproduce texto plausible sin veracidad garantizada; en dominios legal y biomédico esto es especialmente crítico y no debe usarse para asesoramiento sin verificación humana.
-- Ventana de contexto limitada a 1024 tokens, insuficiente para documentos legales o artículos completos sin troceado.
-- Sesgos conocidos: hereda los sesgos de WebText y de los subconjuntos de The Pile empleados; el autor no documenta ninguna evaluación de sesgos ni de toxicidad.
-- Idiomas: no declarados. El modelo base GPT-2 está entrenado predominantemente en inglés, y los tres dominios del banco son corpus en inglés.
-- Trazabilidad de datos: 4 de los 22 componentes de The Pile no tienen fuente confirmada (Books3, OpenSubtitles, PhilPapers, NIH ExPorter) y algunas fuentes de nivel 2 son aproximaciones, no subconjuntos exactos.
-- Licencia MIT, que en principio permite uso comercial, pero el usuario debe verificar las condiciones de los corpus de origen (The Pile y sus componentes) antes de un despliegue comercial.
-- Adopción mínima: 6 descargas y 0 likes, sin validación externa ni benchmarks publicados; no hay pipeline declarado en Hugging Face.
-- El repositorio pesa 265,1 GB, lo que hace inviable una clonación completa en muchos entornos; hay que descargar subcarpetas concretas.
-- No se publican pesos GGUF ni documentación de cuantización, pese a las etiquetas `tflite` y `onnx`.
-- Las fechas de creación y actualización registradas (2026) son posteriores a la mayoría de referencias del ecosistema; conviene comprobar la vigencia de los enlaces a los corpus antes de reproducir los experimentos.
+- No es un modelo de proposito general: cada checkpoint esta entrenado sobre un unico dominio y su rendimiento fuera de ese dominio no esta caracterizado en la model card.
+- El banco esta incompleto: faltan los checkpoints lambda 0.3 y 0.4 de FreeLaw y PubMed Central, y los tamanos gpt2Tiny, gpt2Small, gpt2Large y gpt2Xlarge no tienen ningun checkpoint entrenado.
+- La calidad base es la de GPT-2 medium, con conocimiento desactualizado y sin alineacion instructiva; no debe usarse como asistente conversacional.
+- Riesgo de alucinacion alto en generacion libre, especialmente en dominios tecnicos como derecho o biomedicina, donde el modelo puede producir afirmaciones verosimiles pero falsas.
+- Sesgos inheritos del corpus The Pile y de GPT-2, sin mitigacion documentada; no se describe ninguna fase de RLHF o DPO.
+- Idioma: no se documentan capacidades multilingues y los dominios empleados son mayoritariamente en ingles; el rendimiento en castellano no esta evaluado.
+- La licencia MIT permite uso comercial, pero la procedencia de los datos de entrenamiento (The Pile y sus espejos proxy) puede plantear dudas sobre derechos de los corpus originales, en particular en componentes con sustituciones aproximadas como BookCorpus2.
+- El tamano del repositorio (1364,3 GB) hace inviable una descarga completa en la mayoria de entornos; hay que seleccionar subdirectorios.
+- Los tags tflite y onnx no van acompanados de documentacion sobre que checkpoints estan exportados ni con que fidelidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alignment-decision-lab/robustness-model-bank
-- Modelo base: https://huggingface.co/openai-community/gpt2-medium
+- Hugging Face: https://huggingface.co/alignment-decision-lab/robustness-model-bank
 - Paper de The Pile: https://arxiv.org/abs/2101.00027
-- Fuentes de nivel 1 (subconjuntos exactos): https://huggingface.co/timaeus/pile-pile-cc, https://huggingface.co/timaeus/pile-github, https://huggingface.co/timaeus/pile-pubmed_abstracts, https://huggingface.co/timaeus/pile-dm_mathematics, https://huggingface.co/timaeus/pile-freelaw, https://huggingface.co/timaeus/pile-arxiv, https://huggingface.co/timaeus/pile-hackernews, https://huggingface.co/timaeus/pile-enron_emails
-- Fuentes de nivel 2 (alternativas verificadas): https://huggingface.co/datajuicer/the-pile-pubmed-central-refined-by-data-juicer, https://huggingface.co/suolyer/pile_openwebtext2, https://huggingface.co/flax-sentence-embeddings/stackexchange_title_body_jsonl, https://huggingface.co/common-pile/uspto_filtered, https://huggingface.co/emozilla/pg19, https://huggingface.co/wikimedia/wikipedia, https://huggingface.co/common-pile/ubuntu_irc, https://huggingface.co/Yuti/bookcorpus, https://huggingface.co/Helsinki-NLP/europarl, https://huggingface.co/suolyer/pile_youtubesubtitles
-- Archivos de codigo citados en la model card (no se proporcionan URL publicas): `diagnostic_experiment/algorithm_2.py`, `diagnostic_experiment/hierarchical_routing.py`, `diagnostic_experiment/models_bank.py`, `configs/diagnostic/models_bank.yaml`, `model_bank_metadata.csv`
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales especificos de este modelo.
+- Modelo base GPT-2 medium: https://huggingface.co/openai-community/gpt2-medium
+- Espejo Pile-CC: https://huggingface.co/datasets/timaeus/pile-pile-cc
+- Espejo Github: https://huggingface.co/datasets/timaeus/pile-github
+- Espejo PubMed Abstracts: https://huggingface.co/datasets/timaeus/pile-pubmed_abstracts
+- Espejo DM Mathematics: https://huggingface.co/datasets/timaeus/pile-dm_mathematics
+- Espejo FreeLaw: https://huggingface.co/datasets/timaeus/pile-freelaw
+- Espejo ArXiv: https://huggingface.co/datasets/timaeus/pile-arxiv
+- Espejo HackerNews: https://huggingface.co/datasets/timaeus/pile-hackernews
+- Espejo Enron Emails: https://huggingface.co/datasets/timaeus/pile-enron_emails
+- PubMed Central refinado: https://huggingface.co/datasets/datajuicer/the-pile-pubmed-central-refined-by-data-juicer
+- OpenWebText2: https://huggingface.co/datasets/suolyer/pile_openwebtext2
+- Stack Exchange: https://huggingface.co/datasets/flax-sentence-embeddings/stackexchange_title_body_jsonl
+- USPTO filtrado: https://huggingface.co/datasets/common-pile/uspto_filtered
+- PG-19: https://huggingface.co/datasets/emozilla/pg19
+- Wikipedia en ingles: https://huggingface.co/datasets/wikimedia/wikipedia
+- Ubuntu IRC: https://huggingface.co/datasets/common-pile/ubuntu_irc
+- BookCorpus: https://huggingface.co/datasets/Yuti/bookcorpus
+- EuroParl: https://huggingface.co/datasets/Helsinki-NLP/europarl
+- YoutubeSubtitles: https://huggingface.co/datasets/suolyer/pile_youtubesubtitles

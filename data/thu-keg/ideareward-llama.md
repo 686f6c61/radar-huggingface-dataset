@@ -2,91 +2,96 @@
 
 ## Resumen
 
-IdeaReward-Llama es un modelo de recompensa (reward model) de 8B parámetros desarrollado por THU-KEG (Knowledge Engineering Group de la Universidad de Tsinghua) para evaluar la calidad de ideas de investigación generadas por modelos de lenguaje. Parte de Llama-3.1-8B-Instruct y se entrena sobre datos de preferencias del conjunto IdeaReward para devolver una puntuación escalar por secuencia, orientada a servir como señal de recompensa en pipelines de RLHF o como filtro de selección de propuestas científicas.
+IdeaReward-Llama es un modelo de recompensa (reward model) de 8 000 millones de parametros desarrollado por el grupo THU-KEG (Universidad de Tsinghua) para evaluar la calidad de ideas de investigacion generadas por modelos de lenguaje. Se construye mediante ajuste fino supervisado de `meta-llama/Llama-3.1-8B-Instruct` sobre el conjunto de datos de preferencias IdeaReward, y devuelve una puntuacion escalar por secuencia de entrada en lugar de texto generado.
 
-El modelo acompaña al artículo "IdeaReward: Benchmarking and Training Reward Models for Research Idea Generation" (arXiv:2611.36487) y se publica junto a los datasets `THU-KEG/IdeaRewardTrain` e `IdeaRewardBench`. Su relevancia actual radica en que aborda una tarea poco cubierta por los reward models generalistas: la evaluación automática de la novedad, viabilidad y relevancia de ideas de investigación, un cuello de botella habitual en sistemas de generación asistida de hipótesis científicas.
+El modelo acompana al articulo "IdeaReward: Benchmarking and Training Reward Models for Research Idea Generation" (arXiv:2611.36487) y esta pensado para integrarse en pipelines de RLHF o de seleccion de candidatos (best-of-N) dentro de sistemas que generan propuestas cientificas. No es un modelo generativo de proposito general: su funcion es ordenar o puntuar ideas segun preferencias humanas aprendidas.
 
-Arquitectura transformer decoder-only de 7.504.928.768 parámetros, con una cabeza de regresión (`score`) sobre el modelo base. Se distribuye en safetensors bajo licencia Llama 3.1 y está pensado para cargarse con la API de OpenRLHF, no como modelo generativo de uso directo.
+Su relevancia actual radica en que cubre un nicho poco atendido, la evaluacion automatica de ideas de investigacion, y lo hace reutilizando la arquitectura de reward model de OpenRLHF sobre una base Llama 3.1 de licencia comunitaria. La libreria declarada es `openrlhf` y los pesos se distribuyen en formato `safetensors` con una cabeza `score`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama-3.1-8B-Instruct) con cabeza de regresión escalar para reward modeling |
-| Parametros totales | 7.504.928.768 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama-3.1-8B-Instruct: 128K tokens) |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con cabeza de regresion escalar (`score`), segun la arquitectura de reward model de OpenRLHF |
+| Parametros totales | 7 504 928 768 (7,5 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Llama-3.1-8B-Instruct, no confirmada en la informacion proporcionada) |
 | Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (el modelo base Llama-3.1 soporta principalmente ingles y varios idiomas, pero no se declara oficialmente) |
+| Idiomas soportados | no disponible (la model card no declara idiomas; el modelo base Llama 3.1 es multilingue) |
 | Licencia | llama3.1 (Llama 3.1 Community License) |
 | Formato de pesos | safetensors |
+| Modelo base | meta-llama/Llama-3.1-8B-Instruct |
+| Tamano del repositorio | 15,0 GB |
+| Libreria | openrlhf |
+| Descargas / likes | 139 / 2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el backbone de Llama-3.1-8B-Instruct (transformer decoder-only con atención por grupos, RoPE y SwiGLU) y sustituye la cabeza de lenguaje por una cabeza de regresión que produce una puntuación escalar por secuencia. Es la arquitectura de reward model estándar de OpenRLHF, cargable mediante `get_llm_for_sequence_regression(..., model_type="reward")`. El tokenizador y la plantilla de chat del modelo base se incluyen en el repositorio.
+IdeaReward-Llama parte de Llama-3.1-8B-Instruct, un transformer decoder-only denso de 7,5 B de parametros, y sustituye la cabeza de lenguaje por una cabeza de regresion escalar (`score`) siguiendo la implementacion de reward model de OpenRLHF. El modelo se carga mediante la API `get_llm_for_sequence_regression(..., model_type="reward")` y devuelve un unico valor de recompensa por secuencia. El repositorio incluye la plantilla de chat del tokenizer.
 
-El entrenamiento se realiza sobre el conjunto de preferencias IdeaReward (dataset `THU-KEG/IdeaRewardTrain`), orientado a pares de ideas de investigación con juicios de calidad. La model card no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron etapas adicionales de RLHF o DPO; esa información debe consultarse en el artículo arXiv:2611.36487. No se documentan innovaciones arquitectónicas más allá del uso de la cabeza de recompensa sobre el modelo base.
+El entrenamiento se realizo sobre el conjunto de datos de preferencias IdeaReward, descrito en el articulo y publicado como `THU-KEG/IdeaRewardTrain`, con evaluacion en `THU-KEG/IdeaRewardBench`. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas adicionales como DPO o RLHF sobre el reward model; esos datos deben consultarse en el paper. No se documentan innovaciones arquitectonicas propias mas alla del uso de la cabeza de recompensa sobre la base Llama.
 
 ## Capacidades
 
-- Puntuación escalar de ideas de investigación: recibe una secuencia (por ejemplo, una propuesta científica) y devuelve un único valor de recompensa.
-- Evaluación comparativa de propuestas: útil para ordenar o filtrar múltiples ideas generadas por un LLM.
-- Señal de recompensa para RLHF/PPO: integrable en pipelines de OpenRLHF como modelo de recompensa.
-- Soporte de plantilla de chat: incluye el chat template del modelo base, lo que permite formatear entradas conversacionales.
-- Herencia de comprensión del lenguaje del modelo base Llama-3.1-8B-Instruct (comprensión lectora, razonamiento en inglés), aunque orientada a la tarea de scoring.
-- No es un modelo generativo: no produce texto, tool calling, agentes ni capacidades multimodales.
-- Capacidades multilingües: no declaradas; dependen del modelo base y no están validadas para esta tarea.
+- Puntuacion escalar de ideas de investigacion: asigna un reward unico por secuencia, util para ordenar candidatos.
+- Modelo de decision (decision model): pensado para seleccionar entre multiples ideas generadas por otro LLM (best-of-N, filtrado).
+- Integracion con RLHF: puede emplearse como reward model en pipelines de OpenRLHF para optimizar un generador de ideas.
+- Soporte de plantilla de chat: incluye el chat template del tokenizer, por lo que acepta entradas en formato conversacional.
+- Multilingue: no declarado explicitamente; hereda las capacidades del modelo base Llama 3.1, pero no se confirma en la informacion disponible.
+- No genera texto: no es un modelo instructivo ni de chat; no soporta tool calling, function calling ni razonamiento multi-paso por si mismo.
+- Sin capacidades de vision ni audio documentadas.
 
 ## Casos de uso
 
-- Filtrado de ideas generadas por LLM: dado un lote de propuestas de investigación generadas por un modelo, usar IdeaReward-Llama para puntuar cada una y seleccionar las mejores antes de una revisión humana.
-- Señal de recompensa en RLHF: integrar el modelo en OpenRLHF como reward model para entrenar con PPO un generador de ideas de investigación, usando el score escalar como objetivo.
-- Ranking en sistemas de recomendación científica: ordenar propuestas o resúmenes de proyectos según su calidad estimada para priorizar la revisión por parte de comités.
-- Evaluación automática en investigación: emplear el modelo como métrica auxiliar en estudios sobre generación de hipótesis, comparando la calidad media de distintos generadores.
-- Asistencia a la revisión por pares preliminar: usar el score como señal de triaje (no como juicio final) para detectar propuestas potencialmente débiles antes de la revisión humana.
-- Destilación o reranking en pipelines de generación aumentada: combinar un generador de ideas con este reward model para hacer best-of-N sampling y mejorar la calidad media de las propuestas entregadas.
-- Benchmarking interno de modelos generativos: usar `IdeaRewardBench` junto con este modelo para comparar sistemáticamente distintos LLM en la tarea de generación de ideas.
+- Seleccion de ideas en generacion cientifica: dado un lote de N propuestas generadas por un LLM, puntuar cada una con IdeaReward-Llama y quedarse con las de mayor reward, mejorando la calidad media del output sin reentrenar el generador.
+- Reward model en RLHF para generacion de ideas: integrar el modelo en OpenRLHF como funcion de recompensa para optimizar un modelo generador de propuestas de investigacion mediante PPO u otro algoritmo.
+- Filtrado de datasets sinteticos: usar las puntuaciones para descartar ideas de baja calidad antes de incluirlas en un corpus de entrenamiento o en un banco de propuestas.
+- Evaluacion automatica de sistemas generativos: comparar distintos LLM generadores de ideas midiendo el reward medio de sus outputs sobre un mismo conjunto de prompts.
+- Apoyo a la revision cientifica interna: emplear la puntuacion como senal de triaje en comites o programas que reciben muchas propuestas y necesitan priorizar revision humana.
+- Investigacion sobre reward models: servir como baseline reproducible para estudiar sesgos, calibracion y alineacion de reward models en dominios cientificos, dado que el paper y los datasets son publicos.
+- Experimentos de best-of-N en produccion de contenido cientifico: combinar el generador con este reward model para mejorar la calidad de propuestas en herramientas de asistencia a la investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al artículo arXiv:2611.36487 y al dataset `THU-KEG/IdeaRewardBench` para los detalles de evaluación, pero no incluye cifras concretas en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo (arXiv:2611.36487) y al dataset `THU-KEG/IdeaRewardBench` para los detalles de evaluacion, pero no incluye cifras en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 15 GB solo para pesos, más overhead de activaciones y del tokenizador; en la práctica, 16-18 GB en GPU.
-- Cuantización a 8 bits: alrededor de 8 GB de VRAM; a 4 bits: alrededor de 4-5 GB (aunque no se publican variantes cuantizadas oficiales).
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para fp16; RTX 3090/4090 o GPUs con 8-16 GB para versiones cuantizadas.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en fp16 y en GPUs de 8-12 GB con cuantización (requiere convertir los pesos, ya que solo se distribuyen en safetensors).
-- Opciones de despliegue: OpenRLHF (`get_llm_for_sequence_regression`) es la vía documentada; para inferencia directa puede cargarse con Transformers añadiendo la cabeza de score. No se documenta soporte nativo en vLLM, TGI, llama.cpp u Ollama para este checkpoint de reward model.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15 GB solo para pesos, mas overhead de activaciones y contexto; en la practica se recomienda 24 GB o mas.
+- Cuantizacion: no se publican variantes cuantizadas; habria que generarlas manualmente (por ejemplo, con herramientas de cuantizacion sobre safetensors), lo que reduciria los requisitos a unos 5-8 GB en 4-8 bits.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para FP16 con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en BF16 con secuencias no muy largas; en GPUs de 16 GB requeriria cuantizacion.
+- Opciones de despliegue: carga nativa via OpenRLHF (`get_llm_for_sequence_regression`); al ser un reward model con cabeza de regresion, no es directamente compatible con vLLM, TGI o llama.cpp sin adaptacion.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IdeaReward-Llama (THU-KEG) | 7,5B | no disponible (base Llama-3.1: 128K) | Reward model para ideas de investigación | llama3.1 | Hugging Face |
-| ArmoRM-Llama3-8B (RLHFlow) | 8B | 8K | Reward model generalista (helpfulness) | llama3 | Hugging Face |
-| Skywork-Reward-Llama-3.1-8B | 8B | 8K | Reward model generalista | llama3.1 | Hugging Face |
-| FsfairX-LLaMA3-RM-v0.1 | 8B | 8K | Reward model generalista | llama3 | Hugging Face |
+| IdeaReward-Llama (THU-KEG) | 7,5 B | no disponible | Reward model para ideas de investigacion | llama3.1 | Hugging Face, 139 descargas |
+| Llama-3.1-8B-Instruct (Meta) | 8 B | 128 K (segun model card de Meta) | Modelo generativo instructivo | llama3.1 | Amplia, muy usado |
+| Reward models genericos de OpenRLHF | variable | variable | Reward model general para RLHF | variable | Repositorios OpenRLHF |
 
-La comparación con reward models generalistas es solo orientativa: IdeaReward-Llama está especializado en la evaluación de ideas de investigación, mientras que los alternativos cubren preferencias generales de conversación. No se dispone de cifras de rendimiento comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros, proposito y licencia.
 
 ## Limitaciones y advertencias
 
-- Los scores deben tratarse como señales de apoyo a la decisión, no como juicios autoritativos sobre el valor de una investigación; así lo advierte explícitamente la model card.
-- Riesgo de sesgo hacia el estilo, formato o dominio de las ideas presentes en el dataset de entrenamiento (IdeaRewardTrain), que puede no representar todas las disciplinas científicas.
-- Riesgo de alucinación y de sobreajuste a patrones superficiales del texto de las propuestas; no verifica la corrección factual ni la viabilidad real de una idea.
-- No es un modelo generativo: no debe usarse para producir texto, sino solo para puntuar secuencias.
-- Idiomas soportados no declarados; el rendimiento fuera del inglés no está validado.
-- Licencia Llama 3.1: restricciones de uso comercial y de redistribución según los términos de Meta; revisar la licencia antes de integrarlo en productos.
-- Dependencia de OpenRLHF para la carga estándar; no hay variantes cuantizadas ni soporte documentado en otros runtimes de inferencia.
-- El número de descargas (114) y likes (2) es bajo, por lo que la validación comunitaria es limitada.
+- Las puntuaciones deben tratarse como senales de apoyo a la decision, no como juicios autoritativos sobre el valor de una idea de investigacion (asi lo advierte el propio autor).
+- Riesgo de sesgo: al entrenarse sobre preferencias humanas del dataset IdeaReward, puede heredar sesgos de los anotadores y favorecer estilos o areas de investigacion sobrerrepresentadas.
+- Riesgo de alucinacion y de sobreajuste al dominio: el modelo esta especializado en ideas de investigacion; su uso fuera de ese dominio no esta validado.
+- No es un modelo generativo: no debe emplearse para producir texto, responder preguntas ni como asistente conversacional.
+- Idiomas no declarados: se desconoce el rendimiento en castellano u otros idiomas distintos del ingles.
+- Contexto maximo no documentado en la model card; conviene verificar en el paper antes de usarlo con secuencias largas.
+- Licencia llama3.1: el uso comercial esta sujeto a los terminos de la Llama 3.1 Community License, que incluyen restricciones (por ejemplo, para entidades con mas de 700 millones de usuarios mensuales) y obligaciones de atribucion.
+- Requiere la libreria OpenRLHF y su API especifica; no es plug-and-play con frameworks de inferencia estandar.
+- Comunidad pequena (2 likes, 139 descargas): poca validacion externa y escaso soporte.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/THU-KEG/IdeaReward-Llama
-- Artículo (PDF): https://arxiv.org/pdf/2611.36487
+- Hugging Face: https://huggingface.co/THU-KEG/IdeaReward-Llama
+- Paper: https://arxiv.org/pdf/2611.36487
+- Codigo: https://github.com/THU-KEG/IdeaReward
 - Dataset de entrenamiento: https://huggingface.co/datasets/THU-KEG/IdeaRewardTrain
-- Dataset de evaluación: https://huggingface.co/datasets/THU-KEG/IdeaRewardBench
+- Dataset de evaluacion: https://huggingface.co/datasets/THU-KEG/IdeaRewardBench
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Librería OpenRLHF: https://github.com/OpenRLHF/OpenRLHF
+- OpenRLHF: https://github.com/OpenRLHF/OpenRLHF

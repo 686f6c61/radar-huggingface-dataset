@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "Synapsr/komz-tts-mini-v0.1",
+  "slug": "synapsr-komz-tts-mini-v0-1",
+  "author": "Synapsr",
+  "url": "https://huggingface.co/Synapsr/komz-tts-mini-v0.1",
+  "created_at": "2026-12-06T13:25:35.000Z",
+  "updated_at": "2026-12-08T13:52:08.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "pocket-tts",
+  "languages": [
+    "br"
+  ],
+  "tags": [
+    "pocket-tts",
+    "safetensors",
+    "breton",
+    "br",
+    "text-to-speech",
+    "tts",
+    "voice-cloning",
+    "zero-shot-tts",
+    "komz-tts",
+    "kyutai",
+    "mimi",
+    "cpu",
+    "mobile",
+    "edge",
+    "24khz",
+    "base_model:kyutai/pocket-tts",
+    "base_model:finetune:kyutai/pocket-tts",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109502146,
+  "parameters_human": "109.5M",
+  "storage_bytes": 439569576,
+  "storage_human": "440 MB",
+  "context_length": null,
+  "base_model": "kyutai/pocket-tts",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Komz Voice Composite Score (6L 100M, cfg=1.0)",
+      "value": 81.8
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Round-Trip WER",
+      "value": 12.16
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Round-Trip CER",
+      "value": 5.49
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Zero-Shot Speaker Similarity (WeSpeaker SECS)",
+      "value": 0.802
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Studio Audio Quality (DNSMOS P.835 OVRL)",
+      "value": 3.271
+    },
+    {
+      "task": "Breton Text-to-Speech (60-Sentence Gold Benchmark, Unseen Studio Voice)",
+      "dataset": "Komz Voice Breton Gold Evaluation Suite v1 (60 sents)",
+      "metric": "Background Cleanliness (DNSMOS P.835 BAK)",
+      "value": 4.079
+    }
+  ],
+  "sources": []
+}

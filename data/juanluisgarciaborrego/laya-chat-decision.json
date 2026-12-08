@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "juanluisgarciaborrego/laya-chat-decision",
+  "slug": "juanluisgarciaborrego-laya-chat-decision",
+  "author": "juanluisgarciaborrego",
+  "url": "https://huggingface.co/juanluisgarciaborrego/laya-chat-decision",
+  "created_at": "2026-12-08T20:10:40.000Z",
+  "updated_at": "2026-12-08T20:34:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "laya",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "laya",
+    "safetensors",
+    "mmbert",
+    "chatbot",
+    "turn-taking",
+    "end-of-turn-detection",
+    "conversational-ai",
+    "spanish",
+    "es",
+    "dataset:OpenAssistant/oasst2",
+    "dataset:AmazonScience/massive",
+    "base_model:convaiinnovations/laya-multilingual",
+    "base_model:finetune:convaiinnovations/laya-multilingual",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 321908998,
+  "parameters_human": "321.9M",
+  "storage_bytes": 678198809,
+  "storage_human": "678 MB",
+  "context_length": null,
+  "base_model": "convaiinnovations/laya-multilingual",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Decisión de turno de chat (WAIT / EXECUTE / ACKNOWLEDGE)",
+      "dataset": "Prueba nueva de conversaciones en español (OASST2 + MASSIVE es-ES)",
+      "metric": "Acierto de acción",
+      "value": 0.975
+    },
+    {
+      "task": "Decisión de turno de chat (WAIT / EXECUTE / ACKNOWLEDGE)",
+      "dataset": "Prueba nueva de conversaciones en español (OASST2 + MASSIVE es-ES)",
+      "metric": "Acierto conjunto (acción + reacción)",
+      "value": 0.965
+    },
+    {
+      "task": "Decisión de turno de chat (WAIT / EXECUTE / ACKNOWLEDGE)",
+      "dataset": "Prueba nueva de conversaciones en español (OASST2 + MASSIVE es-ES)",
+      "metric": "Macro-F1 de acción",
+      "value": 0.98
+    }
+  ],
+  "sources": []
+}

@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-27B-Longbook27-v2 es un modelo de lenguaje de 27.072.285.696 parámetros (aproximadamente 27B) especializado en comprensión y generación de texto de formato largo: libros, artículos científicos e informes extensos. Lo publica el usuario summerAIO en Hugging Face y se presenta como una versión refinada (v2) de un modelo anterior, con mejoras en comportamiento y calidad de salida. La licencia declarada es Apache 2.0, con la salvedad de que el autor remite a la licencia del modelo base Qwen.
+Longbook 27 v2 (identificador `summerAIO/Qwen3.8-27B-Longbook27-v2`) es un modelo de lenguaje derivado de `Qwen/Qwen3.8-27B`, publicado por el usuario summerAIO, orientado a la comprensión y generación de documentos largos en inglés y japonés. Su característica principal es una arquitectura basada íntegramente en atención lineal del tipo Gated DeltaNet en las 64 capas del decodificador, mediante la clase personalizada `Qwen35GDN24ForCausalLM`.
 
-La característica técnica más relevante es su arquitectura personalizada `qwen3_5_gdn24`, que incorpora capas de atención lineal Gated DeltaNet en un esquema híbrido. Esto lo aleja del transformer denso convencional y lo orienta a entradas de escala libro, donde el coste cuadrático de la atención estándar resulta prohibitivo. El modelo se distribuye como código remoto dentro del repositorio, por lo que requiere `trust_remote_code=True` para cargarse.
+El modelo cuenta con 27.072.285.696 parámetros en precisión BF16 (repositorio de 54,2 GB) y una longitud de contexto configurada de 262.144 tokens. Frente al modelo de origen, que combinaba 48 capas de atención lineal con 16 de atención completa, este checkpoint convierte las 16 capas de atención completa a lineal, de modo que las 64 capas son Gated DeltaNet. Esta conversión busca reducir el coste computacional y de memoria en secuencias muy largas.
 
-Es relevante ahora porque cubre un nicho concreto —resumen y QA sobre documentos muy largos— con un tamaño que cabe en una GPU de 24 GB si se cuantiza a 4 bits (NF4, unos 17 GB) y que en bf16 ocupa unos 54 GB, apto para A100 80GB o H100. Su soporte de idiomas declarado se limita a inglés y japonés, y el repositorio ocupa 54,2 GB en safetensors.
+La relevancia actual del modelo reside en su enfoque en contexto largo con una arquitectura de atención lineal pura y licencia Apache-2.0, lo que permite experimentación y despliegue comercial. No obstante, el autor no publica benchmarks de calidad ni de contexto largo, y advierte que la longitud configurada no equivale a una longitud efectiva verificada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5_gdn24` (código personalizado), híbrida con capas de atención lineal Gated DeltaNet |
-| Parámetros totales | 27.072.285.696 (~27B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la model card indica "long-context" y entradas de escala libro, sin cifra concreta) |
-| Tipos de cuantización | bf16 nativo; 4-bit NF4 con bitsandbytes (double quant) documentado por el autor |
-| Idiomas soportados | inglés (en), japonés (ja) |
-| Licencia | apache-2.0 (el autor remite a la licencia del modelo base Qwen) |
-| Formato de pesos | safetensors (bf16, ~54 GB) |
+| Arquitectura | Transformer decoder-only con Gated DeltaNet (atención lineal) en las 64 capas; clase `Qwen35GDN24ForCausalLM` |
+| Parametros totales | 27.072.285.696 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens (valor de configuración, no verificado como contexto efectivo) |
+| Tipos de cuantizacion | BF16 nativo; 4-bit NF4 con bitsandbytes (ejemplo oficial); otras cuantizaciones no documentadas |
+| Idiomas soportados | inglés (en) y japonés (ja) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16), con código personalizado (`custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura personalizada denominada `qwen3_5_gdn24`, definida en los ficheros `modeling_qwen35_gdn24.py` y `fused_ops.py` del propio repositorio. Se trata de un diseño híbrido que combina capas de atención lineal Gated DeltaNet con el resto de la pila, una elección orientada a reducir el coste computacional y de memoria en secuencias muy largas frente a la atención cuadrática clásica. El autor ofrece kernels opcionales de aceleración mediante `flash-linear-attention` y `causal-conv1d`; sin ellos el modelo sigue funcionando con una implementación de referencia en PyTorch más lenta.
+El modelo es un transformer decoder-only de 64 capas con dimensión oculta de 5.120 y dimensión FFN de 17.408. Todas las capas emplean Gated DeltaNet, una atención lineal con estado recurrente que sustituye la atención completa; la configuración declara 16 cabezas lineales de clave y 48 de valor, con dimensión de cabeza de 128 en ambos casos. El vocabulario es de 248.320 tokens. La arquitectura requiere `trust_remote_code=True` y admite kernels acelerados opcionales (`flash-linear-attention` y `causal-conv1d`).
 
-No se han publicado en la información disponible datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. La model card únicamente indica que es un modelo afinado ("fine-tuned") sobre un modelo base Qwen y que la versión 2 mejora el comportamiento y la calidad de salida respecto a la v1. La plantilla de chat es de estilo ChatML e incluye el parámetro `enable_thinking` para activar razonamiento previo a la respuesta.
+El autor no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF, DPO o ajuste supervisado. La información disponible indica únicamente que el modelo deriva de `Qwen/Qwen3.8-27B` y que la modificación principal es la conversión de las 16 capas de atención completa a atención lineal, lo que da lugar al layout actual de 64 capas lineales y 0 de atención completa. La plantilla de chat acepta el parámetro `enable_thinking`, lo que sugiere la presencia de un modo de razonamiento heredado del modelo base, aunque no se detalla su funcionamiento.
 
 ## Capacidades
 
-- Generación de texto de formato largo: resúmenes y continuación de libros, artículos e informes extensos.
-- Comprensión de documentos largos con preguntas y respuestas sobre el contenido ("question answering over long documents").
-- Escritura de formato largo y continuación de texto ("long-form writing and continuation").
-- Modo de razonamiento opcional mediante `enable_thinking=True` en la plantilla de chat, a costa de generar más tokens.
-- Decodificación greedy recomendada por el autor para resúmenes y QA; muestreo con `temperature=0.7, top_p=0.8, top_k=20` para escritura creativa.
-- Capacidades multilingües limitadas a inglés y japonés según los metadatos del modelo.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generación de texto y continuación de texto largo en inglés y japonés.
+- Resumen de documentos extensos: libros, artículos y informes, según el uso previsto declarado.
+- Respuesta a preguntas fundamentada en un documento proporcionado en el contexto.
+- Contexto configurado de 262.144 tokens para entradas muy largas.
+- Plantilla de chat conversacional con soporte del parámetro `enable_thinking` para activar o desactivar un modo de razonamiento (no documentado en detalle).
+- Decodificación greedy documentada en el ejemplo oficial (resúmenes deterministas con `do_sample=False`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Resumen de libros capítulo a capítulo: el modelo está diseñado para recibir el texto completo de una obra y producir resúmenes estructurados, con instrucciones explícitas de ceñirse a los hechos del texto y decodificación greedy para maximizar la fidelidad.
-- QA sobre documentación técnica extensa: útil para consultar manuales, especificaciones o informes de cientos de páginas sin trocear el documento, aprovechando su orientación a contexto largo.
-- Análisis de artículos científicos: extracción de contribuciones, metodología y resultados de papers largos en una sola pasada, con modo thinking activado para preguntas complejas.
-- Generación de informes extensos: redacción y continuación de documentos de formato largo donde se requiere coherencia a lo largo de miles de tokens.
-- Localización EN-JA de contenido editorial: al cubrir inglés y japonés, puede emplearse en tareas de resumen y reescritura entre ambos idiomas, aunque no se documenta calidad de traducción.
-- Procesamiento por lotes en una sola GPU de 24 GB: con cuantización NF4 (unos 17 GB), es viable desplegar el modelo en estaciones de trabajo con RTX 4090 o similares para pipelines de resumen nocturnos.
-- Asistencia editorial con verificación humana: generación de borradores de resumen que un editor contrasta contra el original, dado el riesgo documentado de añadir detalles no presentes en la fuente.
+- Resumen de libros y manuscritos largos: el modelo puede procesar documentos completos de hasta 262.144 tokens en una sola pasada y generar un resumen con `max_new_tokens` acotado, lo que evita pipelines de troceado y agregación.
+- Question answering sobre documentación técnica: cargando un manual o una especificación en el contexto, el modelo responde preguntas concretas sin necesidad de un sistema RAG externo, aunque las respuestas deben validarse contra la fuente.
+- Análisis de informes financieros o legales en japonés: el soporte nativo de japonés permite resumir y extraer cláusulas de documentos extensos en ese idioma.
+- Generación de contenido largo en inglés: continuación coherente de textos narrativos o técnicos gracias a la ventana de contexto extendida.
+- Procesamiento de actas y transcripciones: resumen de reuniones o entrevistas extensas en una sola inferencia, con decodificación greedy para resultados reproducibles.
+- Despliegue en una única GPU de 24 GB: con cuantización 4-bit NF4 (unos 17 GB estimados) puede ejecutarse en tarjetas consumer de gama alta, lo que facilita prototipos y entornos de investigación con presupuesto limitado.
+- Evaluación de arquitecturas de atención lineal: sirve como banco de pruebas para comparar Gated DeltaNet frente a atención completa en tareas de contexto largo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no incluye comparación cuantitativa de calidad entre v1 y v2 ni benchmarks de contexto largo.
 
 ## Requisitos de hardware
 
-- VRAM en bf16: aproximadamente 54 GB, según la model card. Requiere A100 80GB, H100 o GPUs de clase similar.
-- VRAM en 4-bit NF4: aproximadamente 17 GB, lo que permite ejecución en GPUs de 24 GB (por ejemplo, RTX 4090, RTX 3090, A10G, L4 de 24 GB).
-- El autor indica que el modelo completo debe cargarse en la GPU: la descarga a CPU ("CPU offloading") no está soportada por los kernels personalizados y falla con `Tensor on device meta`.
-- Dependencias: `transformers`, `accelerate` y `bitsandbytes` para cuantización; opcionalmente `flash-linear-attention` y `causal-conv1d` (este último con `--no-build-isolation`) para acelerar las capas de atención lineal.
-- Opciones de despliegue documentadas: únicamente `transformers` con `AutoModelForCausalLM` y `device_map={"": 0}`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y la naturaleza de código remoto con kernels propios hace probable que estos motores no lo soporten sin adaptación.
+- VRAM estimada en BF16: aproximadamente 54 GB para los pesos; requiere además memoria para activaciones y buffers de ejecución.
+- VRAM estimada en 4-bit NF4: aproximadamente 17 GB para los pesos, según la estimación del autor (no medida como pico real).
+- GPU recomendadas: A100 80 GB o H100 para BF16; RTX 4090 (24 GB) o similares para 4-bit NF4.
+- Cabe en GPU consumer: sí, en 4-bit NF4 dentro de 24 GB; en BF16 no cabe en tarjetas consumer habituales.
+- El modelo debe mantenerse en una sola GPU: el autor documenta que el offloading a CPU no está soportado con la configuración actual de kernels personalizados.
+- Opciones de despliegue: `transformers` con `accelerate` y `bitsandbytes`; kernels opcionales `flash-linear-attention` y `causal-conv1d`. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones verificables de los modelos base Qwen a los que el autor hace referencia, por lo que la comparación se limita a los datos publicados de este modelo.
-
-| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Longbook27-v2 | ~27B | no disponible | apache-2.0 | safetensors (bf16) | Arquitectura híbrida Gated DeltaNet, código remoto obligatorio, EN/JA |
-| Modelo base Qwen (referenciado por el autor) | no disponible | no disponible | la del base Qwen | no disponible | El autor remite a su licencia sin especificar versión |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | Sin datos en la información proporcionada |
+| Longbook 27 v2 (este modelo) | 27,1 B | 262.144 configurados | Gated DeltaNet en 64 capas | Apache-2.0 | Sin benchmarks publicados |
+| Qwen/Qwen3.8-27B (modelo base) | no disponible en la información | no disponible | 48 capas lineales + 16 de atención completa | no disponible en la información | Fuente declarada del checkpoint |
+| Alternativas de contexto largo de ~27B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+
+No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría; los datos del modelo base no están detallados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El uso de memoria crece con la longitud de entrada, según advierte el propio autor; no hay cifra de contexto máxima publicada.
-- Riesgo de alucinación documentado: los resúmenes pueden añadir detalles que no están en el texto fuente, por lo que el autor recomienda verificar contra el original.
-- `trust_remote_code=True` es obligatorio y ejecuta código del repositorio (`modeling_qwen35_gdn24.py`, `fused_ops.py`). En entornos sensibles conviene revisar ese código y fijar una `revision` concreta.
-- No se admite CPU offloading: los kernels personalizados fallan con `Tensor on device meta`, lo que restringe el despliegue a GPUs con VRAM suficiente.
-- Idiomas limitados a inglés y japonés; no se declara soporte de español ni de otros idiomas.
-- La licencia Apache 2.0 declarada queda matizada por la afirmación del autor de que el modelo sigue la licencia del base Qwen; conviene verificar la procedencia y los términos aplicables antes de un uso comercial.
-- No hay información publicada sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- El identificador del modelo aparece de forma inconsistente en la model card (`summerMC/Qwen3.8-27B-Longbook27-v2`) frente al ID del repositorio (`summerAIO/Qwen3.8-27B-Longbook27-v2`), lo que puede provocar errores al copiar el código de ejemplo.
-- Sin soporte documentado de tool calling ni de motores de inferencia de alto rendimiento (vLLM, TGI), lo que limita su uso en producción a gran escala.
+- El autor no publica benchmarks de calidad ni de contexto largo; la ventana de 262.144 tokens es un valor de configuración y no una longitud efectiva verificada.
+- Riesgo de alucinación: la model card advierte que las respuestas pueden incluir detalles no respaldados por el documento u omitir información relevante; es necesario validar contra la fuente.
+- Requiere `trust_remote_code=True` para cargar la arquitectura personalizada; conviene revisar el código del repositorio y fijar una `revision` concreta para despliegues reproducibles.
+- El offloading a CPU no está soportado según la documentación actual, lo que limita el despliegue a una única GPU con memoria suficiente.
+- Idiomas limitados a inglés y japonés; no se declara soporte de castellano.
+- Las estimaciones de memoria proceden de la model card anterior y no son garantías de VRAM pico medida.
+- Licencia Apache-2.0 declarada en los metadatos, pero el autor remite a la licencia del modelo de origen y a sus términos aplicables; conviene verificar la compatibilidad para uso comercial.
+- No hay información sobre sesgos, datos de entrenamiento ni procesos de alineación, lo que dificulta evaluar riesgos específicos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/summerAIO/Qwen3.8-27B-Longbook27-v2
-- Repositorio de código remoto incluido en el modelo: `modeling_qwen35_gdn24.py`, `fused_ops.py` (dentro del repositorio de Hugging Face)
-- Dependencia opcional de kernels de atención lineal: `flash-linear-attention` (paquete pip)
-- Dependencia opcional de convolución causal: `causal-conv1d` (paquete pip)
-- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos.
+- Modelo en Hugging Face: https://huggingface.co/summerAIO/Qwen3.8-27B-Longbook27-v2
+- Archivos del modelo: https://huggingface.co/summerAIO/Qwen3.8-27B-Longbook27-v2/tree/main
+- Configuración: https://huggingface.co/summerAIO/Qwen3.8-27B-Longbook27-v2/blob/main/config.json
+- Modelo base declarado: `Qwen/Qwen3.8-27B` (sin URL verificada en la información proporcionada)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

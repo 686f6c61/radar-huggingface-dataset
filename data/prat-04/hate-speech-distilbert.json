@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Commune de Prat en Côtes d'Armor",
-      "url": "https://www.mairie-prat.fr/",
-      "snippet": "Commune de Prat : suivez l'actualité diffusée par la mairie et consultez les différentes informations essentielles."
-    },
-    {
-      "title": "Prat : actualités et infos en direct, sorties, agenda, images, 22140 ...",
-      "url": "https://www.ouest-france.fr/bretagne/prat-22140/",
-      "snippet": "Inscrivez gratuitement votre commerce de Prat et créez votre vitrine sur Ouest-France Commerces. Nous mettons à votre disposition …"
-    },
-    {
-      "title": "Prat — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Prat",
-      "snippet": "Prat [pʁat], Prad en breton, est une commune du département des Côtes-d'Armor, dans la région Bretagne, en France. Cette section …"
-    },
-    {
-      "title": "Prat – actualités et informations locales en direct | Le Télégramme",
-      "url": "https://www.letelegramme.fr/cotes-d-armor/prat-22140/",
-      "snippet": "12 hours ago · Battu à la surprise générale la saison dernière par Saint-Agathon, alors pensionnaire de D1, le Lannion FC a cette fois …"
-    },
-    {
-      "title": "Prat – actualités et informations locales en direct",
-      "url": "https://www.letelegramme.fr/cotes-d-armor/prat-22140/pages/prat-22140/",
-      "snippet": "1 day ago · Retrouvez l'actualité locale de Prat : les informations en direct, l'agenda des événements et les sorties, les résultats …"
-    }
-  ]
+  "sources": []
 }

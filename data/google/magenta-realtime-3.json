@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "google/magenta-realtime-3",
+  "slug": "google-magenta-realtime-3",
+  "author": "google",
+  "url": "https://huggingface.co/google/magenta-realtime-3",
+  "created_at": "2026-12-07T16:20:48.000Z",
+  "updated_at": "2026-12-07T17:06:51.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "magenta-realtime-3",
+  "languages": [],
+  "tags": [
+    "magenta-realtime-3",
+    "tflite",
+    "text-to-audio",
+    "audio-to-audio",
+    "arxiv:2508.04651",
+    "arxiv:2508.05207",
+    "arxiv:2205.01917",
+    "arxiv:2208.12415",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 14,
+  "downloads_30d": 15,
+  "trending_score": 14,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 13664932051,
+  "storage_human": "13.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google",
+      "url": "https://www.google.fr/",
+      "snippet": "Encore plus » Account Options. Connexion; Paramètres de recherche"
+    },
+    {
+      "title": "Google",
+      "url": "https://www.google.com/",
+      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …Read more"
+    },
+    {
+      "title": "Google — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Google",
+      "snippet": "La société compte environ 50 000 employés. La plupart travaillent au siège mondial : le Googleplex, à Mountain View en Californie. …Read more"
+    },
+    {
+      "title": "Présentation",
+      "url": "https://search.google/intl/fr-FR/",
+      "snippet": "Explore new ways to search. Download the Google app to experience Lens, AR, Search Labs, voice search, and more."
+    },
+    {
+      "title": "Google (moteur de recherche) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Google_(moteur_de_recherche)",
+      "snippet": "Google est à l'origine un moteur de recherche de pages web, qui s'est étendu progressivement à divers types de documents (PDF, …Read more"
+    }
+  ]
+}

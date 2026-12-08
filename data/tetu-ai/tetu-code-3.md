@@ -2,107 +2,109 @@
 
 ## Resumen
 
-Tetu-Code-3 es un modelo de lenguaje decoder-only de 1.154.480.427 parámetros totales (475 millones de computo activo por token) desarrollado por tetu-AI como proyecto independiente. Es la tercera iteracion de la familia Tetu Code y esta entrenado desde cero, sin pesos de ningun modelo preentrenado externo, sobre una arquitectura propia denominada Engram combinada con atencion deslizante y global. Su objetivo es actuar como un agente de codificacion ligero, capaz de razonar antes de invocar herramientas de escritura y edicion de ficheros.
+Tetu-Code-3 es un modelo de lenguaje decoder-only de 1.154 millones de parámetros totales (475 millones de cómputo activo por token) desarrollado por tetu-AI, un proyecto independiente. Está entrenado desde cero, sin pesos de ningún modelo preentrenado externo, y se especializa en generación de código Python y en tareas de agente de programación. Es la tercera iteración de la familia Tetu Code, tras Tetu Code 1 y Tetu Code 2, y mantiene la misma arquitectura propietaria que su predecesor inmediato.
 
-El modelo se centra en Python como lenguaje principal (con soporte de HTML, CSS y JavaScript) y acepta instrucciones en frances e ingles. Incorpora un contexto de 65.536 tokens y un vocabulario de 32.768 tokens. La version 3 anade una interfaz web local autoalojada, una memoria externa de APIs Python por clave exacta y un arbitro opcional en Python que verifica candidatos generados.
+La propuesta diferencial del modelo no es su tamaño, sino un conjunto de mecanismos externos que acompañan a los pesos base: una memoria exacta de API de Python (`cles-exact2.pt`, 38 MB) que inyecta un mapa clave → delta tras la capa 9 para 5.096 nombres de API de librerías como scipy, sympy o torch, y un árbitro opcional en Python que verifica candidatos generados contra ejemplos de entrada/salida. Además, una edición de pesos sin gradiente sobre `blocks.27.mlp.w2` eleva la tasa de razonamiento previo a llamadas de herramienta del 33 % al 96 %.
 
-Su relevancia actual reside en que demuestra que un modelo de poco mas de mil millones de parametros, entrenado desde cero y con tecnicas de edicion de pesos sin gradientes, puede alcanzar un 19,5 % en HumanEval+ y un 33,3 % en MBPP+ en decodificacion greedy, cifras modestas pero notables para su escala, y llegar al 26,2 % y 45,0 % respectivamente cuando se activa el arbitro Python. Se distribuye bajo licencia Apache 2.0.
+Con 65.536 tokens de contexto, vocabulario de 32.768 tokens, licencia Apache 2.0 y un servidor compatible con la API de OpenAI, el modelo se posiciona como una opción ligera y desplegable en GPU de consumo para asistentes de código y flujos de agente. Su relevancia actual radica en demostrar que un modelo pequeño entrenado desde cero, con memorias externas y verificación simbólica, puede mejorar sustancialmente sus resultados en EvalPlus sin reentrenar los pesos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only, arquitectura propia (Engram + atencion deslizante/global) |
+| Arquitectura | Decoder-only con arquitectura propia (Engram + atención deslizante/global) |
 | Parametros totales | 1.154.480.427 |
-| Parametros activos | 475M de computo activo por token (no es MoE; el autor lo denomina "active compute") |
+| Parametros activos | 475M de cómputo por token |
 | Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; el autor menciona ejecucion en CPU sin detallar cuantizaciones) |
-| Idiomas soportados | Ingles, frances y codigo (Python prioritario, mas HTML, CSS, JavaScript) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; float32 en GPU sin bfloat16 nativo) |
+| Idiomas soportados | Python (principal), HTML, CSS, JavaScript; instrucciones en inglés y francés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, bfloat16; cabeza de duda en fp32) y fichero auxiliar `cles-exact2.pt` de 38 MB |
+| Formato de pesos | safetensors (model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-Tetu-Code-3 emplea una arquitectura decoder-only propia que el autor denomina Engram, combinando mecanismos de atencion deslizante y global. No se trata de un transformer estandar ni de un modelo MoE: el dato de "475M de computo activo por token" refleja el coste computacional efectivo de la arquitectura, no un enrutamiento de expertos. El vocabulario es de 32.768 tokens y los pesos se publican en bfloat16, con la cabeza de duda en fp32.
+El modelo emplea una arquitectura decoder-only propia que combina mecanismos Engram con atención deslizante y global. Los multiplicadores de hash Engram del entrenamiento se recalculan en Python puro al construir el modelo, de modo que la carga es exacta en cualquier versión de PyTorch (el sorteo del Mersenne Twister de PyTorch ≥ 2.7 difiere del de PyTorch ≤ 2.6); el archivo `tc/engram_mult_torch2.11.pt` contiene los mismos valores y se verifica contra ellos. Los pesos se distribuyen en bfloat16, con la cabeza de duda en fp32, y el vocabulario es de 32.768 tokens.
 
-El entrenamiento se realizo desde cero sobre ejercicios verificados de programacion en Python y conversaciones de agente. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni la composicion exacta del dataset. Destacan tres innovaciones tecnicas: (1) una edicion de pesos sin gradientes sobre `blocks.27.mlp.w2` (73.728 pesos) que eleva la tasa de razonamiento previo a las llamadas a herramientas `write`/`edit` del 33 % al 96 %, usando etiquetas think; (2) una memoria externa de APIs (`cles-exact2.pt`, 38 MB) inyectada tras la capa 9 que mapea 5.096 nombres de API Python (scipy, sympy, torch, etc.) a deltas, sin modificar los pesos base; y (3) un arbitro Python opcional que genera cuatro candidatos en un solo lote y conserva el verificado por ejecucion.
+El entrenamiento se realizó desde cero, sin pesos de modelos preentrenados externos, sobre ejercicios de programación en Python verificados y conversaciones de agente. El ajuste fino de esta tercera versión elevó el total en EvalPlus de 140/542 a 158/542. Como innovaciones destacables, incorpora una edición de pesos sin gradiente sobre `blocks.27.mlp.w2` (73.728 pesos) que restaura el razonamiento con etiquetas think antes de las llamadas a las herramientas `write`/`edit`, y una memoria externa de API por clave exacta inyectada tras la capa 9 que no modifica los pesos base. El número de tokens de entrenamiento y la composición detallada del dataset no están disponibles.
 
 ## Capacidades
 
-- Generacion de codigo en Python como lenguaje principal, con soporte de HTML, CSS y JavaScript.
-- Razonamiento previo a la accion: emite etiquetas think antes de las llamadas a herramientas `write`/`edit` en el 96 % de los casos.
-- Uso de herramientas (tool use) orientado a agentes de codificacion, con integracion documentada para OpenCode mediante servidor compatible con la API de OpenAI.
-- Memoria externa de APIs Python por clave exacta: 79 % de importaciones correctas en prompts de forma libre, sin regresion en EvalPlus.
-- Arbitro Python opcional: muestreo multiple con verificacion por ejecucion, que eleva HumanEval+ a 26,2 % y MBPP+ a 45,0 %.
-- Interfaz web local autoalojada con editor, runtime Python/JS en navegador (Pyodide/Web Worker) y vista previa HTML en vivo.
-- Capacidades multilingues limitadas a instrucciones en frances e ingles; el codigo se genera principalmente en Python.
-- No se documentan capacidades de vision, audio ni modo thinking general fuera del contexto de llamadas a herramientas.
+- Generación de código, con Python como lenguaje principal y soporte de HTML, CSS y JavaScript.
+- Razonamiento previo a la acción: genera etiquetas think antes de invocar las herramientas `write`/`edit` en el 96 % de los casos.
+- Uso de herramientas y function calling mediante un servidor compatible con la API de OpenAI, con nombres de herramientas y argumentos restringidos a los que declara el cliente.
+- Respeto de `tool_choice` (`required`, `none` o función concreta) y conservación del system prompt del cliente en su propio idioma.
+- Memoria externa de API de Python: 5.096 nombres de API (scipy, sympy, torch, etc.) con un 79 % de imports correctos en prompts de forma libre.
+- Árbitro opcional en Python: genera 4 candidatos en un solo lote y conserva el verificado contra los ejemplos de entrada/salida del prompt.
+- Soporte de agentes multi-paso y conversaciones de seguimiento (benchmark de seguimiento de agente: 10/40).
+- Instrucciones en inglés y francés.
+- Compatibilidad con OpenCode y con cualquier cliente OpenAI que use herramientas.
+- Órganos de herramientas (LoRA exportados con `organ.py`), con activación selectiva para clientes distintos de OpenCode.
 
 ## Casos de uso
 
-- Agente de codificacion local en estacion de trabajo: el modelo se ejecuta con `python run_web.py` y ofrece un IDE en el navegador en `http://127.0.0.1:8090`, adecuado para prototipado rapido sin dependencia de la nube gracias a sus 6 GB de VRAM recomendados y su contexto de 65.536 tokens.
-- Generacion de funciones Python con verificacion por ejecucion: activando `--arbitre 4`, el modelo muestrea cuatro candidatos y conserva el que pasa los ejemplos de entrada/salida incluidos en el prompt, lo que resulta util en pipelines de generacion de tests o utilidades con especificacion concreta.
-- Integracion en OpenCode como backend compatible con la API de OpenAI: el comando `python -m tetu_code.serve --model . --port 8070 --memo cles-exact2.pt --arbitre 4` permite usar el modelo como asistente dentro de un flujo de agente existente.
-- Ensenanza y experimentacion con arquitecturas propias: al estar entrenado desde cero y publicar pesos en safetensors, sirve para estudiar tecnicas de edicion de pesos sin gradientes y memorias externas inyectadas por capa.
-- Generacion de importaciones y esqueletos de API Python: la memoria `cles-exact2.pt` cubre 5.096 nombres de scipy, sympy, torch y otros, lo que facilita tareas de autocompletado de imports en prompts libres con un 79 % de acierto.
-- Desarrollo frontend ligero: el soporte de HTML, CSS y JavaScript junto con la vista previa en vivo del Web UI permite iterar sobre fragmentos de interfaz sin salir del entorno local.
-- Automatizacion de tareas de refactorizacion acotadas: las llamadas a herramientas `write`/`edit` con razonamiento previo (96 %) encajan en flujos de agente que editan ficheros de un proyecto pequeno.
+- Asistente de código en el terminal: el modelo puede integrarse en un flujo de chat local (`chat.py`) para resolver dudas de programación y generar fragmentos de Python, aprovechando sus 65.536 tokens de contexto para mantener el historial de la sesión.
+- Agente de programación con OpenCode: mediante el servidor compatible con OpenAI (`python -m tetu_code.serve`), el modelo ejecuta llamadas a herramientas `write`/`edit` con razonamiento previo en el 96 % de los casos, lo que reduce ediciones erróneas en el repositorio.
+- Autocompletado y generación de imports en proyectos Python: la memoria `cles-exact2.pt` permite resolver nombres de API de scipy, sympy o torch en prompts de forma libre con un 79 % de acierto, útil en entornos de análisis de datos y computación científica.
+- Verificación de soluciones en pipelines de evaluación: el árbitro opcional (`--arbitre 4`) dibuja cuatro candidatos y conserva el que valida Python contra ejemplos de entrada/salida, lo que eleva HumanEval+ a 26,2 % y MBPP+ a 45,0 %; encaja en tareas de generación con tests disponibles.
+- Despliegue en estaciones de trabajo con GPU de consumo: con 6 GB de VRAM recomendados y un rendimiento de 132–145 tokens/s en una RTX 5070, sirve para prototipos de asistentes de código sin infraestructura dedicada.
+- Integración en clientes OpenAI genéricos: cualquier cliente que declare herramientas puede usar el modelo, ya que el servidor restringe nombres y argumentos y describe cada parámetro de herramientas no OpenCode.
+- Generación de código frontend: el soporte de HTML, CSS y JavaScript permite usarlo en tareas de maquetación y scripting web dentro de un agente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (EvalPlus 0.3.1, prompt de chat, decodificacion greedy salvo indicacion):
+Resultados declarados por el autor con EvalPlus 0.3.1 (chat prompt, decodificación greedy salvo indicación):
 
-| Modelo | Computo activo | HumanEval+ | MBPP+ | Total (/542) |
+| Modelo | Cómputo activo | HumanEval+ | MBPP+ | Total (/542) |
 |---|---|---|---|---|
 | Tetu Code 1 | 193M | 18,3 % | 27,5 % | no disponible |
 | Tetu Code 2 | 475M | 15,9 % | 30,7 % | 140 |
-| Tetu Code 3 (greedy, sin arbitro) | 475M | 19,5 % (32/164) | 33,3 % (126/378) | 158 |
-| Tetu Code 3 (con arbitro Python) | 475M | 26,2 % (43/164) | 45,0 % (170/378) | 213 |
+| Tetu Code 3 (greedy, sin árbitro) | 475M | 19,5 % (32/164) | 33,3 % (126/378) | 158 |
+| Tetu Code 3 (con árbitro Python) | 475M | 26,2 % (43/164) | 45,0 % (170/378) | 213 |
 
-Metricas adicionales declaradas por el autor:
+Métricas adicionales declaradas:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Razonamiento previo a `write`/`edit` | 96 % |
-| Importaciones de API Python en forma libre (con `cles-exact2.pt`) | 79 % |
-| Benchmark de seguimiento multi-turno de agente | 10/40 |
-| Velocidad en RTX 5070 (CUDA graphs) | ~132-145 tokens/s greedy |
-
-Los resultados del model-index (HumanEval+ 19,5 %, MBPP+ 33,3 %) figuran como no verificados (`verified: false`).
+| Razonamiento antes de `write`/`edit` | 96 % |
+| Imports de API de Python en forma libre (con `cles-exact2.pt`) | 79 % |
+| Benchmark de seguimiento de agente | 10/40 |
+| Velocidad en RTX 5070 (CUDA graphs) | ~132–145 tokens/s greedy |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6 GB o mas recomendados por el autor para ejecucion en GPU; el modelo pesa 2,3 GB en safetensors bfloat16, por lo que la VRAM adicional cubre el contexto y el runtime.
-- GPU recomendadas: el autor cita una RTX 5070 con CUDA graphs alcanzando ~132-145 tokens/s en greedy; cualquier GPU consumer con 6 GB o mas de VRAM deberia ser suficiente.
-- Cabe en GPU consumer: si, segun el requisito de 6 GB de VRAM indicado en la model card.
-- Fallback en CPU: soportado mediante `--cpu` en `run_web.py`.
-- Opciones de despliegue: servidor propio `tetu_code.serve` compatible con la API de OpenAI (pensado para OpenCode), `run_web.py` para la interfaz web local y `chat.py` para chat en terminal. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~132-145 tokens/s en decodificacion greedy sobre RTX 5070; el arbitro anade latencia proporcional al tamano del lote (cuatro candidatos en un solo lote).
+- VRAM estimada: 6 GB o más recomendados para inferencia en bfloat16; los pesos ocupan aproximadamente 2,3 GB en el repositorio.
+- GPU recomendadas: RTX 5070 (medición oficial de velocidad), y en general GPU consumer con al menos 6 GB de VRAM; en GPU sin bfloat16 nativo como T4 o V100 el modelo carga en float32 (`--dtype auto`).
+- Cabe en GPU de consumo: sí, con 6 GB o más de VRAM.
+- Sin GPU, la inferencia cae a CPU con rendimiento lento.
+- Opciones de despliegue: servidor propio compatible con OpenAI incluido en el repositorio (`python -m tetu_code.serve`), chat de terminal (`chat.py`) y cliente OpenCode mediante `opencode-tetu.json`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~132–145 tokens/s en greedy sobre RTX 5070 con CUDA graphs; no se publican latencias para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval+ | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tetu-Code-3 | 1,15B totales (475M computo activo) | 65.536 | 19,5 % greedy / 26,2 % con arbitro | Apache 2.0 | Hugging Face |
-| Tetu-Code-2 | 1,15B totales (475M computo activo) | 65.536 | 15,9 % | Apache 2.0 | Hugging Face |
-| Tetu-Code-1 | 193M computo activo | no disponible | 18,3 % | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | HumanEval+ | MBPP+ | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Tetu-Code-3 | 1,15B totales (475M activos) | 65.536 | 19,5 % (26,2 % con árbitro) | 33,3 % (45,0 % con árbitro) | Apache 2.0 | Hugging Face |
+| Tetu-Code-2 | 1,15B (475M activos) | 65.536 | 15,9 % | 30,7 % | no disponible | Hugging Face |
+| Tetu-Code-1 | no disponible (193M activos) | no disponible | 18,3 % | 27,5 % | no disponible | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de benchmarks de modelos externos de tamano comparable (por ejemplo, variantes pequenas de familias conocidas) que permitan una comparacion directa y verificable; por tanto, la comparativa se limita a la propia familia Tetu Code.
+No se dispone en la información proporcionada de datos de benchmarks de modelos externos de tamaño comparable para una comparación directa.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno: el propio autor reconoce dificultades con seguimientos multi-turno complejos y razonamiento arquitectonico novedoso (10/40 en su benchmark de seguimiento).
-- Riesgo de alucinacion: con un 19,5 % en HumanEval+ en greedy, la mayoria de las generaciones de codigo no pasan los tests; no debe usarse sin verificacion en produccion.
-- El arbitro Python solo se activa cuando el prompt incluye ejemplos concretos de entrada/salida y anade latencia proporcional al tamano del lote.
-- Idiomas: instrucciones limitadas a frances e ingles; no se declara soporte de castellano ni de otros idiomas.
-- Sin garantias de sandboxing para herramientas externas: la interfaz web ejecuta Python/JS en workers del navegador (Pyodide/Web Worker) y se enlaza solo a 127.0.0.1 por defecto, pero no se ofrece aislamiento reforzado.
-- Resultados de benchmarks marcados como no verificados por el autor (`verified: false`).
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los componentes auxiliares (`cles-exact2.pt`, runtime web) antes de desplegar.
+- Modelo pequeño: a pesar de las mejoras en generación de código y tasa de razonamiento, sigue teniendo dificultades con tareas complejas de múltiples pasos; la model card trunca la descripción de esta limitación.
+- Riesgo de alucinación en código y en nombres de API fuera de los 5.096 cubiertos por la memoria externa.
+- El rendimiento en EvalPlus es modesto en términos absolutos (19,5 % en HumanEval+ sin árbitro), por lo que no es adecuado para tareas de programación de alta complejidad sin verificación humana o simbólica.
+- El árbitro Python está desactivado por defecto y solo funciona cuando el prompt incluye ejemplos de entrada/salida.
+- La cobertura de idiomas naturales se limita a inglés y francés para instrucciones; el resto de idiomas no está soportado de forma declarada.
+- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false` en el model-index).
+- La memoria de API y los órganos de herramientas son componentes externos que deben cargarse explícitamente; sin ellos el comportamiento del modelo cambia.
+- La UI web de revisiones anteriores ya no forma parte del repositorio del modelo (solo disponible en el historial, revisión `737850c`).
+- Licencia Apache 2.0: permite uso comercial, pero no se ofrecen garantías sobre el comportamiento en producción; conviene evaluar el modelo en el dominio concreto antes de desplegarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tetu-AI/Tetu-Code-3
-- Tetu-Code-2: https://huggingface.co/tetu-AI/Tetu-Code-2
+- Modelo predecesor Tetu Code 2: https://huggingface.co/tetu-AI/Tetu-Code-2
 - OpenCode: https://opencode.ai
-- EvalPlus (framework de evaluacion citado): https://github.com/evalplus/evalplus
+- EvalPlus: https://github.com/evalplus/evalplus
+- Resultados de la búsqueda web: no se han encontrado enlaces relevantes al modelo (los resultados corresponden al magazine francés Têtu y no guardan relación con tetu-AI).

@@ -2,104 +2,108 @@
 
 ## Resumen
 
-LightPFN es una familia de modelos fundacionales tabulares de pequeno tamano (por debajo de 5 millones de parametros) desarrollada por Giorgio Ottoboni (usuario `ueuegio` en Hugging Face). Se trata de redes ajustadas a priors (prior-data-fitted networks, PFN) que resuelven tareas de clasificacion y regresion tabular mediante aprendizaje en contexto: el metodo `fit` almacena el conjunto de entrenamiento como contexto y `predict_proba`, `predict` y `predict_quantiles` responden en un unico forward pass, sin entrenamiento sobre los datos del usuario ni ajuste de hiperparametros.
+LightPFN 2 es un modelo fundacional para datos tabulares (clasificación y regresión) desarrollado por el autor independiente ueuegio (usuario de Hugging Face) y publicado junto al paquete `lightpfn` en PyPI. Se trata de un prior-data-fitted network (PFN) entrenado exclusivamente con datos sintéticos: el método `fit` codifica las filas etiquetadas de entrenamiento como contexto y `predict_proba`, `predict` y `predict_quantiles` las leen con pesos fijos, sin entrenamiento sobre los datos del usuario ni ajuste de hiperparámetros. Resuelve el problema clásico de selección de modelo y tuning en machine learning tabular, sustituyéndolo por inferencia en contexto.
 
-El modelo se entrena exclusivamente con datos sinteticos (priors de grafos y reglas), sin usar conjuntos de datos reales ni destilacion de otros modelos fundacionales tabulares. Esta disenado para ejecutarse en CPU, CUDA, ROCm y GPUs Vulkan, lo que lo hace especialmente atractivo para entornos con hardware modesto o heterogeneo.
+El modelo emplea una arquitectura de aprendizaje en contexto tipo hub-and-spoke: las embeddings de celda pasan por etapas de columna y fila, seguidas de once bloques de in-context learning, con un hub rotatorio de hasta K filas de contexto y 32 tokens aprendidos, más un bloque de atención lineal Hedgehog que resume todas las filas. Esta disposición mantiene el coste de las interacciones de contexto lineal en el número de filas, lo que permite meter millones de filas de entrenamiento en contexto en una sola GPU.
 
-La version 1.5.1 (11 de noviembre de 2026) incorpora categoricas nativas, regresion por cuantiles (999 cuantiles), soporte para tablas anchas y una inferencia portable mas rapida. En el leaderboard oficial de TabArena ocupa la posicion 31 de 99 con un Elo de 1447, por encima de todos los metodos basados en arboles, aunque por debajo de los modelos fundacionales tabulares de mayor tamano, especialmente en regresion.
+Es relevante ahora porque compite con modelos tabulares fundacionales como TabICLv2, Kumo Tabular o LimiX-2 en los protocolos TabArena-Lite y BeyondArena-Lite, con tiempos de entrenamiento y predicción notablemente más cortos, licencia Apache 2.0 tanto en código como en pesos y soporte para CUDA, ROCm y CPU. La ficha se refiere al repositorio `ueuegio/LightPFN`, que contiene los subdirectorios `classifier/` y `regressor/`; el dato de safetensors del repo (4.603.088 parámetros) no coincide con las cifras de la model card para cada submodelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Prior-data-fitted network (PFN) sobre transformer, aprendizaje en contexto |
-| Parametros totales | 4.609.472 (clasificador); 4.772.519 (regresor) |
+| Arquitectura | Transformer de aprendizaje en contexto con bloques hub-and-spoke (softmax con hub rotatorio) y un bloque de atención lineal Hedgehog; embeddings de celda con etapas de columna y fila |
+| Parametros totales | Clasificador: 27.505.320; regresor: 27.702.159 (dato de safetensors del repo: 4.603.088) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 20.000 filas (clasificador, 4 miembros por defecto); hasta 50.000 filas (regresor, 2 miembros por defecto) |
+| Longitud de contexto | Hasta 60.000 filas de entrenamiento en preentrenamiento; en inferencia, presupuesto de contexto de 200.000 a 500.000 filas por estimador en GPU (20.000 en clasificador y 50.000 en regresor sobre CPU); `max_context=None` usa todas las filas |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo tabular, no linguistico) |
-| Licencia | Apache 2.0 (codigo y pesos) |
+| Idiomas soportados | no disponible (modelo para datos tabulares, no textual) |
+| Licencia | Apache 2.0 (código y pesos) |
 | Formato de pesos | safetensors |
-| Tarea | Clasificacion (2 a 10 clases) y regresion (media y 999 cuantiles) |
-| Libreria | `lightpfn` (PyPI) |
-| Backends | CPU, CUDA, ROCm, Vulkan |
 
 ## Arquitectura y entrenamiento
 
-LightPFN es una red ajustada a priors (PFN) que implementa aprendizaje en contexto sobre datos tabulares. El modelo recibe el conjunto de entrenamiento completo como contexto y produce predicciones en un unico forward pass, siguiendo el paradigma de los modelos fundacionales tabulares como TabPFN. El clasificador y el regresor comparten tronco: el regresor se afina a partir del tronco del clasificador sobre un prior de regresion sintetico.
+LightPFN 2 es un prior-data-fitted network (PFN) para tablas. Las embeddings de celda atraviesan etapas de columna y de fila y después once bloques de in-context learning. En cada uno de los diez bloques softmax, un hub rotatorio de hasta K filas de contexto y 32 tokens aprendidos atiende a todo el contexto, mientras que el resto de filas de contexto y las filas de test atienden solo al hub; un ordenamiento de baja discrepancia mantiene cada clase (o cuantil objetivo) cerca de su proporción en cada ventana del hub. Un bloque de atención lineal Hedgehog en medio de la pila resume todas las filas, y un decodificador de recuperación lee las filas de contexto para cada fila de test.
 
-El entrenamiento se realiza exclusivamente sobre tareas sinteticas generadas mediante priors de grafos y reglas, con hasta 60.000 filas por tarea, y se afina sobre tablas de entre 64 y 500 caracteristicas. Segun la model card, no se utilizaron conjuntos de datos reales, destilacion, ni pesos o salidas de otros modelos fundacionales tabulares. La version 1.5 introduce categoricas nativas, regresion por cuantiles y soporte para tablas anchas, ademas de una inferencia mas rapida (1,65x en entrenamiento y 1,64x en prediccion respecto a la 1.1.0 en el protocolo de TabArena sobre 31 tareas de clasificacion con una RTX 5090).
+El entrenamiento usa únicamente priors sintéticos: el clasificador se entrena con priors de clasificación sintéticos sobre tablas de hasta 60.000 filas y se afina sobre hasta 500 características; el regresor hace lo propio con priors de regresión sintéticos. La model card declara explícitamente que no se usaron datasets reales, destilación ni pesos u outputs de otros modelos tabulares fundacionales. El clasificador soporta de 2 a 10 clases de forma nativa (con descomposición binaria por defecto) y más mediante jerarquías de clases; el regresor produce media predictiva y 999 cuantiles (niveles 0,001 a 0,999). Los valores por defecto de inferencia son `n_estimators=8`, `max_context="auto"` y `max_features=500`.
 
 ## Capacidades
 
-- Clasificacion tabular de 2 a 10 clases con `predict_proba`.
-- Regresion tabular con prediccion de media y de 999 cuantiles mediante `predict_quantiles`.
-- Aprendizaje en contexto: no requiere entrenamiento sobre los datos del usuario ni ajuste de hiperparametros.
-- Soporte de variables categoricas, de cadena, booleanas y valores faltantes; deteccion automatica de categoricas con `cat="auto"`.
-- Acepta arrays de NumPy y DataFrames de pandas como entrada.
-- Ejecucion en CPU, CUDA, ROCm y GPUs Vulkan.
-- Manejo de tablas anchas (hasta 500 caracteristicas en el afinado).
-- Contexto de hasta 20.000 filas (clasificador) y 50.000 filas (regresor).
-- No dispone de tool calling, capacidades de agente, vision, audio ni generacion de texto: es un modelo estrictamente tabular.
+- Clasificación tabular con 2 a 10 clases nativas y más clases mediante jerarquías de clases.
+- Regresión tabular con media predictiva y 999 cuantiles (niveles 0,001 a 0,999).
+- Aprendizaje en contexto: no requiere entrenamiento sobre los datos del usuario ni tuning de hiperparámetros.
+- Entrada de NumPy arrays o pandas DataFrames con valores numéricos, categóricos, de cadena, booleanos y valores faltantes.
+- Escalado a tablas grandes: millones de filas de entrenamiento en contexto en una sola GPU gracias al coste lineal de las interacciones de contexto.
+- Ejecución en CUDA, ROCm y CPU.
+- Integración con scikit-learn mediante las clases `LightPFNClassifier` y `LightPFNRegressor` del paquete `lightpfn`.
+- Capacidad de tool calling, agentes, visión, audio o modo thinking: no disponible (no aplica a este modelo).
 
 ## Casos de uso
 
-- Clasificacion rapida en produccion con hardware modesto: al ejecutarse en CPU y Vulkan, permite desplegar un clasificador tabular sin GPU dedicada, con un unico forward pass por prediccion y sin reentrenamiento.
-- Prediccion con incertidumbre en regresion: `predict_quantiles` con 999 cuantiles permite construir intervalos de prediccion para previsiones de demanda, precios o riesgo sin modelos auxiliares.
-- Prototipado y analisis exploratorio: sustituye a scikit-learn en fases tempranas al no requerir busqueda de hiperparametros; `fit` y `predict` bastan para obtener una linea base solida.
-- Datos con categoricas y valores faltantes: el soporte nativo de categoricas y la deteccion automatica con `cat="auto"` simplifican pipelines sobre datos tabulares reales sin preprocesado extenso.
-- Entornos con hardware heterogeneo: el soporte de CUDA, ROCm y Vulkan permite ejecutar el mismo modelo en estaciones con GPUs AMD, NVIDIA o integradas.
-- Tablas anchas con muchas caracteristicas: el afinado sobre 64 a 500 caracteristicas lo hace adecuado para datasets con decenas o cientos de columnas.
-- Comparacion de modelos en evaluacion: su inclusion en TabArena como referencia ligera permite contrastar metodos de arboles y modelos fundacionales mayores con un coste computacional minimo.
+- Modelado tabular rápido en producción: `LightPFNClassifier().fit(X_train, y).predict_proba(X_test)` sustituye pipelines de selección de modelo y tuning por una única llamada de inferencia, adecuado cuando hay que desplegar un clasificador sin ciclo de experimentación.
+- Predicción con incertidumbre en regresión: `predict_quantiles` con 999 niveles permite construir intervalos de predicción calibrados para scoring de riesgo, previsión de demanda o estimación de precios.
+- Tablas de gran volumen en una sola GPU: con `max_context="auto"` se pueden meter de 200.000 a 500.000 filas por estimador; en el caso sintético de 10M de filas por 500 características, el modelo hizo fit y predijo 20.000 filas de test en 13 minutos en una RTX PRO 6000.
+- Datos con valores faltantes y tipos mixtos: al aceptar numéricos, categóricos, cadenas, booleanos y nulos directamente, evita el preprocesado manual intensivo en pipelines con datos sucios.
+- Clasificación multiclase con jerarquías: útil en problemas con muchas categorías (por ejemplo, taxonomías de producto) mediante la descomposición por jerarquías de clases.
+- Prototipado e investigación en AutoML: al no requerir entrenamiento, sirve como baseline fuerte y reproducible en experimentos comparativos de modelos tabulares.
+- Despliegue en entornos sin GPU: la ejecución en CPU con presupuestos de contexto reducidos (20.000 filas en clasificador, 50.000 en regresor) permite usar el modelo en servidores sin acelerador.
 
 ## Benchmarks y rendimiento
 
+Resultados reportados por el autor según los protocolos TabArena-Lite y BeyondArena-Lite (código oficial, valores por defecto de la release, una RTX PRO 6000), comparados con las entradas cacheadas de las leaderboards públicas; no es aún una entrada oficial en leaderboard.
+
 | Benchmark | Resultado |
 |---|---|
-| TabArena, leaderboard oficial, 51 datasets (1.5.1, 11 nov. 2026) | 31 de 99, Elo 1447 (+53 / -61); por encima de todos los metodos basados en arboles; en las fronteras de Pareto de Elo frente a tiempo de entrenamiento e inferencia |
-| TabArena, 38 datasets de clasificacion | 28 de 103 (Elo 1468) |
-| TabArena, 13 datasets de regresion | 47 de 101 (Elo 1431; CatBoost por defecto 1410) |
-| 23 datasets de regresion de OpenML fuera de TabArena | RMSE inferior a CatBoost por defecto en 22 de 23 |
-| Velocidad en GPU, protocolo TabArena, 31 tareas de clasificacion, RTX 5090 (1.5.1 vs 1.1.0) | 1,65x mas rapido en entrenamiento, 1,64x mas rapido en prediccion |
+| TabArena-Lite, 51 datasets | 1.613 Elo (+78 / -77), 20.º de 115 configuraciones de método único, 200 puntos por encima de LightPFN 1.5 |
+| TabArena-Lite, clasificación / regresión | 19.º de 113 / 30.º de 111 |
+| BeyondArena-Lite, 142 tareas | 1.228 Elo (+32 / -30), 15.º de 49 configuraciones de método único; tiempo de predicción más corto de las 49 (0,22 s por 1.000 filas de test) |
+| Tabla binaria sintética, 10M filas x 500 características, un estimador | Fit y predicción de 20.000 filas de test en 13 minutos en una RTX PRO 6000 (pico de memoria GPU +61 GiB) |
+
+Comparativa en tablas binarias sintéticas de 20 características y 1.000 filas de test, un ajuste y predicción por modelo y tamaño, un estimador por modelo, todas las filas y columnas en contexto, misma GPU:
+
+| Modelo | 1.048.576 filas: fit y predict | Tamaño máximo probado completado |
+|---|---:|---:|
+| LightPFN 2 | 3,7 s | 20M filas (10M en 25 s) |
+| FirePFN | 41 s | 50M filas (10M en 4,7 min) |
+| TabICLv2 | 93 s | 2,1M filas |
+| Kumo Tabular S | 109 s | 1M filas |
+| Kumo Tabular | 365 s | 1M filas |
+| Causilo 1.5 | 414 s | 1M filas (out of memory a 2,1M) |
+| LimiX-2 | más de 20 min | 524k |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 4,6-4,8 millones de parametros, los pesos en safetensors ocupan del orden de decenas de MB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; funciona en CPU. En GPU, cualquier modelo moderno es suficiente; la model card reporta mediciones en una RTX 5090.
-- Cabe en GPU consumer: si, en cualquier GPU consumer actual, incluidas integradas con soporte Vulkan.
-- Opciones de despliegue: paquete `lightpfn` de PyPI (carga los pesos en un commit fijado); backends CPU, CUDA, ROCm y Vulkan. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: la model card reporta mejoras de 1,65x en entrenamiento y 1,64x en prediccion respecto a la 1.1.0, pero no se publican valores absolutos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible de forma explícita; el caso de 10M de filas x 500 características con un estimador registró un incremento de pico de 61 GiB en una RTX PRO 6000.
+- GPU recomendadas: RTX PRO 6000 (usada en la evaluación del autor); soporte declarado para CUDA y ROCm.
+- Cabe en GPU de consumo: no disponible; el modelo también ejecuta en CPU con presupuestos de contexto reducidos.
+- Opciones de despliegue: paquete `lightpfn` (pip), con clases compatibles con scikit-learn; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,22 s por 1.000 filas de test en BeyondArena-Lite (el más corto de las 49 configuraciones); 3,7 s para fit y predicción de 1.048.576 filas en el caso sintético.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (sintético 1M filas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LightPFN 1.5.1 | 4,6-4,8 M | hasta 20.000 (clasif.) / 50.000 (regr.) filas | PFN sobre transformer, solo datos sinteticos | Apache 2.0 | Hugging Face + PyPI |
-| TabPFN | no disponible en la informacion | no disponible en la informacion | PFN tabular | no disponible en la informacion | mencionado como modelo fundacional tabular mayor |
-| CatBoost (por defecto) | no aplica (arboles) | no aplica | Gradient boosting | no disponible en la informacion | referencia en TabArena (Elo 1410 en regresion) |
-| Metodos basados en arboles (TabArena) | no aplica | no aplica | Arboles | no disponible en la informacion | superados por LightPFN en Elo global segun la model card |
-
-La model card senala que los modelos fundacionales tabulares de mayor tamano siguen por delante, de forma clara en regresion. No se dispone de datos concretos de TabPFN en la informacion proporcionada.
+| LightPFN 2 | 27,5M (clasificador) / 27,7M (regresor) | Hasta 60.000 filas en preentrenamiento; 200k-500k filas por estimador en GPU | 3,7 s | Apache 2.0 | Hugging Face + PyPI |
+| FirePFN | no disponible | no disponible | 41 s | no disponible | no disponible |
+| TabICLv2 | no disponible | no disponible | 93 s | no disponible | no disponible |
+| Kumo Tabular | no disponible | no disponible | 365 s | no disponible | no disponible |
+| Causilo 1.5 | no disponible | no disponible | 414 s | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los modelos fundacionales tabulares de mayor tamano superan a LightPFN, especialmente en regresion (puesto 47 de 101 en TabArena para regresion).
-- Entrenado solo con datos sinteticos: el rendimiento puede degradarse en distribuciones alejadas de los priors de entrenamiento.
-- Contexto limitado a 20.000 filas (clasificador) y 50.000 filas (regresor); los datasets mayores requieren submuestreo o particionado.
-- Clasificacion limitada a entre 2 y 10 clases.
-- No es un modelo linguistico: no procesa texto libre, no soporta tool calling ni agentes.
-- No se publican datos de sesgo, calibracion ni robustez ante datos adversarios.
-- Riesgo de alucinacion no aplica en el sentido linguistico, pero las predicciones pueden ser erroneas sin senal clara en distribuciones fuera de dominio.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda validar el rendimiento en el dominio concreto antes de produccion.
-- No se dispone de informacion sobre cuantizacion ni sobre latencias absolutas.
+- Los resultados de TabArena-Lite y BeyondArena-Lite son ejecuciones propias del autor contra entradas cacheadas de leaderboards públicas; no constituyen una entrada oficial y el hardware difiere entre entradas comparadas.
+- El preentrenamiento usa solo datos sintéticos; el comportamiento en distribuciones reales muy alejadas de los priors sintéticos no está caracterizado en la información disponible.
+- El clasificador está limitado a 2-10 clases de forma nativa; más clases requieren jerarquías de clases, con la complejidad añadida que ello implica.
+- El coste de memoria crece con el número de filas en contexto: el caso de 10M de filas x 500 características consumió 61 GiB de VRAM adicionales, lo que excede GPUs de consumo.
+- En CPU, el contexto se reduce a 20.000 filas (clasificador) y 50.000 (regresor), lo que limita el uso en tablas grandes sin GPU.
+- No hay información sobre sesgos, tasas de alucinación ni evaluación multilingüe (no aplica a datos tabulares, pero no se documenta).
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte del autor.
+- Existe una discrepancia entre el recuento de parámetros de safetensors del repo (4.603.088) y las cifras de la model card por submodelo; conviene verificarla antes de dimensionar despliegues.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ueuegio/LightPFN
-- Codigo en GitHub: https://github.com/GioOtto/LightPFN
+- Código en GitHub: https://github.com/GioOtto/LightPFN
 - Paquete en PyPI: https://pypi.org/project/LightPFN/
-- Informe tecnico 1.5 (PDF): https://huggingface.co/ueuegio/LightPFN/blob/main/LightPFN15_report.pdf
-- Informe tecnico 1.1 (PDF): https://huggingface.co/ueuegio/LightPFN/blob/main/LightPFN_report.pdf
-- Resultados detallados: https://github.com/GioOtto/LightPFN/blob/main/docs/en/RESULTS.md
-- Leaderboard de TabArena: https://huggingface.co/spaces/TabArena/leaderboard
+- Paper LightPFN 2 (PDF): https://huggingface.co/ueuegio/LightPFN/blob/main/LightPFN2_paper.pdf
 - Licencia: https://github.com/GioOtto/LightPFN/blob/main/LICENSE

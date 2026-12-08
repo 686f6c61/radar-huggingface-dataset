@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Atlantic-CC fastText es un clasificador binario basado en fastText que estima la probabilidad de que una pagina web extraida de Common Crawl contenga contenido util (`P(useful)`). Lo desarrolla la comunidad Marin y constituye la primera etapa de alta cobertura (high-recall) de la cascada de clasificadores que genero el corpus Atlantic-CC, un procesamiento de 17,1 billones de tokens sobre Common Crawl alojado por la propia organizacion Common Crawl. No es un modelo generativo: es una pieza de infraestructura de filtrado de datos para la construccion de corpus de preentrenamiento.
+Atlantic-CC fastText es un clasificador binario basado en fastText que estima P(useful), la probabilidad de que una pagina web contenga contenido que merezca conservarse en un pipeline de curacion de datos de preentrenamiento. Lo desarrolla la comunidad marin-community en el contexto del proyecto Atlantic-CC, un procesamiento basado en modelos de 17,1 billones (T) de tokens sobre Common Crawl. No es un modelo generativo: es la primera etapa de alta cobertura (high-recall) de una cascada de clasificadores que filtra HTML antes de pasarlo a etapas neuronales mas costosas.
 
-El modelo opera sobre texto principal extraido con resiliparse-rs y se aplica con un umbral muy bajo (P(useful) >= 0,0048 en float32), de modo que descarta solo las paginas claramente inutiles y delega la decision fina a una etapa posterior basada en transformer (atlantic-cc-pooled-transformer). En la ejecucion completa de la version 1.0, el 56,5 % de las paginas HTML superaron este primer filtro.
+Su relevancia actual radica en que la calidad del corpus de preentrenamiento condiciona el rendimiento de los LLM, y Atlantic-CC propone sustituir heuristicas de filtrado por clasificadores entrenados con etiquetas derivadas de un pipeline de extraccion basado en LLM. Este fastText actua como prefiltro barato: las paginas con P(useful) >= 0,0048 pasan a un transformer agrupado (pooled transformer); el resto se descarta. En la ejecucion completa v1.0 paso el 56,5 % de las paginas HTML.
 
-Su relevancia practica es doble: por un lado, documenta y hace reproducible el pipeline de curacion de un corpus a gran escala; por otro, al ser un fastText de 0,9 GB, permite filtrar millones de documentos por hora en CPU sin GPU, lo que lo convierte en una referencia util para equipos que construyen sus propios datasets web.
+El modelo es un artefacto de investigacion pequeno (repo de 0,9 GB, 60 descargas, 1 like en el momento de la consulta) y esta pensado para ser consumido programaticamente dentro de la cascada, no como servicio de clasificacion general. Su licencia es OpenMDW-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | fastText (clasificador lineal con bolsa de n-gramas y embeddings de subpalabras) |
+| Arquitectura | fastText (clasificador lineal con representacion de palabras; bolsa de n-gramas) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (fastText no tiene ventana de contexto; procesa el texto normalizado como bolsa de n-gramas) |
-| Tipos de cuantizacion | no disponible (formato binario nativo de fastText, `model.bin`) |
-| Idiomas soportados | no disponible (no evaluado por idioma; el vocabulario cubre terminos vistos al menos 500 veces en el texto de entrenamiento de Common Crawl) |
+| Longitud de contexto | no aplica (clasificador de texto completo, sin ventana de contexto) |
+| Tipos de cuantizacion | no disponible (formato nativo fastText, `model.bin`; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no evaluado por idioma; vocabulario derivado de texto de Common Crawl) |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | binario de fastText (`model.bin`); tamano del repo 0,9 GB |
+| Formato de pesos | `model.bin` (fastText nativo, libreria `fasttext`; probado con `fasttext-wheel` 0.9.2 en Linux x86_64) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un clasificador fastText supervisado, la arquitectura clasica de bolsa de palabras con n-gramas de caracteres y subpalabras, entrenada para predecir dos etiquetas (`__label__useful` y su complementaria). El vocabulario incluido en `model.bin` contiene unicamente las palabras que aparecen al menos 500 veces en el texto de entrenamiento de Common Crawl, lo que reduce el tamano del modelo a costa de perder terminos raros.
+Se trata de un clasificador fastText: un modelo lineal sobre representacion de palabras y n-gramas de caracteres, entrenado para predecir la etiqueta `__label__useful`. El vocabulario de `model.bin` contiene unicamente las palabras que aparecen al menos 500 veces en el texto de entrenamiento de Common Crawl, lo que reduce el tamano del modelo a costa de descartar terminos raros.
 
-El entrenamiento uso 5,6 millones de paginas procedentes de 640 ficheros WARC de Common Crawl, etiquetadas segun si un pipeline de extraccion basado en LLM conservo o descarto cada pagina. Es decir, el clasificador destila el criterio de utilidad de ese pipeline de extraccion, no un juicio humano independiente. La evaluacion se realizo sobre 6.477 paginas de 89 WARC reservados para test, con un mejor F1 de 0,8196; el punto de operacion real de la cascada usa un umbral mucho mas bajo que el optimo de F1 para maximizar la cobertura. El codigo publicado reproduce bit a bit la columna `fasttext_score` de los 83.262 documentos liberados, usando `fasttext-wheel` 0.9.2 sobre Linux x86_64.
+El entrenamiento uso 5,6 millones de paginas procedentes de 640 WARCs de Common Crawl, etiquetadas segun si un pipeline de extraccion basado en LLM conservaba la pagina. Es decir, el modelo destila el criterio de "utilidad" de una etapa LLM previa, no una definicion humana directa. La evaluacion se hizo sobre 6.477 paginas de 89 WARCs reservados, con un mejor F1 de 0,8196. El umbral operativo de la cascada (P(useful) >= 0,0048) es mucho mas bajo que el que maximiza F1, porque el objetivo es mantener casi todas las paginas utiles para las etapas neuronales posteriores. El codigo de inferencia reproduce bit a bit la columna `fasttext_score` de los 83.262 documentos publicados.
 
 ## Capacidades
 
-- Clasificacion binaria de texto web: devuelve `P(useful)`, la probabilidad de que una pagina merezca conservarse.
-- Filtrado de alta cobertura dentro de una cascada de clasificadores, como primera etapa antes de un modelo neural.
-- Inferencia en CPU a gran escala, adecuada para procesar volumenes masivos de HTML extraido.
-- Contrato de entrada definido: texto principal de resiliparse-rs, normalizado con `re.sub(r"\s+", " ", texto).strip().lower()` y sin salto de linea final.
-- Reproducibilidad numerica verificada frente a las puntuaciones almacenadas del corpus Atlantic-CC.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: no es un modelo generativo.
+- Clasificacion binaria de texto web: devuelve P(useful) para una pagina, indicando si su contenido merece conservarse.
+- Filtrado de alta cobertura dentro de una cascada: umbral muy bajo para minimizar falsos negativos antes de etapas mas caras.
+- Inferencia rapida y barata: al ser fastText, el coste por pagina es muy inferior al de un transformer.
+- Normalizacion de entrada documentada: se espera texto principal de resiliparse-rs, con espacios colapsados, en minusculas y sin salto de linea final.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio.
+- No es multilingue en sentido evaluado: no se han publicado resultados por idioma.
+- No es un filtro de toxicidad, seguridad, datos personales, valor educativo ni licencias.
 
 ## Casos de uso
 
-- Construccion de corpus de preentrenamiento: se aplica el clasificador sobre el texto principal de cada pagina de Common Crawl y se descartan las que quedan por debajo de 0,0048, reduciendo el volumen antes de las etapas neuronales mas caras. Es exactamente el uso para el que fue entrenado.
-- Filtrado previo en pipelines de datasets propios: cualquier equipo que rastree web puede usar este modelo como primera pasada barata en CPU para eliminar paginas de navegacion, listados y boilerplate antes de aplicar heuristicas o un LLM juez.
-- Deduplicacion y curacion de crawls internos: al puntuar cada documento se puede priorizar el contenido con mayor `P(useful)` y revisar manualmente solo la cola de baja puntuacion, reduciendo el coste de anotacion.
-- Investigacion sobre calidad de datos: sirve como linea base reproducible para comparar heuristicas de filtrado o para estudiar que fraccion de un crawl se considera util segun el criterio del pipeline de Marin.
-- Reproduccion de experimentos: permite regenerar las puntuaciones del corpus Atlantic-CC y auditar los resultados publicados sin reentrenar nada.
-- Ensenanza y formacion: ejemplo compacto de destilacion de un juez LLM a un clasificador lineal desplegable en produccion con requisitos minimos.
-- Prefiltrado en sistemas de recuperacion o busqueda web: descartar paginas con puntuacion muy baja antes de indexar o de pasarlas a un ranker mas costoso.
+- Curacion de corpus de preentrenamiento: se aplica sobre el texto principal de cada pagina HTML de Common Crawl para descartar paginas vacias, de navegacion o de baja calidad antes de pasarlas a etapas neuronales, reduciendo el coste computacional de la cascada.
+- Prefiltrado en pipelines de datos propios: cualquier organizacion que rastree web y quiera eliminar paginas de baja calidad puede usar este clasificador como primera etapa barata antes de un filtro LLM mas caro.
+- Reproduccion de Atlantic-CC: permite recomputar la columna `fasttext_score` de los documentos publicados y verificar la coherencia del pipeline.
+- Investigacion sobre filtrado de datos: sirve como linea base (baseline) para comparar clasificadores de calidad de contenido web frente a enfoques neuronales.
+- Deteccion de paginas de relleno o plantilla: gracias a la normalizacion de texto, identifica paginas tipo "Home | About | Log in" con puntuaciones bajas.
+- Etiquetado masivo offline: al ser un modelo pequeno y rapido, puede procesar grandes volumenes de texto en CPU sin GPU, integrable en jobs batch de Spark o similares.
+- Auditoria de datasets: permite estimar la proporcion de contenido util en un crawl antes de decidir si merece la pena procesarlo con modelos mayores.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto de evaluacion |
-|---|---|---|
-| Mejor F1 | 0,8196 | 6.477 paginas de 89 WARC reservados |
-| Umbral de operacion en la cascada | P(useful) >= 0,0048 (float32) | Ejecucion completa v1.0 |
-| Tasa de aceptacion | 56,5 % de paginas HTML | Ejecucion completa v1.0 |
-| Reproducibilidad | coincidencia bit a bit en 83.262 documentos | Corpus Atlantic-CC liberado |
+| Metrica | Valor |
+|---|---|
+| Mejor F1 (evaluacion) | 0,8196 |
+| Conjunto de evaluacion | 6.477 paginas de 89 WARCs reservados |
+| Umbral operativo de la cascada | P(useful) >= 0,0048 (comparado en float32) |
+| Tasa de paso en la ejecucion v1.0 | 56,5 % de las paginas HTML |
+| Reproducibilidad | bit a bit con `fasttext-wheel` 0.9.2 en Linux x86_64 |
 
-No se han publicado resultados de benchmarks adicionales (por idioma, dominio o comparacion con otros filtros) en la informacion disponible.
+No se han publicado resultados de benchmarks comparativos con otros clasificadores en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo es un fastText de 0,9 GB y no requiere GPU; el cuello de botella es el ancho de banda de lectura y el preprocesado de texto.
-- Memoria RAM: suficiente con unos pocos GB para cargar `model.bin` y procesar lotes de documentos; no se especifica un minimo oficial.
-- GPU: no necesaria ni aprovechada por la libreria fastText estandar; no se recomienda ninguna GPU concreta.
-- Despliegue: libreria `fasttext` (o `fasttext-wheel` 0.9.2 en Linux x86_64 para reproducibilidad exacta), cargando el binario desde Hugging Face con `hf_hub_download`.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y del tamano de los documentos.
+- VRAM estimada: no aplica; fastText ejecuta en CPU. El repo ocupa 0,9 GB, y el modelo cargado en memoria es del orden de cientos de MB (no se detalla el tamano exacto de `model.bin`).
+- GPU recomendadas: ninguna necesaria. Puede ejecutarse en cualquier CPU x86_64.
+- Cabe en GPU consumer: si, aunque no es necesario; el cuello de botella es la CPU y el ancho de banda de lectura de texto.
+- Opciones de despliegue: libreria `fasttext` (Python, via `fasttext-wheel`), integracion en jobs batch propios. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza de fastText se espera un coste por pagina muy bajo en CPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Atlantic-CC fastText | Clasificador fastText | no disponible (repo 0,9 GB) | no aplica | OpenMDW-1.1 | Primera etapa de la cascada Atlantic-CC; F1 0,8196 |
-| Atlantic-CC pooled transformer | Transformer de clasificacion | no disponible | no disponible | no disponible | Segunda etapa de la misma cascada; mayor coste computacional |
-| Filtros heuristicos tipo Gopher/RefinedWeb | Reglas y estadisticas | no aplica | no aplica | segun implementacion | No requieren entrenamiento, pero no capturan el criterio de un juez LLM |
-| Clasificadores de calidad tipo FineWeb-Edu | Modelo neuronal de clasificacion | no disponible | no disponible | no disponible | Enfoque comparable (puntuar utilidad educativa), pero requiere GPU |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia cualitativa, este modelo se situa en la categoria de clasificadores ligeros de calidad de texto web (frente a filtros heuristicos como reglas de longitud o densidad de enlaces, o frente a clasificadores neuronales como el pooled transformer de la propia cascada), pero no se aportan numeros para una comparacion rigurosa.
 
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Atlantic-CC fastText | no disponible | no aplica | OpenMDW-1.1 | Hugging Face |
+| Atlantic-CC pooled transformer | no disponible | no disponible | no disponible | Hugging Face (marin-community) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Hereda la nocion de "util" de un unico pipeline de extraccion basado en LLM; no se evaluo por idioma ni por dominio, por lo que el rendimiento fuera de la distribucion de Common Crawl puede degradarse.
-- No es un filtro de toxicidad, seguridad, datos personales, valor educativo ni licencias: no debe usarse para esos fines.
-- El vocabulario solo contiene palabras vistas al menos 500 veces en el texto de entrenamiento, lo que penaliza terminos poco frecuentes y dominios especializados.
-- Uso incorrecto de la API: `model.predict()` anade un salto de linea (token de fin de frase) y desplaza las puntuaciones; hay que usar `model.f.predict` con el texto normalizado.
-- El umbral 0,0048 esta calibrado para la cascada completa; usarlo aislado como filtro de calidad produce muchos falsos positivos por diseno.
-- Riesgo de sesgo hacia el espanol de la web y hacia el tipo de contenido sobrerrepresentado en Common Crawl.
-- La model card lo declara artefacto de investigacion sin pruebas de seguridad adecuadas; el uso en produccion es responsabilidad del integrador.
-- Licencia OpenMDW-1.1: conviene revisar sus terminos y el fichero `THIRD_PARTY_NOTICES.md` antes de un uso comercial.
+- Hereda la nocion de "util" de un unico pipeline LLM; no se evaluo por idioma ni por dominio, por lo que su comportamiento fuera de la distribucion de Common Crawl puede degradarse.
+- No es un filtro de toxicidad, seguridad, datos personales, valor educativo ni licencias; no debe usarse para esos fines.
+- El vocabulario solo incluye palabras vistas al menos 500 veces en el texto de entrenamiento, lo que puede penalizar textos con terminologia tecnica o poco frecuente.
+- La API `model.predict()` anade un salto de linea (token de fin de frase) y desplaza las puntuaciones; hay que usar la ruta de inferencia documentada (`model.f.predict` con texto normalizado) para reproducir los resultados.
+- El umbral operativo (0,0048) esta calibrado para alta cobertura dentro de la cascada, no para precision; usarlo aisladamente producira muchos falsos positivos.
+- Es un artefacto de investigacion: el autor advierte que no ha sido probado ni evaluado adecuadamente y que no es necesariamente seguro para produccion.
+- La licencia OpenMDW-1.1 debe revisarse antes de uso comercial; el autor remite a `LICENSE` y `THIRD_PARTY_NOTICES.md`.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de clasificacion erronea (falsos positivos y negativos) en paginas atipicas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/marin-community/atlantic-cc-fasttext
-- Repositorio del proyecto Atlantic-CC: https://github.com/marin-community/atlantic-cc
+- Paper (arXiv): https://arxiv.org/abs/2612.02061
+- Repositorio del proyecto: https://github.com/marin-community/atlantic-cc
 - Documentacion de clasificadores: https://github.com/marin-community/atlantic-cc/blob/main/docs/classifiers.md
-- Clasificador de segunda etapa: https://huggingface.co/marin-community/atlantic-cc-pooled-transformer
+- Transformer agrupado de la cascada: https://huggingface.co/marin-community/atlantic-cc-pooled-transformer
 - fastText: https://fasttext.cc
-- Common Crawl: https://commoncrawl.org
-- Licencia OpenMDW-1.1: https://huggingface.co/marin-community/atlantic-cc-fasttext/blob/main/LICENSE
-- Avisos de terceros: https://huggingface.co/marin-community/atlantic-cc-fasttext/blob/main/THIRD_PARTY_NOTICES.md
+- Comunidad (Discord): https://discord.gg/fFmDdZsQzV

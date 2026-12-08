@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Piter254/Qwen4-35B-A3B-Unbound-exl3-4.17bpw",
+  "slug": "piter254-qwen4-35b-a3b-unbound-exl3-4-17bpw",
+  "author": "Piter254",
+  "url": "https://huggingface.co/Piter254/Qwen4-35B-A3B-Unbound-exl3-4.17bpw",
+  "created_at": "2026-12-08T13:19:09.000Z",
+  "updated_at": "2026-12-08T13:31:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "zh",
+    "multilingual"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "text-generation",
+    "en",
+    "zh",
+    "multilingual",
+    "base_model:nokeepai/Qwen4-35B-A3B-Unbound",
+    "base_model:quantized:nokeepai/Qwen4-35B-A3B-Unbound",
+    "license:apache-2.0",
+    "exl3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10683599344,
+  "parameters_human": "10.68B",
+  "storage_bytes": 32018137021,
+  "storage_human": "32.0 GB",
+  "context_length": null,
+  "base_model": "nokeepai/Qwen4-35B-A3B-Unbound",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

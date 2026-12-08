@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Qwen3.8-27B-penguin es una versión recomprimida sin pérdidas del modelo Qwen/Qwen3.8-27B, publicada por el usuario glyd. No es un modelo entrenado desde cero ni un ajuste fino: es el mismo conjunto de pesos del modelo base, empaquetado con el formato propietario de Glyd para reducir el espacio que ocupa en disco. Según la model card, los pesos pasan de 50,10 GiB en bf16 a 34,47 GiB, y cada peso se decodifica exactamente a su valor bf16 original, bit a bit.
+Qwen3.8-27B-penguin es una compresión sin pérdida del modelo Qwen/Qwen3.8-27B publicada por el usuario glyd bajo el ecosistema de su motor de inferencia Glyd. El checkpoint reduce el peso de los ficheros de 53,8 GB en bf16 a 37,0 GB (un 31% menos), almacenando aproximadamente 11,0 bits por peso, pero garantizando que cada peso decodifica exactamente a su valor bf16 original, bit a bit. No es una cuantización en el sentido habitual (no hay pérdida de precisión ni deriva de distribución), sino un reempaquetado de los pesos originales de Qwen.
 
-El repositorio se distribuye con la etiqueta de nivel "penguin", que corresponde al modo sin pérdidas de Glyd. Existen dos niveles adicionales para el mismo modelo base, "kestrel" (unos 6,5 bits por peso) y "swift" (unos 5,5 bits por peso), que sí implican compresión con pérdidas a cambio de un tamaño menor. La relevancia práctica del modelo está en el ahorro de almacenamiento y de ancho de banda de descarga sin degradar la calidad de los pesos, algo útil en clústeres con muchos nodos o en entornos con almacenamiento limitado.
+El modelo base es un Qwen3.8-27B de la familia Qwen3.5, con 26.895.998.464 parámetros según la model card (el dato de safetensors del Hub, 35.642.959.414, cuenta bytes empaquetados y no debe interpretarse como número de parámetros del modelo). La ficha del Hub reporta 43 descargas y 2 likes, y el repositorio tiene 37,0 GB.
 
-Es importante señalar que la model card indica que este repositorio contiene solo la parte de texto: la parte de visión del modelo base no está incluida. Además, el modelo necesita el runtime de Glyd para poder cargarse, y Glyd se distribuye bajo licencia BUSL-1.1, con uso gratuito solo para fines personales y no comerciales. El repositorio no tiene descargas ni valoraciones en el momento de redactar esta ficha.
+Su relevancia es práctica: permite servir el mismo modelo que en bf16 con un 31% menos de almacenamiento y, presumiblemente, menor presión de memoria, manteniendo cero divergencia en las probabilidades de siguiente token (KL = 0 frente a bf16 en WikiText-2). La contrapartida es que requiere el motor propietario-de-hecho Glyd (licencia Apache-2.0) sobre Linux con GPU NVIDIA Ampere o superior, y excluye la parte de visión del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el Hub etiqueta el modelo con `qwen3_5`; la model card no detalla la arquitectura) |
-| Parametros totales | 26.895.998.464 según la model card; el Hub muestra 35.642.959.414 porque cuenta cada byte empaquetado como un parámetro |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5`); detalles internos no disponibles |
+| Parametros totales | 26.895.998.464 (según model card); el Hub reporta 35.642.959.414 como bytes empaquetados |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Nivel penguin: empaquetado sin pérdidas (etiqueta `8-bit`), cada peso decodifica a su valor bf16 exacto. Niveles alternativos del mismo base: kestrel (~6,5 bits por peso) y swift (~5,5 bits por peso) |
+| Tipos de cuantizacion | Compresión sin pérdida a ~11,0 bits por peso (formato Glyd "penguin"); no es cuantización con pérdida |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 para los pesos (heredada del modelo base); la herramienta Glyd es BUSL-1.1 y requiere licencia para uso comercial |
-| Formato de pesos | safetensors empaquetado con el formato propietario de Glyd (`library_name: glyd`) |
-| Modelo base | Qwen/Qwen3.8-27B (commit `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`) |
-| Tamano de los pesos | 34,47 GiB (frente a 50,10 GiB en bf16) |
-| Tamano del repositorio | 37,0 GB |
-| Fecha de publicacion | 2026-10-09 |
+| Licencia | Apache-2.0 (pesos y motor Glyd) |
+| Formato de pesos | safetensors empaquetados para el motor Glyd (`library_name: glyd`) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna del modelo base en los datos disponibles. La etiqueta `qwen3_5` del Hub sugiere que Qwen/Qwen3.8-27B pertenece a la familia Qwen3.5, pero la model card de esta publicación no describe el tipo de transformer, la composición del dataset, el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO. Tampoco se indica si se trata de un modelo denso o de mezcla de expertos, por lo que no es posible determinar parámetros activos.
+El checkpoint no aporta información sobre la arquitectura interna del modelo base más allá del tag `qwen3_5` y la referencia a Qwen/Qwen3.8-27B. No se detallan número de capas, dimensión oculta, mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa. Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del corpus ni si hubo RLHF o DPO; esa información correspondería a la model card del modelo base, no incluida aquí.
 
-Lo que sí describe el autor es el procedimiento de compresión, que no es un entrenamiento sino una transformación del checkpoint. El nivel penguin aplica una codificación sin pérdidas sobre los pesos bf16: el resultado ocupa aproximadamente un tercio menos y la decodificación es reversible bit a bit. Los niveles kestrel y swift, en cambio, sí son cuantizaciones con pérdidas (6,5 y 5,5 bits por peso respectivamente). La innovación técnica de esta ficha es, por tanto, el propio formato de empaquetado de Glyd y su decodificador, no el modelo subyacente. La carga se realiza con `glyd run Qwen/Qwen3.8-27B:penguin` desde línea de comandos o con `glyd.from_pretrained` desde Python.
+La contribución técnica de este repositorio es el esquema de compresión "penguin": un empaquetado de pesos que preserva la representación bf16 exacta (KL = 0 frente a bf16 en WikiText-2) a costa de un formato que solo el motor Glyd puede decodificar. La model card compara tres variantes: penguin (37,0 GB, sin pérdida), kestrel (22,0 GB, KL 0,00477, 40 tok/s en RTX 4090) y swift (18,6 GB, KL 0,0139, 48 tok/s en RTX 4090). Penguin no reporta throughput en RTX 4090, lo que sugiere que no está pensado para esa GPU.
 
 ## Capacidades
 
-- Generación de texto en la parte de lenguaje del modelo base. El resto de capacidades concretas del modelo base no están documentadas en la información disponible.
-- No se incluye la parte de visión: el repositorio es solo texto, según la model card, aunque el modelo base pudiera ser multimodal.
-- Soporte de tool calling o function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; no se declara lista de idiomas.
-- Modo de razonamiento explícito (thinking), audio u otras capacidades especiales: no disponible.
-- Capacidad destacable específica de esta publicación: decodificación sin pérdidas de los pesos empaquetados, con fidelidad bit a bit respecto al checkpoint bf16 original.
+- Generación de texto y conversación: pipeline `text-generation` con tag `conversational`.
+- Razonamiento y generación de código: heredadas del modelo base Qwen3.8-27B, aunque no se detallan en la model card.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Visión: explícitamente excluida ("Text only: the model's vision part is not included").
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Almacenamiento eficiente de checkpoints en clústeres: al ocupar 34,47 GiB en lugar de 50,10 GiB, permite mantener más versiones del modelo en el mismo almacenamiento sin renunciar a la fidelidad de los pesos.
-- Distribución interna de modelos en equipos con ancho de banda limitado: la descarga se reduce aproximadamente un tercio respecto al checkpoint bf16, manteniendo el resultado de la inferencia idéntico al del modelo original.
-- Reproducción exacta de resultados de investigación: al ser sin pérdidas, sirve como copia archivada del checkpoint original para experimentos que exijan comparar contra los pesos bf16 bit a bit.
-- Sustitución del checkpoint bf16 en entornos con GPU de 48 GB: el nivel penguin deja más margen de memoria para caché KV que el checkpoint original, siempre que el runtime Glyd esté disponible (Linux con GPU NVIDIA Ampere o posterior).
-- Servicio de inferencia de texto en producción, si se dispone de licencia comercial de Glyd: los pesos son apache-2.0, pero la herramienta de decodificación es BUSL-1.1 y exige licencia para uso comercial.
-- Archivado a largo plazo de modelos base: el ahorro de espacio es acumulativo cuando se conservan varias revisiones del mismo modelo.
-- Evaluación comparativa de niveles de compresión: publicar los tres niveles (penguin, kestrel, swift) del mismo base permite medir en condiciones controladas el impacto de la cuantización sobre la calidad, usando penguin como referencia sin pérdidas.
+- Despliegue de texto en producción con huella de almacenamiento reducida: usar penguin para servir el mismo comportamiento que bf16 con 37,0 GB en disco en lugar de 53,8 GB, útil en registros de contenedores con límites de tamaño.
+- Sustitución exacta de bf16 en pipelines existentes: al ser sin pérdida (KL = 0), cualquier evaluación o test de regresión que dependa de reproducibilidad bit a bit puede ejecutarse sobre penguin sin recalibrar umbrales.
+- Inferencia en nodos con GPU Ampere o superior y VRAM limitada: la reducción de tamaño libera espacio para caché KV o para ejecutar otras cargas en el mismo nodo.
+- Archivado y distribución de pesos: almacenar una copia comprimida que decodifica al original permite reconstruir el bf16 sin pérdida, útil para espejos internos y auditoría.
+- Evaluación comparativa de esquemas de compresión: usar penguin como referencia "sin pérdida" frente a kestrel y swift para medir el coste real de la cuantización con pérdida en tareas concretas.
+- Servicio de chat de solo texto: el pipeline conversacional y la exclusión de visión lo hacen adecuado para asistentes textuales donde no se necesita entrada multimodal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ningún otro conjunto de evaluación, y la búsqueda web realizada no devolvió resultados relevantes sobre este modelo.
+| Metrica | bf16 (original) | Qwen FP8 | penguin | kestrel | swift |
+|---|---|---|---|---|---|
+| Tamano | 53,8 GB | 29,5 GB | 37,0 GB | 22,0 GB | 18,6 GB |
+| Reduccion vs bf16 | – | 45% | 31% | 59% | 65% |
+| KL vs bf16 (WikiText-2) | 0 | – | 0 | 0,00477 | 0,0139 |
+| Throughput RTX 4090 | – | – | – | 40 tok/s | 48 tok/s |
 
-| Benchmark | Resultado |
-|---|---|
-| No disponible | no disponible |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos cuantitativos son de tamaño, divergencia KL y throughput en RTX 4090 para las variantes con pérdida.
 
 ## Requisitos de hardware
 
-- Tamaño de pesos a cargar: 34,47 GiB en el nivel penguin; 50,10 GiB si se usa el checkpoint bf16 original.
-- VRAM estimada: el nivel penguin requiere al menos 34,47 GiB solo para los pesos, más la caché KV y las activaciones, cuyo tamaño depende de la longitud de contexto (no publicada).
-- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para el checkpoint bf16 completo con margen; GPU de 48 GB (A6000, A40, L40S) para el nivel penguin, con margen limitado según contexto y tamaño de lote.
-- GPU de consumo: no cabe en tarjetas de 24 GB (RTX 4090, RTX 3090) ni de 16 GB. No se documenta ninguna variante que quepa en GPU de consumo.
-- Requisitos del runtime: Linux con GPU NVIDIA Ampere o posterior, driver 580 o superior y Glyd 0.29.4 o posterior.
-- Opciones de despliegue: CLI `glyd run Qwen/Qwen3.8-27B:penguin` y API de Python `glyd.from_pretrained("glyd/Qwen3.8-27B-penguin")` con `pip install "glyd[gpu]"`. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput estimados: no disponibles.
+- Sistema operativo: Linux.
+- GPU: NVIDIA Ampere o posterior (la model card no lista penguin para RTX 4090, a diferencia de kestrel y swift).
+- Driver: 580 o superior.
+- Motor: glyd 0.29.4 o superior; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Almacenamiento: 37,0 GB de pesos; la VRAM necesaria para inferencia no está disponible, aunque a ~11,0 bits por peso el peso en memoria ronda los 37 GB más caché KV y overhead.
+- GPU consumer: no confirmado; la ausencia de throughput para RTX 4090 en penguin sugiere que no es el objetivo.
+- Latencia y throughput: no disponibles para penguin.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano de pesos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| glyd/Qwen3.8-27B-penguin | 26.895.998.464 (model card); 35.642.959.414 según el Hub | no disponible | 34,47 GiB, sin pérdidas | apache-2.0 (pesos) + BUSL-1.1 (Glyd) | Repositorio con 0 descargas |
-| glyd/Qwen3.8-27B-kestrel | mismo base | no disponible | ~6,5 bits por peso, con pérdidas | apache-2.0 (pesos) + BUSL-1.1 (Glyd) | Publicado por el mismo autor |
-| glyd/Qwen3.8-27B-swift | mismo base | no disponible | ~5,5 bits por peso, con pérdidas | apache-2.0 (pesos) + BUSL-1.1 (Glyd) | Publicado por el mismo autor |
-| Qwen/Qwen3.8-27B | no disponible | no disponible | 50,10 GiB en bf16 | apache-2.0 | Modelo base original |
+| Modelo | Parametros | Contexto | Tamano | KL vs bf16 | Licencia | Motor |
+|---|---|---|---|---|---|---|
+| glyd/Qwen3.8-27B-penguin | 26,9 B (model card) | no disponible | 37,0 GB | 0 | Apache-2.0 | Glyd |
+| glyd/Qwen3.8-27B-kestrel | mismo base | no disponible | 22,0 GB | 0,00477 | Apache-2.0 | Glyd |
+| glyd/Qwen3.8-27B-swift | mismo base | no disponible | 18,6 GB | 0,0139 | Apache-2.0 | Glyd |
+| Qwen/Qwen3.8-27B (bf16) | 26,9 B | no disponible | 53,8 GB | 0 | Apache-2.0 | múltiples |
 
-No se han identificado otras alternativas comparables en la información disponible.
+Las tres variantes Glyd comparten modelo base, por lo que la comparación relevante es tamaño frente a fidelidad: penguin es la única sin pérdida y la más grande; kestrel y swift sacrifican precisión a cambio de menor huella y throughput medido en RTX 4090.
 
 ## Limitaciones y advertencias
 
-- La model card indica explícitamente que solo se incluye la parte de texto: la parte de visión del modelo base no está presente en este repositorio.
-- El formato de pesos es propietario de Glyd: sin el runtime `glyd` (0.29.4 o superior) no se pueden decodificar los pesos, lo que introduce dependencia de un proveedor concreto.
-- Licencia dual: los pesos son apache-2.0, pero Glyd se distribuye bajo BUSL-1.1. El uso comercial requiere una licencia de pago, aunque el modelo base sea de uso libre.
-- El runtime solo funciona en Linux con GPU NVIDIA Ampere o posterior y driver 580 o superior, lo que excluye GPU AMD, Apple Silicon y despliegues en CPU.
-- No se han publicado benchmarks que permitan verificar el rendimiento del modelo ni la equivalencia funcional con el checkpoint original más allá de la afirmación del autor sobre la fidelidad bit a bit.
-- El repositorio tiene 0 descargas y 0 valoraciones, por lo que no existe validación independiente de la comunidad.
-- No se declaran idiomas soportados ni longitud de contexto, datos imprescindibles para dimensionar un despliegue en producción.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; son los inherentes al modelo base Qwen/Qwen3.8-27B, que no se documentan en esta publicación.
-- Los niveles kestrel y swift del mismo autor sí introducen pérdidas; no deben confundirse con penguin al comparar resultados.
-- Fecha de creación del repositorio: 2026-10-09, con la última actualización el mismo día.
+- Dependencia de un motor específico: los pesos solo se decodifican con Glyd; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
+- Plataforma restringida: solo Linux con GPU NVIDIA Ampere o superior y driver 580+.
+- Sin visión: la parte multimodal del modelo base no está incluida.
+- Idiomas no declarados: no se puede garantizar cobertura multilingüe sin consultar el modelo base.
+- Sin benchmarks de tareas: no hay datos de MMLU, HumanEval ni similares para esta variante.
+- Throughput no medido en RTX 4090: no se recomienda asumir el rendimiento de kestrel o swift.
+- Confusión de métricas en el Hub: la etiqueta "8-bit" y el recuento de parámetros de safetensors no reflejan el modelo real; usar la cifra de la model card.
+- Riesgo de alucinación y sesgos: inherentes al modelo base; no documentados en esta ficha.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.8-27B por si impone condiciones adicionales.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/glyd/Qwen3.8-27B-penguin
+- Hugging Face: https://huggingface.co/glyd/Qwen3.8-27B-penguin
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Commit del modelo base usado: https://huggingface.co/Qwen/Qwen3.8-27B/tree/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
-- Nivel kestrel: https://huggingface.co/glyd/Qwen3.8-27B-kestrel
-- Nivel swift: https://huggingface.co/glyd/Qwen3.8-27B-swift
-- Sitio del runtime: https://getglyd.com
-- Script de instalación: https://getglyd.com/install.sh
-- La búsqueda web realizada no devolvió ningún resultado relevante sobre este modelo; los enlaces encontrados no guardan relación con él.
+- Commit del modelo base referenciado: https://huggingface.co/Qwen/Qwen3.8-27B/tree/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
+- Variante kestrel: https://huggingface.co/glyd/Qwen3.8-27B-kestrel
+- Variante swift: https://huggingface.co/glyd/Qwen3.8-27B-swift
+- Repositorio del motor Glyd: https://github.com/surya-koritala/Glyd
+- Instalador: https://getglyd.com/install.sh

@@ -2,57 +2,48 @@
 
 ## Resumen
 
-TolyaGosuslugi/yui-4.18M es un modelo de lenguaje de escala minima publicado en Hugging Face por el usuario TolyaGosuslugi. Con 4.178.240 parametros totales (aproximadamente 4,18 millones), se situa varios ordenes de magnitud por debajo de los modelos conversacionales habituales, que rondan entre 1.000 y 400.000 millones de parametros. Los tags del repositorio indican que esta etiquetado como `llama`, `safetensors`, `gguf`, `conversational` y `endpoints_compatible`, con licencia MIT.
+yui-4.18M es un modelo de generacion de texto de juguete publicado por el usuario TolyaGosuslugi en Hugging Face. Su unico comportamiento es devolver la cadena "yui hirasawa" independientemente de la entrada que reciba. El autor lo describe explicitamente como una broma sin utilidad practica ("no meaning or serious usage, just a silly thing"), y la model card documenta el proceso completo de creacion, que fue generado con asistencia de un modelo de lenguaje (Gemini 3.8 Flash, segun el autor).
 
-El modelo resuelve, en la practica, un nicho muy concreto: servir como pieza de pruebas para pipelines de inferencia, validacion de formatos de pesos y ejercicios didacticos sobre arquitecturas transformer. No hay evidencia de que se trate de un modelo destinado a produccion ni de que se haya evaluado en benchmarks publicos: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la model card se limita a la linea `license: mit`, sin documentacion adicional.
+Tecnicamente es un transformer de arquitectura Llama de dimensiones minimas: 4.178.240 parametros totales, 2 capas, hidden size de 64, 2 cabezas de atencion y una longitud maxima de posicion de 512 tokens. Utiliza el tokenizador de TinyLlama-1.1B-Chat-v1.0, por lo que su vocabulario (32.000 tokens aproximadamente) domina el recuento de parametros frente al cuerpo del modelo.
 
-La relevancia actual de este tipo de publicaciones es mas metodologica que funcional. Un modelo de 4,18 millones de parametros permite verificar de extremo a extremo el ciclo completo de despliegue (tokenizacion, carga de safetensors, conversion a GGUF, generacion) con un coste computacional practicamente nulo, algo util para equipos que construyen infraestructura de serving. Fecha de creacion del repositorio: 16 de octubre de 2026; ultima actualizacion: misma fecha.
+Su relevancia es exclusivamente educativa: sirve como ejemplo minimo reproducible de entrenamiento supervisado de un modelo causal con enmascaramiento de etiquetas, exportacion a GGUF y publicacion en Hugging Face. No debe evaluarse como modelo funcional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible; el tag `llama` sugiere una arquitectura tipo transformer decoder-only basada en Llama, sin confirmar |
-| Parametros totales | 4.178.240 (dato real del repositorio, safetensors) |
-| Parametros activos | No aplica (no hay indicios de que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible la lista concreta; el tag `gguf` indica que existe al menos un artefacto en formato GGUF |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only estilo Llama (LlamaForCausalLM) |
+| Parametros totales | 4.178.240 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (max_position_embeddings) |
+| Tipos de cuantizacion | no disponible en el repo; el autor documenta conversion a GGUF en f16 |
+| Idiomas soportados | no disponible (el entrenamiento usa prompts de ejemplo en ruso, ingles y caracteres aleatorios, pero la salida es siempre la misma frase) |
 | Licencia | MIT |
-| Formato de pesos | safetensors y GGUF (segun tags del repositorio) |
-| Pipeline declarado | No disponible |
-| Tamano del repositorio | 0,0 GB (redondeado) |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. El unico indicio es el tag `llama` del repositorio, que sugiere una topologia transformer decoder-only con atencion causal, normalizacion RMSNorm y activacion SwiGLU, es decir, la familia de configuraciones popularizada por Llama. No obstante, la model card no incluye configuracion, numero de capas, dimension del modelo, numero de cabezas de atencion ni vocabulario, por lo que esta hipotesis no puede confirmarse. Tampoco se especifica si emplea embeddings atados (weight tying) entre la capa de entrada y la de salida, practica habitual en modelos de este tamano.
+El modelo es un transformer decoder-only con la configuracion Llama estandar: 2 capas, hidden_size 64, intermediate_size 128, 2 cabezas de atencion y 2 cabezas KV (sin GQA efectivo, al ser iguales). El vocabulario proviene del tokenizador de TinyLlama-1.1B-Chat-v1.0, lo que explica que mas del 99% de los parametros correspondan a la matriz de embeddings y a la cabeza de salida (lm_head) en lugar de al cuerpo transformer.
 
-Respecto al entrenamiento, no hay datos disponibles: se desconoce el numero de tokens utilizados, la composicion del dataset, el procedimiento de alineacion (si hubo SFT, RLHF o DPO) y si se aplicaron tecnicas de destilacion. La ausencia de una model card sustantiva y la falta de resultados de evaluacion impiden atribuir al modelo ninguna innovacion tecnica documentada.
+El entrenamiento consistio en 300 pasos de descenso de gradiente con AdamW (learning rate 3e-3) sobre pares prompt-respuesta generados aleatoriamente a partir de una lista de 13 prompts fijos (en ruso e ingles) mas sufijos aleatorios, con la etiqueta objetivo fija "yui hirasawa</s>". Se aplico enmascaramiento de etiquetas (-100) sobre todos los tokens excepto la respuesta objetivo. No hay datos de preentrenamiento, RLHF ni DPO; es un ajuste supervisado de un modelo inicializado aleatoriamente, no un fine-tuning sobre pesos preentrenados.
 
 ## Capacidades
 
-La informacion disponible no permite confirmar capacidades concretas. A partir de los tags y del tamano del modelo, pueden hacerse las siguientes observaciones, siempre marcadas como no verificadas:
-
-- Generacion de texto: tecnicamente posible, pero con 4,18 millones de parametros la coherencia esperable es muy limitada, restringida a continuaciones cortas y de baja complejidad.
-- Conversacion: el tag `conversational` sugiere que el repositorio podria incluir una plantilla de chat, aunque la model card no la documenta.
-- Tool calling / function calling: no disponible; no hay indicios de soporte.
-- Capacidades de agente y razonamiento multi-paso: improbables a esta escala; no hay evidencia que las respalde.
-- Capacidades multilingues: no disponible; no se declara ningun idioma en la ficha.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; no hay ninguna declarada.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que la estructura del repositorio sigue el formato esperado por los Inference Endpoints de Hugging Face, lo que es una caracteristica de empaquetado, no una capacidad del modelo.
+- Generacion de texto: unicamente la cadena fija "yui hirasawa" ante cualquier entrada.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No tiene capacidades multilingues reales: la salida es identica en cualquier idioma.
+- No dispone de modo de razonamiento, vision ni audio.
+- Formato conversacional: la plantilla usada en entrenamiento emplea marcadores `<|user|>` y `<|assistant|>`, pero el modelo no generaliza a conversaciones reales.
 
 ## Casos de uso
 
-- Pruebas de humo (smoke tests) en pipelines de inferencia: cargar el modelo, ejecutar una generacion corta y verificar que la tokenizacion, el runtime y la respuesta HTTP funcionan antes de desplegar un modelo de produccion. Su tamano minimo hace que la prueba dure milisegundos.
-- Validacion de conversiones de formato: util para comprobar que un script propio de conversion a GGUF o de cuantizacion produce artefactos cargables, sin consumir tiempo de GPU.
-- Docencia e investigacion sobre transformers: permite inspeccionar pesos reales, contar capas y experimentar con tecnicas de interpretabilidad en un fichero de pocos megabytes.
-- Base para experimentos de fine-tuning a pequena escala: sirve para validar bucles de entrenamiento, tasas de aprendizaje y checkpoints antes de pasar a modelos mayores.
-- Ensayos de destilacion y poda: punto de partida controlado para medir el impacto de tecnicas de compresion sobre una arquitectura conocida.
-- Integracion en sistemas embebidos o de recursos ultralimitados: con un peso de pocos megabytes en cuantizacion de 4 bits, es viable ejecutarlo en CPU, en una Raspberry Pi o incluso en microcontroladores con suficiente memoria flash, para tareas de generacion muy restringida.
-- Verificacion de infraestructura de serving (vLLM, TGI, Ollama): comprobar limites de concurrencia, timeouts y comportamiento del batching con un modelo cuyo coste de ejecucion es despreciable.
-
-En ningun caso se recomienda su uso para tareas orientadas al usuario final que requieran calidad linguistica, razonamiento o fiabilidad factual.
+- Demostracion educativa de entrenamiento causal: sirve para ilustrar en un tutorial como se construye un LlamaForCausalLM desde cero, se enmascaran etiquetas y se guarda en safetensors. Es adecuado por su tamano minimo y su codigo de entrenamiento publicado.
+- Prueba de pipelines de conversion a GGUF: permite validar el flujo `convert_hf_to_gguf.py` de llama.cpp con un modelo que se procesa en segundos, util para verificar toolchains de despliegue.
+- Test de integracion en servidores de inferencia: util para comprobar que vLLM, TGI o llama.cpp cargan correctamente un modelo Llama con vocabulario grande y cuerpo minimo, sin coste de GPU.
+- Benchmark de latencia de infraestructura: al ser un modelo trivial, mide el overhead del servidor (tokenizacion, scheduling) sin contaminacion por computo del modelo.
+- Ejemplo de publicacion en Hugging Face: referencia para quien necesite ver la estructura minima de un repo con safetensors, GGUF y model card con licencia MIT.
+- Prueba de mecanismos de seguridad y filtros: permite verificar que un pipeline de moderacion detecta salidas degeneradas o repetitivas antes de llegar a produccion.
 
 ## Benchmarks y rendimiento
 
@@ -60,51 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas aritmeticamente del recuento de parametros (4.178.240) y de las convenciones habituales de cuantizacion, no datos publicados por el autor:
-
-- Peso en precision completa (fp32): aproximadamente 16,7 MB.
-- Peso en fp16/bf16: aproximadamente 8,4 MB.
-- Peso en cuantizacion de 8 bits: aproximadamente 4,2 MB.
-- Peso en cuantizacion de 4 bits: aproximadamente 2,5-3 MB.
-- VRAM estimada para inferencia: inferior a 1 GB en cualquier precision, incluyendo el overhead del runtime. En la practica, la memoria del runtime (por ejemplo, llama.cpp o PyTorch) domina sobre el propio modelo.
-- GPU recomendadas: ninguna en particular. El modelo cabe sobradamente en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) e incluso en GPU integradas. Usar una A100 o H100 seria un desperdicio de recursos.
-- Viabilidad en CPU: total. Es el entorno mas razonable para su ejecucion.
-- Opciones de despliegue: llama.cpp y Ollama por la disponibilidad de GGUF; bibliotecas de transformers para cargar los safetensors; vLLM o TGI son tecnicamente posibles, aunque el overhead del motor supera con creces el coste del modelo.
-- Latencia y throughput: no publicados. A esta escala, el throughput en CPU quedaria limitado por el muestreo y el overhead del bucle de decodificacion mas que por el calculo de las matrices.
+- VRAM estimada para inferencia: menos de 100 MB en f16 (4,18M parametros x 2 bytes ≈ 8,4 MB de pesos, mas overhead de tokenizador y runtime); en cuantizaciones de 4 bits, unos 3-4 MB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; tambien funciona en CPU.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, integradas) e incluso en moviles mediante llama.cpp o PocketPal, como sugiere el autor.
+- Opciones de despliegue: transformers, llama.cpp, LM Studio, PocketPal; vLLM y TGI son viables tecnicamente pero desproporcionados.
+- Latencia y throughput: no publicados; por tamano, la generacion deberia ser del orden de milisegundos por token en CPU moderna, pero no hay mediciones oficiales.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento del modelo analizado, por lo que la comparacion se limita a parametros y licencia. Los valores de modelos alternativos corresponden a informacion publica general y no se han verificado en el contexto de esta ficha.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Proposito | Licencia |
 |---|---|---|---|---|
-| TolyaGosuslugi/yui-4.18M | 4.178.240 | No disponible | MIT | Hugging Face |
-| TinyStories-1M | ~1 M | No verificado | No verificado | Hugging Face |
-| TinyStories-33M | ~33 M | No verificado | No verificado | Hugging Face |
-| SmolLM-135M | ~135 M | No verificado | Apache 2.0 (no verificado) | Hugging Face |
-| TinyLlama-1.1B | ~1,1 B | No verificado | Apache 2.0 (no verificado) | Hugging Face |
+| yui-4.18M | 4,18M | 512 | Salida fija de broma | MIT |
+| TinyLlama-1.1B-Chat | 1,1B | 2.048 | Chat generalista | Apache 2.0 |
+| SmolLM-135M | 135M | 2.048 | Generacion ligera real | Apache 2.0 |
 
-El modelo comparado es el mas pequeno de la tabla. No se dispone de datos que permitan afirmar que supera o es superado por ninguno de ellos en calidad de generacion.
+La comparacion solo tiene sentido a nivel de tamano y proposito didactico: yui-4.18M no es funcionalmente comparable a ningun modelo de generacion real, ya que no produce texto variable. TinyLlama y SmolLM son las alternativas minimas reales para experimentacion en hardware limitado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, ni evaluaciones humanas, ni descripcion del dataset de entrenamiento.
-- Riesgo de alucinacion muy elevado: con 4,18 millones de parametros, la capacidad de almacenar conocimiento factual es residual; cualquier afirmacion del modelo debe tratarse como no fiable.
-- Sesgos desconocidos: al no documentarse la procedencia de los datos de entrenamiento, no es posible caracterizar sesgos de genero, raza, idioma o ideologia. Es un riesgo no mitigado para cualquier uso que implique personas.
-- Idiomas: no se declara ningun idioma soportado; es probable que el modelo solo maneje de forma rudimentaria el idioma o idiomas presentes en su corpus de entrenamiento, sin que pueda confirmarse cuales son.
-- Contexto indeterminado: se desconoce la ventana de contexto, lo que impide disenar aplicaciones multi-turno o de documento largo con garantias.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de copyright y la licencia. No obstante, la permisividad de la licencia no implica idoneidad tecnica ni ausencia de responsabilidad sobre los sesgos de los datos de entrenamiento.
-- Repositorio sin mantenimiento aparente: creado y actualizado el mismo dia, con 0 descargas y 0 likes; no hay indicios de soporte, versionado posterior ni comunidad.
-- Model card vacia: la practicamente inexistente documentacion del autor obliga a tratar cualquier detalle tecnico como no verificado.
-- Los resultados de busqueda web asociados al termino "yui" corresponden a modelos de generacion de imagenes (LoRA para SDXL, SD 1.5, Pony) sin relacion aparente con este repositorio; no deben tomarse como informacion del modelo.
+- Salida degenerada por diseno: responde siempre "yui hirasawa", por lo que no es util para ninguna tarea de generacion real.
+- Riesgo de alucinacion total: cualquier expectativa de respuesta informativa se incumple de forma sistematica.
+- Contexto limitado a 512 tokens; entradas mas largas se truncan.
+- Sin capacidades multilingues ni de instruccion reales pese a la plantilla conversacional.
+- Licencia MIT permite uso comercial del codigo y los pesos, pero el modelo carece de valor productivo; no debe desplegarse en produccion.
+- El autor lo declara explicitamente como broma; no hay garantia de mantenimiento ni soporte.
+- No apto para evaluaciones de seguridad, sesgo o calidad, ya que no genera contenido variable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TolyaGosuslugi/yui-4.18M
-- Resultados de busqueda web no relacionados con el modelo (modelos de imagen con el nombre "yui", incluidos por completitud):
-  - https://tensorhub.art/models/886492416004107308
-  - https://pixai.art/en/model/1792730872704391327
-  - https://tensor.art/models/752877208567131062
-  - https://tensor.art/u/871218678002134960
-  - https://tensorhub.art/models/924551864970661810
-- Paper, blog o repositorio oficial: no disponible.
+- Tokenizador base: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
+- llama.cpp (conversion a GGUF): https://github.com/ggerganov/llama.cpp

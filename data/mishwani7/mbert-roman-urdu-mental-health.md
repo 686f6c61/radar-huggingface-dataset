@@ -2,93 +2,86 @@
 
 ## Resumen
 
-mBERT-Roman-Urdu-Mental-Health es un ajuste fino del checkpoint `bert-base-multilingual-cased` orientado a la clasificación de severidad depresiva en texto social escrito en roman urdu (urdu transcrito con alfabeto latino). Lo desarrolla Abu Zar Mishwani, en el marco de un trabajo de investigación sobre control de riesgo conformal invariante al sistema de escritura, y se publica bajo licencia MIT. El modelo resuelve un problema concreto: la mayoría de recursos clínicos y de PLN para urdu asumen el alfabeto perso-árabe, mientras que una parte muy relevante de la expresión informal y de las señales de salud mental en redes sociales aparece en roman urdu.
+mBERT-Roman-Urdu-Mental-Health es un ajuste fino del checkpoint `bert-base-multilingual-cased` (mBERT) orientado a la clasificación de texto clínico en roman urdu, la variante del urdu escrita con alfabeto latino que se usa de forma habitual en redes sociales y mensajería. Lo desarrolla Abu Zar Mishwani (usuario `mishwani7` en Hugging Face) y aborda un problema concreto: la detección de severidad depresiva en texto social escrito en una variedad lingüística de bajos recursos y sin ortografía estandarizada.
 
-Técnicamente se trata de un encoder BERT multilingüe de 177.856.516 parámetros totales, con 12 capas, 768 dimensiones ocultas y 12 cabezas de atención, adaptado a una tarea de clasificación de cuatro clases (no depresión, depresión leve, moderada y grave). Su rasgo diferencial no es arquitectónico sino metodológico: incorpora una calibración mediante control de riesgo conformal que fija umbrales operativos con garantías estadísticas sobre la tasa de falsos negativos, un aspecto crítico en cribado clínico, donde un falso negativo es mucho más costoso que un falso positivo.
+La aportación técnica principal no es el ajuste supervisado en sí, sino la calibración mediante *conformal risk control* (CRC), un marco de inferencia conforme que permite acotar la tasa de falsos negativos con garantías distribucionales. El autor fija un umbral de cribado de 0,2437 para un FNR objetivo de alpha <= 0,05 y un umbral de grado exacto de 0,0720. El modelo distingue cuatro clases de severidad: sin depresión, leve, moderada y grave.
 
-Es relevante ahora porque propone un marco de despliegue con umbrales explícitos y auditables (0,2437 para cribado con FNR ≤ 5 % y 0,0720 para la asignación exacta de grado de severidad), algo poco habitual en modelos de salud mental publicados en Hugging Face, y porque cubre una variante lingüística escasamente atendida por los modelos de propósito general.
+Con 177,86 millones de parámetros y un repositorio de 0,7 GB, es un modelo compacto pensado para cribado y triaje, no para diagnóstico clínico. Su relevancia actual reside en la combinación de un dominio poco atendido (salud mental en roman urdu) con una metodología de calibración que aporta garantías estadísticas explícitas sobre el error, algo poco habitual en clasificadores de texto clínico de código abierto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder (BERT base multilingüe, `bert-base-multilingual-cased`) |
-| Parámetros totales | 177.856.516 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el checkpoint base admite 512 tokens) |
-| Tipos de cuantización | No disponible (pesos publicados en safetensors; sin GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | Urdu (`ur`) y multilingüe; el ajuste fino se centra en roman urdu |
+| Parametros totales | 177.856.516 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (mBERT base admite 512 tokens; el autor no lo especifica) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizaciones publicadas) |
+| Idiomas soportados | ur, multilingual (entrenado específicamente para roman urdu) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Pipeline | `text-classification` |
-| Tamaño del repositorio | 0,7 GB |
-| Clases de salida | 4 (0: no depresión, 1: leve, 2: moderada, 3: grave) |
-| Umbral conformal de cribado | 0,2437 (FNR ≤ 5 %, alpha ≤ 0,05) |
-| Umbral de grado exacto | 0,0720 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-multilingual-cased`, un encoder transformer bidireccional con vocabulario multilingüe compartido, y se ajusta como clasificador de secuencia con cuatro etiquetas ordinales de severidad depresiva. La elección del checkpoint base multilingüe es coherente con el objetivo de invariancia de escritura: el mismo modelo debe manejar urdu en alfabeto perso-árabe y su transliteración latina, de modo que un mismo contenido escrito en dos sistemas no produzca predicciones divergentes.
+El modelo parte de `bert-base-multilingual-cased`, un encoder transformer de 12 capas y 177,86 M de parámetros con tokenizador WordPiece y vocabulario multilingüe. Sobre esa base se realiza un ajuste fino para clasificación de secuencias en cuatro clases de severidad depresiva (0 a 3). El checkpoint base está preentrenado con objetivos enmascarados sobre corpus multilingües, lo que le da cierta cobertura del urdu y del roman urdu aunque este último no esté representado de forma explícita en el vocabulario.
 
-El elemento técnico más destacable es la calibración mediante control de riesgo conformal (conformal risk control), que sustituye el umbral naive de 0,5 por umbrales derivados de un conjunto de calibración y con una garantía de riesgo sobre la tasa de falsos negativos. El autor publica dos umbrales: uno orientado a cribado (0,2437) que acota la FNR al 5 %, y otro para la asignación exacta de grado (0,0720). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (no aplicable en un encoder de clasificación) ni detalles del conjunto de calibración.
+El elemento diferencial es la calibración con *conformal risk control*. En lugar de aplicar un umbral de decisión fijado a mano o por validación cruzada convencional, el autor deriva umbrales que acotan la tasa de falsos negativos con una garantía distribucional: 0,2437 para el cribado binario (FNR <= 5 %) y 0,0720 para la asignación de grado exacto. La model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de aumento de datos o normalización ortográfica del roman urdu. Tampoco se documenta RLHF ni DPO, algo esperable en un encoder de clasificación.
 
 ## Capacidades
 
-- Clasificación de texto en cuatro niveles de severidad depresiva a partir de texto libre en roman urdu.
-- Cribado binario con umbral calibrado y cota explícita de falsos negativos (FNR ≤ 5 %).
-- Asignación de grado de severidad mediante un segundo umbral independiente.
-- Manejo de texto multilingüe heredado del checkpoint base, con foco operativo en urdu y roman urdu.
-- Invariancia de escritura: el ajuste está diseñado para que la predicción no dependa del alfabeto empleado (perso-árabe frente a latino).
-- Salida de logits/probabilidades por clase, apta para umbralización posterior y auditoría.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito; es un clasificador discriminativo, no un modelo generativo.
+- Clasificación de texto en cuatro clases de severidad depresiva (sin depresión, leve, moderada, grave).
+- Cribado binario calibrado con cota explícita de falsos negativos (FNR <= 5 % con el umbral 0,2437).
+- Procesamiento de roman urdu, la variante latina del urdu usada en texto social.
+- Cobertura multilingüe heredada del checkpoint mBERT base, aunque el ajuste está especializado en roman urdu.
+- Inferencia rápida y de bajo coste por tratarse de un encoder de 177 M de parámetros.
+- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking.
+- No tiene capacidades de visión ni de audio.
+- No es un modelo generativo: no produce texto libre, solo etiquetas de clasificación.
 
 ## Casos de uso
 
-- Cribado automatizado en foros y redes sociales en roman urdu: el modelo clasifica publicaciones y, aplicando el umbral conformal de 0,2437, deriva a revisión humana los casos con riesgo de depresión, con una cota estadística de falsos negativos del 5 % que hace el sistema defendible ante comités de ética.
-- Triaje en líneas de ayuda y chat de soporte: integrado como primer filtro sobre los mensajes entrantes, prioriza conversaciones según severidad estimada (clases 1 a 3) y reduce el tiempo hasta la intervención de un profesional.
-- Monitorización de cohortes en investigación epidemiológica: permite etiquetar grandes volúmenes de texto social en roman urdu con un criterio calibrado y reproducible, algo que los cuestionarios tradicionales no escalan.
-- Análisis de sentimiento clínico en encuestas abiertas: procesa respuestas de texto libre en urdu romanizado recogidas en estudios y las mapea a grados de severidad para análisis estadístico posterior.
-- Moderación y señalización en plataformas comunitarias: detecta mensajes con indicios de depresión moderada o grave y activa recursos de ayuda, usando el umbral de grado exacto (0,0720) para la etiqueta fina.
-- Pipeline de investigación en PLN clínico multilingüe: sirve como línea base reproducible para comparar técnicas de calibración conformal y de invariancia de escritura en urdu, al estar publicado con licencia MIT y pesos en safetensors.
-- Preprocesado para sistemas de derivación asistencial: combinado con un modelo generativo que redacte la respuesta, el clasificador actúa como capa de decisión auditable sobre cuándo escalar a un humano.
+- Cribado de salud mental en foros y redes sociales: el modelo clasifica publicaciones en roman urdu según severidad depresiva, con un umbral calibrado que limita los falsos negativos al 5 %, lo que resulta adecuado para sistemas de alerta temprana que priorizan no dejar casos sin detectar.
+- Triaje en líneas de ayuda digitales: integrado en un chatbot o formulario de admisión, permite enrutar a los usuarios hacia recursos humanos según la severidad estimada, usando la clase predicha como señal de prioridad.
+- Moderación de comunidades online: detectar contenido que sugiera riesgo de depresión para activar protocolos de intervención o mostrar recursos de ayuda, con la ventaja de que el modelo procesa texto en roman urdu que los filtros basados en inglés no cubren.
+- Investigación en salud mental digital: servir como línea base reproducible y calibrada para estudios sobre detección de depresión en variedades lingüísticas de bajos recursos, con umbrales documentados y licencia MIT.
+- Análisis de encuestas abiertas: clasificar respuestas de texto libre en roman urdu en estudios epidemiológicos o de bienestar, aprovechando la calibración para reportar tasas de falsos negativos controladas.
+- Pipeline de anonimización y derivación: como primer filtro en un sistema de procesamiento de mensajes, marcando los casos que requieren revisión humana antes de cualquier acción clínica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente documenta los umbrales conformales (0,2437 para FNR ≤ 5 % y 0,0720 para grado exacto) y la cita del artículo asociado, sin tablas de accuracy, F1, MMLU, HumanEval ni GSM8K, que por otra parte no aplican a un clasificador de este tipo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta los umbrales de calibración conforme (0,2437 y 0,0720) y los parámetros del procedimiento CRC, pero no incluye métricas como accuracy, F1, precisión o recall sobre conjuntos de test, ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,7 GB de pesos, más overhead de activaciones; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
-- VRAM estimada en FP16/BF16: alrededor de 0,35 GB de pesos; ejecutable en CPU con latencia aceptable para volúmenes moderados.
-- GPU recomendadas: no requiere GPU de datacenter; una NVIDIA T4, L4, RTX 3060 o superior es más que suficiente. A100/H100 solo tendrían sentido para procesamiento masivo por lotes.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 2060 en adelante) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con PyTorch, TorchServe, FastAPI + `transformers`, ONNX Runtime, Hugging Face Inference Endpoints y `optimum` para exportación. No hay pesos GGUF publicados, por lo que llama.cpp/Ollama requerirían conversión manual.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU (cientos de secuencias por segundo con batching), pero no se aportan cifras medidas.
+- VRAM para inferencia en fp32: aproximadamente 0,7 GB de pesos más overhead de activaciones; en la práctica cabe en cualquier GPU con 2 GB o más.
+- En fp16: alrededor de 0,35 GB de pesos, holgado en GPUs de consumo.
+- GPU recomendadas: cualquier GPU moderna sirve; una RTX 3060, RTX 4090, T4, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para hardware de gama alta.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: Hugging Face `transformers` (pipeline `text-classification`), `text-embeddings-inference` o servidores de inferencia tipo TorchServe; al ser un encoder, vLLM y llama.cpp no son las herramientas habituales, aunque `llama.cpp` no aplica aquí.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño del modelo, se espera latencia de milisegundos por muestra en GPU y throughput de cientos a miles de muestras por segundo en lote, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mBERT-Roman-Urdu-Mental-Health | 177,9 M | No disponible (base: 512) | Clasificación de severidad depresiva en roman urdu, con calibración conformal | MIT | Hugging Face |
-| `bert-base-multilingual-cased` | 177,9 M | 512 | Modelo base multilingüe sin ajuste clínico | Apache 2.0 | Hugging Face |
-| `xlm-roberta-base` | 278 M | 512 | Modelo base multilingüe, sin ajuste clínico ni calibración | MIT | Hugging Face |
-| `mental/mental-bert-base-uncased` | ~110 M | 512 | Clasificación de salud mental en inglés | Apache 2.0 | Hugging Face |
+| mBERT-Roman-Urdu-Mental-Health | 177,86 M | no disponible (base 512) | Clasificación de severidad depresiva en roman urdu | MIT | Hugging Face |
+| `bert-base-multilingual-cased` (base sin ajustar) | 177,86 M | 512 | Modelo base multilingüe, sin cabeza de clasificación clínica | Apache 2.0 | Hugging Face |
+| XLM-RoBERTa base | ~278 M | 512 | Modelo base multilingüe, sin ajuste clínico | MIT | Hugging Face |
 
-La comparación directa con alternativas específicas para roman urdu no está disponible en la información proporcionada; los modelos de la tabla son referencias de la misma familia o categoría, no equivalentes funcionales.
+La comparación directa con alternativas específicas para salud mental en urdu o roman urdu no está disponible en la información proporcionada. Frente al mBERT base, la diferencia es el ajuste fino supervisado y la calibración conforme; frente a XLM-RoBERTa, este modelo ofrece menor tamaño pero también menor capacidad de representación multilingüe, aunque está especializado en la tarea concreta.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no es un dispositivo médico ni sustituye una evaluación clínica profesional; cualquier uso en producción debe acompañarse de revisión humana.
-- Riesgo de sesgo: el ajuste se realiza sobre texto social, lo que puede sobrerrepresentar ciertos registros, edades o géneros y degradar el rendimiento en subpoblaciones no representadas en el conjunto de entrenamiento.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador), pero sí de falsos positivos y negativos; la cota del 5 % de FNR depende de que la distribución de producción sea similar a la de calibración.
-- La calibración conformal pierde validez si cambia la distribución del texto (por ejemplo, otro dialecto, otra plataforma o una mezcla distinta de alfabetos); requiere recalibración periódica.
-- Cobertura lingüística limitada: el objetivo es urdu y roman urdu; el rendimiento en otros idiomas del checkpoint base no está validado para esta tarea.
-- Longitud de contexto no documentada en la model card; asumir el límite de 512 tokens del checkpoint base y truncar en consecuencia.
-- Sin cuantizaciones oficiales ni artefactos GGUF, lo que complica el despliegue en entornos de inferencia en CPU de bajo nivel.
-- Licencia MIT: permite uso comercial, pero la responsabilidad ética y legal del uso clínico recae íntegramente en el integrador.
-- Repositorio sin descargas ni likes en el momento de la consulta: sin validación externa por parte de la comunidad.
+- No es una herramienta de diagnóstico clínico: la propia naturaleza del cribado y la falta de validación externa publicada impiden usarlo para decisiones médicas sin supervisión profesional.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en texto ambiguo, irónico o con ortografía roman urdu muy variable.
+- Sesgos potenciales derivados del corpus de entrenamiento, cuya composición no se documenta: puede sobrerrepresentar ciertos registros o dialectos y fallar en subgrupos demográficos no cubiertos.
+- Limitación de idioma: aunque el tag incluye `multilingual`, el ajuste está orientado a roman urdu; el rendimiento en urdu en escritura árabe o en otras lenguas no está garantizado.
+- Longitud de contexto limitada por la base mBERT (512 tokens); textos más largos requieren truncado o segmentación.
+- La calibración conforme depende de que la distribución de producción sea similar a la de calibración; en dominios distintos la cota de FNR puede no cumplirse.
+- Licencia MIT permite uso comercial, pero la responsabilidad ética y legal del uso en contextos de salud recae en el integrador.
+- Modelo con muy poca adopción (39 descargas, 0 likes) y sin validación independiente conocida; conviene tratarlo como prototipo de investigación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mishwani7/mBERT-Roman-Urdu-Mental-Health
-- Cita del artículo asociado: Mishwani, Abu Zar y Khan, Muhammad Sadiq, "Script-Invariant Conformal Risk Control for Urdu and Roman Urdu Clinical Screening", 2026 (sin enlace directo disponible en la información proporcionada).
+- Hugging Face: https://huggingface.co/mishwani7/mBERT-Roman-Urdu-Mental-Health
+- Cita del autor: Mishwani, Abu Zar (2026), "Script-Invariant Conformal Risk Control for Urdu and Roman Urdu Clinical Screening" (referencia bibtex incluida en la model card; no se proporciona URL del paper).

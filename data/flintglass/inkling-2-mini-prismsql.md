@@ -2,109 +2,103 @@
 
 ## Resumen
 
-Inkling 2 Mini es un modelo multimodal de propósito general desarrollado por Thinking Machines Lab, Inc., publicado el 20 de noviembre de 2026 bajo licencia Apache 2.0. Acepta entradas de texto e imagen y genera texto, y está pensado para aplicaciones de agentes, asistentes de código, chatbots y sistemas de generación aumentada por recuperación (RAG). Esta ficha concreta corresponde a la variante PrismSQL, un derivado alojado por el usuario flintglass en Hugging Face, con el identificador `flintglass/Inkling-2-Mini-PrismSQL`.
+Flintglass Inkling-2-Mini-PrismSQL es un modelo especializado en text-to-SQL desarrollado por Flintglass Labs a partir del modelo base thinkingmachines/Inkling-2-Mini. Se trata de un transformer con arquitectura MoE (mezcla de expertos) de tipo "looped-transformer" con 26.388.641.280 parámetros totales, ajustado mediante GRPO on-policy con verificación de ejecución real en SQLite. Su propósito es convertir lenguaje natural e instrucciones sobre esquemas de bases de datos en consultas SQL válidas, con énfasis en precisión de ejecución más que en similitud textual.
 
-El modelo emplea una arquitectura de transformer decodificador con mezcla de expertos (MoE) dispersa y un esquema de capas recurrentes ("looped"): 24 capas de pesos de las cuales las 12 centrales se ejecutan tres veces con pesos compartidos, lo que da 48 aplicaciones de capa por token. Cuenta con 26.400 millones de parámetros totales y aproximadamente 3.400 millones de parámetros activos por paso, que ascienden a unos 5.400 millones efectivos por token al considerar las tres pasadas del bucle. Su ventana de contexto alcanza 1 millón de tokens.
+El modelo resuelve el problema de la generación de SQL fiable en entornos de producción: cada rollout de entrenamiento se ejecuta en un motor SQLite en memoria y se compara por equivalencia de conjuntos de resultados normalizados contra la consulta de referencia, sin uso de LLM-as-a-judge ni destilación de datos propietarios. Según la model card, alcanza un 81,00% de exactitud de ejecución global en su benchmark PrismSQL-Hard (1.000 consultas) y reduce los tokens de salida un 58% (de 266 a 113) respecto al modelo base, lo que lo hace relevante para pipelines donde el coste por consulta y la latencia importan.
 
-Su relevancia actual radica en la combinación de un tamaño contenido (checkpoint de unos 20 GB en precisiones mixtas NVFP4 y MXFP8) con capacidades multimodales y de contexto muy largo, lo que permite ejecutarlo en hardware local de gama alta para consumidores, como un DGX Spark o equipos Apple Silicon con 32 GB o más de memoria unificada.
+La relevancia actual radica en su licencia Apache-2.0, su naturaleza de especialista ligero dentro de la familia PrismSQL y la disponibilidad de cuantizaciones GGUF y un adaptador LoRA independiente, lo que facilita su despliegue tanto en infraestructura de servidor como en entornos locales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decodificador con MoE dispersa y capas recurrentes (looped); atención híbrida local/global; visión mediante vision transformer |
-| Parámetros totales | 26.388.641.280 (26,4 B) |
-| Parámetros activos | 3,4 B por paso; ~5,4 B efectivos por token (tres pasadas del bucle) |
-| Longitud de contexto | Hasta 1.000.000 tokens |
-| Tipos de cuantización | Pesos nativos en NVFP4 y MXFP8; versiones GGUF cuantizadas disponibles vía Unsloth y llama.cpp |
-| Idiomas soportados | Inglés y soporte multilingüe general; lenguajes de programación múltiples |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (checkpoint único de ~20 GB en precisiones mixtas); GGUF disponible en el repositorio ggml-org/Inkling-2-Mini-GGUF |
+| Arquitectura | Transformer MoE looped-transformer (familia Inkling-2) |
+| Parametros totales | 26.388.641.280 (26,4B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (repositorio separado Inkling-2-Mini-PrismSQL-GGUF); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | en, multilingual (segun etiquetas de la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio aparte; adaptador PEFT LoRA en carpeta lora/ |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer autorregresivo multimodal con 24 capas de pesos, de las cuales las 12 centrales se reutilizan en tres pasadas, generando 48 aplicaciones de capa por token. Cada capa enruta cada token a 8 de 128 expertos (MoE dispersa). La atención combina capas locales y globales, lo que resulta coherente con la ventana de contexto de hasta 1 millón de tokens. El modelo es nativamente multimodal: las imágenes se codifican con un vision transformer y las representaciones de imagen y texto se proyectan a un espacio oculto compartido que procesa el decodificador de forma conjunta. La entrada de imagen óptima se sitúa entre 40 px y 4096 px por dimensión.
+El modelo parte de thinkingmachines/Inkling-2-Mini, un transformer con mezcla de expertos y mecanismo de bucle (looped-transformer), y se especializa mediante un ajuste fino con GRPO (Group Relative Policy Optimization) con recorte PPO, dentro del paradigma RLVR (Reinforcement Learning with Verifiable Rewards). La innovación central del entrenamiento es que cada rollout se ejecuta en un motor SQLite en memoria aislado contra el DDL de las tablas, y la recompensa se calcula por equivalencia de conjuntos de resultados normalizados frente a la consulta de referencia. No se emplea LLM-as-a-judge ni destilación de modelos propietarios.
 
-Los datos de entrenamiento abarcan texto, imágenes y vídeo, procedentes de fuentes públicas de internet, repositorios accesibles públicamente, generación interna y datos sintéticos o aumentados. El proceso de curación incluye limpieza, deduplicación y filtrado para eliminar contenido de baja calidad y para objetivos de seguridad. La model card no detalla el número de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO, por lo que esos datos no están disponibles. Tampoco se especifican innovaciones adicionales como decodificación especulativa más allá del esquema de capas recurrentes con pesos compartidos.
+Los datos de entrenamiento son estrictamente Apache-2.0, procedentes de flintglass/PrismSQL-Hard-Corpus y/o gretelai/synthetic_text_to_sql. La model card advierte que el conjunto de test PrismSQL-Hard comparte el mismo pipeline generador sintético que el split de entrenamiento (esquemas y consultas disjuntos, pero no OOD de autoría humana independiente), lo que condiciona la interpretación de los resultados. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni detalles sobre la inicialización de los expertos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, con instrucciones en inglés y soporte multilingüe general.
-- Comprensión de imágenes (image-text-to-text): descripción, respuesta a preguntas visuales y tareas que combinan texto e imagen.
-- Generación y asistencia de código en múltiples lenguajes de programación.
-- Uso previsto en sistemas agénticos y de uso de herramientas (tool calling / function calling), según la model card.
-- Integración en pipelines de RAG y chatbots conversacionales multi-turno.
-- Contexto de hasta 1 millón de tokens, adecuado para documentos extensos y conversaciones largas.
-- Capacidad de ajuste fino posterior (post-training) mediante las plataformas Miles y SkyRL, y ajuste fino vía Tinker.
+- Generación de consultas SQL a partir de lenguaje natural y de un esquema DDL proporcionado, con salida restringida a la consulta.
+- Especialización en SQLite, incluyendo joins simples y múltiples, agregaciones, subconsultas y funciones de ventana.
+- Ejecución verificada: el modelo está optimizado para producir SQL que se ejecuta correctamente, no solo que se parece al de referencia.
+- Generación de texto y conversación multi-turno (pipeline text-generation, etiqueta conversational).
+- Soporte multilingüe según las etiquetas de la model card (en y multilingual); el grado real de cobertura por idioma no está detallado.
+- Capacidad image-text-to-text heredada del pipeline declarado en los tags de Hugging Face; no se documenta su alcance en la model card.
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistencia de código en producción: el modelo puede integrarse en asistentes de IDE o pipelines de CI/CD para revisión de código, generación de tests y explicación de errores, aprovechando su soporte de múltiples lenguajes de programación y su uso previsto en asistentes de código.
-- Atención al cliente automatizada: gestión de conversaciones multi-turno con historial extenso gracias a la ventana de 1 millón de tokens, manteniendo coherencia en hilos largos de soporte.
-- RAG sobre corpus documentales grandes: ingestión de manuales, contratos o documentación técnica de cientos de miles de tokens en una sola ventana, reduciendo la necesidad de fragmentación agresiva.
-- Análisis de documentos con imágenes: extracción de información de facturas, informes escaneados o capturas, combinando la entrada visual con el razonamiento textual del decodificador.
-- Agentes con uso de herramientas: orquestación de llamadas a funciones y APIs en flujos multi-paso, dado el enfoque declarado del modelo hacia sistemas agénticos y tool-use.
-- Despliegue local y en el borde: inferencia en un DGX Spark o en equipos Apple Silicon con 32 GB o más de memoria, útil para prototipado y aplicaciones con requisitos de privacidad que impiden enviar datos a la nube.
-- Ajuste fino específico de dominio: la variante PrismSQL sugiere especialización en tareas de SQL; el modelo base admite post-training con Miles y SkyRL para adaptarlo a dominios concretos.
+- Asistentes de analítica de datos: el modelo traduce preguntas de negocio en SQL ejecutable sobre esquemas SQLite, lo que permite a usuarios no técnicos consultar datos sin escribir código y con salidas de pocos tokens (113 de media), reduciendo coste por consulta.
+- Generación de SQL en pipelines de CI/CD: al producir consultas verificadas por ejecución, puede integrarse en flujos de validación automática de migraciones o de informes recurrentes, comparando resultados contra referencias.
+- Herramientas de BI y cuadros de mando: la especialización en funciones de ventana (50,0% de acierto en la categoría, +13,6 puntos sobre la base) lo hace adecuado para consultas analíticas con rankings y particiones.
+- Enriquecimiento de agentes de datos: puede actuar como componente text-to-SQL dentro de un agente mayor que reciba el esquema de la base de datos y devuelva la consulta para su ejecución posterior.
+- Educación y formación en SQL: sirve como generador de ejemplos de consultas sobre esquemas docentes, con la ventaja de que las salidas son ejecutables y verificables.
+- Prototipado local con GGUF: gracias a las cuantizaciones GGUF y al adaptador LoRA, puede desplegarse en entornos con recursos limitados para pruebas de concepto de asistentes SQL sin depender de la nube.
+- Automatización de informes sobre bases SQLite embebidas: aplicaciones de escritorio o móviles que usan SQLite pueden incorporar el modelo para generar consultas bajo demanda con latencia contenida.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluaciones comparativa con Gemma 4 31B, Muse Glimmer, Qwen3.8-27B y Nemotron 3.5 Super VL, pero el contenido extraído está truncado y no incluye los valores numéricos de las métricas. Por tanto, no se han podido recuperar resultados de benchmarks concretos en la información disponible.
+Evaluación de ejecución en SQLite en vivo sobre 1.000 consultas (temperatura 0, DDL + INSERT + SELECT con equivalencia de resultados). Datos de la model card:
+
+| Modelo | Overall SQLite Exec | Complex SQL | Macro Complexity | Single Join | Multi-Join | Aggregation | Subqueries | Window Fns | Tokens medios |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen/Qwen3.5-4B (Base) | 78,80% | 68,41% | 61,84% | 70,0% | 58,8% | 71,0% | 71,4% | 45,5% | 31,2 |
+| Qwen/Qwen3.5-9B (Base) | 80,00% | 68,85% | 64,44% | 75,0% | 64,7% | 68,8% | 69,4% | 40,9% | 30,1 |
+| Inkling-2-Mini (Base) | 77,50% | 67,10% | 61,19% | 72,1% | 52,9% | 68,3% | 69,4% | 36,4% | 266,3 |
+| flintglass/PrismSQL-4B (4,5B) | 80,60% | 71,24% | 63,64% | 77,9% | 64,7% | 71,4% | 73,5% | 40,9% | 28,1 |
+| flintglass/Inkling-2-Mini-PrismSQL (26,4B MoE) | 81,00% | 71,68% | 66,00% | 78,6% | 58,8% | 71,4% | 71,4% | 50,0% | 113,0 |
+| flintglass/PrismSQL-9B (9B) | 82,00% | 74,51% | 65,86% | 80,7% | 70,6% | 75,9% | 71,4% | 45,5% | 28,6 |
+
+La model card también cita baselines verificados en leaderboard.json sobre PrismSQL-Hard: GPT-OSS-120B 92,61%, Qwen3.8-27B 91,91%, Gemma-4-31B-IT 91,49%, Qwen3.6-35B-A3B 90,38% y DeepSeek-V3.2 89,68%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Checkpoint distribuido como un único archivo de unos 20 GB en precisiones mixtas NVFP4 y MXFP8.
-- Ejecutable en 1x NVIDIA DGX Spark.
-- Ejecutable en dispositivos Apple Silicon con 32 GB o más de memoria unificada (MacBook, Mac mini, Mac Studio).
-- Otras GPU y plataformas son posibles; se recomienda un mínimo de 32 GB de VRAM.
-- Frameworks de inferencia soportados: Hugging Face Transformers, SGLang, vLLM, TokenSpeed, NVIDIA NIM y Dynamo, Unsloth (incluidas versiones GGUF cuantizadas), llama.cpp, Llama App, y en Apple Silicon Ollama y Exo Labs.
-- Post-training soportado con Miles y SkyRL; ajuste fino y acceso por API mediante la plataforma Tinker.
-- No se proporcionan datos de latencia ni throughput en la información disponible.
+- VRAM estimada para inferencia en bf16: aproximadamente 52,8 GB solo para pesos (26,4B × 2 bytes), más overhead de activaciones y caché KV; se recomienda al menos 80 GB para margen.
+- Cuantización GGUF: el repositorio GGUF permite reducir el requisito; en Q4 el peso ronda los 14-16 GB, aunque no se detallan los niveles exactos en la información disponible.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para bf16; en consumer GPU, una RTX 4090 (24 GB) solo es viable con cuantizaciones GGUF agresivas o con el adaptador LoRA sobre el modelo base cuantizado.
+- Cabe en consumer GPU: probablemente en Q4/Q5 GGUF en GPUs de 16-24 GB, aunque el dato de VRAM exacto no está publicado.
+- Opciones de despliegue: transformers (código de ejemplo incluido), llama.cpp, Ollama y LM Studio mediante GGUF; vLLM y TGI no se documentan explícitamente en la información disponible.
+- Latencia y throughput: no disponibles; la reducción del 58% en tokens de salida (266 a 113) sugiere una mejora significativa frente al base, pero no se publican cifras absolutas.
 
 ## Comparativa con modelos similares
 
-La model card cita como comparables los siguientes modelos, si bien los valores de rendimiento no están disponibles en el extracto:
+| Modelo | Parámetros | Contexto | Overall SQLite Exec | Macro Complexity | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Inkling-2-Mini-PrismSQL | 26,4B MoE | no disponible | 81,00% | 66,00% | Apache-2.0 | HF (safetensors, GGUF, LoRA) |
+| PrismSQL-9B | 9B | no disponible | 82,00% | 65,86% | Apache-2.0 | HF |
+| PrismSQL-4B | 4,5B | no disponible | 80,60% | 63,64% | Apache-2.0 | HF |
+| Qwen3.5-9B (Base) | 9B | no disponible | 80,00% | 64,44% | no disponible | HF |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling 2 Mini | 26,4 B totales / 3,4 B activos (~5,4 B efectivos) | 1 M tokens | Apache 2.0 | Pesos abiertos en Hugging Face, Tinker |
-| Gemma 4 31B | 31 B (según denominación) | no disponible | no disponible | no disponible |
-| Muse Glimmer | no disponible | no disponible | no disponible | no disponible |
-| Qwen3.8-27B | 27 B (según denominación) | no disponible | no disponible | no disponible |
-| Nemotron 3.5 Super VL | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de los modelos alternativos en la información proporcionada.
+Dentro de la propia familia PrismSQL, el modelo de 9B obtiene mejor exactitud global (82,00%) y mejor macro complejidad en joins, mientras que Inkling-2-Mini-PrismSQL destaca en funciones de ventana (50,0%) y su ventaja principal es el menor número de tokens de salida. La comparación con modelos de mayor tamaño (GPT-OSS-120B, DeepSeek-V3.2) muestra que estos superan al modelo en exactitud, aunque no se dispone de datos de tokens ni de contexto para una comparación completa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos específicos; al entrenarse con datos de internet y sintéticos, es previsible que herede sesgos de esas fuentes.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado tasas de error ni evaluaciones de fidelidad en la información disponible.
-- El soporte multilingüe se describe como "general", sin lista cerrada de idiomas ni evaluaciones por idioma; el rendimiento fuera del inglés no está cuantificado.
-- La licencia Apache 2.0 permite uso comercial, pero existe una Política de Uso Aceptable del modelo enlazada por el proveedor que conviene revisar antes de desplegarlo en producción.
-- La variante PrismSQL es un derivado alojado por un tercero (flintglass), no el checkpoint oficial; su comportamiento específico y su calidad no están documentados en la información disponible.
-- El contexto de 1 millón de tokens no implica que el modelo mantenga la misma calidad en todo el rango; no hay evaluaciones publicadas de recuperación en contextos extremos.
-- El uso de precisiones NVFP4 y MXFP8 puede requerir hardware con soporte específico; en plataformas sin él será necesario recurrir a cuantizaciones GGUF alternativas.
-- No se especifican los datos de entrenamiento en cuanto a número de tokens ni composición exacta, lo que limita la evaluación de riesgos de contaminación de benchmarks.
+- La evaluación se realizó sobre PrismSQL-Hard, cuyo conjunto de test comparte el mismo pipeline generador sintético que el split de entrenamiento (esquemas y consultas disjuntos, pero no OOD de autoría humana independiente); los resultados pueden no generalizar a consultas reales.
+- Especialización estrecha en SQLite: el rendimiento en otros dialectos (PostgreSQL, MySQL, T-SQL) no está documentado y probablemente sea inferior.
+- Riesgo de alucinación de tablas, columnas o funciones no presentes en el esquema; el prompt debe incluir el DDL completo y validarse la consulta antes de ejecutarla en producción.
+- No se documentan sesgos conocidos, pero al entrenarse sobre datos sintéticos puede heredar limitaciones de cobertura de esquemas y patrones de consulta poco comunes.
+- Cobertura idiomática real no verificada: aunque la model card declara multilingüe, no se aportan métricas por idioma.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base thinkingmachines/Inkling-2-Mini y de los datasets empleados.
+- El modelo tiene 57 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es muy limitada.
+- No se documenta la longitud de contexto, lo que impide garantizar el manejo de esquemas de base de datos muy extensos.
 
 ## Enlaces
 
-- Repositorio de la variante: https://huggingface.co/flintglass/Inkling-2-Mini-PrismSQL
-- Checkpoint oficial: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Playground de Tinker: https://tinker.thinkingmachines.ai/playground
-- Tinker Cookbook: https://github.com/thinking-machines-lab/tinker-cookbook
-- Paquete tml-renderers: https://pypi.org/project/tml-renderers/
-- Blog de Hugging Face: https://hf.co/blog/inkling2mini
-- Receta en SGLang: https://docs.sglang.io/cookbook/autoregressive/ThinkingMachines/Inkling-2-Mini
-- Receta en vLLM: https://recipes.vllm.ai/thinkingmachines/Inkling-2-Mini
-- Receta en TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#inkling-2-mini
-- NVIDIA NIM: https://catalog.ngc.nvidia.com/orgs/nim/nvidia/resources/inkling-2-mini-recipe
-- NVIDIA Dynamo: https://docs.nvidia.com/dynamo/recipes/inkling-2-mini
-- Unsloth: https://unsloth.ai/docs/models/inkling-2-mini
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- GGUF cuantizados: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- Llama App: https://llama.app/
-- Ollama: https://ollama.com/library/inkling-2-mini
-- Miles: https://miles.radixark.com/docs/models/thinkingmachines/inkling-2-mini
-- SkyRL: https://docs.skyrl.ai/docs/models/inkling2
-- Política de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Hugging Face del modelo: https://huggingface.co/flintglass/Inkling-2-Mini-PrismSQL
+- Cuantizaciones GGUF: https://huggingface.co/flintglass/Inkling-2-Mini-PrismSQL-GGUF
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- PrismSQL-9B: https://huggingface.co/flintglass/PrismSQL-9B
+- PrismSQL-4B: https://huggingface.co/flintglass/PrismSQL-4B
+- Dataset PrismSQL-Hard-Corpus: https://huggingface.co/datasets/flintglass/PrismSQL-Hard-Corpus
+- Dataset synthetic_text_to_sql: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql

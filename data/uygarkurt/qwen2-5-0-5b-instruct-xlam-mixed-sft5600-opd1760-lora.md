@@ -2,96 +2,98 @@
 
 ## Resumen
 
-El modelo `uygarkurt/Qwen2.5-0.5B-Instruct-xlam-mixed-sft5600-opd1760-lora` es un adaptador LoRA publicado por el desarrollador uygarkurt sobre el modelo base Qwen2.5-0.5B-Instruct de Alibaba. No se trata de un modelo completo, sino de un conjunto de pesos de adaptador (formato PEFT) que debe cargarse sobre los pesos originales de Qwen2.5-0.5B-Instruct. Su objetivo concreto es el entrenamiento de *tool calling* estructurado y la capacidad de abstenerse cuando las herramientas ofrecidas no son relevantes para la consulta del usuario.
+Qwen2.5-0.5B-Instruct-xlam-mixed-sft5600-opd1760-lora es un adaptador LoRA desarrollado por Uygar Kurt sobre el modelo base Qwen2.5-0.5B-Instruct de Alibaba. El adaptador especializa un modelo de lenguaje de 0,5 mil millones de parametros en tool calling estructurado y en la capacidad de abstenerse cuando las herramientas ofrecidas no son relevantes para la consulta. El entrenamiento se realizo en dos fases: 5.600 actualizaciones de supervised fine-tuning (SFT) seguidas de 1.760 actualizaciones de on-policy distillation (OPD), usando un modelo profesor congelado Qwen2.5-3B-Instruct.
 
-El adaptador se ha entrenado en dos fases: primero 5.600 actualizaciones de *supervised fine-tuning* (SFT) y después 1.760 actualizaciones de *on-policy distillation* (OPD), usando como profesor congelado Qwen2.5-3B-Instruct. El conjunto de datos empleado es `uygarkurt/xlam-tool-calling-mixed`. La relevancia actual del modelo radica en que explora una técnica poco habitual (destilación on-policy sobre un adaptador ya afinado) aplicada a un modelo muy pequeño (0,5B parámetros), con el objetivo de mejorar la precisión en llamadas a funciones y la detección de irrelevancia.
+El interes del modelo reside en su enfoque metodologico: demuestra que es posible especializar un modelo pequeno en una tarea concreta con un coste computacional minimo (1,5 horas de entrenamiento en una GPU de consumo) y obtener mejoras medibles en la precision de llamadas a funciones frente a la version SFT. El adaptador forma parte de un estudio mas amplio publicado como preprint en Research Square sobre post-entrenamiento de modelos pequenos en GPU de consumo.
 
-Con solo 0,5B parámetros, el modelo está pensado para escenarios de despliegue con recursos muy limitados, prototipado rápido de agentes y experimentación académica sobre métodos de post-entrenamiento. No obstante, los resultados de evaluación publicados muestran un compromiso claro: la fase OPD mejora la precisión en *tool calling* (BFCL) y la relevancia, pero degrada notablemente la detección de irrelevancia y la exactitud de llamadas exactas en xLAM.
+El adaptador se distribuye como pesos PEFT (safetensors) que deben cargarse sobre el modelo base original. El repositorio es de tamano minimo (0,0 GB reportados), lo que es coherente con un adaptador LoRA de rango bajo sobre un modelo de 0,5B. La licencia no esta declarada explicitamente en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5); adaptador LoRA sobre el modelo base |
-| Parametros totales | 0,5B (modelo base Qwen2.5-0.5B-Instruct); el adaptador LoRA añade un número no especificado de parámetros entrenables |
+| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-0.5B-Instruct) + adaptador LoRA |
+| Parametros totales | 0,5 mil millones (modelo base); parametros del adaptador no disponibles |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el modelo base Qwen2.5-0.5B-Instruct soporta hasta 32.768 tokens según su propia model card, dato no confirmado aquí) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B-Instruct soporta 32.768 tokens, aunque no se confirma en esta ficha) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizacion GGUF, AWQ, GPTQ, pero no se especifica en la informacion) |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar sobre el modelo base en transformers |
+| Formato de pesos | safetensors (PEFT/LoRA adapter) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5B parámetros. El entrenamiento se realizó en dos etapas secuenciales con la librería Post-Training Lab del propio autor. La primera etapa consistió en 5.600 actualizaciones de SFT sobre el dataset mixto de tool calling `uygarkurt/xlam-tool-calling-mixed`, con un tiempo de entrenamiento de 0,9 horas. La segunda etapa continuó ese adaptador SFT con 1.760 actualizaciones de OPD (on-policy distillation) durante 0,6 horas, usando como profesor congelado Qwen2.5-3B-Instruct: el estudiante aprende a partir de las probabilidades por token que el profesor asigna a las respuestas generadas por el propio estudiante.
+El adaptador se aplica sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5B parametros con atencion causal estandar. El adaptador LoRA modifica las capas del modelo base con matrices de bajo rango, manteniendo congelados los pesos originales. El entrenamiento se realizo con la libreria Post-Training Lab del autor y se divide en dos etapas sobre el dataset uygarkurt/xlam-tool-calling-mixed.
 
-La innovación técnica destacable es el uso de OPD sobre un adaptador ya afinado con SFT, en lugar de partir de cero. El objetivo declarado es doble: entrenar llamadas a herramientas estructuradas y enseñar al modelo a abstenerse cuando las herramientas ofrecidas no son relevantes. No se especifican en la información disponible detalles sobre la composición exacta del dataset, el número total de tokens de entrenamiento, ni si se aplicaron técnicas adicionales como DPO o RLHF. El profesor Qwen2.5-3B-Instruct es aproximadamente seis veces mayor que el estudiante, lo que sitúa la destilación en un régimen de compresión considerable.
+La primera etapa consistio en 5.600 actualizaciones de SFT (0,9 horas). La segunda etapa aplico on-policy distillation durante 1.760 actualizaciones (0,6 horas), donde el estudiante (el adaptador SFT) genera respuestas y aprende de las probabilidades por token del profesor congelado Qwen2.5-3B-Instruct. El objetivo declarado es entrenar tool calling estructurado y la abstencion cuando las herramientas ofrecidas son irrelevantes. El tiempo total de entrenamiento fue de 1,5 horas, excluyendo carga de modelos, preparacion de datos y evaluacion externa. No se especifica el rango del adaptador LoRA, el optimizador, la tasa de aprendizaje ni el numero de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-0.5B-Instruct.
-- *Tool calling* estructurado: genera llamadas a funciones en formato estructurado, evaluado con los conjuntos xLAM ETC (exact tool-call accuracy), xLAM FNA (function-name accuracy) y BFCL Single-turn FC.
-- Abstención ante herramientas irrelevantes: capacidad entrenada explícitamente para no emitir una llamada cuando las herramientas ofrecidas no encajan con la consulta (evaluada en los subconjuntos Relevance/Irrelevance).
-- Razonamiento básico y matemáticas elementales, limitado por el tamaño del modelo base (MMLU 39,60%, MATH-500 17,20%).
-- Seguimiento de instrucciones a nivel básico (IFEval 31,42% en precisión estricta a nivel de prompt).
-- No se documentan capacidades de visión, audio, *thinking mode* explícito ni soporte multilingüe más allá del inglés.
+- Generacion de texto conversacional en ingles.
+- Tool calling estructurado: genera llamadas a funciones en formato estructurado a partir de herramientas ofrecidas.
+- Abstencion ante herramientas irrelevantes: capacidad entrenada explicitamente para no invocar funciones cuando ninguna es adecuada.
+- Razonamiento basico y matematicas (evaluado en MMLU y MATH-500, con rendimiento limitado por el tamano del modelo).
+- Seguimiento de instrucciones (evaluado en IFEval).
+- No se documentan capacidades de vision, audio, agentes multi-paso ni modo thinking.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Prototipado de agentes con tool calling en entornos con recursos mínimos: el adaptador, cargado sobre Qwen2.5-0.5B-Instruct, permite experimentar con pipelines de llamadas a funciones en una GPU de consumo o incluso en CPU, sin necesidad de desplegar modelos de mayor tamaño.
-- Investigación sobre post-entrenamiento: sirve como caso de estudio reproducible de la combinación SFT + OPD con profesor congelado, útil para comparar metodologías de destilación en modelos pequeños.
-- Filtrado de consultas irrelevantes en asistentes con catálogo de herramientas fijo: la capacidad de abstención entrenada permite descartar consultas que no encajan con las funciones disponibles antes de invocar un modelo mayor, aunque los resultados publicados muestran una detección de irrelevancia baja (7,93%).
-- Evaluación comparativa de adaptadores LoRA: al existir un adaptador SFT previo del mismo autor, permite medir el efecto aislado de la fase OPD sobre las mismas métricas.
-- Docencia y demostraciones de tool calling: el tamaño reducido facilita ejecutar ejemplos en notebooks y entornos educativos con presupuesto de cómputo limitado.
-- Generación de texto conversacional básica en inglés: para tareas de chat simple donde no se requiera alta calidad ni razonamiento complejo, el modelo base de 0,5B ofrece latencia muy baja.
+- Clasificacion y enrutamiento de consultas con function calling: el adaptador puede decidir si una consulta debe activar una herramienta disponible o abstenerse, lo que resulta util en sistemas de enrutamiento donde la precision de la decision de invocar o no es critica. La metrica de Relevance del 100% en el conjunto evaluado sugiere buen comportamiento en esta tarea.
+- Prototipado rapido de asistentes con herramientas en entornos con recursos limitados: al ser un adaptador sobre un modelo de 0,5B, puede ejecutarse en CPU o en GPU de gama baja para validar flujos de tool calling antes de escalar a modelos mayores.
+- Filtrado de llamadas en pipelines de agentes: como primera etapa de un sistema multi-modelo, el adaptador puede descartar consultas que no requieren herramientas y derivar solo las relevantes a un modelo mayor, reduciendo coste.
+- Educacion e investigacion sobre post-entrenamiento: el modelo sirve como caso de estudio reproducible de SFT + OPD en GPU de consumo, con hiperparametros y tiempos documentados.
+- Integracion en asistentes de dominio acotado: para APIs con un conjunto fijo y pequeno de funciones, el adaptador puede generar las llamadas estructuradas necesarias con bajo coste de inferencia.
+- Evaluacion de abstención en produccion: util para medir y calibrar la tasa de falsos positivos en sistemas donde invocar una herramienta incorrecta tiene coste alto (por ejemplo, operaciones financieras o de control).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (porcentajes; la primera fila es el adaptador SFT inicial, la segunda el adaptador SFT + OPD actual):
+Resultados publicados en la model card (porcentajes). La primera fila es el adaptador SFT previo y la segunda el adaptador SFT + OPD actual.
 
-| Checkpoint | Step | MMLU | MATH-500 | IFEval | xLAM ETC | xLAM FNA | BFCL Single-turn FC | Relevance | Irrelevance | Tiempo (h) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| SFT inicial | SFT 5.600 | 39,42% | 18,00% | 31,24% | 78,99% | 96,86% | 53,04% | 83,33% | 49,46% | 0,9 |
-| SFT + OPD (este adaptador) | OPD 1.760 | 39,60% | 17,20% | 31,42% | 70,66% | 88,18% | 56,99% | 100,00% | 7,93% | 1,5 |
+| Checkpoint | MMLU | MATH-500 | IFEval | xLAM ETC | xLAM FNA | BFCL Single-turn FC | Relevance | Irrelevance |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| SFT (5.600) | 39,42% | 18,00% | 31,24% | 78,99% | 96,86% | 53,04% | 83,33% | 49,46% |
+| SFT + OPD (1.760) | 39,60% | 17,20% | 31,42% | 70,66% | 88,18% | 56,99% | 100,00% | 7,93% |
 
-Notas del autor: xLAM ETC es exactitud exacta de llamada a herramienta; xLAM FNA es exactitud del nombre de función. Las puntuaciones xLAM usan el split de test del dataset mixto, con 2.546 ejemplos evaluados y 743 descartados por el límite de 640 tokens de prompt. BFCL Single-turn FC agrega subconjuntos seleccionados de BFCL-v3 de un solo turno; Relevance e Irrelevance reportan los subconjuntos de relevancia seleccionados. IFEval usa precisión estricta a nivel de prompt. No se han publicado comparaciones con otros modelos en la información disponible.
+Notas: xLAM ETC es precision exacta de llamada a herramienta; xLAM FNA es precision del nombre de funcion. Las evaluaciones xLAM usan el split de test del dataset mixto con 2.546 ejemplos evaluados y 743 omitidos por el limite de 640 tokens de prompt. BFCL Single-turn FC agrega subconjuntos seleccionados de BFCL-v3 de un solo turno. IFEval usa precision estricta a nivel de prompt. Los resultados son agregados especificos del estudio. Se observa un empeoramiento notable en Irrelevance (de 49,46% a 7,93%) y en xLAM ETC (de 78,99% a 70,66%) tras la etapa OPD, mientras que Relevance y BFCL mejoran.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo base de 0,5B parámetros, en fp16 se requieren aproximadamente 1 GB de pesos, y en cuantizaciones de 8 o 4 bits, menos de 1 GB, aunque el adaptador LoRA añade una sobrecarga mínima.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM debería bastar para fp16; no se especifican modelos concretos en la información disponible.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna (RTX 3060, RTX 4060, etc.), aunque este dato no está confirmado en la documentación.
-- Opciones de despliegue: transformers con PEFT es el método documentado (librería `peft`); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 0,5B en fp16 requiere aproximadamente 1 GB; en cuantizacion de 4 bits, menos de 0,5 GB. El adaptador LoRA anade una cantidad marginal.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: transformers con PEFT (carga del adaptador sobre el modelo base), llama.cpp/Ollama tras fusionar el adaptador con el modelo base y convertir a GGUF, vLLM y TGI tras fusionar pesos.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento completo (SFT + OPD) requirio 1,5 horas en una GPU de consumo segun el estudio citado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tool calling | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (SFT + OPD) | 0,5B base + LoRA | no disponible | Entrenado (BFCL 56,99%) | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-0.5B-Instruct (base) | 0,5B | 32.768 tokens (según model card del base) | No específico | Apache 2.0 (según el modelo base) | Hugging Face |
-| Adaptador SFT previo del mismo autor | 0,5B base + LoRA | no disponible | Entrenado (BFCL 53,04%) | no disponible | Hugging Face |
+| Este adaptador (sobre Qwen2.5-0.5B-Instruct) | 0,5B | no disponible | Si, especializado con abstencion | no disponible | Hugging Face (PEFT) |
+| Qwen2.5-0.5B-Instruct (base) | 0,5B | 32.768 tokens (segun documentacion del modelo base) | Generico, no especializado | Apache 2.0 (modelo base) | Hugging Face |
+| Qwen2.5-3B-Instruct (profesor) | 3B | 32.768 tokens (segun documentacion del modelo base) | Generico | Apache 2.0 (modelo base) | Hugging Face |
+| Adaptador SFT previo del mismo autor | 0,5B | no disponible | Si, sin OPD | no disponible | Hugging Face (PEFT) |
 
-No se dispone de datos de benchmarks de modelos alternativos comparables en la información proporcionada, por lo que la comparativa se limita a las variantes del propio autor y al modelo base.
+La comparativa con modelos de la misma categoria (0,5B especializados en tool calling) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La detección de irrelevancia cae drásticamente con la fase OPD: del 49,46% al 7,93%, lo que implica que el modelo tiende a emitir llamadas a herramientas incluso cuando no son relevantes.
-- La exactitud exacta de llamada a herramienta (xLAM ETC) también empeora con OPD: del 78,99% al 70,66%, y la exactitud del nombre de función baja del 96,86% al 88,18%.
-- El rendimiento en razonamiento y matemáticas es bajo (MMLU 39,60%, MATH-500 17,20%), coherente con un modelo de 0,5B parámetros; no es adecuado para tareas que requieran razonamiento complejo.
-- El seguimiento de instrucciones es limitado (IFEval 31,42%).
-- Solo soporta inglés según la model card; no hay evidencia de capacidades multilingües.
-- La licencia no está disponible, lo que impide confirmar si el uso comercial está permitido; debe verificarse antes de cualquier despliegue en producción.
-- Riesgo de alucinación inherente a modelos pequeños, especialmente en generación libre de texto y en la selección de argumentos de funciones.
-- El límite de 640 tokens de prompt en la evaluación descartó 743 ejemplos del split de test, lo que sugiere limitaciones prácticas con prompts largos.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (2026-11-09), lo que indica ausencia de validación por parte de la comunidad.
-- Es un adaptador, no un modelo autónomo: requiere cargar el modelo base Qwen2.5-0.5B-Instruct y la librería PEFT.
+- El rendimiento en Irrelevance cae drasticamente tras la etapa OPD (de 49,46% a 7,93%), lo que indica que el adaptador puede invocar herramientas incluso cuando no son relevantes en muchos casos. Esto contradice parcialmente el objetivo declarado de abstencion y es un caveat importante para produccion.
+- La precision exacta de llamada a herramienta (xLAM ETC) empeora tras OPD (de 78,99% a 70,66%), aunque la precision del nombre de funcion tambien baja (de 96,86% a 88,18%).
+- El modelo base de 0,5B tiene capacidad limitada de razonamiento y conocimiento; MMLU del 39,6% y MATH-500 del 17,2% reflejan estas limitaciones.
+- Solo soporta ingles segun la model card.
+- La licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido. El modelo base Qwen2.5-0.5B-Instruct es Apache 2.0, pero el adaptador no especifica licencia.
+- Riesgo de alucinacion inherente a modelos de este tamano, especialmente en generacion de argumentos de funciones y en consultas fuera del dominio de entrenamiento.
+- El adaptador debe cargarse sobre el modelo base original; no es un modelo autonomo.
+- Las evaluaciones son agregados especificos del estudio con scripts propios, no comparables directamente con resultados publicos de benchmarks estandar.
+- El dataset de entrenamiento es mixto y propietario del autor; no se detalla su composicion ni su procedencia mas alla del nombre.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/uygarkurt/Qwen2.5-0.5B-Instruct-xlam-mixed-sft5600-opd1760-lora
-- Adaptador SFT previo: https://huggingface.co/uygarkurt/Qwen2.5-0.5B-Instruct-xlam-mixed-sft5600-lora
+- Modelo en Hugging Face: https://huggingface.co/uygarkurt/Qwen2.5-0.5B-Instruct-xlam-mixed-sft5600-opd1760-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Profesor congelado: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Modelo profesor: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Adaptador SFT previo: https://huggingface.co/uygarkurt/Qwen2.5-0.5B-Instruct-xlam-mixed-sft5600-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/uygarkurt/xlam-tool-calling-mixed
 - Repositorio Post-Training Lab: https://github.com/uygarkurt/post-training-lab
+- Preprint citado: https://doi.org/10.21203/rs.3.rs-11540864/v1

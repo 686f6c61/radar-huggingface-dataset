@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "anatolicvs/diffusion-pusht-rerun-20k",
+  "slug": "anatolicvs-diffusion-pusht-rerun-20k",
+  "author": "anatolicvs",
+  "url": "https://huggingface.co/anatolicvs/diffusion-pusht-rerun-20k",
+  "created_at": "2026-12-08T14:49:43.000Z",
+  "updated_at": "2026-12-08T14:50:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "imitation-learning",
+    "diffusion-policy",
+    "pusht",
+    "rerun",
+    "dataset:lerobot/pusht",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 262709062,
+  "parameters_human": "262.7M",
+  "storage_bytes": 1050862408,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "PushT, closed loop in gym-pusht",
+      "dataset": "PushT (seeds 100000 to 100499)",
+      "metric": "Success rate in percent, 500 episodes",
+      "value": 33.8
+    },
+    {
+      "task": "PushT, closed loop in gym-pusht",
+      "dataset": "PushT (seeds 100000 to 100499)",
+      "metric": "Mean of the maximum reward of an episode",
+      "value": 0.8497
+    }
+  ],
+  "sources": []
+}

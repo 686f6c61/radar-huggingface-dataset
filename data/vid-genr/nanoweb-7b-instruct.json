@@ -5,13 +5,14 @@
   "author": "vid-GENR",
   "url": "https://huggingface.co/vid-GENR/NanoWeb-7B-Instruct",
   "created_at": "2026-10-23T18:44:54.000Z",
-  "updated_at": "2026-10-24T23:40:08.000Z",
+  "updated_at": "2026-12-08T03:19:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "safetensors",
     "gguf",
     "web-agent",
     "browser-agent",
@@ -26,16 +27,17 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 324,
+  "downloads_30d": 344,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",
-  "storage_bytes": 22147746176,
-  "storage_human": "22.1 GB",
+  "storage_bytes": 22483931217,
+  "storage_human": "22.5 GB",
   "context_length": 32768,
   "base_model": "Qwen/Qwen2.5-7B-Instruct",
   "formats": [
-    "gguf"
+    "gguf",
+    "safetensors"
   ],
   "is_conversational": true,
   "gated": false,

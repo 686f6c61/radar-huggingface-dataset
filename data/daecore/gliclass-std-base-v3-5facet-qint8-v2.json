@@ -48,31 +48,5 @@
   "renamed_to": "Daecore/gliclass-knowledge-classifier-v2",
   "renamed_at": "2026-11-11T02:35:10.727Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "The Quiz Widget - BookWidgets",
-      "url": "https://www.bookwidgets.com/widget-library/quiz",
-      "snippet": "Assess students’ understanding of language grammar with an interactive Quiz. Utilize a combination of question types to identify …"
-    },
-    {
-      "title": "GitHub - Knowledgator/GLiClass: Generalist and Lightweight Model for ...",
-      "url": "https://github.com/Knowledgator/GLiClass",
-      "snippet": "GLiClass supports incremental, multi-session text classification over a decoder-KV model. Instead of re-encoding the full document on every update, it maintains a persistent KV cache per session and runs the scorer only when a pluggable strategy decides classification should fire."
-    },
-    {
-      "title": "BookWidgets - The perfect content creation tool for teachers in the ...",
-      "url": "https://www.bookwidgets.com/",
-      "snippet": "Transform paper worksheets to interactive quizzes and assignments, rich with multimedia. More into educational learning games? …"
-    },
-    {
-      "title": "GLiCLass-V3 - a knowledgator Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/knowledgator/gliclass-v3",
-      "snippet": "Models for zero-shot text classification that are up to 50 times faster than Cross-Encoders and show the same or higher accuracy."
-    },
-    {
-      "title": "Quiz Widgets - Build Custom Assessments & Interactive Content",
-      "url": "https://embeddable.co/use-cases/interactive-quizzes",
-      "snippet": "Create engaging quiz widgets with AI. Build personality quizzes, assessments, and interactive content that educates and captures …"
-    }
-  ]
+  "sources": []
 }

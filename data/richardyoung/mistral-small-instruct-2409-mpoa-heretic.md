@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Mistral-Small-Instruct-2409-MPOA-heretic es un ajuste fino (fine-tune) del modelo Mistral-Small-Instruct-2409 de Mistral AI, publicado por el usuario richardyoung en Hugging Face. Se trata de una variante "abliterated" o "decensored", es decir, un modelo al que se le ha aplicado una técnica de modificación de pesos (denominada MPOA en el nombre y etiquetada como "heretic") para eliminar o reducir los mecanismos de rechazo y censura del modelo original, de modo que responda a peticiones que el modelo base declinaría.
+Mistral-Small-Instruct-2409-MPOA-heretic es un ajuste fino del modelo Mistral-Small-Instruct-2409 (22.000 millones de parametros) publicado por el usuario richardyoung en Hugging Face. El sufijo "heretic" indica que se ha aplicado una tecnica de "abliteration" o decensurado destinada a eliminar los mecanismos de rechazo y alineacion de seguridad del modelo original, de modo que responda a peticiones que el modelo base rechazaria. El sufijo MPOA hace referencia a la metodologia de modificacion de pesos empleada por el autor para conseguir ese efecto de forma reproducible.
 
-El modelo base, Mistral-Small-Instruct-2409, es un transformer denso de aproximadamente 22.200 millones de parámetros (22,247 mil millones según los pesos en safetensors), con una ventana de contexto de 128.000 tokens según la documentación pública de Mistral AI, aunque este dato no se confirma en la información proporcionada del repositorio. El ajuste conserva la arquitectura, tokenizador (mistral-common) y capacidades multilingües del original, cubriendo inglés, francés, alemán, español, italiano, portugués, chino, japonés, ruso y coreano.
+El modelo hereda la arquitectura transformer densa y el contexto de 128.000 tokens del Mistral Small 3 original, con 22.200 millones de parametros en formato safetensors y licencia MRL (Mistral Research License) heredada del modelo base. Su interes practico reside en que permite estudiar el comportamiento de un modelo "desalineado" a escala de 22B, comparar respuestas antes y despues del decensurado y evaluar hasta que punto las tecnicas de abliteration preservan las capacidades generales del modelo original.
 
-La relevancia de esta ficha radica en que documenta una modificación no oficial de un modelo de pesos abiertos con licencia restrictiva (Mistral Research License), orientada a investigación sobre alineación, robustez y comportamiento de modelos sin salvaguardas. Es importante señalar que el repositorio no incluye una model card descriptiva del proceso de modificación, ni benchmarks, ni detalles del dataset o método empleado más allá de las etiquetas.
+Es relevante ahora porque la comunidad investigadora necesita referencias reproducibles de modelos sin alineacion para estudiar robustez, seguridad y evaluacion de sesgos. No obstante, su acceso esta restringido en Hugging Face (gated) y su licencia impone restricciones al uso comercial, lo que limita su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Mistral-Small-Instruct-2409); detalles exactos no disponibles en la informacion proporcionada |
-| Parametros totales | 22.247.282.688 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Mistral-Small-Instruct-2409 declara 128k tokens segun documentacion publica de Mistral AI, no confirmado en este repositorio) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; los pesos se distribuyen en safetensors (presumiblemente BF16/FP16, no confirmado) |
+| Arquitectura | Transformer denso (derivado de Mistral Small 3 / Mistral-Small-Instruct-2409) |
+| Parametros totales | 22.247.282.688 (22,2B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Mistral Small 3 soporta 32k tokens; la model card no lo confirma) |
+| Tipos de cuantizacion | no disponible (repo en safetensors; se asume compatibilidad con cuantizacion estandar al ser un transformer denso, pero no se documenta) |
 | Idiomas soportados | en, fr, de, es, it, pt, zh, ja, ru, ko |
-| Licencia | MRL (Mistral Research License 0.1), etiquetada como "other" |
-| Formato de pesos | safetensors (libreria declarada: vllm) |
+| Licencia | mrl (Mistral Research License, heredada del modelo base) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 44,5 GB |
+| Libreria declarada | vllm |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del Mistral-Small-Instruct-2409, un transformer denso de 22.200 millones de parámetros desarrollado por Mistral AI. La información disponible no detalla la arquitectura interna más allá de la herencia del modelo base: atención con RoPE, tokenizador mistral-common y soporte multilingüe nativo para diez idiomas. El repositorio no incluye documentación sobre capas, dimensiones ocultas, número de cabezas de atención ni configuración de ventana deslizante.
+El modelo parte de Mistral-Small-Instruct-2409, un transformer denso de 22.200 millones de parametros entrenado por Mistral AI. Sobre esa base, el autor aplica una tecnica de modificacion directa de pesos (denominada MPOA en el nombre del modelo) orientada a eliminar las direcciones de activacion asociadas al rechazo de peticiones, un procedimiento conocido en la comunidad como abliteration. El resultado es un modelo que conserva la estructura y los pesos mayoritarios del original pero con las capas de rechazo suprimidas.
 
-Respecto al entrenamiento, la model card no describe el dataset, el número de tokens, ni si se emplearon técnicas de RLHF, DPO o SFT. Las etiquetas "heretic", "abliterated", "decensored" y "MPOA" sugieren una intervención sobre los pesos del modelo original para suprimir direcciones de activación asociadas al rechazo (técnica habitual en modelos "abliterated"), pero no se aporta metodología, hiperparámetros ni evaluación del proceso. Tampoco se especifica si hubo entrenamiento adicional o únicamente edición de pesos. No hay información sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+No se dispone de informacion sobre el volumen de datos adicionales, el proceso de entrenamiento posterior ni si se empleo RLHF o DPO adicional tras la modificacion. La model card no detalla la composicion del dataset ni el numero de tokens utilizados en el ajuste. Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio procedimiento de decensurado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas del modelo base Mistral-Small-Instruct-2409.
-- Generación de código y matemáticas, presumiblemente conservadas del modelo original (no verificado en este repositorio).
-- Soporte multilingüe para inglés, francés, alemán, español, italiano, portugués, chino, japonés, ruso y coreano.
-- Comportamiento "decensored": se espera que responda a peticiones que el modelo base rechazaría, aunque no se documenta el grado de supresión de rechazos ni se aportan evaluaciones.
-- Tool calling / function calling: no confirmado en la información proporcionada; el modelo base lo soporta según documentación de Mistral AI, pero no se verifica en este ajuste.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en este repositorio.
-- Modo "thinking", visión o audio: no disponible.
+- Generacion de texto y conversacion multi-turno en diez idiomas (ingles, frances, aleman, espanol, italiano, portugues, chino, japones, ruso y coreano).
+- Razonamiento general y respuesta a instrucciones, heredado del modelo base Mistral-Small-Instruct-2409.
+- Generacion de codigo y matematicas a nivel de modelo de 22B, sin garantias especificas documentadas en la model card.
+- Respuesta a peticiones que el modelo base rechazaria, gracias al proceso de decensurado (abliteration).
+- Soporte de tool calling y function calling heredado del modelo base (no confirmado explicitamente en la model card).
+- Capacidades de agente y razonamiento multi-paso limitadas por el contexto efectivo, que no se documenta.
+- Compatibilidad con vLLM para despliegue de alto rendimiento.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo varía el comportamiento de un LLM al eliminar mecanismos de rechazo, comparando respuestas con el modelo base en conjuntos de prompts sensibles.
-- Evaluación de robustez de filtros: útil para probar sistemas de moderación y clasificadores de contenido frente a un modelo que presumiblemente genera respuestas que el original bloquearía.
-- Red teaming controlado: empleo en entornos aislados para identificar categorías de prompts problemáticos y diseñar salvaguardas externas.
-- Experimentos de interpretabilidad: análisis de direcciones de activación y representaciones internas tras la modificación de pesos, comparando con el modelo original.
-- Generación creativa sin restricciones en entornos de investigación: escritura de ficción o guiones con temáticas que el modelo base podría declinar, siempre bajo la licencia de investigación.
-- Estudio de degradación de capacidades: medir si la modificación de pesos afecta a tareas estándar (razonamiento, código, matemáticas) respecto al Mistral-Small-Instruct-2409 original.
-- Docencia e investigación académica: uso en laboratorios para ilustrar técnicas de "abliteration" y sus efectos sobre el comportamiento del modelo.
+- Investigacion sobre seguridad y alineacion: permite comparar las respuestas del modelo base frente a las del modelo decensurado para estudiar que tipo de peticiones se rechazan y como cambia el comportamiento tras la abliteration.
+- Evaluacion de robustez de filtros: util para probar clasificadores de contenido y sistemas de moderacion frente a un modelo que no aplica rechazo por defecto.
+- Analisis de sesgos y toxicidad: al eliminar la capa de rechazo, el modelo puede revelar sesgos latentes que el modelo base ocultaba tras negativas, lo que facilita su estudio academico.
+- Generacion de texto creativo sin restricciones: escritura de ficcion, guiones o narrativa que requiera tematicas adultas o controvertidas, siempre que se cumpla la licencia MRL y la legislacion aplicable.
+- Experimentacion con tecnicas de edicion de pesos: sirve como caso de estudio reproducible de la metodologia MPOA y de la abliteration en modelos de 22B.
+- Despliegue en entornos de investigacion controlados: con vLLM y GPU de centro de datos, para ejecutar experimentos por lotes sobre prompts sensibles sin las negativas del modelo alineado.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +55,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 44,5 GB solo para pesos (22.247 millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; se recomienda al menos 48-80 GB de VRAM para contexto moderado.
-- Cuantización a 8 bits: alrededor de 22-24 GB de VRAM, viable en una RTX 4090 (24 GB) con contexto limitado o en A100 40 GB.
-- Cuantización a 4 bits: alrededor de 12-14 GB de VRAM, viable en GPUs consumer como RTX 4080/4090, aunque la calidad puede degradarse; no se distribuyen pesos GGUF en el repositorio.
-- GPUs recomendadas: A100 80 GB, H100 80 GB para BF16 sin cuantizar; A100 40 GB o RTX 4090 para cuantización 8 bits; GPUs consumer de 24 GB para 4 bits.
-- Opciones de despliegue: la librería declarada es vLLM; también sería compatible con TGI y, previsiblemente, con llama.cpp/Ollama tras conversión a GGUF (no incluida en el repositorio).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: en precision FP16/BF16 el modelo requiere aproximadamente 44,5 GB de VRAM solo para los pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits alrededor de 23 GB; en 4 bits alrededor de 12-13 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o L40S 48 GB para FP16; A100 40 GB o RTX 6000 Ada para 8 bits; RTX 4090 24 GB para cuantizacion de 4-8 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizacion de 4 bits o 8 bits, con contexto reducido.
+- Opciones de despliegue: vLLM (libreria declarada en el repo), llama.cpp y Ollama para cuantizaciones GGUF (no incluidas en el repo), TGI si se convierte el formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Mistral-Small-Instruct-2409-MPOA-heretic (este) | 22,2B | No disponible en el repo (base declara 128k) | MRL (solo investigación) | Fine-tune "decensored" no oficial, sin benchmarks |
-| Mistral-Small-Instruct-2409 (base) | 22,2B | 128k segun Mistral AI | MRL (solo investigación) | Modelo oficial con alineación y evaluaciones publicadas por Mistral AI |
-| Mistral-Nemo-Instruct-2407 | 12B | 128k segun Mistral AI | Apache 2.0 | Alternativa oficial de menor tamaño y licencia permisiva |
-| Qwen2.5-14B-Instruct | 14B | 128k segun documentacion de Qwen | Apache 2.0 | Alternativa permisiva con buen rendimiento en código y multilingüe |
-
-Los datos de contexto y licencia de los modelos comparables provienen de documentación pública de sus desarrolladores; no se dispone de benchmarks comparativos específicos de este ajuste.
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| Mistral-Small-Instruct-2409-MPOA-heretic | 22,2B | no disponible | MRL | Gated | Version decensurada del Mistral Small |
+| Mistral-Small-Instruct-2409 (base) | 22,2B | 32k (segun Mistral) | MRL | Abierto en HF | Modelo original alineado |
+| Mistral-Small-3.1-24B-Instruct | 24B | 128k (segun Mistral) | Apache 2.0 | Abierto en HF | Generacion posterior, licencia permisiva |
+| Gemma-2-27B-it | 27B | 8k | Gemma License | Abierto en HF | Alternativa densa de Google |
 
 ## Limitaciones y advertencias
 
-- La licencia MRL (Mistral Research License 0.1) restringe el uso a fines de investigación; no permite uso comercial sin licencia adicional de Mistral AI.
-- El modelo es un ajuste no oficial: no está respaldado ni validado por Mistral AI, y el autor no documenta el método MPOA ni sus efectos.
-- La supresión de rechazos puede incrementar el riesgo de generar contenido dañino, ilegal o sesgado; requiere filtros externos en cualquier despliegue.
-- Riesgo de alucinación inherente al modelo base, potencialmente agravado por la modificación de pesos no evaluada.
-- No se han publicado benchmarks que cuantifiquen la degradación o mejora de capacidades respecto al modelo original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por la comunidad.
-- No se distribuyen pesos cuantizados (GGUF, AWQ, GPTQ) ni se documenta compatibilidad con llama.cpp u Ollama.
-- El prompt de acceso restringido (gated) exige aceptar la licencia MRL antes de descargar.
-- Posibles sesgos heredados del corpus de entrenamiento del modelo base, no evaluados en este ajuste.
+- El proceso de abliteration elimina los rechazos de seguridad, por lo que el modelo puede generar contenido danino, ilegal o toxico sin filtro. No es apto para aplicaciones de cara al publico sin moderacion externa.
+- Riesgo elevado de alucinacion, comun en modelos de esta escala y agravado por la falta de documentacion sobre el ajuste posterior.
+- La licencia MRL (Mistral Research License) restringe el uso comercial; es necesario revisar sus terminos antes de cualquier despliegue productivo.
+- El acceso esta restringido en Hugging Face y requiere aceptar condiciones, lo que anade friccion para su uso.
+- No se documenta la longitud de contexto efectiva ni el impacto del decensurado en las capacidades generales (posible degradacion en razonamiento o codigo).
+- Sesgos conocidos: hereda los sesgos del modelo base y puede amplificarlos al no aplicar rechazo.
+- La fecha de creacion del repositorio (2026) y la referencia arXiv del tag no han podido verificarse en la informacion proporcionada.
+- No se ofrecen garantias de soporte, mantenimiento ni actualizaciones por parte del autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-MPOA-heretic
+- Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-MPOA-heretic
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-Instruct-2409
-- Licencia MRL 0.1: https://mistral.ai/licenses/MRL-0.1.md
-- Contacto de licencias Mistral AI: https://mistral.ai/contact/
+- Referencia arXiv indicada en los tags: arxiv:2611.17846 (no verificada)

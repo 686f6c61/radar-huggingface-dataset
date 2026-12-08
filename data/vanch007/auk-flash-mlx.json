@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Willkommen beim Coppenrath Verlag",
-      "url": "https://www.coppenrath.de/",
-      "snippet": "Coppenrath Verlag Ungewöhnlich anders und voller Überraschungen: unser Verlagsprogramm vom Pappbilderbuch bis zur …"
-    },
-    {
-      "title": "Willkommen bei Coppenrath Feingebäck",
-      "url": "https://coppenrath-feingebaeck.de/",
-      "snippet": "Die Liebe zum Gebäck liegt bei Coppenrath in der Familie – schon in der siebten Generation. Seit 200 Jahren verstehen wir uns auf …"
-    },
-    {
-      "title": "Goldstücke Brötchen ofenfrisch & knusprig » Coppenrath & Wiese",
-      "url": "https://www.coppenrath-wiese.de/",
-      "snippet": "© Conditorei Coppenrath & Wiese Kontakt Compliance LkSG Nutzungsbestimmungen Impressum Datenschutzhinweis Privatsphäre …"
-    },
-    {
-      "title": "Coppenrath & Wiese Produkte » Torten & Kuchen vom Conditor",
-      "url": "https://www.coppenrath-wiese.de/produkte/alle-podukte.aspx",
-      "snippet": "Entdecken Sie die Produktwelt von der Conditorei Coppenrath & Wiese Torten, Kuchen, Brötchen & Desserts im Überblick Jetzt …"
-    },
-    {
-      "title": "Marken und Produkte vom Coppenrath Verlag",
-      "url": "https://www.coppenrath.de/marken-produkte",
-      "snippet": "Die Bücher, Taschen, Deko- und Papeterie-Artikel von Coppenrath & Die Spiegelburg haben alle etwas gemeinsam: die Liebe zum …"
-    }
-  ]
+  "sources": []
 }

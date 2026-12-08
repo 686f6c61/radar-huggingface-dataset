@@ -2,90 +2,87 @@
 
 ## Resumen
 
-NSDL 7B (SFT) es un ajuste fino supervisado del modelo vision-lenguaje Qwen2.5-VL-7B-Instruct, desarrollado por Xincheng Tan, Ke Wang, Yining Di y Minfeng Zhu en el contexto del articulo "NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning" (preprint arXiv, 2026). El modelo esta disenado especificamente para planificacion de tareas en entornos multi-robot, combinando percepcion visual con razonamiento simbolico para descomponer objetivos en acciones ejecutables por distintos agentes roboticos.
+NSDL 7B (SFT) es un checkpoint de investigacion publicado por Xincheng Tan, Ke Wang, Yining Di y Minfeng Zhu, asociado al articulo "NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning" (arXiv:2611.16671). Se trata de un ajuste fino supervisado (SFT) del modelo vision-lenguaje Qwen2.5-VL-7B-Instruct, orientado a la planificacion de tareas en entornos multi-robot, concretamente a la fila principal del conjunto de datos LOCUS.
 
-Se trata de un checkpoint derivado del split de entrenamiento LOCUS, con la entrada visual limitada a 524288 pixeles durante el ajuste. Los pesos se almacenan en bfloat16 con un total de 8.292.166.656 parametros y un repositorio de 16,6 GB distribuido en cuatro ficheros safetensors. La licencia es Apache-2.0, heredada del modelo base.
+El modelo parte de la arquitectura transformer multimodal de Qwen2.5-VL-7B-Instruct y conserva su tokenizador, su plantilla de chat y su configuracion de generacion. El ajuste se realizo sobre el split de entrenamiento de LOCUS con la entrada visual limitada a 524.288 pixeles, y los pesos se almacenan en bfloat16, que es el tipo de dato que emplea el cargador de evaluacion del repositorio oficial.
 
-Su relevancia radica en que ejemplifica el uso de modelos VLM de tamano medio (7B) como nucleo de razonamiento dentro de arquitecturas neuro-simbolicas para robotica, un area donde los modelos especializados y reproducibles son escasos. No obstante, el modelo esta pensado para ejecutarse con el codigo especifico del repositorio NSDL y no como un asistente generalista.
+Su relevancia es acotada pero clara: no es un modelo de proposito general, sino un artefacto reproducible para evaluar la propuesta neuro-simbolica de division del trabajo entre robots del articulo. Con 40 descargas y 0 likes en el momento de la consulta, es un checkpoint de investigacion con una comunidad practicamente inexistente fuera del equipo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (Qwen2.5-VL), ajuste fino supervisado |
-| Parametros totales | 8.292.166.656 (~8,3 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal vision-lenguaje (Qwen2.5-VL) |
+| Parametros totales | 8.292.166.656 (8,29 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No se publican cuantizaciones oficiales; los pesos se distribuyen en bfloat16 (cuantizacion posible via herramientas externas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bfloat16, 4 shards) |
+| Formato de pesos | safetensors (4 shards, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-VL-7B-Instruct, un transformer multimodal que procesa imagenes y texto conjuntamente mediante un encoder visual y un decodificador de lenguaje. Sobre esta base se aplico un ajuste fino supervisado (SFT) utilizando el split de entrenamiento del dataset LOCUS, con la resolucion de entrada visual limitada a 524288 pixeles. Los pesos se guardan en bfloat16, el mismo dtype que emplea el cargador de evaluacion del repositorio.
+El modelo hereda la arquitectura de Qwen2.5-VL-7B-Instruct: un transformer denso de aproximadamente 8,29 mil millones de parametros con un codificador visual integrado y capacidad de procesar entradas de imagen y texto de forma conjunta. No se trata de un modelo de mezcla de expertos ni de una arquitectura hibrida SSM; la model card no documenta modificaciones estructurales sobre el modelo base.
 
-El entrenamiento esta orientado a la tarea de planificacion multi-robot dentro del marco NSDL (Neuro-Symbolic Division of Labor), que combina el VLM con componentes simbolicos para dividir el trabajo entre robots. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales; esa informacion debe consultarse en el articulo arXiv y en el repositorio de codigo.
+El entrenamiento consistio en un ajuste fino supervisado (SFT) sobre el split de entrenamiento del conjunto LOCUS, con la entrada del VLM limitada a 524.288 pixeles. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas adicionales de RLHF o DPO. Tampoco se documentan innovaciones tecnicas propias mas alla de la propuesta neuro-simbolica descrita en el articulo, que combina el modelo con un componente simbolico de planificacion y evaluacion (el repositorio incluye scripts como `scripts/eval_lnsdl_agentic_viki_l2.py`).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal a partir de entradas imagen-texto.
-- Planificacion de tareas multi-robot: descomposicion de objetivos en acciones asignables a distintos agentes.
-- Razonamiento neuro-simbolico integrado con el pipeline NSDL del repositorio oficial.
-- Procesamiento de imagenes con limite de 524288 pixeles en el ajuste.
-- Conversacion multi-turno (tag `conversational`).
-- Compatibilidad con text-generation-inference y endpoints compatibles (tags del repositorio).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, vision adicional o audio: no disponible.
+- Generacion de texto e imagen-a-texto (pipeline `image-text-to-text`), heredada de Qwen2.5-VL-7B-Instruct.
+- Planificacion de tareas multi-robot, el dominio para el que fue ajustado.
+- Razonamiento agentico de multiples pasos, segun el script de evaluacion `eval_lnsdl_agentic_viki_l2.py` del repositorio.
+- Soporte de tool calling / function calling: no documentado explicitamente en la informacion disponible, aunque el modelo base Qwen2.5-VL-7B-Instruct lo soporta.
+- Capacidades multilingues: no documentadas en la model card; se heredan las del modelo base, sin confirmacion oficial.
+- Capacidad de vision con entrada limitada a 524.288 pixeles durante el entrenamiento.
+- No se documentan modos especiales como thinking mode, audio o decodificacion especulativa.
 
 ## Casos de uso
 
-- Planificacion de misiones multi-robot en almacenes: el modelo recibe imagenes del entorno y un objetivo de alto nivel, y genera una secuencia de subtareas asignadas a cada robot, aprovechando su entrenamiento especifico en division del trabajo.
-- Investigacion en robotica neuro-simbolica: sirve como modulo de razonamiento visual dentro del pipeline NSDL para reproducir los experimentos del articulo (Tabla II, Tabla III, Figura 3).
-- Evaluacion comparativa de planificadores: al ser un checkpoint reproducible con hashes verificables, permite replicar resultados frente a otros planificadores en el benchmark LOCUS.
-- Prototipado de agentes colaborativos: integrado via `scripts/eval_lnsdl_agentic_viki_l2.py`, facilita experimentar con agentes que coordinan varios robots en simulacion.
-- Generacion de instrucciones paso a paso a partir de escenas visuales: util en entornos donde un operador humano necesita traduccion de una imagen a un plan de accion estructurado.
-- Base para ajustes posteriores en dominios roboticos especificos: al derivar de Qwen2.5-VL-7B-Instruct con licencia Apache-2.0, puede reentrenarse para nuevas flotas o tareas.
-- Docencia y divulgacion: ejemplo didactico de SFT sobre un VLM para una tarea concreta con codigo y pesos abiertos.
+- Investigacion en planificacion multi-robot: el modelo sirve como componente de percepcion y propuesta de planes dentro de la arquitectura NSDL descrita en el articulo, combinado con el modulo simbolico del repositorio oficial.
+- Reproduccion de resultados del articulo: permite regenerar las tablas II y III y la figura 3 del paper ejecutando el script de evaluacion incluido en el repositorio, con las mismas flags documentadas.
+- Benchmarking de planificacion de tareas: util como linea base SFT frente a variantes neuro-simbolicas o a otros modelos vision-lenguaje en el conjunto LOCUS.
+- Prototipado de interfaz vision-lenguaje para robots: dado que acepta imagen y texto, puede emplearse para interpretar escenas capturadas por camaras y traducirlas a instrucciones de tarea, siempre dentro del dominio de entrenamiento.
+- Analisis de division del trabajo: permite estudiar como reparte tareas entre agentes cuando se le presentan multiples robots y un objetivo comun, en un entorno controlado de laboratorio.
+- Docencia y experimentacion academica: al ser Apache-2.0 y de tamano medio (8,29 mil millones de parametros), es viable para ejercicios de ajuste fino y evaluacion en cursos de robótica o IA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las Tablas II y III y a la Figura 3 del articulo arXiv para los resultados del checkpoint, pero no incluye cifras en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas II y III y a la figura 3 del articulo arXiv:2611.16671, pero no reproduce las cifras en la ficha de Hugging Face.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 16,6 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para inferencia comoda.
-- En cuantizacion de 8 bits: en torno a 8-9 GB de pesos; en 4 bits, en torno a 4-5 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para produccion; RTX 4090 (24 GB) viable en bfloat16 con batch pequeno.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en bfloat16; en GPUs de 12-16 GB requeriria cuantizacion.
-- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (tag del repo); vLLM, llama.cpp u Ollama no estan confirmados para esta variante.
+- VRAM estimada para inferencia en bfloat16: en torno a 16-17 GB solo para pesos, mas memoria para activaciones y cache KV; se recomienda un minimo de 24 GB para uso comodo.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 con margen ajustado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bfloat16; en GPUs de 16 GB requeriria cuantizacion a 8 bits o inferior mediante herramientas externas, no publicadas por el autor.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible` en Hugging Face); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI mas alla del tag mencionado.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NSDL 7B (SFT) | ~8,3 B | no disponible | Planificacion multi-robot (VLM) | Apache-2.0 | Hugging Face + repo NSDL |
-| Qwen2.5-VL-7B-Instruct | ~8,3 B | no disponible | VLM generalista | Apache-2.0 | Hugging Face oficial |
-| Alternativas especializadas en robotica VLM | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NSDL 7B (SFT) | 8,29 mil millones | No disponible | Planificacion multi-robot (SFT sobre LOCUS) | Apache-2.0 | Hugging Face, 40 descargas |
+| Qwen2.5-VL-7B-Instruct | ~8,3 mil millones | No disponible en esta ficha | Vision-lenguaje de proposito general | Apache-2.0 | Ampliamente disponible |
+| Modelos de planificacion multi-robot comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion directa con otros planificadores multi-robot no puede establecerse con los datos disponibles; el articulo NSDL es la referencia para dicha comparacion.
+La comparacion mas directa es con el modelo base Qwen2.5-VL-7B-Instruct, del que NSDL 7B (SFT) es un ajuste fino especializado. No se dispone de datos de rendimiento comparativo entre ambos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito especifico: no esta pensado como asistente general; su rendimiento fuera del dominio LOCUS/multi-robot no esta validado.
-- Dependencia del codigo del repositorio NSDL: la model card indica explicitamente que debe cargarse y ejecutarse con `nsdl/` y `scripts/eval_lnsdl_agentic_viki_l2.py`; su uso con otros pipelines puede dar resultados distintos.
-- Sesgos: no documentados en la informacion proporcionada; al heredar de Qwen2.5-VL, puede arrastrar sesgos del modelo base y del dataset LOCUS.
-- Riesgo de alucinacion: no cuantificado; en planificacion robotica, una accion erronea puede tener consecuencias fisicas, por lo que se recomienda validacion simbolica.
-- Limitaciones de contexto e idioma: no disponibles; el limite de 524288 pixeles en el ajuste restringe la resolucion de entrada respecto al modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar la licencia del dataset LOCUS para usos derivados.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema minimo, sin validacion comunitaria.
-- Fechas del repositorio (creado y actualizado en noviembre de 2026) coherentes con un preprint de 2026; conviene confirmar la publicacion final del articulo.
+- Checkpoint de investigacion: no esta pensado como producto; su uso en produccion requiere validacion propia.
+- Dominio estrecho: ajustado sobre LOCUS para planificacion multi-robot; su rendimiento fuera de ese dominio no esta documentado y probablemente degrade.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion.
+- Sesgos conocidos: no documentados; se heredan los del modelo base Qwen2.5-VL-7B-Instruct, no evaluados en esta ficha.
+- Idiomas: no se especifican en la model card; no se garantiza un comportamiento multilingue equivalente al del modelo base.
+- Contexto: la longitud de contexto no se documenta; la entrada visual esta limitada a 524.288 pixeles, lo que restringe la resolucion efectiva de imagenes.
+- Dependencia del codigo del autor: la evaluacion correcta requiere el repositorio https://github.com/Xincheng-Tan/NSDL y sus flags especificas.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- Fecha de publicacion adelantada (noviembre de 2026) y referencia arXiv:2611.16671: conviene verificar la vigencia del articulo y del repositorio antes de basar trabajo en ellos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/XinchengTan/nsdl-7b-sft-locus
-- Codigo NSDL: https://github.com/Xincheng-Tan/NSDL
+- Modelo en Hugging Face: https://huggingface.co/XinchengTan/nsdl-7b-sft-locus
+- Articulo: https://arxiv.org/abs/2611.16671
+- Codigo: https://github.com/Xincheng-Tan/NSDL
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Articulo arXiv: referencia "NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning" (Tan, Wang, Di, Zhu, 2026); enlace directo no disponible en la informacion proporcionada.

@@ -2,101 +2,91 @@
 
 ## Resumen
 
-QuantOsimo Maths Marking Model v1 es un ajuste fino de `microsoft/phi-3-mini-4k-instruct` orientado a la correccion automatica de respuestas de matematicas del curriculo britanico (GCSE, AS-Level y A-Level). Dado un enunciado, la respuesta del alumno y el esquema de puntuacion oficial (mark scheme), el modelo asigna la puntuacion y genera retroalimentacion con estilo de examinador. Lo desarrolla Samuel Osagiede (usuario Osam-2025) y se publica bajo licencia Apache 2.0.
+QuantOsimo Maths Marking Model v1 es un adaptador LoRA de tipo research prototype desarrollado por el usuario Osam-2025 sobre la copia de Unsloth de Phi-3.5-mini-instruct. Fue entrenado con preguntas de matematicas de los curriculos britanicos GCSE, AS-Level y A-Level junto con sus esquemas oficiales de correccion (mark schemes) de las juntas AQA, Pearson Edexcel y OCR. El objetivo declarado es la investigacion en evaluacion automatizada y modelado de criterios de correccion, no el despliegue en produccion.
 
-El modelo parte de la arquitectura Phi-3-mini, un transformer denso de 3.800 millones de parametros con una ventana de contexto de 4.096 tokens. El ajuste fino se realizo sobre 5.421 ejemplos extraidos de 587 examenes oficiales de AQA, Edexcel y OCR entre 2018 y 2025. El repositorio ocupa 0,1 GB, lo que sugiere pesos en precision reducida o un subconjunto de los mismos.
+El adaptador entrena el formato y la redaccion de preguntas y esquemas de correccion, pero no contiene ninguna respuesta de estudiante ni nota asignada en sus ejemplos de entrenamiento. Esto significa que no ha sido entrenado para comparar una respuesta de alumno con un mark scheme, y cualquier capacidad de correccion aparente no ha sido medida. El propio autor advierte que el modelo no se usa en la aplicacion QuantOsimo, que recurre a modelos alojados en Groq y Claude.
 
-Su relevancia es acotada pero concreta: es uno de los pocos ajustes finos publicos especializados en evaluacion automatizada de matematicas con esquemas de puntuacion reales, un nicho con demanda creciente en plataformas EdTech. No obstante, la evaluacion publicada se realizo sobre material incluido en el entrenamiento, por lo que sus cifras de rendimiento no deben interpretarse como capacidad de generalizacion.
+Con 4.878 ejemplos de entrenamiento procedentes de 587 examenes pasados entre 2018 y 2025, el adaptador es un artefacto de investigacion de bajo coste (entrenado en una sola Tesla T4 en 134 minutos) que ilustra el uso de LoRA sobre modelos pequenos para tareas educativas especializadas, pero cuyas limitaciones metodologicas estan documentadas de forma notablemente honesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Phi-3-mini) |
-| Parametros totales | 3.800 millones (heredados del modelo base) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 4.096 tokens (heredada del modelo base) |
-| Tipos de cuantizacion | no disponible (el autor no documenta variantes) |
-| Idiomas soportados | ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA sobre transformer decoder-only (Phi-3.5-mini-instruct) |
+| Parametros totales | no disponible (adaptador LoRA: r=16, alpha=16; modelo base Phi-3.5-mini ~3.8B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (longitud maxima de secuencia en entrenamiento); contexto nativo del base: 128K tokens |
+| Tipos de cuantizacion | 4-bit (base de entrenamiento); adaptador cargado en fp16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Phi-3-mini-4k-instruct: un transformer decoder-only denso con 3.800 millones de parametros y atencion de contexto completo hasta 4.096 tokens. No se documentan modificaciones estructurales sobre el modelo base; el trabajo consiste en un ajuste fino supervisado sobre un corpus especializado de marcado de examenes.
+El adaptador se entrena sobre `unsloth/Phi-3.5-mini-instruct-bnb-4bit`, la copia de Unsloth de Phi-3.5-mini-instruct en 4 bits, que mantiene las proyecciones de atencion y MLP como capas separadas (q/k/v/o y gate/up/down). Se usa LoRA con rango 16 y alpha 16, entrenado mediante Unsloth y el `SFTTrainer` de TRL durante 3 epocas con una longitud maxima de secuencia de 512 tokens. El entrenamiento se realizo en Kaggle con una sola GPU Tesla T4 y duro 134 minutos.
 
-Los datos de entrenamiento provienen de esquemas de puntuacion oficiales de AQA, Edexcel y OCR para matematicas de GCSE (Foundation y Higher), AS-Level y A-Level, cubriendo los anos 2018 a 2025. En total, 5.421 ejemplos extraidos de 587 examenes. El autor no publica los datos por restricciones de copyright de las juntas examinadoras, aunque incluye una muestra de 100 ejemplos con el formato en el repositorio. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales, ni el numero de tokens de entrenamiento, la composicion exacta del dataset o los hiperparametros empleados.
+Los datos de entrenamiento consisten en 5.421 ejemplos (4.878 para entrenamiento y 543 para validacion) extraidos de 587 examenes pasados de 2018 a 2025 de AQA, Edexcel y OCR, cubriendo GCSE (Foundation y Higher), AS-Level y A-Level de matematicas. Cada ejemplo contiene una instruccion de examinador, la pregunta con su puntuacion total y el texto oficial del mark scheme. No hay respuestas de estudiantes ni notas otorgadas. Los 543 ejemplos de validacion provienen de los mismos anos que los de entrenamiento, por lo que no constituyen un conjunto de test independiente. Los datos completos no se publican por derechos de autor de las juntas examinadoras, aunque existe una muestra de 98 ejemplos en el dataset `Osam-2025/uk-gcse-alevel-maths-markschemes-2018-2025`.
 
 ## Capacidades
 
-- Correccion de respuestas de matematicas contra esquemas de puntuacion oficiales, con asignacion de puntuacion parcial por pasos.
-- Generacion de retroalimentacion con estilo de examinador a partir del enunciado, la respuesta del alumno y el mark scheme.
-- Cobertura de tres niveles educativos: GCSE Foundation, GCSE Higher, AS-Level y A-Level.
-- Cobertura de tres juntas examinadoras: AQA, Edexcel y OCR.
-- Manejo de preguntas de 2 a 5 marcas, segun el conjunto de evaluacion publicado.
-- Comprension de texto en ingles exclusivamente.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso con agentes, vision, audio ni modo de pensamiento explicito.
+- Generacion de texto en ingles orientada a preguntas y esquemas de correccion de matematicas del curriculo britanico.
+- Reproduccion del formato y la redaccion de mark schemes oficiales de AQA, Edexcel y OCR.
+- Modelado de criterios de puntuacion (asignacion de marcas por pasos segun el esquema).
+- Razonamiento matematico basico heredado del modelo base Phi-3.5-mini.
+- No soporta tool calling ni function calling de forma documentada.
+- No soporta agentes ni razonamiento multi-paso de forma documentada.
+- Capacidades multilingues limitadas al ingles (tag `en`).
+- No dispone de modo thinking, vision ni audio.
+- No ha sido evaluado en correccion real de respuestas de estudiantes.
 
 ## Casos de uso
 
-- Correccion automatica en plataformas EdTech: el modelo recibe el enunciado, la respuesta del alumno y el mark scheme, y devuelve la puntuacion con justificacion. Es adecuado para preguntas de 2 a 5 marcas del curriculo britanico, el rango sobre el que se entreno.
-- Generacion de retroalimentacion formativa: a partir de la puntuacion asignada, el modelo produce comentarios estilo examinador que el alumno puede usar para entender donde perdio marcas, reduciendo la carga de correccion del profesorado.
-- Previsualizacion de calificaciones para estudiantes: integrado en un portal de practica, permite al alumno autoevaluarse antes de entregar un ejercicio, con la salvedad de que la evaluacion publicada no mide generalizacion.
-- Investigacion en evaluacion automatizada: sirve como linea base reproducible para comparar tecnicas de marcado automatico sobre esquemas de puntuacion reales, dado que el formato de datos esta documentado con 100 ejemplos.
-- Control de calidad de material didactico: el modelo puede verificar que las soluciones modelo de un banco de ejercicios obtienen la puntuacion esperada segun el mark scheme correspondiente.
-- Asistencia a profesores en correccion masiva: en un pipeline por lotes, el modelo precalifica respuestas y el docente revisa unicamente los casos de baja confianza o las preguntas de mayor puntuacion, que quedan fuera del rango entrenado.
-- Prototipado de asistentes de estudio especializados: al ser un ajuste fino pequeno (0,1 GB de repositorio) sobre Phi-3-mini, puede desplegarse en entornos con recursos limitados para validar productos de evaluacion antes de invertir en modelos mayores.
+- Investigacion en evaluacion automatizada: el adaptador sirve como punto de partida para estudiar como un modelo pequeno aprende el formato de los mark schemes britanicos, permitiendo experimentar con tecnicas de correccion automatica en un entorno controlado.
+- Modelado de criterios de puntuacion: util para analizar como se estructuran las rubricas de AQA, Edexcel y OCR y como un LLM reproduce su redaccion, lo que puede informar el diseno de sistemas de evaluacion.
+- Generacion de preguntas de practica: a partir de un mark scheme, el modelo puede producir enunciados de ejercicios de matematicas con estructura similar a la de examenes oficiales, util para materiales de estudio.
+- Prototipado de asistentes docentes: sirve para explorar interfaces de ayuda a profesores que expliquen criterios de correccion, siempre con supervision humana y sin uso para calificar alumnos reales.
+- Investigacion sobre LoRA y modelos pequenos: con 134 minutos de entrenamiento en una T4, es un caso de estudio accesible para quienes quieran replicar el flujo Unsloth + TRL SFTTrainer en tareas educativas.
+- Analisis de ruido en datos extraidos de PDF: el autor documenta problemas de ecuaciones rotas y simbolos perdidos en los mark schemes, lo que convierte al adaptador en un ejemplo para estudiar robustez frente a datos ruidosos.
+- Benchmarking metodologico: la documentacion de sus limitaciones (validacion no independiente, sanity check in-distribution) lo hace util como caso de estudio sobre buenas practicas de evaluacion de adaptadores.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada por el autor sobre 50 preguntas de examenes de 2023 y 2024 (material incluido en el entrenamiento, no reservado para test):
-
-| Metrica | Resultado |
-|---|---|
-| Aciertos globales | 44/50 (88%) |
-| Errores o entrada ilegible | 6/50 (12%) |
-| AQA | 88% (15/17) |
-| Edexcel | 100% (17/17) |
-| OCR | 75% (12/16) |
-| GCSE | 91% (31/34) |
-| AS-Level | 100% (10/10) |
-| A-Level | 50% (3/6) |
-
-Notas del autor relevantes para interpretar la tabla: 5 de los 6 fallos corresponden a extracciones de PDF corruptas, la puntuacion de A-Level se basa en solo 6 preguntas y el conjunto de evaluacion no se reservo, por lo que los resultados probablemente sobreestiman el rendimiento en examenes no vistos. No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, HumanEval) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor realizo un "sanity check" con 50 preguntas de examenes de 2023 y 2024, pero advierte que no es una medida de precision de correccion: no se proporcionaron respuestas de estudiantes, no se compararon notas con las de un examinador y, ademas, el adaptador se cargo sobre el modelo base incorrecto (`microsoft/Phi-3.5-mini-instruct`), aplicandose solo 64 de sus 224 modulos LoRA. Por tanto, los resultados describen un modelo mayoritariamente sin ajustar y no deben interpretarse como evidencia sobre el fine-tune.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion del autor. Como referencia del modelo base Phi-3-mini (3.800 millones de parametros), en FP16 requiere aproximadamente 7,6 GB de VRAM, en int8 unos 3,8 GB y en int4 alrededor de 2 GB; estas cifras son estimaciones sobre la arquitectura base, no datos publicados para este ajuste.
-- GPU recomendadas: no especificadas por el autor. Para el modelo base, una RTX 4090 (24 GB) o una A100 permiten inferencia en FP16 con holgura; una RTX 3060 de 12 GB o superior basta para cuantizaciones de 8 bits.
-- Cabe en GPU de consumo: si, en principio, al tratarse de un modelo de 3.800 millones de parametros; el autor no publica requisitos especificos.
-- Opciones de despliegue: el autor no documenta ninguna. Al estar en safetensors, es compatible con vLLM, TGI y transformers; para llama.cpp u Ollama requeriria conversion a GGUF, no publicada en el repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el adaptador en si ocupa unos 0,1 GB; el modelo base Phi-3.5-mini en fp16 requiere aproximadamente 7,6 GB, y en 4-bit alrededor de 2,5-3 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070) o 4 GB para cuantizacion 4-bit; A100 o H100 no son necesarias.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4-8 GB de VRAM.
+- Opciones de despliegue: PEFT + Transformers (carga del adaptador sobre `unsloth/Phi-3.5-mini-instruct`), llama.cpp u Ollama tras fusionar el adaptador con el base, vLLM y TGI para servir el modelo fusionado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables especializados en marcado de examenes del curriculo britanico. Como referencia de categoria (modelos pequenos ajustados para tareas educativas), se incluye el modelo base:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QuantOsimo Maths Marking v1 | LoRA sobre ~3,8B | 512 tokens (entrenamiento) | Correccion de matematicas UK | apache-2.0 | Hugging Face |
+| Phi-3.5-mini-instruct (base) | ~3,8B | 128K tokens | Proposito general | MIT | Hugging Face, ampliamente disponible |
+| QuantOsimo Maths Marking v1.1 | LoRA sobre ~3,8B | 512 tokens | Correccion de matematicas UK, con validacion independiente | apache-2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia |
-|---|---|---|---|---|
-| QuantOsimo Maths Marking v1 | 3.800 M | 4.096 | Marcado de matematicas GCSE/AS/A-Level (AQA, Edexcel, OCR) | Apache 2.0 |
-| microsoft/phi-3-mini-4k-instruct | 3.800 M | 4.096 | Instrucciones generales, sin especializacion en marcado | MIT |
-| Alternativas especializadas en evaluacion automatica | no disponible | no disponible | no disponible | no disponible |
+La alternativa mas directa es la version v1.1 del mismo autor, que excluye los anos 2023-2024 del entrenamiento para disponer de un conjunto de validacion independiente y cuyo sanity check se repitio con el adaptador completamente aplicado. Frente al modelo base Phi-3.5-mini-instruct, este adaptador especializa el formato de mark schemes britanicos pero restringe el ambito a matematicas y al ingles.
 
 ## Limitaciones y advertencias
 
-- Solo cubre matematicas y exclusivamente el curriculo britanico (GCSE, AS-Level y A-Level); no generaliza a otras asignaturas ni a otros sistemas educativos.
-- La evaluacion publicada se realizo sobre preguntas incluidas en el entrenamiento (2023-2024), por lo que el 88% reportado no refleja el rendimiento esperable en examenes nuevos.
-- El resultado en A-Level (50%) se basa en 6 preguntas, muestra demasiado pequena para extraer conclusiones.
-- Solo procesa texto en ingles; no se documenta soporte multilingue.
-- El modelo depende de la calidad de la extraccion del PDF: 5 de los 6 fallos de la evaluacion se atribuyen a texto de entrada corrupto, lo que exige un preprocesado robusto en produccion.
-- Ventana de contexto de 4.096 tokens: enunciados, respuestas y mark schemes largos pueden truncarse.
-- No se documentan sesgos conocidos, tasas de alucinacion ni comportamiento fuera de distribucion; al ser un ajuste fino sobre un modelo de instrucciones generales, la generacion de justificaciones puede contener afirmaciones no respaldadas por el mark scheme.
-- No se documenta el uso de RLHF o DPO, ni hiperparametros de entrenamiento, lo que dificulta la reproducibilidad.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; los datos de entrenamiento no son publicos por copyright de las juntas examinadoras.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion independiente.
+- No ha sido entrenado con respuestas de estudiantes ni con notas asignadas; no se ha medido su capacidad real de correccion.
+- El sanity check publicado es in-distribution (las preguntas de 2023-2024 estaban en entrenamiento) y se ejecuto con el adaptador aplicado solo parcialmente sobre el modelo base incorrecto.
+- Repeticion del prompt: tras responder, el modelo tiende a repetir partes de la instruccion, la pregunta o el mark scheme; se recomienda limitar los tokens generados y truncar la salida.
+- Entrada ruidosa: los mark schemes extraidos de PDF contienen ecuaciones rotas, simbolos perdidos y lineas desordenadas, especialmente en OCR y A-Level; el comportamiento frente a ruido no se ha medido.
+- Carga incorrecta del base: debe cargarse sobre `unsloth/Phi-3.5-mini-instruct`, no sobre `microsoft/Phi-3.5-mini-instruct`, ya que este ultimo fusiona las proyecciones y solo se aplican 64 de los 224 modulos LoRA (advertencia "Found unexpected adapter keys").
+- Discrepancia de cuantizacion: entrenado en 4-bit y cargado en fp16, las salidas pueden diferir ligeramente de las de entrenamiento.
+- Ambito restringido a matematicas y a especificaciones del Reino Unido (AQA, Edexcel, OCR).
+- Uso previsto exclusivamente de investigacion: no debe usarse para calificar a estudiantes reales ni para tomar decisiones sobre ellos sin una evaluacion propia frente a notas de examinadores.
+- Licencia apache-2.0, que permite uso comercial del adaptador, pero el modelo base y los datos subyacentes tienen sus propias condiciones; los mark schemes originales estan sujetos a derechos de autor de las juntas examinadoras.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Osam-2025/quantosimo-maths-marking-v1
-- Modelo base: https://huggingface.co/microsoft/phi-3-mini-4k-instruct
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Version v1.1: https://huggingface.co/Osam-2025/quantosimo-maths-marking-v1.1
+- Dataset de muestra: https://huggingface.co/datasets/Osam-2025/uk-gcse-alevel-maths-markschemes-2018-2025
+- Modelo base (Unsloth): https://huggingface.co/unsloth/Phi-3.5-mini-instruct
+- Modelo base (Microsoft): https://huggingface.co/microsoft/Phi-3.5-mini-instruct

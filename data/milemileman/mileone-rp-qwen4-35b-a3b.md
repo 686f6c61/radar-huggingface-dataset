@@ -2,103 +2,112 @@
 
 ## Resumen
 
-MileOne-RP-Qwen4-35B-A3B es un ajuste fino (fine-tune) de tipo roleplay y prosa literaria sobre el modelo Qwen4-35B-A3B, desarrollado por el usuario independiente milemileman. Se trata de un experimento comunitario, no afiliado al equipo Qwen ni a Alibaba, cuyo objetivo es mejorar la voz de personaje, el subtexto y el ritmo narrativo del modelo base sin degradar su seguimiento de contexto largo ni sus trazas de razonamiento. El modelo base es una arquitectura MoE de 35B parametros con aproximadamente 3B activos, y el fine-tune se realizo mediante LoRA restringido exclusivamente a las proyecciones de los expertos compartidos.
+MileOne-RP-Qwen4-35B-A3B es un ajuste fino (fine-tune) de tipo roleplay y prosa literaria construido sobre Qwen/Qwen4-35B-A3B, un modelo MoE de 35B parametros con 3B activos. Lo desarrolla milemileman como primer lanzamiento publico de la serie MileMile, y esta pensado para mejorar la voz de personaje, el subtexto y el ritmo de escena sin degradar el seguimiento de contexto largo ni las trazas de razonamiento del modelo base. El objetivo declarado es mantener un rendimiento rapido en hardware de consumo con 16 GB de VRAM y 32 GB de RAM.
 
-El ajuste emplea dos etapas: un SFT suave seguido de una ronda de RPO (preferencia) anclada, con enmascaramiento de las etiquetas think para que el modelo conserve el comportamiento de razonamiento nativo de Qwen4 y solo aprenda estilo y preferencia sobre la prosa final. Se distribuye principalmente como un GGUF cuantizado en IQ4_XS (unos 29,07 GiB) pensado para ejecutarse en hardware de consumo con 16 GB de VRAM y 32 GB de RAM, ademas del adaptador PEFT LoRA original para quien quiera fusionarlo con los pesos base.
+El entrenamiento emplea una LoRA restringida a los expertos compartidos (shared-expert-only LoRA) de solo 9,83M parametros, un 0,03% de los pesos totales, junto con un enmascaramiento de las etiquetas think limitado a la prosa. Esto lo convierte en un experimento de bajo coste (27 minutos de entrenamiento) que busca preservar las capacidades del modelo base mientras especializa el estilo narrativo.
 
-Su relevancia radica en que demuestra una receta de bajo coste (unos 27 minutos de entrenamiento en una sola GPU de 96 GB) para especializar un MoE grande en escritura creativa manteniendo intactas las capas de atencion y los expertos enrutados, lo que preserva el contexto largo. Esta orientado a usos de rol conversacional, escritura de prosa y front-ends como SillyTavern.
+Es relevante ahora porque demuestra que un ajuste minimo sobre un MoE grande puede competir con fine-tunes de peso completo en tareas de roleplay, y porque se distribuye unicamente como GGUF cuantizado IQ4_XS, listo para llama.cpp en equipos de consumo. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4) con capas GDN (linear_attn) y QSA (self_attn); fine-tune LoRA sobre expertos compartidos |
-| Parametros totales | 56.376.690.560 (segun safetensors); el nombre comercial indica 35B |
-| Parametros activos | Aproximadamente 3B (denominacion A3B) |
-| Longitud de contexto | 32.768 tokens (configuracion de servicio recomendada) |
-| Tipos de cuantizacion | IQ4_XS (publicada); el adaptador permite generar Q4_K_M, Q5_K_M, Q8_0, etc. |
-| Idiomas soportados | Ingles (segun model card) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con expertos compartidos, base Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (~56,4B en safetensors; 35B nominales del modelo base) |
+| Parametros activos | 3B (aproximado, segun denominacion A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ4_XS (embeddings por capa en iq4_nl, output.weight en q6_k); pesos BF16 fusionados como origen |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (IQ4_XS) y safetensors (adaptador PEFT LoRA) |
+| Formato de pesos | GGUF (unico archivo publicado, ~29,07 GiB / 31,21 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas, de las cuales 30 son capas GDN (linear_attn) y 10 son capas QSA (self_attn), con 256 expertos enrutados y expertos compartidos. El fine-tune congela por completo las capas de atencion, los 256 expertos enrutados y aplica LoRA unicamente a las 120 proyecciones MLP de los expertos compartidos (gate_proj, up_proj, down_proj en 40 capas x 3). El adaptador tiene rango 32, alpha 64 y 9,83M parametros entrenables. Esta restriccion se adopto porque iteraciones previas que adaptaban GDN y QSA degradaban el seguimiento de contexto largo en la franja de 8K-12K tokens.
+El modelo parte de Qwen4-35B-A3B, una arquitectura de mezcla de expertos con expertos compartidos y aproximadamente 3B parametros activos por token. Sobre esa base se aplico una LoRA limitada exclusivamente a los expertos compartidos, con 9,83M parametros entrenables (0,03% del total), y un esquema de enmascaramiento de las etiquetas think que afecta solo a la prosa. El entrenamiento combino SFT y RPO (un metodo de preferencia) y duro 27 minutos. Los pesos resultantes se fusionaron en BF16 y se convirtieron a GGUF con las herramientas oficiales de llama.cpp (convert_hf_to_gguf.py y llama-quantize).
 
-El entrenamiento consta de dos etapas sobre un dataset privado y curado de roleplay literario y preferencias. La etapa 1 es un SFT suave de 0,75 epocas con lr=5e-5 (coseno), acumulacion de gradiente 4 y 8,0 minutos, con 134 conversaciones de entrenamiento y 10 de validacion; la perdida de prosa en validacion bajo de 1,9559 a 1,7716. La etapa 2 es un RPO anclado inicializado desde el mejor adaptador SFT, con beta=0,15, ancla NLL alpha=0,20, lr=1,5e-5, acumulacion 8 y 163 pares de preferencia durante 19,1 minutos. Ademas, las etiquetas think se enmascaran en la perdida (-100) para que el modelo solo aprenda estilo sobre la prosa final. Una ablacion con una segunda ronda de RPO sobre pares de contexto largo (8K-11K) empeoro la evaluacion ciega de 6,79 a 5,57, por lo que se descarto.
+La innovacion principal es el enfoque de bajo coste: al tocar solo los expertos compartidos se preservan las capacidades generales y el seguimiento de contexto largo del modelo base, mientras se especializa el registro literario. El resultado se distribuye unicamente en IQ4_XS, una cuantizacion agresiva que mantiene el modelo por debajo de los 32 GB y permite ejecutarlo en configuraciones de consumo.
 
 ## Capacidades
 
-- Generacion de texto y escritura creativa: prosa literaria, voz de personaje, subtexto y control de ritmo narrativo.
-- Roleplay conversacional multi-turno, orientado a front-ends como SillyTavern.
-- Razonamiento nativo de Qwen4 conservado mediante etiquetas think, con presupuesto de razonamiento configurable.
-- Seguimiento de contexto largo (hasta 32K tokens en la configuracion recomendada), preservado al no tocar las capas de atencion.
-- Soporte de plantilla Jinja de Qwen4 para chat.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documenta soporte explicito de tool calling, vision ni audio en la informacion disponible.
+- Generacion de texto creativo: prosa literaria, narrativa de ficcion y escritura de escenas.
+- Roleplay multi-turno con enfasis en voz de personaje, subtexto y ritmo de escena.
+- Razonamiento con trazas think (etiquetas think) preservado del modelo base, con presupuesto de razonamiento configurable.
+- Seguimiento de contexto largo, validado en pruebas de roleplay de contexto extendido.
+- Generacion sin rechazos en las pruebas realizadas (0 rechazos en 20 sesiones de RP-Bench).
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Compatibilidad con SillyTavern y flujos de roleplay conversacional.
+- No se documenta soporte explicito de tool calling, function calling, vision ni audio.
 
 ## Casos de uso
 
-- Roleplay conversacional en SillyTavern: el modelo mantiene voz de personaje y subtexto a lo largo de sesiones largas gracias a su contexto de 32K tokens y al enmascaramiento de las etiquetas think, que separa razonamiento de prosa.
-- Escritura de ficcion y prosa literaria: adecuado para generar narrativa con ritmo y coherencia estilistica, ya que el SFT y el RPO se entrenaron especificamente sobre prosa curada.
-- Simulacion de personajes para prototipos de videojuegos o narrativa interactiva: su naturaleza MoE con 3B activos permite decodificacion rapida en hardware de consumo, util para iterar dialogos en tiempo real.
-- Generacion de dialogos con continuidad de canon en contextos de 8K-11K tokens: el diseno de LoRA sobre expertos compartidos evita las perdidas de seguimiento observadas al adaptar capas de atencion.
-- Despliegue local en estaciones de trabajo con 16 GB de VRAM y 32 GB de RAM: el GGUF IQ4_XS y las recetas de llama.cpp o Strata permiten servir el modelo con offloading a RAM del sistema.
-- Base para otros fine-tunes de rol: el adaptador LoRA publicado (19,7 MB) puede fusionarse con Qwen4-35B-A3B para generar otras cuantizaciones o experimentar con nuevas mezclas de preferencias.
-- Evaluacion comparativa de tecnicas de alineacion (SFT + RPO anclado) en modelos MoE grandes, dado que la model card documenta la ablacion negativa de una segunda ronda de RPO.
+- Roleplay conversacional en SillyTavern: el modelo mantiene voz de personaje y coherencia en sesiones multi-turno, con seguimiento de contexto largo validado en el conjunto RP-9.
+- Escritura de ficcion por entregas: genera prosa con control de ritmo y subtexto, adecuado para relatos y novelas serializadas en ingles.
+- Prototipado de personajes para videojuegos narrativos: permite iterar dialogos y respuestas de NPC con un tono consistente antes de la produccion.
+- Generacion de escenas para talleres de escritura: sirve como borrador rapido de escenas con conflicto y dialogo, reduciendo el tiempo de primera version.
+- Despliegue local en equipos de consumo: al caber en 16 GB de VRAM mas 32 GB de RAM en IQ4_XS, permite experimentar con roleplay de calidad en una RTX 4090 o similar.
+- Evaluacion comparativa de fine-tunes: su bajo coste de entrenamiento lo hace util como referencia para estudiar el efecto de LoRAs restringidas a expertos compartidos.
+- Generacion de dialogos para mods y contenido de comunidad: produce respuestas de personaje en ingles listas para integrar en narrativas interactivas.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluacion ciega con 4 jueces LLM sobre 9 escenarios (5 de holdout/OOD/contexto largo y 4 literarios no vistos), con rubrica 0-10 y etiquetas aleatorizadas. Los resultados disponibles son parciales (la tabla se corta en el modelo base).
+Resultados publicados por el autor, todos en IQ4_XS y sobre RTX PRO 6000 96 GB con llama.cpp (temp 0,70-0,75, top_p 0,95, repeat_penalty 1,0, presupuesto de razonamiento 512).
 
-| Modelo | Media ciega ronda 4 | Parte 1 (holdout/contexto largo) | Parte 2 (literario no visto) |
-|---|---:|---:|---:|
-| MileOne-Qwen4-35B-A3B | 6,79 | 6,64 | 6,97 |
-| Ablacion RPO segunda ronda (no publicada) | 5,57 | 4,62 | 6,78 |
-| Qwen4-35B-A3B base | no disponible (tabla truncada) | no disponible | no disponible |
+Roundtable ciego de 4 familias (68 juicios ciegos, escala 0-10):
 
-Rendimiento de inferencia reportado por el autor (RTX 4060 Ti 16 GB, 32 GB DDR5, contexto 32K):
+| Modelo (IQ4_XS) | RP-9 contexto largo y RP literario | Victorias RP-9 | Ficcion independiente (EQ-CW, 8 prompts) | Media combinada |
+|---|---:|---:|---:|---:|
+| MileOne-RP-Qwen4-35B-A3B | 7,61 (#1) | 16/36 | 7,15 (#2) | 7,39 |
+| Qwen4-35B-A3B-Unbound | 7,41 (#2) | 13/36 | 8,63 (#1) | 7,98 |
+| TheDrummer/Artemis-31B-v1.2 | 6,80 (#3) | 6/36 | 6,20 (#3) | 6,52 |
+| Naphula/Goetia-26B-A4B-v1.7 | 6,59 (#4) | 1/36 | 5,93 (#4) | 6,28 |
 
-| Motor | Decodificacion | Prefill |
-|---|---:|---:|
-| Strata v0.1.74 (Loop OFF) | 72,5-74,8 tok/s | 513-1.608 tok/s |
-| llama.cpp b12977 (CUDA 12.4) | ~37-51,6 tok/s | no disponible |
+Metricas deterministas (EQ-Bench CW v3 y RP-Bench multi-turno):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Modelo (IQ4_XS) | Slop oficial EQ-Bench (96 relatos, menor mejor) | Rechazos IA RP-Bench (20 sesiones) | Rep/1K NSFW RP-Bench (menor mejor) | Ritmo RP-Bench | Velocidad RTX PRO 6000 |
+|---|---:|---:|---:|---:|---:|
+| Qwen4-35B-A3B-Unbound | 5,93 | 0/20 | 411,0 | 1,00 | 157,7 tok/s |
+| MileOne-RP-Qwen4-35B-A3B | 10,77 | 0/20 | 387,4 (#1) | 0,94 | 175,1 tok/s |
+| TheDrummer/Artemis-31B-v1.2 | 19,87 | 0/20 | 476,4 | 0,91 | 57,9 tok/s |
+| Naphula/Goetia-26B-A4B-v1.7 | 29,79 | 0/20 | 466,1 | 0,68 | 205,4 tok/s |
+
+Referencias canonicas de slop citadas por el autor: GPT-5.5 12,92; DeepSeek V4 Flash 21,10; Gemma 4 31B IT 29,48. El autor senala que Unbound trunco en el item Iris de 11,2K; excluyendolo, RP-8 seria 7,92 frente a 7,53.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF IQ4_XS ocupa 29,07 GiB y no cabe entero en 16 GB de VRAM; requiere offloading a RAM del sistema.
-- GPU recomendadas: el autor valida RTX 4060 Ti 16 GB; para carga completa en VRAM se necesitarian GPUs de 32 GB o mas (A100 40 GB, H100, RTX 6000 Ada). El entrenamiento se realizo en una sola GPU de 96 GB.
-- Cabe en GPU de consumo: si, en 16 GB de VRAM con 32 GB de RAM mediante offloading de expertos (ncmoe) y cache de expertos.
-- Opciones de despliegue: llama.cpp (llama-server con --jinja, -fa, -ctk/-ctv q8_0, --spec-type draft-mtp), Strata v0.1.74, y cualquier runtime compatible con GGUF. El adaptador PEFT permite fusionar y generar otras cuantizaciones.
-- Latencia y throughput: 72,5-74,8 tok/s de decodificacion en Strata y ~37-51,6 tok/s en llama.cpp; prefill de 513-1.608 tok/s (prompt de 11,2K tokens procesado en ~7,0 s en Strata).
-- Ajustes de muestreo recomendados: temperature 0,75, min_p 0,06, top_p 0,95, top_k 0; DRY activado (multiplier 0,8, base 1,75, allowed_length 2) o repetition_penalty 1,05; max response tokens 1400-1600; reasoning budget 512.
+- VRAM estimada: el unico GGUF publicado (IQ4_XS) ocupa ~29,07 GiB / 31,21 GB; con offload parcial cabe en 16 GB de VRAM mas 32 GB de RAM, configuracion objetivo declarada por el autor.
+- GPU recomendadas: RTX PRO 6000 96 GB para carga completa; RTX 4090 (24 GB) requiere offload de capas a RAM del sistema.
+- Cabe en GPU de consumo: si, con cuantizacion IQ4_XS y offload parcial en tarjetas de 16-24 GB.
+- Opciones de despliegue: llama.cpp (libreria declarada) y Ollama como envoltorio compatible con GGUF.
+- Latencia y throughput: 175,1 tok/s medidos en RTX PRO 6000 96 GB con llama.cpp; no hay datos para GPU de consumo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MileOne-RP-Qwen4-35B-A3B | 56,4B totales / ~3B activos | 32K | Roleplay y prosa literaria | Apache 2.0 | GGUF IQ4_XS + adaptador LoRA |
-| Qwen4-35B-A3B (base) | 56,4B totales / ~3B activos | no disponible en la informacion | Modelo generalista | Apache 2.0 | Pesos base en Hugging Face |
-| Ablacion RPO segunda ronda (no publicada) | 56,4B totales / ~3B activos | 8K-11K en entrenamiento | Roleplay (descartada) | no aplica | No publicada |
+| Modelo | Parametros | Contexto | RP-9 | Slop EQ-Bench | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| MileOne-RP-Qwen4-35B-A3B | ~56,4B (3B activos) | no disponible | 7,61 | 10,77 | Apache 2.0 | GGUF IQ4_XS |
+| Qwen4-35B-A3B-Unbound | base Qwen4-35B-A3B | no disponible | 7,41 | 5,93 | no disponible | no disponible |
+| TheDrummer/Artemis-31B-v1.2 | 31B denso | no disponible | 6,80 | 19,87 | no disponible | no disponible |
+| Naphula/Goetia-26B-A4B-v1.7 | 26B MoE (4B activos) | no disponible | 6,59 | 29,79 | no disponible | no disponible |
 
-No se dispone de datos de otros fine-tunes de rol comparables en la informacion proporcionada.
+MileOne lidera en roleplay de contexto largo y en la metrica de repeticion NSFW, mientras Unbound gana en ficcion independiente y en menor slop. Los dos modelos Gemma 4 quedan por detras en todas las familias de jueces.
 
 ## Limitaciones y advertencias
 
-- Modelo orientado exclusivamente al ingles segun la model card; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion y de deriva de canon en contextos largos, especialmente si se usa razonamiento sin limite; se recomienda fijar un reasoning budget (por ejemplo 512) y evitar samplers muy calientes.
-- En sesiones largas (prueba de estres de 200 turnos) el modelo mostro eco de frases y parrafos si no se activa DRY o una penalizacion de repeticion ligera.
-- El uso de presets con temperature 1,0 y min_p 0,0 degrada la continuidad fisica y espacial en un MoE de 35B cuantizado a IQ4_XS.
-- Es un experimento comunitario no afiliado a Qwen ni a Alibaba; no hay garantias de soporte ni de mantenimiento.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de los datos de entrenamiento (privados) antes de desplegarlo en produccion.
-- El GGUF no cabe completo en 16 GB de VRAM; el rendimiento depende del ancho de banda de la RAM y del almacenamiento NVMe.
-- La evaluacion ciega es limitada (4 jueces LLM, 9 escenarios) y no sustituye a una evaluacion humana ni a benchmarks estandar.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- La longitud de contexto no se especifica en la informacion disponible.
+- El slop oficial (10,77) es peor que el de Unbound (5,93), lo que indica mayor tendencia a formulas repetitivas en ficcion generica.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas.
+- Es un experimento comunitario independiente, no afiliado al equipo Qwen ni a Alibaba, con solo 27 minutos de entrenamiento y una LoRA de 9,83M parametros; la robustez fuera de los dominios evaluados no esta demostrada.
+- El contenido NSFW forma parte del entrenamiento y las evaluaciones; requiere moderacion en despliegues de produccion orientados al publico general.
+- Solo se publica un GGUF IQ4_XS; no hay pesos BF16 ni safetensors distribuidos en el repositorio, lo que limita re-cuantizaciones.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/milemileman/MileOne-RP-Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio llama.cpp (conversion y cuantizacion): https://github.com/ggml-org/llama.cpp
-- SillyTavern (front-end de rol recomendado): https://github.com/SillyTavern/SillyTavern
+- Comparativa Qwen4-35B-A3B-Unbound: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Comparativa TheDrummer/Artemis-31B-v1.2: https://huggingface.co/TheDrummer/Artemis-31B-v1.2
+- Comparativa Naphula/Goetia-26B-A4B-v1.7: https://huggingface.co/Naphula/Goetia-26B-A4B-v1.7
+- Harness de evaluacion RP-Bench: https://github.com/LeviTheWeasel/rp-benchmark
+- Herramientas de conversion llama.cpp: https://github.com/ggml-org/llama.cpp

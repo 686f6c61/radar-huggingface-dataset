@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "openeurollm/prelude-sft-r03",
+  "slug": "openeurollm-prelude-sft-r03",
+  "author": "openeurollm",
+  "url": "https://huggingface.co/openeurollm/prelude-sft-r03",
+  "created_at": "2026-12-08T17:37:32.000Z",
+  "updated_at": "2026-12-08T17:53:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "sft",
+    "prelude",
+    "text-generation",
+    "dataset:openeurollm/Prelude-SFT-ratio-study-mixes",
+    "base_model:openeurollm/prelude-base",
+    "base_model:finetune:openeurollm/prelude-base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 36412170435,
+  "storage_human": "36.4 GB",
+  "context_length": null,
+  "base_model": "openeurollm/prelude-base",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "OpenEuroLLM",
+      "url": "https://www.openeurollm.eu/",
+      "snippet": "Feb 3, 2025 · PARTNERS IN OPENEUROLLM Europe's leading AI companies and research institutions combine their forces and …Read more"
+    },
+    {
+      "title": "OpenEuroLLM - Hugging Face",
+      "url": "https://huggingface.co/openeurollm",
+      "snippet": "openeurollm/datamix-0.7b-Nemotron-Math-Proofs-v1-100bt openeurollm/datamix-0.7b-Nemotron-Math-v2-high-100bt …Read more"
+    },
+    {
+      "title": "OpenEuroLLM",
+      "url": "https://openeurollm.eu/launch-press-release",
+      "snippet": "Feb 3, 2025 · Europe's leading AI companies and research institutions combine their forces and expertise to develop next-generation …Read more"
+    },
+    {
+      "title": "OpenEuroLLM - Strategic Technologies for Europe Platform",
+      "url": "https://strategic-technologies.europa.eu/step-results/step-stories/openeurollm_en",
+      "snippet": "With openly published data, models, and training resources, OpenEuroLLM will empower SMEs and other innovators to adopt and …Read more"
+    },
+    {
+      "title": "OpenEuroLLM - GitHub",
+      "url": "https://github.com/OpenEuroLLM",
+      "snippet": "A series of foundation models for transparent AI in Europe. Co-funded by the European Union - OpenEuroLLM"
+    }
+  ]
+}

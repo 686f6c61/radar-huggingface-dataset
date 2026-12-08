@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "PolyAI/Dialog-DCN-1-E4B-W4A16",
+  "slug": "polyai-dialog-dcn-1-e4b-w4a16",
+  "author": "PolyAI",
+  "url": "https://huggingface.co/PolyAI/Dialog-DCN-1-E4B-W4A16",
+  "created_at": "2026-12-07T09:24:19.000Z",
+  "updated_at": "2026-12-08T10:23:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "audio",
+    "speech",
+    "decision-model",
+    "decisions",
+    "voice-agents",
+    "gptq",
+    "compressed-tensors",
+    "w4a16",
+    "4-bit",
+    "audio-classification",
+    "base_model:PolyAI/Dialog-DCN-1-E4B",
+    "base_model:quantized:PolyAI/Dialog-DCN-1-E4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 7941100874,
+  "parameters_human": "7.94B",
+  "storage_bytes": 10203949757,
+  "storage_human": "10.2 GB",
+  "context_length": null,
+  "base_model": "PolyAI/Dialog-DCN-1-E4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "PolyAI | Enterprise Voice AI: The Agentic Dialog Platform",
+      "url": "https://poly.ai/",
+      "snippet": "The Frontier of Agentic Dialog PolyAI builds dialog agents that handle your most critical enterprise conversations, resolving them …"
+    },
+    {
+      "title": "Poly.AI",
+      "url": "https://polyai.ai/",
+      "snippet": ""
+    },
+    {
+      "title": "About PolyAI: Leadership, Mission, and Company Story",
+      "url": "https://poly.ai/about",
+      "snippet": "PolyAI helps enterprises become the best version of themselves in every customer interaction. We work with them to build, run, …"
+    }
+  ]
+}

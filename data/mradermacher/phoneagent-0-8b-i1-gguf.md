@@ -2,48 +2,50 @@
 
 ## Resumen
 
-PhoneAgent-0.8B-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base alexc09/PhoneAgent-0.8B. Se trata de un modelo conversacional de pequeno tamano (752.393.024 parametros segun los pesos en safetensors del modelo original) orientado a tareas de agente telefonico, es decir, gestion de interacciones conversacionales en el contexto de llamadas o asistencia por voz. El repositorio no incluye informacion sobre el pipeline, los idiomas ni la licencia del modelo original.
+PhoneAgent-0.8B-i1-GGUF es una cuantizacion en formato GGUF del modelo PhoneAgent-0.8B, desarrollado originalmente por alexc09 y cuantizado por mradermacher. Se trata de un modelo compacto de aproximadamente 752 millones de parametros, disenado especificamente para tareas de tool calling y function calling en entornos de telefonia y dispositivos moviles (on-device). Su proposito es habilitar agentes conversacionales que puedan invocar funciones de forma estructurada en escenarios de atencion telefonica automatizada.
 
-El interes de esta publicacion radica en que ofrece variantes cuantizadas con imatrix (importancia matricial) en un rango muy amplio de precisiones, desde IQ1_S hasta Q6_K, lo que permite ejecutar el modelo en hardware muy modesto, incluso en CPU o GPUs de consumo con poca VRAM. Al tratarse de un modelo de menos de mil millones de parametros, las cuantizaciones de 4 bits ocupan apenas unos cientos de megabytes, lo que facilita su despliegue en entornos con recursos limitados.
+El modelo base esta orientado a la generacion de llamadas a herramientas (tool calling) y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas. La version i1-GGUF incorpora cuantizaciones con imatrix, lo que mejora la calidad de los formatos de baja precision respecto a las cuantizaciones estaticas tradicionales.
 
-No obstante, la informacion disponible es muy escasa: no se detalla la arquitectura exacta, el dataset de entrenamiento, los idiomas soportados ni los resultados de benchmarks. Esta ficha se limita a los datos verificables del repositorio y del modelo base referenciado, indicando explicitamente cuando un dato no esta disponible.
+Esta ficha se centra en la distribucion GGUF, que facilita el despliegue en CPU y GPU de consumo mediante llama.cpp y herramientas compatibles. El modelo esta etiquetado como compatible con endpoints y como modelo conversacional, y el autor de la cuantizacion indica que el modelo base podria tener capacidades de vision (se mencionan archivos mmproj en el repositorio estatico), aunque no se confirma en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, sin confirmar) |
-| Parametros totales | 752.393.024 (segun safetensors del modelo base) |
-| Parametros activos | no aplica (no es MoE, segun datos disponibles) |
+| Arquitectura | no disponible (modelo base tipo transformer, sin confirmar) |
+| Parametros totales | 752.393.024 (~0,75 mil millones) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); modelo original en safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-IQ3_XXS, i1-Q2_K_S, i1-Q2_K, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-Q4_0, i1-Q4_K_S, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, ademas de archivo imatrix |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base alexc09/PhoneAgent-0.8B. Por el nombre y el tamano (aproximadamente 0,75 mil millones de parametros) se trata presumiblemente de un transformer decoder-only de pequena escala, pero este dato no esta confirmado en la informacion proporcionada. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. Por el numero de parametros (752 millones) y las etiquetas del repositorio, se trata de un modelo transformer de pequeno tamano orientado a tareas de agente y tool calling. El modelo fue entrenado por alexc09 y el dataset asociado es `alexc09/PhoneAgent-data`, aunque no se especifican el numero de tokens ni la composicion del corpus.
 
-La unica innovacion tecnica documentada en este repositorio es el uso de cuantizacion con imatrix (importancia matricial), que pondera la cuantizacion segun la relevancia de los pesos para preservar la calidad en precisiones bajas. El autor indica que se generaron cuantizaciones ponderadas con imatrix del modelo original, lo que mejora la fidelidad respecto a cuantizaciones uniformes, especialmente en los niveles IQ1 e IQ2.
+La cuantizacion i1-GGUF realizada por mradermacher emplea un archivo imatrix para mejorar la calidad de los formatos de baja precision. Segun las notas del autor, las cuantizaciones IQ suelen ser preferibles a las no-IQ de tamano similar, y se recomienda i1-Q4_K_M como opcion equilibrada entre velocidad y calidad. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni innovaciones tecnicas de decodificacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" y orientado a dialogos de agente telefonico.
-- Gestion de conversaciones multi-turno: por su proposito (PhoneAgent), se espera que maneje interacciones dialogicas, aunque no se detalla la longitud de contexto.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Tool calling y function calling: capacidad central del modelo, orientado a invocar funciones estructuradas.
+- Generacion de texto conversacional en ingles.
+- Disenado para despliegue on-device y en entornos de telefonia.
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Posible soporte de vision segun la nota del cuantizador sobre archivos mmproj (no confirmado en la informacion disponible).
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: solo ingles segun la model card.
 
 ## Casos de uso
 
-- Agente telefonico automatizado: el modelo puede gestionar conversaciones de atencion telefonica basica, como recepcion de llamadas, toma de datos o derivacion a un humano, gracias a su naturaleza conversacional y a su reducido tamano que permite despliegue en tiempo real.
-- Asistente de voz embebido: al caber en cuantizaciones de pocos cientos de megabytes, puede integrarse en dispositivos con recursos limitados (Raspberry Pi, telefonos, sistemas empotrados) para asistencia por voz local.
-- Prototipado rapido de agentes conversacionales: util para desarrolladores que necesitan iterar sobre flujos de dialogo sin depender de infraestructura GPU grande, usando llama.cpp u Ollama en local.
-- Filtrado y clasificacion de llamadas: el modelo puede usarse para categorizar intenciones en transcripciones de llamadas y enrutar al departamento adecuado, con latencia baja gracias a su tamano.
-- Pruebas de concepto en entornos sin conectividad: su despliegue en CPU permite ejecutar asistentes conversacionales en escenarios offline o con requisitos de privacidad estrictos.
-- Generacion de respuestas guionizadas en call centers: puede redactar respuestas dentro de un guion predefinido para agentes humanos, reduciendo el tiempo de respuesta, aunque requiere validacion por las limitaciones de calidad de un modelo de 0,8B.
+- Agentes de atencion telefonica automatizada: el modelo puede gestionar la logica de invocacion de funciones para enrutar llamadas, consultar sistemas de CRM o activar servicios, gracias a su especializacion en tool calling.
+- Asistentes de voz en dispositivos moviles: al ser un modelo de 0,75 mil millones de parametros, puede ejecutarse en el propio dispositivo para tareas de intencion y llamada a funciones sin depender de la nube.
+- Automatizacion de flujos de telefonia (IVR): integracion en sistemas de respuesta interactiva de voz para decidir que accion ejecutar segun la peticion del usuario.
+- Prototipado rapido de agentes conversacionales: el tamano reducido y la licencia Apache 2.0 permiten experimentar con bajo coste en entornos de desarrollo.
+- Despliegue en hardware limitado: las cuantizaciones de 0,4 a 0,7 GB permiten ejecucion en CPU, Raspberry Pi o moviles de gama media mediante llama.cpp.
+- Filtrado y clasificacion de intenciones en pipelines de telefonia: uso del modelo para determinar la funcion adecuada antes de invocar un servicio externo.
+- Integracion en sistemas embebidos o edge computing: la baja huella de memoria facilita su inclusion en dispositivos con recursos restringidos.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de aproximadamente 0,75 mil millones de parametros, las cuantizaciones de 4 bits (Q4_K_M, IQ4_XS) ocupan del orden de 400-500 MB, y las de 6 bits (Q6_K) en torno a 600-700 MB; las de 1-2 bits (IQ1_S, IQ2_M) quedan por debajo de 300 MB (estimaciones orientativas, no confirmadas en la model card).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar las cuantizaciones de 4 bits; una RTX 3060, RTX 4060 o superior ofrece margen holgado. En entornos profesionales, A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna e incluso en iGPUs con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; tambien es posible usar vLLM o TGI si se convierte o se sirve el modelo original en safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 0,4 GB (i1-IQ1_S) y 0,7 GB (i1-Q6_K) para los pesos cuantizados; el consumo real de memoria anade overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; tambien funciona en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 3060, RTX 4090) e incluso en iGPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base usa transformers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| PhoneAgent-0.8B (este, via mradermacher) | ~0,75B | no disponible | no disponible | GGUF | Cuantizaciones imatrix amplias (IQ1 a Q6) |
-| Qwen2.5-0.5B-Instruct | ~0,49B | 32k (segun model card publica) | Apache 2.0 | safetensors, GGUF | Alternativa pequena multilingue con licencia permisiva |
-| Llama 3.2 1B Instruct | ~1,2B | 128k (segun model card publica) | Llama 3.2 Community License | safetensors, GGUF | Mayor contexto y ecosistema, licencia con restricciones |
-| SmolLM2-1.7B-Instruct | ~1,7B | 8k (segun model card publica) | Apache 2.0 | safetensors, GGUF | Mayor capacidad, licencia permisiva |
+| PhoneAgent-0.8B (este) | ~0,75 B | no disponible | Apache 2.0 | GGUF / safetensors | Especializado en tool calling y telefonia |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion de alternativas en la documentacion proporcionada |
 
-Nota: los datos de los modelos comparativos provienen de sus model cards publicas y pueden variar; la comparacion con PhoneAgent-0.8B es aproximada dado que no se dispone de benchmarks de este ultimo.
+No se dispone de datos de benchmarks ni de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento, no se puede evaluar el sesgo del modelo.
-- Riesgo de alucinacion: elevado en modelos de este tamano (menos de mil millones de parametros), especialmente en tareas de razonamiento o conocimiento factual; no debe usarse como fuente de verdad sin verificacion.
-- Limitaciones de contexto e idioma: se desconoce la ventana de contexto y los idiomas soportados; el uso en produccion requiere validacion previa.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial; es imprescindible consultar el modelo base alexc09/PhoneAgent-0.8B antes de desplegarlo.
-- Caveat para produccion: las cuantizaciones de 1-2 bits (IQ1_S, IQ2_M) degradan notablemente la calidad; para uso real se recomienda Q4_K_M o superior. Ademas, el repositorio no incluye informacion sobre el pipeline ni sobre evaluaciones, lo que limita la confianza en el modelo para tareas criticas.
+- Solo soporta ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a modelos de este tamano, especialmente en tool calling con esquemas complejos.
+- No se dispone de informacion sobre sesgos conocidos.
+- La longitud de contexto no esta documentada, lo que limita la planificacion de conversaciones largas.
+- Las cuantizaciones de muy baja precision (IQ1, Q2) degradan notablemente la calidad; se recomienda Q4_K_M o superior para produccion.
+- La nota sobre capacidades de vision no esta confirmada; verificar antes de asumir soporte multimodal.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/PhoneAgent-0.8B-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/PhoneAgent-0.8B-i1-GGUF
 - Modelo base: https://huggingface.co/alexc09/PhoneAgent-0.8B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/PhoneAgent-0.8B-GGUF
+- Dataset: https://huggingface.co/datasets/alexc09/PhoneAgent-data
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#PhoneAgent-0.8B-i1-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

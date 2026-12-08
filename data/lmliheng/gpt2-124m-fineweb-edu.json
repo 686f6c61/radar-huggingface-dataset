@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "lmliheng/gpt2-124m-fineweb-edu",
+  "slug": "lmliheng-gpt2-124m-fineweb-edu",
+  "author": "lmliheng",
+  "url": "https://huggingface.co/lmliheng/gpt2-124m-fineweb-edu",
+  "created_at": "2026-12-08T15:21:42.000Z",
+  "updated_at": "2026-12-08T15:23:35.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "from-scratch",
+    "fineweb-edu",
+    "nanogpt",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:other",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 163109376,
+  "parameters_human": "163.1M",
+  "storage_bytes": 652452656,
+  "storage_human": "652 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

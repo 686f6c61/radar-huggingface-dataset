@@ -2,100 +2,97 @@
 
 ## Resumen
 
-`Hs1534/bert-finetuned-imdb` es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado de `google-bert/bert-base-uncased`, el encoder transformer de referencia de Google presentado en 2018. Lo publica el usuario Hs1534 en Hugging Face y su nombre sugiere un ajuste sobre el conjunto de datos IMDb, si bien la model card generada automáticamente no confirma el dataset de entrenamiento ni documenta la tarea concreta. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de un artefacto de experimentación personal más que de un modelo listo para producción.
+`Hs1534/bert-finetuned-imdb` es un modelo de clasificación de texto obtenido por ajuste fino (fine-tuning) de `google-bert/bert-base-uncased` sobre un conjunto de datos no especificado en la model card, aunque el nombre del repositorio sugiere que se trata del corpus IMDB de reseñas de cine. Lo publica el usuario Hs1534 y se distribuye con licencia Apache 2.0. El modelo tiene 109.483.778 parámetros y un tamaño de repositorio de 1,3 GB, coherente con un checkpoint BERT-base en precisión completa.
 
-Técnicamente es un BERT base: 12 capas, 768 dimensiones ocultas y 109.483.778 parámetros totales en formato safetensors (0,4 GB de repositorio). La ventana de contexto efectiva es de 512 tokens, la máxima nativa de la arquitectura. El modelo se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, aunque la ausencia de documentación sobre datos y evaluación limita seriamente su fiabilidad.
+Se trata de un modelo encoder-only clásico de la familia BERT, pensado exclusivamente para clasificación de secuencias (text-classification). No es un modelo generativo ni soporta tool calling, agentes o razonamiento multi-paso. Su relevancia es limitada: con 42 descargas y sin likes, es un artefacto de experimentación más que un modelo de referencia, y su model card es prácticamente un esqueleto autogenerado por el Trainer de Hugging Face, sin documentación de uso previsto, datos de entrenamiento ni evaluación más allá de una pérdida de validación de 0,0073.
 
-Su relevancia práctica es escasa frente a alternativas modernas de clasificación (DeBERTa-v3, ModernBERT, encoders pequeños ajustados con datos públicos). Resulta útil únicamente como ejemplo de pipeline de fine-tuning con `Trainer` de Transformers o como punto de partida para reproducir experimentos de clasificación binaria de sentimiento.
+La información disponible es escasa: no se declaran idiomas soportados, no hay resultados de benchmarks en el model-index (la lista `results` está vacía) y el autor no detalla la composición del dataset ni el proceso de evaluación. Cualquier uso en producción debería ir precedido de una validación propia sobre el dominio objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base, 12 capas, 768 hidden, 12 cabezas) |
+| Arquitectura | Transformer encoder-only (BERT-base) |
 | Parametros totales | 109.483.778 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite nativo de BERT) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantización dinámica INT8 vía PyTorch) |
-| Idiomas soportados | no disponible (el modelo base es inglés `uncased`; la model card no declara idiomas) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | 512 tokens (límite estándar de BERT-base; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en precisión completa) |
+| Idiomas soportados | no disponible (el modelo base es uncased en inglés, pero el autor no lo declara) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base estándar: transformer bidireccional de 12 capas con embeddings de posición aprendidos y tokenización WordPiece en minúsculas (`bert-base-uncased`). Sobre esa base se añade una cabeza de clasificación de secuencia (pooler + capa lineal) ajustada para una tarea de clasificación de texto no especificada. No hay innovaciones arquitectónicas: no usa atención lineal, ni decodificación especulativa, ni mezcla de expertos.
+El modelo es un BERT-base estándar: 12 capas de transformer encoder, 768 dimensiones ocultas y 12 cabezas de atención, con un total de 109.483.778 parámetros, incluyendo la cabeza de clasificación de secuencias. El vocabulario y el tokenizador provienen de `bert-base-uncased`, por lo que el texto se normaliza a minúsculas y se tokeniza con WordPiece.
 
-El fine-tuning se realizó con el `Trainer` de Transformers 5.20.2 sobre PyTorch 2.11.0+cu130, con AdamW fused (betas 0,9/0,999, epsilon 1e-8), learning rate 2e-5, scheduler lineal, batch de 16 en entrenamiento y evaluación, semilla 42 y una sola época. La model card indica que el dataset es "unknown" y que no se aporta información sobre composición, número de tokens ni técnicas de alineación (no hay RLHF ni DPO, algo esperable en un encoder de clasificación). El único dato de evaluación declarado es una pérdida de 0,0055 en el conjunto de evaluación, sin precisión, F1 ni matriz de confusión.
+Según los hiperparámetros registrados por el Trainer, el ajuste fino se realizó con una tasa de aprendizaje de 2e-5, batch de entrenamiento y evaluación de 16, semilla 42, optimizador AdamW fused (betas 0,9 y 0,999, epsilon 1e-8), scheduler lineal y una única epoch. No se documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO (improbable en un encoder de clasificación). La model card indica explícitamente que el dataset es "unknown" y que falta información en las secciones de descripción, usos previstos y datos de evaluación. Las versiones de framework declaradas son Transformers 5.20.2, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
 
 ## Capacidades
 
-- Clasificación de texto a nivel de secuencia (una etiqueta por entrada), presumiblemente análisis de sentimiento binario por el nombre del repositorio, aunque no confirmado.
-- Extracción de representaciones contextuales del texto (embeddings de 768 dimensiones) reutilizables para otras tareas downstream.
-- Comprensión de inglés en minúsculas; no se declara soporte multilingüe.
+- Clasificación de texto binaria o multiclase sobre secuencias de entrada (cabeza de sequence classification).
+- Análisis de sentimiento, presumiblemente, dado el nombre del repositorio (IMDB), aunque no está confirmado por el autor.
+- Extracción de representaciones contextuales del texto (embeddings de token y de frase vía la salida del token [CLS]).
+- No soporta generación de texto.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agéntico.
-- No tiene modo de pensamiento (thinking), visión, audio ni generación de texto libre.
-- No es un modelo generativo: no produce texto, solo logits de clasificación.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles; el modelo base es uncased en inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Clasificación de sentimiento en reseñas: el uso más plausible dado el nombre del modelo; se aplicaría sobre reseñas de IMDb tokenizadas a 512 tokens, obteniendo una probabilidad por clase. Adecuado solo si se valida previamente con un conjunto de test propio, dado que no hay métricas publicadas.
-- Filtrado de comentarios en foros o soporte: clasificación binaria de quejas frente a comentarios neutros o positivos, con umbral ajustable sobre la probabilidad de salida.
-- Etiquetado de datos a escala: uso como preetiquetador para construir datasets de entrenamiento de modelos mayores, aprovechando su bajo coste de inferencia (109 M de parámetros, ejecutable en CPU).
-- Extracción de embeddings para búsqueda semántica: usar la salida del pooler o la media de estados ocultos como vector de 768 dimensiones para indexar documentos en inglés y alimentar un motor de recuperación.
-- Baseline en experimentos académicos: punto de comparación para evaluar mejoras de arquitecturas más recientes (DeBERTa-v3, ModernBERT) en tareas de clasificación con presupuesto de cómputo mínimo.
-- Clasificación en entornos con recursos limitados: despliegue en CPU o en GPUs de gama baja para tareas de moderación o triaje de tickets, donde la latencia importa más que la precisión máxima.
-- Detección de toxicidad o spam (con reservas): reentrenando la cabeza de clasificación sobre un dataset propio, ya que el encoder base es reutilizable.
+- Clasificación de reseñas de cine: el modelo puede etiquetar reseñas como positivas o negativas, que es el escenario que sugiere su nombre. Requiere validación propia porque el autor no documenta la etiqueta objetivo ni el dataset exacto.
+- Moderación de comentarios en foros o plataformas: clasificar mensajes por tono o toxicidad tras un ajuste adicional sobre el dominio concreto, aprovechando la base BERT como extractor de características.
+- Enrutamiento de tickets de soporte: usar las representaciones del encoder para alimentar un clasificador de categorías de incidencia, con la ventaja de que BERT-base se ejecuta con latencia baja en CPU.
+- Análisis de sentimiento en encuestas de satisfacción: procesar respuestas abiertas de clientes en lotes, dado que el modelo cabe en memoria de una GPU de consumo y permite throughput alto.
+- Filtrado de contenido en pipelines de datos: clasificar documentos o fragmentos antes de indexarlos, usando la cabeza de clasificación como filtro previo a un sistema de búsqueda.
+- Extracción de features para modelos downstream: congelar el encoder y usar sus embeddings como entrada de un clasificador ligero (regresión logística, XGBoost) en tareas con pocos datos etiquetados.
+- Baseline de experimentación académica: servir como punto de partida para comparar técnicas de fine-tuning sobre BERT-base en tareas de clasificación de texto en inglés.
 
 ## Benchmarks y rendimiento
 
-La model card declara un `model-index` con la lista de resultados vacía. El único dato numérico publicado es la pérdida de evaluación de 0,0055, que no es comparable entre tareas ni permite inferir precisión o F1.
+El model-index del autor declara una lista de resultados vacía. La única métrica publicada en la model card es la pérdida en el conjunto de evaluación:
 
 | Metrica | Valor |
 |---|---|
-| Loss (evaluacion) | 0,0055 |
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-| GLUE / SST-2 / IMDb accuracy | no disponible |
+| Loss (evaluación) | 0,0073 |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, GLUE, etc.) en la información disponible. La pérdida de 0,0073 es sospechosamente baja para una única epoch sobre IMDB y sugiere posible sobreajuste o una fuga de datos entre entrenamiento y evaluación; no debe interpretarse como evidencia de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~0,45 GB en fp32 (109 M parámetros × 4 bytes) más activaciones; en la práctica cabe en cualquier GPU con 2 GB o más.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencias de decenas de milisegundos por secuencia corta. En GPU, cualquier modelo desde una GTX 1650 hasta una H100 es sobredimensionado para esta carga.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, Text Embeddings Inference (el modelo está marcado como `text-embeddings-inference` y `endpoints_compatible`), ONNX Runtime, TorchScript y cuantización dinámica INT8 con PyTorch.
-- Latencia y throughput: no disponibles como datos publicados; por el tamaño del modelo se espera un throughput de varios cientos a miles de secuencias por segundo en GPU y de decenas en CPU, pero son estimaciones, no mediciones del autor.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,45 GB solo para pesos, más activaciones y overhead del runtime; en la práctica, menos de 2 GB para batches pequeños.
+- VRAM estimada en FP16: alrededor de 0,22 GB para pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100, RTX 4090, RTX 3090, RTX 3060 o T4 son más que suficientes.
+- Cabe holgadamente en GPU de consumo e incluso puede ejecutarse en CPU con latencias aceptables para clasificación por lotes.
+- Opciones de despliegue: Transformers con pipeline de text-classification, Text Embeddings Inference (el repo está marcado como endpoints_compatible), ONNX Runtime, o exportación a GGUF para llama.cpp si se convierte el modelo.
+- Latencia y throughput: no disponibles en la información proporcionada; en una T4 se espera un throughput del orden de cientos a miles de secuencias por segundo con batching, pero es una estimación no verificada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hs1534/bert-finetuned-imdb | 109,5 M | 512 | Apache 2.0 | Hugging Face, 0 descargas | Sin métricas publicadas; dataset no documentado |
-| google-bert/bert-base-uncased | 110 M | 512 | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base sin ajuste; referencia de calidad y mantenimiento |
-| distilbert-base-uncased-finetuned-sst-2-english | 67 M | 512 | Apache 2.0 | Hugging Face, muy usado | Ajustado para sentimiento en SST-2; ~40 % menos parámetros y métricas públicas |
-| microsoft/deberta-v3-base | 184 M | 512 | MIT | Hugging Face | Mejor rendimiento en clasificación NLU; mayor coste de cómputo |
+| Hs1534/bert-finetuned-imdb | 109,5 M | 512 tokens (estándar BERT) | Clasificación de texto | Apache 2.0 | Hugging Face, 42 descargas |
+| google-bert/bert-base-uncased | 110 M | 512 tokens | Modelo base (MLM) | Apache 2.0 | Hugging Face, muy extendido |
+| distilbert-base-uncased-finetuned-sst-2-english | 67 M | 512 tokens | Análisis de sentimiento | Apache 2.0 | Hugging Face, referencia consolidada |
+| textattack/bert-base-uncased-imdb | 110 M | 512 tokens | Clasificación IMDB | Apache 2.0 | Hugging Face, con métricas publicadas |
 
-La comparación directa de rendimiento no es posible porque el modelo de Hs1534 no publica métricas. Frente a `distilbert-base-uncased-finetuned-sst-2-english`, la alternativa de DistilBERT ofrece un ajuste documentado y evaluado para sentimiento, por lo que es preferible en cualquier escenario de producción.
+El modelo de este repositorio no aporta ventajas documentadas frente a alternativas consolidadas como `textattack/bert-base-uncased-imdb`, que sí publica métricas de accuracy en IMDB. DistilBERT ofrece un 40 % menos de parámetros con calidad comparable en clasificación de sentimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación sobre el dataset de entrenamiento: se desconoce si el ajuste se hizo sobre IMDb, sobre otro corpus o sobre datos sintéticos, lo que impide evaluar la validez de las etiquetas.
-- Sin métricas de evaluación publicadas (precisión, F1, AUC): no hay evidencia de que el modelo funcione mejor que el azar en una tarea concreta.
-- Riesgo de sobreajuste: una sola época con pérdida de evaluación de 0,0055 sugiere un conjunto de evaluación muy pequeño o poco representativo; la pérdida baja no garantiza buena generalización.
-- Sesgos heredados de `bert-base-uncased`: el corpus original (BooksCorpus y Wikipedia en inglés) contiene sesgos de género, raza y nacionalidad que se propagan a la cabeza de clasificación.
-- Solo inglés y solo texto en minúsculas: el tokenizador `uncased` pierde información de mayúsculas y no cubre otros idiomas.
-- Límite de 512 tokens: reseñas o documentos más largos requieren truncamiento, con pérdida de información.
-- No es un modelo generativo ni conversacional: no debe usarse para chatbots, resumen ni respuesta a preguntas generativa.
-- Aunque la licencia Apache 2.0 permite uso comercial, la falta de evaluación hace desaconsejable su uso en producción sin un proceso de validación propio y sin reentrenamiento sobre datos etiquetados del dominio objetivo.
-- Riesgo de alucinación: no aplica en sentido estricto (no genera texto), pero sí de clasificaciones erróneas con alta confianza calibrada de forma desconocida.
+- La model card es un esqueleto autogenerado: no documenta usos previstos, limitaciones, dataset ni evaluación. El autor no ha completado la información.
+- El dataset de entrenamiento figura como "unknown"; el nombre del repositorio sugiere IMDB, pero no está confirmado.
+- La pérdida de evaluación de 0,0073 con una sola epoch es anómala y podría indicar sobreajuste o fuga de datos; no hay métricas de accuracy, F1 ni matriz de confusión.
+- Riesgo de alucinación no aplica directamente al ser un clasificador, pero sí riesgo de clasificaciones erróneas con confianza alta en dominios distintos al de entrenamiento.
+- Idiomas: no declarados; el tokenizador uncased en inglés limita el rendimiento fuera del inglés.
+- Longitud de contexto limitada a 512 tokens; textos más largos requieren truncamiento o segmentación.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación hace recomendable una validación propia antes de desplegarlo.
+- Sin mantenimiento aparente: creado el 24 de noviembre de 2026 y actualizado cuatro días después, con cero likes y 42 descargas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hs1534/bert-finetuned-imdb
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
-- Paper de BERT (Devlin et al., 2018): https://arxiv.org/abs/1810.04805
-- Documentación de Transformers para clasificación de texto: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Paper de BERT: https://arxiv.org/abs/1810.04805
+- Documentación de Transformers para text-classification: https://huggingface.co/docs/transformers/tasks/sequence_classification
 - Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

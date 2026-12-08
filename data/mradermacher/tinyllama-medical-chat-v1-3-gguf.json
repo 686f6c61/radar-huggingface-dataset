@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/tinyllama-medical-chat-v1.3-GGUF",
+  "slug": "mradermacher-tinyllama-medical-chat-v1-3-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/tinyllama-medical-chat-v1.3-GGUF",
+  "created_at": "2024-12-21T08:32:39.000Z",
+  "updated_at": "2026-12-08T16:53:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:falan42/tinyllama-medical-chat-v1.3",
+    "base_model:quantized:falan42/tinyllama-medical-chat-v1.3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 1100048384,
+  "parameters_human": "1.10B",
+  "storage_bytes": 9811219456,
+  "storage_human": "9.8 GB",
+  "context_length": 2048,
+  "base_model": "falan42/tinyllama-medical-chat-v1.3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

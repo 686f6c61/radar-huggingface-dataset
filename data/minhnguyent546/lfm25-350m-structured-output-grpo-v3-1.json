@@ -1,0 +1,152 @@
+{
+  "schema": 2,
+  "id": "minhnguyent546/lfm25-350m-structured-output-grpo-v3.1",
+  "slug": "minhnguyent546-lfm25-350m-structured-output-grpo-v3-1",
+  "author": "minhnguyent546",
+  "url": "https://huggingface.co/minhnguyent546/lfm25-350m-structured-output-grpo-v3.1",
+  "created_at": "2026-12-08T13:24:50.000Z",
+  "updated_at": "2026-12-08T13:25:11.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "lfm2",
+    "text-generation",
+    "trl",
+    "grpo",
+    "json",
+    "yaml",
+    "structured-output",
+    "conversational",
+    "dataset:minhnguyent546/lfm25-structured-output-grpo-v3",
+    "base_model:LiquidAI/LFM2.5-350M",
+    "base_model:finetune:LiquidAI/LFM2.5-350M",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 354483968,
+  "parameters_human": "354.5M",
+  "storage_bytes": 708984464,
+  "storage_human": "709 MB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM2.5-350M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Composite OOD score (greedy)",
+      "value": 0.4348
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Structured strict pass rate (OOD phrasing) (greedy)",
+      "value": 0.236
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "JSON strict pass rate (greedy)",
+      "value": 0.3258
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "YAML strict pass rate (greedy)",
+      "value": 0.1356
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Structured schema-valid rate (greedy)",
+      "value": 0.3
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Structured mean reward (greedy)",
+      "value": 0.4408
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "General IF dev pass rate (greedy)",
+      "value": 0.74
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Math dev pass rate (greedy)",
+      "value": 0.6
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Composite OOD score (mean@16)",
+      "value": 0.4132
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Structured strict pass rate (OOD phrasing) (mean@16)",
+      "value": 0.22
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "JSON strict pass rate (mean@16)",
+      "value": 0.2983
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "YAML strict pass rate (mean@16)",
+      "value": 0.1324
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Structured schema-valid rate (mean@16)",
+      "value": 0.2757
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Structured mean reward (mean@16)",
+      "value": 0.4196
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "General IF dev pass rate (mean@16)",
+      "value": 0.7259
+    },
+    {
+      "task": null,
+      "dataset": "Structured output GRPO v3 (val_dev selection split)",
+      "metric": "Math dev pass rate (mean@16)",
+      "value": 0.5537
+    }
+  ],
+  "sources": []
+}

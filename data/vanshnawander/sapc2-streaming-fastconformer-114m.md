@@ -2,113 +2,114 @@
 
 ## Resumen
 
-SAPC streaming FastConformer 114M es un modelo de reconocimiento automatico del habla (ASR) en ingles, disenado especificamente para habla disartrica y otras formas de habla atipica. Lo desarrolla el usuario de Hugging Face vanshnawander como participacion en la Speech Accessibility Project Challenge (SAPC), y parte del modelo base `nvidia/stt_en_fastconformer_hybrid_large_streaming_multi`, sobre el que se aplica un ajuste fino exhaustivo. Su propuesta principal es ofrecer una relacion precision-latencia competitiva en un entorno de streaming real y ejecutable en CPU.
+El modelo sapc2-streaming-fastconformer-114m es un sistema de reconocimiento automático del habla (ASR) en inglés, desarrollado por el usuario vanshnawander para la Track 2 del Speech Accessibility Project Challenge (SAPC2). Se trata de un ajuste fino del modelo base nvidia/stt_en_fastconformer_hybrid_large_streaming_multi, especializado en habla disártrica y otros tipos de habla atípica, con un enfoque explícito en accesibilidad. Su rasgo más distintivo es que funciona en modo streaming real sobre CPU, con un tamaño de solo 114 millones de parámetros y una licencia permisiva CC-BY-4.0.
 
-Tecnicamente es un FastConformer hibrido RNN-T/CTC de 114 millones de parametros con streaming cache-aware. Emplea un contexto izquierdo de 70 frames (5,6 s) y un contexto derecho configurable de 1 frame (chunks de 160 ms) o 6 frames (chunks de 560 ms). Los pesos publicados son un "model soup": la media uniforme de diez ejecuciones de ajuste fino, lo que mejora la robustez frente a un unico entrenamiento.
+La arquitectura es un FastConformer híbrido RNN-T/CTC con cache-aware streaming, es decir, mantiene contexto a la izquierda (70 frames, 5,6 s) y un número reducido de frames a la derecha, lo que permite procesar audio en trozos de 160 ms o 560 ms. Emite resultados con decodificación greedy RNN-T, sin beam search ni modelo de lenguaje externo, lo que reduce la latencia y el coste computacional. El modelo se publica en tres puntos de operación (accurate, balanced y low-latency); esta ficha corresponde a la variante balanced, que el autor presenta como la opción por defecto recomendada por su equilibrio entre precisión y latencia.
 
-Su relevancia actual reside en que aborda un nicho poco cubierto por los modelos ASR generalistas: el habla de personas con enfermedades neurodegenerativas o discapacidades motoras, donde los sistemas convencionales degradan mucho su precision. El modelo reporta un 13,45 % de WER en el conjunto de desarrollo completo de SAPC con chunks de 160 ms, con un tiempo mediano hasta la primera palabra estable de 0,76 s.
+Su relevancia actual radica en que aborda un nicho poco cubierto por los ASR comerciales: personas con enfermedades como párkinson, ELA, parálisis cerebral o síndrome de Down, cuya habla suele degradar gravemente los sistemas convencionales. El modelo logra un 13,45 % de WER y un 9,18 % de CER en el conjunto de desarrollo completo del SAPC con chunks de 160 ms, con un tiempo mediano hasta la primera palabra estable de 0,76 s, lo que lo hace viable para aplicaciones de subtitulado en tiempo real y comunicación asistida en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NeMo FastConformer hibrido RNN-T/CTC, streaming cache-aware |
-| Parametros totales | 114 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | contexto izquierdo de 70 frames (5,6 s); contexto derecho de 1 frame (160 ms) o 6 frames (560 ms) |
+| Arquitectura | NeMo FastConformer híbrido RNN-T/CTC con cache-aware streaming |
+| Parametros totales | 114 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | contexto izquierdo de 70 frames (5,6 s); contexto derecho de 1 frame (chunks de 160 ms) o 6 frames (chunks de 560 ms) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | `.nemo` (formato nativo de NeMo) |
+| Idiomas soportados | inglés (en) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | NeMo (.nemo); repositorio de 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un FastConformer hibrido que combina cabezas RNN-T y CTC, con soporte de streaming cache-aware. La decodificacion recomendada y evaluada es RNN-T voraz (greedy), sin busqueda por haces ni modelo de lenguaje externo. La configuracion de contexto multi-lookahead permite operar con chunks de 160 ms o 560 ms segun el compromiso latencia-precision deseado.
+El modelo parte de nvidia/stt_en_fastconformer_hybrid_large_streaming_multi, un FastConformer con cabezas híbridas RNN-T y CTC, y se ajusta fino sobre el conjunto de entrenamiento del Speech Accessibility Project (SAPC Train). El entrenamiento combina el audio del SAPC con sus transcripciones verbatim y, durante la mayor parte del proceso, con transcripciones generadas por un modelo profesor offline de mayor tamaño, aplicando destilación de conocimiento a nivel de secuencia. Además se incluye LibriSpeech train-clean-100 y se aplican cuotas de muestreo por etiología que sobremuestrean parálisis cerebral y síndrome de Down, junto con aumentación de velocidad y volumen sobre el habla disártrica.
 
-El entrenamiento parte del modelo base de NVIDIA, ya ajustado previamente en rondas anteriores del proyecto sobre SAPC Train. A partir de ahi se entrenaron diez miembros independientes de 16.000 pasos cada uno con AdamW, learning rate 5e-5 (uno a 1e-4), batch efectivo de aproximadamente 60 s x 6 y EMA 0,9995. Todos usan contextos multi-lookahead `[70, 1]` y la mayoria tambien `[70, 6]`, con una penalizacion de retardo en RNN-T (lambda entre 0,005 y 0,01, mayoritariamente 0,0075) que empuja al modelo a emitir palabras antes. Los datos de entrenamiento incluyen SAPC Train con transcripciones verbatim, el mismo audio con transcripciones de un modelo profesor offline mayor (destilacion de conocimiento a nivel de secuencia), LibriSpeech train-clean-100, muestreo por etiologia que sobremuestrea paralisis cerebral y sindrome de Down, y aumentacion de velocidad (0,8-1,2x) y volumen sobre el habla disartrica. Los pesos finales son la media simple de los diez miembros; en un subconjunto de 1.000 utterances del Dev, el soup mejoro 0,27 puntos de WER a 160 ms respecto a su mejor miembro. No se uso habla sintetica.
+Para el streaming, el modelo se entrena con múltiples lookaheads ([70, 1] y [70, 6]), de modo que una sola instancia sirve para ambos tamaños de chunk. Se añade una penalización de retardo en la pérdida RNN-T (λ entre 0,005 y 0,01) que empuja al modelo a emitir palabras antes, reduciendo el tiempo hasta la primera palabra. La optimización usa AdamW con tasa de aprendizaje entre 5e-5 y 1e-4, batch efectivo de unos 6 minutos de audio y EMA de 0,9995. La decodificación es greedy RNN-T, sin beam search ni modelo de lenguaje.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles con streaming real, procesando audio fragmento a fragmento mediante la API cache-aware de NeMo (`conformer_stream_step`).
-- Transcripcion de habla disartrica y atipica: Parkinson, ELA, ictus, sindrome de Down y paralisis cerebral.
-- Decodificacion RNN-T voraz con baja latencia, sin beam search ni LM externo.
-- Dos configuraciones de chunk (160 ms y 560 ms) para ajustar el compromiso latencia-precision.
-- Salida con marcas de tiempo parciales y finales (TTFT, TTFT-stable, TTLT) adecuadas para interfaces en tiempo real.
-- Ejecucion en CPU: un paso de streaming de 160 ms tarda unos 49 ms con 4 hilos (aproximadamente 0,3x tiempo real).
-- No soporta tool calling, agentes, vision, audio de entrada mas alla de ASR ni capacidades multilingues.
+- Reconocimiento automático del habla en inglés con salida de transcripción en streaming, chunk a chunk, mediante la API cache-aware de NeMo (conformer_stream_step).
+- Manejo de habla disártrica y atípica: el modelo está específicamente ajustado para párkinson, ELA, ictus, síndrome de Down y parálisis cerebral.
+- Dos modos de operación con el mismo checkpoint: chunks de 160 ms (baja latencia) y de 560 ms (mayor precisión), seleccionables mediante el contexto de atención.
+- Decodificación híbrida: cabeza RNN-T para streaming y cabeza CTC disponible en la arquitectura base.
+- Emisión temprana de palabras gracias a la penalización de retardo entrenada, con tiempos de primera palabra estable por debajo de 1 s.
+- Ejecución en CPU: no requiere GPU para inferencia en tiempo real.
+- No soporta tool calling, function calling, agentes, visión, audio de entrada más allá del ASR ni modos de razonamiento extendido; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Subtitulado en tiempo real para personas con habla atipica: el modelo transcribe con chunks de 160 ms y un TTFT mediano de 0,76 s, lo que permite mostrar texto casi simultaneo al habla en videollamadas o clases.
-- Comunicacion aumentativa y alternativa (AAC): integrado en aplicaciones de asistencia, convierte el habla disartrica en texto para personas con ELA o paralisis cerebral, donde los ASR generalistas fallan.
-- Transcripcion de consultas clinicas: en entornos de neurologia o rehabilitacion, permite documentar sesiones con pacientes con Parkinson o secuelas de ictus sin depender de dictado manual.
-- Asistentes de voz en el hogar para movilidad reducida: al ejecutarse en CPU y en streaming, puede desplegarse en dispositivos de bajo consumo para control por voz de personas con discapacidad motora.
-- Investigacion en accesibilidad del habla: sirve como linea base reproducible para comparar mejoras en ASR de habla atipica sobre el conjunto SAPC Dev.
-- Prototipado rapido en entornos sin GPU: su naturaleza CPU-friendly y su tamano de 114M permiten iterar en portatiles o servidores sin acelerador, con un coste de inferencia bajo.
-- Evaluacion de latencia en pipelines de voz: util para medir TTFT y TTLT en arquitecturas de streaming antes de escalar a modelos mayores.
+- Subtitulado en tiempo real para personas con habla disártrica: el modelo procesa audio en chunks de 160 ms y emite texto con una latencia mediana de 0,76 s hasta la primera palabra estable, lo que permite mostrar subtítulos casi simultáneos en conversaciones cara a cara o videollamadas.
+- Comunicación asistida en dispositivos de bajo coste: al ejecutarse en CPU x86 con unos 49 ms por paso de streaming (aproximadamente 0,3× tiempo real con 4 hilos), puede integrarse en equipos sin GPU dedicada, como portátiles o mini-PC usados en clínicas y domicilios.
+- Transcripción de consultas médicas con pacientes con ELA o párkinson: el ajuste por etiología reduce el WER al 12,37 % en ELA y al 8,34 % en párkinson, lo que hace viable generar notas clínicas automáticas a partir de la voz del paciente.
+- Accesibilidad en videoconferencias y aulas: integración en pipelines de captura de audio que envían fragmentos al modelo y publican transcripciones parciales, con la posibilidad de elegir chunks de 560 ms cuando prima la precisión sobre la latencia.
+- Investigación en ASR para habla atípica: sirve como línea base reproducible y ligera (114 M de parámetros, licencia CC-BY-4.0) para comparar técnicas de adaptación, destilación o aumentación en el corpus SAPC.
+- Sistemas de dictado personal para usuarios con parálisis cerebral o síndrome de Down: aunque el WER es más alto en estas etiologías (22,53 % y 18,64 % respectivamente), el modelo sigue siendo utilizable para dictado asistido con corrección posterior, y su naturaleza streaming permite retroalimentación inmediata.
+- Despliegue en el borde (edge computing) para aplicaciones de accesibilidad offline: el tamaño reducido del repositorio (0,5 GB) y la inferencia en CPU permiten empaquetar el modelo en aplicaciones locales sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados en SAPC Dev completo (47.929 utterances, 106,6 h), decodificacion RNN-T voraz en streaming real:
+Resultados en el conjunto completo SAPC Dev (47.929 enunciados, 106,6 h), decodificación greedy RNN-T en streaming real, normalizador SAPC y cada enunciado puntuado contra su mejor referencia:
 
 | Chunk (contexto derecho) | WER % | CER % |
 |---|---|---|
-| 160 ms (`[70, 1]`) | 13,45 | 9,18 |
-| 560 ms (`[70, 6]`) | 12,90 | 8,85 |
+| 160 ms ([70, 1]) | 13,45 | 9,18 |
+| 560 ms ([70, 6]) | 12,90 | 8,85 |
 
-Desglose por etiologia (160 ms / 560 ms):
+Desglose por etiología:
 
-| Etiologia | Utterances | WER 160 ms | CER 160 ms | WER 560 ms | CER 560 ms |
+| Etiología | Enunciados | WER 160 ms | CER 160 ms | WER 560 ms | CER 560 ms |
 |---|---|---|---|---|---|
-| Parkinson | 14.543 | 8,34 | 4,91 | 7,96 | 4,73 |
+| Párkinson | 14.543 | 8,34 | 4,91 | 7,96 | 4,73 |
 | ELA | 10.232 | 12,37 | 8,97 | 11,83 | 8,70 |
 | Ictus | 3.963 | 14,27 | 9,67 | 13,67 | 9,18 |
-| Sindrome de Down | 7.719 | 18,64 | 12,72 | 18,05 | 12,31 |
-| Paralisis cerebral | 11.472 | 22,53 | 16,57 | 21,63 | 15,93 |
+| Síndrome de Down | 7.719 | 18,64 | 12,72 | 18,05 | 12,31 |
+| Parálisis cerebral | 11.472 | 22,53 | 16,57 | 21,63 | 15,93 |
 | Todos | 47.929 | 13,45 | 9,18 | 12,90 | 8,85 |
 
-Latencia (harness Track 2 de SAPC, CPU, 114 grabaciones del Dev en tiempo real):
+Latencia medida en el harness de streaming de SAPC Track 2 sobre CPU, con 114 grabaciones de Dev emitidas en tiempo real y tiempos contados desde el inicio del habla (onset por alineamiento forzado):
 
 | Chunk | TTFT-stable mediana | TTFT-stable p90 | TTFT mediana | TTLT mediana |
 |---|---|---|---|---|
 | 160 ms | 0,762 s | 1,535 s | 0,745 s | 0,110 s |
 | 560 ms | 0,989 s | 1,928 s | 0,975 s | 0,110 s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, al tratarse de un modelo ASR.
+Según la model card, unos 0,40 s del TTFT corresponden al tiempo que tarda el propio hablante en pronunciar la primera palabra. En CPU x86 de consumo, un paso de streaming de 160 ms tarda unos 49 ms con 4 hilos (aproximadamente 0,3× tiempo real). No se han publicado resultados de benchmarks en la información disponible más allá de los anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 114M de parametros el modelo es muy ligero y puede ejecutarse en CPU sin GPU.
-- GPU recomendadas: no se especifican; cualquier GPU con suficiente memoria para un modelo de este tamano seria valida, pero el diseno esta orientado a CPU.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna por el reducido tamano del modelo.
-- Opciones de despliegue: NeMo (`nemo.collections.asr`), con `restore_from` y la API de streaming cache-aware (`conformer_stream_step`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: un paso de streaming de 160 ms tarda unos 49 ms con 4 hilos en CPU x86 consumer (aproximadamente 0,3x tiempo real); TTFT mediana de 0,745-0,762 s y TTLT mediana de 0,110 s.
+- VRAM estimada para inferencia: no aplica en el modo documentado, ya que el modelo está diseñado para ejecutarse en CPU; con 114 M de parámetros, una ejecución en GPU requeriría muy poca memoria (del orden de menos de 1 GB en precisión completa), aunque no se proporcionan cifras oficiales.
+- GPU recomendadas: no se especifican; el modelo está optimizado para CPU x86. Cualquier GPU con soporte NeMo podría ejecutarlo, pero no hay datos de rendimiento publicados.
+- ¿Cabe en GPU de consumo? Sí, por tamaño (114 M de parámetros), aunque el caso de uso previsto es CPU.
+- Opciones de despliegue: NeMo (restore_from con model.nemo y API conformer_stream_step para streaming cache-aware); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo ASR NeMo.
+- Latencia y throughput: un paso de streaming de 160 ms tarda unos 49 ms con 4 hilos en CPU x86 de consumo (aproximadamente 0,3× tiempo real); TTFT-stable mediana de 0,762 s y TTLT mediana de 0,110 s en el harness de SAPC Track 2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / streaming | WER SAPC Dev | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / streaming | WER SAPC Dev | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SAPC streaming FastConformer 114M | 114M | cache-aware, chunks 160/560 ms | 13,45 % (160 ms) | CC-BY-4.0 | Hugging Face |
-| nvidia/stt_en_fastconformer_hybrid_large_streaming_multi (base) | no disponible | streaming multi-lookahead | no disponible en esta informacion | no disponible en esta informacion | Hugging Face (NVIDIA) |
-| Otros ASR generalistas en ingles | no disponible | no disponible | no disponible | no disponible | no disponible |
+| sapc2-streaming-fastconformer-114m (balanced) | 114 M | cache-aware, chunks de 160/560 ms | 13,45 % (160 ms) | CC-BY-4.0 | Hugging Face |
+| sapc2-streaming-fastconformer-114m-accurate | 114 M | cache-aware, misma arquitectura | no disponible en esta ficha | CC-BY-4.0 | Hugging Face |
+| sapc2-streaming-fastconformer-114m-low-latency | 114 M | cache-aware, misma arquitectura | no disponible en esta ficha | CC-BY-4.0 | Hugging Face |
+| nvidia/stt_en_fastconformer_hybrid_large_streaming_multi (base) | no disponible en esta ficha | cache-aware streaming | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
 
-La informacion proporcionada no incluye resultados comparativos de otros modelos sobre SAPC Dev, por lo que no es posible una comparacion numerica directa con alternativas.
+Las tres variantes publicadas comparten arquitectura y tamaño; difieren en el punto de operación (precisión frente a latencia). No se dispone de datos de benchmarks del modelo base ni de otras alternativas en la información proporcionada, por lo que la comparación cuantitativa con modelos de fuera de esta familia queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El WER sigue siendo elevado en paralisis cerebral (22,5 %) y sindrome de Down (18,6 %) frente a Parkinson (8,3 %).
-- Solo admite ingles y audio mono a 16 kHz.
-- Esta ajustado sobre habla leida y espontanea de SAPC; no se ha evaluado en otros dominios.
-- Las cifras de latencia provienen de un unico harness en CPU y dependen del hardware y del numero de hilos.
-- La decodificacion evaluada es RNN-T voraz sin LM; no se reportan resultados con beam search.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero conviene revisar las condiciones del modelo base de NVIDIA y de los datos SAPC.
-- No se distribuye ningun dato de entrenamiento ni de evaluacion con el modelo.
-- Riesgo de alucinacion y de transcripciones erroneas en habla muy degradada, especialmente en las etiologias con mayor WER.
+- El WER sigue siendo mucho más alto en parálisis cerebral (22,5 %) y síndrome de Down (18,6 %) que en párkinson (8,3 %), lo que limita su uso sin corrección en estas poblaciones.
+- El ajuste fino sobre habla disártrica degrada la precisión en habla típica: entre 0,5 y 2 puntos de WER en la mayoría de conjuntos del Open ASR Leaderboard y unos 8 puntos en Common Voice, medido sobre un modelo anterior.
+- Solo admite inglés y audio mono a 16 kHz.
+- Las cifras de latencia proceden del harness de SAPC Track 2 sobre una única CPU y dependen del hardware y del número de hilos.
+- La decodificación es greedy RNN-T sin beam search ni modelo de lenguaje, lo que limita la corrección contextual frente a sistemas con LM externo.
+- No se distribuyen datos de entrenamiento ni de evaluación con el modelo.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero el modelo base de NVIDIA puede tener condiciones adicionales que conviene revisar antes de un despliegue en producción.
+- Riesgo de alucinación y de errores de transcripción en audio ruidoso o con solapamiento de hablantes no documentado en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vanshnawander/sapc2-streaming-fastconformer-114m
+- Variante accurate: https://huggingface.co/vanshnawander/sapc2-streaming-fastconformer-114m-accurate
+- Variante low-latency: https://huggingface.co/vanshnawander/sapc2-streaming-fastconformer-114m-low-latency
+- Colección SAPC2 Track 2: https://huggingface.co/collections/vanshnawander/sapc2-track-2-streaming-asr-for-dysarthric-speech-6ae0b65a2044dff45b0fbcb2
 - Modelo base: https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi
-- Speech Accessibility Project Challenge (SAPC): no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible en la informacion proporcionada
-- Repositorio de codigo: no disponible en la informacion proporcionada

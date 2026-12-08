@@ -2,90 +2,88 @@
 
 ## Resumen
 
-`adaption_tgsrtc_depot_contacts` es un adaptador LoRA (PEFT) entrenado mediante fine-tuning supervisado (SFT) sobre el modelo base `Qwen/Qwen3.5-4B`. Lo publica el usuario `hadiya06` y el entrenamiento se ha realizado con la plataforma AutoScientist de Adaption Labs. No se trata, por tanto, de un modelo completo, sino de un conjunto de pesos de adaptación de bajo rango (0,3 GB en el repositorio) que debe cargarse junto al modelo base de 4.000 millones de parámetros para funcionar.
+`adaption_tgsrtc_depot_contacts` es un adaptador LoRA (Low-Rank Adaptation) entrenado mediante supervisión fina (SFT) sobre el modelo base Qwen/Qwen3.5-4B, un transformer decoder-only de 4 mil millones de parámetros desarrollado por Alibaba Qwen. El adaptador ha sido generado con la herramienta AutoScientist de Adaption Labs, que automatiza la selección de hiperparámetros y el proceso de entrenamiento. Su propósito es especializar el modelo base en el dominio de transporte, concretamente en contactos de depósito de la empresa TGSRTC (Telangana State Road Transport Corporation).
 
-El adaptador está especializado en un dominio muy concreto: el dataset `tgsrtc_depot_contacts`, con una distribución de datos abrumadoramente centrada en transporte (98 %), seguida de lejos por corporate-business (1 %). El entrenamiento se hizo sobre 800 filas en formato de chat, con configuración LoRA de rango 48 y alpha 96 aplicada a los módulos de proyección y MLP del transformer (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj).
+El modelo resuelve el problema de adaptar un LLM generalista a un dominio muy concreto sin necesidad de reentrenar el modelo completo: el adaptador ocupa apenas 0,3 GB y se aplica sobre los pesos del modelo base mediante PEFT. Es relevante para desarrolladores que necesitan un asistente especializado en consultas de contactos de depósitos de transporte, con un win rate del 84,7 % frente al modelo base en el dominio de transporte.
 
-Su relevancia es limitada y muy específica: sirve como ejemplo de adaptación de dominio sobre un modelo Qwen de cuarta generación y como pieza reutilizable para tareas de contacto y gestión de depósitos en el ámbito del transporte. No es un modelo de propósito general ni compite con modelos fundacionales; su valor está en el ajuste fino de comportamiento para ese nicho concreto.
+La arquitectura subyacente es la de Qwen3.5-4B (transformer denso, no MoE), y el adaptador añade matrices de bajo rango en los módulos de atención y MLP (`k_proj`, `up_proj`, `o_proj`, `q_proj`, `down_proj`, `v_proj`, `gate_proj`). El entrenamiento se realizó sobre 800 filas de datos adaptados, con una distribución dominada por transporte (98 %).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen/Qwen3.5-4B |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 4B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3.5-4B) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (modelo base Qwen3.5-4B) + adaptador LoRA |
+| Parametros totales | 4B (modelo base); adaptador LoRA con r=48, alpha=96 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-4B) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion estandar) |
+| Idiomas soportados | en (ingles) |
 | Licencia | other |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen/Qwen3.5-4B, un transformer decoder-only de 4.000 millones de parámetros. El ajuste se realiza con LoRA de rango 48 (`lora_r: 48`), `lora_alpha: 96` y `lora_dropout: 0.1`, aplicado a los módulos `k_proj, up_proj, o_proj, q_proj, down_proj, v_proj, gate_proj`. El entrenamiento es SFT en formato de chat (`data_format: chat`), con 3 épocas, batch size máximo, learning rate 1e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,08, weight decay 0,02, `max_grad_norm` 1 y `train_on_inputs: false`. Se realizaron 5 evaluaciones durante el entrenamiento (`n_evals: 5`).
+El adaptador se aplica sobre Qwen/Qwen3.5-4B, un transformer decoder-only denso de 4 mil millones de parámetros. El entrenamiento utilizó SFT (supervised fine-tuning) con LoRA de rango 48 y alpha 96, dropout 0,1, sobre los módulos `k_proj`, `up_proj`, `o_proj`, `q_proj`, `down_proj`, `v_proj` y `gate_proj`. Se entrenaron 3 épocas con learning rate 1e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,08, weight decay 0,02 y max grad norm 1. El batch size se configuró como "max" y no se entrena sobre las entradas (`train_on_inputs: false`).
 
-Los datos de entrenamiento consisten en 800 filas adaptadas, con distribución de dominio: transporte 98 %, corporate-business 1 %, y el resto de categorías (travel, governance, hr, how-to, personal-finance) a 0 %. No se especifica el número de tokens totales ni la composición lingüística más allá de que el modelo está etiquetado como inglés. No se menciona uso de RLHF, DPO ni innovaciones técnicas adicionales más allá del pipeline de AutoScientist de Adaption Labs.
+Los datos de entrenamiento consisten en 800 filas en formato chat, con una distribución de dominio muy concentrada: transporte (98 %), corporate-business (1 %), y el resto (travel, governance, hr, how-to, personal-finance) por debajo del 1 %. La evaluación se realizó sobre un conjunto de test held-out in-distribution y un conjunto más amplio del dominio específico para medir generalización. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la distribución por dominio.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada del modelo base Qwen3.5-4B.
-- Especialización en el dominio de transporte y contactos de depósito (`tgsrtc_depot_contacts`), con ajuste fino supervisado sobre 800 ejemplos.
-- Formato de chat conversacional (mensajes con roles user/assistant).
-- No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso específicas del adaptador.
-- No se documentan capacidades de visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés según la etiqueta de idioma del repositorio.
+- Generación de texto especializada en el dominio de contactos de depósito de transporte (TGSRTC).
+- Respuesta a consultas sobre contactos y depósitos en el contexto de transporte público.
+- Formato de chat multi-turno (entrenado con `data_format: chat`).
+- Capacidades heredadas del modelo base Qwen3.5-4B: razonamiento, código y matemáticas (no verificadas específicamente en este adaptador).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada (depende del modelo base).
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Gestión de contactos de depósito en transporte: el adaptador está entrenado específicamente sobre el dataset `tgsrtc_depot_contacts`, por lo que puede generar respuestas y estructuras de contacto coherentes con ese dominio concreto.
-- Asistencia conversacional para operaciones de depósito: atención a consultas sobre contactos y coordinación logística en el ámbito del transporte, aprovechando el ajuste del 98 % del dataset en ese dominio.
-- Prototipado rápido de asistentes de nicho: al ser un adaptador LoRA de 0,3 GB, permite experimentar con un modelo de 4B especializado sin desplegar un modelo completo desde cero.
-- Investigación sobre adaptación de dominio: sirve como caso de estudio reproducible de SFT con LoRA sobre Qwen3.5-4B usando AutoScientist, útil para comparar configuraciones de hiperparámetros.
-- Base para fine-tuning incremental: al ser un adaptador PEFT, puede combinarse o continuarse con otros adaptadores para ampliar el dominio de transporte a subdominios adyacentes.
-- Evaluación de generalización: el autor reporta una win rate del 20 % frente al modelo base en el dominio de transporte, lo que permite analizar el efecto del ajuste fino en tareas in-distribution.
+- Asistente de contactos de depósito para TGSRTC: el adaptador responde consultas sobre contactos y depósitos de la corporación de transporte, usando los 800 ejemplos de entrenamiento para mantener respuestas precisas y consistentes en este dominio concreto.
+- Chatbot de atención al ciudadano en transporte público: integrado en una web o app de la corporación, gestiona preguntas frecuentes sobre depósitos y contactos, con la ventaja de que el adaptador es ligero (0,3 GB) y se puede servir sobre el modelo base en una sola GPU.
+- Sistema de consulta interna para empleados: los trabajadores de TGSRTC pueden consultar información de contactos de depósitos sin necesidad de buscar en documentación dispersa, gracias al ajuste fino sobre datos del dominio.
+- Prototipado rápido de asistentes verticales: sirve como ejemplo de cómo Adaption AutoScientist permite crear adaptadores de dominio en pocas horas con 800 filas, replicable para otros dominios (finanzas, RR. HH., etc.).
+- Evaluación comparativa de adaptadores LoRA: útil para investigadores que quieran medir el impacto de un adaptador de dominio frente al modelo base (win rate 84,7 % en transporte).
+- Despliegue en entornos con recursos limitados: al requerir solo el adaptador (0,3 GB) más el base de 4B, se puede servir en GPUs de consumo con cuantización del base, ideal para pilotos o demos internas.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una única métrica de evaluación: win rate frente al modelo base en el dominio de transporte.
-
-| Dominio | Win rate vs. modelo base |
+| Benchmark | Resultado |
 |---|---|
-| transportation | 20 % |
+| AutoScientist held-out win rate (transporte) | 84,7 % (85 adaptado vs. 15 base Qwen/Qwen3.5-4B) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El único dato de rendimiento es el win rate frente al modelo base en el dominio de transporte.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,3 GB en el repositorio; el modelo base Qwen3.5-4B requiere VRAM adicional según precisión.
-- VRAM estimada para el modelo base en FP16: aproximadamente 8 GB; en cuantización de 4 bits, alrededor de 2,5-3 GB (estimación orientativa, no confirmada en la información disponible).
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría en GPUs consumer con 8 GB o más de VRAM en FP16, y en GPUs de 4-6 GB con cuantización.
-- Despliegue: el ejemplo del autor usa `transformers` + `peft` + `accelerate`, con `merge_and_unload()` para fusionar el adaptador y acelerar la inferencia. No se documentan opciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base Qwen3.5-4B en fp16 requiere aproximadamente 8 GB; con cuantización 4-bit (GGUF/AWQ) puede reducirse a unos 3-4 GB. El adaptador añade ~0,3 GB.
+- GPU recomendadas: A100, H100 o RTX 4090 para fp16; RTX 3090/4080 para cuantización 8-bit; RTX 3060/4060 para 4-bit.
+- Cabe en GPU de consumo: sí, con cuantización 4-bit en GPUs de 6-8 GB (RTX 3060, RTX 4060, etc.).
+- Opciones de despliegue: transformers + PEFT (merge_and_unload), vLLM (tras fusionar el adaptador), llama.cpp/Ollama (requiere convertir el base a GGUF y fusionar el adaptador), TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| adaption_tgsrtc_depot_contacts | LoRA sobre 4B | No disponible | other | safetensors (PEFT) | Adaptador de dominio transporte |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | No disponible | safetensors | Modelo fundacional sin ajuste |
-| Alternativas de 4B de propósito general | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| adaption_tgsrtc_depot_contacts (este) | 4B + LoRA r=48 | no disponible | other | Hugging Face, Kaggle |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | no disponible | Hugging Face |
+| Adaptadores LoRA genéricos sobre Qwen3.5-4B | 4B + LoRA | no disponible | variable | Hugging Face |
 
-No se dispone de información suficiente para comparar con alternativas de la misma categoría (adaptadores LoRA de dominio sobre modelos de 4B).
+No se dispone de datos de benchmarks comparativos con otros adaptadores o modelos de la misma categoría en la información proporcionada. La comparación principal es frente al modelo base, donde este adaptador obtiene un win rate del 84,7 % en el dominio de transporte.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autónomo: requiere cargar Qwen/Qwen3.5-4B y la librería PEFT para funcionar.
-- El dataset de entrenamiento es muy reducido (800 filas) y extremadamente sesgado al dominio de transporte (98 %), lo que limita su generalización fuera de ese nicho.
-- Win rate del 20 % frente al modelo base en transporte: el ajuste no supera al base en la mayoría de comparaciones, lo que sugiere una mejora marginal o específica.
-- Idiomas: solo inglés etiquetado; no se garantiza comportamiento correcto en castellano u otros idiomas.
-- Licencia "other": no se especifican los términos exactos, por lo que el uso comercial requiere revisar la licencia del repositorio y la del modelo base Qwen3.5-4B.
-- Riesgo de alucinación inherente al modelo base, no mitigado explícitamente en la información disponible.
-- Sin datos de benchmarks estándar ni evaluación de sesgos; no recomendable para producción sin evaluación adicional.
-- Repositorio con 0 descargas y 0 likes: sin validación por parte de la comunidad.
+- Sesgos conocidos: no disponible; al entrenarse sobre un dataset muy específico (98 % transporte), puede mostrar sesgo hacia ese dominio y degradar el rendimiento en otros.
+- Riesgo de alucinación: presente, como en cualquier LLM; el adaptador puede inventar contactos o datos de depósitos no presentes en el entrenamiento.
+- Limitaciones de contexto o idioma: solo inglés; la longitud de contexto no está especificada y depende del modelo base.
+- Restricciones de licencia: licencia "other", sin términos explícitos en la model card; es necesario contactar con el autor o revisar los términos de Adaption Labs antes de uso comercial.
+- Caveat para producción: el adaptador se entrenó con solo 800 filas, lo que limita su generalización; se recomienda validar exhaustivamente en el dominio antes de desplegar. Además, el autor no proporciona detalles sobre el dataset ni sobre la evaluación fuera del dominio de transporte.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hadiya06/adaption_tgsrtc_depot_contacts
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Adaption Labs (plataforma de entrenamiento): https://adaptionlabs.ai
+- Adaption Labs: https://adaptionlabs.ai
+- Notebook de benchmark en Kaggle: https://www.kaggle.com/code/maddu123/notebookcf335cf7a
+- Repositorio del modelo en Kaggle: https://www.kaggle.com/models/maddu123/adaption_tgsr-a2706753-5b05-48d2-b214-442c2daf0a45

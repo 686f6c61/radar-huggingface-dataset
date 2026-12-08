@@ -2,101 +2,87 @@
 
 ## Resumen
 
-Celerity 906M — 8k — ad0p4 es un checkpoint de 906 millones de parámetros publicado en Hugging Face por el usuario adpretko, resultado de convertir un modelo entrenado en el formato propietario de Cerebras (CS) al formato de Hugging Face. El modelo trabaja con una longitud de secuencia de 8.000 tokens y corresponde a la variante de attention dropout identificada como ad0p4, derivada del checkpoint número 29117 de los experimentos de runtime cbcore 2.6.0.
+Celerity 906M — 8k — ad0p4 es un checkpoint de un modelo de lenguaje de aproximadamente 906 millones de parámetros, publicado por el usuario adpretko en Hugging Face. Se trata de una conversión desde el formato nativo de Cerebras (CS) al formato de Hugging Face, generada a partir del checkpoint de origen `checkpoint_29117` y del experimento `cp_906_msl8k_norepeat`. El modelo está entrenado con una longitud de secuencia de 8k tokens y emplea una variante de atención con dropout (`ad0p4`).
 
-Su relevancia es fundamentalmente instrumental: se trata de un artefacto de conversión que permite cargar en el ecosistema PyTorch/Hugging Face un checkpoint que originalmente solo existía en el runtime de Cerebras. El repositorio ocupa 1,8 GB, un tamaño coherente con 906 M de parámetros almacenados en precisión de 16 bits.
+La relevancia de esta revisión radica en que sustituye a una versión anterior del mismo tamaño entrenada sobre un pool HDF5 repetido y de tamaño insuficiente; esta nueva versión corresponde a un rerun corregido sin repetición sobre CommonPile. El autor indica que la conversión se realizó con coincidencia estricta de claves del checkpoint, lo que sugiere un proceso de traducción cuidadoso entre ambos formatos.
 
-No hay información pública sobre el dataset de entrenamiento, la licencia, los idiomas soportados, el pipeline de inferencia ni resultados de benchmarks. El modelo exige cargarse con `trust_remote_code=True`, ya que utiliza código de modelado propio (etiquetas: pytorch, celerity, custom_code) que no forma parte de la librería `transformers`.
+Se trata de un modelo de nicho, con muy poca tracción (42 descargas y 0 likes en el momento de la consulta) y documentación mínima: no se especifican licencia, idiomas, pipeline ni detalles de arquitectura más allá de lo citado. Requiere cargarse con código de modelado propio mediante `trust_remote_code=True`, lo que implica ejecutar código del autor y debe evaluarse con cautela en entornos de producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelado propio "Celerity"; la model card no especifica si es transformer denso, MoE o híbrida) |
-| Parámetros totales | 906 M (según el nombre del modelo; coherente con el tamaño del repo, 1,8 GB) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8.000 tokens (8k) |
-| Tipos de cuantización | no disponible (no se publican variantes cuantizadas; el repo contiene pesos en formato PyTorch) |
+| Arquitectura | no disponible (modelo de lenguaje tipo transformer, inferido del contexto; no confirmado en la model card) |
+| Parámetros totales | aproximadamente 906M (según el nombre del modelo) |
+| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | 8k tokens |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch con código de modelado personalizado (requiere `trust_remote_code=True`); no se especifica si son safetensors o `.bin` |
-| Checkpoint de origen | checkpoint_29117 |
-| Runtime de origen | cbcore 2.6.0 |
-| Variante | attention dropout (ad0p4) |
-| Fecha de creación del repo | 2026-09-16 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | pesos PyTorch con código de modelado custom (`trust_remote_code=True`); repo de 3,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card únicamente documenta el proceso de conversión: el checkpoint se tradujo desde el formato CS de Cerebras al formato de Hugging Face mediante una coincidencia estricta de claves de checkpoint (*strict checkpoint-key matching*), lo que implica que no se añadieron, eliminaron ni renombraron tensores durante el proceso. El modelo se distribuye con código de modelado propio, por lo que su definición de capas, atención y tokenizador vive dentro del repositorio y no en `transformers`.
+La model card no detalla la arquitectura interna más allá de identificarla como un modelo Celerity con código de modelado propio para Hugging Face. El nombre y el origen (Cerebras CS, runtime cbcore 2.6.0) apuntan a un transformer decoder-only entrenado en la infraestructura de Cerebras, pero no se confirma explícitamente el tipo de atención, la composición de capas ni si incorpora innovaciones como atención lineal o decodificación especulativa.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO u otras fases de alineamiento, ni sobre innovaciones técnicas concretas (atención lineal, decodificación especulativa, etc.). El sufijo `ad0p4` identifica la variante con attention dropout dentro de la nomenclatura del autor; la lectura más habitual de esa etiqueta sería un dropout de 0,4, pero la model card no explicita el valor ni su efecto sobre el entrenamiento.
+En cuanto al entrenamiento, se sabe que el experimento de origen es `cp_906_msl8k_norepeat`, es decir, un rerun corregido sobre CommonPile sin repetición de datos, con longitud de secuencia de 8k. La variante `ad0p4` indica attention dropout de 0,4. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. El checkpoint de origen es `checkpoint_29117`, aunque no se indica a qué paso o época corresponde.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la información disponible.
-- Generación de texto: presumible por tratarse de un modelo de lenguaje con 8k de contexto, pero no confirmada explícitamente por el autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declara ningún idioma).
-- Capacidades especiales (modo thinking, visión, audio, razonamiento largo): no disponible.
-- Capacidad de fine-tuning: viable en principio por tratarse de un checkpoint PyTorch de 906 M, sujeto a que el código personalizado exponga una interfaz de entrenamiento estándar.
+- Generación de texto autoregresiva con ventana de contexto de 8k tokens.
+- Entrenamiento sobre CommonPile, un corpus de datos de dominio público, lo que sugiere capacidades generales de modelado del lenguaje.
+- No se documentan capacidades de razonamiento avanzado, matemáticas o código.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- No se documentan modos especiales como thinking mode, visión o audio.
 
 ## Casos de uso
 
-- Reproducibilidad de conversiones entre runtimes: el modelo sirve como referencia para verificar que una conversión Cerebras CS → Hugging Face con coincidencia estricta de claves produce pesos cargables y funcionales.
-- Investigación sobre la arquitectura Celerity: al ser un checkpoint público de 906 M, permite inspeccionar la implementación de capas y atención incluida en el repositorio sin necesidad de acceso al runtime original.
-- Fine-tuning experimental en GPU de consumo: con aproximadamente 1,8 GB de pesos en bf16, cabe en tarjetas de 8-12 GB y permite iterar sobre tareas específicas de dominio a bajo coste.
-- Evaluación comparativa de checkpoints: útil para contrastar el comportamiento de un modelo entrenado en Cerebras frente a modelos densos de tamaño similar ejecutados en `transformers`.
-- Prototipado de pipelines de inferencia con contexto de 8k: adecuado para validar la gestión de caché KV y el truncado de prompts en aplicaciones de documentos largos, siempre que se verifique antes la calidad de salida.
-- Docencia y análisis de arquitecturas no estándar: sirve como ejemplo práctico de modelo con `custom_code` y de los requisitos de seguridad asociados a `trust_remote_code=True`.
-- Experimentos sobre attention dropout: la variante ad0p4 permite estudiar el efecto del dropout de atención en la estabilidad del entrenamiento y en la calidad de generación.
+- Investigación sobre entrenamiento en CommonPile: el modelo sirve como referencia reproducible para estudiar el efecto de entrenar sin repetición de datos frente a la versión anterior con pool HDF5 repetido, gracias a que el autor documenta el experimento de origen.
+- Experimentos de conversión de formato Cerebras a Hugging Face: útil para validar pipelines de conversión con coincidencia estricta de claves y comparar el comportamiento del modelo en ambos runtimes.
+- Fine-tuning académico de bajo presupuesto: con ~906M parámetros y contexto de 8k, es viable ajustarlo en una sola GPU de gama alta para tareas de clasificación o generación de dominio específico.
+- Evaluación de variantes de dropout en atención: la etiqueta `ad0p4` permite comparar esta configuración frente a otras variantes del mismo modelo base en estudios controlados.
+- Generación de texto en prototipos de investigación: adecuado para pruebas de concepto donde se prioriza la reproducibilidad del checkpoint sobre el rendimiento absoluto.
+- Estudio de sesgos en corpus de dominio público: al entrenarse sobre CommonPile, puede emplearse para analizar qué sesgos introduce un corpus de datos libres en un modelo de este tamaño.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
-| Área | Resultado | Comparativa |
-|---|---|---|
-| Conocimiento general (estilo MMLU) | no disponible | no disponible |
-| Código (estilo HumanEval) | no disponible | no disponible |
-| Matemáticas (estilo GSM8K) | no disponible | no disponible |
-| Razonamiento multi-paso | no disponible | no disponible |
-
 ## Requisitos de hardware
 
-- Peso de los pesos en memoria: aproximadamente 1,8 GB en bf16/fp16, unos 0,9 GB en int8 y unos 0,5 GB en int4 (estimaciones derivadas de los 906 M de parámetros; el autor no publica variantes cuantizadas).
-- VRAM total necesaria: dependiente del peso de los pesos más la caché KV de 8.000 tokens. No es posible calcularla con precisión porque la model card no indica número de capas, cabezas ni dimensión de cabeza.
-- GPU de consumo: por tamaño, el modelo debería caber en tarjetas con 8 GB o más (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB), condicionado a que el runtime personalizado funcione correctamente.
-- GPU de datacenter: A100, H100 o L40S están sobredimensionadas para 906 M de parámetros; solo se justifican por necesidades de throughput o de batch grande.
-- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama no incluyen soporte nativo de la arquitectura Celerity. La vía directa es `transformers` con `trust_remote_code=True`; el uso en llama.cpp/Ollama exigiría una conversión a GGUF con implementación propia de la arquitectura.
-- Latencia y throughput: no disponible.
-- Tokenizador: no disponible (no se confirma en la información proporcionada si el repo incluye los ficheros de tokenización).
+- VRAM estimada para inferencia en fp16: aproximadamente 1,8 GB solo para pesos, más overhead de activaciones y caché KV para 8k tokens; en la práctica, entre 4 y 6 GB según implementación.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1 GB para pesos; en 4 bits, alrededor de 0,5 GB, aunque no se documentan formatos de cuantización soportados.
+- GPU recomendadas: cualquier GPU consumer con al menos 8 GB (RTX 3060, RTX 4060, RTX 4070) debería ser suficiente en fp16; A100 o H100 no son necesarias para inferencia.
+- Cabe en GPU consumer: sí, previsiblemente en la mayoría de tarjetas con 8 GB o más.
+- Opciones de despliegue: al requerir código custom con `trust_remote_code=True`, las opciones son limitadas; probablemente funcione con `transformers` y, con conversión manual, con llama.cpp u Ollama, aunque no está documentado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables para comparar este checkpoint con alternativas concretas.
-
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| adpretko/celerity-906m-8k-ad0p4 | 906 M | 8k | no disponible | Hugging Face, requiere `trust_remote_code=True` |
-| Otros checkpoints convertidos de Cerebras | no disponible | no disponible | no disponible | no disponible |
-| Modelos densos de ~1B de uso común (familias Llama 3.2 1B, Qwen2.5 1.5B, Gemma 2 2B) | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible en la información proporcionada |
+| Celerity 906M — 8k — ad0p4 | ~906M | 8k | no disponible | Hugging Face (42 descargas) |
+| Modelos de ~1B de propósito general (p. ej. familia Llama, Qwen, Gemma) | ~1B | variable (2k-32k) | variable | amplia, con benchmarks públicos |
+| Versión anterior Celerity 906M/8K (pool HDF5 repetido) | ~906M | 8k | no disponible | historial del mismo repo |
+
+No se dispone de datos de rendimiento del modelo que permitan una comparación cuantitativa con alternativas. La comparación se limita a parámetros, contexto y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin licencia explícita no puede asumirse permiso para uso comercial ni para redistribución.
-- Ausencia de model card completa: no hay información sobre composición del dataset, filtrado, sesgos ni proceso de alineamiento, por lo que no es posible auditar el comportamiento del modelo.
-- Riesgo de alucinación: no evaluado; al no existir benchmarks, no hay medida de fiabilidad factual.
-- Idiomas: se desconoce por completo qué idiomas soporta y con qué calidad.
-- Ejecución de código remoto: `trust_remote_code=True` implica ejecutar código Python publicado en el repositorio; conviene auditar los ficheros antes de cargarlo en un entorno con acceso a red o datos sensibles.
-- Compatibilidad limitada: al usar una arquitectura propia, no funcionará en runtimes estándar sin trabajo adicional de conversión e implementación.
-- Contexto limitado a 8.000 tokens y sin técnicas de extensión documentadas.
-- Variante de entrenamiento: el checkpoint corresponde a una configuración con attention dropout; debe cargarse en modo evaluación (`model.eval()`), ya que en modo entrenamiento el dropout degradaría la generación.
-- Validación comunitaria nula: 0 descargas y 0 likes en el momento de la consulta, sin evidencia externa de que el modelo funcione correctamente tras la conversión.
-- Conversión estricta de claves: cualquier discrepancia entre el código de modelado y los tensores del checkpoint provocará un fallo de carga; el autor no documenta pruebas de equivalencia funcional frente al checkpoint original.
+- Licencia no especificada: no se puede garantizar el uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue productivo.
+- Requiere `trust_remote_code=True`: la carga ejecuta código Python del autor, lo que supone un riesgo de seguridad y complica la auditoría en entornos corporativos.
+- Documentación mínima: sin idiomas, pipeline, benchmarks ni detalles de arquitectura, es difícil evaluar su idoneidad para tareas concretas.
+- Riesgo de alucinación: no cuantificado; al ser un modelo pequeño entrenado sobre corpus de dominio público, es esperable un rendimiento limitado en tareas de razonamiento factual.
+- Longitud de contexto de 8k: suficiente para muchas tareas, pero inferior a modelos actuales con 32k-128k.
+- Tracción muy baja (42 descargas, 0 likes): no hay comunidad ni informes independientes que validen su comportamiento.
+- Posibles sesgos derivados de CommonPile: no se documenta ningún proceso de mitigación.
+- La variante con attention dropout 0,4 puede afectar a la estabilidad de la generación en comparación con variantes sin dropout.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/adpretko/celerity-906m-8k-ad0p4
-- No se han encontrado enlaces adicionales relevantes (paper, blog, repositorio o demo) en la búsqueda web realizada; los resultados devueltos no guardan ninguna relación con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/adpretko/celerity-906m-8k-ad0p4
+- CommonPile (corpus de entrenamiento citado): no disponible en la información proporcionada
+- Runtime cbcore 2.6.0: no disponible en la información proporcionada
+- Paper o blog del autor: no disponible en la información proporcionada

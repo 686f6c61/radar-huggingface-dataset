@@ -62,55 +62,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "GUI Grounding (OS-Copilot/ScreenSpot-v2)",
-      "dataset": "ScreenSpot-v2 (150 stratified, enable_thinking=False)",
-      "metric": "ScreenSpot-v2 Overall",
-      "value": 93.33
-    },
-    {
-      "task": "GUI Grounding (OS-Copilot/ScreenSpot-v2)",
-      "dataset": "ScreenSpot-v2 (150 stratified, enable_thinking=False)",
-      "metric": "ScreenSpot-v2 Mobile",
-      "value": 100
-    },
-    {
-      "task": "GUI Grounding (OS-Copilot/ScreenSpot-v2)",
-      "dataset": "ScreenSpot-v2 (150 stratified, enable_thinking=False)",
-      "metric": "ScreenSpot-v2 Desktop",
-      "value": 94
-    },
-    {
-      "task": "GUI Grounding (OS-Copilot/ScreenSpot-v2)",
-      "dataset": "ScreenSpot-v2 (150 stratified, enable_thinking=False)",
-      "metric": "ScreenSpot-v2 Web",
-      "value": 86
-    },
-    {
-      "task": "General Reasoning & Code (Public-260)",
-      "dataset": "Frozen ARC-Challenge (100) + GSM8K (100) + HumanEval (60)",
-      "metric": "ARC-Challenge",
-      "value": 97
-    },
-    {
-      "task": "General Reasoning & Code (Public-260)",
-      "dataset": "Frozen ARC-Challenge (100) + GSM8K (100) + HumanEval (60)",
-      "metric": "GSM8K",
-      "value": 92
-    },
-    {
-      "task": "General Reasoning & Code (Public-260)",
-      "dataset": "Frozen ARC-Challenge (100) + GSM8K (100) + HumanEval (60)",
-      "metric": "HumanEval",
-      "value": 83.33
-    },
-    {
-      "task": "General Reasoning & Code (Public-260)",
-      "dataset": "Frozen ARC-Challenge (100) + GSM8K (100) + HumanEval (60)",
-      "metric": "Public-260 Macro Avg",
-      "value": 90.78
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

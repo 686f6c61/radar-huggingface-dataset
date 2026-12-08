@@ -5,7 +5,7 @@
   "author": "wolfiesch",
   "url": "https://huggingface.co/wolfiesch/Qwen4-35B-A3B-rft-public-lora",
   "created_at": "2026-12-06T11:16:03.000Z",
-  "updated_at": "2026-12-06T20:47:52.000Z",
+  "updated_at": "2026-12-08T10:08:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 134,
+  "downloads_30d": 156,
   "trending_score": 0,
   "parameters": 25067520,
   "parameters_human": "25.1M",

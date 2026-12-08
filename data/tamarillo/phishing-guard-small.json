@@ -1,0 +1,130 @@
+{
+  "schema": 2,
+  "id": "Tamarillo/phishing-guard-small",
+  "slug": "tamarillo-phishing-guard-small",
+  "author": "Tamarillo",
+  "url": "https://huggingface.co/Tamarillo/phishing-guard-small",
+  "created_at": "2026-12-08T13:19:51.000Z",
+  "updated_at": "2026-12-08T13:20:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "de",
+    "es",
+    "fr",
+    "pt",
+    "ru",
+    "ar",
+    "hi",
+    "ja",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "phishing",
+    "phishing-detection",
+    "email-security",
+    "url-security",
+    "agent-security",
+    "agentphishing",
+    "guardrails",
+    "cybersecurity",
+    "tamarillo",
+    "en",
+    "de",
+    "es",
+    "fr",
+    "pt",
+    "ru",
+    "ar",
+    "hi",
+    "ja",
+    "zh",
+    "dataset:Tamarillo/agent-phishing-scam-2026",
+    "dataset:flwrlabs/fed-phishing-urls",
+    "dataset:pirocheto/phishing-url",
+    "dataset:kudzaiprichard/aura-phishing-email-corpus",
+    "base_model:jhu-clsp/mmBERT-small",
+    "base_model:quantized:jhu-clsp/mmBERT-small",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 140642306,
+  "parameters_human": "140.6M",
+  "storage_bytes": 1160040867,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Unified Phishing, Malicious URL & AgentPhishing Detection",
+      "dataset": "4-Suite Strict Zero-Touch OOD Phishing Benchmark (Unweighted Macro Avg, n=3,931)",
+      "metric": "4-Suite Zero-Touch OOD ROC-AUC",
+      "value": 0.95743
+    },
+    {
+      "task": "Unified Phishing, Malicious URL & AgentPhishing Detection",
+      "dataset": "4-Suite Strict Zero-Touch OOD Phishing Benchmark (Unweighted Macro Avg, n=3,931)",
+      "metric": "4-Suite Zero-Touch OOD F1 (@0.50, raw logits)",
+      "value": 0.87709
+    },
+    {
+      "task": "Unified Phishing, Malicious URL & AgentPhishing Detection",
+      "dataset": "4-Suite Strict Zero-Touch OOD Phishing Benchmark (Unweighted Macro Avg, n=3,931)",
+      "metric": "4-Suite Zero-Touch OOD Oracle F1*",
+      "value": 0.90453
+    }
+  ],
+  "sources": [
+    {
+      "title": "Tamarillo — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
+    },
+    {
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
+    },
+    {
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
+    },
+    {
+      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
+      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
+    },
+    {
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
+    }
+  ]
+}

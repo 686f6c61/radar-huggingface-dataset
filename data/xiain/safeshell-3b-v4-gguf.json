@@ -5,7 +5,7 @@
   "author": "xiain",
   "url": "https://huggingface.co/xiain/SafeShell-3B-v4-GGUF",
   "created_at": "2026-12-04T07:27:52.000Z",
-  "updated_at": "2026-12-04T08:30:54.000Z",
+  "updated_at": "2026-12-07T15:22:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 955,
+  "downloads_30d": 1018,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",

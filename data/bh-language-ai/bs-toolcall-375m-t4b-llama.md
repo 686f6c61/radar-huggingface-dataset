@@ -2,104 +2,98 @@
 
 ## Resumen
 
-bs-toolcall-375m-t4b-llama es un modelo de lenguaje de 375 millones de parámetros desarrollado por BH-Language-AI, entrenado desde cero (from-scratch) y especializado en una única tarea: la generación de llamadas a herramientas (tool calling / function calling) en bosnio. El modelo recibe una petición del usuario y devuelve una estructura `<tool_call>{"name": ..., "arguments": {...}}</tool_call>`. No está pensado para conversación general, clasificación ni comprensión lectora; su diseño es deliberadamente estrecho y su valor reside en servir como componente especializado dentro de pipelines de agentes en bosnio.
+El modelo `bs-toolcall-375m-t4b-llama` es un modelo de lenguaje especializado en tool calling (llamada a funciones) para bosnio, desarrollado por BH-Language-AI. Se trata de un modelo entrenado desde cero (from-scratch), no un ajuste fino de un modelo existente, con 375,4 millones de parametros y una arquitectura basada en `LlamaForCausalLM` que lo hace compatible con el ecosistema estandar de transformers. Su proposito es concreto: recibir una peticion del usuario en bosnio y devolver una llamada a herramienta estructurada en formato XML con JSON embebido.
 
-La arquitectura subyacente es un transformer tipo Llama (la variante publicada en este repositorio usa la clase estándar `LlamaForCausalLM` de transformers), con un total de 375.440.384 parámetros según los pesos en safetensors. La longitud de contexto es de solo 1024 tokens, lo que limita su uso a peticiones cortas y plantillas de herramientas compactas. El entrenamiento se realizó sobre 4.000 millones de tokens (indicado por el sufijo t4b) y los datos de ajuste supervisado fueron 100 % tool-call, lo que explica su comportamiento monofuncional.
+El modelo forma parte de una familia de tres repositorios: un modelo base (`bs-base-375m-t2b`, entrenado con 2.000 millones de tokens), este modelo en formato nativo y esta misma variante reempaquetada en el formato estandar de Llama. Ha sido entrenado exclusivamente con datos de tool calling (SFT al 100 % sobre esta tarea), lo que explica tanto su especializacion como su incapacidad para tareas generales.
 
-El modelo es relevante ahora por dos motivos: primero, demuestra que un modelo de menos de 400 millones de parámetros puede alcanzar un 77,9 % de precisión en el nombre de la herramienta dentro de un conjunto cerrado de seis herramientas en un idioma de bajos recursos como el bosnio; segundo, expone con transparencia sus límites (23 % de acierto de nombre al generalizar a 24 herramientas nunca vistas). Es una pieza útil para investigar la especialización extrema en modelos pequeños y para construir asistentes de voz o agentes ligeros en entornos con recursos de cómputo muy limitados.
+Su relevancia radica en ser uno de los pocos modelos publicos dedicados al bosnio con soporte de function calling, un idioma con muy poca representacion en el ecosistema de modelos abiertos. No obstante, sus limitaciones son severas: contexto de solo 1024 tokens, conocimiento restringido a seis herramientas y un rendimiento que cae drasticamente ante herramientas no vistas durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (`LlamaForCausalLM`) |
+| Arquitectura | Transformer decoder-only, `LlamaForCausalLM` |
 | Parametros totales | 375.440.384 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | No disponible (el repositorio solo publica safetensors en precisión original) |
-| Idiomas soportados | Bosnio (bs) e inglés (en) según metadatos; el entrenamiento funcional es en bosnio |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion a GGUF no publicada por el autor) |
+| Idiomas soportados | bosnio (bs), ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tokens de entrenamiento | 4.000 millones (sufijo t4b) |
-| Herramientas en entrenamiento | 6 (`vremenska_prognoza`, `posalji_email`, `prevedi_tekst`, `otvori_aplikaciju`, `procitaj_fajl`, `kalkulator`) |
-| Tamano del repositorio | 1,5 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso con la configuración estándar de Llama, empaquetado como `LlamaForCausalLM`. Se entrenó desde cero, sin inicialización a partir de un modelo preentrenado existente, sobre un corpus de 4.000 millones de tokens (la familia incluye un modelo base `bs-base-375m-t2b` entrenado con 2.000 millones de tokens, del que este parece derivar tras una fase adicional). La fase de ajuste supervisado (SFT) se realizó exclusivamente con datos de tool-call, lo que explica tanto su alta precisión en el conjunto cerrado de seis herramientas como su nula capacidad en tareas generales.
+El modelo emplea una arquitectura transformer decoder-only estandar, empaquetada como `LlamaForCausalLM` para maximizar la compatibilidad con `transformers` y con el resto del ecosistema (text-generation-inference, endpoints compatibles). Con 375 millones de parametros, se situa en la gama de modelos pequenos orientados a despliegue eficiente. El modelo base de la familia fue entrenado desde cero con 2.000 millones de tokens (`bs-base-375m-t2b`); esta variante de tool calling parte de ese base y se somete a un ajuste supervisado (SFT) cuyo dataset esta compuesto al 100 % por ejemplos de llamada a herramientas.
 
-El formato de salida es nativo: el modelo genera la llamada envuelta en las etiquetas `<tool_call>` y `</tool_call>`, y el autor recomienda usar `</tool_call>` como secuencia de parada porque el modelo puede continuar generando texto después de cerrar la llamada. No se documenta el uso de RLHF, DPO ni decodificación especulativa. Un detalle crítico de ingeniería: hasta el 5 de diciembre de 2026 el repositorio incluía un tokenizer incorrecto (otro BPE con distinto orden de vocabulario) que producía salidas incoherentes; la versión corregida reporta 0,735 bits por byte (bpb) y bosnio coherente. Cualquier descarga anterior a esa fecha debe repetirse.
+El entrenamiento cubre exclusivamente seis herramientas: `vremenska_prognoza` (prevision meteorologica), `posalji_email` (enviar correo), `prevedi_tekst` (traducir texto), `otvori_aplikaciju` (abrir aplicacion), `procitaj_fajl` (leer fichero) y `kalkulator` (calculadora). El formato de salida nativo es `<tool_call>{"name": ..., "arguments": {...}}</tool_call>`. No se documenta el uso de RLHF ni DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Un detalle critico documentado por el autor: hasta el 2026-12-05 el repositorio incluia un tokenizer incorrecto (otro BPE con distinto orden de vocabulario) que producia salidas sin sentido; fue corregido y verificado con un valor de `bpb` de 0,735.
 
 ## Capacidades
 
-- Generación de llamadas a herramientas en formato JSON estructurado para seis funciones predefinidas: previsión meteorológica, envío de correo, traducción de texto, apertura de aplicaciones, lectura de ficheros y calculadora.
-- Salida nativa con etiquetas `<tool_call>` y `</tool_call>`, apta para parseo directo con expresiones regulares o parsers JSON.
-- Capacidad limitada de generalización a herramientas nuevas: con 24 herramientas en el conjunto de prueba, acierta el nombre un 23 % de las veces.
-- Comprensión de instrucciones en bosnio para la selección de herramienta y extracción de argumentos.
-- No soporta conversación general, clasificación de texto, lectura comprensiva ni identificación de tema (0 % en esas tareas del benchmark, por diseño).
-- No dispone de modo de razonamiento (thinking), visión, audio ni capacidades multimodales.
-- No se documenta soporte de agentes multi-paso ni de razonamiento encadenado; el modelo emite una única llamada por petición.
+- Generacion de llamadas a herramientas en formato estructurado XML/JSON para las seis herramientas entrenadas.
+- Comprension de peticiones de accion en bosnio y mapeo a la herramienta correspondiente con extraccion de argumentos.
+- Soporte limitado de ingles como idioma secundario.
+- Generacion de texto autoregresiva basica (heredada del modelo base), aunque no es su proposito.
+- No soporta razonamiento multi-paso ni planificacion de agentes.
+- No soporta vision, audio ni modo de razonamiento explicito (thinking).
+- No soporta clasificacion, resumen, lectura comprensiva ni analisis de tema: el SFT al 100 % en tool calling hace que estas tareas midan 0 % en los benchmarks del autor.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en asistentes de voz en bosnio: el modelo recibe la transcripción de una frase corta y devuelve qué herramienta invocar y con qué argumentos; su contexto de 1024 tokens es suficiente para plantillas de herramientas compactas y peticiones de una o dos frases.
-- Automatización de correo en aplicaciones empresariales: a partir de una orden como "envía un correo a Ana sobre la reunión", el modelo extrae destinatario y asunto y genera la llamada a `posalji_email`, que el backend ejecuta tras validar los campos.
-- Integración en pipelines de CI/CD como clasificador de comandos: dado un texto de entrada, el modelo decide si corresponde a `otvori_aplikaciju`, `procitaj_fajl` o `kalkulator`, y el sistema aplica una lista blanca antes de ejecutar.
-- Prototipado de agentes ligeros en dispositivos con poca memoria: con 375 millones de parámetros, el modelo cabe en CPU o en GPUs de gama baja, lo que permite desplegar un enrutador de herramientas local sin depender de APIs externas.
-- Investigación sobre especialización en modelos pequeños: sirve como caso de estudio controlado para medir cuánto rendimiento se obtiene al entrenar desde cero con datos 100 % de una sola tarea y qué coste tiene en generalización fuera de distribución.
-- Generación de datos sintéticos de tool-call para bosnio: el modelo puede producir pares petición-llamada que, tras filtrado y validación humana, alimenten el entrenamiento de modelos mayores o de un enrutador más robusto.
-- Pruebas de robustez de parsers de function calling: al ser un modelo pequeño y rápido, es útil para generar cargas de prueba en formatos JSON con estructuras anidadas y verificar la tolerancia de los parsers del sistema.
+- Asistente de voz o chat para servicios meteorologicos en bosnio: el modelo traduce una peticion como "que tiempo hara manana en Sarajevo" en una llamada estructurada a `vremenska_prognoza` con los argumentos de ciudad y fecha, que un backend ejecuta contra una API real. Adecuado por su especializacion y su bajo coste de inferencia.
+- Automatizacion de envio de correo en aplicaciones empresariales bosnias: a partir de una instruccion en lenguaje natural, genera la llamada a `posalji_email` con destinatario y cuerpo, siempre que se valide el resultado antes de ejecutar el envio.
+- Traduccion asistida por comando: integrado en un pipeline que detecta la intencion de traducir y delega en `prevedi_tekst`, usando el modelo como enrutador ligero hacia un servicio de traduccion de mayor calidad.
+- Lanzador de aplicaciones por comandos de voz en entornos de escritorio o kiosco: el modelo convierte "abre el navegador" en una llamada a `otvori_aplikaciju`, con validacion posterior del nombre de la aplicacion.
+- Automatizacion de lectura de ficheros en flujos de trabajo locales: genera llamadas a `procitaj_fajl` con la ruta solicitada, util en asistentes de escritorio que necesitan acceso controlado al sistema de archivos.
+- Calculadora conversacional embebida: interpreta operaciones expresadas en lenguaje natural y las convierte en llamadas a `kalkulator`, apropiado para interfaces de baja latencia en dispositivos modestos.
+- Enrutador de intenciones en pipelines de agentes mas grandes: dado su tamano reducido, puede usarse como primera etapa de clasificacion de comandos hacia herramientas conocidas antes de invocar un modelo mayor.
 
 ## Benchmarks y rendimiento
 
 Datos publicados por el autor en la model card (BosnianBench 2.0):
 
-| Conjunto de evaluacion | Metrica | Resultado |
+| Benchmark | Metrica | Resultado |
 |---|---|---|
-| 77 items con las 6 herramientas de entrenamiento | name_acc | 77,9 % |
-| 77 items con las 6 herramientas de entrenamiento | exact match | 31,2 % |
-| Test completo con 24 herramientas (18 nunca vistas) | name_acc | 23 % |
-| Test completo con 24 herramientas (18 nunca vistas) | exact match | 8 % |
-| Tareas de conversacion, clasificacion, lectura comprensiva y tema | todas las metricas | 0 % |
+| BosnianBench 2.0, 77 items con las 6 herramientas entrenadas | name_acc | 77,9 % |
+| BosnianBench 2.0, 77 items con las 6 herramientas entrenadas | exact match | 31,2 % |
+| Test completo con 24 herramientas | name_acc | 23 % |
+| Test completo con 24 herramientas | exact match | 8 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor indica explicitamente que las tareas de clasificacion, lectura comprensiva y tema de texto miden 0 % en su benchmark por la composicion del SFT.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,75 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, menos de 2 GB.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,4 GB de pesos; en 4 bits, alrededor de 0,2 GB (no se publican GGUF oficiales, pero la conversión con llama.cpp es viable dado el tamaño).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); también funciona en CPU sin GPU dedicada.
-- Cabe holgadamente en GPU consumer; el cuello de botella no es la memoria sino la latencia de arranque del proceso.
-- Opciones de despliegue: transformers (referencia), text-generation-inference (el repositorio incluye la etiqueta `text-generation-inference`), vLLM y llama.cpp/Ollama tras conversión a GGUF.
-- Latencia y throughput: no se han publicado mediciones en la información disponible; por el tamaño, se espera un throughput alto en GPU y decenas de tokens por segundo en CPU, pero son estimaciones no verificadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,5 GB de pesos; en fp16/bf16, unos 0,75 GB; en cuantizacion de 8 bits, en torno a 0,4 GB. La VRAM total dependera del runtime y del tamano de lote.
+- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para inferencia de baja concurrencia.
+- GPU recomendadas para produccion con concurrencia: T4, L4, A10G o A100 para lotes grandes; para uso individual, cualquier GPU con 2 GB o mas de VRAM es suficiente.
+- Opciones de despliegue: `transformers` (soporte nativo), text-generation-inference (el repo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`), y servidores compatibles con la API de OpenAI. La conversion a GGUF para llama.cpp u Ollama no esta publicada por el autor, aunque es factible a partir de los pesos safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera latencia de decenas de milisegundos por token en GPU moderna, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Tool calling | Licencia |
 |---|---|---|---|---|---|
-| bs-toolcall-375m-t4b-llama | 375 M | 1024 | Tool-call en bosnio, 6 herramientas | Apache 2.0 | Hugging Face |
-| bs-base-375m-t2b (misma familia) | 375 M (aproximado) | No disponible | LM base en bosnio, 2 B tokens | Apache 2.0 (segun familia) | Hugging Face |
-| bs-toolcall-375m-t4b (misma familia) | 375 M | 1024 | Tool-call en formato nativo | Apache 2.0 | Hugging Face |
+| bs-toolcall-375m-t4b-llama | 375 M | 1024 | bs, en | Solo 6 herramientas entrenadas | Apache 2.0 |
+| Qwen2.5-0.5B-Instruct | 494 M | 32 768 | Multilingue (incluye limitado soporte de lenguas eslavas del sur) | Si, general | Apache 2.0 |
+| SmolLM2-360M-Instruct | 362 M | 8192 | Principalmente ingles | Parcial | Apache 2.0 |
+| Functionary-small | ~7 B | 8192 | Ingles principalmente | Si, general | MIT/Apache segun variante |
 
-No se dispone de datos de benchmarks de modelos comparables de otros autores en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento con alternativas externas.
+El modelo de BH-Language-AI es el unico de la comparativa entrenado especificamente para bosnio, pero su contexto de 1024 tokens y su restriccion a seis herramientas lo hacen menos flexible que alternativas generalistas del mismo orden de magnitud. Para tareas de tool calling en bosnio con herramientas distintas de las seis entrenadas, un modelo multilingue mayor con function calling general obtendra presumiblemente mejores resultados, aunque no hay datos comparativos publicados.
 
 ## Limitaciones y advertencias
 
-- Inventa argumentos que no aparecen en la petición (por ejemplo, fechas), por lo que no es fiable para ejecutar acciones sin validación previa del backend.
-- Puede seguir generando texto después de cerrar la llamada; es obligatorio usar `</tool_call>` como secuencia de parada.
-- Contexto de solo 1024 tokens: no admite conversaciones largas ni plantillas de herramientas extensas.
-- Fuerte sobreajuste al conjunto cerrado de seis herramientas; con herramientas nuevas el acierto de nombre cae al 23 % y el exact match al 8 %.
-- Rendimiento nulo en tareas generales (conversación, clasificación, lectura comprensiva, tema), por lo que no debe emplearse como modelo de propósito general.
-- El tokenizer estuvo incorrecto hasta el 5 de diciembre de 2026; las descargas anteriores a esa fecha producen salidas incoherentes y deben repetirse.
-- Riesgo de alucinación estructural: puede devolver nombres de herramientas o claves de argumentos con formato válido pero semánticamente incorrectos.
-- Sesgos conocidos: no documentados por el autor; al entrenarse desde cero con datos de una sola tarea, no se han evaluado sesgos sociales ni de género.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, sin restricciones adicionales documentadas.
-- Para producción se recomienda envolver el modelo con un validador de esquema JSON y una lista blanca de herramientas antes de ejecutar cualquier acción.
+- Alucinacion de argumentos: el autor advierte que el modelo inventa argumentos ausentes en la peticion (por ejemplo, fechas). No es fiable para ejecutar acciones sin validacion previa.
+- Generacion posterior a la llamada: puede seguir generando texto despues del cierre de la llamada; es obligatorio usar `</tool_call>` como secuencia de parada.
+- Contexto muy limitado: 1024 tokens restringen conversaciones multi-turno y peticiones largas.
+- Herramientas no vistas: ante herramientas fuera de las seis entrenadas, devuelve la mas cercana conocida; el rendimiento cae al 23 % de acierto de nombre y 8 % exacto en el test de 24 herramientas.
+- Inutil para tareas generales: clasificacion, resumen, lectura comprensiva y analisis de tema miden 0 % por el diseno del SFT.
+- Tokenizer historico incorrecto: las descargas anteriores al 2026-12-05 contienen un tokenizer erroneo que produce salidas incoherentes; es imprescindible volver a descargar el modelo.
+- Idiomas: aunque la model card declara bosnio e ingles, el entrenamiento esta centrado en bosnio; el rendimiento en ingles no esta cuantificado.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias sobre la calidad en produccion.
+- Riesgo de sesgos: no se documentan evaluaciones de sesgo; al entrenarse desde cero con un corpus no descrito en detalle, los sesgos del dataset base son desconocidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bs-toolcall-375m-t4b-llama
-- Modelo base de la familia: https://huggingface.co/BH-Language-AI/bs-base-375m-t2b
-- Variante en formato nativo: https://huggingface.co/BH-Language-AI/bs-toolcall-375m-t4b
+- Modelo base de la familia: `BH-Language-AI/bs-base-375m-t2b` (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
+- Variante en formato nativo: `BH-Language-AI/bs-toolcall-375m-t4b` (referenciada en la model card; no se proporciona URL directa en la informacion disponible)
+- Paper, blog o demo: no disponibles en la informacion proporcionada.

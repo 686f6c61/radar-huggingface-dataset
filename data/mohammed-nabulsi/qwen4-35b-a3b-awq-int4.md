@@ -2,62 +2,60 @@
 
 ## Resumen
 
-Qwen4-35B-A3B Local Agent (AWQ INT4) es una compilación cuantizada a 4 bits del modelo Qwen4-35B-A3B, publicada por el usuario Mohammed-nabulsi en Hugging Face. Se trata de una cuantización W4A16 con AWQ (Activation-aware Weight Quantization) en la que únicamente los expertos enrutados del modelo MoE se comprimen a INT4, mientras que el resto de componentes críticos (atención, atención lineal Gated DeltaNet, indexador de atención dispersa, routers, experto compartido, embeddings, lm_head y la cabeza MTP de decodificación especulativa) se mantienen en BF16 completo.
+Qwen4-35B-A3B Local Agent (AWQ W4A16) es una compilación cuantizada a 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Mohammed-nabulsi. Se trata de una arquitectura MoE (mixture of experts) de tipo transformer híbrido con atención lineal Gated DeltaNet y atención dispersa, orientada a cargas de trabajo agénticas: generación de código, tool calling y razonamiento multi-paso. La cuantización es selectiva: solo los expertos enrutados se almacenan en INT4 con grupo de 32, mientras que atención, indexador de atención dispersa, routers, experto compartido, embeddings, lm_head y la cabeza de borrador MTP permanecen en BF16.
 
-El objetivo declarado es doble: por un lado, permitir la ejecución en una única GPU de consumo de 32 GB (probado en una RTX 5090) con unos 45 GB de RAM, mediante streaming de la tabla n-gram desde un SSD NVMe; por otro, liberar aproximadamente 50 GB de VRAM en GPUs de gama alta (H100) para destinarlos a contexto más largo y a más sesiones de agente concurrentes en lugar de a pesos.
+El modelo resuelve un problema práctico: ejecutar un MoE de gran tamaño en una sola GPU de consumo. El autor declara que cabe en una RTX 5090 de 32 GB con 45 GB de RAM, con la tabla n-gram de 41 GB transmitiéndose desde SSD NVMe o residiendo en RAM. En GPUs grandes libera unos 50 GB de VRAM respecto a los pesos en BF16, memoria que puede destinarse a contexto más largo o a más sesiones concurrentes.
 
-La relevancia actual reside en que es una build orientada específicamente a cargas de trabajo agénticas (coding, tool calling, SQL, trayectorias multi-paso), con decodificación especulativa MTP preservada y una calibración compuesta en buena parte por datos de agentes. El modelo base es un MoE de Qwen con 56.823.261.843 parámetros totales según los safetensors reales, licencia Apache 2.0 y pipeline text-generation.
+Es relevante ahora porque demuestra que una cuantización bien calibrada (mitad de los datos de calibración orientados a código) puede igualar o superar al original BF16 en benchmarks de código y function calling, manteniendo la decodificación especulativa MTP con una aceptación del 48,3 % frente al 49,1 % del BF16. El repositorio declara 56.823.261.843 parámetros totales en safetensors y un tamaño de 78,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal Gated DeltaNet, atención dispersa con indexador, hiper-conexiones y cabeza MTP de decodificación especulativa |
-| Parametros totales | 56.823.261.843 (según safetensors) |
-| Parametros activos | no disponible (el nombre indica A3B, pero no se confirma el número exacto en la información) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | AWQ W4A16 INT4, group size 32, solo expertos enrutados; resto en BF16 (mixed-precision) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE híbrido con Gated DeltaNet (atención lineal), atención dispersa con indexador, hiperconexiones y cabeza MTP para decodificación especulativa |
+| Parametros totales | 56.823.261.843 (según safetensors); el nombre comercial indica 35B-A3B |
+| Parametros activos | 3B (según denominación A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | AWQ INT4 W4A16, group size 32, solo expertos enrutados; resto en BF16; formato compressed-tensors |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM; no se indica GGUF |
+| Formato de pesos | Safetensors (compressed-tensors), compatible con vLLM y transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) que incorpora atención lineal Gated DeltaNet, un indexador de atención dispersa que selecciona qué tokens previos puede ver cada paso, hiper-conexiones entre capas y un experto compartido que se ejecuta en todos los tokens. Incluye además una cabeza MTP (multi-token prediction) empleada para decodificación especulativa, y una torre de visión junto con una tabla n-gram (PLE) que se distribuyen sin cambios en esta build.
+El modelo base Qwen4-35B-A3B es un MoE con atención híbrida: combina atención completa con Gated DeltaNet (atención lineal) y un mecanismo de atención dispersa guiado por un indexador que selecciona qué tokens previos puede ver cada paso. Incluye routers por token para seleccionar expertos, un experto compartido que se ejecuta en todos los tokens, hiperconexiones, una tabla n-gram (PLE) y una cabeza de borrador MTP (multi-token prediction) que habilita decodificación especulativa. Esta compilación no reentrena el modelo: cuantiza los expertos enrutados a INT4 con AWQ y group size 32, manteniendo en BF16 las partes sensibles a la precisión.
 
-Esta compilación concreta no reentrena el modelo: aplica cuantización AWQ INT4 con grupo de 32 (cuatro veces más fino que el grupo 128 habitual) exclusivamente sobre los expertos enrutados, manteniendo en BF16 los componentes que determinan a qué atiende el modelo, qué expertos se activan y qué token se emite. La calibración se compone aproximadamente al 50 % de datos de coding, tool calling, SQL y trayectorias reales de agentes multi-paso, renderizadas con el formato de Qwen4. El autor declara que la build iguala al original BF16 dentro del ruido de muestreo en 8 benchmarks reservados.
+El autor indica que la calibración está orientada a agentes, con aproximadamente la mitad de los datos de calibración centrados en código. No se detallan el número de tokens de entrenamiento del modelo base, la composición completa del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card del modelo original y no están disponibles en la información proporcionada. La innovación destacable de esta compilación es la preservación de la cabeza MTP y de la tabla n-gram, lo que mantiene la decodificación especulativa con una tasa de aceptación del 48,3 % (frente al 49,1 % en BF16) y 217 tok/s en un solo stream sobre una RTX 5090.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con soporte de modo thinking (etiquetas think) desactivable en evaluación.
-- Generación de código: HumanEval+ y LiveCodeBench evaluados en la model card.
-- Function calling y tool calling, con resultado declarado en BFCL.
-- Capacidades agénticas: trayectorias multi-paso, uso de herramientas y estado multi-turno.
-- Text-to-SQL: evaluación sobre un conjunto sintético de 500 ejemplos.
-- Razonamiento matemático: evaluación sobre NuminaMath-CoT.
-- Seguimiento de instrucciones: evaluación IFEval a nivel de prompt.
-- Capacidades de visión: el pipeline es image-text-to-text y la torre de visión se incluye sin cambios.
-- Decodificación especulativa MTP preservada (aceptación de draft del 48,3 % frente al 49,1 % en BF16).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) que el autor desactiva en sus evaluaciones (thinking off, temperature 0).
+- Generación de código: HumanEval+ con pass@1 de 93,9 en tests base y 89,0 en tests plus; LiveCodeBench 40,7.
+- Function calling y tool calling: BFCL non-live AST con precisión del 85,0 %.
+- Seguimiento de instrucciones: IFEval con 80,6 % en prompt-level strict y 83,9 % en loose.
+- Text-to-SQL: 77,8 % de execution match en un conjunto sintético de 500 ejemplos.
+- Matemáticas: 55,1 % de acierto en NuminaMath-CoT (98 ejemplos de test) con coincidencia de respuesta boxed.
+- Capacidades multimodales: el pipeline declarado es image-text-to-text y el tag incluye vision tower, aunque no se detallan tareas de visión evaluadas.
+- Soporte para agentes y sesiones concurrentes, con decodificación especulativa MTP y despliegue en vLLM.
 
 ## Casos de uso
 
-- Agentes de código en local: el modelo puede ejecutar bucles de edición de ficheros, ejecución de tests y corrección sobre una única RTX 5090 de 32 GB, gracias a que solo los expertos enrutados están en INT4 y el resto permanece en BF16 para preservar nombres de herramientas y tokens de código exactos.
-- Asistente de tool calling en producción: con un 85,0 de AST accuracy en BFCL, es adecuado para orquestar APIs y funciones en pipelines donde el nombre exacto del parámetro y el JSON de salida son críticos.
-- Generación de SQL sobre esquemas reales: el 77,8 de execution match en text-to-SQL lo hace utilizable para asistentes de consulta sobre bases de datos, con validación de ejecución previa a la entrega.
-- Servicio de agentes concurrentes en GPU de gama alta: en una H100, al liberar unos 50 GB de VRAM frente a los pesos BF16, se puede destinar esa memoria a contexto más largo y a más sesiones simultáneas, lo que encaja en plataformas de agentes multi-tenant.
-- Automatización de CI/CD con revisión de código: el modelo puede integrarse en pipelines para generar parches, ejecutar tests y proponer correcciones, con HumanEval+ de 89,0 en pass@1 con tests plus.
-- Despliegue en estación de trabajo con poca RAM: con 45 GB de RAM y streaming de la tabla n-gram de 41 GB desde NVMe, es viable en equipos sin grandes cantidades de memoria, manteniendo decodificación especulativa a 217 tok/s en single-stream.
-- Razonamiento matemático asistido: con 55,1 de boxed-answer match en NuminaMath-CoT, sirve para tutoría y verificación de pasos intermedios en entornos educativos o de investigación.
+- Agente de código en local: con 217 tok/s en un solo stream sobre RTX 5090 y pass@1 de 89,0 en HumanEval+, el modelo puede integrarse en un bucle de edición-compilación-prueba dentro del IDE del desarrollador sin depender de la nube.
+- Automatización de tool calling: con 85,0 % de AST accuracy en BFCL, es adecuado para orquestar APIs, consultas a bases de datos y llamadas a servicios en pipelines de agentes.
+- Generación de SQL sobre esquemas corporativos: el 77,8 % de execution match en text-to-SQL permite usarlo como capa de traducción de lenguaje natural a consultas en herramientas de analítica interna.
+- Asistente de atención al cliente multi-turno: el contexto largo y la atención lineal Gated DeltaNet facilitan mantener estado entre turnos y procesar historiales extensos, aunque la longitud exacta de contexto no está disponible.
+- Razonamiento matemático asistido: con 55,1 % en NuminaMath-CoT, sirve para tutoría o verificación de pasos intermedios en entornos educativos, con revisión humana.
+- Despliegue en una sola GPU de consumo: un equipo con RTX 5090 y 45 GB de RAM puede servir el modelo con la tabla n-gram en SSD NVMe, habilitando prototipos y demos sin infraestructura de centro de datos.
+- Servicio concurrente en GPUs grandes: al liberar unos 50 GB de VRAM frente a BF16, permite atender más sesiones de agente simultáneas o ampliar la ventana de contexto en H100.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (self-reported, thinking off, temperatura 0, no verificados de forma independiente):
+Datos declarados por el autor (self-reported, thinking off, temperature 0, no verificados):
 
-| Benchmark | Metrica | Resultado | Referencia BF16 |
+| Benchmark | Metrica | Este modelo (AWQ INT4) | Referencia BF16 |
 |---|---|---|---|
-| HumanEval+ | pass@1 (plus tests) | 89,0 | 86,0 |
 | HumanEval+ | pass@1 (base tests) | 93,9 | no disponible |
+| HumanEval+ | pass@1 (plus tests) | 89,0 | 86,0 |
 | LiveCodeBench (150 newest, release test6) | pass@1 | 40,7 | 37,3 |
 | BFCL non-live AST (200) | AST accuracy | 85,0 | 79,5 |
 | IFEval | prompt-level strict | 80,6 | 79,3 |
@@ -65,46 +63,45 @@ Datos declarados por el autor del modelo (self-reported, thinking off, temperatu
 | synthetic_text_to_sql (test, 500) | execution match | 77,8 | no disponible |
 | NuminaMath-CoT (test, 98) | boxed-answer match | 55,1 | no disponible |
 
-Rendimiento de decodificación especulativa declarado: aceptación de draft del 48,3 % frente al 49,1 % en BF16, con 217 tok/s en single-stream sobre RTX 5090.
+Rendimiento de decodificación declarado: 217 tok/s en un solo stream sobre RTX 5090, con tasa de aceptación MTP del 48,3 % frente al 49,1 % del BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 22 GB para los expertos cuantizados frente a unos 72 GB en BF16; el conjunto encaja en una GPU de 32 GB.
-- RAM: unos 45 GB son suficientes si la tabla n-gram de 41 GB se transmite desde SSD NVMe; si se prefiere mantenerla en RAM, se necesitan unos 56 GB libres.
-- GPU probada: RTX 5090 (32 GB) para esta build; H100 como referencia BF16.
-- Cabe en GPU de consumo: sí, en RTX 5090; en modelos con menos de 32 GB de VRAM no se garantiza según la información disponible.
-- Almacenamiento: se recomienda NVMe para el streaming de la tabla n-gram; el repositorio ocupa 67,4 GB.
-- Despliegue: el autor indica servirlo con vLLM; los tags mencionan compressed-tensors y transformers, pero no se confirman otras opciones como llama.cpp, Ollama o TGI.
-- Latencia y throughput: 217 tok/s en single-stream en RTX 5090 con decodificación especulativa MTP activa.
+- VRAM estimada: los expertos cuantizados ocupan unos 22 GB; el autor indica que el modelo completo cabe en una GPU de 32 GB (probado en RTX 5090) con 45 GB de RAM del sistema.
+- La tabla n-gram de 41 GB no se carga en GPU: se transmite desde SSD NVMe o reside en RAM si hay unos 56 GB libres.
+- En GPUs grandes, los pesos en BF16 costarían unos 72 GB de VRAM; esta compilación libera aproximadamente 50 GB para contexto y concurrencia.
+- GPUs recomendadas: RTX 5090 (32 GB) para uso local; H100 para la referencia BF16 y para servicio de alta concurrencia.
+- Cabe en GPU de consumo: sí, en RTX 5090 según el autor; no se documentan pruebas en GPUs de 24 GB.
+- Despliegue: vLLM es el servidor recomendado; el formato compressed-tensors y los tags indican compatibilidad con transformers y endpoints compatibles.
+- Latencia y throughput: 217 tok/s en un solo stream sobre RTX 5090; no se publican cifras de throughput agregado con múltiples sesiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-AWQ-INT4 (esta build) | 56,8 B | no disponible | Apache 2.0 | safetensors INT4/BF16 mixto | 22 GB de expertos, MTP preservado, 217 tok/s en 5090 |
-| Qwen4-35B-A3B (BF16 original) | 56,8 B | no disponible | Apache 2.0 | safetensors BF16 | Referencia de calidad; unos 72 GB de expertos en GPU |
-| Otras cuantizaciones INT4 del mismo base | no disponible | no disponible | Apache 2.0 | no disponible | No se dispone de datos comparativos en la información |
-
-No se dispone de información sobre modelos comparables de otros fabricantes con los que contrastar parámetros, contexto y rendimiento en la documentación proporcionada.
+| Qwen4-35B-A3B-AWQ-INT4 (este) | 56,8B totales, 3B activos | no disponible | Apache 2.0 | Hugging Face, 204 descargas | Cuantización selectiva W4A16, MTP preservado |
+| Qwen/Qwen4-35B-A3B (BF16) | 56,8B totales, 3B activos | no disponible | Apache 2.0 | Hugging Face | Referencia de precisión; requiere unos 72 GB de VRAM en expertos |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son autoinformados por el autor y no están verificados de forma independiente; deben tomarse como indicativos.
-- La cuantización INT4, aunque selectiva, puede degradar tareas no cubiertas por la calibración (coding, tool calling, SQL y agentes); no hay datos sobre otros dominios.
-- El modelo base es un MoE con atención lineal y componentes propietarios de Qwen; la compatibilidad con herramientas distintas de vLLM no está confirmada.
-- El streaming de la tabla n-gram desde NVMe puede introducir latencia adicional y depende de la velocidad del SSD.
-- No se documentan sesgos conocidos, idiomas soportados ni comportamiento en contextos muy largos.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en matemáticas (55,1 en NuminaMath-CoT) y en SQL sin validación de ejecución.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B por si imponen restricciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicación reciente sin validación comunitaria.
+- Los benchmarks son autodeclarados por el autor y no están verificados de forma independiente.
+- La longitud de contexto y los idiomas soportados no están documentados en la información disponible; conviene validarlos antes de producción.
+- La cuantización INT4 puede degradar tareas no evaluadas (visión, matemáticas complejas, idiomas distintos del inglés) aunque los ocho benchmarks declarados no muestren pérdida.
+- El modelo puede alucinar en generación de código y SQL; los resultados de execution match del 77,8 % implican que una de cada cinco consultas puede fallar en ejecución.
+- La dependencia de SSD NVMe para la tabla n-gram de 41 GB añade latencia y un punto de fallo en el despliegue local.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen4-35B-A3B y de los datos de calibración.
+- El autor reporta resultados con el modo de pensamiento desactivado; el rendimiento con etiquetas think activas no está documentado.
+- No se detallan sesgos conocidos ni evaluaciones de seguridad en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Mohammed-nabulsi/Qwen4-35B-A3B-AWQ-INT4
+- Modelo en Hugging Face: https://huggingface.co/Mohammed-nabulsi/Qwen4-35B-A3B-AWQ-INT4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- HumanEval+ (EvalPlus): https://github.com/evalplus/evalplus
-- LiveCodeBench: https://livecodebench.github.io/
-- Berkeley Function Calling Leaderboard: https://gorilla.cs.berkeley.edu/leaderboard.html
-- IFEval: https://github.com/google-research/google-research/tree/master/instruction_following_eval
-- NuminaMath-CoT: https://huggingface.co/datasets/AI-MO/NuminaMath-CoT
-- synthetic_text_to_sql: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
+- Referencia BF16 citada por el autor: https://huggingface.co/Mohammed-nabulsi/Qwen4-35B-A3B-AWQ-W4A16
+- Dataset HumanEval+ (EvalPlus): https://huggingface.co/datasets/evalplus/humanevalplus
+- Dataset LiveCodeBench: https://huggingface.co/datasets/livecodebench/code_generation_lite
+- Berkeley Function Calling Leaderboard: https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard
+- Dataset IFEval: https://huggingface.co/datasets/google/IFEval
+- Dataset synthetic_text_to_sql: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
+- Dataset NuminaMath-CoT: https://huggingface.co/datasets/AI-MO/NuminaMath-CoT

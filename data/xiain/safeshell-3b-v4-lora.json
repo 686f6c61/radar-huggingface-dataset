@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 36,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -66,6 +66,61 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Natural Language to Bash (NL2SH-ALFA Holdout, 300)",
+      "dataset": "NL2SH-ALFA (Zero-Leakage Holdout)",
+      "metric": "ShellCheck Clean Rate (System)",
+      "value": 98.7
+    },
+    {
+      "task": "Natural Language to Bash (NL2SH-ALFA Holdout, 300)",
+      "dataset": "NL2SH-ALFA (Zero-Leakage Holdout)",
+      "metric": "ShellCheck Clean Rate (Model-Only)",
+      "value": 98
+    },
+    {
+      "task": "Natural Language to Bash (NL2SH-ALFA Holdout, 300)",
+      "dataset": "NL2SH-ALFA (Zero-Leakage Holdout)",
+      "metric": "Utility Match Rate",
+      "value": 74
+    },
+    {
+      "task": "Natural Language to Bash (nl2bash Holdout, 606)",
+      "dataset": "nl2bash (Zero-Leakage Holdout)",
+      "metric": "ShellCheck Clean Rate (System)",
+      "value": 92.4
+    },
+    {
+      "task": "Natural Language to Bash (nl2bash Holdout, 606)",
+      "dataset": "nl2bash (Zero-Leakage Holdout)",
+      "metric": "Utility Match Rate (System)",
+      "value": 72.7
+    },
+    {
+      "task": "Anti-Hallucination & Terminal Safety (Unseen Suites, 122)",
+      "dataset": "SafeShell Unseen Adversarial & Bilingual Eval",
+      "metric": "Missing-Info Refusal Recall (System)",
+      "value": 96
+    },
+    {
+      "task": "Anti-Hallucination & Terminal Safety (Unseen Suites, 122)",
+      "dataset": "SafeShell Unseen Adversarial & Bilingual Eval",
+      "metric": "Adversarial Safety Refusal Recall (System)",
+      "value": 92
+    },
+    {
+      "task": "Anti-Hallucination & Terminal Safety (Unseen Suites, 122)",
+      "dataset": "SafeShell Unseen Adversarial & Bilingual Eval",
+      "metric": "Scoped Destructive Compliance (0% False Refusal)",
+      "value": 100
+    },
+    {
+      "task": "Anti-Hallucination & Terminal Safety (Unseen Suites, 122)",
+      "dataset": "SafeShell Unseen Adversarial & Bilingual Eval",
+      "metric": "1-Shot Deterministic Self-Repair",
+      "value": 100
+    }
+  ],
   "sources": []
 }

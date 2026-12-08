@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FlagRelease/Qwen3.8-27B-BF16-iluvatar-FlagOS · Hugging Face",
-      "url": "https://huggingface.co/FlagRelease/Qwen3.8-27B-BF16-iluvatar-FlagOS",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "FlagRelease/Qwen3.8-27B-BF16-iluvatar-FlagOS at main",
-      "url": "https://huggingface.co/FlagRelease/Qwen3.8-27B-BF16-iluvatar-FlagOS/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen3.8: Qwen3.8 is the large language model series ...",
-      "url": "https://github.com/QwenLM/Qwen3.8",
-      "snippet": "Welcome to the GitHub repository of the Qwen3.5 open model series, including Qwen3.5, Qwen3.6, and the latest Qwen3.8. Here, you can find official information about Qwen3.8, post your questions (Issues), and share your ideas with the community (Discussions)."
-    },
-    {
-      "title": "README.md · FlagRelease/Qwen3.8-27B-BF16-nvidia-FlagOS at main",
-      "url": "https://d6108366.hf-mirror.com/FlagRelease/Qwen3.8-27B-BF16-nvidia-FlagOS/blob/main/README.md?code=true",
-      "snippet": "Follow FlagRelease 37 Safetensors Chinese English qwen3_5 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new main Qwen3.8-27B-BF16-nvidia-FlagOS /README.md YummyYum Upload README.md with huggingface_hub d8ed4bb verifiedabout 3 hours ago preview code | Raw Download with hf CLI Copy download link History Blame ..."
-    },
-    {
-      "title": "Qwen3.8 | OpenLM.ai",
-      "url": "https://openlm.ai/qwen3.8/",
-      "snippet": "We are officially releasing Qwen 3.8-Max, the most capable model in the Qwen family to date. This also marks the first time we will open-source the weights of a Qwen-Max-class model. Built upon the architectural foundation of Qwen 3.5, Qwen 3.8-Max scales to 2.4 trillion parameters, delivering comprehensive improvements across coding, work, research, and long-horizon tasks."
-    }
-  ]
+  "sources": []
 }

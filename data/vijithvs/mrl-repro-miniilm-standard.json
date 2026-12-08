@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Vijithvs/mrl-repro-miniilm-standard",
+  "slug": "vijithvs-mrl-repro-miniilm-standard",
+  "author": "Vijithvs",
+  "url": "https://huggingface.co/Vijithvs/mrl-repro-miniilm-standard",
+  "created_at": "2026-12-08T15:31:20.000Z",
+  "updated_at": "2026-12-08T16:04:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "bert",
+    "sentence-similarity",
+    "feature-extraction",
+    "dense",
+    "generated_from_trainer",
+    "dataset_size:100000",
+    "loss:MultipleNegativesRankingLoss",
+    "arxiv:1908.10084",
+    "arxiv:1807.03748",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:finetune:sentence-transformers/all-MiniLM-L6-v2",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22713216,
+  "parameters_human": "22.7M",
+  "storage_bytes": 90864192,
+  "storage_human": "91 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Semantic Similarity",
+      "dataset": "sts test",
+      "metric": "Pearson Cosine",
+      "value": 0.8115239771915027
+    },
+    {
+      "task": "Semantic Similarity",
+      "dataset": "sts test",
+      "metric": "Spearman Cosine",
+      "value": 0.804626660738728
+    }
+  ],
+  "sources": []
+}

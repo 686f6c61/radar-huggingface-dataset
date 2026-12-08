@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "PavanKumar/qwen4-35b-a3b-fura-gguf",
+  "slug": "pavankumar-qwen4-35b-a3b-fura-gguf",
+  "author": "PavanKumar",
+  "url": "https://huggingface.co/PavanKumar/qwen4-35b-a3b-fura-gguf",
+  "created_at": "2026-12-08T18:31:42.000Z",
+  "updated_at": "2026-12-08T18:39:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 55518065792,
+  "parameters_human": "55.52B",
+  "storage_bytes": 148515311077,
+  "storage_human": "148.5 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

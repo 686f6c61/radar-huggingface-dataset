@@ -2,80 +2,103 @@
 
 ## Resumen
 
-Swift-1.5-Qwen3.8-Flash-Next-W4A16-INT8Attn-BF16PLE es un checkpoint publicado en Hugging Face por el usuario Goghor bajo licencia Apache 2.0. El nombre del repositorio sugiere una variante cuantizada de un modelo de la familia Qwen (posiblemente una version "3.8" de la linea Qwen3, con sufijo "Flash" y "Next"), combinando cuantizacion de pesos a 4 bits (W4A16), atencion en INT8 y un componente en BF16 identificado como "PLE". No obstante, la model card publicada no contiene mas que la linea de licencia, por lo que no es posible confirmar ninguno de estos extremos a partir de la informacion disponible.
+Swift-1.5-Qwen3.8-Flash-Next-W4A16-INT8Attn-BF16PLE es una cuantizacion de 4 bits del modelo multimodal Qwen/Qwen3.8-Flash-Next, publicada por el usuario Goghor. La cuantizacion se ha generado con la herramienta intel/auto-round en modo Tuning (200 iteraciones) bajo el esquema W4A16, es decir, pesos en INT4 y activaciones en 16 bits, con atencion cuantizada a INT8 y ciertas capas (PLE, MTP, indexer, expertos compartidos, capas de atencion lineal y visual) mantenidas en BF16. El resultado es un checkpoint de aproximadamente 71.100 millones de parametros que conserva la pipeline image-text-to-text del modelo original.
 
-El repositorio no incluye pipeline declarado, idiomas soportados, descripcion de arquitectura, datos de entrenamiento ni resultados de evaluacion. Tampoco registra descargas ni likes en el momento de la consulta, lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad. Creado y actualizado el 20 de noviembre de 2026, se trata de un artefacto de pesos sin documentacion tecnica asociada.
+El modelo base Qwen3.8-Flash-Next es un modelo de lenguaje y vision de la familia Qwen, orientado a conversacion, razonamiento y comprension de imagenes. Esta ficha describe exclusivamente la version cuantizada, ya que el autor no aporta documentacion adicional sobre la arquitectura interna, el entrenamiento o los idiomas soportados del modelo original.
 
-Por tanto, esta ficha se limita a describir lo que puede inferirse del identificador del repositorio y de las etiquetas de Hugging Face, marcando explicitamente como "no disponible" cualquier dato que el autor no haya hecho publico. Cualquier uso en produccion deberia ir precedido de una validacion directa de los pesos y de la configuracion del modelo.
+La relevancia de esta publicacion es practica: reduce el peso en disco y los requisitos de memoria del modelo original para facilitar su despliegue en infraestructura con menos VRAM, con una perdida de precision reportada por el autor de aproximadamente el 0,36 % de media en los cuatro benchmarks incluidos en la model card. El repositorio ocupa 174,8 GB y cuenta con 44 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere un transformer de la familia Qwen) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 71.133.788.691 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos W4A16, atencion INT8, componente PLE en BF16 (segun el identificador del repositorio) |
+| Tipos de cuantizacion | W4A16 (pesos INT4, activaciones BF16), atencion INT8, capas seleccionadas en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otro formato en la model card) |
+| Licencia | qwen-community-1.0 (license: other) |
+| Formato de pesos | safetensors, libreria transformers |
+| Tamano del repositorio | 174,8 GB |
+| Metodo de cuantizacion | intel/auto-round, modo Tuning, 200 iteraciones |
+| Capas excluidas de la cuantizacion | lm_head, embed_tokens, visual, linear_attn, self_attn, hyper_connection, mlp.gate, shared_expert, in_proj_a, in_proj_b, ple, mtp, indexer |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna del modelo. El identificador del repositorio sugiere una variante cuantizada de un modelo base de la familia Qwen, con pesos a 4 bits y activaciones a 16 bits (W4A16), atencion cuantizada a INT8 y un subcomponente en BF16 etiquetado como "PLE". La combinacion de estas tecnicas es habitual en pipelines de compresion para reducir huella de memoria y acelerar la inferencia en GPUs con poca VRAM, pero no se documenta el metodo exacto de cuantizacion, la herramienta empleada (por ejemplo GPTQ, AWQ, AutoRound o similar) ni el modelo base de partida.
+No se dispone de informacion detallada sobre la arquitectura del modelo base Qwen3.8-Flash-Next en la documentacion proporcionada. Los tags y la lista de capas excluidas de la cuantizacion sugieren una arquitectura hibrida con componentes de atencion lineal (linear_attn, in_proj_a, in_proj_b), atencion estandar (self_attn), mecanismos de conexion hiperbólica (hyper_connection), capas de embedding posicional o de prompt (ple), prediccion multi-token (mtp), un componente indexer y un modulo visual, ademas de posibles expertos compartidos (shared_expert) que apuntarian a una topologia tipo mezcla de expertos. No obstante, estos extremos no estan confirmados por el autor.
 
-Tampoco se detallan los datos de entrenamiento, el numero de tokens, la composicion del corpus, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO. Al tratarse presumiblemente de una cuantizacion post-entrenamiento, el conocimiento del modelo heredaria el del checkpoint original, pero esto no puede confirmarse con la informacion disponible.
+Respecto al entrenamiento, no se han publicado datos sobre el numero de tokens, la composicion del dataset ni las etapas de alineacion (RLHF, DPO u otras) del modelo base. La unica informacion tecnica concreta es el proceso de cuantizacion: auto-round aplica un ajuste de redondeo mediante descenso de gradiente con signo (paper arXiv:2309.05516), con 200 iteraciones y un mapa de dispositivos automatico, excluyendo de la cuantizacion las capas mas sensibles a la precision (cabeza de salida, embeddings, torre visual, atenciones y expertos compartidos).
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por documentacion, aunque es esperable en un modelo de la familia Qwen.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta relleno).
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generacion de texto conversacional en formato multi-turno.
+- Procesamiento de imagenes y texto combinados (pipeline image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y dialogos con soporte visual.
+- Razonamiento y respuesta a preguntas de conocimiento general, segun los benchmarks reportados (MMLU, PIQA, HellaSwag).
+- Razonamiento matematico basico y de nivel escolar, segun el resultado en GSM8K.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue en infraestructuras de inferencia gestionadas.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades especificas, los siguientes escenarios son genericos y deberian validarse empíricamente antes de adoptarse:
-
-- Evaluacion interna de modelos cuantizados: comparar la variante W4A16-INT8 frente al checkpoint original en tareas de generacion y razonamiento para medir la perdida de calidad introducida por la cuantizacion.
-- Despliegue en GPUs de gama media: si la cuantizacion a 4 bits cumple lo que sugiere su nombre, el modelo podria caber en tarjetas consumer con 16-24 GB de VRAM, aunque no hay confirmacion del tamano real.
-- Prototipado rapido de asistentes conversacionales: usar el checkpoint como base para experimentar con prompts y flujos multi-turno, siempre que se verifique primero su comportamiento.
-- Investigacion sobre tecnicas de compresion: analizar el efecto de combinar pesos W4A16 con atencion INT8 y un subcomponente BF16 en la calidad final del modelo.
-- Fine-tuning ligero sobre el checkpoint cuantizado: no recomendable en general con pesos de 4 bits, pero plausible para experimentos con adaptadores de bajo rango si la herramienta de cuantizacion lo permite.
-- Benchmarking reproducible: incorporar el modelo a suites internas de evaluacion para comparar con otras variantes cuantizadas de la misma familia.
+- Asistente conversacional con soporte de imagenes: el modelo puede mantener dialogos multi-turno en los que el usuario adjunta capturas, diagramas o fotografias, y el modelo responde combinando el contenido visual con el contexto textual previo.
+- Descripcion y etiquetado automatico de imagenes en catalogos: integrado en un pipeline de ingestion, el modelo genera descripciones y metadatos a partir de imagenes de producto, aprovechando su naturaleza multimodal.
+- Atencion al cliente con evidencia visual: en sectores como seguros o soporte tecnico, el usuario puede enviar una foto del problema y el modelo responder con diagnostico o pasos de resolucion dentro de una conversacion.
+- Analisis de documentos escaneados: extraccion de informacion de facturas, formularios o capturas mediante preguntas en lenguaje natural sobre la imagen.
+- Prototipado e investigacion en entornos con VRAM limitada: al ser una version INT4, permite experimentar con un modelo de 71.000 millones de parametros en hardware mas asequible que el checkpoint BF16 original.
+- Evaluacion de tecnicas de cuantizacion: sirve como referencia para comparar la degradacion de un esquema W4A16 con atencion INT8 frente al modelo en BF16 en tareas de razonamiento y conocimiento.
+- Despliegue en endpoints compatibles: gracias al tag endpoints_compatible, puede servirse detras de APIs compatibles con OpenAI o similares para aplicaciones internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor en la model card (comparacion BF16 frente a INT4):
+
+| Benchmark | BF16 | INT4 (este modelo) |
+|---|---|---|
+| GSM8K | 0,9673 | 0,9682 |
+| MMLU | 0,8651 | 0,8560 |
+| PIQA | 0,8193 | 0,8215 |
+| HellaSwag | 0,6927 | 0,6873 |
+| Media | 0,8362 | 0,8332 |
+| Rendimiento relativo a BF16 | - | 99,64 % |
+
+No se han publicado resultados de benchmarks adicionales (HumanEval, MATH, tareas multimodales) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del numero de parametros del modelo base, que no se especifica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; la cuantizacion a 4 bits sugiere que podria estar pensada para ese segmento, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otras herramientas.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el checkpoint ocupa 174,8 GB en disco, por lo que la inferencia en precision completa de la cuantizacion requiere al menos unos 175-180 GB de memoria, mas el espacio para el contexto y las activaciones.
+- GPU recomendadas: configuraciones multi-GPU de clase profesional, como 2x H100 80 GB, 3x A100 80 GB o 4x A100 40 GB, para alojar los pesos distribuidos. Una unica GPU de 80 GB no es suficiente para cargar el modelo completo sin tecnicas de offloading.
+- GPU de consumo: no cabe en GPUs de consumo individuales (RTX 4090 24 GB, RTX 3090 24 GB). Requiere offloading a CPU o a disco, con la consiguiente penalizacion de latencia.
+- Opciones de despliegue: transformers (libreria declarada), con soporte de endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no estan confirmados para este checkpoint y habria que verificar la compatibilidad del esquema auto_round.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables con los que contrastar parametros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift-1.5-Qwen3.8-Flash-Next-W4A16-INT8Attn-BF16PLE (este modelo) | 71,1 B | no disponible | W4A16 + INT8 attn | qwen-community-1.0 | Hugging Face, 44 descargas |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | BF16 | qwen-community-1.0 | Hugging Face |
+| Otras cuantizaciones auto-round del mismo modelo | no disponible | no disponible | W4A16 | qwen-community-1.0 | no disponible |
+
+No se dispone de informacion suficiente para comparar con modelos de la competencia en la misma categoria (mismo tamano o misma tarea); los datos de parametros, contexto y rendimiento de alternativas no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: solo consta la licencia, sin descripcion, arquitectura, datos de entrenamiento ni evaluaciones.
-- Procedencia incierta: el autor (Goghor) no es el desarrollador original de la familia Qwen; se trata de una publicacion de terceros.
-- Riesgo de cuantizacion agresiva: la combinacion W4A16 con atencion INT8 puede degradar la calidad respecto al modelo original, y no hay evaluaciones que cuantifiquen esa perdida.
-- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta, lo que impide contrastar experiencias de otros usuarios.
-- Idiomas no declarados: no puede asumirse soporte multilingue sin verificacion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay informacion especifica sobre mitigaciones.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume la responsabilidad de verificar que los pesos distribuidos cumplen efectivamente esa licencia y no incorporan material con restricciones adicionales.
-- No apto para produccion sin auditoria previa: la falta de documentacion y de benchmarks desaconseja su uso directo en entornos criticos.
+- El autor advierte de que el modelo puede generar contenido factualmente incorrecto y no debe usarse como fuente de informacion veraz.
+- Riesgo de sesgos y de generar contenido ofensivo o inapropiado por las limitaciones del modelo preentrenado y de los datasets de ajuste.
+- La cuantizacion introduce una degradacion medible: la media de los cuatro benchmarks baja de 0,8362 a 0,8332, con una caida notable en MMLU (de 0,8651 a 0,8560).
+- No hay informacion sobre idiomas soportados, longitud de contexto ni capacidades de tool calling o agentes.
+- La licencia qwen-community-1.0 no es una licencia de codigo abierto estandar: es necesario revisar sus terminos antes de un uso comercial.
+- El autor declara que la licencia no constituye asesoria legal y recomienda consultar a un abogado antes de usar el modelo con fines comerciales.
+- El modelo es una cuantizacion de terceros, no oficial de Qwen, por lo que no cuenta con el respaldo del desarrollador original.
+- El repositorio tiene un numero muy bajo de descargas (44) y cero likes, lo que limita la evidencia de uso en produccion.
+- Se recomienda realizar pruebas de seguridad antes de cualquier despliegue.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Goghor/Swift-1.5-Qwen3.8-Flash-Next-W4A16-INT8Attn-BF16PLE
+- Modelo en Hugging Face: https://huggingface.co/Goghor/Swift-1.5-Qwen3.8-Flash-Next-W4A16-INT8Attn-BF16PLE
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Repositorio de auto-round: https://github.com/intel/auto-round
+- Paper de auto-round (arXiv:2309.05516): https://arxiv.org/abs/2309.05516
+- Intel Neural Compressor: https://github.com/intel/neural-compressor

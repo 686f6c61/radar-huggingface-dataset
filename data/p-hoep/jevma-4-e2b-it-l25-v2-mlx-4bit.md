@@ -2,88 +2,118 @@
 
 ## Resumen
 
-jevma-4-E2B-it-L25-v2-MLX-4bit es una cuantizacion a 4 bits en formato MLX del modelo p-hoep/jevma-4-E2B-it-L25-v2, pensada para ejecutarse de forma nativa en GPUs Metal de Apple Silicon (M1, M2, M3 y M4). Se trata de un modelo derivado de la familia Gemma 4, con un tamano efectivo de tipo E2B (aproximadamente 3.300 millones de parametros totales segun los pesos en safetensors), orientado no a la generacion libre de texto sino a la toma de decisiones probabilistica: dado un contexto y un conjunto de opciones, el modelo selecciona la mas adecuada.
+jevma-4-E2B-it-L25-v2-MLX-4bit es una compilacion cuantizada a 4 bits en formato MLX del modelo Jevma-4-E2B-it-L25-v2, desarrollado por el usuario p-hoep. Se trata de un modelo de decision de "System 1" (respuesta en un solo paso, sin cadena de razonamiento explicita) construido sobre una arquitectura Gemma 4 de 25 capas, con 3.303.875.865 parametros totales y un peso en disco de 1,78 GB. Su proposito es resolver tareas de clasificacion y seleccion entre opciones multiples: dado un contexto y un conjunto de alternativas, el modelo elige la mas adecuada y devuelve una salida con esquema estricto.
 
-El autor (p-hoep) ha podado las torres de vision y audio del modelo base y ha conservado intacta, en float32, una cabeza de decision permutacionalmente equivariante (EquivariantOptionHead) con 6 tokens latentes de pausa y un numero ilimitado de opciones. El resultado es un artefacto de 1,9 GB en el repositorio que prioriza baja latencia y razonamiento probabilistico sobre generacion abierta.
+La relevancia de esta variante concreta reside en que es la unica del conjunto L25-v2 optimizada para Apple Silicon mediante Metal y MLX, lo que permite ejecutarla en local en equipos Mac con memoria unificada. Incorpora innovaciones tecnicas poco habituales en modelos de este tamano: una cabeza de decision equivariante en float32 (EquivariantOptionHead), 6 tokens de pausa latentes, temperatura aprendida por prompt y truncado de contextos por la parte central. El modelo esta pensado exclusivamente para ingles y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta ficha radica en su caracter de modelo especializado y poco convencional: no es un asistente conversacional, sino un componente de clasificacion y decision que se integra en pipelines de automatizacion. Su licencia Apache 2.0 y su soporte nativo de MLX lo hacen atractivo para prototipado local en Mac, aunque su alcance limitado al ingles y su naturaleza experimental deben tenerse en cuenta.
+El modelo se publico en diciembre de 2026 y cuenta con 42 descargas y ningun "like" en Hugging Face, lo que indica una adopcion muy temprana y un ecosistema reducido. Su pipeline declarado es text-classification y su uso esta orientado a la toma de decisiones acotada, no a la generacion libre de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 (gemma4_text), con EquivariantOptionHead para decision sobre opciones |
+| Arquitectura | Transformer basado en Gemma 4 (25 capas), con EquivariantOptionHead en float32 |
 | Parametros totales | 3.303.875.865 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX); la cabeza equivariante se conserva en float32 |
+| Longitud de contexto | 2048+ tokens (contextos truncados por la parte central) |
+| Tipos de cuantizacion | 4 bits (MLX); la familia incluye variantes de 4, 6 y 8 bits y ONNX Q4 |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX, libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura gemma4_text del modelo base p-hoep/jevma-4-E2B-it-L25-v2, del que se han eliminado las torres de vision y audio para dejar unicamente la parte textual. Sobre esa base se anade una EquivariantOptionHead, una cabeza permutacionalmente equivariante que opera con 6 tokens latentes de pausa y admite un numero ilimitado de opciones de decision. Esta cabeza se mantiene en float32 para preservar la precision numerica de la seleccion, mientras que el resto de pesos se cuantiza a 4 bits en formato MLX.
+El modelo se basa en la familia Gemma 4 con 25 capas y una cabeza de decision especifica denominada EquivariantOptionHead, implementada en float32 para preservar precision numerica en la seleccion entre opciones. La arquitectura incorpora 6 tokens de pausa latentes que actuan como estado interno de computacion antes de emitir la decision, y una temperatura aprendida por prompt que ajusta la calibracion de la salida de forma individualizada. El truncado de contextos por la parte central (middle truncation) permite manejar entradas de 2048 o mas tokens conservando tanto el inicio como el final del contexto, que suelen ser las zonas mas informativas.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card referencia el dataset SargeDev/jev-distill-corpus-v3, lo que sugiere un proceso de destilacion para la tarea de decision. Las innovaciones tecnicas destacables son la poda de modalidades no textuales, la cuantizacion MLX para Apple Silicon y la mencionada cabeza equivariante que abstrae la decision como una seleccion sobre un conjunto de opciones.
+El entrenamiento se realizo sobre el dataset SargeDev/jev-distill-corpus-v3, un corpus de destilacion segun su nombre. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal declarada es el caracter "equivariante" de la cabeza de decision, que busca que la eleccion entre opciones sea estable ante permutaciones del orden de las alternativas, junto con la calibracion de probabilidades medida mediante ECE y Brier en el benchmark JevBench.
 
 ## Capacidades
 
-- Clasificacion y toma de decisiones: dado un contexto y una lista de opciones, devuelve la opcion mas probable mediante la EquivariantOptionHead.
-- Razonamiento probabilistico sobre alternativas, con soporte para un numero ilimitado de opciones.
-- Baja latencia orientada a entornos de produccion y automatizacion.
-- Procesamiento de texto en ingles (unico idioma declarado).
-- Ejecucion nativa en Apple Silicon mediante MLX y la GPU Metal.
-- No incluye capacidades de vision ni audio (torres podadas).
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico multi-paso.
-- No se documenta modo de razonamiento explicito (thinking mode) ni generacion abierta de texto como capacidad principal.
+- Clasificacion y decision entre opciones multiples: dado un contexto y una lista de alternativas, devuelve la opcion seleccionada con esquema estricto (100% de validez de esquema en JevBench).
+- Decision en un solo paso ("System 1"): no genera cadenas de razonamiento largas, lo que reduce latencia.
+- Numero ilimitado de opciones candidatas, segun la model card.
+- Calibracion de confianza: la temperatura aprendida por prompt y las metricas ECE y Brier permiten usar las probabilidades como señal de confianza.
+- Manejo de contextos de 2048 o mas tokens mediante truncado central.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el diseno es de un solo paso.
+- Capacidades multilingues: limitadas al ingles.
+- Capacidades especiales: tokens de pausa latentes y cabeza equivariante; vision y audio no disponibles.
 
 ## Casos de uso
 
-- Triaje de alertas de infraestructura: el modelo recibe una descripcion del incidente y un conjunto de acciones posibles (failover, reinicio, silenciar) y devuelve la accion recomendada, como muestra el ejemplo de la model card.
-- Enrutamiento de tickets de soporte: clasificar cada incidencia en una categoria de resolucion predefinida segun el texto del ticket, aprovechando la cabeza de decision sobre opciones.
-- Seleccion de respuesta en sistemas de dialogo cerrado: elegir entre respuestas candidatas generadas por otro modelo, actuando como reranker de decisiones.
-- Automatizacion de politicas operativas: decidir que regla aplicar ante un estado del sistema descrito en lenguaje natural.
-- Prototipado local en Mac: validar flujos de decision en un portatil Apple Silicon sin infraestructura GPU dedicada, gracias a la cuantizacion MLX de 4 bits.
-- Filtrado y clasificacion de contenido: asignar textos a una de varias etiquetas mutuamente excluyentes en pipelines de moderacion o catalogacion.
-- Evaluacion comparativa de decisiones en investigacion: usar la cabeza equivariante para estudiar como varia la eleccion al reordenar las opciones.
+- Triaje de incidencias en operaciones: dado un contexto de alerta (por ejemplo, CPU al 100% en una replica y pool de conexiones agotado), el modelo elige entre acciones como "activar failover", "reiniciar el demonio primario" o "silenciar alertas". El ejemplo de la model card ilustra exactamente este escenario.
+- Enrutamiento de tickets de soporte: clasificar una consulta entrante en una de varias categorias o colas de atencion, aprovechando la validez estricta del esquema de salida para integrarlo en un pipeline automatizado.
+- Moderacion de contenido acotada: seleccionar entre categorias de politica predefinidas para cada mensaje, con la ventaja de que el modelo devuelve una opcion valida sin texto libre.
+- Clasificacion de documentos o correos: asignar etiquetas entre un conjunto abierto de opciones sin limite de alternativas, util en bandejas de entrada compartidas.
+- Decisiones de negocio acotadas: seleccionar entre estrategias predefinidas (por ejemplo, aprobar, escalar o rechazar una solicitud) con una señal de confianza calibrada que permite fijar umbrales de derivacion a revision humana.
+- Ejecucion local en Mac para prototipado: al ser una variante MLX de 1,78 GB, permite iterar en un portatil Apple Silicon sin GPU dedicada, integrandolo en scripts de evaluacion o demos internas.
+- Evaluacion de calibracion en investigacion: las metricas ECE y Brier publicadas y la cabeza equivariante lo hacen util como banco de pruebas para estudiar decision con opciones multiples y estabilidad ante permutaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados oficiales en JevBench sobre las 231 tareas publicas (48 easy, 72 original, 111 hard), ejecutados en Apple Silicon Metal con 100% de validez estricta de esquema:
+
+| Split | Precision | ECE (menor mejor) | Brier (menor mejor) | Parafraseo | Latencia p50 | Latencia p95 |
+|---|---|---|---|---|---|---|
+| easy | 100,00% | 0,0313 | 0,0121 | no disponible | 268,2 ms | 1563,4 ms |
+| original | 80,56% | 0,0944 | 0,2579 | 77,8% | 395,2 ms | 4035,6 ms |
+| hard | 46,85% | 0,1654 | 0,6811 | no disponible | 3095,0 ms | 6327,5 ms |
+
+Comparativa dentro de la familia L25-v2 (seleccion de variantes):
+
+| Variante | Hardware | Disco (GB) | Precision easy | Precision original | Precision hard | p50/p95 original |
+|---|---|---|---|---|---|---|
+| jevma-4-E2B-it-L25-v2 | RTX 5090 | 6,28 | 100,00% | 84,72% | 45,95% | 17,1 / 17,5 ms |
+| MLX-4bit (esta) | Apple Silicon Metal | 1,78 | 100,00% | 80,56% | 46,85% | 395,2 / 4035,6 ms |
+| ONNX-Q4 | RTX 5090 (ORT CPU) | 2,02 | 100,00% | 81,94% | 47,75% | 353,8 / 444,1 ms |
+| MLX-6bit | Apple Silicon Metal | 2,55 | 100,00% | 86,11% | 43,24% | 380,4 / 4000,6 ms |
+| MLX-8bit | Apple Silicon Metal | 3,32 | 100,00% | 83,33% | 44,14% | 340,4 / 2866,1 ms |
+| 8bit | RTX 5090 | 5,06 | 100,00% | 83,33% | 45,05% | 74,9 / 76,0 ms |
+| 4bit | RTX 5090 | 4,51 | 100,00% | 75,00% | 40,54% | 27,8 / 28,4 ms |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repositorio ocupa 1,9 GB en 4 bits, por lo que se requiere al menos ese margen de memoria unificada, con holgura adicional para el contexto y la cabeza en float32.
-- Hardware objetivo: Apple Silicon con GPU Metal (M1, M2, M3, M4); no esta pensado para GPUs NVIDIA.
-- Cabe en equipos consumer Apple con memoria unificada de 8 GB o superior, aunque se recomienda 16 GB para trabajar con contextos amplios.
-- Despliegue: libreria MLX y mlx-lm; el quickstart usa el wrapper jevmma_mlx con el metodo from_pretrained y decide.
-- No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI, dado el formato MLX especifico.
-- Latencia y throughput: no disponibles; la model card enfatiza el diseno de baja latencia pero no aporta cifras.
+- VRAM/memoria estimada: aproximadamente 1,78 GB en disco para los pesos en 4 bits; en ejecucion conviene reservar algo mas para el estado de inferencia, aunque la model card no especifica el consumo exacto en memoria.
+- Hardware objetivo: Apple Silicon con Metal y MLX (Mac con chip M1 o posterior). La model card indica "Apple Silicon Metal" como hardware de referencia.
+- GPU dedicadas: no es el objetivo de esta variante; para RTX 5090 existen las variantes 4bit, 8bit y ONNX-Q4.
+- Cabe en GPU de consumo: si, en Macs con memoria unificada; en GPUs NVIDIA consumer no esta pensada esta compilacion.
+- Opciones de despliegue: libreria mlx y mlx-lm de Apple; el paquete jevmma_mlx proporciona la clase JevmmaMLX con metodo decide(). No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante.
+- Latencia y throughput: p50 de 268 ms (easy), 395 ms (original) y 3095 ms (hard); p95 de hasta 6327 ms en hard. El throughput no se detalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Precision original (JevBench) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jevma-4-E2B-it-L25-v2-MLX-4bit | 3.303.875.865 | no disponible | Apache 2.0 | safetensors MLX 4-bit | Especializado en decision, solo Apple Silicon |
-| p-hoep/jevma-4-E2B-it-L25-v2 (base) | no disponible | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar, con torres de vision/audio |
-| Gemma 4 E2B (familia de origen) | no disponible | no disponible | no disponible | no disponible | Arquitectura de referencia; no se dispone de datos concretos |
+| jevma-4-E2B-it-L25-v2-MLX-4bit | 3,30 B | 2048+ | 80,56% | Apache 2.0 | Hugging Face (MLX) |
+| jevma-4-E2B-it-L25-v2 (original) | 3,30 B (aprox.) | 2048+ | 84,72% | Apache 2.0 | Hugging Face (RTX 5090) |
+| jevma-4-E2B-it-L25-v2-MLX-6bit | 3,30 B (aprox.) | 2048+ | 86,11% | Apache 2.0 | Hugging Face (MLX) |
+| jevma-4-E2B-it-L25-v2-ONNX-Q4 | 3,30 B (aprox.) | 2048+ | 81,94% | Apache 2.0 | Hugging Face (ONNX) |
 
-No se dispone de informacion suficiente para comparar con alternativas de clasificacion o decision de la misma categoria.
+No se dispone de comparaciones con modelos de otras familias en la informacion proporcionada; los unicos puntos de referencia son las variantes del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran otros idiomas.
-- Modelo altamente especializado: no esta disenado para generacion abierta de texto ni para conversacion general.
-- Riesgo de alucinacion o de seleccion incorrecta cuando el contexto es ambiguo o las opciones no cubren la situacion real.
-- Sesgos desconocidos: no se documenta la composicion del dataset de destilacion ni posibles sesgos heredados del modelo base.
-- Dependencia de plataforma: el formato MLX limita su uso a Apple Silicon; no es portable a CUDA sin reconversion.
-- Naturaleza experimental: 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria amplia.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del dataset referenciado.
-- No se documentan limites de contexto ni comportamiento en contextos largos.
+- Solo ingles: no se declara soporte de otros idiomas, por lo que su uso en castellano no esta validado.
+- Precision limitada en tareas dificiles: 46,85% en el split hard de JevBench, insuficiente para decisiones de alto riesgo sin supervision humana.
+- Degradacion frente al modelo original: la cuantizacion a 4 bits reduce la precision en el split original de 84,72% a 80,56% y empeora la calibracion (ECE de 0,0682 a 0,0944).
+- Latencia alta en tareas dificiles: p95 de 6327,5 ms en hard, muy superior a las variantes para RTX 5090 (17,5 ms p95 en el modelo original).
+- Riesgo de alucinacion: aunque el esquema de salida es estricto, la seleccion de opciones puede ser incorrecta cuando el contexto es ambiguo o excede la ventana de 2048 tokens.
+- Sesgos: la model card no documenta sesgos conocidos; al entrenarse sobre un corpus de destilacion no detallado, el riesgo de sesgo heredado no puede descartarse.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el dataset de entrenamiento deben verificarse por separado.
+- Ecosistema reducido: 42 descargas y ningun "like" sugieren poca validacion independiente; conviene evaluar en el dominio propio antes de produccion.
+- Dependencia de Apple Silicon: no ejecutable en GPUs NVIDIA ni en entornos sin Metal; para esos casos deben usarse las variantes ONNX o las nativas de RTX 5090.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-MLX-4bit
 - Modelo base: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2
-- Dataset referenciado: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
+- Variante ONNX Q4: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-ONNX-Q4
+- Variante MLX 6 bits: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-MLX-6bit
+- Variante MLX 8 bits: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-MLX-8bit
+- Variante 8 bits: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-8bit
+- Variante 4 bits: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-4bit
+- Repositorio de codigo, notebooks y exportadores: https://github.com/P-Hoep/Jevma-2b
+- Benchmark JevBench: https://huggingface.co/fstandhartinger/jevbench
+- Dataset de entrenamiento: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3

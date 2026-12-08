@@ -2,127 +2,125 @@
 
 ## Resumen
 
-Barbet 1B Structured SFT es un ajuste fino supervisado (SFT) de un modelo de lenguaje de aproximadamente 1.118 millones de parametros, desarrollado por OpenFormosa a partir del modelo base Barbet 1B. Su proposito no es el chat generalista, sino actuar como "columna vertebral textual" para sistemas de reconocimiento automatico del habla (ASR), sintesis de voz (TTS), OCR y traduccion automatica (MT): procesa candidatos, decide lecturas, extrae campos y pos-edita resultados en formatos estructurados muy concretos.
+Barbet 1B Structured SFT es un ajuste fino supervisado (SFT) de parámetros completos sobre el modelo base Barbet 1B, desarrollado por OpenFormosa. El modelo está diseñado como columna vertebral de texto ("text backbone") para sistemas de ASR, TTS, OCR y traducción automática, donde procesa candidatos y produce respuestas estructuradas en formato JSON con campos como decisión, evidencia y confianza. No es un modelo de chat general: su propósito es servir de base textual para pipelines multimodales posteriores.
 
-El modelo parte de una arquitectura hibrida de 29 capas que combina atencion y capas Mamba, con un limite de contexto configurado de 1.048.576 tokens. El entrenamiento se realizo sobre las 980.000 muestras de entrenamiento del dataset `voidful/barbet-sft` durante una epoca completa, con 1.490.165.039 tokens de entrada, de los cuales 225.601.357 corresponden a respuestas del asistente que participan en la loss.
+La arquitectura es un transformer híbrido de atención y Mamba con 29 capas, 1.118.799.096 parámetros y una ventana de contexto configurada de hasta 1.048.576 tokens. El entrenamiento se realizó sobre 1.490.165.039 tokens de entrada (de los cuales 225.601.357 tokens de respuesta del asistente participaron en la pérdida), cubriendo 51 familias de tareas y cuatro formatos de salida estructurada. La licencia es Apache-2.0.
 
-Es relevante ahora porque demuestra un patron habitual en modelos pequenos especializados: mejoras drasticas en la tarea para la que se entrena (NLL de 1,69 a 0,0029 en ASR) a costa de un deterioro medible en capacidades generales (codigo -27,4% en BPB, matematicas -16,2%). La model card es inusualmente honesta sobre estas limitaciones, lo que lo convierte en un caso de estudio util para quien disene pipelines de datos sinteticos y SFT estructurado.
+Su relevancia actual radica en que demuestra una mejora drástica en tareas estructuradas sintéticas (NLL de 1.6-1.7 a 0.0024-0.0029), pero también un deterioro medible en capacidades generales de código (-27,4 %) y matemáticas (-16,2 %). Es, por tanto, un modelo especializado cuyo valor depende de integrarse en un pipeline concreto y continuar el entrenamiento con datos reales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido atencion/Mamba, 29 capas |
-| Parametros totales | 1.118.799.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.048.576 tokens configurados; muestra de entrenamiento mas larga: 168.442 tokens |
-| Tipos de cuantizacion | no disponible (pesos BF16, con 336 parametros Mamba en FP32) |
-| Idiomas soportados | chino (zh) e ingles (en) |
-| Licencia | Apache-2.0 (pesos SFT, codigo y documentacion; componentes de terceros y dataset completo con sus propias condiciones) |
-| Formato de pesos | safetensors, con codigo personalizado (`trust_remote_code`) |
+| Arquitectura | Transformer híbrido atención/Mamba, 29 capas |
+| Parámetros totales | 1.118.799.096 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.048.576 tokens (límite de configuración); muestra de entrenamiento más larga: 168.442 tokens |
+| Tipos de cuantización | BF16 para la mayoría de pesos; 336 parámetros Mamba en FP32 (cargador de precisión conservada incluido) |
+| Idiomas soportados | Chino (zh) e inglés (en) |
+| Licencia | Apache-2.0 (pesos SFT, código y documentación); componentes de terceros y dataset completo con sus propias condiciones |
+| Formato de pesos | safetensors (repo de 2,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la arquitectura del base Barbet 1B: 29 capas que mezclan mecanismos de atencion con capas Mamba, lo que permite manejar secuencias muy largas con un coste de memoria menor que un transformer denso equivalente. Los pesos se cargan en BF16, salvo 336 parametros de las capas Mamba que deben mantenerse en FP32; la model card advierte explicitamente de no aplicar `.half()` ni `.bfloat16()` al modelo completo, sino usar el cargador `load_barbet` incluido en el repositorio.
+El modelo conserva la arquitectura del base Barbet 1B: un transformer híbrido que combina capas de atención con capas Mamba, con 29 capas en total. Esta combinación busca eficiencia en secuencias largas, aunque la model card no detalla la proporción exacta entre atención y Mamba ni la dimensión oculta o número de cabezas. El cargador incluido mantiene 336 parámetros Mamba en FP32 y el resto en BF16; se advierte explícitamente de no aplicar `.half()` ni `.bfloat16()` al modelo completo.
 
-El SFT se ejecuto sobre las 980.000 muestras de entrenamiento del dataset `voidful/barbet-sft` (revision fijada), con validacion y test excluidos de la actualizacion de parametros y sin solapamiento de grupos de origen ni prompts entre splits. El dataset es sintetico y determinista, y cubre 51 familias de tareas con cuatro formatos de salida estructurada. El entrenamiento uso 8 GPU H200 NVL, pesos maestros en FP32 con estados AdamW, autocast BF16, learning rate pico de 1e-5, 3% de warmup, decaimiento coseno hasta el 10% del pico y batch efectivo de 128 muestras. Se anadio una plantilla de chat nueva usando marcadores de rol ya presentes en el tokenizer (`<|system|>`, `<|user_channel|>`, `<|assistant_channel|>`, cierre `</s>`), sin modificar el vocabulario.
+El SFT se ejecutó durante una época sobre las 980.000 muestras de entrenamiento del dataset `voidful/barbet-sft`, con 8 GPUs, pesos maestros FP32, estados AdamW, autocast BF16, learning rate máximo de 1e-5, warmup del 3 % y decaimiento coseno hasta el 10 % del pico, con batch efectivo de 128 muestras. Los datos son exclusivamente textuales, sintéticos y deterministas, con 51 familias de tareas y cuatro formatos estructurados. La partición train/validation/test se hizo por grupo de origen y prompt completo, sin solapamiento entre splits. Se añadió una plantilla de chat usando marcadores de rol ya presentes en el tokenizer (`<|system|>`, `<|user_channel|>`, `<|assistant_channel|>`, cierre `</s>`), sin modificar el vocabulario. No se menciona RLHF ni DPO; es SFT puro.
 
 ## Capacidades
 
-- Generacion de texto estructurado en formatos JSON-like definidos por el dataset, con campos como `decision`, `evidence`, `confidence_target` y `quality_score`.
-- Procesamiento de candidatos ASR: seleccion y correccion de transcripciones alternativas.
-- Tareas TTS: determinacion de lectura y juicio de contenido para texto que se convertira en voz.
-- Procesamiento de candidatos OCR: seleccion y correccion de texto reconocido en imagen.
-- Traduccion: juicio de candidatos de traduccion y posedicion.
-- Extraccion de campos y numeros en documentos largos (hasta 8K y 128K tokens en las pruebas del autor, con resultados limitados).
-- Seguimiento de instrucciones solo en el formato de peticion estructurado del dataset; sin capacidad fiable de instrucciones libres.
+- Generación de texto estructurado en JSON para tareas de ASR, TTS, OCR y traducción: decisión, evidencia, confianza y puntuación de calidad.
+- Procesamiento de candidatos de transcripción ASR (selección y corrección de hipótesis).
+- Lectura y juicio de contenido para TTS (cómo debe pronunciarse un texto y qué contenido transmitir).
+- Procesamiento de candidatos de texto OCR.
+- Juicio de candidatos de traducción y postedición.
+- Extracción de campos y números en contextos controlados (probado hasta 128K tokens con resultados limitados).
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas a chino e ingles; el rendimiento en japones/coreano y multilingue general se degrada ligeramente.
-- Modo thinking, vision o audio: no disponible (el modelo es solo texto; audio e imagen requieren codificadores/decodificadores externos).
+- Capacidades multilingües: limitadas a chino e inglés; evaluación general incluye japonés, coreano y multilingüe solo como holdout de medición.
+- Modo thinking, visión o audio: no disponible (solo texto; audio e imagen requieren codificadores/decodificadores externos).
 
 ## Casos de uso
 
-- Posedicion de traduccion automatica: el modelo recibe el texto origen, una o varias propuestas de traduccion y debe emitir una decision estructurada con evidencia; encaja en pipelines donde ya existe un motor MT y se necesita un filtro o corrector ligero de 1B parametros.
-- Seleccion de hipotesis ASR: dado un conjunto de transcripciones candidatas y metadatos, el modelo elige la mejor y devuelve el campo `decision` con justificacion; util para sistemas de reconocimiento de voz con multiples decodificadores.
-- Normalizacion de texto para TTS: decidir como debe leerse un texto (numeros, abreviaturas, simbolos) y emitir la lectura en el formato esperado por el sintetizador, reduciendo errores de pronunciacion.
-- Limpieza de salida OCR: filtrar y corregir candidatos de reconocimiento optico antes de indexar documentos, con salida estructurada que incluye confianza sintetica.
-- Generacion de datos de entrenamiento para modelos mayores: usar el modelo como anotador de bajo coste en tareas estructuradas, aprovechando su alta tasa de formato parseable (100% en las pruebas del autor) para producir pares de instruccion-respuesta.
-- Evaluacion de pipelines de datos sinteticos: servir como referencia para medir cuanto se degrada un modelo pequeno al especializarlo, comparando BPB antes y despues del SFT en codigo, matematicas y multilingue.
-- Extraccion controlada de campos en documentos largos: en escenarios con plantillas fijas y texto repetitivo, el modelo muestra NLL bajo en respuestas a 8K tokens, aunque la exactitud estricta es baja; adecuado solo con verificacion posterior.
+- Backbone de texto para pipelines ASR: el modelo recibe las hipótesis de un reconocedor y produce una decisión estructurada con evidencia y confianza; su NLL de 0,0029 en ASR y 100 % de formato parseable lo hacen adecuado como etapa de selección y corrección de candidatos.
+- Postedición de traducción automática: integrado tras un motor MT, selecciona y corrige la mejor candidata; el 40,6 % de exact match canónico en MT y el 100 % de acierto en el campo de decisión lo sitúan como filtro previo a revisión humana.
+- Normalización de texto para TTS: determina la lectura correcta de textos antes de la síntesis, con 59,4 % de exact match canónico en el conjunto de prueba sintético.
+- Limpieza de salida OCR: evalúa y corrige candidatos de reconocimiento óptico antes de almacenarlos en un sistema documental; 60,0 % de exact match canónico en la prueba.
+- Generación de datos estructurados de validación: al producir JSON parseable en el 100 % de los casos probados, sirve para construir conjuntos de evaluación y anotación en pipelines internos.
+- Extracción controlada en documentos largos: con prompts de hasta 128K tokens puede localizar números o campos en documentos extensos, aunque los resultados de la prueba propia muestran que solo funciona de forma fiable cerca del final del contexto.
+- Base para SFT específico de dominio: al ser un modelo de 1B con licencia Apache-2.0 y cargador propio, es viable continuar su entrenamiento con datos reales de una organización antes de desplegarlo en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluacion del autor sobre el split de test fijo (1.020 muestras de NLL y 408 generaciones greedy, limite de 2.048 tokens):
+Resultados de la model card sobre el test fijo del dataset sintético (NLL más bajo es mejor; exact match canónico exige coincidencia de todo el objeto de respuesta):
 
-| Categoria | Base NLL | SFT NLL | Base canonical exact | SFT canonical exact | SFT formato parseable |
-|---|---:|---:|---:|---:|---:|
-| ASR | 1,6994 | 0,0029 | 0,0% | 56,2% | 100,0% |
-| TTS | 1,6405 | 0,0027 | 0,0% | 59,4% | 100,0% |
-| OCR | 1,6231 | 0,0026 | 0,0% | 60,0% | 100,0% |
-| MT | 1,5686 | 0,0024 | 0,0% | 40,6% | 100,0% |
+| Categoría | Base NLL | SFT NLL | Base exact | SFT exact | SFT formato parseable | Generaciones |
+|---|---:|---:|---:|---:|---:|---:|
+| ASR | 1,6994 | 0,0029 | 0,0 % | 56,2 % | 100,0 % | 48 |
+| TTS | 1,6405 | 0,0027 | 0,0 % | 59,4 % | 100,0 % | 32 |
+| OCR | 1,6231 | 0,0026 | 0,0 % | 60,0 % | 100,0 % | 40 |
+| MT | 1,5686 | 0,0024 | 0,0 % | 40,6 % | 100,0 % | 32 |
 
-Coincidencia de campos individuales (`decision` y `evidence`):
+Coincidencia por campo (decisión y lista de evidencia):
 
-| Categoria | Base decision | SFT decision | Base evidence | SFT evidence |
+| Categoría | Base decisión | SFT decisión | Base evidencia | SFT evidencia |
 |---|---:|---:|---:|---:|
-| ASR | 0/48 (0,0%) | 48/48 (100,0%) | 0/48 (0,0%) | 48/48 (100,0%) |
-| TTS | 0/32 (0,0%) | 32/32 (100,0%) | 0/32 (0,0%) | 32/32 (100,0%) |
-| OCR | 0/40 (0,0%) | 40/40 (100,0%) | 0/40 (0,0%) | 40/40 (100,0%) |
-| MT | 0/32 (0,0%) | 32/32 (100,0%) | 0/32 (0,0%) | 32/32 (100,0%) |
+| ASR | 0/48 (0,0 %) | 48/48 (100,0 %) | 0/48 (0,0 %) | 48/48 (100,0 %) |
+| TTS | 0/32 (0,0 %) | 32/32 (100,0 %) | 0/32 (0,0 %) | 32/32 (100,0 %) |
+| OCR | 0/40 (0,0 %) | 40/40 (100,0 %) | 0/40 (0,0 %) | 40/40 (100,0 %) |
+| MT | 0/32 (0,0 %) | 32/32 (100,0 %) | 0/32 (0,0 %) | 32/32 (100,0 %) |
 
-Capacidad de texto general (holdout de 6.955 muestras, BPB, menor es mejor):
+Capacidad general de texto (BPB, menor es mejor; variación positiva indica retroceso):
 
-| Categoria | Base BPB | SFT BPB | Variacion relativa |
+| Categoría | Base BPB | SFT BPB | Variación relativa |
 |---|---:|---:|---:|
-| zh_tw_zh | 1,1399 | 1,1756 | +3,13% |
-| math | 0,6890 | 0,8007 | +16,21% |
-| ja_ko | 0,9680 | 0,9833 | +1,58% |
-| english_general | 0,8615 | 0,8727 | +1,30% |
-| code | 0,7154 | 0,9111 | +27,36% |
-| multilingual | 1,1374 | 1,1679 | +2,69% |
+| Chino tradicional y simplificado | 1,1399 | 1,1756 | +3,13 % |
+| Matemáticas | 0,6890 | 0,8007 | +16,21 % |
+| Japonés y coreano | 0,9680 | 0,9833 | +1,58 % |
+| Inglés general | 0,8615 | 0,8727 | +1,30 % |
+| Código | 0,7154 | 0,9111 | +27,36 % |
+| Multilingüe | 1,1374 | 1,1679 | +2,69 % |
 
-Prueba de 16 instrucciones libres nuevas (coincidencia literal): 0/16 tanto en base como en SFT. Prueba de extraccion de numeros en contexto largo: 0/4 exact en 8.192 y 131.072 tokens para ambos modelos, con NLL de respuesta de 0,0046 (SFT, 8K) y 2,1821 (SFT, 128K).
+Prueba de instrucciones libres (16 preguntas nuevas, coincidencia literal): 0/16 tanto en base como en SFT. Prueba de extracción en contexto largo: 0/4 exact en 8.192 tokens y 0/4 en 131.072 tokens; NLL de respuesta 0,0046 y 2,1821 respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1.118 millones de parametros en BF16, los pesos ocupan aproximadamente 2,2 GB; sumando overhead de activaciones y cache, se puede inferir en GPUs con 8 GB o mas.
-- GPU recomendadas: H200 NVL para entrenamiento (8 unidades); para inferencia basta una RTX 3090, RTX 4090, A10, L4 o similar.
-- Cabe en GPU de consumo: si, en cualquier GPU con al menos 6-8 GB de VRAM.
-- Opciones de despliegue: el modelo requiere codigo personalizado (`trust_remote_code`) y un cargador especifico (`load_barbet`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. La inferencia de referencia usa PyTorch 2.11.0 con extensiones nativas compiladas sin aislamiento de build.
+- VRAM estimada: con 1.118.799.096 parámetros en BF16, los pesos ocupan aproximadamente 2,24 GB; sumando activaciones y caché KV para contextos largos, se recomienda un mínimo de 8-12 GB de VRAM para inferencia práctica.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) para uso en BF16; A100 o H100 para lotes grandes o prompts de 128K-1M tokens.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más, dado el tamaño reducido del modelo.
+- Opciones de despliegue: el modelo requiere el cargador propio `load_barbet` incluido en el repo y `trust_remote_code=True`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. La instalación exige `torch==2.11.0` y compilación de extensiones nativas con `--no-build-isolation`.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Barbet 1B Structured SFT | 1.118.799.096 | 1.048.576 (configurado) | SFT estructurado para ASR/TTS/OCR/MT | Apache-2.0 | Hugging Face (pesos SFT) |
-| Barbet 1B base | no disponible | 1.048.576 | Modelo base hibrido atencion/Mamba | no disponible | Acceso controlado |
-| Qwen2.5-1.5B-Instruct | ~1.500 millones | 32.768 | Chat generalista e instrucciones | Apache-2.0 | Hugging Face |
-| SmolLM2-1.7B-Instruct | ~1.700 millones | 8.192 | Chat generalista ligero | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---:|---|---|---|
+| Barbet 1B Structured SFT | 1.118.799.096 | 1.048.576 (config.) | Apache-2.0 | SFT especializado en salidas estructuradas ASR/TTS/OCR/MT |
+| Barbet 1B (base) | ~1.118.799.096 | 1.048.576 (config.) | no disponible (acceso controlado) | Modelo base sin SFT; referencia de comparación en la propia model card |
+| Alternativas de 1B para texto general | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con modelos generalistas es solo orientativa: Barbet Structured SFT no compite en chat libre ni en codigo, sino en tareas estructuradas concretas. No se dispone de benchmarks cruzados con estas alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks de terceros comparables en la información proporcionada; la única comparación documentada es contra el modelo base Barbet 1B.
 
 ## Limitaciones y advertencias
 
-- Capacidad de instrucciones libres practicamente nula: 0/16 en la prueba del autor; los fallos consisten en repetir el enunciado o continuar con texto irrelevante.
-- Deterioro en capacidades generales tras el SFT: codigo -27,36% en BPB y matematicas -16,21%; no debe usarse como modelo generalista.
-- El campo `confidence_target` proviene de una prior sintetica y no esta calibrado como probabilidad real de acierto.
-- La exactitud estricta (canonical exact) es moderada incluso en la tarea objetivo (40,6%-60,0%), aunque la coincidencia de campos individuales sea del 100%; en 189 casos la unica diferencia fue `confidence_target` y en 5 casos tambien `quality_score` y el motivo de revision manual.
-- El dataset de entrenamiento es sintetico y determinista; los tipos de tarea y el fraseo pueden ser muy similares entre splits, lo que limita la generalizacion a datos reales.
-- La capacidad de contexto largo no esta demostrada: en 128K solo acerto la pregunta cercana al final y con continuacion sobrante; el resultado de 1M del modelo base no se traslada a esta version.
-- Solo texto: no procesa audio ni imagenes directamente; requiere codificadores y decodificadores externos entrenados con datos propios.
-- Idiomas limitados a chino e ingles; el rendimiento en japones/coreano y multilingue se degrada.
-- Licencia Apache-2.0 para pesos SFT, codigo y documentacion, pero los componentes de terceros y el dataset completo mantienen sus propias condiciones; revisar `LICENSE` y `NOTICE.md` antes de uso comercial.
-- Requiere cargar los pesos con el cargador incluido y mantener los parametros Mamba en FP32; un casting global a BF16 o FP16 puede romper la inferencia.
+- Las mejoras medidas se limitan al formato de petición estructurado del dataset sintético; no se trasladan a instrucciones libres (0/16 en la prueba propia).
+- Retroceso en capacidades generales: código -27,36 % y matemáticas -16,21 % en BPB respecto al base.
+- El campo de confianza proviene de un prior sintético y no debe interpretarse como probabilidad calibrada.
+- La extracción en contexto largo no es fiable: en 128K tokens solo acertó en posiciones cercanas al final y con continuaciones espurias.
+- Los datos de entrenamiento son sintéticos y deterministas; la distribución de errores reales puede diferir sustancialmente y requiere evaluación y adaptación adicionales.
+- Solo texto: no procesa audio ni imagen sin codificadores externos, y no genera voz.
+- Idiomas limitados a chino e inglés; el rendimiento en otros idiomas no está validado.
+- La arquitectura híbrida atención/Mamba y el cargador personalizado implican que las herramientas estándar (vLLM, llama.cpp) pueden no funcionar sin adaptación.
+- El modelo base original está en un repositorio de acceso controlado; solo se publica esta versión SFT.
+- Licencia Apache-2.0 para pesos y código, pero el dataset completo y componentes de terceros conservan sus propias condiciones; revisar LICENSE y NOTICE.md antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenFormosa/barbet-1b-structured-sft
-- Model card en ingles: https://huggingface.co/OpenFormosa/barbet-1b-structured-sft/blob/main/README.en.md
+- Modelo en Hugging Face: https://huggingface.co/OpenFormosa/barbet-1b-structured-sft
 - Repositorio GitHub: https://github.com/voidful/barbet-structured-sft
-- Sitio de documentacion: https://voidful.github.io/barbet-structured-sft/zh.html
-- Documentacion de inferencia: https://github.com/voidful/barbet-structured-sft/blob/main/docs/usage.md
-- Codigo de entrenamiento: https://github.com/voidful/barbet-structured-sft/tree/main/training
-- Dataset de SFT: https://huggingface.co/datasets/voidful/barbet-sft
-- Modelo base (acceso controlado): https://huggingface.co/OpenFormosa/barbet-1b-base/tree/pre-sft-20260916
+- Sitio de documentación (chino): https://voidful.github.io/barbet-structured-sft/zh.html
+- Model card en inglés: https://huggingface.co/OpenFormosa/barbet-1b-structured-sft/blob/main/README.en.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/voidful/barbet-sft
+- Modelo base (revisión fijada): https://huggingface.co/OpenFormosa/barbet-1b-base/tree/pre-sft-20260916
+- Documentación de inferencia: https://github.com/voidful/barbet-structured-sft/blob/main/docs/usage.md
+- Configuración de entrenamiento: https://github.com/voidful/barbet-structured-sft/tree/main/training

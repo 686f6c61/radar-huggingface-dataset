@@ -2,99 +2,100 @@
 
 ## Resumen
 
-TreeHop (allen-li1231/treehop-rag) es un marco ligero de reescritura de consultas a nivel de embeddings, desarrollado por allen-li1231 y presentado en el paper de arXiv 2504.20114. Su objetivo es resolver la ineficiencia computacional del paradigma de recuperacion recursiva en sistemas RAG: en lugar de usar un LLM para reescribir consultas de forma iterativa en cada salto de recuperacion multi-hop, TreeHop actualiza dinamicamente el embedding de la consulta y aplica estrategias de pruning, habilitando un flujo simplificado de "Retrieve-Embed-Retrieve".
+TreeHop-rag es un modelo ligero de reescritura de consultas a nivel de embedding, desarrollado por allen-li1231, diseñado para mejorar la recuperación multi-hop en sistemas de generación aumentada por recuperación (RAG). A diferencia de los reescritores de consultas basados en LLM, que requieren múltiples llamadas iterativas a un modelo generativo, TreeHop opera directamente sobre los embeddings de la consulta, eliminando la necesidad de generación de texto intermedia y reduciendo drásticamente la latencia del proceso de recuperación.
 
-El modelo es un afinamiento de BAAI/bge-m3 con 176,3 millones de parametros (0,18B), lo que lo hace orders de magnitud mas pequeno que los reescritores basados en LLM. Segun los autores, reduce la latencia de recuperacion entre un 92,8 % y un 97,8 % frente a enfoques iterativos con LLM, manteniendo un recall de estado del arte en benchmarks multi-hop como HotpotQA, 2WikiMultihop, MuSiQue y MultiHop-RAG. Publicado bajo licencia MIT, resulta relevante para despliegues industriales de RAG donde la latencia y el coste de la recuperacion multi-salto son criticos.
+El modelo se construye sobre BAAI/bge-m3 como modelo base y cuenta con 176,3 millones de parámetros, lo que lo sitúa en un orden de magnitud inferior a los reescritores basados en LLM de miles de millones de parámetros. Implementa un flujo de trabajo "Retrieve-Embed-Retrieve" con actualizaciones dinámicas de embeddings de consulta y estrategias de poda, lo que permite manejar preguntas complejas que requieren múltiples saltos de recuperación sin sacrificar precisión.
+
+Su relevancia actual radica en que ofrece una alternativa eficiente en coste y latencia para pipelines RAG industriales, con reducciones de latencia del 92,8% al 97,8% frente a enfoques iterativos basados en LLM, manteniendo un recall competitivo en benchmarks como HotpotQA, 2WikiMultihop, MuSiQue y MultiHop-RAG.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Reescritor de consultas a nivel de embedding basado en BGE-m3 (transformer encoder) |
+| Arquitectura | Modelo de embedding basado en transformer (fine-tuning de BAAI/bge-m3) para reescritura de consultas a nivel de embedding |
 | Parametros totales | 176.300.032 (0,18B) |
-| Parametros activos | no disponible (no es MoE; todos los parametros estan activos) |
-| Longitud de contexto | no disponible (hereda la de BGE-m3, 8192 tokens, segun el modelo base) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base BGE-m3 es multilingue) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-TreeHop se implementa como un afinamiento de BGE-m3, un codificador transformer multilingue. La innovacion central no es una arquitectura nueva, sino un mecanismo de actualizacion dinamica del embedding de consulta: en lugar de generar textualmente una consulta reescrita con un LLM en cada salto, TreeHop modifica el vector de consulta directamente en el espacio de embeddings, combinandolo con las pasajes recuperados previamente. A esto se anaden estrategias de pruning (criterios de parada por redundancia y por poda top por capa) que controlan el numero de pasajes recuperados por pregunta (k medio de unos 8-9 pasajes en dos saltos con top 5 por salto).
+TreeHop se construye sobre BAAI/bge-m3, un modelo de embedding multilingüe, y se entrena mediante fine-tuning para la tarea específica de reescritura de consultas multi-hop. La innovación principal reside en sustituir la reescritura iterativa basada en LLM por una actualización dinámica del embedding de la consulta en el espacio vectorial, combinada con estrategias de poda (redundant pruning y layer-wise top pruning) que controlan el número de pasajes recuperados en cada salto.
 
-Los detalles sobre el numero de tokens de entrenamiento, la composicion exacta del corpus o el uso de tecnicas como RLHF/DPO no estan disponibles en la model card. El modelo se entrena sobre bases de embeddings generadas con BGE-m3 a partir de los datasets de evaluacion multi-hop (HotpotQA, 2WikiMultihop, MuSiQue, MultiHop-RAG), y el repositorio incluye scripts (init_train_vectors.py, init_multihop_rag.py) para regenerar dichas bases. La model card tampoco detalla el procedimiento de alineamiento del embedding de consulta mas alla del mecanismo descrito en el paper.
+El entrenamiento utiliza bases de datos de embeddings precalculadas con BGE-m3 sobre los conjuntos de datos HotpotQA, 2WikiMultihop, MuSiQue y MultiHop-RAG. La versión de diciembre de 2026 incorpora un objetivo adicional de matching de embeddings respecto a la revisión anterior (`a649826`), lo que según la model card mejora el recall y el chain recall en los cuatro benchmarks mientras reduce el número de pasajes recuperados. No se especifica en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset más allá de los conjuntos de evaluación mencionados.
 
 ## Capacidades
 
-- Recuperacion multi-hop (multi-salto): encadena saltos de recuperacion sin LLM, actualizando el embedding de consulta en cada iteracion.
-- Reescritura de consultas a nivel de embedding: sustituye la reescritura textual iterativa por manipulacion vectorial, eliminando llamadas a LLM en el bucle de recuperacion.
-- Poda y criterios de parada: control del numero de pasajes recuperados mediante criterios de redundancia y poda por capas, evitando sobrecargar el contexto del LLM generador.
-- Compatibilidad con backbones de embedding intercambiables: existe una variante oficial basada en Qwen3-Embedding-0.6B (allen-li1231/treehop-rag-qwen3), lo que indica que el metodo es agnostico al codificador subyacente.
-- Integracion en pipelines RAG: se expone como clase Python (InfonceModel) y se integra con un retriever MultiHopRetriever incluido en el repositorio.
-- No es un modelo generativo: no produce texto de respuesta, solo mejora la etapa de recuperacion; la generacion corresponde al LLM aguas abajo.
+- Recuperación multi-hop: actualiza dinámicamente el embedding de la consulta a través de múltiples saltos de recuperación sin generar texto intermedio.
+- Reescritura de consultas a nivel de embedding: transforma la representación vectorial de la consulta para mejorar la recuperación en cada salto.
+- Poda de resultados: aplica criterios de parada basados en redundancia y poda por capas para controlar el número de pasajes recuperados.
+- Integración en pipelines RAG: sustituye módulos de reescritura basados en LLM en sistemas de recuperación aumentada.
+- Multilingüismo: heredado potencialmente del modelo base BGE-m3, aunque no se detalla en la información disponible.
+- No es un modelo generativo: no produce texto, razonamiento explícito ni código; su función es exclusivamente de recuperación y reescritura de consultas.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Sistemas RAG sobre corpora extensos con preguntas complejas: cuando una pregunta requiere combinar informacion de varios documentos (por ejemplo, "que empresa fundo el padre de X"), TreeHop encadena los saltos de recuperacion sin invocar un LLM reescritor, reduciendo coste y latencia.
-- Chatbots de soporte tecnico con documentacion distribuida: las consultas de usuarios suelen requerir cruzar secciones de manuales o bases de conocimiento; la recuperacion multi-hop con k controlado (unos 8-9 pasajes) mantiene el contexto del generador acotado.
-- Asistentes de analisis juridico o de cumplimiento: la variante sobre 2WikiMultihop (recall 0,782 con BGE-m3) sugiere buen manejo de preguntas que exigen seguir cadenas de referencias entre entidades y documentos.
-- Investigacion sobre recuperacion multi-hop: el repositorio incluye datasets de evaluacion, bases de embeddings precalculadas y scripts de reproduccion del paper, lo que lo hace idoneo como baseline reproducible.
-- Pipelines RAG de baja latencia en produccion: con una reduccion de latencia del 92,8 %-97,8 % frente a reescritores basados en LLM, es adecuado para aplicaciones industriales con requisitos de respuesta en tiempo casi real.
-- Indexacion con codificadores alternativos: si la organizacion ya usa Qwen3-Embedding-0.6B, puede adoptarse la variante treehop-rag-qwen3 sin migrar la base vectorial a BGE-m3.
-- Sistemas de pregunta-respuesta sobre noticias con consultas temporales o de comparacion: MultiHop-RAG incluye categorias de consulta comparativas y temporales que TreeHop procesa dentro de su protocolo de evaluacion.
+- Sistemas de preguntas y respuestas multi-hop: el modelo permite recuperar cadenas de pasajes relacionados con preguntas que requieren varios saltos de inferencia, como las de HotpotQA o MuSiQue, reduciendo la latencia frente a reescritores LLM.
+- Atención al cliente con base de conocimiento fragmentada: en escenarios donde la respuesta requiere combinar información de varios documentos, TreeHop recupera los pasajes relevantes en dos saltos con un número controlado de resultados (k ≈ 8-9), lo que facilita la construcción de respuestas completas.
+- Búsqueda empresarial sobre documentación interna: integrado en un pipeline RAG, permite que consultas complejas sobre políticas, procedimientos o contratos recuperen todos los documentos de soporte necesarios sin llamadas iterativas a un LLM.
+- Investigación académica asistida: para consultas que requieren relacionar conceptos de múltiples artículos, el modelo recupera las referencias encadenadas con alta tasa de recall (0,776 en HotpotQA y 0,817 en 2WikiMultihop).
+- Verificación de hechos y fact-checking: la recuperación multi-hop permite localizar las fuentes que sustentan una afirmación compuesta, con criterios de poda que evitan la sobrecarga de pasajes irrelevantes.
+- Pipelines RAG de baja latencia en producción: al eliminar las llamadas iterativas a LLM, el modelo es adecuado para aplicaciones donde el tiempo de respuesta es crítico, con reducciones de latencia de hasta el 97,8%.
+- Construcción de grafos de conocimiento: la recuperación encadenada de pasajes puede alimentar la extracción de relaciones entre entidades para la construcción de grafos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (dos saltos, top 5 por salto, umbral 0, tau 2, ambos criterios de parada; recall sobre titulos gold, en conjuntos de desarrollo bajo el protocolo de evaluacion de TreeHop):
+Resultados de la model card (dos saltos, top 5 por salto, umbral 0, tau 2, con ambos criterios de parada), sobre conjuntos de desarrollo bajo el protocolo de evaluación de TreeHop:
 
 | Dataset | Preguntas | TreeHop + BGE-m3 (recall / chain recall / k) | TreeHop + Qwen3-Embedding-0.6B (recall / chain recall / k) |
 |---|---|---|---|
-| HotpotQA (distractor) | 5.918 | 0,755 / 0,570 / 9,13 | 0,766 / 0,571 / 8,87 |
-| 2WikiMultihop | 9.536 | 0,782 / 0,589 / 9,35 | 0,879 / 0,716 / 9,30 |
-| MuSiQue | 2.417 | 0,477 / 0,201 / 8,82 | 0,538 / 0,257 / 8,42 |
-| MultiHop-RAG | 816 | 0,590 / 0,215 / 8,07 | 0,652 / 0,248 / 7,48 |
+| HotpotQA (distractor) | 5.918 | 0,776 / 0,607 / 8,78 | 0,779 / 0,595 / 8,60 |
+| 2WikiMultihop | 9.536 | 0,817 / 0,627 / 9,13 | 0,892 / 0,746 / 9,27 |
+| MuSiQue | 2.417 | 0,502 / 0,229 / 8,53 | 0,547 / 0,260 / 8,13 |
+| MultiHop-RAG | 816 | 0,634 / 0,254 / 8,01 | 0,648 / 0,237 / 7,26 |
 
-Adicionalmente, los autores reportan una reduccion de latencia de recuperacion del 92,8 % al 97,8 % frente a enfoques iterativos basados en LLM (cifras del paper arXiv, obtenidas con los pesos de la rama paper-reproduction). No se incluyen en la model card comparaciones numericas directas contra otros reescritores concretos.
+La model card indica que la versión de diciembre de 2026 mejora el recall y el chain recall respecto a la revisión anterior (`a649826`) en los cuatro benchmarks, con menos pasajes recuperados. Los valores de la revisión anterior fueron: 0,755 / 0,570 (HotpotQA), 0,782 / 0,589 (2WikiMultihop), 0,477 / 0,201 (MuSiQue) y 0,590 / 0,215 (MultiHop-RAG).
 
 ## Requisitos de hardware
 
-- Memoria: minimo 32 GB de RAM (GPU Nvidia o Apple Metal); 16 GB de RAM para reproducir el paper y 64 GB para entrenamiento.
-- Almacenamiento: 50 GB de espacio libre en disco (incluye datasets y bases de embeddings).
-- VRAM: no disponible como cifra exacta; dado el tamano de 0,18B de parametros y el tamano del repositorio (2,3 GB), el modelo es plenamente ejecutable en GPUs de consumo (por ejemplo, RTX 3060/4060 o superiores) sin cuantizacion.
-- GPU recomendadas: cualquier GPU Nvidia moderna con suficiente RAM de sistema de acompanamiento; la model card no especifica modelos concretos (A100, H100, etc.).
-- Ejecucion en CPU/Apple Silicon: soportado via Apple Metal segun los requisitos indicados.
-- Despliegue: el modelo se carga con la libreria propia treehop-rag (clase InfonceModel mediante from_pretrained de Hugging Face); no se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo. La integracion se realiza via el retriever MultiHopRetriever del repositorio.
-- Latencia y throughput: los autores reportan 92,8 %-97,8 % menos latencia de recuperacion que los enfoques iterativos con LLM; no se publican cifras absolutas de latencia en la model card.
+- VRAM estimada: no se especifica un requisito de VRAM concreto; el modelo tiene 176,3 millones de parámetros, por lo que en precisión completa ocuparía aproximadamente 0,7 GB en pesos.
+- RAM del sistema: la model card indica un mínimo de 32 GB de RAM (Nvidia GPU o Apple Metal) para el uso del framework; 16 GB para reproducción y 64 GB para entrenamiento.
+- GPU recomendadas: no se detallan modelos concretos; se menciona compatibilidad con Nvidia GPU y Apple Metal.
+- Cabe en GPU de consumo: por el tamaño del modelo (0,18B), es probable que quepa en GPUs de consumo, aunque la información disponible no lo confirma explícitamente.
+- Opciones de despliegue: la librería propia `treehop-rag`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: la model card reporta reducciones de latencia del 92,8% al 97,8% frente a reescritores iterativos basados en LLM, sin cifras absolutas de latencia o throughput.
+- Espacio en disco: 50 GB de espacio libre recomendado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Funcion | Latencia relativa | Licencia |
-|---|---|---|---|---|
-| TreeHop (BGE-m3) | 0,18B | Reescritor de consulta a nivel de embedding para multi-hop | Baseline del metodo (92,8 %-97,8 % mas rapido que LLM iterativo, segun autores) | MIT |
-| TreeHop + Qwen3-Embedding-0.6B (treehop-rag-qwen3) | ~0,6B (backbone) | Misma tecnica sobre Qwen3-Embedding | Similar; recall superior en 2WikiMultihop (0,879 vs 0,782) | no disponible en la ficha |
-| Reescritores iterativos basados en LLM (IRCoT y similares) | Miles de millones | Reescritura textual de consultas con LLM por salto | Mucho mas lentos (referencia del 92,8 %-97,8 % de reduccion) | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TreeHop-rag (BGE-m3) | 0,18B | No disponible | Reescritura de consultas a nivel de embedding | MIT | Hugging Face |
+| TreeHop-rag (Qwen3-Embedding-0.6B) | ~0,6B | No disponible | Reescritura de consultas a nivel de embedding | MIT (según repo) | Hugging Face |
+| Reescritores iterativos basados en LLM | Miles de millones | Variable | Reescritura de consultas mediante generación de texto | Variable | Variable |
 
-Nota: la model card no proporciona fichas comparativas detalladas de alternativas concretas (parametros, contexto y licencias de los reescritores LLM usados como referencia en el paper), por lo que la comparacion se limita a lo declarado por los autores.
+La comparación con reescritores LLM genéricos no dispone de cifras concretas de rendimiento en la información proporcionada; la model card solo indica que TreeHop mantiene estado del arte con menor latencia y menor número de parámetros.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no responde preguntas ni genera texto; un pipeline TreeHop necesita un LLM aguas abajo para producir la respuesta final.
-- Los resultados de benchmark se calculan bajo el protocolo propio de TreeHop, que excluye las preguntas de tipo comparacion (HotpotQA y 2WikiMultihop "comparison"; en MultiHop-RAG, comparison_query, temporal_query y null_query), por lo que el rendimiento en esos tipos de consulta no esta documentado.
-- El chain recall en MuSiQue (0,201) y MultiHop-RAG (0,215) es modesto: en muchos casos no se recuperan todos los pasajes gold de la cadena, lo que puede degradar la calidad de respuesta final.
-- Al ser un afinamiento de BGE-m3, esta ligado a la calidad y al espacio de embeddings del modelo base; usarlo con otros codificadores requiere la variante correspondiente (por ejemplo, treehop-rag-qwen3).
-- Sesgos: hereda los sesgos del modelo base BGE-m3 y de los datasets de entrenamiento (HotpotQA, 2WikiMultihop, MuSiQue, MultiHop-RAG), sin auditoria de sesgos documentada en la model card.
-- Riesgo de alucinacion: no aplica directamente al modelo (no genera texto), pero una recuperacion imperfecta en cadenas multi-hop puede inducir alucinaciones en el LLM generador.
-- Idiomas: no especificados en la ficha; los benchmarks son en ingles, por lo que el rendimiento en castellano no esta verificado.
-- Licencia MIT: sin restricciones de uso comercial, aunque conviene revisar la licencia del modelo base BGE-m3 para el pipeline completo.
-- Advertencia de los autores: las cifras de latencia del paper se obtuvieron con los pesos de la rama paper-reproduction; los resultados con los pesos de la rama principal pueden diferir.
+- No es un modelo generativo: no puede producir respuestas, razonamiento explícito ni código; su uso está restringido a recuperación y reescritura de consultas.
+- El rendimiento en MuSiQue es notablemente inferior al de otros benchmarks (recall 0,502, chain recall 0,229), lo que sugiere dificultades con preguntas de múltiples saltos especialmente complejas.
+- Los resultados se han evaluado bajo el protocolo de TreeHop, que excluye preguntas de comparación en HotpotQA y 2WikiMultihop, y consultas de comparación, temporales y nulas en MultiHop-RAG; el rendimiento en esos subconjuntos no se reporta.
+- No se documentan sesgos conocidos, riesgos de alucinación (no genera texto) ni limitaciones idiomáticas específicas más allá de las heredadas del modelo base.
+- La licencia MIT permite uso comercial, pero se recomienda verificar las condiciones del modelo base BGE-m3.
+- Requiere bases de datos de embeddings precalculadas con BGE-m3, lo que añade dependencia de infraestructura y espacio en disco (50 GB recomendados).
+- La información sobre cuantización, longitud de contexto e idiomas soportados no está disponible en la documentación proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/allen-li1231/treehop-rag
-- Paper TreeHop (arXiv 2504.20114): https://arxiv.org/abs/2504.20114
-- Paper BGE-M3 (arXiv 2402.03216): https://arxiv.org/abs/2402.03216
-- Paper MultiHop-RAG (arXiv 2401.15391): https://arxiv.org/abs/2401.15391
-- Variante con Qwen3-Embedding-0.6B: https://huggingface.co/allen-li1231/treehop-rag-qwen3
+- Modelo TreeHop con Qwen3-Embedding-0.6B: https://huggingface.co/allen-li1231/treehop-rag-qwen3
+- Paper TreeHop (arXiv:2504.20114): https://arxiv.org/abs/2504.20114
+- Paper BGE-m3 (arXiv:2402.03216): https://arxiv.org/abs/2402.03216
+- Paper adicional referenciado (arXiv:2401.15391): https://arxiv.org/abs/2401.15391
 - Modelo base BGE-m3: https://huggingface.co/BAAI/bge-m3
-- Datos de entrenamiento y evaluacion (Google Drive): https://drive.google.com/drive/folders/1xW6uTl1WfqpcAdSVymf3EVjyAnjE9Lbh
+- Datos de entrenamiento y evaluación (Google Drive): https://drive.google.com/drive/folders/1xW6uTl1WfqpcAdSVymf3EVjyAnjE9Lbh

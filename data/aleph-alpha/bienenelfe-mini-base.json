@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Aleph-Alpha/Bienenelfe-Mini-Base",
+  "slug": "aleph-alpha-bienenelfe-mini-base",
+  "author": "Aleph-Alpha",
+  "url": "https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-Base",
+  "created_at": "2026-11-27T12:27:04.000Z",
+  "updated_at": "2026-12-08T17:57:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "vllm",
+  "languages": [
+    "de",
+    "en"
+  ],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "bienenelfe1",
+    "moe",
+    "text-generation",
+    "de",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 13,
+  "trending_score": 0,
+  "parameters": 11924513024,
+  "parameters_human": "11.92B",
+  "storage_bytes": 71568841032,
+  "storage_human": "71.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

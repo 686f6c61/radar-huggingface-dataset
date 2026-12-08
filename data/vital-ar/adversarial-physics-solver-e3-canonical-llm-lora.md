@@ -2,92 +2,90 @@
 
 ## Resumen
 
-El modelo `vital-ar/adversarial-physics-solver-e3-canonical-llm-lora` es un artefacto publicado en Hugging Face por el usuario `vital-ar` bajo la librería `transformers`. Por su identificador, se trata de un adaptador LoRA (Low-Rank Adaptation) orientado a resolver problemas de física en un contexto que el autor denomina "adversarial" y "canonical", presumiblemente un ajuste fino sobre un modelo base de lenguaje para tareas de razonamiento físico. El repositorio ocupa 0,1 GB, un tamaño coherente con pesos de adaptador LoRA y no con un modelo completo.
+El modelo `adversarial-physics-solver-e3-canonical-llm-lora` es un adaptador LoRA desarrollado por el usuario `vital-ar` sobre el modelo base `CohereLabs/tiny-aya-global` (3.350 millones de parametros en FP16). Forma parte del proyecto Adversarial Physics Solver-Verifier, concretamente de la pista "Track 1: Data-Scarce University Physics", y esta especializado en resolver problemas de fisica universitaria en un unico turno, produciendo derivaciones paso a paso con ecuaciones gobernantes, sustituciones algebraicas, unidades del SI y una respuesta final prefijada con `ANSWER:`.
 
-La información disponible es extremadamente limitada: la model card es la plantilla automática de Hugging Face sin rellenar, con todos los campos marcados como "[More Information Needed]". No se especifican el modelo base, la arquitectura, el número de parámetros, la longitud de contexto, los idiomas, la licencia ni los datos de entrenamiento. El repositorio no registra descargas ni "likes" en el momento de la consulta.
+El adaptador se entreno mediante SFT (supervised fine-tuning) con la libreria `AlignTune` (version 0.1.32) sobre un dataset de 681 ejemplos curado con el pipeline `CuratorKIT`, que aplica compuertas de calidad basadas en `SchemaGate`, `RewardGate >= 0.82`, `HallucinationGate >= 0.85` y `DiversityGate >= 0.82`, ademas de un `RewardRefiner` de recuperacion. Los datos provienen de Crowell Open Textbooks (CC BY-SA 4.0) y de semillas de `YimengChen/PhysGym` (CC0-1.0), con dominios que cubren mecanica (385 ejemplos), electromagnetismo (150), fisica moderna (64), relatividad (36), optica (24) y termodinamica (22).
 
-Por tanto, esta ficha documenta lo que puede verificarse objetivamente (formato, tamaño, etiquetas, fechas) y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Es relevante ahora únicamente como referencia de un adaptador LoRA de nicho; no debe evaluarse como un modelo listo para producción sin información adicional del autor.
+La relevancia del modelo reside en su enfoque de bajo coste (adaptador de 0.1 GB) para un dominio cientifico tecnico con escasez de datos de alta calidad, aplicando filtrado por compuertas de recompensa y alucinacion. Su licencia CC BY-NC 4.0 restringe el uso comercial, lo que limita su aplicacion en produccion fuera de entornos de investigacion o academicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefacto LoRA; el modelo base no se especifica) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (modelo base `CohereLabs/tiny-aya-global`) con adaptador LoRA |
+| Parametros totales | 3.350 millones (modelo base en FP16); el adaptador LoRA ocupa 0.1 GB |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el adaptador podría combinarse con el base cuantizado, pero no se documenta) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,1 GB |
-| Libreria | transformers |
-| Etiquetas | transformers, safetensors, arxiv:1910.09700, endpoints_compatible, region:us |
-| Fecha de creacion | 2026-11-11 |
-| Fecha de actualizacion | 2026-11-11 |
-| Descargas / likes | 0 / 0 |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizacion segun la libreria empleada) |
+| Idiomas soportados | Ingles (segun la model card; el resto de idiomas de `tiny-aya-global` no se han validado para este adaptador) |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base ni sobre el procedimiento de ajuste. El identificador incluye el término "LoRA", lo que indica que el artefacto es un adaptador de bajo rango que debe cargarse sobre un modelo base de `transformers`; sin embargo, el autor no especifica cuál es ese modelo base, su tamaño ni su familia. El tamaño del repositorio (0,1 GB) es consistente con un adaptador LoRA de dimensiones moderadas, pero no permite inferir el número de parámetros del modelo subyacente.
+El adaptador se aplica sobre `CohereLabs/tiny-aya-global`, un modelo transformer decoder-only de 3.350 millones de parametros. El ajuste es un LoRA con rango `r=16`, `alpha=32`, entrenado con `AlignTune` (version 0.1.32) durante 172 pasos y 4 epocas (con un maximo configurado de 10), tasa de aprendizaje `2.0e-4`, `completion_only_loss=true` y semilla 42. La perdida final de entrenamiento reportada es de 0.6355 y se selecciono el checkpoint final.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras. El término "adversarial" en el nombre sugiere que el ajuste podría haberse entrenado con ejemplos adversarios o casos límite de problemas de física, y "canonical" podría referirse a una formulación canónica de dichos problemas, pero esto es una inferencia a partir del nombre y no una afirmación documentada. La etiqueta `arxiv:1910.09700` corresponde al artículo de Lacoste et al. sobre el cálculo del impacto medioambiental del aprendizaje automático, citado en la plantilla estándar de model card; no es una referencia al modelo en sí.
+El dataset de entrenamiento consta de 681 ejemplos filtrados para mantener una separacion estricta (distancia coseno MiniLM `< 0.80`) respecto a los splits limpios de evaluacion. La generacion y filtrado de datos se realizo exclusivamente con `CohereForAI/aya-expanse-8b`, mientras que el entrenamiento y la recoleccion de fallos usaron `CohereLabs/tiny-aya-global`. Las derivaciones se canonicalizaron en pasos `Step 1..10` para forzar una estructura de razonamiento consistente. No se reporta el uso de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- Por el nombre del repositorio, se infiere un uso previsto para resolución de problemas de física, pero no hay evidencia publicada que lo confirme.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se documentan modos especiales (thinking mode, visión, audio).
+- Generacion de texto especializada en resolucion de problemas de fisica universitaria en un unico turno.
+- Razonamiento paso a paso estructurado en hasta 10 pasos logicos, con ecuaciones gobernantes y sustituciones algebraicas explicitas.
+- Inclusión de unidades del SI y respuesta final formateada con el prefijo `ANSWER:`.
+- Cobertura de dominios: mecanica, electromagnetismo, fisica moderna, relatividad, optica y termodinamica.
+- Generacion de texto conversacional (pipeline `text-generation`).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking.
+- Capacidades multilingues: solo se declara ingles; no se han validado otros idiomas.
 
 ## Casos de uso
 
-- Evaluación experimental de adaptadores LoRA: el artefacto puede cargarse sobre el modelo base (una vez identificado por el autor) para reproducir el ajuste y comparar su comportamiento frente al modelo sin adaptar.
-- Investigación en razonamiento físico: si el adaptador está efectivamente entrenado para problemas de física, podría emplearse como banco de pruebas en experimentos académicos sobre razonamiento científico en modelos de lenguaje.
-- Pruebas de robustez adversarial: el nombre sugiere entrenamiento con ejemplos adversarios; podría usarse para estudiar cómo responde el modelo ante entradas límite o mal formuladas.
-- Integración en pipelines de `transformers`: al ser `endpoints_compatible`, podría desplegarse en Hugging Face Inference Endpoints si el autor publica el modelo base y la licencia.
-- Docencia y demostraciones: útil para ilustrar el flujo de carga de un adaptador LoRA en `transformers` en cursos o talleres.
-- Auditoría de artefactos del Hub: sirve como caso de estudio de repositorios con model card incompleta y de los riesgos de reutilización sin metadatos.
-
-En todos los casos, el uso queda condicionado a que el autor publique el modelo base, la licencia y los datos de entrenamiento; sin ellos, ninguno de estos escenarios puede ejecutarse de forma fiable.
+- Asistencia en resolucion de problemas de fisica en entornos academicos: el modelo produce derivaciones paso a paso con ecuaciones y sustituciones, adecuado para generar soluciones de referencia en asignaturas universitarias de mecanica o electromagnetismo.
+- Generacion de material docente: a partir de un enunciado, el adaptador devuelve una solucion estructurada en hasta 10 pasos que puede revisarse y adaptarse como ejemplo resuelto en apuntes o guias de estudio.
+- Evaluacion de pipelines de curacion de datos cientificos: sirve como componente Solver dentro del esquema Adversarial Solver-Verifier del proyecto, permitiendo comparar la calidad de derivaciones generadas frente a un verificador.
+- Investigacion en tecnicas de filtrado de datos: el adaptador documenta el uso de compuertas de recompensa, alucinacion y diversidad (`RewardGate`, `HallucinationGate`, `DiversityGate`), util para reproducir experimentos de curacion con modelos pequenos.
+- Prototipado de tutores de fisica de bajo coste: al ser un adaptador de 0.1 GB sobre un modelo de 3.350 millones de parametros, puede desplegarse en hardware modesto para pruebas de concepto de asistencia educativa.
+- Benchmarking de modelos pequenos en dominios cientificos con escasez de datos: el modelo permite medir la precision en un unico turno y la fidelidad de ecuaciones frente a alternativas de mayor tamano en el conjunto de evaluacion del proyecto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la version v1 no se evaluo por separado (fue sustituida por v2 y v3) y que el adaptador logra "la mejor precision limpia en un unico turno y fidelidad de ecuaciones en v2/v3", pero no se aportan cifras numericas de MMLU, HumanEval, GSM8K ni de ningun otro benchmark estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del modelo base, que no se especifica).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la etiqueta `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints; para inferencia local sería necesario `transformers` con `peft` para cargar el adaptador, pero no se documenta.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base en FP16 requiere aproximadamente 6.7 GB solo para pesos; con overhead de activaciones y cache KV se recomienda al menos 10-12 GB en FP16. En cuantizacion de 8 bits podria reducirse a unos 4-5 GB, y en 4 bits a unos 3 GB, aunque no se documentan cuantizaciones probadas para este adaptador.
+- GPU recomendadas: A100, H100 o L40S para despliegue en FP16 con contexto largo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para FP16 en consumer; RTX 4070 Ti (12 GB) o superiores para FP16 con contexto moderado.
+- Cabe en GPU consumer: si, en GPUs con 12 GB o mas en FP16; en GPUs de 8 GB requeriria cuantizacion del modelo base.
+- Opciones de despliegue: `transformers` + `peft` (como se documenta en la model card), vLLM con soporte de adaptadores LoRA, TGI, llama.cpp u Ollama si se convierte el modelo base a GGUF y se fusiona el adaptador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| vital-ar/adversarial-physics-solver-e3-canonical-llm-lora | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| `vital-ar/adversarial-physics-solver-e3-canonical-llm-lora` (este) | 3.350 M (base) + LoRA | no disponible | CC BY-NC 4.0 | Fisica universitaria, un turno | Hugging Face (43 descargas) |
+| `CohereLabs/tiny-aya-global` (base) | 3.350 M | no disponible | no disponible en la informacion | Multilingue general | Hugging Face |
+| `CohereForAI/aya-expanse-8b` | 8.000 M | no disponible | no disponible en la informacion | Multilingue general, usado como generador de datos | Hugging Face |
 
-No se dispone de información suficiente para identificar modelos comparables de la misma categoría (adaptadores LoRA para razonamiento físico), ya que el autor no documenta el modelo base ni el dominio exacto de aplicación.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: todos los campos están sin rellenar, lo que impide verificar cualquier afirmación sobre el modelo.
-- Modelo base desconocido: sin saber sobre qué modelo se aplica el adaptador, no puede reproducirse la inferencia ni evaluarse su comportamiento.
-- Licencia no especificada: no puede determinarse si el uso comercial está permitido; en ausencia de licencia, debe asumirse que no lo está.
-- Idiomas no documentados: no puede garantizarse el rendimiento en castellano ni en ningún otro idioma.
-- Riesgo de alucinación: no evaluado; al ser un adaptador sobre un modelo base desconocido, hereda los sesgos y limitaciones de este.
-- Sesgos conocidos: no documentados.
-- Sin benchmarks ni métricas: no hay evidencia de rendimiento en tareas de física ni en ninguna otra.
-- Cero descargas y cero "likes": no hay señal de validación por parte de la comunidad.
-- Fecha de creación futura (2026-11-11): el repositorio parece reciente o con metadatos anómalos; conviene verificar su estado actual antes de cualquier uso.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa del autor.
+- Entrenado exclusivamente en ingles; no se ha validado su comportamiento en castellano ni en otros idiomas.
+- Dataset de entrenamiento muy reducido (681 ejemplos), lo que limita la generalizacion a problemas fuera de la distribucion de los dominios cubiertos.
+- Riesgo de alucinacion en ecuaciones, constantes fisicas o unidades, a pesar del filtrado con `HallucinationGate >= 0.85` durante la curacion.
+- Solo genera respuestas en un unico turno; no soporta conversaciones multi-turno ni tool calling.
+- No se han publicado evaluaciones independientes ni benchmarks estandar, por lo que no es posible verificar las afirmaciones de la model card sobre precision y fidelidad de ecuaciones.
+- La seleccion del checkpoint final (frente a checkpoints intermedios) puede no ser optima; no se documenta una busqueda sistematica de hiperparametros mas alla de la configuracion reportada.
+- El adaptador requiere cargar el modelo base `CohereLabs/tiny-aya-global`, cuya licencia y terminos deben verificarse por separado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vital-ar/adversarial-physics-solver-e3-canonical-llm-lora
-- Artículo citado en la etiqueta (Lacoste et al., 2019, impacto medioambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental del ML: https://mlco2.github.io/impact#compute
+- Modelo en Hugging Face: https://huggingface.co/vital-ar/adversarial-physics-solver-e3-canonical-llm-lora
+- Dataset de entrenamiento: https://huggingface.co/datasets/vital-ar/physics-solver-e3-canonical-llm
+- Dataset de semillas PhysGym: https://huggingface.co/datasets/YimengChen/PhysGym
+- Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
+- Modelo generador de datos: https://huggingface.co/CohereForAI/aya-expanse-8b
+- Repositorio GitHub del proyecto: https://github.com/vital-ar/adversarial_physics_problems_solver
+- Coleccion de modelos: https://huggingface.co/collections/vital-ar/adversarial-physics-solver-verifier-models-track-1-6af21ed6fe3d3d356ac11bc9
+- Coleccion de datasets y trazas: https://huggingface.co/collections/vital-ar/adversarial-physics-solver-verifier-datasets-and-traces-6af9bd217256661d47a74225

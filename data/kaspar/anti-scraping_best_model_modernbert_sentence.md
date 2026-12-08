@@ -2,101 +2,101 @@
 
 ## Resumen
 
-El modelo `Kaspar/anti-scraping_best_model_modernbert_sentence` es un clasificador binario de frases especializado en detectar cláusulas anti-scraping dentro de los términos de servicio de plataformas en línea. Lo desarrolla el usuario Kaspar y se obtiene mediante fine-tuning del modelo encoder `answerdotai/ModernBERT-base`, una arquitectura transformer bidireccional de la familia ModernBERT publicada por Answer.AI. Su función es determinar, para una frase concreta, si pertenece (etiqueta 1) o no (etiqueta 0) a una cláusula que prohíbe o restringe el scraping automatizado de contenido.
+El modelo `Kaspar/anti-scraping_best_model_modernbert_sentence` es un clasificador binario de frases diseñado para detectar cláusulas anti-scraping en los términos de servicio de plataformas en línea. Se trata de un fine-tuning de `answerdotai/ModernBERT-base`, un transformer encoder de la familia ModernBERT publicada por Answer.AI y LightOn, adaptado a una tarea muy concreta de clasificación de texto legal. El autor del ajuste es el usuario de Hugging Face identificado como Kaspar, y el modelo se publicó en noviembre de 2026.
 
-El modelo resuelve un problema muy concreto dentro del análisis legal y de cumplimiento normativo: la revisión automatizada de condiciones de servicio para identificar restricciones sobre extracción de datos. Con 149.606.402 parámetros y un repositorio de 0,6 GB, es un modelo compacto pensado para inferencia rápida en pipelines de clasificación de texto, no para generación. Su relevancia actual radica en la creciente necesidad de auditar a escala los términos legales de sitios web antes de construir sistemas de recolección de datos.
+El problema que resuelve es acotado pero relevante para equipos que construyen pipelines de scraping legal o de análisis de condiciones de uso: identificar automáticamente si una frase concreta de unos términos de servicio pertenece a una cláusula que prohíbe o limita el scraping. Frente a un LLM generativo, un encoder de 149,6 millones de parámetros ofrece una alternativa mucho más barata en inferencia y con una latencia muy baja para clasificación a nivel de frase.
 
-La información publicada es limitada: la model card describe el propósito, los datos de entrenamiento y las métricas de test, pero no detalla la licencia, los idiomas soportados ni la composición completa del dataset. El modelo se distribuye en formato safetensors y es compatible con Text Embeddings Inference y con endpoints de Hugging Face.
+La relevancia del modelo es limitada: apenas 42 descargas, sin likes, sin licencia declarada y con un conjunto de entrenamiento pequeño (1.293 ejemplos de entrenamiento y 229 de test). Es un artefacto de nicho, útil como referencia o como punto de partida para quien necesite una tarea similar, pero no un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional (ModernBERT) |
+| Arquitectura | Transformer encoder (ModernBERT), fine-tuning para clasificación de texto |
 | Parametros totales | 149.606.402 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de ModernBERT-base; el dato no se explicita en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (ModernBERT-base soporta hasta 8.192 tokens, aunque no se confirma en la model card) |
+| Tipos de cuantizacion | no disponible; al ser safetensors en fp32/fp16 es cuantizable a int8 con herramientas estandar, pero no se documenta |
+| Idiomas soportados | no disponible (la model card no declara idiomas; los datos de entrenamiento parecen en ingles) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tarea | Clasificacion de texto (text-classification) |
-| Etiquetas | Binaria: 1 = frase de clausula anti-scraping, 0 = resto |
+| Tamano del repo | 1,2 GB |
+| Pipeline | text-classification |
 | Modelo base | answerdotai/ModernBERT-base |
-| Tamano del repositorio | 0,6 GB |
-| Libreria | transformers |
-| Compatibilidad de despliegue | Text Embeddings Inference, endpoints compatibles |
+| Descargas | 42 |
+| Fecha de creacion | 2026-11-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer bidireccional de la familia ModernBERT que incorpora mejoras sobre BERT clásico, como atención con RoPE y alternancia de capas de atención global y local para manejar contextos largos con eficiencia. Sobre esa base se añade una cabeza de clasificación de secuencia para producir una probabilidad binaria por frase. El resultado es un clasificador de 149,6 millones de parámetros, adecuado para inferencia de baja latencia.
+El modelo parte de `answerdotai/ModernBERT-base`, un transformer encoder de tipo BERT modernizado que incorpora rotatory position embeddings (RoPE), attention con FlashAttention-2, capas sin sesgo y una longitud de contexto nativa mucho mayor que la de BERT clásico. Sobre esa base, el autor ha añadido una cabeza de clasificación binaria para producir una etiqueta por frase (1 = la frase pertenece a una cláusula anti-scraping; 0 = no pertenece). No se documenta ningún cambio arquitectónico adicional más allá del fine-tuning supervisado estándar.
 
-El entrenamiento se realizó con el fichero `anti-scraping_annotations.csv`, compuesto por frases etiquetadas por modelos de Claude, con una etiqueta por frase distinta. El conjunto contiene 1293 ejemplos de entrenamiento y 229 de test (el 15 % de las frases distintas). No se especifica en la información disponible si hubo aumento de datos, balanceo de clases, número de épocas, hiperparámetros de entrenamiento ni si se aplicaron técnicas de regularización. Tampoco se documenta la proporción de clases positivas y negativas en el dataset. Los parámetros de aplicación del modelo se recogen en el fichero `classifier_config.json` del repositorio.
+El entrenamiento se realizó sobre `anti-scraping_annotations.csv`, un conjunto de frases etiquetadas por modelos de Claude, con una etiqueta por frase distinta: 1.293 ejemplos de entrenamiento y 229 de test (el 15% de las frases distintas). No se especifica el número de épocas, la tasa de aprendizaje, el tamaño de batch ni si hubo validación cruzada. Tampoco se indica si se aplicó algún tipo de aumento de datos o balanceo de clases. La model card menciona un `classifier_config.json` con los ajustes de aplicación del modelo, pero no se detalla su contenido.
 
 ## Capacidades
 
-- Clasificación binaria de frases: determina si una frase pertenece a una cláusula anti-scraping en términos de servicio.
-- Procesamiento de frases individuales: la entrada esperada es únicamente la frase objetivo, sin contexto adicional.
-- Integración con la librería `transformers` mediante `pipeline("text-classification")`.
-- Compatibilidad con Text Embeddings Inference para despliegue como servicio de clasificación.
-- Compatibilidad con endpoints de Hugging Face.
-- No dispone de generación de texto, razonamiento, código, matemáticas ni visión.
-- No se documenta soporte de tool calling ni de agentes.
-- No se documentan capacidades multilingües; los idiomas soportados figuran como no disponibles.
+- Clasificación binaria de frases: determina si una frase concreta pertenece a una cláusula anti-scraping en términos de servicio.
+- Entrada a nivel de frase: el modelo espera una única frase como entrada, no documentos completos.
+- Inferencia de baja latencia: al ser un encoder de 149,6 M de parámetros, es adecuado para clasificar grandes volúmenes de frases en pipelines.
+- Compatible con text-embeddings-inference y endpoints de Hugging Face, según los tags del repositorio.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües declaradas.
+- No tiene modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Auditoría de términos de servicio a escala: dado un corpus de condiciones legales de plataformas, el modelo clasifica cada frase y permite aislar automáticamente las cláusulas que restringen el scraping, facilitando la revisión por parte de equipos legales.
-- Cumplimiento normativo en proyectos de recolección de datos: antes de lanzar un crawler sobre un conjunto de sitios, se procesan sus términos y se genera un informe de restricciones por dominio, usando el clasificador como primer filtro.
-- Construcción de un corpus etiquetado de cláusulas anti-scraping: el modelo sirve para preetiquetar grandes volúmenes de frases legales y reducir el esfuerzo de anotación manual en investigaciones sobre prácticas de plataformas.
-- Monitorización de cambios en condiciones de servicio: integrado en un pipeline que descarga y segmenta los términos periódicamente, el clasificador detecta cuándo aparece una nueva cláusula anti-scraping o se modifica una existente.
-- Enriquecimiento de bases de datos legales: clasificación de frases extraídas de contratos y políticas de uso para poblar campos estructurados sobre restricciones de extracción de datos.
-- Filtrado previo en sistemas de análisis documental: descartar o marcar frases irrelevantes antes de pasarlas a modelos de lenguaje de mayor tamaño, reduciendo coste y latencia en el análisis de documentos legales extensos.
-- Investigación académica sobre términos de servicio: análisis cuantitativo de la prevalencia de cláusulas anti-scraping en distintos sectores y su evolución temporal.
+- Auditoría de términos de servicio: procesar un corpus de condiciones de uso de plataformas y clasificar cada frase para identificar cuáles contienen cláusulas anti-scraping, facilitando la revisión legal o la construcción de un mapa de restricciones por plataforma.
+- Filtrado previo en pipelines de scraping: antes de lanzar un crawler sobre una plataforma, clasificar automáticamente sus términos para detectar restricciones explícitas y decidir si se requiere revisión humana.
+- Construcción de datasets etiquetados: usar el modelo como etiquetador débil para generar un conjunto inicial de frases anti-scraping que luego se revise manualmente, reduciendo el coste de anotación.
+- Monitorización de cambios en condiciones de uso: ejecutar el clasificador periódicamente sobre las versiones actualizadas de los términos de servicio y detectar nuevas cláusulas anti-scraping mediante diferencias entre clasificaciones.
+- Investigación académica sobre regulación del scraping: clasificar grandes corpus de términos de servicio para estudiar la prevalencia y evolución de cláusulas anti-scraping en distintos sectores.
+- Enrutado en atención al cliente o soporte legal: clasificar consultas o fragmentos de contratos para derivar automáticamente los que mencionan restricciones de scraping a un equipo especializado.
 
 ## Benchmarks y rendimiento
 
-Métricas de test publicadas en la model card (conjunto de test de 229 ejemplos):
+La model card reporta métricas sobre el conjunto de test (229 ejemplos):
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,991 |
-| Precision | 0,96 |
-| Recall | 0,96 |
-| F1 | 0,96 |
+| Accuracy | 0,996 |
+| Precision | 1,0 |
+| Recall | 0,958 |
+| F1 | 0,979 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados comparativos con otros modelos en la información disponible. Las métricas proceden únicamente del autor y no han sido verificadas de forma independiente. El conjunto de test es pequeño (229 ejemplos), lo que limita la robustez estadística de las cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 149,6 millones de parámetros; aproximadamente 0,3-0,6 GB en fp16 o int8, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; una RTX 4090, A100 o H100 es sobredimensionada para este modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1060 en adelante) e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, Text Embeddings Inference (TEI) y endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos por frase en GPU.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,6 GB para los pesos (149,6 M de parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, menos de 2 GB.
+- VRAM estimada en fp16: aproximadamente 0,3 GB para los pesos.
+- VRAM estimada en int8: aproximadamente 0,15 GB para los pesos.
+- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1650, RTX 3060, RTX 4060 o superiores; también puede ejecutarse en CPU para volúmenes moderados.
+- GPU recomendadas para alto throughput: A100, H100, L40S o RTX 4090, aunque el modelo es lo bastante pequeño como para que una sola GPU consumer sea suficiente en la mayoría de casos.
+- Opciones de despliegue: transformers con PyTorch, text-embeddings-inference (soportado según los tags), ONNX Runtime, o cuantización a int8 con herramientas estándar. No se documenta soporte explícito de vLLM, llama.cpp u Ollama (son herramientas orientadas a modelos generativos, no a encoders de clasificación).
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput alto en GPU (miles de frases por segundo en batch), pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kaspar/anti-scraping_best_model_modernbert_sentence | 149,6 M | Clasificacion binaria anti-scraping | no disponible | no disponible | Hugging Face |
-| answerdotai/ModernBERT-base | no disponible en la informacion | Encoder base (fine-tuning) | no disponible en la informacion | no disponible en la informacion | Hugging Face |
-| BERT-base | no disponible en la informacion | Encoder base (fine-tuning) | no disponible en la informacion | no disponible en la informacion | Hugging Face |
+| Kaspar/anti-scraping_best_model_modernbert_sentence | 149,6 M | no disponible | Clasificación binaria anti-scraping | no disponible | Hugging Face, 42 descargas |
+| answerdotai/ModernBERT-base | 149,6 M | 8.192 tokens (según documentación del modelo base) | Encoder de propósito general | Apache 2.0 (según el modelo base) | Hugging Face, ampliamente usado |
+| BERT-base (google-bert/bert-base-uncased) | 110 M | 512 tokens | Encoder de propósito general | Apache 2.0 | Hugging Face, muy usado |
 
-No se dispone de modelos comparables específicos para la tarea de clasificación de cláusulas anti-scraping en la información proporcionada.
+La comparación con el modelo base es la más directa: este fine-tuning hereda la arquitectura y el tamaño de ModernBERT-base, pero sustituye la cabeza de masked language modeling por una de clasificación binaria y lo especializa en una tarea muy concreta. Frente a BERT-base, ModernBERT-base ofrece mayor contexto nativo y mejoras de eficiencia, aunque para esta tarea concreta la diferencia práctica no está documentada. No se conocen otros clasificadores públicos específicos de cláusulas anti-scraping con los que comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento fueron etiquetados por modelos de Claude, no por anotadores humanos expertos en derecho; pueden contener errores de etiquetado o sesgos propios del modelo anotador.
-- El conjunto de test es pequeño (229 ejemplos) y las métricas pueden no generalizar a dominios, idiomas o estilos de redacción legal distintos de los del corpus de entrenamiento.
-- El modelo clasifica frases aisladas sin contexto: una cláusula anti-scraping puede depender de frases adyacentes, lo que puede provocar falsos negativos o falsos positivos.
-- No se documentan los idiomas soportados; es probable que el entrenamiento se haya realizado en inglés, pero este dato no se confirma.
-- No se especifica la licencia, por lo que el uso comercial queda sujeto a verificación previa con el autor.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador, no un generador), pero sí riesgo de clasificaciones erróneas en frases ambiguas o con vocabulario legal poco frecuente.
-- El modelo no sustituye la revisión legal profesional; sus salidas deben tratarse como señales de apoyo, no como dictamen jurídico.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
+- Conjunto de entrenamiento pequeño (1.293 ejemplos) y etiquetado por modelos de Claude, no por anotadores humanos: existe riesgo de sesgo de anotación heredado del etiquetador automático.
+- El conjunto de test es de solo 229 ejemplos, por lo que las métricas reportadas (accuracy 0,996, F1 0,979) tienen un intervalo de confianza amplio y no deben tomarse como garantía en producción.
+- El modelo clasifica frases aisladas, no documentos completos: pierde el contexto de frases adyacentes, lo que puede afectar a la detección de cláusulas que dependen de referencias cruzadas.
+- No se declara licencia: no está claro si se permite uso comercial. Conviene contactar con el autor antes de integrarlo en un producto.
+- No se declaran idiomas soportados: los datos de entrenamiento parecen en inglés, y no hay evidencia de que funcione en castellano u otros idiomas.
+- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede producir falsos positivos o falsos negativos sistemáticos en dominios distintos al de entrenamiento (por ejemplo, términos de servicio de sectores no representados).
+- Sin mantenimiento documentado: el modelo tiene 42 descargas y 0 likes, lo que sugiere poca validación comunitaria.
+- El archivo `classifier_config.json` mencionado en la model card no se detalla, por lo que se desconoce si hay umbrales de decisión o preprocesado específico necesario para replicar los resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kaspar/anti-scraping_best_model_modernbert_sentence
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
+- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos (Wikipedia sobre TEQ, GDR TeQ del CNRS) no guardan relación con este modelo.

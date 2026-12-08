@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "SmallAICreator/TinyGPT-Enhanced",
+  "slug": "smallaicreator-tinygpt-enhanced",
+  "author": "SmallAICreator",
+  "url": "https://huggingface.co/SmallAICreator/TinyGPT-Enhanced",
+  "created_at": "2026-07-15T21:32:46.000Z",
+  "updated_at": "2026-12-08T15:53:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 84066624,
+  "parameters_human": "84.1M",
+  "storage_bytes": 169943392,
+  "storage_human": "170 MB",
+  "context_length": 1024,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

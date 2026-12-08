@@ -2,86 +2,107 @@
 
 ## Resumen
 
-`edu-ganda-gemma-e2b-v4` es un checkpoint experimental de investigación desarrollado por Crane AI Labs, un laboratorio centrado en aplicaciones de IA para el Sur Global. Se trata de un ajuste fino del modelo base `google/gemma-4-e2b-it` (5,1 mil millones de parámetros) mediante GRPO (Group Relative Policy Optimization), orientado a la creación de un asistente educativo de primaria en luganda, lengua bantú hablada en Uganda. El modelo forma parte de una línea de trabajo más amplia que incluye otros modelos como `ganda-gemma-1b` y el proyecto EduGanda, todos enfocados en alfabetización y educación asistida por IA en escuelas ugandesas.
+EduGanda-Gemma-4-E2B-v4 es un checkpoint experimental de investigación publicado por Crane AI Labs como ajuste fino de google/gemma-4-E2B-it, orientado a asistencia educativa primaria en luganda. Forma parte de la línea de trabajo lingüístico del Proyecto 2 (Fab AI Foundation, financiado por la Gates Foundation) y se libera como uno de los dos modelos padre del modelo final EduGanda-Gemma-4-E2B-v5. El entrenamiento encadena preentrenamiento continuado sobre documentos de diccionario luganda destilados, entrenamiento de traducción, ajuste fino curricular y pedagógico con ejemplos de seguimiento de restricciones, dos rondas de aprendizaje por refuerzo y, finalmente, entrenamiento consciente de cuantización (QAT); este checkpoint es precisamente el de servicio QAT, construido el 18 de julio de 2026.
 
-Este checkpoint concreto es la versión de servicio con cuantización QAT W8A8 (pesos y activaciones de 8 bits) de la línea interna `ganda-e2b-v4`. Según la model card, destaca por su capacidad de seguir instrucciones y por producir prosa fluida en luganda, pero presenta errores significativos en la precisión del contenido en luganda (glosas incorrectas, reglas gramaticales inventadas). En una prueba A/B ciega con diez profesores, estos prefirieron el modelo base sin ajustar en un 61/39, debido precisamente a esos errores de contenido. El modelo no está pensado para producción directa y requiere guardas de decodificación específicas para evitar bucles de repetición.
+El modelo cuenta con 5.104.297.539 parámetros reales según los tensores safetensors y un repositorio de 10,2 GB. Soporta dos idiomas, luganda (lg) e inglés (en), y se distribuye bajo licencia Apache 2.0. Su relevancia es doble: por un lado, demuestra mejoras sustanciales frente al Gemma-4-E2B base en traducción luganda-inglés y en aritmética; por otro, documenta con inusual franqueza sus deficiencias, incluyendo errores factuales en luganda y tendencia a bucles sin guarda de repetición.
 
-Su relevancia radica en ser un intento de adaptar un modelo de propósito general a una lengua de bajos recursos, con un enfoque en educación. Sin embargo, sus limitaciones documentadas lo convierten en un candidato para investigación y como donante de fusión, más que para uso productivo sin supervisión.
+No debe confundirse con un modelo listo para producción: el propio autor lo etiqueta como experimental y recomienda revisar el contenido en luganda antes de usarlo con estudiantes. Su interés principal es como artefacto de investigación reproducible y como base para el modelo v5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma-4-E2B) |
-| Parametros totales | 5.104.297.539 (5,1 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | QAT W8A8 (pesos y activaciones de 8 bits) |
+| Arquitectura | Transformer decoder-only (familia Gemma 4), con compartición de claves y valores en las últimas 20 capas (`num_kv_shared_layers: 20`) |
+| Parametros totales | 5.104.297.539 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Entrenamiento consciente de cuantizacion (QAT); checkpoint de servicio QAT. Niveles concretos (int8, int4) no disponibles |
 | Idiomas soportados | Luganda (lg), ingles (en) |
-| Licencia | Gemma (licencia de Google) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-e2b-it`, un modelo de la familia Gemma 4 con 5,1 B de parámetros. La model card no proporciona detalles sobre la arquitectura interna (número de capas, atención, etc.), pero al ser una variante de Gemma, se asume una arquitectura transformer estándar con atención causal. El ajuste fino se realizó mediante GRPO, una técnica de optimización de políticas basada en refuerzo, dentro de un linaje de entrenamiento de julio de 2026. No se especifican los datos de entrenamiento (número de tokens, composición del dataset, ni si hubo etapas previas de SFT o CPT).
+La arquitectura es un transformer decoder-only de la familia Gemma 4, concretamente la variante E2B, con una particularidad estructural relevante: las 20 últimas capas del modelo de lenguaje comparten claves y valores con capas anteriores y nunca leen sus propias proyecciones `k_proj`, `v_proj` y `k_norm`. Esto explica que al cargar con `transformers` se notifiquen 60 tensores ausentes (capas 15 a 34) de forma benigna, tal y como documenta el autor.
 
-El checkpoint es la versión de servicio con cuantización QAT W8A8, lo que implica que los pesos y las activaciones se representan en 8 bits, reduciendo el uso de memoria y acelerando la inferencia. La model card menciona una nota técnica benigna: al cargar el modelo, `transformers` reporta que las proyecciones `self_attn.k_proj/k_norm/v_proj` de las capas 15 a 34 (60 claves) están ausentes y se inicializan aleatoriamente. Se verifica que la generación es coherente y no se ve afectada, tratándose de un artefacto histórico del guardado con Unsloth `save_pretrained_merged`.
+El pipeline de entrenamiento es notablemente largo para un modelo de este tamaño: preentrenamiento continuado sobre documentos de diccionario luganda destilados, una fase de entrenamiento de traducción, ajuste fino curricular y pedagógico con ejemplos de seguimiento de restricciones, dos rondas de aprendizaje por refuerzo y una fase final de QAT. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni los detalles de las recompensas usadas en RL.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo está diseñado para mantener diálogos en luganda e inglés, con un template de chat estándar.
-- Seguimiento de instrucciones: la model card indica que su capacidad de seguir instrucciones es notablemente superior a la de otros linajes de la misma familia.
-- Fluidez en luganda: produce prosa en luganda con buena fluidez, aunque con errores de contenido factual y gramatical.
-- Soporte de tool calling: no documentado.
-- Soporte de agentes o razonamiento multi-paso: no documentado.
-- Capacidades multilingües: limitadas a luganda e inglés; no se mencionan otras lenguas.
-- Capacidades especiales (visión, audio, thinking mode): no documentadas.
+- Generación de texto conversacional en luganda e inglés, con plantilla de chat propia que inserta `<bos>`.
+- Traducción bidireccional luganda-inglés, con resultados medidos en MAFAND-MT muy superiores al modelo base.
+- Razonamiento numérico básico: 73,3% en 150 problemas de aritmética retenidos, frente al 48,7% del base.
+- Seguimiento de instrucciones verificables por programa: 63,6% en 220 prompts comprobados automáticamente.
+- Contenido curricular y pedagógico: ejercicios tipo drill, redacción de ensayos y explicaciones didácticas.
+- Capacidad de seguir restricciones de formato y de tarea en contextos educativos.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta modo de razonamiento extendido (etiquetas think), visión ni audio.
+- No se documenta capacidad de agentes multi-paso.
 
 ## Casos de uso
 
-- Investigacion en NLP de bajos recursos: el modelo sirve como objeto de estudio para evaluar el impacto de técnicas de alineación (GRPO) en lenguas africanas con pocos recursos digitales. Los investigadores pueden analizar sus errores de contenido para mejorar futuros entrenamientos.
-- Prototipo de asistente educativo en luganda: en un entorno controlado y con supervisión humana, puede probarse como tutor de primaria para practicar conversación o generar ejercicios, siempre que el contenido sea revisado por un hablante nativo.
-- Donante para fusion de modelos: la model card indica que este checkpoint se utiliza como donante en la fusión `edu-ganda-gemma-e2b-v5`, que combina su capacidad de seguir instrucciones con una base reparada en vocabulario luganda. Es un caso de uso técnico concreto para equipos que trabajan en fusión de modelos.
-- Evaluacion de guardas de decodificacion: su tendencia a caer en bucles de repetición lo convierte en un banco de pruebas para estudiar técnicas como `repetition_penalty` y `no_repeat_ngram_size`, y para validar configuraciones de decodificación robustas.
-- Generacion de materiales educativos en luganda (con revision): puede usarse para redactar borradores de cuentos, explicaciones o ejercicios en luganda, que luego deben ser corregidos por docentes. Su fluidez reduce el esfuerzo de redacción, pero la precisión requiere intervención humana.
-- Benchmark de modelos multilingües: al compararlo con el base sin ajustar y con otros modelos de la familia, se pueden medir los efectos del ajuste fino en lenguas de bajos recursos, tanto en fluidez como en exactitud.
+- Generación de material didáctico en luganda: el modelo puede producir explicaciones, ejemplos y ejercicios de primaria a partir de un currículo dado, aprovechando el ajuste pedagógico y los ejemplos de seguimiento de restricciones. Requiere revisión humana por los errores de contenido en luganda documentados.
+- Traducción de materiales educativos inglés-luganda: con chrF++ de 44,1 en inglés→luganda y 48,9 en luganda→inglés sobre MAFAND-MT, es adecuado como primera pasada en pipelines de localización de textos escolares, siempre con postedición.
+- Tutor de aritmética para niveles iniciales: su 73,3% en problemas retenidos lo sitúa muy por encima del base (48,7%), lo que permite usarlo en ejercicios de refuerzo con corrección automática.
+- Investigación sobre adaptación lingüística de bajo recurso: sirve como punto de comparación reproducible para estudiar QAT, RL y preentrenamiento continuado en lenguas africanas.
+- Generación de drills y hojas de práctica: aunque el autor advierte de bucles en el 41,7% de los prompts tipo drill sin guarda, con `no_repeat_ngram_size=4` el modelo es utilizable para producir baterías de ejercicios cortos.
+- Evaluación comparativa de modelos padre: al ser uno de los dos padres de v5, permite ablaciones controladas sobre el efecto de cada fase de entrenamiento.
+- Prototipado de asistentes conversacionales en luganda: con la configuración de servicio documentada (greedy, stop tokens propios y guarda de repetición) puede sostener conversaciones multi-turno en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica evaluacion mencionada es una prueba A/B ciega con diez profesores, en la que prefirieron el modelo base `gemma-4-e2b-it` sin ajustar sobre este checkpoint en un 61/39, siendo el factor determinante la correccion del contenido en luganda, no la fluidez. Este dato es cualitativo y no proviene de un benchmark formal.
+Resultados publicados por el autor (decodificación greedy, sin guarda de repetición salvo donde se indica):
+
+| Medida | v4 | Gemma-4-E2B (base) |
+|---|---|---|
+| Seguimiento de instrucciones, 220 prompts verificados por programa | 63,6% | 59,1% |
+| Juez (Gemini 3.7 Flash, media de tres pasadas): todas las instrucciones seguidas, banco de 25 tareas | 64,0% | 81,3% |
+| Juez: calidad de tarea, 0 a 10 | 4,95 | 7,53 |
+| Juez: luganda escrito, de las 6 tareas que lo piden | 6 | 5 |
+| Juez: calidad del luganda, 0 a 10 (luganda solicitado ausente = 0) | 3,90 | 0,28 |
+| Aritmética, 150 problemas retenidos | 73,3% | 48,7% |
+| Traducción MAFAND-MT (1.500 frases), chrF++ lg→en / en→lg | 48,9 / 44,1 | 17,6 / 14,6 |
+| Bucles sin guarda, 60 ensayos / 60 drills | 13,3% / 41,7% | 70,0% / 16,7% |
+
+Datos adicionales de la model card: en el render oficial Fab LLPK/LLK el modelo a menudo termina el turno sin responder cuando las instrucciones preceden a la pregunta; con la instrucción después de la pregunta obtiene 52 en LLPK luganda y 88 en LLPK inglés.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 5,1 B de parametros en bfloat16, los pesos ocupan aproximadamente 10,2 GB (tamano del repositorio). Con la cuantizacion W8A8, los pesos en 8 bits ocuparian unos 5,1 GB, mas las activaciones y el overhead, por lo que se estima un minimo de 8 GB de VRAM para inferencia con cuantizacion, y 16 GB para bf16 sin cuantizar.
-- GPU recomendadas: para bf16, una GPU con 16 GB (p. ej., RTX 4080, A10G) es suficiente. Con W8A8, una GPU de 8-10 GB (p. ej., RTX 3060, RTX 3080) podria ser viable, aunque no esta confirmado.
-- Compatibilidad con GPU de consumo: probablemente si, con cuantizacion W8A8 en GPUs de 8 GB o mas, pero no hay datos oficiales.
-- Opciones de despliegue: la model card proporciona un ejemplo de uso con `transformers` y `torch`. No se mencionan vLLM, llama.cpp, Ollama o TGI, pero al ser un modelo de la familia Gemma, es probable que sea compatible con estas herramientas, aunque no esta verificado.
+- VRAM estimada: en bf16, los 5,1 mil millones de parámetros ocupan aproximadamente 10,2 GB de pesos, por lo que se necesitan en torno a 12-14 GB de VRAM para inferencia con caché de contexto moderada.
+- En cuantización de 8 bits, la huella baja a unos 5-6 GB; en 4 bits, a unos 3-4 GB, aunque el autor no publica niveles concretos de cuantización más allá del checkpoint QAT.
+- GPU profesionales recomendadas: A100 (40/80 GB), H100, L40S o A10G para servicio concurrente.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 con holgura, y en RTX 3090, 4080 o 4070 Ti en cuantizaciones de 8 o 4 bits.
+- Opciones de despliegue: `transformers` con `device_map="auto"` es la vía documentada por el autor; vLLM, TGI, llama.cpp y Ollama no están documentados en la información disponible.
 - Latencia y throughput: no disponibles.
+- Configuración de servicio obligatoria: usar el `generation_config` propio del checkpoint (`eos_token_id = [1, 106, 50]`, incluyendo `<turn|>` con id 106), `repetition_penalty=1.0` con `no_repeat_ngram_size=4`, decodificación greedy y tokenización con `add_special_tokens=False` porque la plantilla ya inserta `<bos>`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| edu-ganda-gemma-e2b-v4 (este) | 5,1 B | No disponible | Gemma | Asistente educativo en luganda, experimental |
-| ganda-gemma-1b (CraneAILabs) | 1 B | No disponible | Gemma | Traduccion ingles-luganda y conversacion, salida solo en luganda |
-| google/gemma-4-e2b-it (base) | 5,1 B | No disponible | Gemma | Modelo base multilingue de proposito general |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| EduGanda-Gemma-4-E2B-v4 | 5,10 B | no disponible | lg, en | Apache 2.0 | Checkpoint experimental QAT; calidad de luganda 3,90/10 |
+| google/gemma-4-E2B-it (base) | no disponible | no disponible | multilingüe | Gemma terms | Mejor calidad general (7,53/10) pero luganda casi nulo (0,28/10) y traducción muy inferior |
+| EduGanda-Gemma-4-E2B-v5 | no disponible | no disponible | lg, en | Apache 2.0 (según repo del padre) | Modelo final; mejor luganda juzgado que v4 según la model card (2,67 frente a 3,90 en la métrica citada) |
 
-La comparativa se limita a modelos de la misma familia y del mismo autor, ya que no se dispone de informacion sobre alternativas externas. El base `gemma-4-e2b-it` es el punto de partida y, segun la evaluacion A/B, supera al checkpoint ajustado en correccion de contenido. `ganda-gemma-1b` es un modelo mas pequeno y especializado en traduccion, con un enfoque distinto.
+No se dispone de datos suficientes para comparar con otras familias de modelos de tamaño similar en tareas de luganda.
 
 ## Limitaciones y advertencias
 
-- Errores de contenido en luganda: el modelo produce glosas incorrectas y reglas gramaticales inventadas. No se debe confiar en sus afirmaciones factuales o gramaticales sin revision por un hablante nativo.
-- Bucles de repeticion: sin guardas de decodificacion, el modelo degenera en texto repetido. Se requieren `repetition_penalty=1.15` y `no_repeat_ngram_size=3` (o configuraciones mas ligeras) para evitar este comportamiento.
-- Requisitos de decodificacion especificos: es necesario incluir `<bos>` (id 2) antes del prompt con template de chat, y definir `eos_token_id` con multiples tokens de fin de secuencia (`<eos>` y `<end_of_turn>`). Omitir estos pasos produce logits incorrectos.
-- Checkpoint experimental: no es un modelo de produccion. La model card lo declara explicitamente como "experimental research checkpoint".
-- Nota tecnica benigna: al cargar, se reportan capas faltantes en `self_attn` (k_proj, k_norm, v_proj) para las capas 15-34, que se inicializan aleatoriamente. Aunque se verifica que la generacion es coherente, este comportamiento podria sorprender a usuarios que no conozcan el historial del modelo.
-- Licencia Gemma: la licencia de Google Gemma impone restricciones de uso comercial y requiere cumplir sus terminos. No se detallan aqui, pero deben revisarse antes de cualquier despliegue.
-- Sin benchmarks publicados: no hay datos de rendimiento en tareas estandar, lo que dificulta la evaluacion objetiva fuera del caso de uso especifico.
+- Precisión del contenido en luganda: el modelo comete errores factuales (glosas incorrectas, reglas inventadas) y su calidad juzgada en luganda es de 3,90 sobre 10. Revisar toda afirmación antes de usarla con estudiantes.
+- Bucles sin guarda: con decodificación greedy repite texto en el 41,7% de los prompts tipo drill. Es obligatorio aplicar `no_repeat_ngram_size=4`.
+- Orden del prompt en evaluaciones de opción múltiple: con las instrucciones antes de la pregunta tiende a cerrar el turno sin responder; conviene colocar la instrucción después de la pregunta.
+- Trampa de stop tokens: no pasar `<end_of_turn>` de Gemma 3, que no existe en el vocabulario de Gemma 4; si se especifica manualmente, incluir el id 106 (`<turn|>`).
+- Doble `<bos>`: la plantilla de chat ya inserta el token, por lo que hay que tokenizar con `add_special_tokens=False`.
+- Tensores ausentes al cargar: 60 tensores de las capas 15 a 34 se notifican como faltantes; es benigno por la compartición de KV, pero puede confundir en pipelines que validen integridad de pesos.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la baja calidad del luganda desaconsejan producción sin evaluación propia.
+- Cobertura limitada a dos idiomas; no hay evidencia de generalización a otras lenguas de África Oriental pese a la etiqueta `east-africa`.
+- Sin datos publicados sobre sesgos demográficos ni sobre robustez frente a prompts adversarios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CraneAILabs/edu-ganda-gemma-e2b-v4
-- Coleccion de modelos de Crane AI Labs: https://huggingface.co/CraneAILabs/collections
-- Repositorio EduGanda en GitHub: https://github.com/AutoVision-cloud/EduGanda
-- Sitio web de Crane AI Labs: https://craneailabs.com/
-- Documentacion de Gemma (Google AI for Developers): https://ai.google.dev/gemma/docs/get_started
+- Modelo final v5: https://huggingface.co/CraneAILabs/edu-ganda-gemma-e2b-v5
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Organización Crane AI Labs: https://huggingface.co/CraneAILabs
+- Fab AI Foundation (Proyecto 2, financiado por la Gates Foundation): no disponible
+- Paper, blog o demo adicionales: no disponibles

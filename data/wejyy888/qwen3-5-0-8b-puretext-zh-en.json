@@ -52,31 +52,5 @@
   "renamed_to": "wejyy888/Qwen3.5-0.8B-PureText-ZH-EN-v5.2",
   "renamed_at": "2026-11-11T08:04:01.373Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Accéder à votre Espace client",
-      "url": "https://espace-client.orange.fr/page-accueil",
-      "snippet": "Pour gérer vos abonnements, dépanner votre Livebox ou juste nous contacter, on est là. Scannez le QR Code pour télécharger ou …"
-    },
-    {
-      "title": "Espace Client Orange",
-      "url": "https://espace-client.orange.fr/",
-      "snippet": "Espace Client Orange. Chargement en cours."
-    },
-    {
-      "title": "Espace Client Orange",
-      "url": "https://espace-client.orange.fr/commandes",
-      "snippet": "5 hours ago · Espace Client Orange Chargement en cours"
-    },
-    {
-      "title": "Espace Client Orange",
-      "url": "https://my.orange.fr/compte",
-      "snippet": "Accédez à votre espace client Orange pour gérer vos contrats, suivre votre consommation, consulter vos factures et bénéficier …"
-    },
-    {
-      "title": "Portail Orange | Offres Mobiles, Internet, TV, Actu & Accès compte …",
-      "url": "https://www.orange.fr/portail",
-      "snippet": "Accès rapide et facile à toutes les fonctionnalités Orange (Email, Assistance, Banque, Boutique). Découvrez notre portail Orange et …"
-    }
-  ]
+  "sources": []
 }

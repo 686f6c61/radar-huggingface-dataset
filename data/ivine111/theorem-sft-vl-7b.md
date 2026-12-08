@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Theorem-SFT-VL-7B es un ajuste fino supervisado (SFT) del modelo multimodal Qwen2.5-VL-7B-Instruct, publicado por el usuario Ivine111 en Hugging Face. Se trata de un modelo de imagen-texto a texto que conserva la arquitectura original de Qwen2.5-VL (transformer con vision encoder) y los pesos fusionados (merged) tras el entrenamiento supervisado, empaquetados en safetensors con un total de 8.292.166.656 parametros. El repositorio ocupa 16,6 GB y se distribuye bajo licencia Apache 2.0.
+Theorem-SFT-VL-7B es un modelo multimodal de tipo image-text-to-text derivado por ajuste fino supervisado (SFT) a partir de Qwen2.5-VL-7B-Instruct, el modelo vision-language de Alibaba Qwen. Lo publica el usuario Ivine111 en Hugging Face bajo licencia Apache 2.0 y está asociado a un repositorio de GitHub llamado Theorem-SFT, aunque el paper y la documentación sobre el dataset de ajuste no están disponibles en el momento de redactar esta ficha.
 
-El modelo resuelve tareas de comprension conjunta de imagen y texto: descripcion de imagenes, respuesta a preguntas visuales, extraccion de informacion de documentos y conversacion multimodal multi-turno. Al derivar de Qwen2.5-VL-7B-Instruct, hereda la ventana de contexto nativa de esa familia (hasta 128.000 tokens segun la documentacion de Qwen, aunque la model card de este ajuste no la declara explicitamente) y su soporte para generacion de texto, razonamiento y codigo en formato conversacional.
+El modelo conserva la arquitectura transformer multimodal de Qwen2.5-VL, con 8.292.166.656 parámetros totales según los pesos en safetensors (el nombre comercial "7B" hace referencia a la escala del modelo base). Al estar construido sobre Qwen2.5-VL-7B-Instruct, hereda su ventana de contexto nativa de 128.000 tokens, su soporte para imágenes, vídeo y documentos, y su capacidad de razonamiento multi-step, aunque el ajuste fino específico puede haber alterado el comportamiento en algunas tareas.
 
-Su relevancia actual es limitada pero concreta: es un ejemplo de especializacion mediante SFT sobre una base multimodal solida, con licencia permisiva y compatible con transformers y text-generation-inference. No obstante, la model card es minima (solo incluye un snippet de uso), no declara idiomas, no publica benchmarks ni detalla el dataset de entrenamiento, por lo que su evaluacion practica requiere pruebas propias antes de llevarlo a produccion.
+Su relevancia es limitada pero concreta: se trata de un modelo pequeño (8,3 mil millones de parámetros) que cabe en GPUs de consumo con cuantización, y que ha sido especializado mediante SFT sobre un dataset no documentado. Es útil para quien quiera evaluar el efecto de un ajuste fino sobre Qwen2.5-VL-7B, pero no debe considerarse un modelo de producción sin validación previa, dado el escaso material publicado (43 descargas, 0 likes, sin paper).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen2.5-VL: vision encoder + LLM decoder) |
+| Arquitectura | Transformer multimodal (vision-language), basada en Qwen2.5-VL |
 | Parametros totales | 8.292.166.656 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (la familia Qwen2.5-VL soporta hasta 128.000 tokens) |
-| Tipos de cuantizacion | no disponible en la model card (pesos en safetensors; compatible con cuantizacion via GPTQ/AWQ/GGUF de terceros) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredada de Qwen2.5-VL-7B-Instruct; no confirmada explícitamente en la model card) |
+| Tipos de cuantizacion | no disponible en la model card; compatible con cuantización estándar de transformers (bf16, fp16, int8, int4 vía bitsandbytes/GGUF no publicado) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 16,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) sobre Qwen2.5-VL-7B-Instruct, un transformer multimodal que combina un encoder de vision con un decoder de lenguaje de la familia Qwen2.5. Los pesos publicados son el resultado de fusionar (merge) los adaptadores o pesos entrenados con la base, de modo que el checkpoint es directamente cargable con `Qwen2_5_VLForConditionalGeneration` de transformers. No se especifica en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO adicionales; solo se indica la etiqueta "sft" y "merged".
+La arquitectura subyacente es la de Qwen2.5-VL-7B-Instruct: un transformer decoder-only con un codificador visual (ViT) acoplado mediante un proyector, entrenado para procesar imágenes, vídeo y texto en una única secuencia de tokens. El modelo base emplea atención con RoPE y soporta ventanas de contexto de hasta 128.000 tokens, además de un modo de razonamiento visual con coordenadas absolutas para grounding. Theorem-SFT-VL-7B mantiene esta arquitectura sin cambios estructurales; el autor solo indica que se trata de un ajuste fino supervisado (SFT) sobre el modelo base.
 
-La innovacion tecnica heredada de la base incluye el procesamiento nativo de imagenes y video de Qwen2.5-VL, el manejo de resoluciones variables y el soporte de contexto largo. El ajuste SFT en si no documenta cambios arquitectonicos: se limita a especializar el comportamiento conversacional y de razonamiento sobre la base Instruct. Al no publicarse la receta de entrenamiento, no es posible verificar que capacidades se han reforzado ni cuales pueden haberse degradado respecto al modelo original.
+No hay información pública sobre el dataset de SFT: no se especifica el número de tokens, la composición (imágenes, pares pregunta-respuesta, tareas de razonamiento matemático o visual), ni si se aplicaron técnicas de RLHF, DPO o decodificación especulativa. El nombre "Theorem" sugiere un posible enfoque en razonamiento matemático o demostraciones formales, pero esto es una inferencia a partir del nombre y no está confirmado en la model card. Tampoco se documentan hiperparámetros de entrenamiento, número de épocas ni estrategia de congelación de capas.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en formato chat.
-- Comprension de imagenes: image-text-to-text, respuesta a preguntas visuales y descripcion.
-- Razonamiento y matematicas heredados de la base Qwen2.5-VL-7B-Instruct.
-- Generacion de codigo (capacidad de la base, no verificada en este ajuste).
-- Soporte de tool calling y function calling heredado de la base Instruct (no documentado en la model card).
-- Capacidades multilingues de la base (idiomas no declarados en esta ficha).
-- Capacidad especial de "thinking" o razonamiento extendido: no documentada.
+- Generación de texto e image-text-to-text: el pipeline declarado es image-text-to-text, por lo que acepta imágenes y texto como entrada y produce texto.
+- Razonamiento visual: hereda de Qwen2.5-VL la capacidad de describir, analizar y razonar sobre imágenes, incluyendo detección de objetos y grounding con coordenadas.
+- Procesamiento de documentos: al estar basado en Qwen2.5-VL, puede leer documentos escaneados, tablas y gráficos.
+- Soporte de vídeo: el modelo base Qwen2.5-VL admite entrada de vídeo; se desconoce si el ajuste fino preserva esta capacidad sin degradación.
+- Tool calling / function calling: el modelo base Qwen2.5-VL-7B-Instruct lo soporta; no se confirma en la model card si el ajuste fino lo mantiene.
+- Razonamiento multi-step y agentes: capacidad heredada del modelo base, no verificada tras el SFT.
+- Capacidades multilingües: no documentadas; el modelo base Qwen2.5-VL soporta múltiples idiomas, pero no hay confirmación para este ajuste.
+- Modo thinking: no documentado en la model card.
 
 ## Casos de uso
 
-- Extraccion de datos de documentos escaneados: el modelo puede recibir una imagen de factura o formulario y devolver los campos estructurados en texto, aprovechando el encoder de vision de Qwen2.5-VL.
-- Atencion al cliente multimodal: gestion de conversaciones multi-turno donde el usuario adjunta capturas de pantalla o fotos de productos, con la ventana de contexto amplia heredada de la base.
-- Descripcion automatica de imagenes para accesibilidad: generacion de texto alternativo para catalogos o plataformas web, con la ventaja de la licencia Apache 2.0 para uso comercial.
-- Analisis de graficos y tablas en imagen: interpretacion de diagramas o capturas de dashboards para resumir tendencias en texto, tarea nativa de la familia Qwen2.5-VL.
-- Asistente de soporte tecnico con capturas de error: el usuario envia una imagen de un mensaje de error y el modelo propone diagnosticos y pasos de resolucion.
-- Prototipado rapido de pipelines RAG multimodales: integracion en transformers o text-generation-inference para indexar y consultar documentos con contenido visual.
-- Moderacion de contenido visual asistida: clasificacion y descripcion de imagenes subidas por usuarios antes de su publicacion, siempre con revision humana.
+- Evaluación de ajustes finos sobre Qwen2.5-VL: investigadores que quieran comparar el efecto de un SFT sobre el modelo base pueden usar este checkpoint como referencia, cargándolo con transformers y comparando respuestas frente a Qwen2.5-VL-7B-Instruct en el mismo conjunto de prompts.
+- Prototipado de asistentes visuales en local: al tener 8,3 mil millones de parámetros, puede ejecutarse en una RTX 4090 con cuantización int4 o en bf16 en una A100 40 GB, lo que permite montar demos de descripción de imágenes o respuesta a preguntas visuales sin depender de APIs.
+- Extracción de información de documentos: con la ventana de contexto de 128.000 tokens heredada, puede procesar documentos largos con múltiples páginas e imágenes y responder preguntas sobre su contenido, siempre que se valide la calidad tras el SFT.
+- Análisis de capturas de pantalla o interfaces: útil para tareas de comprensión de UI, ya que Qwen2.5-VL tiene capacidades de grounding y detección de elementos; el ajuste podría haber reforzado o degradado esta habilidad, por lo que conviene evaluarlo.
+- Investigación en razonamiento matemático multimodal: si el nombre "Theorem" refleja el dataset de entrenamiento, el modelo podría ser útil para experimentos con problemas matemáticos que incluyan figuras o diagramas, aunque no hay evidencia publicada que lo confirme.
+- Generación de descripciones accesibles: para pipelines de alt-text automático en catálogos de imágenes, con la advertencia de que la calidad debe medirse empíricamente antes de desplegarlo.
+- Base para nuevos ajustes: al ser Apache 2.0 y estar en safetensors, puede servir como punto de partida para fine-tuning adicional en dominios específicos (médico, industrial, etc.).
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16,6 GB solo para pesos, mas overhead de activaciones y KV cache; se recomienda un minimo de 24 GB.
-- En cuantizacion de 8 bits: alrededor de 9-10 GB de VRAM; en 4 bits: alrededor de 5-6 GB (estimaciones teoricas, no verificadas para este checkpoint).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para produccion; RTX 4090 (24 GB) para bfloat16 ajustado; RTX 3090/4080 (16-24 GB) con cuantizacion.
-- Cabe en GPU de consumo: si, en RTX 4090 a bfloat16 con cuidado de activaciones, y en RTX 3090/4070 Ti Super con cuantizacion 8 o 4 bits.
-- Opciones de despliegue: transformers (snippet oficial), text-generation-inference (tag endpoints_compatible), vLLM para serving multimodal, llama.cpp/Ollama si se generan GGUF del vision encoder.
-- Latencia y throughput: no disponibles; dependen del hardware y de la resolucion de imagen de entrada.
+- VRAM estimada para inferencia en bf16: aproximadamente 16,6 GB solo para los pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 24 GB o más para contexto corto y 40 GB o más para contexto largo.
+- VRAM estimada en int8: alrededor de 8-9 GB para pesos, con overhead adicional; cabe en GPUs de 16 GB.
+- VRAM estimada en int4: alrededor de 4-5 GB para pesos; cabe en GPUs de 8-12 GB, aunque la calidad puede degradarse.
+- GPU recomendadas: A100 40/80 GB o H100 para bf16 con contexto largo; RTX 4090 (24 GB) para bf16 con contexto moderado o int8; RTX 3090, RTX 4080 y RTX 4070 Ti para cuantización int4/int8.
+- Cabe en GPU de consumo: sí, en RTX 4090 con bf16 y contexto moderado, y en GPUs de 12-16 GB con cuantización.
+- Opciones de despliegue: transformers (con `Qwen2_5_VLForConditionalGeneration` y `AutoProcessor`), vLLM (soporte de Qwen2.5-VL), TGI (si la versión soporta la arquitectura), llama.cpp/Ollama solo si se generan pesos GGUF (no publicados en el repo).
+- Latencia y throughput: no disponibles; dependen de la GPU, la cuantización y la longitud de contexto. Como referencia cualitativa, un modelo de 8B en bf16 sobre una RTX 4090 suele generar del orden de decenas de tokens por segundo, pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Theorem-SFT-VL-7B | 8,29 B | no disponible (base: hasta 128k) | Apache 2.0 | SFT sobre Qwen2.5-VL-7B-Instruct, model card minima |
-| Qwen2.5-VL-7B-Instruct | 8,29 B | hasta 128k | Apache 2.0 | Base oficial, documentacion completa y benchmarks publicos |
-| InternVL2.5-8B | ~8 B | hasta 128k (segun variante) | MIT/Apache segun version | Alternativa multimodal con vision encoder propio |
-| Llava-OneVision-7B | ~7 B | 32k (segun configuracion) | Apache 2.0 | Modelo multimodal de referencia para VQA |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Theorem-SFT-VL-7B | 8,29 B | 128k (heredado, no confirmado) | Apache 2.0 | Hugging Face, 43 descargas | SFT sin paper ni dataset documentado |
+| Qwen2.5-VL-7B-Instruct | ~8,3 B | 128k | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base; benchmarks publicados por Qwen |
+| Qwen2-VL-7B-Instruct | ~8,3 B | 32k (extensible) | Apache 2.0 | Hugging Face | Generación anterior, menos capacidades de vídeo |
+| InternVL2-8B | ~8 B | 8k-32k según configuración | MIT (varía) | Hugging Face | Alternativa multimodal de tamaño similar |
+| LLaVA-OneVision-7B | ~7 B | 32k | Apache 2.0 | Hugging Face | Enfoque en imágenes y vídeo |
 
-La comparativa se basa en caracteristicas publicas de cada familia; no hay benchmarks de Theorem-SFT-VL-7B que permitan comparar rendimiento real.
+La comparación directa de rendimiento no es posible porque Theorem-SFT-VL-7B no publica benchmarks. Frente a su modelo base, la única diferencia documentada es el ajuste fino supervisado, cuyo efecto cuantitativo se desconoce.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de SFT ni el proceso de entrenamiento, por lo que no se puede evaluar el riesgo de sobreajuste o de degradacion respecto a la base.
-- Riesgo de alucinacion inherente a los modelos de lenguaje y agravado en tareas de lectura de imagenes con texto pequeno o borroso.
-- Idiomas soportados no declarados: no se garantiza un comportamiento correcto fuera de los idiomas de la base Qwen2.5-VL.
-- Longitud de contexto no declarada en la ficha del ajuste; asumir la de la base sin verificacion puede provocar errores en produccion.
-- Licencia Apache 2.0 permisiva para uso comercial, pero el autor no ofrece garantias ni soporte.
-- Solo 30 descargas y 0 likes en el momento de la consulta: madurez y validacion por la comunidad muy limitadas.
-- No se han publicado evaluaciones de sesgo, toxicidad ni robustez adversarial.
-- Para produccion se recomienda comparar contra Qwen2.5-VL-7B-Instruct original y validar con un conjunto propio antes de desplegar.
+- Ausencia de documentación: no hay paper, no se describe el dataset de SFT, no se publican métricas ni se indica qué se ha modificado respecto al modelo base. Esto impide evaluar su calidad de forma rigurosa.
+- Riesgo de degradación por SFT: el ajuste fino supervisado sobre un dataset no documentado puede haber reducido capacidades del modelo base (tool calling, multilingüismo, grounding) o introducido sesgos específicos del dataset.
+- Riesgo de alucinación: como todo modelo generativo multimodal, puede inventar contenido sobre imágenes o documentos; sin benchmarks no se puede acotar este riesgo.
+- Sesgos conocidos: no documentados; se heredan los del modelo base Qwen2.5-VL, que no están cuantificados en esta ficha.
+- Idiomas: no se especifican los idiomas soportados tras el ajuste; el modelo base es multilingüe, pero el SFT podría haberlo especializado en uno o pocos idiomas.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y el modelo se distribuye "tal cual"; conviene revisar también la licencia del modelo base Qwen2.5-VL (Apache 2.0) y de los datos de entrenamiento, que no se detallan.
+- Contexto: la ventana de 128.000 tokens es una herencia del modelo base; no se confirma que el ajuste fino la preserve ni que el modelo la utilice bien.
+- Madurez: 43 descargas y 0 likes indican un modelo muy reciente y sin validación comunitaria; no es recomendable para producción sin una evaluación propia.
+- Fecha de creación: el repositorio figura creado el 2026-12-02, lo que sugiere que es un modelo muy nuevo o que la fecha es incorrecta; en cualquier caso, no hay historial de uso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ivine111/Theorem-SFT-VL-7B
+- Repositorio GitHub: https://github.com/Ivine11/Theorem-SFT
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Documentacion de Qwen2.5-VL: https://qwenlm.github.io/blog/qwen2.5-vl/
-- Repositorio Qwen2.5-VL en GitHub: https://github.com/QwenLM/Qwen2.5-VL
+- Paper: no disponible (indicado como "To be added" en la model card)

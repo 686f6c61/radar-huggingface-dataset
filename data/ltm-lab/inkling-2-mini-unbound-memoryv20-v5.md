@@ -2,57 +2,58 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-MemoryV20-v5 es un modelo multimodal de tipo image-text-to-text desarrollado por LTM-Lab que incorpora un mecanismo de memoria a largo plazo de tipo parametrico y dual (directa y de archivo) sobre el modelo base nokeepai/Inkling-2-Mini-Unbound. El modelo parte de una arquitectura MoE con 27.026 millones de parametros totales y un bucle nativo de tres pasadas (native Loop-3), y anade un estado asociativo de 16 MiB en FP16 (32 MiB en FP32) que actua como memoria latente persistente entre turnos y documentos largos. La propuesta central es demostrar que una memoria parametrica de rango completo y bajo coste puede escalar de contextos de 10K a 262K tokens sin recurrir a la ventana de atencion completa.
+Inkling-2-Mini-Unbound-MemoryV20-v5 es un modelo multimodal de tipo image-text-to-text desarrollado por LTM-Lab, construido sobre el checkpoint base nokeepai/Inkling-2-Mini-Unbound (v3, con bucle nativo de 3 pasadas). Su rasgo definitorio es la incorporacion de un estado de memoria parametrica de largo plazo de 16,0 MiB en FP16 (32,0 MiB en FP32), implementado como memoria asociativa de rango completo directo con 64 cabezas, 512 dimensiones de clave y 256 dimensiones de valor, que se activa en cuatro puntos de lectura del modelo.
 
-El modelo se distribuye bajo licencia Apache 2.0, en formato safetensors con cuantizacion de 8 bits (modelopt), y esta etiquetado como "uncensored" por el autor. Soporta ingles, chino, japones y coreano, y esta pensado para servir con SGLang, con soporte declarado para decodificacion especulativa DSPARK, atencion FlashAttention 4 y KV en FP8. El repositorio ocupa 22,7 GB y el checkpoint incluye codigo personalizado (custom_code), por lo que requiere confiar en la implementacion del autor para cargarlo.
+La propuesta del modelo es escalar la capacidad de memoria parametrica a lo largo de ventanas de contexto que van de 10K a 262K tokens, sin depender de un aumento del contexto de atencion. Segun la model card, el estado latente de 16 MiB aporta una ganancia de +3,7685 nats en perplejidad durante el preentrenamiento de la etapa 1.5, lo que equivale a una reduccion de perplejidad de 43,3 veces. El modelo tiene 27.026.152.431 parametros totales segun los pesos en safetensors y el repositorio ocupa 22,7 GB.
 
-La relevancia actual del modelo reside en su enfoque de memoria: en lugar de ampliar la ventana de contexto, incorpora un estado asociativo entrenado que se actualiza y consulta durante la inferencia, con un coste de VRAM practicamente constante (O(1)) a lo largo de secuencias de millones de tokens. El autor reporta ganancias medibles en benchmarks de memoria de largo horizonte (MemBench, PersonaMem, LoCoMo, BEAM) frente a sus versiones anteriores, lo que lo situa como una alternativa experimental a las arquitecturas de contexto largo convencionales.
+Es relevante ahora porque propone una via alternativa a la ventana de contexto clasica para tareas de memoria de largo plazo (persona, dialogo multi-sesion, seguimiento de eventos), y porque el autor publica comparativas internas frente a sus propias variantes V20-v3 (4 MiB) y V20-v4-MLA (32 MiB). El modelo esta publicado con licencia Apache 2.0 y soporte para transformers y sglang.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle nativo Loop-3 y memoria parametrica dual (directa + archivo) |
-| Parametros totales | 27.026.152.431 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262K tokens de entrada / 128K de salida (presupuesto de servicio declarado) |
-| Tipos de cuantizacion | 8 bits (modelopt); pesos en FP16 y FP32 para el estado de memoria |
+| Arquitectura | Transformer multimodal con bucle nativo (Loop-3) y memoria asociativa parametrica de largo plazo (no MoE pese a la denominacion "MoE" de la model card) |
+| Parametros totales | 27.026.152.431 (pesos safetensors) |
+| Parametros activos | no disponible (la model card menciona "26.4B MoE" pero no detalla expertos ni parametros activos) |
+| Longitud de contexto | 262K tokens de entrada / 128K tokens de salida (presupuesto de servicio) |
+| Tipos de cuantizacion | FP16 y FP32 para el estado de memoria; pesos en 8-bit (tag modelopt); FP8 E4M3 para KV cache en sglang |
 | Idiomas soportados | en, zh, ja, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code, transformers) |
+| Formato de pesos | safetensors (con custom_code); estado de memoria en .safetensors de 16.777.992 bytes (16,0 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre nokeepai/Inkling-2-Mini-Unbound, un MoE de 27.000 millones de parametros con un bucle nativo de tres pasadas (num_passes=3). Sobre esa base, LTM-Lab anade un estado asociativo de memoria de rango completo con 64 cabezas, dimension de clave D_k=512 y dimension de valor D_v=256, lo que supone 16 MiB en FP16 o 32 MiB en FP32. Este estado se lee y escribe en cuatro sitios de lectura (readout sites) en las capas [2, 5, 8, 11], sin cuellos de botella de bajo rango (se eliminan las proyecciones MLA de las versiones previas). El estado se complementa con un codificador contextual de 4 capas y 16 cabezas con dimension 1024, que suma 637,5 millones de parametros en FP32.
+El modelo parte de Inkling-2-Mini-Unbound con un bucle nativo de 3 pasadas (num_passes=3). Sobre esa base se anade un estado de memoria asociativa de rango completo directo con 64 cabezas y dimensiones D_k=512 y D_v=256, lo que supone el doble de capacidad ortogonal de claves por cabeza que la variante V20-v3 (D_k=128) y elimina los cuellos de botella de bajo rango de la variante MLA (site_q_proj, stem_v_proj y site_out_proj son de rango completo en los cuatro sitios de lectura [2, 5, 8, 11]). El codificador contextual que rodea la memoria es de 1024 dimensiones, 4 capas y 16 cabezas, con 637,5M parametros en FP32.
 
-El entrenamiento se realizo en tres fases: 4.000 pasos de Stage-1, 1.500 pasos de Stage-1.5 de preentrenamiento y 3.000 pasos de Stage-2 de SFT, con retropropagacion exacta a traves del tiempo con ventana de 48 pasos y checkpointing completo del horizonte. El autor elimina la "Surprise Gate" de versiones anteriores por amplificar distractores. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es el estado de memoria de rango completo con capacidad ortogonal cuatro veces mayor que la version V20-v3, que reduce la varianza de diafonia y el borrado accidental en secuencias de 32K a 262K tokens.
+El entrenamiento se estructura en tres etapas: 4.000 pasos de Stage-1, 1.500 pasos de Stage-1.5 de preentrenamiento y 3.000 pasos de Stage-2 SFT sobre el bucle nativo Loop-3. La model card indica el uso de BPTT exacto con checkpointing de horizonte completo (bptt_window=48) y la desactivacion del Surprise Gate (v20_use_surprise_gate=False). No se detalla la composicion del dataset ni si hubo RLHF o DPO. La innovacion principal es el doble canal de memoria (parametrica y de archivo) con estado latente compacto, junto con decodificacion DSPARK, atencion FlashAttention 4 y KV cache en FP8 E4M3 para el servicio.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con memoria persistente entre sesiones mediante el estado latente de 16 MiB.
-- Procesamiento de imagenes y texto (pipeline image-text-to-text), incluyendo tareas de recorte visual 2D segun los benchmarks del autor.
-- Razonamiento sobre secuencias largas de eventos (hasta 262K tokens de entrada) con recuperacion de agujas (needle retrieval) en flujos de eventos.
-- Capacidades multilingues en ingles, chino, japones y coreano.
-- Aprendizaje continuo y memoria a largo plazo mediante estado safetensors separado y persistente.
-- Soporte declarado de tool calling y function calling a traves del ecosistema transformers y SGLang (no se detalla la interfaz en la informacion disponible).
-- Modo "uncensored" segun etiquetado del autor, sin filtros de contenido declarados.
-- Servicio de alto rendimiento con decodificacion especulativa DSPARK, FlashAttention 4 y KV en FP8 E4M3.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Procesamiento de imagen y texto (pipeline image-text-to-text).
+- Memoria de largo plazo parametrica: retencion de informacion a lo largo de flujos de hasta 262K tokens mediante un estado latente de 16 MiB.
+- Recuperacion de hechos y seguimiento de eventos en contextos largos (evaluado en PersonaMem, MemBench, LoCoMo y BEAM).
+- Capacidad de continuar el aprendizaje (tag continual-learning) sobre el estado de memoria.
+- Soporte multilingue limitado a ingles, chino, japones y coreano.
+- Modelo sin censura declarada (tag uncensored).
+- Compatibilidad con endpoints (tag endpoints_compatible) y despliegue en sglang.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales con memoria persistente: el estado de 16 MiB permite recordar hechos de interacciones previas sin reenviar el historial completo, reduciendo el coste de prompt en conversaciones de larga duracion.
-- Analisis de flujos de eventos extensos: el modelo puede ingerir secuencias de hasta 262K tokens (por ejemplo, registros de auditoria o eventos de sistema) y responder consultas factuales sobre ellos con un consumo de prompt reducido (el autor reporta 16.222 tokens de prompt frente a 248K de prefill bruto).
-- Procesamiento de documentos multimodales: al ser image-text-to-text, puede extraer informacion de capturas, diagramas o documentos escaneados combinados con texto largo.
-- Agentes con memoria entre pasos: el estado latente permite mantener contexto de multiples pasos de razonamiento sin saturar la ventana de atencion, adecuado para pipelines de agentes de larga ejecucion.
-- Atencion al cliente multilingue: cubre conversaciones en ingles, chino, japones y coreano con contexto largo y memoria de cliente entre sesiones.
-- Investigacion en memoria parametrica: sirve como banco de pruebas para estudiar escalado de memoria latente frente a ventanas de contexto extendidas, con benchmarks publicados por el autor.
-- Despliegue en produccion con SGLang: el modelo esta preparado para servirse con el stack SGLang del autor, con latencias declaradas de 612,7 tok/s y VRAM plana de 64,8 a 97,9 GB en evaluaciones de millones de tokens.
+- Asistentes con memoria de usuario persistente: el estado de 16 MiB permite retener preferencias y hechos de una persona a lo largo de sesiones, evaluado en PersonaMem-32K con un 66,67% en modo hibrido.
+- Analisis de dialogos multi-sesion: LoCoMo-32K+ mide la recuperacion de informacion en conversaciones largas, con un 68,05% en modo hibrido, adecuado para resumenes y seguimiento de clientes.
+- Procesamiento de flujos de eventos extensos: la model card reporta la ingesta y drenaje de un flujo de 250K tokens (220 eventos) en 12,34 s usando solo 16.222 tokens de prompt, lo que abarata el coste frente al prefill completo.
+- Sistemas de atencion al cliente con historial largo: el presupuesto de 262K de entrada y 128K de salida permite mantener conversaciones con mucho contexto acumulado.
+- Analisis de documentos e imagenes combinados: el pipeline image-text-to-text habilita la extraccion de informacion de capturas o documentos escaneados junto con texto.
+- Investigacion en memoria parametrica: el modelo sirve como banco de pruebas para estudiar el escalado de memoria latente frente a la ventana de atencion, con checkpoints comparables publicados por el mismo autor.
+- Despliegue de agentes con estado persistente en sglang: el streaming con VRAM O(1) (64,8 / 97,9 GB planos sobre ~3M tokens evaluados) facilita servir sesiones largas sin crecimiento de memoria.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden exclusivamente de la model card del autor y comparan V20-v5 con las versiones V20-v3 y V20-v4-MLA del mismo laboratorio. No se han verificado de forma independiente.
+Los datos proceden de la model card del autor y comparan variantes internas servidas en el mismo stack de 262K con sglang, FA4, FP8 KV y DSPARK, evaluadas por un juez OmniMemEval.
 
-| Benchmark (horizonte / n) | Base Unbound (sin memoria) | V20-v3 (4 MiB, Loop-5) hibrido | V20-v4-MLA (32 MiB, Loop-5) hibrido | V20-v5 (16 MiB, Loop-3) hibrido | V20-v5 (16 MiB) latente puro |
+| Benchmark (horizonte / n) | Base Unbound sin memoria | V20-v3 (4 MiB) hibrido | V20-v4-MLA (32 MiB) hibrido | V20-v5 (16 MiB) hibrido | V20-v5 puro-latente |
 |---|---:|---:|---:|---:|---:|
 | MemBench-40 (0-10K, n=40) | 15,00% | 85,00% | 85,00% | 85,00% | 40,00% |
 | PersonaMem-32K (32K, n=54) | 35,19% | 75,93% | 57,41% | 66,67% | 46,30% |
@@ -63,43 +64,43 @@ Los datos proceden exclusivamente de la model card del autor y comparan V20-v5 c
 | Media 4 benchmarks 36K-262K | no disponible | 54,60% | 48,12% | 51,90% | 20,48% |
 | Stage 1.5 PT dev_pt_gain | no disponible | +3,0155 | +3,4590 | +3,7685 | no disponible |
 | Held-Out Test EM / Contains | no disponible | 78,1% / 84,4% | 78,1% / 78,1% | 87,5% / 90,6% | no disponible |
-| DSPARK (presupuesto 128K) | no disponible | ~460 tok/s | 462,4 tok/s | 612,7 tok/s | no disponible |
+| Velocidad DSPARK (128K) | no disponible | ~460 tok/s | 462,4 tok/s | 612,7 tok/s | no disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor reporta consumo plano de 64,8 a 97,9 GB en evaluaciones de aproximadamente 3 millones de tokens con el stack SGLang y KV en FP8, lo que implica GPUs de 80 GB o superiores.
-- El checkpoint completo en safetensors ocupa 22,7 GB, por lo que la carga en FP16 requiere al menos esa cantidad mas overhead de activaciones y KV.
-- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para el modo de servicio completo con 262K de contexto; no se confirma que quepa en GPUs de consumo como RTX 4090 (24 GB) en configuracion completa, aunque una cuantizacion a 8 bits podria acercarse al limite sin garantias.
-- Opciones de despliegue: SGLang (stack especifico del autor, imagen lovewin10/sglang-v17 con DSPARK, FA4 y FP8 KV), transformers con custom_code. No se menciona soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 612,7 tok/s con DSPARK y presupuesto de 128K en el stack del autor; ingesta y drenaje de un flujo de 250K tokens en 12,34 segundos segun la model card.
-- El estado de memoria es un fichero safetensors de 16.777.992 bytes (16 MiB FP16) que puede persistirse y reutilizarse entre sesiones.
+- VRAM estimada para inferencia: la model card reporta 64,8 GB y 97,9 GB de VRAM plana (streaming O(1)) sobre aproximadamente 3M tokens evaluados con el stack sglang de 262K.
+- GPU recomendadas: no se especifican modelos concretos; por el volumen de VRAM reportado se requiere hardware de clase A100/H100 o superior para el servicio completo a 262K.
+- Cabe en GPU de consumo: no disponible; los 22,7 GB de pesos en FP16 y el estado de memoria de 16 MiB sugieren que no cabe en GPU de consumo de 24 GB con margen para contexto largo.
+- Opciones de despliegue: transformers (libreria declarada) y sglang (imagen lovewin10/sglang-v17 con FA4, FP8 E4M3 KV y DSPARK). No se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 612,7 tok/s con presupuesto de 128K mediante DSPARK + FA4 + FP8 KV, un 32,5% mas rapido que la variante Loop-5; ingesta y drenaje de 250K tokens en 12,34 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria persistente | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Memoria latente | Licencia | Rendimiento (media 36K-262K) |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Unbound-MemoryV20-v5 | 27,0B (MoE) | 262K entrada / 128K salida | Si, estado de 16 MiB | Apache 2.0 | Hugging Face (5 descargas) |
-| Inkling-2-Mini-Unbound-MemoryV20-v4-MLA | no disponible | 262K | Si, estado de 32 MiB | Apache 2.0 | Hugging Face (version previa) |
-| Inkling-2-Mini-Unbound-MemoryV20-v3 | no disponible | 262K | Si, estado de 4 MiB | Apache 2.0 | Hugging Face (version previa) |
-| nokeepai/Inkling-2-Mini-Unbound (base) | 27,0B (MoE) | no disponible | No | no disponible | Hugging Face |
+| Inkling-2-Mini-Unbound-MemoryV20-v5 | 27,0B | 262K entrada / 128K salida | 16 MiB | Apache 2.0 | 51,90% hibrido |
+| Inkling-2-Mini-Unbound-MemoryV20-v4-MLA | no disponible | 262K | 32 MiB | Apache 2.0 | 48,12% hibrido |
+| Inkling-2-Mini-Unbound-MemoryV20-v3 | no disponible | 262K | 4 MiB | Apache 2.0 | 54,60% hibrido |
+| nokeepai/Inkling-2-Mini-Unbound (base) | no disponible | no disponible | sin memoria | no disponible | 15,00% en MemBench-40 |
 
-No se dispone de comparacion con modelos de otros laboratorios en la informacion proporcionada; las unicas alternativas documentadas son las versiones anteriores del mismo autor.
+Las tres variantes V20 comparten autor y stack de evaluacion; la comparativa con modelos de terceros de la misma categoria no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con muy baja adopcion (5 descargas, 1 like) y sin validacion independiente de los benchmarks reportados.
-- El autor lo etiqueta como "uncensored", lo que implica ausencia de filtros de contenido y riesgo de generar material inapropiado; no es apto para produccion orientada al publico sin moderacion adicional.
-- Requiere codigo personalizado (custom_code) para cargarse, lo que anade superficie de confianza y posibles problemas de reproducibilidad.
-- El estado de memoria es un artefacto binario persistente; su integridad y privacidad deben gestionarse con cuidado si almacena datos de usuarios.
-- Riesgo de alucinacion inherente a los modelos generativos, agravado por el modo sin censura y por la memoria parametrica, que puede recuperar hechos incorrectos del estado latente.
-- Cobertura linguistica limitada a ingles, chino, japones y coreano; no se declara soporte de espanol.
-- Los benchmarks del autor usan un juez automatico (gpt-6.1-sol OmniMemEval) y un stack de servicio especifico, lo que limita la comparabilidad con evaluaciones estandar.
-- El consumo de VRAM reportado (64,8-97,9 GB) excluye el despliegue en GPUs de consumo y exige hardware de centro de datos.
-- La licencia Apache 2.0 permite uso comercial, pero las restricciones del modelo base nokeepai/Inkling-2-Mini-Unbound no se detallan en la informacion disponible y deben verificarse antes de un uso comercial.
+- Los benchmarks publicados son internos, generados por el propio autor con un juez automatico (gpt-6.1-sol OmniMemEval) y comparan solo variantes de la misma familia; no hay validacion independiente.
+- La model card se autodenomina "MoE" pero no detalla expertos ni parametros activos; la cifra de 26,4B no coincide con los 27,026B de los pesos safetensors.
+- El tag "uncensored" implica ausencia de filtros de seguridad, lo que supone un riesgo para despliegues en produccion orientados al publico general.
+- Riesgo de alucinacion no cuantificado; el modo puro-latente muestra caidas fuertes en algunos benchmarks (LoCoMo-32K+ cae al 10,13%), por lo que el modo hibrido es preferible.
+- Cobertura linguistica limitada a en, zh, ja y ko; no se declara soporte de castellano.
+- El modelo depende de codigo personalizado (custom_code) y de una imagen sglang concreta, lo que complica la portabilidad y la reproducibilidad.
+- El estado de memoria es un artefacto entrenado; su comportamiento fuera de los dominios evaluados (persona, dialogo, eventos) no esta caracterizado.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base nokeepai/Inkling-2-Mini-Unbound deben verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LTM-Lab/Inkling-2-Mini-Unbound-MemoryV20-v5
+- Hugging Face: https://huggingface.co/LTM-Lab/Inkling-2-Mini-Unbound-MemoryV20-v5
 - Modelo base: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Repositorio de SGLang del autor (referenciado en la model card): lovewin10/sglang-v17:nightly-cu134-20261122-3117f58-v20-v5-dspark-fp8kv (no se dispone de URL directa en la informacion proporcionada)
-- Paper, blog o demo: no disponible en la informacion proporcionada.
+- Imagen de servicio sglang: lovewin10/sglang-v17:nightly-cu134-20261122-3117f58-v20-v5-dspark-fp8kv (referenciada en la model card, sin URL publica)
+- Paper, blog, repositorio o demo adicionales: no disponible

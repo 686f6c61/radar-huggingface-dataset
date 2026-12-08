@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "amirzaushnizer/ner-b2nerd-paper_evolution_45kc-sft45kc-s42",
+  "slug": "amirzaushnizer-ner-b2nerd-paper_evolution_45kc-sft45kc-s42",
+  "author": "amirzaushnizer",
+  "url": "https://huggingface.co/amirzaushnizer/ner-b2nerd-paper_evolution_45kc-sft45kc-s42",
+  "created_at": "2026-12-08T14:08:46.000Z",
+  "updated_at": "2026-12-08T14:08:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "ner",
+    "b2nerd",
+    "lora",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 72803082,
+  "storage_human": "73 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Call for Papers – VOICE 2027 - Advantest VOICE",
+      "url": "https://voice.advantest.com/call-for-papers/",
+      "snippet": "Questions? Contact the VOICE Committee at corpcomms@advantest.com Note: All submissions must be original work not …"
+    }
+  ]
+}

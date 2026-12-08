@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-19GiB-GGUF es una cuantizacion GGUF de precision mixta por tensor del modelo Qwen4-35B-A3B, publicada por el usuario aretaic bajo el identificador `w3c_t2_1900_zero_iq2_bal`. El objetivo declarado es comprimir el modelo base hasta un tamano estrictamente inferior a 19,00 GiB (18,9906 GiB, 2,892 bits por peso) sin emplear ningun tensor MoE enrutado activo en 2 bits y sin caidas automaticas a 4 bits. El modelo base es la cuantizacion `Q8_0` publicada por unsloth (`unsloth/Qwen4-35B-A3B-GGUF`), de la que se parte como profesor.
+Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por Alibaba Qwen, con 56.376 millones de parámetros totales (incluyendo una tabla de embeddings por capa Engram de 20.48B) y aproximadamente 3B de parámetros activos por token. Esta ficha describe la cuantización GGUF publicada por el usuario aretaic, que comprime el modelo a 18.99 GiB mediante una estrategia de precisión mixta por tensor con cero tensores MoE activos en 2 bits.
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE) de 56.376.690.560 parametros totales, que incluyen una tabla de embeddings por capa tipo Engram de 20,48B parametros (`per_layer_token_embd.weight`, forma `[128, 160003584]`). La nomenclatura "35B-A3B" sugiere 35B parametros efectivos y 3B activos, aunque esta informacion no se detalla en la model card. La cuantizacion esta disenada especificamente para encajar en equipos con menos de 20 GiB de memoria grafica o GTT compartida, como el AMD Ryzen AI MAX+ 395 (Strix Halo) con 62 GiB de RAM y Radeon 8060S con 32 GiB de GTT.
+La relevancia de esta publicación radica en su enfoque de cuantización extrema: consigue un archivo de 18.99 GiB (2.892 bits por peso) que, según el autor, supera al Q4_K_M estándar de 33.535 GiB en MMLU (71.20% frente a 64.30%) y mantiene HumanEval en 89.63%. Además, ofrece variantes con streaming PLE (per-layer embedding) que reducen la RAM residente a 16.54-16.56 GiB usando NVMe, pensadas para hardware de consumo como el AMD Ryzen AI MAX+ 395 (Strix Halo).
 
-La relevancia de esta ficha reside en su metodologia: un plan de tipos por tensor (`--tensor-type-file`) con 550 tensores asignados explicitamente, cero discrepancias de tipo y un imatrix propio calculado sobre WikiText-2, GSM8K y `decision_v2`. El autor reporta mejoras de hasta +6,90 pp en MMLU frente al `Q4_K_M` original con un 43,4% menos de tamano, aunque estos datos provienen exclusivamente de la model card y no han sido verificados de forma independiente.
+El modelo está compilado para llama.cpp estándar (build b12974) sin runtime personalizado, lo que permite ejecutarlo en Vulkan (AMD), CPU AVX-512, Ollama y LM Studio. La licencia y los idiomas soportados no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), con embeddings por capa tipo Engram y componentes SSM e hyper-connections segun la model card |
-| Parametros totales | 56.376.690.560 (incluye 20,48B de la tabla PLE Engram) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B, sin confirmar en la informacion) |
+| Arquitectura | Mixture of Experts (MoE) con tabla de embeddings por capa Engram; transformer con tensores MoE enrutados |
+| Parametros totales | 56.376.690.560 (56.38B), incluyendo 20.48B de embeddings Engram por capa |
+| Parametros activos | Aproximadamente 3B por token (denominación A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF mixto por tensor: Q8_0/F32/BF16 en la columna vertebral (spine), Q5_K en `output.weight`, Q4_K, IQ4_XS, IQ3_S, IQ3_XXS en expertos MoE, Q1_0 en PLE Engram y tensores `blk.40` no usados |
+| Tipos de cuantizacion | GGUF con precisión mixta por tensor: IQ2 balanceado para MoE, Q8_0/F32 para spine, Q5_K para output.weight, PLE en Q1_0, IQ4_NL o Q8_0 según variante |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (un unico archivo `w3c_t2_1900_zero_iq2_bal.gguf` de 20.390.980.640 bytes) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Tamano del repo | 88.7 GB |
+| Variantes incluidas | 18.991 GiB (Q1_0 PLE), 27.037 GiB (IQ4_NL PLE), 36.574 GiB (Q8_0 PLE) |
+| Modelo base | unsloth/Qwen4-35B-A3B-GGUF (Q8_0, 55.873 GiB, 912 tensores) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo base como un transformer MoE con una tabla de embeddings por capa Engram (`per_layer_token_embd.weight`) de 20,48B parametros y forma `[128, 160003584]`, ademas de componentes SSM, hyper-connections y proyecciones PLE. El modelo incluye 912 tensores en el profesor `Q8_0`, de los cuales 882 estan activos y 30 corresponden a tensores MTP/draft de `blk.40` no utilizados. No se detalla en la informacion proporcionada el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO), por lo que estos datos deben considerarse no disponibles.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts con 56.38B parámetros totales y aproximadamente 3B activos por token. Una característica destacable es la inclusión de una tabla de embeddings Engram por capa de 20.48B parámetros, que el autor de la cuantización separa como PLE (per-layer embedding) para permitir streaming desde NVMe. La cuantización de aretaic utiliza un plan de precisión mixta por tensor: los 120 tensores MoE activos se mantienen en IQ3_XXS o superior (cero en 2 bits), el spine en Q8_0/F32, la capa de salida en Q5_K y la tabla PLE en Q1_0, IQ4_NL o Q8_0 según la variante.
 
-La innovacion tecnica de esta publicacion es el proceso de cuantizacion en cinco pasos. Primero, se calcula un imatrix propio (`imatrix_worked.gguf`) sobre 120 fragmentos de WikiText-2 train, GSM8K train y `decision_v2` train, sin solapamiento de 8-gramas con los conjuntos de evaluacion. Segundo, se comprime la tabla PLE a `Q1_0` (2,682 GiB frente a 5,365 GiB de `Q2_0`), liberando 10,43 GiB, y se degradan los tres tensores `blk.40.ffn_*_exps` no usados a `Q1_0`, liberando otros 0,70 GiB. Tercero, se mantiene una columna vertebral de 2,25 GiB en `Q8_0`/F32/BF16 para los 761 tensores no MoE y no PLE, y se sube `output.weight` a `Q5_K`. Cuarto, se explota la asimetria de `ffn_down_exps` (66% del KL de MoE con 33% de los bytes) degradando 34 expertos down a `IQ4_XS` y recolectando `blk.14` gate/up para financiar la subida de los 12 tensores `IQ2_*` a `IQ3_XXS`. Quinto, se aplica una puerta estricta en ambos dominios (WikiText-2 y razonamiento) sobre un conjunto de confirmacion no visto (`confirm_full/`: 45 fragmentos WT2, 23.131 tokens; 37 fragmentos de razonamiento, 19.287 tokens).
-
-El resultado final son 120 tensores MoE enrutados activos distribuidos en 4 `Q4_K`, 36 `IQ4_XS`, 38 `IQ3_S` y 42 `IQ3_XXS`, con cero tensores en 2 bits y cero caidas automaticas a 4 bits en las 550 asignaciones explicitas del plan.
+El proceso de cuantización parte del teacher Q8_0 de unsloth (55.873 GiB, 912 tensores) y aplica un archivo de tipos por tensor (`--tensor-type-file`) con 550 tensores asignados explícitamente y cero fallbacks automáticos a 4 bits. Se usó una imatrix para calibrar la sensibilidad por tensor. No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la model card etiqueta el modelo como `conversational` y compatible con endpoints.
-- Razonamiento: se evalua con un conjunto de confirmacion de razonamiento (37 fragmentos, 19.287 tokens) y se reporta KL de razonamiento.
-- Generacion de codigo: se evalua con HumanEval (N=164) y se reporta 89,63% de pass@1 segun el autor.
-- Matematicas: el imatrix se calcula sobre GSM8K train, lo que sugiere capacidades matematicas presentes en el modelo base, aunque no se reportan resultados de GSM8K en la model card.
-- Conocimiento general: se evalua con MMLU expandido (N=1.000, 57 asignaturas) y TriviaQA.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales: modo de razonamiento evaluado (Rsn KL), decodificacion compatible con `llama-server` y `--jinja` para plantillas de chat.
+- Generación de texto conversacional y razonamiento general, con resultados medidos en MMLU (71.20% en N=1,000) y TriviaQA (hasta 81.5%).
+- Generación de código: HumanEval de 89.63% en la variante base y hasta 92.07% con PLE en IQ4_NL.
+- Razonamiento multi-paso y modo conversacional (etiqueta `conversational` en los tags del repo).
+- Compatible con endpoints (tag `endpoints_compatible`), lo que sugiere soporte para despliegue como servicio.
+- Soporte de plantillas Jinja (`--jinja` en los comandos de ejemplo), lo que habilita tool calling y function calling si la plantilla del modelo base lo define.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- No se mencionan capacidades de visión, audio ni modo thinking explícito en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en equipos con memoria unificada limitada: el modelo cabe en 18,99 GiB, por lo que puede ejecutarse en un AMD Ryzen AI MAX+ 395 con 62 GiB de RAM y 32 GiB de GTT Vulkan, o en GPUs consumer de 24 GB con margen para el contexto. Es adecuado cuando no se dispone de 33 GiB para un `Q4_K_M` convencional.
-- Asistente conversacional local: la etiqueta `conversational` y la compatibilidad con `llama-server --jinja` permiten montar un chatbot multi-turno en local con `--cache-prompt` para reutilizar el prefijo de conversacion.
-- Generacion de codigo en estaciones de trabajo: con HumanEval reportado en 89,63%, puede integrarse en editores o pipelines de revision de codigo en entornos donde no se quiere enviar codigo a la nube.
-- Razonamiento y resolucion de problemas matematicos: el imatrix incluye GSM8K train y se evalua KL de razonamiento, lo que lo hace util para tareas de cadena de pensamiento en local.
-- Evaluacion de cuantizaciones y experimentacion con llama.cpp: el repositorio incluye el plan `--tensor-type-file` y el imatrix, lo que permite reproducir la cuantizacion y comparar estrategias de precision mixta.
-- Sustitucion de `Q4_K_M` en produccion con restricciones de VRAM: el autor reporta +6,90 pp en MMLU frente a `Q4_K_M` con un 43,4% menos de tamano, lo que lo hace candidato para entornos con presupuesto de memoria ajustado.
-- Procesamiento por lotes en CPU/GPU hibrida: con `pp512` de 1.268,33 tok/s en Strix Halo Vulkan, es viable para preprocesamiento de prompts largos en lote antes de la generacion.
+- Despliegue en hardware de consumo con VRAM limitada: la variante de 18.99 GiB permite ejecutar un modelo de 56B parámetros totales en equipos con 24 GB de RAM/VRAM o en configuraciones con GTT compartida, usando llama.cpp con `--lazy-mode auto`.
+- Inferencia con streaming desde NVMe: las variantes PLE de 27.04 GiB y 36.57 GiB reducen la RAM residente a 16.54-16.56 GiB, adecuadas para portátiles y mini-PC con SSD rápido y memoria unificada (por ejemplo, Strix Halo con 62 GiB).
+- Generación de código en local: con HumanEval de 89.63-92.07%, es viable para autocompletado, revisión de código y generación de tests en entornos sin acceso a API en la nube.
+- Asistente conversacional autoalojado: el tag `conversational` y la compatibilidad con plantillas Jinja permiten integrarlo en interfaces de chat con Ollama o LM Studio.
+- Evaluación e investigación de cuantización: el repositorio incluye el plan de tipos por tensor (`w3c_t2_1900_zero_iq2_bal.ttf.txt`) y checksums, lo que facilita reproducir el proceso y estudiar curvas de sensibilidad por tensor.
+- Procesamiento por lotes en CPU con AVX-512: el autor reporta 1,268.33 tok/s en prefill (pp512) y 54.16 tok/s en decode (tg128) en Vulkan sobre Strix Halo, lo que permite tareas de procesamiento de texto a gran escala en hardware integrado.
+- Prototipado de agentes con tool calling: la compatibilidad con `--jinja` y endpoints permite construir flujos de agente multi-paso sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
+| Benchmark | Variante 18.99 GiB (Q1_0 PLE) | Variante 27.04 GiB (IQ4_NL PLE) | Variante 36.57 GiB (Q8_0 PLE) | Referencia Q4_K_M (33.535 GiB) |
+|---|---:|---:|---:|---:|
+| MMLU (N=200) | 70.0% | 69.5% | 72.5% | no disponible |
+| MMLU (N=1,000) | 71.20% | no disponible | no disponible | 64.30% |
+| TriviaQA (N=200) | 76.5% | 81.5% | 81.0% | no disponible |
+| HumanEval (N=164) | 89.63% | 92.07% | 90.85% | 90.24% |
+| Confirm Avg KL | 0.2286 | 0.1196 | 0.1178 | no disponible |
+| Decode (tg128) | 54.16 tok/s | 53.52 tok/s | 53.73 tok/s | no disponible |
+| Prefill (pp512) | 1,268.33 tok/s | no disponible | no disponible | no disponible |
+| JevBench v1.2 (off->low, τ=0.75) | 94.81% (ECE 0.0199) | no disponible | no disponible | 93.94% |
 
-| Metrica | `w3c_t2_1900_zero_iq2_bal` | Referencia |
-|---|---:|---:|
-| Tamano de archivo | 18,991 GiB (2,892 bpw) | `Q4_K_M` stock: 33,535 GiB (-43,4%) |
-| Tensores MoE activos en 2 bits | 0 / 120 | Baseline DP previo: 12 |
-| MMLU expandido (N=1.000, 57 asignaturas) | 71,20% | `Q4_K_M` stock: 64,30% (+6,90 pp) |
-| HumanEval (N=164) | 89,63% | `Q4_K_M` stock: 90,24%; `LAMQ2-B`: 85,98% |
-| KL de confirmacion WT2 | 0,2169 | `LAMQ2-B`: -14,08%; `UD-IQ1_S`: -33,6% |
-| KL de confirmacion Razonamiento | 0,2402 | `LAMQ2-B`: -10,28%; `UD-IQ1_S`: -17,6% |
-| MMLU (N=200) vs control uniforme MoE `PLE=Q1_0` | 70,0% | Control sin split 18,969 GiB: 62,0% (+8,00 pp); `IQ3_S` uniforme 18,436 GiB: 63,0% (+7,00 pp) |
-| Routed JevBench v1.2 (`off->low`, τ=0,75) | 94,81% (ECE 0,0199) | `Q4_K_M` stock: 93,94%; sin routing: 84,42% |
-| Throughput Strix Halo Vulkan | 54,16 tok/s (`tg128`); 1.268,33 tok/s (`pp512`) | Pico 21,00 GiB GTT, 6,86 GiB RSS, 0,0 GiB swap |
+El autor reporta que la variante de 18.99 GiB supera al Q4_K_M en MMLU en +6.90 pp (intervalo [+4.20, +9.60], p = 1e-6) y reduce el KL un 33.6% en WT2 y un 17.6% en promedio frente a Unsloth UD-IQ1_S (19.811 GiB). El throughput se midió en un AMD Ryzen AI MAX+ 395 con Radeon 8060S (32 GiB GTT Vulkan) y llama.cpp b12974.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 19 GiB para los pesos, mas overhead de contexto y cache KV. El autor reporta un pico de 21,00 GiB de GTT en Strix Halo con `--fit-target 2048`.
-- GPU recomendadas: AMD Radeon 8060S (Strix Halo, 32 GiB GTT) segun las pruebas del autor; GPUs con 24 GB o mas (RTX 4090, RTX 3090, A10G) deberian poder alojar los pesos, aunque no se reportan pruebas en estas.
-- Cabe en GPU consumer: si, en tarjetas de 24 GB con contexto moderado; en tarjetas de 16 GB no cabe sin offloading a RAM.
-- Opciones de despliegue: `llama.cpp` (probado con `llama-server` build b12974, commit `72a780e6a`), con flags `--lazy-mode auto`, `--cache-ram 0`, `--fit-target 2048`, `--cache-prompt`, `--jinja`, `-fa on`. Compatible con endpoints. No se mencionan vLLM, TGI ni Ollama en la model card.
-- Latencia y throughput: 54,16 tok/s en generacion (`tg128`) y 1.268,33 tok/s en prefill (`pp512`) sobre Strix Halo con Vulkan.
+- VRAM/RAM estimada: 19.21 GiB residentes para la variante de 18.99 GiB (16.54 GiB con `--lazy-mode auto`); 16.54 GiB residentes para la variante IQ4_NL PLE con `--lazy-mode on`; 16.56 GiB para la variante Q8_0 PLE.
+- GPU recomendadas: el autor valida en Radeon 8060S (Strix Halo, 32 GiB GTT) con Vulkan. Para GPU dedicadas, se requiere al menos 20 GB de VRAM para la variante de 18.99 GiB (por ejemplo, RTX 4090 de 24 GB, A100 40 GB, H100). No se han publicado pruebas en estas GPU en la información disponible.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) para la variante de 18.99 GiB; en GPUs de 16 GB no cabe sin streaming desde NVMe.
+- Opciones de despliegue: llama.cpp (build b12974 o superior, con `--lazy-mode`, `--jinja`, `-fa on`), Ollama, LM Studio, llama-server. No se menciona soporte de vLLM ni TGI.
+- Latencia y throughput: 54.16 tok/s en decode (tg128) y 1,268.33 tok/s en prefill (pp512) en Strix Halo Vulkan. Las variantes PLE alcanzan el 99.2% de la velocidad de decode de la variante totalmente residente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Parametros | Contexto | MMLU | HumanEval | Licencia |
-|---|---:|---|---:|---:|---:|---|
-| `w3c_t2_1900_zero_iq2_bal` (esta ficha) | 18,991 GiB | 56,38B totales | no disponible | 71,20% (N=1.000) | 89,63% | no disponible |
-| `Q4_K_M` stock de Qwen4-35B-A3B | 33,535 GiB | 56,38B totales | no disponible | 64,30% (N=1.000) | 90,24% | no disponible |
-| `LAMQ2-B` (baseline DP previo, 19 GiB) | 19,010 GiB | 56,38B totales | no disponible | no disponible | 85,98% | no disponible |
-| `UD-IQ1_S` de Unsloth | 19,811 GiB | 56,38B totales | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Contexto | MMLU | HumanEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (esta cuantizacion, 18.99 GiB) | 56.38B (3B activos) | no disponible | 71.20% (N=1k) | 89.63% | no disponible | GGUF en HF |
+| Qwen4-35B-A3B Q4_K_M (33.535 GiB) | 56.38B (3B activos) | no disponible | 64.30% (N=1k) | 90.24% | no disponible | GGUF en HF |
+| Unsloth UD-IQ1_S (19.811 GiB) | 56.38B (3B activos) | no disponible | no disponible | no disponible | no disponible | GGUF en HF |
+| LAMQ2-B (19.010 GiB) | 56.38B (3B activos) | no disponible | no disponible | 85.98% | no disponible | no disponible en la informacion |
+
+No se dispone de datos de contexto ni licencia para ninguno de los modelos comparados en la información proporcionada. La comparativa se limita a las variantes de cuantización del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente; deben tratarse como datos no auditados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia externa sobre su calidad.
-- La licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar si permite uso comercial. Es imprescindible verificar la licencia del modelo base `unsloth/Qwen4-35B-A3B-GGUF` antes de cualquier uso en produccion.
-- Los idiomas soportados no estan disponibles; no se puede garantizar un rendimiento multilingue sin evaluacion propia.
-- La longitud de contexto no esta disponible; el autor usa `--fit-target 2048` en sus pruebas, lo que sugiere que el contexto efectivo puede verse limitado por la memoria disponible.
-- La cuantizacion degrada la tabla PLE Engram a `Q1_0` y los expertos down a `IQ4_XS`, lo que puede introducir perdida de calidad en dominios no cubiertos por el imatrix (WikiText-2, GSM8K y `decision_v2`).
-- Riesgo de alucinacion y sesgos: no se reportan evaluaciones de sesgo ni de fidelidad factual; al ser una cuantizacion agresiva, el riesgo de alucinacion puede ser mayor que en el modelo `Q8_0`.
-- El rendimiento reportado depende de `llama.cpp` build b12974 y de hardware Strix Halo con Vulkan; en otras configuraciones el throughput puede diferir significativamente.
-- No se dispone de informacion sobre tool calling, agentes o modo thinking, por lo que no se debe asumir su soporte sin pruebas.
+- La licencia no está disponible en la información proporcionada; es imprescindible verificar la licencia del modelo base Qwen4-35B-A3B antes de cualquier uso comercial.
+- Los benchmarks reportados por el autor usan muestras pequeñas en algunos casos (N=200 para MMLU y TriviaQA), lo que limita la significancia estadística; solo MMLU N=1,000 tiene mayor robustez.
+- La cuantización a 2.892 bits por peso implica pérdida de calidad frente al modelo original; el KL de confirmación es 0.2286 en la variante base, lo que indica divergencia respecto al teacher.
+- El rendimiento medido se limita a un único hardware (Strix Halo con Vulkan); no hay datos de latencia en GPU dedicadas ni en CPU sin AVX-512.
+- La tabla PLE en Q1_0 puede degradar tareas que dependan de representaciones de embedding finas; el autor recomienda IQ4_NL o Q8_0 para mayor calidad.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo base.
+- El uso de `--lazy-mode` requiere llama.cpp b12974 o superior y almacenamiento NVMe rápido; en SSD SATA el streaming puede degradar gravemente el throughput.
+- El repositorio tiene 88.7 GB, pero solo se detallan tres archivos GGUF y un archivo de plan de tipos; verificar checksums antes de usar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/aretaic/Qwen4-35B-A3B-19GiB-GGUF
 - Modelo base (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Revision concreta del profesor: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/85a51187d937
-- Writeup tecnico del autor: https://makoserve.com/research/qwen4-19gib
+- Revisión específica del teacher: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/85a51187d937
+- Writeup técnico del autor: https://makoserve.com/research/qwen4-19gib

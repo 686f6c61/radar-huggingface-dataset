@@ -2,89 +2,99 @@
 
 ## Resumen
 
-`form-autofill-embed` es un codificador compartido (shared encoder) cuantizado a int8, publicado por el usuario rolf-mozilla en Hugging Face, que forma parte de un sistema de triple codificador para la clasificación de campos de formulario en Firefox. El modelo emplea una arquitectura BERT basada en TinyBERT, con 4 capas, dimension oculta de 312 y un vocabulario de 30.522 tokens. Su función es generar embeddings de 312 dimensiones por campo mediante mean-pooling del `last_hidden_state`, que posteriormente se combinan con la cabeza de clasificación `rolf-mozilla/form-autofill-head`.
+`form-autofill-embed` es un codificador de características (feature extraction) desarrollado por rolf-mozilla para el sistema de autocompletado de formularios de direcciones de Firefox. Se trata de un modelo BERT derivado de Multilingual-MiniLM, podado a 4 capas y con un vocabulario reducido de 14.596 tokens, que forma parte de un conjunto de dos piezas junto con `rolf-mozilla/form-autofill-head`. Su función concreta es generar embeddings de campos de formulario que, combinados con el contexto (campo anterior y siguiente), permiten clasificar cada campo dentro de una taxonomía de 66 etiquetas.
 
-El modelo está diseñado exclusivamente para inglés y se distribuye en formato ONNX cuantizado (`onnx/model_quantized.onnx`), lo que reduce el tamaño del repositorio a aproximadamente 0,2 GB y lo hace apto para inferencia en entornos con recursos limitados, como extensiones de navegador. No se trata de un modelo generativo ni conversacional: es un extractor de características orientado a una tarea concreta de autocompletado de formularios.
+La versión 1.0.0 unifica los antiguos modelos separados multilingüe (v0.3.4), alemán (v0.3.5) e inglés (v0.3.6) en un único modelo "worldwide". El modelo está diseñado para ejecutarse en el navegador mediante transformers.js con pesos ONNX cuantizados a int8, con un tamaño total de descarga de 17,62 MB, lo que lo hace adecuado para inferencia local en el cliente sin dependencia de servicios externos.
 
-Su relevancia radica en su especialización y eficiencia: al ser un TinyBERT cuantizado, puede ejecutarse localmente en el navegador o en servidores modestos, y su integración con una cabeza de clasificación separada permite desacoplar el cómputo de embeddings del de predicción. La información pública disponible es muy limitada (35 descargas, sin likes, sin pipeline declarado), por lo que muchos datos técnicos deben marcarse como no disponibles.
+Su relevancia radica en que demuestra un caso de uso de modelos de lenguaje compactos en producción dentro de un navegador: clasificación de campos de formulario con contexto multilingüe, cuantización int8 prácticamente sin pérdida y una arquitectura de triple codificador que incorpora información contextual de campos vecinos. La ficha se limita a la información publicada en la model card; no hay datos de entrenamiento detallados ni benchmarks estándar (MMLU, GLUE, etc.).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (TinyBERT): 4 capas, hidden 312, vocab 30522 |
-| Parametros totales | no disponible (repo de 0,2 GB, pesos int8) |
+| Arquitectura | BERT (Multilingual-MiniLM podado a 4 capas) |
+| Parametros totales | no disponible (tamano int8: encoder 13,30 MB + tokenizer 1,24 MB + head 3,05 MB = 17,62 MB) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (`onnx/model_quantized.onnx`) |
-| Idiomas soportados | ingles |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (cuantizado int8) |
+| Tipos de cuantizacion | int8 (per-channel + reduce_range); se evaluó 4-bit y se descartó |
+| Idiomas soportados | multilingüe (worldwide); pruebas en japones, aleman, polaco, ingles y 41 locales de cola |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (transformers.js) |
+| Vocabulario | 14.596 tokens |
+| Taxonomia de salida | 66 etiquetas |
+| Pooling | media enmascarada sobre `last_hidden_state` |
+| Entrada del head fusionado | 1920 = concat[cur, prev, next, cur−prev, cur−next] |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer tipo BERT reducido, correspondiente a la familia TinyBERT: 4 capas, dimension oculta de 312 y vocabulario de 30.522 tokens. El modelo se emplea como extractor de características (`feature-extraction`), y la representación por campo se obtiene aplicando mean-pooling sobre el `last_hidden_state`, produciendo un vector de 312 dimensiones. Forma parte de un sistema de triple codificador junto con la cabeza de clasificación `rolf-mozilla/form-autofill-head`, lo que sugiere que el encoder compartido procesa la información textual del campo y la cabeza realiza la predicción final.
+El modelo es un codificador BERT de tipo MiniLM multilingüe podado a 4 capas y con vocabulario reducido a 14.596 tokens. Forma parte de un sistema de "triple encoder": cada campo de formulario se codifica junto con su contexto (campo anterior y siguiente), y las representaciones se concatenan en un vector de 1920 dimensiones (cur, prev, next, cur−prev, cur−next) que alimenta un head de clasificación de dos cabezas (`twoHead = true`) con 66 etiquetas. El pooling es una media enmascarada sobre `last_hidden_state`. Las características de entrada declaradas son `regex_hint`, `select_option` e `input_attributes` (modelo con hints).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La única innovación explícita es la cuantización int8 del encoder para su despliegue en ONNX, orientada a reducir latencia y huella de memoria en el contexto de una extensión de navegador.
+No se detalla en la model card el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO; esa información no está disponible. Sí se indica que los datos de evaluación incluyen slices específicos por idioma (japones, aleman, polaco, ingles, 41 locales de cola) y que el modelo se entrena etiquetando campos de furigana como `other` para desincentivar su relleno incorrecto, aunque la cobertura es parcial. La cuantización int8 se describe como prácticamente sin pérdida (desviación máxima de 0,11 puntos sobre ~26.000 filas de held-out), y la cuantización de 4 bits se descartó porque omite la tabla de embeddings y resulta en un tamaño mayor (28,4 MB) sin ganancia de precisión.
 
 ## Capacidades
 
-- Extracción de embeddings de texto: genera representaciones de 312 dimensiones por campo mediante mean-pooling del `last_hidden_state`.
-- Clasificación de campos de formulario: integrado con `rolf-mozilla/form-autofill-head` para predecir el tipo de campo (nombre, email, dirección, etc.).
-- Procesamiento en inglés exclusivamente.
-- Inferencia en formato ONNX cuantizado int8, apto para ejecución local y en entornos con recursos limitados.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades de agente ni modos especiales (thinking, visión, audio).
+- Extracción de características (feature extraction) para clasificación de campos de formulario de direcciones.
+- Codificación contextual de triple entrada: incorpora campo actual, anterior y siguiente.
+- Clasificación multilingüe en 66 etiquetas de campos de dirección.
+- Soporte de hints mediante regex y atributos de entrada (`regex_hint`, `select_option`, `input_attributes`).
+- Ejecución en navegador mediante transformers.js con pesos ONNX int8.
+- Manejo parcial de furigana japonesa (objetivo de entrenamiento, no garantía).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; el modelo es exclusivamente de extracción de características.
 
 ## Casos de uso
 
-- Autocompletado de formularios en Firefox: el encoder genera embeddings por campo que la cabeza de clasificación usa para predecir el tipo de dato solicitado, permitiendo rellenar formularios web de forma automática y local.
-- Extensiones de navegador con inferencia en el cliente: al estar cuantizado a int8 y en ONNX, puede ejecutarse dentro del navegador o en un servicio ligero sin depender de APIs externas, reduciendo latencia y preservando la privacidad de los datos del usuario.
-- Clasificación de campos en pipelines de extracción de datos: útil para identificar tipos de campo en formularios scrapeados o procesados por sistemas de automatización documental.
-- Enriquecimiento de formularios en aplicaciones web: integración en backends ligeros que necesiten etiquetar campos de entrada con bajo coste computacional.
-- Preprocesamiento para sistemas de RPA (automatización robótica de procesos): detección del tipo de campo antes de rellenar datos en flujos automatizados.
-- Investigación en representaciones compactas: como baseline de TinyBERT cuantizado para tareas de clasificación de texto corto en inglés.
-- Filtrado y normalización de formularios en herramientas de accesibilidad: identificación de campos para mejorar la asistencia a usuarios con dificultades de cumplimentación.
+- Autocompletado de direcciones en Firefox: el modelo clasifica cada campo del formulario (nombre, dirección, código postal, etc.) para que el navegador rellene los datos del usuario de forma automática y local.
+- Relleno de formularios en páginas multilingües: al ser un modelo worldwide, cubre formularios en japones, aleman, polaco, ingles y 41 locales adicionales sin necesidad de modelos separados por idioma.
+- Procesamiento en el cliente sin servidor: con 17,62 MB en int8 y ejecución vía transformers.js, la inferencia ocurre en el navegador, lo que preserva la privacidad de los datos del usuario.
+- Clasificación de campos en formularios de comercio electrónico: identifica campos de dirección de envío y facturación para agilizar el checkout.
+- Integración en extensiones o navegadores basados en Firefox: el par encoder+head se puede desplegar como conjunto para autocompletado de direcciones en productos derivados.
+- Evaluación de pipelines de autocompletado: sirve como referencia para medir precisión por idioma y por tipo de campo en conjuntos held-out.
+- Investigación en clasificación de formularios: la arquitectura de triple encoder con contexto de campos vecinos es reutilizable para tareas de etiquetado secuencial de campos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de precisión en held-out publicados en la model card:
+
+| Slice | v1.0.0 | v0.3.4 (multilingue) |
+|---|---|---|
+| Japones (951 filas, 101 formularios, 62 dominios) | 94,1% | 79,1% |
+| Aleman (16.113 filas, 2.479 formularios disjuntos por dominio) | 96,8% | 92,9% |
+| Polaco (7.838 filas) | 96,3% | 90,3% |
+| Idiomas de cola (3.577 filas, 41 locales) | 90,4% | 90,0% |
+| Tail gold (1.375 filas, 1.092 formularios) | 71,1% | 66,9% |
+| Ingles (878 filas) | 95,3% | 95,6% |
+
+En aleman, el modelo está estadísticamente empatado con el especialista aleman v0.3.5 en los únicos datos limpios para ambos (789 filas, p=0,81). No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,2 GB y los pesos están cuantizados a int8, por lo que la huella de memoria es muy reducida (del orden de cientos de MB incluyendo runtime ONNX).
-- GPU recomendadas: no se especifican; por el tamaño del modelo, es viable en CPU y en GPUs de gama baja.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de memoria libre, aunque no se documenta oficialmente.
-- Opciones de despliegue: ONNX Runtime (formato nativo del modelo); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no aplica en el sentido tradicional; el modelo corre en el navegador con un tamaño de descarga de 17,62 MB en int8.
+- GPU recomendadas: no requiere GPU dedicada; está diseñado para ejecución en CPU del cliente vía transformers.js.
+- Cabe en cualquier dispositivo con navegador moderno; no necesita GPU de consumo.
+- Opciones de despliegue: transformers.js (ONNX) en el navegador; el par encoder+head debe desplegarse junto en la misma revisión.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| rolf-mozilla/form-autofill-embed | no disponible (TinyBERT, 4 capas, hidden 312) | no disponible | no disponible | ONNX int8 | Especializado en autocompletado de formularios en Firefox; inglés |
-| TinyBERT (general) | ~14,5 M (4 capas, hidden 312) | 512 tokens (típico en BERT) | Apache 2.0 (versión original) | PyTorch, ONNX | Modelo general de representación; requiere ajuste para tareas concretas |
-| DistilBERT | ~66 M | 512 tokens | Apache 2.0 | PyTorch, ONNX | Mayor tamaño, mayor capacidad general; no especializado en formularios |
-| MiniLM-L6 | ~22,7 M | 512 tokens | MIT | PyTorch, ONNX | Alternativa compacta para embeddings; no especializada en autocompletado |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| form-autofill-embed v1.0.0 | 4 capas MiniLM, vocab 14.596 | no disponible | Apache 2.0 | Clasificación de campos de formulario, multilingüe |
+| form-autofill-embed v0.3.4 (multilingue) | no disponible | no disponible | Apache 2.0 | Versión anterior, superada por v1.0.0 |
+| form-autofill-head | no disponible | no disponible | Apache 2.0 | Head de clasificación complementario |
 
-La comparativa con TinyBERT general se basa en la arquitectura declarada; los datos de parámetros de las alternativas son de referencia pública y no provienen de la información proporcionada para este modelo. No se dispone de datos de rendimiento comparativo.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente en inglés: no soporta otros idiomas, lo que limita su uso en formularios multilingües.
-- Especializado en una única tarea (clasificación de campos de formulario): no es un modelo generativo ni conversacional.
-- No se documenta la licencia, lo que impide evaluar su uso comercial con seguridad jurídica.
-- No se dispone de información sobre sesgos, datos de entrenamiento ni evaluación de robustez.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas en campos ambiguos o con texto fuera de distribución.
-- Longitud de contexto no documentada: puede truncar campos largos o formularios con mucho texto.
-- Dependencia de la cabeza `rolf-mozilla/form-autofill-head` para la tarea completa; el encoder por sí solo no produce predicciones de tipo de campo.
-- Repositorio con muy poca tracción (35 descargas, 0 likes) y sin pipeline declarado: menor garantía de mantenimiento y soporte.
-- Requiere runtime ONNX para su despliegue; no se documentan integraciones con frameworks de servido estándar.
+- El modelo es exclusivamente de extracción de características; no genera texto ni razona de forma general.
+- La supresión de furigana japonesa es parcial: en el corpus de prueba de Firefox, 9 de 10 campos `phonetic-*` seguían clasificándose como `given-name`/`family-name`, y campos como `lastNameKana` y `phoneticFamilyName` se rellenan en la práctica. Tratar la supresión como objetivo de entrenamiento, no como contrato.
+- No se documentan sesgos conocidos ni riesgos de alucinación; al ser un clasificador, el riesgo principal es la clasificación errónea de campos.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la compatibilidad con el par encoder+head en la misma revisión.
+- No hay datos sobre longitud de contexto máxima ni sobre el número de tokens de entrenamiento.
+- El modelo está pensado para el ecosistema Firefox y transformers.js; su uso fuera de ese entorno requiere validación adicional.
+- La cobertura de idiomas de cola es limitada (71,1% en tail gold), lo que puede afectar a formularios poco comunes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rolf-mozilla/form-autofill-embed
-- Cabeza de clasificación asociada: https://huggingface.co/rolf-mozilla/form-autofill-head
-- Paper de TinyBERT (referencia de arquitectura): https://arxiv.org/abs/1909.10351
-- Paper de BERT (arquitectura base): https://arxiv.org/abs/1810.04805
+- Modelo complementario (head): https://huggingface.co/rolf-mozilla/form-autofill-head

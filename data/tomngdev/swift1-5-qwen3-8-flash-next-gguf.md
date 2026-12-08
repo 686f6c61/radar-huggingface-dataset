@@ -2,116 +2,103 @@
 
 ## Resumen
 
-Swift1.5-Qwen3.8-Flash-Next-GGUF es una cuantizacion en formato GGUF del modelo ukisai/Swift1.5-Qwen3.8-Flash-Next, publicada por el usuario tomngdev. No se trata de un modelo entrenado desde cero, sino de una conversion a GGUF del checkpoint BF16 de UkisAI, orientada a su ejecucion con llama.cpp y derivados. El checkpoint original cuenta con 179.551.050.368 parametros (aproximadamente 179,5 mil millones), etiqueta de Mixture of Experts (MoE) y un pipeline de image-text-to-text, lo que indica que acepta imagenes junto a texto.
+Swift 1.5 Qwen3.8-Flash-Next es un derivado de razonamiento eficiente del modelo Qwen3.8-Flash-Next, desarrollado por UkisAI. Su objetivo es reducir el coste computacional del razonamiento extendido: según la model card, emplea un 63,4 % menos de tokens de pensamiento con una aceleración de 1,8x y una pérdida de precisión inferior al 1 % frente al modelo base en configuracion xhigh. La version aqui descrita es una cuantizacion GGUF publicada por el usuario tomngdev, que aplica la receta GSQ-RCO del ISTA-DASLab con una imatrix de Unsloth.
 
-El modelo base es un derivado de Qwen/Qwen3.8-Flash-Next optimizado para eficiencia de razonamiento: segun la model card, reduce los tokens de pensamiento un 63,4%, acelera la generacion 1,8 veces y mantiene una perdida de precision inferior al 1% respecto al modelo base en el ajuste xhigh. Se distribuye bajo la licencia swift-open-license-1.0, que no es una licencia de codigo abierto estandar y exige revisar sus terminos antes de cualquier uso comercial.
+El modelo base es multimodal (pipeline image-text-to-text) y cuenta con 179.551.050.368 parametros totales segun los safetensors del repositorio. La cuantizacion ocupa 159,5 GB e incluye el modulo MTP (multi-token prediction) cuantizado a Q4_K_M, lo que permite decodificacion especulativa en llama.cpp.
 
-Esta ficha cubre la conversion GGUF en concreto, no el checkpoint BF16 completo. La model card original fue truncada en la informacion proporcionada, por lo que la tabla de evaluacion detallada no esta disponible mas alla de los datos agregados citados en el texto. El repositorio ocupa 159,5 GB, lo que lo situa en el rango de despliegues multi-GPU o de inferencia con offload a RAM del sistema.
+Es relevante para quienes necesitan razonamiento de alta calidad con trazas mas cortas en tareas de codigo y agentes de horizonte largo, pero su tamano lo situa fuera del alcance de hardware de consumo: requiere despliegues multi-GPU o nodos de servidor con gran cantidad de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) segun etiquetas; detalles de capas y atencion no disponibles |
-| Parametros totales | 179.551.050.368 (aproximadamente 179,5 mil millones) |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivado de Qwen3.8-Flash-Next; incluye modulo MTP |
+| Parametros totales | 179.551.050.368 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_S (receta GSQ-RCO), con excepciones: token_embd en Q6_K, blk.*.ffn_down_shexp en Q8_0, per_layer_token_embd en BF16 (carga perezosa desde disco, aproximadamente 96 GiB) y modulo MTP cuantizado a Q4_K_M |
+| Tipos de cuantizacion | GGUF con receta GSQ-RCO; token_embd en Q6_K, ffn_down_shexp en Q8_0, MTP en Q4_K_M, per_layer_token_embd en BF16 (carga perezosa desde disco, ~96 GiB) |
 | Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (license: other) |
-| Formato de pesos | GGUF (con ficheros de imatrix y modulo MTP en GGUF) |
+| Licencia | swift-open-license-1.0 (licencia "other", con acceso empresarial segun la model card) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna mas alla de la etiqueta "Mixture of Experts" y del pipeline image-text-to-text, por lo que se desconoce el numero de expertos, el ratio de activacion, el tipo de atencion o si emplea tecnicas hibridas. El parametro total declarado en safetensors es de 179.551.050.368. El modelo base es Qwen3.8-Flash-Next, desarrollado por Qwen, y Swift 1.5 Qwen3.8-Flash-Next es la variante reentrenada por UkisAI.
+El modelo parte de Qwen3.8-Flash-Next, un transformer multimodal con capacidad de procesar imagen y texto. UkisAI lo somete a un post-entrenamiento orientado a la eficiencia del razonamiento: identifica tokens asociados a sobrepensamiento patologico y los penaliza sin atacar directamente la longitud del razonamiento, y despues recupera precision mediante RL y OPD (on-policy distillation). El resultado son trazas de razonamiento mas cortas y, segun el autor, menos errores de sobrepensamiento. El post-entrenamiento se adapta especificamente a codigo y trabajo agente de horizonte largo (agentes personales, uso de terminal, ingenieria de software).
 
-En cuanto al entrenamiento del modelo base de esta conversion, la model card describe un enfoque orientado a reducir el "sobrepensamiento" patologico: en lugar de penalizar directamente la longitud del razonamiento, se identificaron los tokens asociados a ese comportamiento y se penalizaron de forma selectiva, recuperando despues la precision mediante RL y OPD (on-policy distillation). Esto produce trazas de razonamiento mas cortas. La release incorpora ademas metodos de post-entrenamiento adaptados a codigo y a trabajo de agente de horizonte largo (agentes personales, uso de terminal e ingenieria de software). Los datos de entrenamiento son publicos en el dataset ukisai/Qwen3.8-27B-multi-turn-agent-sft, si bien la model card aclara que no se usan tal cual, sino remuestreados y convertidos en entornos de RL. No se especifica el numero total de tokens de entrenamiento ni la composicion exacta del dataset.
-
-La conversion a GGUF emplea la receta de ISTA-DASLab para Qwen3.8-Flash-Next-GSQ-RCO:IQ3_S y el fichero imatrix de unsloth/Qwen3.8-Flash-Next-GGUF. Respecto a la receta original, se introducen tres cambios: token_embd pasa a Q6_K, blk.*.ffn_down_shexp a Q8_0 y per_layer_token_embd se mantiene en BF16 con carga perezosa desde disco. El modulo MTP (multi-token prediction) esta incluido, cuantizado a Q4_K_M con la misma receta de unsloth, lo que habilita decodificacion especulativa en los runners que lo soportan.
+Los datos de entrenamiento se publican en el dataset ukisai/Qwen3.8-27B-multi-turn-agent-sft, aunque la model card aclara que no se usan tal cual, sino remuestreados y convertidos en entornos de RL. La cuantizacion GGUF de tomngdev aplica la receta GSQ-RCO del ISTA-DASLab con modificaciones: embeddings de tokens en Q6_K, capas ffn_down_shexp en Q8_0 y embeddings por capa en BF16 con carga perezosa. El modulo MTP, cuantizado a Q4_K_M con la receta de Unsloth, habilita decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con trazas de pensamiento deliberadamente comprimidas gracias al entrenamiento de eficiencia de tokens.
-- Procesamiento de imagenes y texto (pipeline image-text-to-text), lo que permite tareas de vision-lenguaje.
-- Generacion de codigo, con post-entrenamiento especifico para ingenieria de software y uso de terminal.
-- Comportamiento de agente de horizonte largo: la model card menciona agentes personales, uso de terminal y flujos multi-paso como objetivos de entrenamiento.
-- Compatibilidad con decodificacion especulativa mediante el modulo MTP incluido en el repositorio.
-- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
-- Capacidades multilingues: no disponible; la model card no enumera idiomas.
-- Capacidades de audio: no disponible.
+- Generacion de texto y razonamiento con trazas comprimidas: menos tokens de pensamiento que el modelo base con perdida de precision inferior al 1 % en xhigh.
+- Generacion de codigo, incluyendo proyectos completos (la demo construye un juego 3D endless runner funcional).
+- Capacidades multimodales de entrada imagen-texto, heredadas del pipeline image-text-to-text del modelo base.
+- Trabajo agente de horizonte largo: agentes personales, uso de terminal y tareas de ingenieria de software segun la model card.
+- Decodificacion especulativa mediante el modulo MTP incluido en la cuantizacion.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Agentes de terminal y automatizacion de shell: el modelo fue post-entrenado especificamente para uso de terminal, por lo que puede encadenar comandos, interpretar salidas y corregir errores en tareas de administracion o scripts.
-- Asistentes de ingenieria de software: generacion y refactorizacion de codigo en repositorios, con trazas de razonamiento mas cortas que reducen el coste por tarea y el tiempo de espera del desarrollador.
-- Prototipado de videojuegos y aplicaciones interactivas: la demo de la model card muestra la generacion de un endless runner 3D funcional en 4 minutos y 56 segundos, frente a 8 minutos y 52 segundos del modelo base, lo que lo hace util para generar esqueletos de proyectos jugables.
-- Analisis de documentos con imagenes: al aceptar entradas image-text-to-text, puede extraer informacion de capturas, diagramas o interfaces y combinarla con texto.
-- Pipelines de razonamiento por lotes con restriccion de coste: la reduccion del 63,4% en tokens de pensamiento abarata la inferencia en tareas donde la precision debe mantenerse por encima del umbral y el presupuesto de tokens es el cuello de botella.
-- Servicio conversacional multi-turno de largo recorrido: la naturaleza MoE y el contexto extendido del modelo base lo orientan a dialogos largos con historial extenso, aunque la longitud de contexto concreta no esta documentada.
-- Despliegue local en estaciones de trabajo con mucha RAM: la cuantizacion IQ3_S permite ejecutar un modelo de 179,5 mil millones de parametros con offload parcial, algo inviable con el checkpoint BF16 en hardware de un solo nodo convencional.
+- Generacion de videojuegos y prototipos interactivos: la demo oficial construye un endless runner 3D jugable en 4 minutos 56 segundos frente a 8 minutos 52 segundos del modelo base, lo que lo hace adecuado para prototipado rapido de mecanicas y contenido.
+- Agentes de terminal y automatizacion de sistemas: el post-entrenamiento especifico para uso de terminal y trabajo agente de horizonte largo permite encadenar comandos y corregir errores en sesiones prolongadas.
+- Ingenieria de software asistida: con trazas de razonamiento mas cortas reduce el coste por tarea en pipelines de generacion y revision de codigo, manteniendo precision cercana al base.
+- Agentes personales multi-turno: el dataset de entrenamiento se centra en conversaciones agente multi-turno, lo que encaja con asistentes que mantienen estado durante tareas largas.
+- Analisis de imagenes con razonamiento: al heredar la entrada image-text-to-text, puede describir y razonar sobre capturas, diagramas o interfaces dentro de flujos de automatizacion.
+- Despliegue en llama.cpp con decodificacion especulativa: la cuantizacion GGUF con MTP en Q4_K_M permite servir el modelo en infraestructura propia con aceleracion de generacion, aunque requiere nodos de gran memoria.
+- Evaluacion comparativa de eficiencia de razonamiento: util como referencia para estudiar tecnicas de compresion de tokens de pensamiento en investigacion sobre RL y destilacion.
 
 ## Benchmarks y rendimiento
 
-La tabla de evaluacion completa de la model card quedo truncada en la informacion disponible. Los unicos datos numericos presentes en el texto son los siguientes, comparando el checkpoint BF16 base (Qwen3.8-Flash-Next) con Swift 1.5 BF16:
+La model card incluye una tabla de evaluacion que compara el checkpoint BF16 base con Swift 1.5 BF16, con columnas de puntuacion, tokens de pensamiento y mediana. Los valores numericos concretos no estan disponibles en la informacion proporcionada (la tabla aparece truncada). Los datos cualitativos confirmados son:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Reduccion de tokens de pensamiento | 63,4% menos |
+| Reduccion de tokens de pensamiento | 63,4 % menos |
 | Aceleracion | 1,8x |
-| Perdida de precision frente al base en xhigh | inferior al 1% |
-| Tiempo de generacion de la demo de juego (base) | 8 minutos 52 segundos |
-| Tiempo de generacion de la demo de juego (Swift 1.5) | 4 minutos 56 segundos |
+| Perdida de precision vs base (xhigh) | < 1 % |
+| Demo de juego 3D: tiempo de construccion | 4 min 56 s (Swift 1.5) vs 8 min 52 s (base) |
 
-La model card menciona que se reportan columnas de tokens de pensamiento y que en Terminal-Bench 2.1 se contabilizan los tokens totales generados, pero los valores concretos de MMLU, HumanEval, GSM8K y del resto de benchmarks no estan disponibles en la informacion proporcionada. No se han publicado resultados de benchmarks de la conversion GGUF especifica en la informacion disponible.
+No se han publicado en la informacion disponible los valores por benchmark (MMLU, HumanEval, Terminal-Bench 2.1, etc.).
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio ocupa 159,5 GB, por lo que se necesita al menos ese espacio en disco, preferiblemente en almacenamiento rapido por la carga perezosa del tensor per_layer_token_embd (aproximadamente 96 GiB en BF16).
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud, una cuantizacion IQ3_S de 179,5 mil millones de parametros suele requerir del orden de 75 a 95 GB solo para los pesos, a lo que se suma el modulo MTP y los buffers de contexto; el offload parcial a RAM del sistema es previsible.
-- GPU recomendadas: no especificadas por el autor. Por tamano, el escenario natural son nodos con varias A100 80 GB, H100 80 GB o H200, o bien configuraciones con una GPU grande mas offload a RAM.
-- GPU de consumo: no cabe en una GPU de consumo actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB) sin offload masivo a RAM y penalizacion severa de velocidad.
-- Opciones de despliegue: llama.cpp y sus derivados (llama-cpp-python, Ollama, LM Studio, koboldcpp) al ser formato GGUF. El soporte concreto de vLLM o TGI para este GGUF no esta confirmado en la informacion disponible.
-- Decodificacion especulativa: el modulo MTP incluido (Q4_K_M) permite acelerar la generacion en los runners que implementan multi-token prediction, pero no se publican cifras de tokens por segundo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio GGUF ocupa 159,5 GB; la carga completa requiere al menos esa cantidad de memoria, y los embeddings por capa en BF16 (~96 GiB) se cargan de forma perezosa desde disco, por lo que conviene almacenamiento NVMe rapido.
+- GPU recomendadas: nodos multi-GPU de centro de datos (A100 80 GB, H100 80 GB) en configuraciones de 2 a 4 unidades segun el presupuesto de memoria; no cabe en una unica GPU de 80 GB con la cuantizacion publicada.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en ninguna GPU consumer actual; requeriria offloading masivo a RAM y perderia viabilidad practica.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, llama-server) para el formato GGUF; el modulo MTP habilita decodificacion especulativa en llama.cpp. vLLM y TGI requeririan los pesos en safetensors del modelo base.
+- Latencia y throughput: no disponibles; la model card solo reporta la aceleracion agregada de 1,8x frente al base.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar con el propio linaje del modelo, no con alternativas de terceros de la misma categoria.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tomngdev/Swift1.5-Qwen3.8-Flash-Next-GGUF | 179,5 mil millones | no disponible | GGUF (IQ3_S con excepciones) | swift-open-license-1.0 | Conversion del checkpoint UkisAI con imatrix de unsloth y receta GSQ-RCO de ISTA-DASLab; incluye MTP |
-| ukisai/Swift1.5-Qwen3.8-Flash-Next | 179,5 mil millones (mismo linaje) | no disponible | safetensors BF16 | swift-open-license-1.0 | Checkpoint original de referencia usado para la cuantizacion |
-| unsloth/Qwen3.8-Flash-Next-GGUF | no disponible | no disponible | GGUF | no disponible | Origen del fichero imatrix y de la receta del modulo MTP |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | no disponible | no disponible | GGUF (IQ3_S) | no disponible | Origen de la receta de asignacion de cuantizacion GSQ-RCO |
+| Swift 1.5 Qwen3.8-Flash-Next (esta ficha) | 179,5 B | no disponible | Razonamiento comprimido, multimodal | swift-open-license-1.0 | GGUF (tomngdev, UkisAI) |
+| Qwen3.8-Flash-Next (base) | no disponible | no disponible | Razonamiento extendido, multimodal | no disponible | safetensors y GGUF (Qwen, Unsloth) |
+| Qwen3.8-Flash-Next GSQ-RCO (ISTA-DASLab) | no disponible | no disponible | Cuantizacion IQ3_S del base | no disponible | GGUF |
 
-Comparativas con modelos de otros desarrolladores (por ejemplo, alternativas abiertas de tamano similar): no disponibles en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base porque la informacion proporcionada no incluye datos de modelos alternativos de otros desarrolladores. No disponible para el resto de filas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un derivado de un modelo base de Qwen, hereda los sesgos de sus datos de entrenamiento, que no se detallan.
-- Riesgo de alucinacion: no cuantificado. La optimizacion para reducir tokens de razonamiento podria recortar verificacion en tareas que la requieran; el autor afirma que observa menos errores por sobrepensamiento, pero no aporta una evaluacion de tasas de alucinacion.
-- Idiomas: la model card no enumera idiomas soportados. No hay garantia documentada de rendimiento en castellano mas alla del comportamiento multilingue del modelo base, que tampoco se especifica.
-- Contexto: la longitud de contexto no esta declarada. No se debe asumir un valor concreto sin verificarlo con el autor o con el modelo base.
-- Licencia: swift-open-license-1.0 esta clasificada como "other" y la model card enlaza a terminos de licencia empresarial. Es imprescindible leer el texto completo antes de cualquier uso comercial; no es una licencia de codigo abierto permisiva estandar.
-- Riesgo de cuantizacion: IQ3_S es una cuantizacion agresiva (aproximadamente 3 bits por peso en la mayor parte de las capas). Aunque se compensa con Q6_K en embeddings de tokens y Q8_0 en ffn_down_shexp, puede degradar tareas sensibles a precision numerica como matematicas o razonamiento de muchos pasos.
-- Carga perezosa: el tensor per_layer_token_embd en BF16 ocupa aproximadamente 96 GiB y se carga desde disco, lo que exige almacenamiento rapido y puede provocar picos de latencia en el arranque o en el primer token.
-- Estado del repositorio: cero descargas y cero likes en el momento de la consulta, sin validacion de la comunidad ni informes independientes de calidad.
-- Origen de la receta: la conversion depende de recetas e imatrix de terceros (ISTA-DASLab, unsloth); cualquier cambio en esos artefactos no se refleja en este repositorio.
-- Produccion: el autor no publica cifras de throughput, latencia ni consumo de memoria, por lo que un despliegue en produccion requiere benchmarks propios antes de dimensionar infraestructura.
+- La licencia swift-open-license-1.0 es de tipo "other" y la model card remite a un regimen de licencia empresarial; es imprescindible revisar los terminos antes de cualquier uso comercial.
+- El modelo es un derivado de un base de Qwen con post-entrenamiento propio; hereda los sesgos y riesgos de alucinacion del modelo original, no cuantificados en la informacion disponible.
+- La compresion de razonamiento puede degradar tareas que requieren cadenas de pensamiento muy largas; la perdida declarada (<1 %) se mide en xhigh y podria ser mayor en otros regimenes.
+- El tamano (159,5 GB en GGUF) y la carga perezosa de los embeddings por capa hacen inviable el despliegue en hardware de consumo y complican la gestion de memoria en servidores.
+- No hay informacion publicada sobre idiomas soportados, contexto maximo ni resultados por benchmark en esta ficha; conviene validar el comportamiento en el idioma y dominio objetivo antes de produccion.
+- La cuantizacion modifica los pesos respecto al BF16; los numeros de la model card corresponden al checkpoint BF16, no a esta version GGUF.
+- El repositorio tiene un volumen de descargas muy bajo (60) y un solo like, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/tomngdev/Swift1.5-Qwen3.8-Flash-Next-GGUF
-- Modelo base (checkpoint UkisAI): https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
-- Modelo Qwen de origen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Modelo base: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
 - Licencia: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next/blob/main/LICENSE
+- Web de UkisAI: https://ukisai.com
+- Pagina de producto: https://ukisai.com/products/swift
 - GGUF de UkisAI: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GGUF
 - GGUF GSQ-RCO de UkisAI: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-- Receta de cuantizacion GSQ-RCO (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/blob/main/tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.rco-allocation.txt
-- Fichero imatrix de unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/blob/main/imatrix_unsloth.gguf_file
-- Modulo MTP de unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/blob/main/MTP/mtp-Qwen3.8-Flash-Next-Q4_K_M.gguf
+- Receta GSQ-RCO (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Imatrix de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/ukisai/Qwen3.8-27B-multi-turn-agent-sft
-- Sitio web de UkisAI: https://ukisai.com
-- Pagina de producto: https://ukisai.com/products/swift
 - Demo jugable: https://ukisai.com/swift-games/flash-next
+- Modelo base original de Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next

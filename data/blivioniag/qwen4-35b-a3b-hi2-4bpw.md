@@ -1,101 +1,104 @@
 # BlivionIaG/Qwen4-35B-A3B-HI2-4bpw
 
 ## Resumen
+Qwen4-35B-A3B-HI2-4bpw es un checkpoint cuantizado a 4 bits del modelo multimodal Qwen/Qwen4-35B-A3B, publicado por el usuario BlivionIaG. No se trata de un modelo entrenado desde cero, sino de una compresion agresiva del modelo base mediante la herramienta propia `hi2` v5.0, que combina cuantizacion W4A8 (pesos INT4/INT8 con activaciones INT8 simetricas por token) con un esquema de embeddings n-grama en tablas INT8 (`int8row`). El resultado ocupa 39,93 GiB frente a los 105,84 GiB del original, es decir, un 2,65x mas pequeno.
 
-Qwen4-35B-A3B-HI2-4bpw es un checkpoint cuantizado a 4 bits del modelo multimodal Qwen4-35B-A3B, publicado por el usuario BlivionIaG mediante su herramienta de cuantizacion `hi2` v5.0. Se trata de una cuantizacion post-entrenamiento (PTQ) orientada especificamente al despliegue en GPUs AMD de arquitectura RDNA2 (`gfx1030`), servida a traves del fork `vllm-rdna`. El modelo base es un transformer MoE multimodal (image-text-to-text) de Qwen, con 40 capas y 256 expertos enrutados por capa, de los que 8 se activan por token.
+El modelo base es un transformer de mezcla de expertos (MoE) multimodal de Qwen, con 256 expertos enrutados por capa, 8 activos por token, y una torre de vision. El checkpoint cuantizado conserva la torre de vision, el MTP y las proyecciones de estado, y esta pensado para servir en GPUs AMD RDNA2 (`gfx1030`) mediante el fork `opengfx1030/vllm-rdna`. Es relevante ahora porque demuestra que es posible ejecutar un MoE multimodal de gran tamano en hardware de consumo AMD con una perdida de calidad medida muy baja (KLD de 0,0316 nats/token, ratio de perplejidad 1,0013).
 
-El checkpoint reduce el modelo original de 105,84 GiB a 39,94 GiB (2,65x mas pequeno), manteniendo una mezcla de pesos del 97,18 % en INT4 y 2,82 % en INT8, con un bpw medido de 4,2572. Emplea tablas de filas INT8 (`int8row`) para los embeddings, incluyendo 128 fragmentos de embeddings n-gram PLE que suman 19,37 GiB. La licencia es Apache-2.0, heredada del modelo base.
-
-Su relevancia radica en que permite ejecutar un MoE multimodal de gran tamano en hardware AMD consumer/prosumer (Radeon PRO V620) con un rendimiento medido de 51,6 tok/s en decodificacion mono-stream y 15.176 tok/s en prefill. Es un artefacto de nicho, orientado a entornos AMD RDNA2 con vLLM modificado, y no un modelo entrenado desde cero.
+La propuesta es, por tanto, una via practica para desplegar Qwen4-35B-A3B en entornos con VRAM limitada o con GPUs AMD no soportadas por vLLM upstream, manteniendo un 99,78 % de acuerdo Top-5 con el modelo BF16 de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), 40 capas, 256 expertos enrutados por capa, 8 activos por token; incluye atencion, atencion lineal, expertos compartidos, vision tower y MTP |
-| Parametros totales | 27.401.678.270 (safetensors del checkpoint cuantizado); modelo base: 113.646.722.552 B (105,84 GiB) |
-| Parametros activos | 8 de 256 expertos enrutados por token (modelo base etiquetado como A3B) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), con atencion, indexadores dispersos, atencion lineal, expertos compartidos y torre de vision |
+| Parametros totales | 27.391.971.216 (safetensors del checkpoint cuantizado); el modelo base declara 113.646.722.552 B en BF16 |
+| Parametros activos | 8 expertos de 256 por capa y por token (no se especifica el total de parametros activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (97,18 % de los lineales) + INT8 plano (2,82 %); activaciones INT8 simetricas por token; tablas de filas INT8 (`int8row`) para embeddings; 4,2572 bpw medido |
+| Tipos de cuantizacion | W4A8: 97,16 % INT4 y 2,84 % INT8 en lineales; activaciones INT8 simetricas por token (`pertok_sym_int8`); tablas `int8row` INT8 para embeddings; 4,2594 bpw medidos |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (11 shards, 42.889.944.988 B); libreria vllm |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (11 shards) para vLLM; no se publican GGUF en este repo |
 
 ## Arquitectura y entrenamiento
+El checkpoint es una cuantizacion del Qwen4-35B-A3B original, no un modelo entrenado de nuevo. La arquitectura subyacente es un MoE multimodal con 40 capas y 256 expertos enrutados por capa (8 activos por token), acompanado de expertos compartidos, proyecciones de atencion lineal y conv/GDN, indexadores dispersos, torre de vision y una cabeza MTP (multi-token prediction). El proceso de cuantizacion afecta a 30.981 tensores lineales logicos agrupados en 80 stacks MoE, mas atencion, expertos compartidos y `lm_head`.
 
-El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con 40 capas y 256 expertos enrutados por capa (8 activos por token), e incorpora componentes de atencion lineal, expertos compartidos, una torre de vision y un modulo MTP (multi-token prediction). El checkpoint cuantizado conserva 1.006 tensores sin cuantizar (normas, routers, mezcladores de hyper-connection, proyecciones de estado conv/GDN, torre de vision y MTP) con `dense_dtype = preserve`.
-
-La cuantizacion se realizo con `hi2` v5.0 aplicando INT8 simetrico por fila (`int8row`) en la entrada, embeddings n-gram (PLE) y una transformacion 1D FWHT-128 (`col_seed = 0x12345678`), codebooks `gauss_lm_i8`, `row_group = 64` y activaciones INT8 simetricas por token (`pertok_sym_int8`). Se usaron 262.144 tokens de calibracion; 4.938 expertos con pocos impactos recurrieron a PTQ solo de pesos (`expert_min_tokens = 128`). No se aplico quantizacion consciente del entrenamiento (`qad = false`). No se dispone de informacion sobre el entrenamiento original del modelo base (composicion del dataset, tokens, RLHF/DPO).
+La tecnica `hi2` v5.0 aplica una transformada FWHT-128 por columna, codebooks gaussianos INT8 (`gauss_lm_i8`) y codebooks aprendidos por experto (`cb4_i8`) en las capas aceptadas por QAD. La calibracion usa 524.288 tokens balanceados de 6 dominios (con 360 fallbacks de baja cobertura de 30.720 proyecciones, un 98,83 % calibradas por Hessiano y 15 con cero tokens). Sobre esa base se aplica QAD por capas con `A8-STE`, latentes STE y codebooks `cb4_i8` (128 secuencias x 100 pasos), con 7 de 40 capas mejoradas y 33 de 40 mantenidas en el optimo PTQ. Los embeddings n-grama (PLE) se almacenan en 128 shards INT8 de 1.250.028 x 128, fijados en memoria host via UVA en el momento de servir.
 
 ## Capacidades
-
-- Generacion de texto conversacional y multimodal image-text-to-text (pipeline `image-text-to-text`).
-- Procesamiento de imagenes y texto combinados (torre de vision preservada sin cuantizar).
-- Razonamiento multi-paso y generacion de codigo (heredado del modelo base, sin benchmarks publicados en la informacion disponible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Decodificacion con MTP (multi-token prediction) preservado en el checkpoint.
+- Generacion de texto conversacional y razonamiento multi-turno.
+- Procesamiento de imagen y texto (`image-text-to-text`): la torre de vision se conserva sin cuantizar.
+- Razonamiento de varios pasos y uso de herramientas (tool calling / function calling), segun los dominios de evaluacion `tool_use` y `agentic_coding`.
+- Generacion de codigo y tareas de coding agentico.
+- Investigacion profunda (`deep_research`) y contextos de cola larga (`long_tail`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de decodificacion especulativa implicita via MTP y aceptacion de tokens estimada del 94,39 %.
+- Inferencia optimizada para vLLM en AMD RDNA2 mediante `opengfx1030/vllm-rdna`.
 
 ## Casos de uso
-
-- Despliegue en GPUs AMD RDNA2: el checkpoint esta disenado para servirse con `vllm-rdna` en GPUs `gfx1030` (por ejemplo, Radeon PRO V620), permitiendo ejecutar un MoE multimodal de 35B en hardware AMD sin GPUs NVIDIA.
-- Inferencia multimodal en produccion con vLLM: al usar el pipeline `image-text-to-text`, puede integrarse en servicios de descripcion de imagenes, VQA o analisis de documentos con imagenes, siempre que el backend soporte la cuantizacion `hi2`.
-- Servicio de chat multi-turno: el modelo base es conversacional; el checkpoint permite servir conversaciones con prefill medido de 15.176 tok/s en TP=4, adecuado para cargas con prompts largos.
-- Prototipado e investigacion en hardware AMD: util para investigadores que quieran evaluar modelos MoE multimodales en entornos RDNA2 sin acceso a NVIDIA, con un coste de memoria de 39,94 GiB.
-- Generacion de codigo asistida: el modelo base soporta generacion de codigo; el checkpoint permite desplegarlo en infraestructura AMD para asistentes de codigo internos.
-- Analisis de imagenes con contexto textual: al preservar la torre de vision, puede usarse para tareas de image-to-text como alt-text, moderacion visual o extraccion de informacion de capturas.
-- Benchmarking de cuantizacion: sirve como referencia para comparar la perdida numerica de `hi2` frente a otras tecnicas (perplexity servida de 8,02 sobre 5.381 tokens).
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto amplio y responder con baja latencia gracias a la cuantizacion W4A8 y a la decodificacion especulativa MTP, que reduce el coste por token generado.
+- Asistente de codigo en produccion: los dominios `agentic_coding` y `tool_use` muestran una degradacion minima frente a BF16 (KLD 0,019 y 0,021 nats/token), por lo que es adecuado para pipelines de CI/CD que invocan herramientas y editan codigo.
+- Agentes autonomos con tool calling: la alta aceptacion de tokens (95,84 % en `tool_use`) permite encadenar llamadas a funciones y APIs con un coste computacional reducido.
+- Analisis de documentos con imagenes: al conservar la torre de vision, puede procesar capturas, diagramas o formularios y responder en texto, util para extraccion de datos y soporte interno.
+- Despliegue en estaciones de trabajo AMD: pensado para GPUs RDNA2 (`gfx1030`) con vLLM-rdna, permite servir un MoE multimodal de 35B en hardware que no soporta las builds oficiales de vLLM.
+- Investigacion profunda y sintesis: el dominio `deep_research` mantiene un ratio de perplejidad de 1,0023, adecuado para resumir y sintetizar grandes volumenes de texto.
+- Prototipado y evaluacion de tecnicas de cuantizacion: el repo incluye `hi2v5_report.json` y `tensor_sha256_manifest.json`, utiles para reproducir y auditar el proceso.
 
 ## Benchmarks y rendimiento
+Evaluacion end-to-end frente al checkpoint BF16 original, sobre 36 ventanas retenidas de 2048 tokens (73.728 tokens en 6 dominios):
 
-| Metrica | Valor |
-|---|---|
-| Decodificacion mono-stream (256 tokens) | 51,6 tok/s |
-| Prefill (2.472 tokens) | 15.176 tok/s |
-| Perplexity servida (5.381 tokens, 8 slices) | 8,02 |
-| BPW medido | 4,2572 (avg_bpw 4,2580) |
-| NMSE `embed_tokens` | 1,123e-4 |
-| NMSE PLE n-gram embeddings | 4,175e-5 – 4,183e-5 |
-| Min cosine PLE | 0,999897 |
-| Peor perdida de energia no ponderada (8 tensores) | 0,01207 |
+| Split | KLD vs BF16 (nats/tok) | Top-1 desacuerdo | Top-5 acuerdo | Aceptacion esperada | PPL (BF16 → HI2) | Ratio PPL |
+|---|---:|---:|---:|---:|---:|---:|
+| wikitext2 | 0,06742 | 10,16 % | 99,50 % | 91,19 % | 6,524 → 6,549 | 1,0039 |
+| chat_reasoning | 0,02810 | 7,65 % | 99,94 % | 92,94 % | 8,349 → 8,367 | 1,0022 |
+| agentic_coding | 0,01931 | 2,75 % | 99,85 % | 97,42 % | 1,703 → 1,699 | 0,9981 |
+| tool_use | 0,02066 | 4,61 % | 99,90 % | 95,84 % | 2,638 → 2,642 | 1,0014 |
+| deep_research | 0,02563 | 7,03 % | 99,54 % | 95,20 % | 3,243 → 3,251 | 1,0023 |
+| long_tail | 0,02856 | 7,28 % | 99,95 % | 93,75 % | 5,018 → 5,017 | 0,9998 |
+| **Agregado** | **0,03161** | **6,58 %** | **99,78 %** | **94,39 %** | **3,981 → 3,986** | **1,0013** |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Comparativa de referencia sobre las mismas 36 ventanas:
+
+| Checkpoint | Formato y tamano | KLD vs BF16 | JSD | Top-1 desacuerdo | Top-5 acuerdo | Aceptacion | Ratio PPL |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Qwen/Qwen4-35B-A3B | BF16 (105,84 GiB) | 0,00000 | 0,00000 | 0,00 % | 100,00 % | 100,00 % | 1,0000 |
+| BlivionIaG/Qwen4-35B-A3B-HI2-4bpw (QAD) | HI2 v5.0 W4A8 + int8row (39,93 GiB) | 0,03161 | 0,00727 | 6,58 % | 99,78 % | 94,39 % | 1,0013 |
+| HI2 v5.0 solo PTQ (baseline 262k) | HI2 v5.0 W4A8 + int8row (39,94 GiB) | 0,03550 | 0,00801 | 6,95 % | 99,74 % | 94,11 % | 1,0025 |
+| unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL + engram-Q8_0) | GGUF mixto (43,29 GiB, solo texto) | 0,02255 | 0,00530 | 5,77 % | 99,83 % | 95,19 % | 0,9994 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el checkpoint ocupa 39,94 GiB en disco; en inferencia con TP=4 y `dtype=float16` se sirvio en 4x Radeon PRO V620 (cada una con 32 GB), es decir, aproximadamente 128 GB agregados.
-- GPU recomendadas: Radeon PRO V620 (`gfx1030`) con TP=4 segun la verificacion del autor; otras GPUs RDNA2 con soporte en `vllm-rdna`.
-- Cabe en consumer GPU: no de forma individual; requiere multiples GPUs o una GPU con al menos 40 GB libres para los pesos, mas overhead de activaciones y KV cache.
-- Opciones de despliegue: `vllm-rdna` (fork especifico con `--quantization hi2`); no se indica soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 51,6 tok/s en decodificacion mono-stream y 15.176 tok/s en prefill con TP=4 sobre 4x Radeon PRO V620.
+- VRAM estimada: el checkpoint ocupa 39,93 GiB en safetensors; a ello se suman las tablas `int8row` (19,85 GiB) que se fijan en memoria host via UVA, por lo que el consumo efectivo de VRAM depende de la configuracion de vLLM-rdna.
+- GPU recomendadas: AMD RDNA2 (`gfx1030`), segun el autor; el modelo esta disenado para `opengfx1030/vllm-rdna`. No se documenta soporte para A100, H100 ni RTX 4090.
+- GPU de consumo: el objetivo declarado es hardware AMD RDNA2; no se confirma que quepa en GPUs de consumo concretas ni se detalla el minimo de VRAM.
+- Opciones de despliegue: vLLM mediante el fork `opengfx1030/vllm-rdna`. No se publican pesos GGUF en este repo, por lo que llama.cpp u Ollama no son aplicables directamente a este checkpoint.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la aceptacion esperada de tokens del 94,39 % sugiere un beneficio en decodificacion especulativa, pero no se aportan cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-HI2-4bpw | 27,4 B (checkpoint) / 113,6 B (base) | no disponible | INT4+INT8 (`hi2`) | Apache-2.0 | AMD RDNA2 (`gfx1030`) |
-| Qwen/Qwen4-35B-A3B (base) | 113,6 B | no disponible | BF16/FP16 | Apache-2.0 | NVIDIA/AMD generico |
-| Otras cuantizaciones 4-bit del mismo base (GPTQ/AWQ) | no disponible | no disponible | INT4 | Apache-2.0 | NVIDIA (vLLM estandar) |
+| Modelo | Parametros | Contexto | Formato y tamano | Licencia | Calidad vs BF16 (KLD) |
+|---|---|---|---:|---|---:|
+| BlivionIaG/Qwen4-35B-A3B-HI2-4bpw | 27,39 B en checkpoint (base 113,6 B) | no disponible | safetensors, 39,93 GiB | apache-2.0 | 0,03161 |
+| unsloth/Qwen4-35B-A3B-GGUF | mismo base | no disponible | GGUF, 43,29 GiB (solo texto) | apache-2.0 | 0,02255 |
+| Qwen/Qwen4-35B-A3B (BF16) | 113,6 B | no disponible | safetensors, 105,84 GiB | apache-2.0 | 0,00000 |
 
-No se dispone de datos de rendimiento comparativo con otras cuantizaciones del mismo modelo base en la informacion proporcionada.
+El checkpoint de unsloth obtiene mejor KLD y mejor ratio de perplejidad, pero es solo texto y no incluye la torre de vision. La ventaja de la variante HI2 es la preservacion del multimodal y el soporte para AMD RDNA2.
 
 ## Limitaciones y advertencias
-
-- Artefacto de nicho: requiere `vllm-rdna` y GPUs AMD `gfx1030`; no es portable a vLLM estandar ni a otros backends sin trabajo adicional.
-- Perdida de precision por cuantizacion: NMSE de 1,123e-4 en embeddings y perplexity servida de 8,02; puede degradar tareas sensibles a precision numerica.
-- 4.938 expertos con pocos impactos usaron PTQ solo de pesos, lo que puede afectar a la calidad en dominios poco representados en la calibracion (262.144 tokens).
-- Sin datos de benchmarks estandar (MMLU, HumanEval, GSM8K) que permitan validar la calidad frente al modelo base.
-- Idiomas soportados no declarados; el comportamiento multilingue no esta verificado.
+- La cuantizacion introduce un desacuerdo Top-1 del 6,58 % frente a BF16; en tareas sensibles a la precision (codigo critico, matematicas exactas) conviene validar las salidas.
+- El peor dominio en KLD es `wikitext2` (0,06742 nats/token) y el peor en desacuerdo Top-1 tambien (10,16 %), lo que sugiere mayor deriva en texto generico que en dominios agenticos.
+- Las tablas `int8row` (19,85 GiB) requieren memoria host fijada via UVA; en entornos con RAM limitada o sin soporte UVA el rendimiento puede degradarse.
+- Dependencia de un fork no oficial de vLLM (`opengfx1030/vllm-rdna`); no hay garantia de mantenimiento ni de compatibilidad con versiones futuras.
+- No se documentan idiomas soportados ni longitud de contexto; no se puede asumir el contexto del modelo base sin verificarlo.
+- Licencia apache-2.0 permite uso comercial, pero el modelo base y el fork de vLLM pueden tener sus propias condiciones; conviene revisarlas.
 - Riesgo de alucinacion inherente al modelo base, no mitigado por la cuantizacion.
-- Sesgos del modelo base no documentados en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el despliegue depende de un fork de vLLM no oficial (`vllm-rdna`) cuya madurez y soporte no estan garantizados.
-- Repositorio sin descargas ni likes en el momento de la consulta; sin validacion comunitaria independiente.
+- No se publican resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K), solo metricas de fidelidad frente a BF16.
+- El checkpoint tiene 110 descargas y 1 like; es un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/BlivionIaG/Qwen4-35B-A3B-HI2-4bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizador `hi2`: https://github.com/BlivionIaG/hi2
-- Fork de serving `vllm-rdna`: https://github.com/opengfx1030/vllm-rdna
+- Repo de la herramienta hi2: https://github.com/BlivionIaG/hi2
+- Fork de vLLM para RDNA2: https://github.com/opengfx1030/vllm-rdna
+- GGUF comparable de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

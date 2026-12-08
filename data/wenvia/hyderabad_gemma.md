@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Hyderabad_Gemma es un adaptador LoRA para Gemma 3 12B Instruct, desarrollado por Wenvia, especializado en la extracción de información estructurada a partir del OCR de documentos de propiedad de Andhra Pradesh (India) en telugu. El modelo recibe el texto OCR de una escritura de compraventa y devuelve un único objeto JSON con las partes intervinientes y sus identificadores, los datos de la propiedad, los importes y los detalles de registro. Resuelve un problema muy concreto: convertir documentos legales no estructurados y ruidosos en registros explotables por sistemas posteriores.
+Hyderabad_Gemma es un adaptador LoRA (QLoRA) sobre Gemma 3 12B Instruct, desarrollado por Wenvia, especializado en la extracción de información estructurada a partir del OCR de documentos de propiedad en telugu procedentes de Andhra Pradesh y Telangana. El modelo recibe el texto OCR de una escritura de propiedad y devuelve un único objeto JSON con las partes implicadas, los datos de la propiedad, los importes y los detalles de registro. Es la versión 3 del adaptador y hermana del modelo equivalente para kannada.
 
-Técnicamente es un adaptador PEFT (QLoRA, rango 16) sobre `unsloth/gemma-3-12b-it-bnb-4bit`, es decir, sobre un Gemma 3 de 12 mil millones de parámetros cuantizado a 4 bits. El autor lo plantea como un especialista deliberadamente separado del modelo hermano para documentos de Karnataka (`anandkaman/gemma3_12b_deedexp`), ya que el idioma documental, la tabla de tasas y el vocabulario de roles difieren entre estados.
+La relevancia del proyecto reside en su enfoque metodológico: la versión 3 elimina campos que no podían puntuarse de forma fiable (`pincode`, `registration_office`, `stamp_duty_fee`, `state` y el bloque de parte confirmante) y publica una evaluación separada para Andhra Pradesh y Telangana, sin promediar ambas regiones. Además, corrige el conjunto de referencia (gold set) de la versión 2 tras detectar tres errores de etiquetado, y documenta explícitamente la diferencia entre las cifras publicadas originalmente y las recalculadas.
 
-Su relevancia radica en el enfoque de evaluación y en las reglas de diseño: cero inversiones de rol comprador/vendedor en 11 documentos retenidos, y una política explícita de devolver `null` antes que inventar un dato. Con 26 descargas y publicado en noviembre de 2026, es un modelo de nicho con validación pequeña (n=11) pero documentación inusualmente honesta sobre sus límites.
+El adaptador se distribuye como pesos PEFT en safetensors, con licencia Gemma, y está pensado para integrarse en pipelines de digitalización documental y registro de la propiedad en el sur de la India. Su ventana de contexto heredada de Gemma 3 12B es de 128 000 tokens, aunque la model card no lo confirma explícitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3) con adaptador LoRA sobre la base |
-| Parametros totales | 12B en el modelo base; el adaptador LoRA no reporta recuento propio |
+| Arquitectura | LoRA (PEFT) sobre Gemma 3 12B Instruct, transformer decoder-only |
+| Parametros totales | 12 000 millones (modelo base); adaptador LoRA de tamaño no especificado |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 11 008 tokens de entrenamiento (`max_seq_length=11008`) |
-| Tipos de cuantizacion | Base en 4 bits (bnb-4bit); adaptador en safetensors (se puede fusionar y recuantizar) |
-| Idiomas soportados | Telugu (te) e inglés (en) |
-| Licencia | Gemma (licencia de uso de Google para la familia Gemma) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Longitud de contexto | no disponible en la model card; el modelo base Gemma 3 12B soporta 128 000 tokens |
+| Tipos de cuantizacion | modelo base en bnb-4bit (4 bits, bitsandbytes); el adaptador se distribuye en safetensors |
+| Idiomas soportados | telugu (te), ingles (en) |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (PEFT/LoRA); requiere el modelo base `unsloth/gemma-3-12b-it-bnb-4bit` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador QLoRA de rango 16 entrenado sobre `unsloth/gemma-3-12b-it-bnb-4bit`, un Gemma 3 12B Instruct cuantizado a 4 bits y optimizado con Unsloth. El corpus de entrenamiento es muy reducido: 49 documentos y 60 filas de entrenamiento, con 36 pasos de optimización y una ventana de 11 008 tokens. Se construyó sobre una base adaptada al telugu, y el 18 % de las filas de entrenamiento son variantes de esquema parcial (subset), lo que según el autor también mejora la precisión por campo del esquema completo.
+El adaptador se entrena mediante QLoRA sobre Gemma 3 12B Instruct cuantizado a 4 bits con bitsandbytes, partiendo de la versión publicada por Unsloth. Se trata de un ajuste fino supervisado orientado a una tarea de extracción de información con salida JSON estricta, no de un modelo entrenado desde cero. La model card no detalla el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron técnicas de RLHF o DPO; únicamente indica que el corpus se construye a partir de OCR de escrituras de propiedad de Andhra Pradesh y Telangana.
 
-La innovación metodológica más destacable no está en la arquitectura sino en el etiquetado: las etiquetas se derivaron del endoso de registro de cada documento, no del registro acompañante. Esto corrigió 11 inversiones de rol comprador/vendedor y eliminó 5 testigos identificativos que un conjunto de etiquetas derivado del registro había registrado como partes. El entrenamiento usa decodificación greedy en inferencia y prescribe tres prompts con el mismo bloque de reglas que difieren en una frase que nombra el esquema a devolver (completo, solo partes, solo propiedad y registro).
+La innovación principal es de tipo metodológico y de evaluación más que arquitectónico. La versión 3 publica 12 prompts (4 registros de instrucción por 3 porciones de esquema) verificados byte a byte contra las cadenas usadas en entrenamiento, lo que permite reproducir exactamente las condiciones de inferencia. Asimismo, el esquema de salida se reduce para alinearse con el modelo hermano de kannada y se eliminan campos cuya convención de etiquetado estaba sin resolver en el registro fuente. La evaluación se realiza con decodificación greedy sobre 16 documentos retenidos (11 de Andhra Pradesh y 5 de Telangana), puntuados por separado.
 
 ## Capacidades
 
-- Extracción de información estructurada: devuelve un único objeto JSON con partes, identificadores, propiedad, importes y detalles de registro a partir de texto OCR.
-- Tres modos de salida entrenados: esquema completo (`PROMPT_full.txt`), solo partes (`PROMPT_subset_1.txt`) y solo propiedad y registro (`PROMPT_subset_2.txt`).
-- Razonamiento sobre roles documentales: distingue ejecutante (vendedor), reclamante (comprador) y testigo, y aplica reglas como que un testigo nunca es parte ni un apoderado tampoco.
-- Manejo explícito de datos ausentes: devuelve `null` en lugar de inventar un campo o un identificador malformado.
-- Procesamiento de documentos largos: entrenado a 11 008 tokens, con instrucción de recortar el OCR por el medio conservando el bloque de instrucciones y el inicio y el final del documento.
-- Multilingüe limitado: telugu e inglés.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Extracción de información estructurada: convierte el OCR de una escritura de propiedad en un objeto JSON con un esquema fijo.
+- Salida JSON estricta: el esquema cubre `buyer_details`, `seller_details`, `property_details` (dirección del schedule C, contraprestación de venta, tasa de registro) y `document_details` (fecha de transacción).
+- Extracción de entidades: nombres, sexo, nombre del padre, número de Aadhaar, número de PAN y dirección de compradores y vendedores.
+- Diferenciación de roles: distingue comprador y vendedor sin intercambios de rol en la evaluación publicada (0 swaps en 11 documentos de AP y 0 en 5 de TS).
+- Manejo de documentos en telugu e inglés: responde en el alfabeto hacia el que tiende el documento (latino en AP, telugu en TS cuando no hay roster en inglés).
+- Extracción de identificadores sin validación: devuelve Aadhaar y PAN tal como aparecen impresos o `null`; no calcula checksums.
+- Soporte de 12 variantes de prompt que cubren distintos registros y porciones de esquema.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Digitalización de registros de propiedad: ingerir el OCR de escrituras de Andhra Pradesh y producir un JSON normalizado por documento para alimentar una base de datos catastral o un registro inmobiliario.
-- Verificación de partes en procesos de diligencia debida: usar el prompt de subconjunto de partes para extraer comprador, vendedor y parte confirmante con sus identificadores en una llamada de aproximadamente la mitad de coste de decodificación (465 caracteres de salida frente a 1017 del esquema completo).
-- Automatización de cálculo de tasas: extraer el importe de la contraprestación, el impuesto de timbre y la tasa de registro para conciliar contra la tabla de tasas del estado; el modelo acierta 9 de 11 en timbre y tasa en la evaluación publicada.
-- Enriquecimiento de expedientes para aseguradoras y entidades financieras: obtener fecha de registro, oficina de registro y estado del documento en un objeto JSON parseable, con 11/11 de acierto en esos campos en la muestra evaluada.
-- Control de calidad de pipelines OCR: dado que el modelo devuelve `null` en lugar de adivinar, sirve como señal de campos que el OCR no capturó correctamente y que requieren revisión humana.
-- Extracción selectiva de bajo coste: en flujos donde solo se necesita la mitad del registro (solo partes o solo importes), el prompt de subconjunto reduce la longitud de salida al 46 % y aproximadamente duplica la velocidad de la llamada.
-- Análisis de corpus históricos: procesar lotes de documentos de un mismo estado con una ventana de 11k tokens, recortando el OCR por el medio cuando exceda ese límite.
+- Digitalización de registros de propiedad en Andhra Pradesh y Telangana: el adaptador procesa el OCR de escrituras y devuelve JSON listo para ingerir en una base de datos catastral, reduciendo la transcripción manual de partes, importes y fechas.
+- Automatización de due diligence inmobiliaria: un bufete o fondo puede extraer comprador, vendedor, contraprestación y tasa de registro de lotes de escrituras para detectar discrepancias antes de cerrar una operación.
+- Verificación de KYC documental: la extracción de Aadhaar y PAN de compradores y vendedores permite cotejar identidades contra registros internos, aceptando que el modelo no valida los checksums y que la validación debe hacerse aguas abajo.
+- Enriquecimiento de archivos históricos: instituciones que digitalizan registros antiguos pueden convertir escrituras OCR en registros estructurados y construir índices de partes y propiedades.
+- Integración en pipelines de OCR + LLM: el adaptador se inserta como etapa de post-procesado tras un motor OCR, con prompts publicados byte a byte que garantizan reproducibilidad en producción.
+- Extracción de importes para conciliación fiscal: la contraprestación de venta y la tasa de registro se extraen con alta exactitud en AP (11/11 en ambos campos) y en TS (5/5 y 2/3 respectivamente), útil para conciliar recibos y challans.
+- Generación de datasets etiquetados: los 12 prompts y el esquema fijo permiten usar el modelo para preetiquetar corpus documentales que después se revisan manualmente.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 11 documentos retenidos, no vistos en entrenamiento, con etiquetas derivadas de los propios documentos y no del registro acompañante.
+Resultados publicados en la model card, con decodificación greedy sobre 16 documentos retenidos, puntuados por separado para Andhra Pradesh (n=11) y Telangana (n=5).
 
-| Métrica | Resultado |
-|---|---|
-| Inversiones de rol comprador/vendedor | 0 |
-| Recuento de compradores exacto | 11/11 |
-| Recuento de vendedores exacto | 11/11 |
-| Contraprestación de venta exacta | 11/11 |
-| Fecha de registro exacta | 11/11 |
-| Oficina de registro exacta | 11/11 |
-| Estado exacto | 11/11 |
-| Impuesto de timbre exacto | 9/11 |
-| Tasa de registro exacta | 9/11 |
-| Nombres de partes recuperados | 24/32 |
-| Salidas que no parsean como JSON | 0/11 |
+| Metrica | AP v2 (n=11) | AP v3 (n=11) | TS v3 (n=5) |
+|---|---|---|---|
+| Intercambios de rol comprador/vendedor | 0 | 0 | 0 |
+| Numero de compradores exacto | 10/11 | 11/11 | 5/5 |
+| Numero de vendedores exacto | 10/11 | 11/11 | 5/5 |
+| Tasa de registro exacta | 10/11 | 11/11 | 2/3 |
+| Contraprestacion de venta exacta | 11/11 | 11/11 | 5/5 |
+| Fecha de transaccion exacta | 11/11 | 11/11 | 3/3 |
+| Nombres de partes recuperados | 26/34 | 27/34 | 13/20 |
+| Direccion del schedule exacta | 0/11 | 0/11 | 0/5 |
+| Prompt fuera de ventana en generacion | 0/11 | 0/11 | 0/5 |
+| Salida no parseable como JSON | 0/11 | 0/11 | 0/5 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor advierte que n=11 frente a los 60 del modelo Kannada, que estos documentos son los más difíciles por construcción (retenidos por longitud, y la longitud correlaciona con el número de partes) y que 6 de los 11 prompts superan la ventana de entrenamiento de 11k tokens, por lo que parte del OCR se trunca en generación. Los campos `pincode` y dirección del anexo puntúan 0 por una convención de etiquetado no resuelta en el registro de origen, no por debilidad del modelo.
+La model card aclara que las cifras de la columna v2 no coinciden con las publicadas originalmente en la tarjeta de v2 (que declaraba 11/11 en número de compradores, vendedores y tasa de registro): el gold set original contenía tres errores, corregidos tras revisar los documentos. No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 11,4 GB en 4 bits, según el autor.
-- GPU recomendadas: no se especifican modelos concretos; por el perfil de memoria, una RTX 4090 (24 GB) o una A100/H100 con margen amplio para lotes mayores.
-- Cabe en GPU de consumo: sí, con 12 GB o más de VRAM en 4 bits; una RTX 3060 de 12 GB queda en el límite y puede requerir reducir `max_seq_length`.
-- Opciones de despliegue: el ejemplo oficial usa Unsloth (`FastLanguageModel`) con `load_in_4bit=True` y la plantilla de chat `gemma-3`. El adaptador, al ser PEFT en safetensors, puede fusionarse con la base y servirse con vLLM, TGI o llama.cpp tras la conversión a GGUF; estas últimas rutas no están documentadas por el autor.
-- Latencia y throughput: no se publican cifras absolutas. El autor indica que el prompt de subconjunto es aproximadamente 2x más rápido por la menor longitud de salida (46 % del tamaño del esquema completo), al ser la decodificación secuencial.
+- VRAM estimada para inferencia: al tratarse de un adaptador sobre Gemma 3 12B en 4 bits, se requiere cargar el modelo base cuantizado; una estimación razonable es de 8 a 10 GB de VRAM para los pesos en 4 bits, más overhead de activaciones y contexto. La model card no publica cifras concretas.
+- GPU recomendadas: A100, H100 o L40S para despliegues de producción con concurrencia; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en una sola GPU consumer con el modelo base en 4 bits.
+- Cabe en GPU consumer: sí, en tarjetas con 12 GB o más si se usa el modelo base en 4 bits y se limita la longitud de contexto; en 8 GB es ajustado y requiere cuantización adicional u offloading.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga junto al modelo base con la librería `peft`; para servir en producción se puede fusionar el adaptador con el modelo base y desplegar con vLLM o TGI, o usar llama.cpp/Ollama si se convierte a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wenvia/Hyderabad_Gemma | 12B (base) + LoRA | 11 008 tokens | Extracción de escrituras de Andhra Pradesh (telugu) | Gemma | Hugging Face, 26 descargas |
-| anandkaman/gemma3_12b_deedexp | 12B (base) + LoRA | no disponible | Extracción de escrituras de Karnataka; evaluación con n=60 | no disponible | Hugging Face |
-| Gemma 3 12B Instruct (base) | 12B | no disponible en la información | Modelo generalista multilingüe | Gemma | Hugging Face / Google |
+| Wenvia/Hyderabad_Gemma (v3) | 12B (base) + LoRA | no disponible en la card | Extraccion JSON de escrituras en telugu | Gemma | Hugging Face, 36 descargas |
+| anandkaman/gemma3_12b_deedexp | 12B (base) + LoRA | no disponible | Extraccion JSON de escrituras en kannada | no disponible | Hugging Face |
+| Gemma 3 12B Instruct (base) | 12B | 128 000 tokens | Generacion general, multilingue | Gemma | Hugging Face, Google AI Studio |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada. La comparación relevante es de especialización: el modelo hermano de Karnataka cubre otro estado con otro vocabulario de roles y tabla de tasas, y el Gemma 3 base no está ajustado para producir JSON de escrituras.
+La comparativa se limita a los modelos citados en la información disponible; no se dispone de datos de rendimiento de alternativas equivalentes para extracción documental en telugu.
 
 ## Limitaciones y advertencias
 
-- Muestra de evaluación muy pequeña: n=11 frente a n=60 del modelo Kannada; las cifras de precisión tienen un intervalo de confianza amplio.
-- Ventana de contexto efectiva: 6 de los 11 documentos evaluados superan los 11 008 tokens y parte del OCR se trunca en generación; el autor recomienda recortar por el medio, lo que puede eliminar información intermedia.
-- Cobertura geográfica y lingüística estricta: solo documentos de Andhra Pradesh en telugu; no es un modelo multiestado y no debe aplicarse a otros estados sin reentrenamiento.
-- Campos no evaluables: `pincode` y dirección del anexo no pueden puntuarse por una convención de etiquetado sin resolver; la dirección recupera aproximadamente 0,4 de los tokens del gold pero puntúa 0 en coincidencia exacta.
-- Nombres de partes incompletos: 24/32 recuperados, por lo que la extracción de nombres requiere verificación.
-- Riesgo de alucinación mitigado pero no eliminado: la política de entrenamiento prioriza `null` sobre datos inventados y califica de error crítico la invención, pero no hay garantía formal.
-- Licencia Gemma: impone restricciones de uso comercial y obligaciones de la política de uso aceptable de Google; conviene revisar los términos antes de un despliegue en producción.
-- Sin datos públicos de sesgo ni de robustez frente a OCR de baja calidad más allá de la muestra evaluada.
-- Ecosistema limitado: 26 descargas y 0 likes, sin validación independiente conocida.
+- Tamaño de evaluación reducido: n=11 para Andhra Pradesh y n=5 para Telangana, correspondientes a los documentos más difíciles por longitud; los intervalos de confianza son amplios.
+- La dirección del schedule puntúa 0/11 y 0/5 en coincidencia exacta; la model card atribuye el fallo a una granularidad sin resolver en el gold set, no a una debilidad del modelo, y señala que recupera aproximadamente 0,4 de los tokens del gold.
+- Cobertura de tasas en Telangana escasa: solo 3 de 5 documentos retenidos tienen tasa en el gold, porque el OCR de algunas páginas no devuelve texto suficiente; un `null` no implica que el documento carezca de tasa.
+- Un documento de Telangana con tasa impresa `0` fue respondido como `null`; el modelo debe copiar la cifra impresa aunque sea cero.
+- El alfabeto de salida no está normalizado: AP produce nombres en latino y TS en telugu cuando no hay roster en inglés; es necesario normalizar aguas abajo.
+- Los identificadores (Aadhaar, PAN) se extraen pero no se validan; un identificador malformado se devuelve tal cual o como `null`.
+- Cambio incompatible respecto a v2: se eliminaron campos del esquema y los prompts de v2 no funcionan con v3; es obligatorio re-descargar los 12 prompts publicados.
+- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia Gemma de Google, que impone restricciones de uso y obligaciones de atribución; revisar antes de desplegar en producción.
+- Riesgo de alucinación en campos ausentes o ilegibles del OCR; la model card no publica tasas de alucinación específicas.
+- No se documentan sesgos demográficos ni lingüísticos más allá de la variación de alfabeto entre regiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Wenvia/Hyderabad_Gemma
-- Modelo hermano (Kannada): https://huggingface.co/anandkaman/gemma3_12b_deedexp
 - Modelo base: https://huggingface.co/unsloth/gemma-3-12b-it-bnb-4bit
-- Unsloth: https://github.com/unslothai/unsloth
-- Contacto del autor: kamananand98@gmail.com
+- Modelo hermano para kannada: https://huggingface.co/anandkaman/gemma3_12b_deedexp
+- Licencia Gemma: https://ai.google.dev/gemma/terms

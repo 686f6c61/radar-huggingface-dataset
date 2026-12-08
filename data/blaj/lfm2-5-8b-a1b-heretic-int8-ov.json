@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ARD Mediathek: Filme, Serien und Dokus online anschauen",
-      "url": "https://www.ardmediathek.de/",
-      "snippet": "Alle Inhalte der ARD Mediathek im Überblick: Livestreams, Nachrichten, Filme, Serien und spannende Dokus. Hier anschauen!"
-    },
-    {
-      "title": "ARDMED Inkontinenzprodukte | Inkontinenzartikel | hier diskret kaufen",
-      "url": "https://www.ardmed.de/",
-      "snippet": "Die ARDMED bietet Ihnen eine breite Produktauswahl für die Versorgung bei Inkontinenz an. Hierbei können Sie genau das …"
-    },
-    {
-      "title": "Das Erste in der Mediathek – jetzt online anschauen",
-      "url": "https://www.ardmediathek.de/daserste",
-      "snippet": "Das Erste online: Film-Highlights, Talkshows, spannende Dokus und Reportagen – jetzt streamen"
-    },
-    {
-      "title": "ARDMED",
-      "url": "https://www.ardmed.de/Konto",
-      "snippet": "ARDMED - Windeln für Erwachsene, Inkontinenz Produkte und alles rund um den Pflegebedarf, günstig online kaufen."
-    },
-    {
-      "title": "ARD.de – TV, Radio, Streams, News, Sport und alles zur ARD",
-      "url": "https://www.ard.de/",
-      "snippet": "Die ganze ARD: Fernsehen, Livestreams, Radio, Podcasts, Nachrichten, Sport und Kinderkanal. Zudem Infos über den …"
-    }
-  ]
+  "sources": []
 }

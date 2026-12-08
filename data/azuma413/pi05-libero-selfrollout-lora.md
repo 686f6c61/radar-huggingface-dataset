@@ -2,88 +2,86 @@
 
 ## Resumen
 
-π0.5 LIBERO LoRA adapter es un adaptador LoRA de rango 16 sobre el checkpoint `lerobot/pi05_libero_base`, un modelo de politica visuomotora para robotica construido sobre la arquitectura π0.5 (derivada de PaliGemma). Lo desarrolla el usuario Azuma413 y se entrena mediante behavior cloning sobre 5.225 episodios exitosos que el propio modelo base genero en los cuatro conjuntos estandar de LIBERO (Spatial, Object, Goal y 10). El resultado es un adaptador que refina el comportamiento del checkpoint base en tareas de manipulacion robotica de horizonte corto.
+π0.5 LIBERO LoRA adapter es un adaptador LoRA de rango 16 sobre el checkpoint `lerobot/pi05_libero_base`, un modelo de política visomotora (vision-language-action, VLA) para control robótico. Lo publica el usuario Azuma413 y está entrenado por imitación (behavior cloning) sobre 5.225 episodios exitosos que el propio modelo base generó en los cuatro entornos estándar del benchmark LIBERO (Spatial, Object, Goal y 10). El resultado es un adaptador que refina el comportamiento del checkpoint base usando datos de auto-rollout filtrados por éxito.
 
-El interes tecnico reside en la estrategia de self-rollout: en lugar de depender exclusivamente de demostraciones humanas, se recogen rollouts del propio modelo, se filtran por exito y se reentrena sobre ellos con perturbaciones deliberadas en las acciones ejecutadas. Esto produce un dataset de 808.143 fotogramas a 10 Hz que captura la distribucion de estados que el modelo visita realmente, un enfoque cercano a DAgger pero sin anotacion humana adicional.
+El interés técnico reside en la metodología de recogida de datos: en lugar de depender de demostraciones humanas, el autor ejecutó el modelo base durante 10.000 episodios, aplicando perturbaciones de deriva en el efector final para ampliar la distribución de estados visitados, y conservó únicamente los 5.225 episodios que terminaron con éxito. Este enfoque de auto-mejora iterativa (self-rollout) es relevante para investigadores que trabajan en aprendizaje por refuerzo implícito y destilación de políticas robóticas.
 
-Es un adaptador de nicho, orientado a investigacion en robotica y a evaluacion en los benchmarks LIBERO, no a uso general de lenguaje. Su licencia Gemma impone restricciones de uso derivadas del modelo base PaliGemma.
+El adaptador se distribuye en formato safetensors dentro del ecosistema LeRobot y hereda la licencia Gemma del modelo base. No es un modelo de lenguaje general: es un componente especializado para evaluación y despliegue en tareas de manipulación robótica dentro de LIBERO.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | π0.5 (policy visuomotora derivada de PaliGemma), adaptador LoRA sobre transformer preentrenado |
-| Parametros totales | no disponible (el adaptador LoRA r=16 no reporta recuento; el base `lerobot/pi05_libero_base` no lo especifica en la informacion disponible) |
+| Arquitectura | Adaptador LoRA sobre política VLA π0.5 (base derivada de PaliGemma) |
+| Parametros totales | no disponible (adaptador LoRA de rango 16; el recuento depende del checkpoint base) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenado en bfloat16; el adaptador se distribuye en safetensors) |
-| Idiomas soportados | no disponible (modelo de robotica; las instrucciones de tarea en LIBERO son en ingles) |
-| Licencia | Gemma Terms of Use (Model Derivative), incluida Gemma Prohibited Use Policy |
-| Formato de pesos | safetensors (adaptador LoRA PEFT para lerobot) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (modelo de acción robótica, no de texto) |
+| Licencia | Gemma Terms of Use (incluye Gemma Prohibited Use Policy) |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `lerobot/pi05_libero_base`, un checkpoint de la familia π0.5 implementado en la libreria LeRobot. π0.5 es una politica visuomotora que combina un backbone de vision-lenguaje derivado de PaliGemma con una cabeza de accion que emite chunks de acciones de efector final. El adaptador es un LoRA de rango 16 con los objetivos PEFT por defecto de LeRobot para π0.5, entrenado durante 20.000 pasos con batch 32, optimizador AdamW, learning rate 1e-4 y precision bfloat16.
+El adaptador se aplica sobre `lerobot/pi05_libero_base`, una política visomotora π0.5 que combina un backbone de visión-lenguaje derivado de PaliGemma con un cabezal de acción que emite chunks de acciones (secuencias de comandos motores). El adaptador es un LoRA de rango 16 con los objetivos PEFT por defecto de LeRobot para π0.5. El entrenamiento se realizó durante 20.000 pasos con batch de 32, optimizador AdamW, tasa de aprendizaje 1e-4 y precisión bfloat16.
 
-Los datos proceden de 5.225 episodios exitosos (808.143 fotogramas a 10 Hz) generados por el propio checkpoint base en LIBERO-Spatial, LIBERO-Object, LIBERO-Goal y LIBERO-10. La recoleccion ejecuto 10.000 episodios (50 por tarea y bloque); en la mitad de los bloques cada chunk de acciones se perturbo con probabilidad 0,5 mediante una deriva de efector final que crece linealmente hasta un pico de 0,6 a 1,6 en unidades de accion sin normalizar, en direccion aleatoria sobre las seis dimensiones de pose. Solo se conservaron los episodios exitosos y las acciones registradas son las realmente ejecutadas, de modo que la perturbacion altera la distribucion de estados visitados sin corromper las etiquetas. Es una variante de agregacion de datos tipo DAgger sin intervencion humana.
+Los datos de entrenamiento provienen del dataset `Azuma413/libero-pi05-success-rollouts`: 5.225 episodios y 808.143 fotogramas a 10 Hz sobre LIBERO-Spatial, LIBERO-Object, LIBERO-Goal y LIBERO-10. Para generarlos, el checkpoint base se ejecutó durante 10.000 episodios (2.500 por suite, de los cuales 1.000 sin perturbación y 1.500 con deriva). En los episodios perturbados, cada chunk de acción ejecutado se alteró con probabilidad 0,5 mediante una deriva del efector final que crece linealmente a lo largo del chunk hasta un pico de 0,6 a 1,6 en unidades de acción sin normalizar, con dirección aleatoria sobre las seis dimensiones de pose. Solo se conservaron los episodios exitosos (3.866 sin perturbación y 1.359 con deriva); las acciones registradas son las efectivamente ejecutadas, no las planificadas.
 
 ## Capacidades
 
-- Control visuomotor de robot manipulador: genera chunks de acciones de efector final a partir de observaciones visuales e instruccion de tarea.
-- Ejecucion de tareas de manipulacion de horizonte corto en los entornos LIBERO (Spatial, Object, Goal, 10).
-- Aprendizaje por imitacion sobre rollouts propios filtrados por exito (self-rollout behavior cloning).
-- Robustez a perturbaciones de trayectoria introducidas durante la recoleccion de datos.
-- Integracion con el ecosistema LeRobot para evaluacion (`lerobot-eval`) y despliegue en pipelines de robotica.
-- No soporta tool calling, function calling, agentes de texto ni razonamiento multi-paso en el sentido de un LLM conversacional.
-- Capacidades multilingues: no disponibles; las instrucciones de tarea son en ingles.
+- Control robótico visomotor: genera chunks de acciones a partir de observaciones visuales y del estado del robot para tareas de manipulación en los entornos LIBERO.
+- Ejecución de tareas de manipulación de objetos, orientación espacial y secuencias de múltiples pasos dentro de los cuatro suites de LIBERO.
+- Aprendizaje por imitación sobre rollouts propios: incorpora comportamientos de recuperación derivados de las trayectorias con deriva que terminaron en éxito.
+- Integración con el ecosistema LeRobot para evaluación mediante `lerobot-eval`.
+- No soporta tool calling, function calling ni razonamiento multi-paso en lenguaje natural: es una política de acción, no un modelo conversacional.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Evaluacion de politicas en LIBERO: usar el adaptador con `lerobot-eval` para medir la tasa de exito en las cuatro suites y comparar con el checkpoint base sin adaptador.
-- Investigacion en self-imitation learning: reproducir el pipeline de recoleccion de rollouts, filtrado por exito y reentrenamiento LoRA para estudiar el efecto de la perturbacion de acciones en la cobertura de estados.
-- Refinamiento de politicas con recursos limitados: al ser un LoRA r=16, permite adaptar el modelo base sin reentrenar todos los pesos, util en laboratorios con una sola GPU.
-- Base para experimentos de DAgger sin anotacion humana: el esquema de perturbacion y filtrado por exito sirve como plantilla para otros entornos de manipulacion.
-- Transferencia a tareas de manipulacion similares: el adaptador puede servir como punto de partida para fine-tuning en tareas con distribucion de estados parecida a LIBERO.
-- Docencia y reproduccion de resultados: el par adaptador + dataset permite reproducir el entrenamiento con hiperparametros documentados (20.000 pasos, batch 32, lr 1e-4).
+- Evaluación de referencia en LIBERO: sirve como checkpoint afinado para medir tasas de éxito en LIBERO-Spatial, -Object, -Goal y -10 con el pipeline estándar de LeRobot, útil para comparar metodologías de ajuste.
+- Investigación en auto-mejora de políticas: permite estudiar si el entrenamiento sobre rollouts exitosos propios (con perturbaciones de deriva) mejora la robustez frente a comportamiento clonado solo con demostraciones humanas.
+- Baseline para comparativas de adaptadores LoRA: al ser un adaptador de rango 16 sobre un base público, resulta adecuado como punto de partida para experimentos de PEFT en políticas VLA.
+- Estudio de recuperación ante perturbaciones: las trayectorias con deriva incluidas en el dataset permiten analizar comportamientos de corrección del efector final en entornos simulados.
+- Reproducción de experimentos de destilación de políticas: el par dataset + adaptador documenta el proceso completo de recogida y filtrado, facilitando la replicación.
+- Docencia y prototipado en robótica simulada: permite a grupos con recursos limitados experimentar con un adaptador ligero sobre un base conocido sin entrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito en LIBERO ni comparaciones numericas con el checkpoint base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del checkpoint base π0.5, no documentado en la ficha.
-- GPU recomendadas: no disponible. El entrenamiento se realizo en bfloat16, lo que requiere GPU con soporte BF16 (Ampere o posterior, p. ej. A100, H100, RTX 30xx/40xx).
-- Compatibilidad con GPU de consumo: no confirmada; el adaptador LoRA en si es pequeno, pero el modelo base debe cargarse completo.
-- Opciones de despliegue: LeRobot (`lerobot-eval --policy.path=Azuma413/pi05-libero-selfrollout-lora`). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, que no aplican a politicas roboticas de este tipo.
+- VRAM estimada para inferencia: no disponible. Al ser un adaptador LoRA, el requisito dominante es el del checkpoint base `lerobot/pi05_libero_base`, cuyo tamaño no se especifica en la información proporcionada.
+- GPU recomendadas: no disponible. El tamaño del repositorio del adaptador es de 0,0 GB, por lo que el adaptador en sí es ligero; el base requiere una GPU con memoria suficiente para una política VLA basada en PaliGemma.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: LeRobot (`lerobot-eval --policy.path=Azuma413/pi05-libero-selfrollout-lora`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmark LIBERO | Licencia | Disponibilidad |
+| Modelo | Tipo | Datos de entrenamiento | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Azuma413/pi05-libero-selfrollout-lora | no disponible (LoRA r=16 sobre π0.5) | no disponible | no publicado | Gemma Terms of Use | Hugging Face, 0 descargas |
-| lerobot/pi05_libero_base | no disponible | no disponible | no disponible en la informacion | Gemma Terms of Use | Hugging Face (modelo base) |
-| Otros adaptadores LIBERO de la familia π0.5 | no disponible | no disponible | no disponible | variable | no disponible |
+| Azuma413/pi05-libero-selfrollout-lora | LoRA r=16 sobre π0.5 LIBERO | 5.225 episodios de auto-rollout exitoso | no disponible | Gemma | Hugging Face (42 descargas) |
+| lerobot/pi05_libero_base | Política π0.5 base | no disponible en la información proporcionada | no disponible | Gemma | Hugging Face (modelo base público) |
+| Otros adaptadores LIBERO sobre π0.5 | LoRA sobre π0.5 | no disponible | no disponible | variable | no disponible |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado tasas de exito ni benchmarks; no hay evidencia cuantitativa de que el adaptador supere al checkpoint base.
-- El adaptador esta especializado en los cuatro entornos LIBERO; su generalizacion a otros robots, tareas o morfologias no esta documentada.
-- El entrenamiento se basa en rollouts del propio modelo, lo que puede amplificar sesgos y modos de fallo del checkpoint base (error compounding) pese al filtrado por exito.
-- Las perturbaciones de accion se aplicaron en unidades sin normalizar sobre seis dimensiones de pose; el efecto sobre la robustez real no esta cuantificado.
-- Repositorio con 0 descargas y 0 likes, creado y actualizado el mismo dia: no hay validacion comunitaria ni mantenimiento demostrado.
-- Licencia Gemma Terms of Use: uso comercial sujeto a dichos terminos y a la Gemma Prohibited Use Policy; el adaptador es un Model Derivative y hereda las restricciones del base.
-- Idiomas soportados no documentados; las instrucciones de tarea en LIBERO son en ingles.
-- El tamano del repo figura como 0.0 GB, dato probablemente redondeado; conviene verificar los pesos antes de desplegar.
+- Es un adaptador especializado en los cuatro suites de LIBERO; no se ha validado su transferencia a otros entornos, robots o tareas fuera de ese benchmark.
+- El entrenamiento se basa en rollouts del propio modelo base filtrados por éxito, lo que puede reforzar sesgos y modos de fallo presentes en el checkpoint original (sesgo de confirmación conductual).
+- Las perturbaciones de deriva se aplicaron en unidades de acción sin normalizar con un rango concreto (0,6 a 1,6); la robustez fuera de ese régimen no está caracterizada.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero sí existe riesgo de acciones incorrectas o inseguras ante estados no vistos.
+- Restricciones de licencia: se distribuye bajo Gemma Terms of Use y Gemma Prohibited Use Policy; el uso comercial está sujeto a dichos términos y a las obligaciones de atribución correspondientes.
+- El adaptador tiene 42 descargas y 0 likes, sin validación independiente conocida; debe tratarse como un artefacto de investigación.
+- No se documentan idiomas, contexto ni cuantizaciones, por lo que no es apto para casos de uso de lenguaje natural.
+- El tamaño del repositorio (0,0 GB) sugiere que solo contiene los pesos del adaptador; es necesario descargar el modelo base por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Azuma413/pi05-libero-selfrollout-lora
 - Modelo base: https://huggingface.co/lerobot/pi05_libero_base
-- Dataset de rollouts: https://huggingface.co/datasets/Azuma413/libero-pi05-success-rollouts
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
-- Libreria LeRobot: no disponible en la informacion proporcionada
+- Dataset de entrenamiento: https://huggingface.co/datasets/Azuma413/libero-pi05-success-rollouts
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

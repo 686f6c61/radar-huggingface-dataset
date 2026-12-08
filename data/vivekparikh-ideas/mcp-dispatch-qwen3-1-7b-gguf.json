@@ -5,7 +5,7 @@
   "author": "vivekparikh-ideas",
   "url": "https://huggingface.co/vivekparikh-ideas/mcp-dispatch-qwen3-1.7b-GGUF",
   "created_at": "2026-12-08T02:27:53.000Z",
-  "updated_at": "2026-12-08T02:52:52.000Z",
+  "updated_at": "2026-12-08T03:56:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 9,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",

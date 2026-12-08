@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "kern-reader/kern-tts-assets",
+  "slug": "kern-reader-kern-tts-assets",
+  "author": "kern-reader",
+  "url": "https://huggingface.co/kern-reader/kern-tts-assets",
+  "created_at": "2026-07-18T07:45:06.000Z",
+  "updated_at": "2026-12-08T19:18:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 681201936,
+  "storage_human": "681 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "KERN & SOHN: Expert en Balances, Microscopes et Mesure",
+      "url": "https://www.kern-sohn.com/shop/fr/",
+      "snippet": "Les balances de notre KERN IoT Line allient précision et connectivité intelligente. Dans la vidéo, découvrez comment la technologie …Read more"
+    },
+    {
+      "title": "KERN & SOHN: Expert in Scales, Microscopes, Measuring Devices",
+      "url": "https://www.kern-sohn.com/shop/en/",
+      "snippet": "KERN, a family-owned company and Germany's oldest precision scale manufacturer, has stood for quality, innovation, and precision …Read more"
+    },
+    {
+      "title": "Kern — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Kern",
+      "snippet": "Kern Cette page d’homonymie répertorie les différents sujets et articles portant le même nom. Pour les articles ayant des titres …Read more"
+    },
+    {
+      "title": "KERN Groupe – KERN Groupe",
+      "url": "https://www.kern.bzh/",
+      "snippet": "KERN signifie dans certaines langues à la fois le cœur, le noyau, l’essentiel. La force de KERN groupe réside dans sa capacité à …Read more"
+    },
+    {
+      "title": "Kern France: Kern – Your technology partner",
+      "url": "https://www.kernworld.com/fr/entreprise/kern-groupe/kern-france",
+      "snippet": "Kern France est une filiale du Groupe Kern AG. Créée le 1er juillet 2005, elle distribue en exclusivité les solutions personnalisées …Read more"
+    }
+  ]
+}

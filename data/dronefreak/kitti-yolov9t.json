@@ -75,31 +75,5 @@
       "value": 44.2
     }
   ],
-  "sources": [
-    {
-      "title": "dronefreak/bdd100k-yolov9t · Hugging Face",
-      "url": "https://huggingface.co/dronefreak/bdd100k-yolov9t",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "dronefreak/kitti-yolov8n · Hugging Face",
-      "url": "https://huggingface.co/dronefreak/kitti-yolov8n",
-      "snippet": "dronefreak / kitti-yolov8n Like 0 Object Detection ultralytics PyTorch dronefreak/KITTI detectionbench computer-vision autonomous-driving self-driving-cars street-scenes kitti advanced-driver-assistance-systems Eval Results (legacy) arxiv:2410.17725 arxiv:2606.03748 License:agpl-3.0 Model card FilesFiles and versions xet Community Deploy Copy ..."
-    },
-    {
-      "title": "Saumya Kumaar Saksena dronefreak - GitHub",
-      "url": "https://github.com/dronefreak/",
-      "snippet": "I&#x27;m Saumya Kumaar Saksena 🚀 About Me 5+ years building computer vision and deep learning systems across autonomous mobility, healthcare, and AR/VR — currently in Paris on safety-critical perception for self-driving shuttles Hands-on with edge optimization and model quantization for low-power embedded devices, from training to on-device ..."
-    },
-    {
-      "title": "Model Zoo",
-      "url": "https://www.modelzoo.co/",
-      "snippet": "The model is trained on Cornell Grasping Dataset. This is an implementation mainly based on the paper &#x27;Real-Time Grasp Detection Using Convolutional Neural Networks&#x27; from Redmon and Angelova."
-    },
-    {
-      "title": "YOLOv9 Object Detection with PGI and GELAN | Ultralytics",
-      "url": "https://docs.ultralytics.com/models/yolov9",
-      "snippet": "Explore YOLOv9, a leap in real-time object detection, featuring innovations like PGI and GELAN, and achieving new benchmarks in efficiency and accuracy."
-    }
-  ]
+  "sources": []
 }

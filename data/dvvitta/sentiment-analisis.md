@@ -2,89 +2,98 @@
 
 ## Resumen
 
-`dvvitta/sentiment-analisis` es un modelo de clasificación de texto publicado en Hugging Face por el usuario dvvitta. Por su nombre y su pipeline (`text-classification`), está orientado al análisis de sentimiento, presumiblemente en castellano, aunque la model card no lo confirma. La arquitectura es BERT (según los tags del repositorio) con 124.442.882 parámetros totales, un tamaño compatible con la familia BERT-base. El repositorio ocupa 0,5 GB y los pesos están en formato safetensors.
+dvvitta/sentiment-analisis es un modelo de clasificación de texto alojado en Hugging Face por el usuario dvvitta. Por su arquitectura BERT y su tamaño de 124.442.882 parámetros, se corresponde con la variante base de la familia BERT (bert-base, 12 capas, 768 dimensiones ocultas, 12 cabezas de atención), reutilizada aquí para una tarea de análisis de sentimiento. El pipeline declarado en el Hub es text-classification y los pesos se distribuyen en formato safetensors dentro de un repositorio de 0,5 GB.
 
-La relevancia de este modelo es limitada en el momento de su publicación: cuenta con 0 descargas y 0 likes, la model card es la plantilla autogenerada por Hugging Face sin ninguna sección completada, y no se declara licencia ni idiomas soportados. Se trata, por tanto, de un artefacto sin documentación técnica verificable más allá de los metadatos del Hub.
+La relevancia de este modelo es limitada y fundamentalmente práctica: se trata de un checkpoint pequeño, ligero y compatible con el ecosistema transformers, lo que permite ejecutarlo en CPU o en GPUs de consumo para tareas de inferencia de baja latencia. Sin embargo, la model card es la plantilla genérica autogenerada por Hugging Face y no aporta información sobre datos de entrenamiento, hiperparámetros, métricas de evaluación ni licencia.
 
-A pesar de la falta de información, el modelo es funcional como clasificador BERT de tamaño base y puede evaluarse empíricamente. Esta ficha recoge exclusivamente los datos verificables del repositorio e indica de forma explícita "no disponible" en todo aquello que el autor no ha documentado.
+Por tanto, esta ficha debe leerse como una evaluación basada en los metadatos verificables del repositorio (arquitectura, número de parámetros, pipeline, tamaño) y no en documentación del autor, que brilla por su ausencia. Cualquier uso en producción exige una validación empírica previa por parte del integrador, dado que no hay garantías documentadas sobre el comportamiento del clasificador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder, según tag `bert`) |
+| Arquitectura | BERT (transformer encoder, deducida del tag `bert` y del recuento de parámetros) |
 | Parametros totales | 124.442.882 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (los modelos BERT estándar usan 512 tokens, pero no confirmado por el autor) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas, no documentada) |
-| Idiomas soportados | no disponible (el nombre sugiere castellano, sin confirmación) |
+| Longitud de contexto | no disponible (la configuración de BERT base suele ser 512 tokens, pero no se confirma en la información proporcionada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el nombre del modelo sugiere español, sin confirmación documental) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Libreria | transformers |
+| Tamano del repositorio | 0,5 GB |
+| Descargas | 19 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El tag `bert` del repositorio y el recuento de 124,4 millones de parámetros sitúan al modelo en la familia BERT-base (aproximadamente 110 millones en el encoder original más la cabeza de clasificación). Se trata, por tanto, de un transformer encoder bidireccional con atención completa, adecuado para tareas de comprensión del lenguaje y clasificación de secuencias.
+El tag `bert` del repositorio y el recuento exacto de 124.442.882 parámetros apuntan a una arquitectura transformer encoder de tipo BERT base: 12 capas, 768 dimensiones ocultas, 12 cabezas de atención y un vocabulario de aproximadamente 30.000 tokens, con una cabeza de clasificación superpuesta para la tarea de sentimiento. El número de parámetros coincide con el de bert-base-uncased más la capa densa de clasificación, lo que refuerza esta hipótesis, aunque el autor no lo documenta explícitamente.
 
-No hay información sobre los datos de entrenamiento: ni número de tokens, ni composición del corpus, ni si hubo ajuste fino supervisado, destilación o técnicas de alineación como RLHF o DPO. Tampoco se documentan hiperparámetros, régimen de precisión ni infraestructura de cómputo. La model card es la plantilla por defecto de Hugging Face con todos los campos marcados como `[More Information Needed]`.
+No hay información sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, el uso de RLHF/DPO (poco habitual en modelos encoder para clasificación) ni sobre técnicas de aumento de datos. La model card es la plantilla estándar autogenerada y todos los campos relevantes figuran como "[More Information Needed]". Tampoco se documenta si el modelo parte de un checkpoint preentrenado multilingüe o monolingüe, ni si se ha realizado fine-tuning sobre un conjunto etiquetado de sentimiento o sobre datos sintéticos.
 
 ## Capacidades
 
-- Clasificación de texto (pipeline `text-classification`), presumiblemente análisis de sentimiento por el identificador del modelo.
-- Salida de etiquetas de clasificación con puntuaciones de confianza, según el formato estándar del pipeline de transformers.
-- Compatibilidad con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints compatibles (tag `endpoints_compatible`), lo que permite desplegarlo como servicio HTTP.
-- Generación de texto: no soportada (es un encoder, no un modelo causal).
-- Tool calling / function calling: no soportado.
-- Capacidades de agente o razonamiento multi-paso: no soportadas.
-- Capacidades multilingües: no documentadas.
-- Visión, audio o modo "thinking": no soportados.
+- Clasificación de texto: la tarea declarada en el pipeline es text-classification, orientada presumiblemente a etiquetar polaridad (positivo/negativo/neutro) o categorías de sentimiento.
+- Inferencia ligera: con 124 millones de parámetros, el modelo es apto para ejecución en CPU y en GPUs de gama baja.
+- Compatibilidad con text-embeddings-inference: el tag `text-embeddings-inference` sugiere que puede servirse mediante la infraestructura TEI de Hugging Face.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse en Inference Endpoints del Hub.
+- Tool calling / function calling: no disponible.
+- Razonamiento multi-step o agentes: no disponible; no es una capacidad esperable en un encoder de clasificación.
+- Capacidades multilingües: no confirmadas documentalmente.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas de producto: el modelo puede clasificar reseñas de clientes en positivas, negativas o neutras si fue ajustado para ello, integrándose en un pipeline de `transformers` con `pipeline("text-classification")`. Requiere validación previa del etiquetado real, ya que no está documentado.
-- Monitorización de opinión en redes sociales: clasificación por lotes de publicaciones para agregar tendencias de sentimiento, aprovechando el tamaño reducido del modelo (0,5 GB) para procesar grandes volúmenes en CPU.
-- Moderación de comentarios: filtrado automático de comentarios tóxicos o negativos en foros, siempre que se verifique que la cabeza de clasificación se ajustó a esa tarea concreta.
-- Enrutamiento de tickets de soporte: clasificación inicial de quejas frente a consultas neutras para priorizar la cola de atención al cliente.
-- Análisis de encuestas NPS: procesamiento de respuestas abiertas para extraer polaridad y complementar las puntuaciones numéricas.
-- Servicio de inferencia ligero: despliegue con Text Embeddings Inference o endpoints compatibles para exponer la clasificación como API interna, dado el bajo coste de cómputo de un BERT-base.
+- Análisis de opiniones en redes sociales: el modelo puede clasificar comentarios o tuits en categorías de sentimiento; su tamaño reducido permite procesar lotes grandes con latencia baja en CPU.
+- Monitorización de reseñas de producto: integrado en un pipeline de ingesta, etiquetaría reseñas de e-commerce para alimentar dashboards de satisfacción del cliente.
+- Triaje de tickets de soporte: clasificar el tono de los mensajes entrantes para priorizar casos negativos o urgentes antes de la intervención humana.
+- Análisis de encuestas NPS: procesar respuestas abiertas de encuestas y agregar la polaridad por segmento de cliente.
+- Moderación de contenido: detectar mensajes con carga negativa en foros o comunidades, como señal auxiliar para sistemas de moderación.
+- Enriquecimiento de datasets: etiquetar automáticamente corpus no anotados para entrenar modelos posteriores o para análisis exploratorio de datos textuales.
+- Clasificación por lotes en entornos sin GPU: al ser un modelo BERT base, puede ejecutarse en servidores CPU estándar con throughput aceptable para volúmenes moderados.
+
+En todos los casos, la ausencia de métricas publicadas obliga a validar el modelo contra un conjunto etiquetado propio antes de confiar en sus predicciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB para los pesos, más overhead de activaciones; en la práctica cabe en cualquier GPU con 2 GB o más.
-- VRAM estimada en fp16: aproximadamente 0,25 GB para los pesos.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia aceptable para lotes pequeños. Para alto throughput, una T4, L4 o RTX 3060 en adelante son suficientes.
-- Cabe en cualquier GPU de consumo, incluidas GTX 1650, RTX 3050 y superiores, así como en Apple Silicon vía MPS.
-- Opciones de despliegue: `transformers` (PyTorch), Text Embeddings Inference (tag declarado), endpoints compatibles, y exportación a ONNX no documentada pero viable.
-- Latencia y throughput estimados: no disponibles; no hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB de pesos más activaciones, en torno a 1-1,5 GB en total para lotes pequeños.
+- VRAM estimada en fp16: alrededor de 0,25 GB de pesos; cuantizaciones de 8 bits reducirían aún más el consumo, aunque no se documentan formatos soportados.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, T4). Para lotes grandes, A10G o L4 ofrecen mejor throughput.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers con pipeline de text-classification, Text Embeddings Inference (TEI, según el tag), Hugging Face Inference Endpoints, y servidores propios con ONNX Runtime o TorchScript.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y del tamaño de lote. En CPU, un BERT base suele procesar decenas de secuencias por segundo con lotes moderados, pero no hay mediciones publicadas para este checkpoint concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| dvvitta/sentiment-analisis | 124,4 M | no disponible | no disponible | Hugging Face, 0 descargas |
-| bert-base-uncased | ~110 M | 512 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| bert-base-multilingual-cased | ~178 M | 512 tokens | Apache 2.0 | Hugging Face, multilingüe |
-| robertu/robertuito | ~110 M | 128 tokens | MIT | Hugging Face, ajustado a sentimiento en español |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dvvitta/sentiment-analisis | 124,4 M | no disponible | text-classification | no disponible | Hugging Face, 19 descargas |
+| bert-base-uncased | 110 M | 512 tokens | encoder general | Apache 2.0 | Hugging Face, ampliamente usado |
+| pysentimiento/robertuito-sentiment-analysis | ~125 M | 128 tokens | sentimiento en español | MIT (según su model card pública) | Hugging Face, muy usado |
+| finiteautomata/beto-sentiment-analysis | ~110 M | 512 tokens | sentimiento en español | no verificada en esta ficha | Hugging Face |
 
-La comparación con `robertu/robertuito` es la más directa por dominio (sentimiento en castellano), pero no se dispone de métricas de `dvvitta/sentiment-analisis` para contrastar rendimiento. La ventaja de los alternativos es la documentación completa y licencias claras.
+La comparación con bert-base-uncased es la más directa por arquitectura y tamaño; las alternativas en español (RoBERTuito, BETO) son las referencias habituales para análisis de sentimiento en castellano, aunque sus cifras concretas no se han verificado en la información proporcionada para esta ficha.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay información sobre datos de entrenamiento, sesgos, métricas ni uso previsto, lo que impide evaluar su idoneidad en producción.
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de integrarlo en un producto.
-- Idioma no confirmado: aunque el identificador sugiere castellano, no hay declaración formal; el rendimiento en otros idiomas es desconocido.
-- Riesgo de alucinación y sesgos: inherente a cualquier clasificador entrenado con datos no documentados; no se puede auditar la composición del corpus.
-- Sin métricas de validación: no hay forma de saber si el modelo está correctamente ajustado para análisis de sentimiento o si la cabeza de clasificación está entrenada.
-- Cero tracción comunitaria (0 descargas, 0 likes): sin evidencia de uso real ni reportes de terceros.
-- Fecha de creación futura (2026-11-02) en los metadatos: posible anomalía del repositorio que conviene verificar antes de confiar en él.
-- No apto para generación de texto, agentes ni tareas que requieran contexto largo más allá de los 512 tokens típicos de BERT.
+- La model card es la plantilla autogenerada; no hay información sobre sesgos, datos de entrenamiento ni evaluación, lo que impide auditar el modelo.
+- Riesgo elevado de alucinación o clasificación errónea en dominios alejados de los datos de entrenamiento, que se desconocen.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; en ausencia de licencia explícita, se debe contactar con el autor antes de cualquier despliegue en producción.
+- Idiomas no confirmados: el nombre sugiere español, pero no hay garantía documental; conviene probar con muestras representativas antes de asumir un rendimiento multilingüe.
+- Longitud de contexto no documentada: si se hereda la configuración estándar de BERT, los textos largos se truncarían a 512 tokens.
+- Popularidad muy baja (19 descargas, 0 likes) y sin historial de mantenimiento más allá de dos actualizaciones en noviembre de 2026: no hay comunidad que haya validado el checkpoint.
+- No apto para generación de texto, razonamiento, código ni tareas agénticas; es exclusivamente un clasificador.
+- Cualquier uso en producción requiere una evaluación propia con un conjunto de validación etiquetado y un seguimiento de la deriva de las predicciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dvvitta/sentiment-analisis
 - Paper de referencia citado en los tags (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Documentación de BERT en transformers: https://huggingface.co/docs/transformers/model_doc/bert
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Documentación de transformers: https://huggingface.co/docs/transformers
+- Text Embeddings Inference: https://huggingface.co/docs/text-embeddings-inference
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact

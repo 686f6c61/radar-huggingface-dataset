@@ -2,49 +2,50 @@
 
 ## Resumen
 
-SwitchXL-Think-SmolLM3-3B-i1-GGUF es una recuantización en formato GGUF del modelo SwitchXL-Think-SmolLM3-3B, publicado por el usuario mradermacher en Hugging Face. El modelo original procede del Barcelona Supercomputing Center (BSC-LT), y esta versión concreta aplica cuantización con imatrix (matriz de importancia) sobre los pesos originales para reducir el espacio en disco y los requisitos de memoria, manteniendo la mayor parte de la calidad del modelo base.
+SwitchXL-Think-SmolLM3-3B-i1-GGUF es la versión cuantizada en formato GGUF del modelo BSC-LT/SwitchXL-Think-SmolLM3-3B, un modelo de 3.075.098.624 parámetros (aproximadamente 3B) desarrollado por el Barcelona Supercomputing Center (BSC-LT) y cuantizado por mradermacher. El modelo está orientado al razonamiento con cadena de pensamiento (chain-of-thought) y presenta una característica singular: la capacidad de conmutar el idioma del razonamiento, lo que permite al modelo pensar en un idioma distinto al de la respuesta final.
 
-El modelo base pertenece a la familia SmolLM3 de 3.000 millones de parámetros, un transformer denso con modo de razonamiento explícito (etiquetas think) y soporte multilingüe. El sufijo "SwitchXL" indica que el BSC ha aplicado algún tipo de ajuste fino o destilación sobre el modelo base para adaptarlo a una tarea concreta, aunque la model card disponible no detalla ese proceso.
+El modelo se ha afinado mediante SFT (supervised fine-tuning) sobre el dataset toroe/ReasonXL-SFT y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. Su tamaño compacto de 3B parámetros lo hace apto para despliegue en hardware de consumo, especialmente en las cuantizaciones más agresivas que reducen el peso a menos de 2 GB.
 
-La relevancia de esta ficha es limitada: el repositorio tiene cero descargas y cero likes, el tamaño del repo aparece como 0.0 GB y la licencia y los idiomas no están declarados. Se trata de un artefacto de cuantización reciente (diciembre de 2026) sin benchmarks publicados ni documentación adicional más allá de la lista de cuantizaciones generadas.
+Esta ficha se centra en la versión cuantizada i1 (imatrix) publicada por mradermacher, que ofrece un abanico de cuantizaciones desde IQ1_S (0,9 GB) hasta Q6_K (2,6 GB), permitiendo ajustar el equilibrio entre calidad y requisitos de memoria según el hardware disponible.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de SmolLM3) |
-| Parámetros totales | 3.000 millones (modelo base); el dato safetensors del repo GGUF indica 1.680.588 tensores/entradas, no parámetros del modelo |
-| Parámetros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer (basado en SmolLM3, según el nombre del modelo base) |
+| Parámetros totales | 3.075.098.624 (aproximadamente 3B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix) |
+| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas i1/imatrix) |
+| Idiomas soportados | en (inglés, según la model card); el tag "multilingual" sugiere capacidades adicionales no detalladas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 3.000 millones de parámetros de la familia SmolLM3, que incorpora un modo de razonamiento explícito mediante etiquetas think. El repositorio aquí descrito no contiene el modelo original, sino las cuantizaciones GGUF generadas por mradermacher a partir de los pesos de BSC-LT/SwitchXL-Think-SmolLM3-3B, empleando cuantización ponderada con imatrix (matriz de importancia) para preservar mejor la calidad en los rangos bajos de bits.
+El modelo base es BSC-LT/SwitchXL-Think-SmolLM3-3B, construido sobre la arquitectura SmolLM3 (un transformer decoder-only de la familia SmolLM). El nombre "SwitchXL-Think" y el tag "switchable-reasoning-language" indican que el modelo incorpora un mecanismo de conmutación del idioma de razonamiento: puede generar la cadena de pensamiento en un idioma y la respuesta final en otro, una técnica útil para mejorar el rendimiento en tareas de razonamiento cuando el idioma de destino no es el óptimo para el pensamiento.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el proceso de ajuste (RLHF, DPO u otro) ni las innovaciones técnicas del modelo base. La model card del repositorio de cuantización solo incluye metadatos de la herramienta de conversión (quantize_version 2, output_tensor_quantised 1, convert_type hf, etiqueta nicoboss) y la lista de cuantizaciones generadas. El ajuste "SwitchXL" aplicado por el BSC no está documentado en la información disponible.
+El entrenamiento se realizó mediante SFT sobre el dataset toroe/ReasonXL-SFT, que presumiblemente contiene ejemplos de razonamiento con cadena de pensamiento. No se dispone de información sobre el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. La cuantización i1 utiliza un fichero imatrix (matriz de importancia) para ponderar los pesos durante la cuantización, lo que mejora la calidad respecto a cuantizaciones estáticas del mismo tamaño.
 
 ## Capacidades
 
-- Generación de texto en modo estándar y en modo de razonamiento explícito (etiquetas think), heredado del modelo base SmolLM3.
-- Razonamiento multi-paso y resolución de problemas, presumiblemente orientado por el sufijo "Think".
-- Generación de código y matemáticas, capacidades habituales en la familia SmolLM3, aunque no verificadas para este ajuste concreto.
-- Soporte multilingüe: no confirmado en la información disponible.
-- Tool calling / function calling: no confirmado.
-- Capacidades de agente: no confirmadas.
-- Capacidades de visión o audio: no disponibles (el repositorio no incluye proyector multimodal; la lista de cuantizaciones no menciona mmproj).
+- Generación de texto con razonamiento explícito mediante cadena de pensamiento (chain-of-thought), incluyendo etiquetas think para delimitar el razonamiento interno.
+- Conmutación del idioma de razonamiento: el modelo puede pensar en un idioma y responder en otro (switchable-reasoning-language).
+- Capacidades multilingües (según el tag "multilingual", aunque la model card solo declara inglés de forma explícita).
+- Ajuste fino supervisado (SFT) orientado a tareas de razonamiento.
+- Conversación multi-turno (tag "conversational").
+- Compatible con endpoints (tag "endpoints_compatible").
+- No se dispone de información sobre soporte de tool calling, function calling, agentes, visión o audio.
 
 ## Casos de uso
 
-- Despliegue en entornos con memoria limitada: las cuantizaciones Q4_K_M o IQ4_XS permiten ejecutar un modelo de 3.000 millones de parámetros en GPUs de consumo con 4-6 GB de VRAM, útil para prototipos locales.
-- Experimentación con razonamiento explícito: el modo think permite probar cadenas de razonamiento en tareas de matemáticas o lógica sin depender de APIs externas.
-- Evaluación comparativa de cuantizaciones: al ofrecer más de 20 variantes (desde IQ1_S hasta Q6_K), sirve para medir la degradación de calidad según el nivel de compresión en un mismo modelo.
-- Investigación sobre ajustes del BSC: útil para quienes quieran estudiar el efecto del ajuste SwitchXL sobre SmolLM3 en tareas específicas, comparándolo con el modelo base.
-- Generación de texto en local para pruebas de integración: con llama.cpp u Ollama se puede validar un pipeline de inferencia antes de migrar a un modelo mayor.
-- Docencia y demostraciones: el tamaño reducido y el formato GGUF facilitan ejecutar el modelo en portátiles para clases o talleres sobre cuantización y razonamiento.
+- Razonamiento matemático y lógico en entornos con recursos limitados: el modelo puede resolver problemas paso a paso gracias a su cadena de pensamiento, y su tamaño de 3B permite ejecutarlo en una GPU de consumo con cuantizaciones Q4_K_M (2,0 GB).
+- Asistente de razonamiento multilingüe: la capacidad de conmutar el idioma de razonamiento permite al modelo pensar en inglés (idioma para el que fue entrenado) y responder en otro idioma, útil para usuarios que necesitan respuestas en su lengua materna con calidad de razonamiento óptima.
+- Despliegue en dispositivos edge o portátiles: con cuantizaciones IQ2 o Q3 (1,0-1,8 GB), el modelo cabe en memoria de sistemas con poca VRAM o incluso en CPU, permitiendo asistentes locales sin conexión.
+- Prototipado rápido de pipelines de razonamiento: al ser un GGUF compatible con llama.cpp y Ollama, se puede integrar en prototipos de agentes o cadenas de razonamiento sin necesidad de infraestructura de GPU dedicada.
+- Educación y tutoría automatizada: el modelo puede explicar su razonamiento paso a paso, lo que resulta útil para generar explicaciones didácticas en matemáticas o lógica.
+- Investigación en conmutación de idioma de razonamiento: el modelo sirve como banco de pruebas para estudiar cómo afecta el idioma del chain-of-thought a la calidad de la respuesta final en modelos pequeños.
+- Generación de contenido conversacional en inglés: gracias a su ajuste SFT conversacional, puede emplearse en chatbots de dominio general con requisitos de hardware mínimos.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +53,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 3.000 millones de parámetros en GGUF):
-  - IQ1_S / IQ2_XXS: aproximadamente 1,5-2 GB.
-  - Q4_K_M / IQ4_XS: aproximadamente 2,5-3,5 GB.
-  - Q6_K: aproximadamente 4-5 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100 o H100 solo si se sirven muchas peticiones concurrentes.
-- Cabe en GPU de consumo: sí, desde GPUs con 4 GB de VRAM en cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; vLLM y TGI solo con soporte GGUF experimental o conversión previa a safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 1,0 GB (IQ1_S/IQ2_XXS) y 3,0 GB (Q6_K) aproximadamente, incluyendo overhead de contexto y KV cache; las cuantizaciones Q4_K_M (2,0 GB) son el punto de equilibrio recomendado.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas, aunque para un modelo de 3B las consumer GPU son suficientes.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); las cuantizaciones IQ2/IQ3 pueden ejecutarse incluso en iGPU o CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; también es posible usar vLLM o TGI con el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SwitchXL-Think-SmolLM3-3B-i1-GGUF | 3.000 M | no disponible | no disponible | GGUF | Cuantización comunitaria con imatrix; sin benchmarks |
-| SmolLM3-3B (HuggingFaceTB) | 3.000 M | 32.768 tokens (modelo base) | Apache 2.0 (modelo base) | safetensors, GGUF | Modelo original con documentación completa y benchmarks |
-| Qwen2.5-3B-Instruct | 3.000 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Alternativa consolidada con amplia documentación |
-| Llama-3.2-3B-Instruct | 3.000 M | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Contexto largo y ecosistema amplio |
+| SwitchXL-Think-SmolLM3-3B-i1-GGUF (este) | 3,07B | no disponible | Apache 2.0 | GGUF (i1) | Razonamiento con conmutación de idioma |
+| SmolLM3-3B (base) | 3B | no disponible | Apache 2.0 | safetensors | Modelo base de HuggingFaceTB; sin ajuste de razonamiento específico |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Modelo instruct multilingüe con contexto largo |
+| Llama-3.2-3B-Instruct | 3,21B | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Modelo instruct con contexto muy largo y licencia restrictiva |
 
-La comparativa se basa en los modelos base de referencia; los datos de contexto y licencia del modelo aquí descrito no están disponibles, por lo que la comparación directa es parcial.
+No se dispone de datos de rendimiento comparativo (benchmarks) para este modelo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; hay que consultar la licencia del modelo base (BSC-LT/SwitchXL-Think-SmolLM3-3B) antes de usarlo en producción.
-- Repositorio sin tracción: cero descargas y cero likes, lo que reduce la validación comunitaria y el soporte disponible.
-- Sin benchmarks: no hay evidencia publicada de la calidad del ajuste SwitchXL ni de la degradación por cuantización.
-- Riesgo de alucinación: inherente a los modelos de 3.000 millones de parámetros, especialmente en cuantizaciones de 1-2 bits (IQ1_S, IQ2_XXS), donde la pérdida de calidad es mayor.
-- Idiomas no confirmados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
-- Contexto no documentado: se desconoce la ventana efectiva del ajuste, lo que impide planificar conversaciones de contexto largo.
-- Cuantizaciones muy bajas (IQ1, IQ2) pueden degradar gravemente el modo de razonamiento; se recomienda Q4_K_M o superior para tareas que requieran cadenas de pensamiento fiables.
-- El dato de "parámetros totales" del repo (1.680.588) corresponde a entradas de safetensors, no a parámetros del modelo; no debe interpretarse como el tamaño real.
+- Sesgos conocidos: no se documentan sesgos específicos en la model card; al derivar de un modelo base entrenado con datos web, es probable que herede sesgos presentes en dichos datos.
+- Riesgo de alucinación: como todo modelo de lenguaje, puede generar información falsa o inventada, especialmente en tareas de razonamiento complejo o con contexto limitado.
+- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el único idioma declarado explícitamente es el inglés, aunque el tag "multilingual" sugiere capacidades adicionales no verificadas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base podría tener condiciones adicionales no reflejadas en esta cuantización.
+- Caveats para producción: las cuantizaciones de baja precisión (IQ1, IQ2, Q2_K) degradan notablemente la calidad; para producción se recomienda Q4_K_M o superior. La cuantización i1 con imatrix mejora la calidad respecto a cuantizaciones estáticas, pero no elimina la pérdida inherente a la cuantización.
+- El modelo es una cuantización de terceros (mradermacher), no una publicación oficial del BSC-LT; para uso crítico se recomienda validar contra el modelo base en safetensors.
 
 ## Enlaces
 
-- Repositorio de cuantización: https://huggingface.co/mradermacher/SwitchXL-Think-SmolLM3-3B-i1-GGUF
+- Hugging Face (esta cuantización): https://huggingface.co/mradermacher/SwitchXL-Think-SmolLM3-3B-i1-GGUF
 - Modelo base: https://huggingface.co/BSC-LT/SwitchXL-Think-SmolLM3-3B
-- Familia SmolLM3 (referencia): https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Herramienta de cuantización de mradermacher: no disponible en la información proporcionada.
+- Cuantizaciones estáticas del mismo autor: https://huggingface.co/mradermacher/SwitchXL-Think-SmolLM3-3B-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#SwitchXL-Think-SmolLM3-3B-i1-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/toroe/ReasonXL-SFT
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelo del autor: https://huggi (enlace truncado en la información disponible)

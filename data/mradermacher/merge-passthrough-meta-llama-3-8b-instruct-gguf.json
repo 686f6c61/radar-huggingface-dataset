@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/merge-passthrough-Meta-Llama-3-8B-Instruct-GGUF",
+  "slug": "mradermacher-merge-passthrough-meta-llama-3-8b-instruct-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/merge-passthrough-Meta-Llama-3-8B-Instruct-GGUF",
+  "created_at": "2024-12-27T09:59:14.000Z",
+  "updated_at": "2026-12-08T15:42:01.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "license:llama3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": 7594037248,
+  "parameters_human": "7.59B",
+  "storage_bytes": 67944156928,
+  "storage_human": "67.9 GB",
+  "context_length": 8192,
+  "base_model": "wassemgtk/merge-passthrough-Meta-Llama-3-8B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

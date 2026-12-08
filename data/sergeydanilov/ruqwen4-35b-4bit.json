@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SergeyDanilov/ruqwen4-35B-4bit",
+  "slug": "sergeydanilov-ruqwen4-35b-4bit",
+  "author": "SergeyDanilov",
+  "url": "https://huggingface.co/SergeyDanilov/ruqwen4-35B-4bit",
+  "created_at": "2026-12-08T16:43:21.000Z",
+  "updated_at": "2026-12-08T16:51:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "4-bit",
+    "moe",
+    "russian",
+    "ru",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 36075352160,
+  "storage_human": "36.1 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

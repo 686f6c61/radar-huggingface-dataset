@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "glenn6779/online-shoppers-purchasing-intention",
+  "slug": "glenn6779-online-shoppers-purchasing-intention",
+  "author": "glenn6779",
+  "url": "https://huggingface.co/glenn6779/online-shoppers-purchasing-intention",
+  "created_at": "2026-12-08T13:48:45.000Z",
+  "updated_at": "2026-12-08T13:48:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "tabular",
+    "classification",
+    "e-commerce",
+    "id",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sudoku: Jetzt gratis online spielen | 20 Minuten",
+      "url": "https://spiele.20min.ch/sudoku/",
+      "snippet": "Sudoku kostenlos online spielen Beim beliebten Sudoku die fehlenden Zahlen finden auf 20 Minuten.ch Spiele jetzt Sudoku gratis …Read more"
+    },
+    {
+      "title": "Solitaire: Jetzt gratis online spielen | 20 Minuten",
+      "url": "https://spiele.20min.ch/solitaire/",
+      "snippet": "Solitaire online kostenlos spielen Logik und Entspannung mit den Kartendecks auf 20 Minuten.ch Spiele jetzt Solitaire gratis und …Read more"
+    }
+  ]
+}

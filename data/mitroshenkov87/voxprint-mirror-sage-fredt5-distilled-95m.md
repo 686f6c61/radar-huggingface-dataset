@@ -2,62 +2,58 @@
 
 ## Resumen
 
-El modelo `Mitroshenkov87/voxprint-mirror-sage-fredt5-distilled-95m` es un espejo (mirror) sin modificaciones del modelo `ai-forever/sage-fredt5-distilled-95m`, publicado por el usuario Mitroshenkov87 como fuente de descarga alternativa para la aplicacion de clonacion de voz y audiolibros Voxprint. No se trata de un modelo nuevo ni de un fine-tuning: los archivos son byte a byte identicos a los del commit `ed51b4a46603931380951a3d8456685c9215864f` del repositorio original, y lo unico que cambia es la model card (README).
+voxprint-mirror-sage-fredt5-distilled-95m es un espejo (mirror) sin modificaciones del modelo ai-forever/sage-fredt5-distilled-95m, publicado por el usuario Mitroshenkov87 como fuente de descarga alternativa para la aplicación de clonación de voz y audiolibros Voxprint. No se trata de un modelo nuevo: los pesos son idénticos byte a byte al commit `ed51b4a46603931380951a3d8456685c9215864f` del repositorio original, y solo difiere la model card.
 
-El modelo subyacente es un corrector ortografico, de puntuacion y de uso de mayusculas para ruso. Su tarea es normalizar texto con errores tipograficos, faltas de ortografia y puntuacion deficiente segun la norma del idioma ruso. Es una version destilada del modelo original basado en la arquitectura FRED-T5-1.7B, con 95.634.816 parametros totales (aproximadamente 95,6 millones) y un peso de repositorio de 0,4 GB.
+El modelo subyacente es un corrector ortográfico y de puntuación para ruso, destilado a partir de la arquitectura FRED-T5-1.7B. Su función es normalizar el texto llevando todas las palabras a la norma del ruso: corrige erratas, errores ortográficos, mayúsculas y puntuación. Con 95,6 millones de parámetros y un tamaño de repositorio de 0,4 GB, está pensado para ejecutarse en entornos con recursos limitados, como aplicaciones de escritorio o pipelines de preprocesado de texto.
 
-Su relevancia practica es doble: por un lado, ofrece una alternativa ligera (95,6 M de parametros frente a los 1.700 M del modelo original) para tareas de post-procesado de texto ruso con un coste computacional bajo; por otro, el espejo garantiza disponibilidad de descarga para la aplicacion Voxprint. La licencia es MIT, lo que permite uso comercial sin restricciones adicionales mas alla de la atribucion.
+Es relevante para desarrolladores que necesiten un corrector ruso ligero y autoalojado con licencia MIT, especialmente en flujos donde el texto se procesa antes de la síntesis de voz o de la generación de subtítulos, y donde no se quiere depender de APIs externas de modelos generativos grandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FRED-T5 (transformer encoder-decoder basado en T5); version destilada |
-| Parametros totales | 95.634.816 (aproximadamente 95,6 M) |
+| Arquitectura | T5 (FRED-T5, encoder-decoder), destilada |
+| Parametros totales | 95.634.816 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene safetensors) |
-| Idiomas soportados | Ruso (el modelo normaliza texto en ruso; el campo de idiomas del repositorio figura como no disponible) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF no publicada en el repo) |
+| Idiomas soportados | ruso |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0,4 GB |
-| Modelo base | ai-forever/sage-fredt5-distilled-95m |
-| Commit replicado | ed51b4a46603931380951a3d8456685c9215864f |
-| Tipo de repositorio | espejo sin modificaciones (mirror) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es FRED-T5, una familia de modelos encoder-decoder de tipo transformer derivada de T5 y adaptada por el equipo de ai-forever para el idioma ruso. El modelo aqui descrito es una destilacion: el modelo original tenia 1.700 millones de parametros (FRED-T5-1.7B) y esta version reduce el tamano hasta los 95,6 millones de parametros manteniendo la tarea de correccion. El objetivo de la destilacion es permitir inferencia en entornos con recursos limitados, a costa de una perdida de calidad medible (los F1 son entre 5 y 10 puntos inferiores a los del servicio `sage-ai-service` de la misma familia).
+El modelo es una versión destilada de la arquitectura FRED-T5-1.7B, un transformer encoder-decoder de tipo T5 adaptado al ruso. El modelo original de 1.700 millones de parámetros se comprime hasta 95,6 millones, lo que reduce el coste de inferencia en más de un orden de magnitud manteniendo la tarea especializada de corrección.
 
-El corpus de entrenamiento se construyo con errores "artificiales": se partio de la Wikipedia en ruso y de transcripciones de videos en ruso, y posteriormente se introdujeron erratas y errores ortograficos de forma automatica mediante la libreria SAGE (ai-forever/sage). No se especifica en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El corpus de entrenamiento se construyó a partir de la Wikipedia en ruso y de transcripciones de vídeos en ruso, sobre los que se introdujeron errores ortográficos y tipográficos de forma automática mediante la librería SAGE del propio equipo ai-forever. Este enfoque de generación sintética de errores permite cubrir una amplia variedad de tipos de fallo (ortografía, puntuación, mayúsculas) sin depender de corpus anotados manualmente. No se especifican en la información disponible el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Correccion de erratas y faltas de ortografia en ruso, llevando las palabras a la norma del idioma.
-- Normalizacion de puntuacion: insercion y correccion de comas, guiones, signos de interrogacion y puntuacion de cierre.
-- Correccion de uso de mayusculas y minusculas (nombres propios, inicios de frase, siglas).
-- Procesamiento de texto procedente de dominios heterogeneos: redes sociales, prensa, subtitulos, documentos normativos, literatura, historiales medicos y mensajes de commit de GitHub.
-- Reescritura de frases largas con puntuacion deficiente, como se observa en los ejemplos de la model card.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documenta capacidad de generacion de texto libre, codigo, matematicas ni vision; es un modelo especializado de post-edicion.
+- Corrección ortográfica en ruso: normaliza erratas y errores de escritura.
+- Corrección de puntuación: inserta y corrige comas, guiones y signos de cierre.
+- Normalización de mayúsculas y minúsculas.
+- Corrección de erratas en dominios específicos (textos médicos, commits de GitHub, redes sociales, subtítulos).
+- Generación de texto condicionada a la tarea de corrección (modelo seq2seq, no chat).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al ruso según la model card.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Normalizacion de transcripciones automaticas: en una aplicacion de audiolibros o de voz a texto, el modelo limpia las erratas y la puntuacion que produce el sistema de reconocimiento de voz antes de publicar el texto final, como hace Voxprint en su flujo de trabajo.
-- Preprocesado de corpus rusos para entrenamiento: limpiar texto extraido de redes sociales, foros o web abierta antes de usarlo como dataset, reduciendo ruido ortografico sin intervencion manual.
-- Correccion de mensajes de commit y documentacion tecnica: el modelo esta evaluado especificamente en GitHubTypoCorpusRu, por lo que es aplicable a la revision de textos tecnicos en ruso antes de integrarlos en un repositorio.
-- Limpieza de historiales clinicos: dado su rendimiento en MedSpellChecker, puede emplearse para normalizar anamnesis y notas medicas en ruso, siempre con supervision humana por el riesgo asociado al dominio sanitario.
-- Moderacion y mejora de contenido generado por usuarios: normalizar comentarios y resenas antes de publicarlos o de analizarlos con otras herramientas de NLP.
-- Post-procesado de salidas de otros modelos: cadena en la que un LLM genera texto en ruso y este corrector de 95,6 M de parametros actua como etapa final de limpieza ortografica y de puntuacion.
-- Procesamiento por lotes en entornos con pocos recursos: al ocupar 0,4 GB en disco y ser ejecutable en CPU, permite normalizar grandes volumenes de texto sin GPU dedicada.
-- Integracion en pipelines de audiolibros: dado que el espejo existe precisamente como fuente de descarga de respaldo, encaja en flujos donde la disponibilidad del artefacto es critica.
+- Preprocesado de texto para síntesis de voz: en la aplicación Voxprint, el modelo normaliza el texto de entrada antes de pasarlo al motor de TTS, evitando que erratas y puntuación incorrecta generen pronunciaciones erróneas.
+- Corrección de subtítulos automáticos: los subtítulos generados por ASR en ruso suelen carecer de puntuación y mayúsculas; el modelo los restaura en una pasada con un coste de cómputo muy bajo.
+- Limpieza de transcripciones de vídeo: útil para pipelines que procesan transcripciones de YouTube u otras plataformas y necesitan texto legible para indexación o búsqueda.
+- Normalización de reseñas y redes sociales: el modelo está evaluado en MultidomainGold, que incluye reseñas y redes sociales, por lo que puede usarse para limpiar texto generado por usuarios antes de análisis de sentimiento o moderación.
+- Corrección de documentación médica: con resultados evaluados en MedSpellChecker, puede asistir en la normalización de anamnesis y notas clínicas en ruso, siempre con revisión humana.
+- Limpieza de mensajes de commit: evaluado en GitHubTypoCorpusRu, sirve para normalizar descripciones de commits y mensajes de issues antes de su publicación o análisis.
+- Preprocesado en pipelines de datos: al ser un modelo de 95 M de parámetros, puede ejecutarse en CPU o GPU de gama baja para corregir grandes volúmenes de texto por lotes.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card original del modelo `ai-forever/sage-fredt5-distilled-95m`. Se comparan con el servicio `sage-ai-service` de la misma familia y con GPT-3.5-turbo y GPT-4. Todos los valores son F1.
+Los datos publicados en la model card original comparan el modelo con sage-ai-service, gpt-3.5-turbo y gpt-4. Se muestran las métricas F1 de ortografía, puntuación y mayúsculas.
 
-| Dataset | Modelo | F1 (ortografia) | F1 (puntuacion) | F1 (mayusculas) |
+| Dataset | Modelo | F1 (spell) | F1 (punc) | F1 (case) |
 |---|---|---|---|---|
 | RUSpellRU | sage-fredt5-distilled-95m | 78,9 | 83,6 | 93,5 |
 | RUSpellRU | sage-ai-service | 88,2 | 88,4 | 95,6 |
@@ -76,51 +72,46 @@ Los datos siguientes proceden de la model card original del modelo `ai-forever/s
 | GitHubTypoCorpusRu | gpt-3.5-turbo | 29,4 | 28,7 | 25,3 |
 | GitHubTypoCorpusRu | gpt-4 | 35,7 | 38,2 | 30,2 |
 
-La model card tambien publica las metricas de precision y recall completas por dataset, ademas de estos valores de F1. Los resultados muestran que, con 95,6 M de parametros, el modelo destilado supera a GPT-3.5-turbo y, en tareas de ortografia, tambien a GPT-4 en varios de los corpus evaluados, aunque queda por debajo del servicio `sage-ai-service` en todos los conjuntos.
+El modelo destilado supera a gpt-3.5-turbo y a gpt-4 en F1 de ortografía en los cuatro conjuntos, y queda por debajo de sage-ai-service, que es el servicio completo del que se destila. En GitHubTypoCorpusRu el rendimiento es el más bajo de los cuatro conjuntos, especialmente en mayúsculas (F1 de 36,3).
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 0,4 GB solo para pesos, mas el consumo del runtime de PyTorch (del orden de 1-2 GB en total).
-- VRAM estimada en fp16 o bf16: aproximadamente 0,2 GB de pesos, tambien con overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; el modelo no requiere A100 ni H100. Una NVIDIA RTX 3060, RTX 4090 o incluso una GPU integrada moderna pueden ejecutarlo.
-- Compatibilidad con GPU de consumo: si, con margen amplio. Es probable que tambien funcione en CPU con latencias aceptables para procesamiento por lotes, dado el reducido numero de parametros.
-- Opciones de despliegue: al ser un modelo T5/FRED-T5 en safetensors, es compatible con la libreria `transformers` de Hugging Face y con servidores de inferencia basados en PyTorch como TGI. La informacion disponible no documenta soporte de llama.cpp, Ollama ni vLLM para este modelo concreto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con 95,6 M de parámetros en fp32, los pesos ocupan aproximadamente 0,38 GB; en fp16, unos 0,19 GB. La memoria total depende de la longitud de secuencia y del batch.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; también funciona en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1050, RTX 2060, RTX 4090, etc.) e incluso en CPU con latencia aceptable para lotes pequeños.
+- Opciones de despliegue: transformers (AutoTokenizer/AutoModelForSeq2SeqLM), ONNX Runtime, y potencialmente llama.cpp si se convierte a GGUF, aunque no se publican pesos GGUF en el repo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Licencia | Disponibilidad | F1 ortografia (RUSpellRU) |
+| Modelo | Parámetros | Contexto | F1 spell (RUSpellRU) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sage-fredt5-distilled-95m (este espejo) | 95,6 M | Correccion ortografica, puntuacion y mayusculas en ruso | MIT | Peso abierto en Hugging Face | 78,9 |
-| ai-forever/sage-fredt5-distilled-95m | 95,6 M | Identica | MIT | Peso abierto en Hugging Face | 78,9 |
-| sage-ai-service | no disponible | Identica | no disponible | Servicio (API) | 88,2 |
-| gpt-3.5-turbo | no disponible | Generacion general, se usa como referencia de correccion | Propietaria | API de pago | 42,7 |
-| gpt-4 | no disponible | Generacion general, se usa como referencia de correccion | Propietaria | API de pago | 64,0 |
+| sage-fredt5-distilled-95m (este mirror) | 95,6 M | no disponible | 78,9 | MIT | Hugging Face |
+| ai-forever/sage-fredt5-distilled-95m (original) | 95,6 M | no disponible | 78,9 | MIT | Hugging Face |
+| sage-ai-service | no disponible | no disponible | 88,2 | no disponible | servicio de ai-forever |
+| gpt-4 | no disponible | no disponible | 64,0 | propietaria | API de OpenAI |
+| gpt-3.5-turbo | no disponible | no disponible | 42,7 | propietaria | API de OpenAI |
 
-No se dispone de informacion sobre otras alternativas especificas de correccion ortografica en ruso con pesos abiertos en el material proporcionado.
+No se dispone de información sobre otros correctores rusos open source comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un espejo sin modificaciones. No ha sido validado de forma independiente por el autor del espejo ni se han publicado pruebas adicionales sobre esta copia concreta.
-- Idioma limitado al ruso. No hay evidencia de soporte para castellano ni para otros idiomas, y el campo de idiomas del repositorio figura como no disponible.
-- Rendimiento desigual por dominio: el F1 de ortografia cae hasta 52,7 en GitHubTypoCorpusRu y el de mayusculas hasta 36,3, muy por debajo de los valores obtenidos en RUSpellRU. En texto tecnico y en mensajes de commit la calidad es notablemente inferior.
-- Inferior al servicio `sage-ai-service` en todos los conjuntos evaluados, con diferencias de entre 5 y 10 puntos de F1.
-- Riesgo de sobrerreescritura: al ser un modelo generativo seq2seq, puede alterar fragmentos que ya eran correctos, especialmente en textos muy tecnicos, nombres propios poco frecuentes o terminologia especializada.
-- Riesgo de alucinacion: como cualquier modelo encoder-decoder generativo, puede introducir palabras o reescrituras no presentes en el texto original. No hay datos publicados sobre la tasa de este fenomeno.
-- No se documentan sesgos especificos, pero el corpus de entrenamiento (Wikipedia en ruso y transcripciones de video) puede introducir sesgos de dominio y de registro.
-- En dominios sensibles como el medico, el uso debe ir acompanado de supervision humana: el F1 de ortografia en MedSpellChecker es de 64,9 y el de mayusculas de 68,7.
-- La licencia MIT permite uso comercial y modificacion, pero exige mantener el aviso de copyright y la atribucion a los autores originales. El autor del espejo declara no estar afiliado a los autores del modelo original.
-- No se dispone de informacion sobre la longitud de contexto soportada, lo que obliga a verificar experimentalmente el comportamiento con entradas largas antes de usarlo en produccion.
-- Antes de desplegarlo, conviene comprobar la integridad de los archivos frente al manifiesto SHA-256 publicado en `infra/model_mirrors.json` del repositorio de Voxprint.
+- Solo soporta ruso; no está entrenado para otros idiomas.
+- El rendimiento cae en textos muy ruidosos o con jerga técnica: en GitHubTypoCorpusRu el F1 de mayúsculas es de 36,3.
+- Riesgo de sobrecorrección: al normalizar a la norma del ruso, puede alterar nombres propios, extranjerismos o términos técnicos que no sigan la norma.
+- Riesgo de alucinación: como modelo generativo seq2seq, puede introducir palabras o cambiar el sentido en fragmentos ambiguos, especialmente en entradas muy degradadas.
+- Es un espejo no oficial: el autor del mirror no está afiliado a ai-forever y no garantiza actualizaciones. Los pesos son idénticos al commit indicado, pero cualquier cambio posterior en el original no se reflejará aquí.
+- La licencia MIT permite uso comercial, pero la atribución corresponde a los autores originales de ai-forever.
+- No se especifican la longitud máxima de contexto ni los límites de tokens de entrada/salida en la información disponible; conviene validar el comportamiento con secuencias largas antes de usarlo en producción.
+- No dispone de tool calling ni de modo agente; es un modelo de tarea única (corrección de texto).
 
 ## Enlaces
 
-- Repositorio del espejo en Hugging Face: https://huggingface.co/Mitroshenkov87/voxprint-mirror-sage-fredt5-distilled-95m
-- Repositorio original del modelo: https://huggingface.co/ai-forever/sage-fredt5-distilled-95m
-- Modelo base de la arquitectura: https://huggingface.co/ai-forever/FRED-T5-1.7B
-- Libreria SAGE: https://github.com/ai-forever/sage
-- Repositorio de la aplicacion Voxprint: https://github.com/Mitroshenkov87/voxprint
-- Anuncio de la libreria SAGE en DataFest 2023: https://youtu.be/yFfkV0Qjuu0
-- Paper sobre metodos de generacion sintetica de errores (Dialogue 2023): https://www.dialog-21.ru/media/5914/martynovnplusetal056.pdf
-- Paper de SAGE en EACL 2024: https://aclanthology.org/2024.findings-eacl.10/
-- La busqueda web realizada no devolvio resultados relacionados con este modelo; los enlaces encontrados correspondian a un monumento historico sin relacion con el contenido de la ficha.
+- Mirror en Hugging Face: https://huggingface.co/Mitroshenkov87/voxprint-mirror-sage-fredt5-distilled-95m
+- Modelo original: https://huggingface.co/ai-forever/sage-fredt5-distilled-95m
+- Repositorio Voxprint: https://github.com/Mitroshenkov87/voxprint
+- Arquitectura base FRED-T5-1.7B: https://huggingface.co/ai-forever/FRED-T5-1.7B
+- Librería SAGE: https://github.com/ai-forever/sage
+- Anuncio de SAGE en DataFest 2023: https://youtu.be/yFfkV0Qjuu0
+- Paper sobre generación sintética de errores (Dialogue 2023): https://www.dialog-21.ru/media/5914/martynovnplusetal056.pdf
+- Paper SAGE en EACL 2024: https://aclanthology.org/2024.findings-eacl.10/

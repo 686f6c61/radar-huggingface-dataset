@@ -1,92 +1,99 @@
 # Beeam9/ko-receipt-ppocrv5-rec
 
 ## Resumen
-`Beeam9/ko-receipt-ppocrv5-rec` es un modelo de reconocimiento de texto (text recognition) especializado en tickets térmicos coreanos capturados con teléfono móvil. Lo desarrolla el usuario Beeam9 y parte del reconocedor oficial `korean_PP-OCRv5_mobile_rec` de PaddleOCR, sobre el que aplica un ajuste fino (fine-tuning) orientado a las condiciones reales de captura con smartphone: bajo contraste, caracteres pequeños, reflejos y perspectivas inclinadas.
 
-El modelo no realiza detección de texto por sí solo: es un componente de reconocimiento que se combina con un detector (por defecto `PP-OCRv5_mobile_det`, opcionalmente `PP-OCRv6_medium_det`) dentro del stack PaddleOCR/PaddleX. Su relevancia radica en que aborda un caso de uso muy concreto y poco cubierto por los modelos OCR genéricos: la digitalización de tickets de compra coreanos para aplicaciones de gestión de gastos, contabilidad o fidelización.
+`ko-receipt-ppocrv5-rec` es un modelo de reconocimiento de texto (OCR) especializado en líneas de recibos térmicos coreanos fotografiados con smartphone. Lo desarrolla el usuario Beeam9 como un ajuste fino (fine-tuning) del reconocedor oficial `PaddlePaddle/korean_PP-OCRv5_mobile_rec`, parte de la familia PP-OCRv5 de PaddleOCR/PaddleX. El problema que aborda es concreto: los modelos OCR coreanos genéricos, e incluso los ajustados sobre datasets públicos de recibos limpios, fallan de forma severa ante las condiciones reales de captura móvil (bajo contraste térmico, papel arrugado, espaciado estrecho entre hangul y dígitos, maquetación multicolumna).
 
-El checkpoint publicado corresponde a `b1a_phone_only/epoch_10`, entrenado durante 10 épocas (1.520 pasos) partiendo de una interpolación WiSE-FT (`wise_round2/alpha_90`). La licencia es Apache 2.0, igual que el modelo base, y el repositorio incluye los pesos de inferencia de Paddle junto con un script de inferencia extremo a extremo.
+La versión 2.0 del modelo se entrena sobre 6.175 líneas verificadas manualmente procedentes de 326 recibos, sin fuga de datos entre particiones, y aplica técnicas como ausencia de aumentación de distorsión (`No-RecAug`), congelación de BatchNorm (`BN_L2 = 0.0`) y un ajuste posterior `WiSE-FT` con `alpha = 0.50`. El resultado es una reducción del error de extremo a extremo en recibos de tiendas no vistas hasta un CER sin espacios del 3,62 %, frente al 3,96 % de la versión anterior.
 
-## Especificaciones tecnicas
+Es relevante ahora porque demuestra que la adaptación de dominio sobre un reconocedor móvil pequeño (13,34 MB de pesos) puede igualar o superar el rendimiento de modelos genéricos mucho más pesados en una tarea vertical muy específica, manteniendo despliegue en CPU mediante ONNX Runtime. El modelo está pensado para integrarse en pipelines de digitalización de tickets y facturas coreanas, no como OCR de propósito general.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red de reconocimiento de texto de PP-OCRv5 (PaddleOCR/PaddleX); arquitectura neuronal concreta no detallada en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen de reconocimiento con altura fija de 48 px y ancho de entrenamiento de 320 px |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (ko) e inglés (en) |
+| Arquitectura | Reconocedor OCR PP-OCRv5 mobile (CNN + CTC), exportado a ONNX opset 17 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo image-to-text por línea; no hay ventana de tokens) |
+| Tipos de cuantización | FP32 (ONNX incluido); no se documentan otras variantes |
+| Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paddle inference (`inference.json`, `inference.pdiparams`, `inference.yml`) |
+| Formato de pesos | ONNX (`model.onnx`), PaddlePaddle (`inference.pdiparams`, 13,34 MB); diccionario en `inference.yml` |
 
 ## Arquitectura y entrenamiento
-El modelo es un reconocedor de texto del linaje PP-OCRv5 de PaddleOCR, derivado de la variante móvil (`PP-OCRv5_mobile_rec`, en su versión coreana). Se entrena sobre recortes de líneas de texto y produce la transcripción de cada línea; en el pipeline completo, el detector localiza las cajas de texto y este reconocedor las transcribe. La model card no detalla la arquitectura interna (tipo de backbone, módulo de atención o decodificador), por lo que ese dato queda como no disponible.
 
-El ajuste fino se realizó exclusivamente con datos de tickets capturados con smartphone, partiendo del checkpoint interpolado `wise_round2/alpha_90` (WiSE-FT, interpolación de pesos entre el modelo original y uno ajustado) y deteniéndose a las 10 épocas (1.520 pasos). Según el autor, entrenar más allá de 20 épocas provocaba sobreajuste y olvido de vocabulario de productos de tiendas no vistas; el checkpoint publicado busca el mejor equilibrio de generalización entre los conjuntos `val`, `test` y `holdout`. No se especifican el volumen del dataset de entrenamiento, la composición exacta ni si hubo etapas de RLHF/DPO (no aplicables en un modelo OCR).
+El modelo es un reconocedor de texto basado en la arquitectura PP-OCRv5 mobile de PaddleOCR, que combina un extractor de características convolucional ligero con una cabeza de decodificación CTC. No es un transformer generativo ni un modelo de lenguaje: procesa un recorte de imagen de una sola línea de texto y emite la secuencia de caracteres correspondiente. La exportación a ONNX (opset 17) permite ejecución en CPU con ONNX Runtime, y el autor reporta una coincidencia exacta del 100 % (880/880) entre las transcripciones de Paddle Inference 3.2.2 y ONNX Runtime 1.23.2 sobre recortes generales, de validación de recibos y sintéticos.
 
-Como innovación destacable, el autor documenta la combinación opcional con el detector `PP-OCRv6_medium_det` (con `limit_side_len=1600`, `unclip_ratio=1.479` y teselado SAHI), que eleva la recall de detección de dígitos sueltos pequeños del 68,9 % al 85,1 % (+16,2 puntos) en tickets verticales largos.
+El entrenamiento de la v2.0 parte del checkpoint `wise_round2/alpha_90/calibrated` (ya adaptado a recibos) y se ejecuta sobre 6.175 líneas verificadas manualmente de 326 recibos, sin fuga de ráfagas entre particiones. Las innovaciones técnicas declaradas son la eliminación de la aumentación de distorsión implícita (`RecAug: null`, etiquetada como `No-RecAug`), la congelación de las capas BatchNorm (`BN_L2 == 0.0`) y la aplicación posterior de `WiSE-FT` con `alpha = 0.50`, que combina los pesos ajustados con los del modelo base para preservar capacidades generales. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo OCR.
 
 ## Capacidades
-- Reconocimiento de texto (OCR) de líneas en imágenes de tickets térmicos coreanos, con salida de texto y puntuación de confianza por línea.
-- Transcripción bilingüe coreano-inglés, útil para tickets con nombres de producto o marcas en inglés.
-- Funciona como reconocedor independiente del detector: compatible con `PP-OCRv5_mobile_det` (por defecto) y con `PP-OCRv6_medium_det` (opcional).
-- Inferencia en CPU y GPU mediante PaddleOCR 3.x / PaddleX (`device="cpu"` o `device="gpu:0"`).
-- Integración con el ecosistema PaddleOCR: pipeline de detección + reconocimiento + clasificación de orientación de documento y de línea (estas dos últimas desactivables).
-- No dispone de tool calling, razonamiento multi-paso, agentes, visión general, audio ni modo de pensamiento: es un modelo puro de reconocimiento de texto.
+
+- Reconocimiento de texto en recortes de línea de imágenes de recibos térmicos coreanos capturados con smartphone.
+- Manejo de texto mixto coreano-inglés, incluyendo dígitos, signos de puntuación y símbolos monetarios (por ejemplo, `공급가액 12,345원`).
+- Lectura de líneas con espaciado estrecho entre hangul y dígitos, típico de recibos térmicos.
+- Funciona como componente de un pipeline mayor: el autor lo combina con el detector `PP-OCRv6_medium_det` y tiling SAHI para procesar fotos completas de recibos.
+- Inferencia en CPU con latencia baja (p50 de 10,00 ms y p95 de 35,19 ms por línea en un Ryzen 7 7800X3D).
+- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking: es un modelo puramente perceptivo de imagen a texto.
+- No tiene capacidades de visión general, audio ni comprensión semántica del documento.
 
 ## Casos de uso
-- Digitalización de tickets para apps de gestión de gastos: el reconocedor transcribe cada línea del ticket (producto, cantidad, precio) y la app agrega los importes; su ajuste a capturas con smartphone reduce errores frente a OCR genéricos en condiciones de baja calidad.
-- Automatización contable para pymes: procesamiento por lotes de fotografías de tickets coreanos en un pipeline PaddleOCR con detector + reconocedor, generando registros estructurados para el sistema contable.
-- Programas de fidelización y reembolsos: verificación automática de tickets enviados por usuarios mediante la transcripción de líneas y la confianza por línea, con umbral de aceptación configurable.
-- Extracción de datos para análisis de mercado: agregación de nombres de productos y precios de tickets de distintas tiendas para estudios de precios, aprovechando la mejora del autor en vocabulario de tiendas no vistas.
-- Digitalización de archivos históricos de tickets: conversión de lotes de tickets térmicos escaneados o fotografiados en texto indexable y buscable.
-- Despliegue en dispositivos con recursos limitados: al ser una variante móvil de PP-OCRv5 con inferencia en CPU, puede ejecutarse en servidores sin GPU o en entornos edge para preprocesar tickets antes de enviarlos a la nube.
-- Mejora de la recall en tickets largos: en tickets verticales con cantidades de un solo dígito, el emparejamiento con `PP-OCRv6_medium_det` y teselado SAHI permite recuperar dígitos que el detector móvil pierde.
+
+- Digitalización de tickets de compra coreanos: el modelo lee cada línea recortada por el detector y extrae importes, nombres de producto e impuestos; su especialización en recibos térmicos móviles reduce los errores en importes, críticos para contabilidad.
+- Automatización de gastos de empresa: integrado en un pipeline OCR + extracción de campos, permite procesar lotes de fotos de recibos enviadas por empleados y volcar los importes a un sistema de gestión de gastos, con la ventaja de que corre en CPU sin GPU dedicada.
+- Verificación de facturas y tickets en aplicaciones móviles: el modelo puede embeberse en el backend de una app de escaneo para transcribir líneas en el servidor con latencia de decenas de milisegundos por línea, suficiente para experiencia interactiva.
+- Conciliación bancaria y auditoría: al mejorar la coincidencia exacta de importes (amount exact match), el modelo sirve para cruzar tickets con extractos bancarios en procesos de auditoría interna o herramientas de finanzas personales.
+- Procesamiento por lotes en servidores modestos: al ser un modelo ONNX de 13,34 MB y FP32, puede desplegarse en contenedores sin GPU y escalar horizontalmente para digitalizar archivos históricos de recibos coreanos.
+- Investigación en adaptación de dominio OCR: el modelo y su model card documentan una progresión por etapas (modelo general, ajuste en dataset público, ajuste en dominio móvil) que sirve como referencia metodológica para fine-tuning de reconocedores en otros dominios verticales.
 
 ## Benchmarks y rendimiento
-Evaluación extremo a extremo con el detector oficial `PP-OCRv6_medium_det` sobre tickets térmicos coreanos capturados con smartphone. La línea base es el checkpoint `replay_bn_frozen/ep12`.
 
-| Split | Métrica | Baseline (`replay_bn_frozen/ep12`) | Este modelo (`b1a_ep10`) | Delta |
-|---|---|---|---|---|
-| Archive `val` (51 tickets, 1.438 líneas) | CER por línea con espacios | 1,97 % | 1,68 % | -0,29 pp |
-| Archive `val` (51 tickets, 1.438 líneas) | CER por línea sin espacios | 1,16 % | 1,03 % | -0,13 pp |
-| Archive `test` (51 tickets) | CER E2E `span_ns` sin espacios | 3,91 % | 3,71 % (495 / 13.341) | -0,20 pp |
-| Polygon `holdout` (25 tickets no vistos, 1.601 líneas) | CER 1:1 con espacios | 4,62 % (722 ediciones) | 4,12 % (643 ediciones) | -0,50 pp |
-| Polygon `holdout` (25 tickets no vistos, 1.601 líneas) | CER 1:1 sin espacios | 3,20 % (452 ediciones) | 3,15 % (445 ediciones) | -0,05 pp |
+Los datos publicados en la model card comparan generaciones del propio modelo y su base. No se han publicado comparaciones con modelos de terceros.
 
-Además, el autor reporta que la combinación con `PP-OCRv6_medium_det` (con `limit_side_len=1600`, `unclip_ratio=1.479` y SAHI) eleva la recall de detección de dígitos sueltos del 68,9 % al 85,1 %. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo OCR.
+| Etapa / modelo | KORIE val (1.785 recortes): CER / Line EM / Amount EM | Recortes reales de smartphone (1.444 líneas): CER / Line EM | E2E en recibos completos (OOD-Guard-25): CER sin espacios |
+|---|---|---|---|
+| Modelo general coreano sin ajustar (`korean_PP-OCRv5_mobile_rec`) | 30,87 % / 54,57 % / 50,82 % | no disponible | no disponible |
+| Ajustado en recibos públicos (KORIE Round-2) | 23,35 % / 74,34 % / 78,14 % | 6,35 % / 68,28 % | no disponible |
+| Primera adaptación a smartphone (`v1.0`) | 9,14 % (con enrutado por líneas) | 2,28 % / 84,63 % | 3,96 % (559 ediciones) |
+| `v2.0` (este modelo) | no disponible (especializado al 100 % en smartphone) | 2,43 % bruto / ~1,0 % sin espacios; 85,9 % EM estricto / 97,6 % precisión por carácter | 3,62 % (511 ediciones) |
+
+Métricas de despliegue ONNX en CPU (Ryzen 7 7800X3D, ONNX Runtime 1.23.2, FP32, batch 1, dos hilos intra-op, 160 líneas tras 12 calentamientos): coincidencia exacta Paddle-ONNX del 100 % (880/880), latencia p50 de 10,00 ms y p95 de 35,19 ms por línea, excluyendo preprocesado, detección y decodificación CTC.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible en la model card. Al ser una variante móvil de PP-OCRv5, el consumo es bajo y la inferencia en CPU está soportada explícitamente (`--device cpu`).
-- GPU recomendadas: no se especifican. Cualquier GPU compatible con PaddlePaddle (por ejemplo, series RTX o A100/H100) puede ejecutar la inferencia en modo `gpu:0`; el modelo no requiere hardware de gama alta.
-- GPU de consumo: sí, cabe en GPUs de consumo; también funciona en CPU, lo que lo hace apto para entornos sin acelerador.
-- Opciones de despliegue: PaddleOCR 3.x / PaddleX (API `PaddleOCR` con `text_recognition_model_dir`), script `predict.py` incluido en el repositorio y descarga de pesos con `huggingface_hub.snapshot_download`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada: no aplica en despliegue CPU; el modelo ONNX pesa 13,34 MB en FP32, por lo que en GPU ocuparía una fracción mínima de memoria (no documentada).
+- GPU recomendadas: no se documentan; el modelo está optimizado para CPU. Cualquier GPU consumer moderna podría ejecutarlo, pero no hay cifras publicadas.
+- Cabe en cualquier CPU de consumo: el benchmark se realizó en un AMD Ryzen 7 7800X3D sin GPU.
+- Opciones de despliegue: ONNX Runtime (versión validada 1.23.2) con el script `recognize_onnx.py` incluido; Paddle Inference 3.2.2 para los pesos PaddlePaddle; integración con el detector `PP-OCRv6_medium_det` y tiling SAHI para fotos completas.
+- Latencia y throughput: 10,00 ms p50 y 35,19 ms p95 por línea en CPU (batch 1, dos hilos). El throughput agregado no está publicado; con paralelización por hilos o procesos puede estimarse a partir de estas cifras, pero no hay medición oficial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Contexto / entrada | Rendimiento documentado |
+| Modelo | Tipo | Idiomas | Contexto / alcance | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Beeam9/ko-receipt-ppocrv5-rec` | Reconocedor OCR PP-OCRv5 móvil ajustado a tickets coreanos | ko, en | Apache 2.0 | Líneas de imagen, altura 48 px | CER 1,68 % (val, con espacios); 3,71 % E2E (test) |
-| `PaddlePaddle/PP-OCRv5_mobile_rec` (base) | Reconocedor OCR PP-OCRv5 móvil genérico | multilingüe (según variante) | Apache 2.0 | Líneas de imagen, altura 48 px | no disponible en la información proporcionada |
-| `korean_PP-OCRv5_mobile_rec` (base coreano) | Reconocedor OCR PP-OCRv5 móvil para coreano | ko | Apache 2.0 | Líneas de imagen, altura 48 px | no disponible en la información proporcionada |
-| `PaddlePaddle/PP-OCRv5_mobile_det` | Detector de texto (complementario, no comparable directamente) | no aplica | Apache 2.0 | Imágenes completas | no disponible en la información proporcionada |
+| `ko-receipt-ppocrv5-rec` (este) | OCR especializado en recibos coreanos móviles | ko, en | Línea de texto; pipeline con detector externo | Apache 2.0 | Hugging Face, ONNX + Paddle |
+| `PaddlePaddle/korean_PP-OCRv5_mobile_rec` | OCR general coreano | ko, en | Línea de texto | Apache 2.0 (según modelo base) | Hugging Face, Paddle |
+| `PaddlePaddle/PP-OCRv5_mobile_rec` (multilingüe) | OCR general multilingüe | varios | Línea de texto | Apache 2.0 (según modelo base) | Hugging Face, Paddle |
+| Tesseract coreano | OCR clásico | ko, en | Línea o bloque | Apache 2.0 | Repositorio upstream |
 
-La comparación directa con alternativas de otros ecosistemas (por ejemplo, TrOCR o modelos OCR de terceros) no está disponible en la información proporcionada.
+La comparación cuantitativa solo está disponible frente al modelo base y a las versiones previas del propio autor (ver tabla de benchmarks). No se han publicado resultados frente a Tesseract ni frente a otros reconocedores coreanos en la información disponible.
 
 ## Limitaciones y advertencias
-- Líneas muy anchas (W > 480 px con H = 48 px): la diferencia de proporción entre el entrenamiento a ancho fijo (320×48) y la inferencia a ancho natural provoca un CER sin espacios superior (3,90 %) frente a líneas normales (W ≤ 320 px, 2,82 %); afecta a números de tarjeta enmascarados y avisos largos.
-- Condiciones de captura extremas: arrugas fuertes, reflejos o sombras intensas y ángulos de rotación pronunciados degradan la precisión.
-- Sesgos conocidos: no documentados; al entrenarse con tickets de tiendas concretas, el vocabulario de productos de tiendas no vistas puede reconocerse peor (el autor mitiga esto deteniendo el entrenamiento a las 10 épocas).
-- Riesgo de alucinación: no aplica en el sentido de generación libre, pero el reconocedor puede producir transcripciones incorrectas en líneas de baja calidad; conviene usar las puntuaciones de confianza (`rec_scores`) para filtrar.
-- Limitaciones de idioma: solo coreano e inglés; no cubre otros alfabetos ni tickets en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con las obligaciones habituales de atribución y aviso de licencia.
-- Caveats para producción: el modelo es solo el reconocedor; requiere un detector compatible y un pipeline PaddleOCR correctamente configurado. El detector `PP-OCRv6_medium_det` no se incluye en el repositorio y debe descargarse por separado. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria independiente.
+
+- Modelo altamente especializado: solo reconoce líneas de texto; no detecta regiones ni comprende la estructura del recibo. Requiere un detector externo (por ejemplo, `PP-OCRv6_medium_det`) y lógica de enrutado para fotos completas.
+- Dominio restringido a recibos térmicos coreanos capturados con smartphone; su rendimiento en otros tipos de documento (facturas formales, formularios, carteles) no está evaluado y probablemente sea inferior al de un OCR general.
+- Idiomas limitados a coreano e inglés; no soporta otros alfabetos.
+- Riesgo de error en importes y dígitos: aunque el amount exact match es alto, sigue habiendo un CER sin espacios de aproximadamente el 1 % en líneas y un 3,62 % en extremo a extremo sobre tiendas no vistas; en producción conviene validar campos monetarios con comprobaciones adicionales.
+- El benchmark E2E se realizó sobre 25 recibos de tiendas no vistas (OOD-Guard-25), una muestra pequeña; la generalización a otros mercados, impresoras térmicas o calidades de cámara no está garantizada.
+- No se documentan sesgos demográficos ni lingüísticos más allá del dominio; al ser un modelo perceptivo, el riesgo principal es la alucinación de caracteres en imágenes de baja calidad, no sesgos sociales.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero exige conservar el aviso de licencia y no ofrece garantías; conviene revisar las condiciones del modelo base `korean_PP-OCRv5_mobile_rec` de PaddlePaddle.
+- El repositorio tiene un tamaño de 0,0 GB según Hugging Face y muy pocas descargas (44), lo que sugiere poca validación por parte de la comunidad; el autor es individual (Beeam9), no una organización consolidada.
+- La fecha de creación (2026-11-26) y actualización (2026-12-07) son futuras respecto a la fecha habitual de consulta; verificar la vigencia de los artefactos antes de usarlos en producción.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Beeam9/ko-receipt-ppocrv5-rec
-- Modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec
-- PaddleOCR (repositorio oficial): https://github.com/PaddlePaddle/PaddleOCR
-- PaddleX (repositorio oficial): https://github.com/PaddlePaddle/PaddleX
-- Documentación de PaddleOCR: https://www.paddleocr.ai/
+
+- Modelo en Hugging Face: https://huggingface.co/Beeam9/ko-receipt-ppocrv5-rec
+- Modelo base: https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec
+- Repositorio PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
+- Repositorio PaddleX: https://github.com/PaddlePaddle/PaddleX
+- Documentación de PP-OCRv5: https://www.paddleocr.ai/

@@ -2,120 +2,121 @@
 
 ## Resumen
 
-`chrisjcc/mnist-cnn` es una red neuronal convolucional (CNN) de referencia entrenada para clasificar dígitos manuscritos del conjunto MNIST (clases 0–9) sobre imágenes de 28×28 píxeles en escala de grises. Lo desarrolla el usuario de Hugging Face chrisjcc y su propósito principal no es competir en capacidad con modelos generativos, sino servir como implementación reproducible de un pipeline MLOps completo que integra Hydra, DVC, Weights & Biases, el Hub de Hugging Face y Docker Spaces.
+`chrisjcc/mnist-cnn` es una red neuronal convolucional (CNN) de referencia publicada por el desarrollador chrisjcc en Hugging Face. Su proposito no es competir con modelos de vision de gran escala, sino servir como implementacion reproducible y didactica de un pipeline completo de MLOps aplicado a clasificacion de digitos manuscritos sobre el dataset MNIST. El modelo resuelve una tarea acotada: clasificar una imagen en escala de grises de 28x28 pixeles en una de las diez clases de digito (0-9).
 
-Arquitectónicamente es una CNN clásica de dos bloques convolucionales con BatchNorm y MaxPool, seguida de una cabeza clasificadora con dos capas Dropout y dos capas lineales. El modelo tiene 421.834 parámetros entrenables (422.026 según los safetensors publicados) y un checkpoint de solo 1,61 MB en formato SafeTensors, lo que lo convierte en un ejemplo extremadamente ligero y desplegable en cualquier entorno, incluso en CPU.
+Arquitectonicamente es una CNN convencional de dos bloques convolucionales con normalizacion por lotes (BatchNorm), seguida de una cabeza clasificadora con dropout. Con 421.834 parametros entrenables, es un modelo extremadamente ligero: el checkpoint completo ocupa 3,24 MB y los pesos en formato SafeTensors 1,61 MB. El contrato de entrada es un tensor float32 de forma `(B, 1, 28, 28)` normalizado con media 0,1307 y desviacion tipica 0,3081; la salida es un tensor `(B, 10)` de logits sin normalizar.
 
-Su relevancia actual es fundamentalmente educativa y de ingeniería: demuestra cómo estructurar un proyecto de visión por computador reproducible de principio a fin (semilla fija, versionado de datos con DVC, configuración con Hydra, tracking con W&B) y cómo publicar el resultado en el Hub. Alcanza un 98,74 % de accuracy en el conjunto de test de MNIST, un resultado competitivo para una CNN de este tamaño.
+Su relevancia actual reside en el aspecto metodologico: el autor documenta una pipeline reproducible basada en DVC, Hydra, Weights & Biases y Hugging Face Hub con semilla fija (42) y modo determinista, ademas de un espacio de demostracion interactivo en Streamlit. Es util como referencia educativa y como linea base de clasificacion de imagenes pequenas, no como modelo de produccion para vision general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (`MNISTConvNet`): 2 bloques Conv2d + BatchNorm2d + ReLU + MaxPool2d, cabeza con Dropout + Linear |
-| Parametros totales | 421.834 (422.026 según safetensors) |
+| Arquitectura | CNN (`MNISTConvNet`): 2 bloques Conv2d + BatchNorm + ReLU + MaxPool, cabeza con Dropout y dos capas Linear |
+| Parametros totales | 421.834 entrenables (422.026 segun safetensors) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada fija 1×28×28) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones; pesos en float32) |
-| Idiomas soportados | inglés (metadatos de la model card); la tarea es clasificación de imágenes, no procesamiento de lenguaje |
+| Longitud de contexto | no aplica (modelo de vision, entrada fija 1x28x28) |
+| Tipos de cuantizacion | no disponible (no se documentan variantes cuantizadas) |
+| Idiomas soportados | en (etiqueta de idioma del repo; la tarea es clasificacion numerica, no linguistica) |
 | Licencia | MIT |
-| Formato de pesos | SafeTensors (1,61 MB) y checkpoint completo PyTorch (4,85 MB) |
-| Framework | PyTorch 2.15.0 |
-| Entrada | tensor float32 `(B, 1, 28, 28)` normalizado con media 0,1307 y desviación 0,3081 |
-| Salida | logits `(B, 10)` sin normalizar (clases 0–9) |
-| Tamaño del repo | 0,0 GB (según Hub) |
-| Descargas | 107 |
+| Formato de pesos | safetensors (tambien checkpoint PyTorch completo de 3,24 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una CNN secuencial de dos bloques. El primer bloque aplica `Conv2d(1→32, 3×3, padding=1)`, BatchNorm2d, ReLU y MaxPool2d(2×2), reduciendo la resolución a 14×14. El segundo bloque aplica `Conv2d(32→64, 3×3, padding=1)`, BatchNorm2d, ReLU y MaxPool2d(2×2), llevando la resolución a 7×7. La cabeza clasificadora hace Flatten (3136 características), Dropout(p=0,25), Linear(3136→128), ReLU, Dropout(p=0,25) y Linear(128→10).
+La red sigue una estructura por capas bien definida. La entrada `(B, 1, 28, 28)` pasa por un primer bloque `Conv2d(1 -> 32, 3x3, pad=1)` + `BatchNorm2d` + `ReLU` + `MaxPool2d(2x2)`, que produce `(B, 32, 14, 14)`. El segundo bloque `Conv2d(32 -> 64, 3x3, pad=1)` + `BatchNorm2d` + `ReLU` + `MaxPool2d(2x2)` produce `(B, 64, 7, 7)`. La cabeza clasificadora aplana la salida a 3136 caracteristicas, aplica `Dropout(p=0,1662)`, `Linear(3136 -> 128)`, `ReLU`, otro `Dropout(p=0,1662)` y `Linear(128 -> 10)`, devolviendo logits para las diez clases.
 
-El entrenamiento se realizó sobre `ylecun/mnist` con una partición de 54.000 imágenes de entrenamiento, 6.000 de validación estratificada y 10.000 de test reservadas. Se usó el optimizador Adam con `lr=0,001` y `weight_decay=0,0`, 5 épocas sin early stopping, batch de 128 en entrenamiento y 256 en evaluación, semilla global 42 con modo determinista y ejecución en CPU. No se documenta uso de RLHF, DPO ni técnicas de alineación, algo esperable en un clasificador de imágenes. La innovación técnica destacable no está en la arquitectura (deliberadamente clásica) sino en la reproducibilidad del pipeline completo.
+El entrenamiento se realizo sobre `ylecun/mnist` con particion de 54.000 muestras de entrenamiento, 6.000 de validacion estratificada y 10.000 de test reservado. Se uso optimizador SGD con `lr = 0,006633680582431192` y `weight_decay = 5,205091526478775e-05`, 5 epocas, batch de 128 en entrenamiento y 256 en evaluacion, sobre CPU, con semilla global 42 y `deterministic = True`. No se documenta RLHF, DPO ni tecnicas de aumento de datos o decodificacion especulativa; la innovacion tecnica del proyecto es la reproducibilidad del pipeline (Hydra + DVC + W&B) y el empaquetado en SafeTensors.
 
 ## Capacidades
 
-- Clasificación de dígitos manuscritos individuales (0–9) en imágenes de 28×28 en escala de grises.
-- Salida de logits por clase, lo que permite derivar probabilidades vía softmax y umbrales de confianza.
-- Preprocesamiento integrado en el pipeline de inferencia (`preprocess_pil_image`) con opción de inversión de polaridad (`invert=True`) para imágenes con tinta oscura sobre fondo claro.
-- Integración con el Hub de Hugging Face mediante `load_inference_model` y `predict_pil_image`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Clasificacion de imagenes de un solo digito manuscrito (0-9) en escala de grises de 28x28 pixeles.
+- Inferencia por lotes con contrato de entrada y salida fijo y documentado.
+- Preprocesado integrado de imagenes PIL mediante `preprocess_pil_image`, con opcion de inversion de polaridad (`invert=True`).
+- Carga directa desde Hugging Face Hub mediante `load_inference_model`, con fallback a checkpoint local.
+- Integracion con pipeline reproducible de MLOps (DVC, Hydra, Weights & Biases).
+- Demostracion interactiva empaquetada en Streamlit.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas ni vision general mas alla de la tarea de clasificacion de digitos.
+- No dispone de capacidades multilingues en sentido linguistico; la etiqueta de idioma del repo es `en`.
 
 ## Casos de uso
 
-- Docencia y demostraciones de visión por computador: el modelo sirve como ejemplo mínimo y funcional de una CNN entrenada, con arquitectura documentada capa por capa y métricas por clase, ideal para cursos introductorios de deep learning.
-- Referencia de pipeline MLOps reproducible: equipos que quieran montar un flujo con Hydra + DVC + W&B + Hub pueden clonar este proyecto como plantilla y sustituir el modelo o el dataset sin reescribir la infraestructura.
-- Pruebas de integración en CI/CD de despliegues de modelos: por su tamaño (1,61 MB) y latencia en CPU (0,171 ms por muestra), es adecuado para validar end-to-end el despliegue en Docker Spaces o servicios de inferencia sin coste de GPU.
-- Validación de preprocesamiento de imágenes: útil para testear rutinas de normalización, inversión de polaridad y redimensionado antes de escalar a modelos de OCR reales.
-- Demo interactiva en Streamlit: el Space `chrisjcc/mnist-lab` permite comparar esta CNN con la ViT hermana (`chrisjcc/mnist-vit`) en tiempo real, lo que resulta útil para ilustrar diferencias entre arquitecturas convolucionales y basadas en atención.
-- Benchmarking de latencia en CPU: con throughput medido de hasta 17.576 muestras/s con batch 128, sirve como línea base para comparar optimizaciones de inferencia (ONNX, quantización, batching) en hardware sin GPU.
-- Prototipado rápido de clasificadores de dígitos en formularios o digitalización de documentos simples, siempre que se controle la polaridad y el recorte del dígito.
+- Linea base educativa de vision por computador: util para introducir a estudiantes en CNN, BatchNorm y dropout con un modelo de 421.834 parametros que entrena en CPU en pocas epocas.
+- Referencia de pipeline reproducible de MLOps: sirve como plantilla de proyecto que combina Hydra para configuracion, DVC para versionado de datos y W&B para registro de experimentos, con semilla fija y modo determinista.
+- Prueba de humo de infraestructura de inferencia: por su tamano (1,61 MB de pesos) permite validar despliegues de servidores de inferencia, contenedores o espacios de Hugging Face sin coste de GPU.
+- Clasificacion de formularios y cupones escaneados en blanco y negro: con inversion de polaridad previa, puede clasificar digitos individuales recortados de formularios de papel, siempre que el recorte aislado sea correcto.
+- Demostracion interactiva en docencia o talleres: el espacio Streamlit permite mostrar en vivo la prediccion y la confianza del modelo sobre dibujos del usuario.
+- Comparacion de arquitecturas CNN frente a ViT a pequena escala: el autor publica un modelo hermano `chrisjcc/mnist-vit` que permite contrastar ambos enfoques sobre la misma tarea y dataset.
+- Validacion de codigo de preprocesado: util para verificar que la normalizacion (media 0,1307, desviacion 0,3081) y la forma de entrada se aplican correctamente antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de test de MNIST (N = 10.000):
+Resultados declarados por el autor sobre el conjunto de test reservado de MNIST (N = 10.000). No verificados de forma independiente (`verified: false`).
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Test accuracy | 0,9874 (98,74 %) |
-| Test cross-entropy loss | 0,0348 |
-| Macro precision | 0,9873 |
-| Macro recall | 0,9873 |
-| Macro F1 | 0,9873 |
-| Weighted F1 | 0,9874 |
+| Test accuracy | 0,9896 (98,96 %) |
+| Test cross-entropy loss | 0,0319 |
+| Macro precision | 0,9896 |
+| Macro recall | 0,9895 |
+| Macro F1 | 0,9896 |
+| Weighted F1 | 0,9896 |
 
-Rendimiento por clase (extracto):
+Rendimiento por clase:
 
 | Clase | Precision | Recall | F1 | Soporte |
 |---|---|---|---|---|
-| 0 | 0,9919 | 0,9949 | 0,9934 | 980 |
-| 1 | 0,9886 | 0,9965 | 0,9925 | 1135 |
-| 5 | 0,9800 | 0,9910 | 0,9855 | 892 |
-| 9 | 0,9869 | 0,9703 | 0,9785 | 1009 |
+| 0 | 0,9888 | 0,9949 | 0,9919 | 980 |
+| 1 | 0,9921 | 0,9974 | 0,9947 | 1135 |
+| 2 | 0,9874 | 0,9903 | 0,9889 | 1032 |
+| 3 | 0,9930 | 0,9871 | 0,9901 | 1010 |
+| 4 | 0,9899 | 0,9980 | 0,9939 | 982 |
+| 5 | 0,9910 | 0,9888 | 0,9899 | 892 |
+| 6 | 0,9906 | 0,9916 | 0,9911 | 958 |
+| 7 | 0,9797 | 0,9854 | 0,9825 | 1028 |
+| 8 | 0,9917 | 0,9846 | 0,9881 | 974 |
+| 9 | 0,9920 | 0,9772 | 0,9845 | 1009 |
 
-Latencia y throughput medidos en CPU (50 pasadas cronometradas tras 10 de calentamiento):
+Latencia y throughput medidos en CPU sobre 50 pasadas cronometradas tras 10 de calentamiento:
 
-| Batch | Latencia media (ms) | P95 (ms) | Throughput (muestras/s) |
-|---|---|---|---|
-| 1 | 0,171 | 0,188 | 5.854,9 |
-| 32 | 2,261 | 2,373 | 14.151,6 |
-| 128 | 7,283 | 9,078 | 17.576,3 |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+| Batch | Latencia media (ms) | Desv. (ms) | P50 (ms) | P95 (ms) | P99 (ms) | Throughput (muestras/s) |
+|---|---|---|---|---|---|---|
+| 1 | 0,281 | 0,040 | 0,280 | 0,356 | 0,390 | 3553,9 |
+| 32 | 4,875 | 0,706 | 4,786 | 5,848 | 7,307 | 6564,7 |
+| 128 | 11,275 | 1,212 | 11,123 | 13,188 | 13,795 | 11352,1 |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo entrena y ejecuta en CPU. Los pesos ocupan 1,61 MB en SafeTensors y el checkpoint completo 4,85 MB.
-- GPU recomendadas: no aplica; cualquier GPU con soporte PyTorch puede ejecutarlo, pero no aporta ventaja significativa frente a CPU para inferencia individual.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en dispositivos de borde, dado su tamaño inferior a 0,5 M de parámetros.
-- Opciones de despliegue: PyTorch nativo, exportación a ONNX o TorchScript, Docker Spaces de Hugging Face, Streamlit. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia: 0,171 ms por muestra en CPU con batch 1; 17.576 muestras/s con batch 128. No se han publicado mediciones en GPU.
+- VRAM estimada: inferior a 1 GB en cualquier configuracion; los pesos en SafeTensors ocupan 1,61 MB y el checkpoint completo 3,24 MB.
+- GPU recomendadas: no requiere GPU. El autor entreno y evaluo en CPU. Cualquier GPU consumer (RTX 3060, RTX 4090) o incluso GPU integrada puede ejecutar la inferencia sin problemas.
+- Cabe en cualquier GPU consumer y en dispositivos de borde; tambien funciona en CPU exclusivamente.
+- Opciones de despliegue: PyTorch nativo, TorchServe, contenedores Docker (el autor documenta un Docker Space), FastAPI o Flask con el paquete `mnist_pipeline`, y el espacio Streamlit publicado. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput en CPU: 0,281 ms por muestra con batch 1 (3553,9 muestras/s) y 11,275 ms por lote de 128 (11.352,1 muestras/s), segun mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Accuracy MNIST | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Accuracy en MNIST (test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `chrisjcc/mnist-cnn` | 421.834 | Clasificación 0–9 | 0,9874 | MIT | Hugging Face |
-| `chrisjcc/mnist-vit` | no disponible | Clasificación 0–9 | no disponible | no disponible | Hugging Face (modelo hermano) |
-| LeNet-5 (referencia histórica) | ~60.000 | Clasificación 0–9 | ~0,99 en variantes modernas | no disponible | Implementaciones múltiples |
+| `chrisjcc/mnist-cnn` | 421.834 | Clasificacion de digitos | 0,9896 (declarada) | MIT | Hugging Face |
+| `chrisjcc/mnist-vit` (modelo hermano del mismo autor) | no disponible | Clasificacion de digitos | no disponible en la informacion proporcionada | no disponible | Hugging Face |
+| CNN clasica tipo LeNet-5 (referencia historica) | ~60.000 | Clasificacion de digitos | no disponible en la informacion proporcionada | no disponible | Referencia academica |
 
-La comparativa con modelos de lenguaje de gran tamaño no procede: este modelo resuelve una tarea cerrada de visión y no comparte categoría con LLM ni con modelos multimodales. Frente a la ViT hermana del mismo autor, la CNN es más ligera y predecible en CPU, mientras que la ViT explora el paradigma de atención sobre la misma tarea.
+No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento queda limitada a la cifra declarada por el autor para este modelo.
 
 ## Limitaciones y advertencias
 
-- No está diseñado para OCR de varios dígitos, reconocimiento de texto alfanumérico ni detección de texto en escenas naturales (SVHN, ICDAR).
-- Sensible a la polaridad fondo/figura: MNIST son trazos blancos sobre fondo negro; las fotos de tinta oscura sobre papel blanco requieren inversión (`invert=True`).
-- Entrenado únicamente con imágenes de 28×28 en escala de grises; cualquier entrada de otra resolución o con más canales requiere preprocesamiento externo.
-- Riesgo de sobreajuste al dominio MNIST: el rendimiento en dígitos manuscritos reales (formularios, pizarras, cámaras) puede degradarse notablemente.
-- No hay información sobre sesgos demográficos ni de otro tipo; al tratarse de dígitos manuscritos, posibles sesgos de estilo de escritura no están evaluados.
-- Licencia MIT: permite uso comercial y modificación con atribución, sin restricciones adicionales documentadas.
-- Las métricas del model-index están marcadas como no verificadas (`verified: false`); conviene reproducirlas antes de usarlas como referencia en producción.
-- No se documentan cuantizaciones ni versiones optimizadas; el despliegue en producción requeriría exportación a ONNX u otro runtime si se busca minimizar latencia.
+- Modelo disenado exclusivamente para clasificacion de un unico digito manuscrito; no sirve para OCR de multiples digitos, reconocimiento alfanumerico ni deteccion de texto en escenas naturales (SVHN, ICDAR).
+- Sensible a la polaridad primer plano/fondo: MNIST usa trazos blancos sobre fondo negro. Las imagenes reales de tinta oscura sobre papel blanco requieren inversion previa (`invert=True`).
+- La metrica de accuracy (0,9896) esta declarada por el autor y marcada como no verificada (`verified: false`); no ha sido reproducida de forma independiente en esta ficha.
+- Riesgo de sobreajuste al dominio MNIST: el modelo no ha sido evaluado sobre datos fuera de distribucion, por lo que su generalizacion a otros estilos de escritura o resoluciones es incierta.
+- No se documentan analisis de sesgos; al tratarse de una tarea numerica, el riesgo de sesgo linguistico o cultural es bajo, pero puede existir sesgo por el estilo de escritura presente en MNIST.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantias.
+- Entrenado solo con 5 epocas y sin aumento de datos documentado; la calibracion de las probabilidades de salida no ha sido validada.
+- No apto como componente de un sistema de vision general ni como sustituto de modelos de OCR de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chrisjcc/mnist-cnn
 - Modelo hermano ViT: https://huggingface.co/chrisjcc/mnist-vit
-- Demo comparativa en Streamlit: https://huggingface.co/spaces/chrisjcc/mnist-lab
+- Demo interactiva Streamlit: https://huggingface.co/spaces/chrisjcc/mnist-lab
 - Dataset MNIST original: https://huggingface.co/datasets/ylecun/mnist
 - Dataset del autor: https://huggingface.co/datasets/chrisjcc/mnist-dataset

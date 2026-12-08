@@ -2,107 +2,114 @@
 
 ## Resumen
 
-jevma-4-E2B-it-L25-v2-8bit es una compilacion cuantizada a 8 bits (INT8) del modelo Jevma-4-E2B-it-L25-v2, publicado por el autor independiente p-hoep. Se trata de un modelo derivado de la familia Gemma 4 (tag `gemma4_text`) con 3.304.504.601 parametros totales, disenado especificamente como un "modelo de decision System 1": recibe un contexto y una lista de opciones (potencialmente ilimitada) y devuelve una eleccion calibrada con probabilidades asociadas, en una sola pasada.
+jevma-4-E2B-it-L25-v2-8bit es una compilacion cuantizada a 8 bits (INT8) del modelo Jevma-4-E2B-it-L25-v2, desarrollado por el usuario p-hoep. Se trata de un modelo derivado de la familia Gemma 4 (arquitectura gemma4_text) con 25 capas, disenado especificamente como un "System 1 decision model": recibe un contexto y una lista de opciones posibles y devuelve una decision con una puntuacion de confianza calibrada, en lugar de generar texto libre. El modelo base consta de 3.304.504.601 parametros totales y esta afinado sobre el corpus de destilacion SargeDev/jev-distill-corpus-v3.
 
-El modelo incorpora innovaciones poco habituales: una cabeza de salida equivariante (`EquivariantOptionHead`) en float32, seis tokens de pausa latentes, temperatura aprendida por prompt y truncado central de contextos a partir de 2048 tokens. Su proposito no es la generacion libre de texto, sino la seleccion rapida y calibrada de opciones en escenarios operativos (por ejemplo, decidir entre acciones de remediacion ante una alerta de infraestructura), con latencias del orden de 230 ms en GPU.
+La innovacion principal reside en su cabeza de decision `EquivariantOptionHead` en float32, seis tokens latentes de pausa, temperatura aprendida por prompt y truncado central de contextos a partir de 2048 tokens. Esto lo orienta a tareas de clasificacion y eleccion entre alternativas con calibracion de probabilidades (ECE y Brier score reportados), no a generacion de lenguaje general. El modelo se distribuye bajo licencia Apache 2.0 y esta pensado para ejecutarse con PyTorch y bitsandbytes sobre GPU.
 
-Esta variante de 8 bits ocupa 5,06 GB en disco (frente a los 6,28 GB del modelo bf16) y conserva practicamente la precision del modelo insignia en las divisiones `easy` y `hard` de JevBench, con una ligera perdida en `original` (81,94 % frente a 84,72 %). La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+Esta version INT8 ocupa 5,06 GB en disco y esta optimizada para CUDA, con latencias de decodificacion en el entorno de 75-103 ms en una RTX 5090. Frente a la version de precision completa (17,1 ms p50), la cuantizacion a 8 bits penaliza la latencia pero reduce el peso en disco de 6,28 GB a 5,06 GB, manteniendo una precision identica en el split easy (100%) y ligeramente inferior en original (83,33% frente a 84,72%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 (tag `gemma4_text`), 25 capas, con cabeza de decision `EquivariantOptionHead` en float32 |
+| Arquitectura | Transformer decoder (gemma4_text) con cabeza de decision EquivariantOptionHead en float32 |
 | Parametros totales | 3.304.504.601 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | contextos truncados por el centro a partir de 2048 tokens (limite maximo no disponible) |
-| Tipos de cuantizacion | INT8 (8-bit) via bitsandbytes; el modelo base dispone de variantes bf16, NF4 (4-bit) y ONNX-Q4 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048+ tokens, con truncado central de contextos largos |
+| Tipos de cuantizacion | 8-bit (INT8) via bitsandbytes; la familia incluye tambien 4-bit, MLX 4/6/8-bit y ONNX Q4 |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (runtime PyTorch / bitsandbytes) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre una columna de 25 capas de Gemma 4 orientada a texto, a la que se anade una cabeza de decision equivariante en float32 (`EquivariantOptionHead`) que puntua cada opcion de forma independiente del numero y orden de las alternativas, permitiendo "opciones ilimitadas". El autor describe un esquema de "System 1": una unica pasada de inferencia, sin cadena de razonamiento explicita, con seis tokens de pausa latentes que actuan como estado interno de computo y una temperatura aprendida por prompt que calibra la distribucion de salida.
+El modelo se construye sobre la arquitectura gemma4_text con 25 capas y una cabeza de decision especifica, `EquivariantOptionHead`, mantenida en float32 para preservar la calibracion. Incorpora seis tokens latentes de pausa que actuan como estado interno de computacion antes de emitir la decision, y una temperatura aprendida por prompt que ajusta la distribucion de probabilidad sobre las opciones. El truncado central de contextos permite manejar entradas de 2048 tokens o mas sin perder informacion relevante de los extremos.
 
-El entrenamiento parte del corpus de destilacion `SargeDev/jev-distill-corpus-v3`, segun los metadatos de la model card. No se detalla el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion principal es el diseno de la cabeza de salida y la calibracion por prompt, orientados a producir probabilidades bien calibradas (medidas con ECE y Brier) en tareas de eleccion multiple, mas que a la generacion de lenguaje.
+El entrenamiento parte del modelo base p-hoep/jevma-4-E2B-it-L25-v2, afinado sobre el corpus SargeDev/jev-distill-corpus-v3 en un esquema de destilacion. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; estos datos figuran como no disponibles. La innovacion destacable es el enfoque "System 1": decision en un solo paso con calibracion explicita (ECE y Brier score) y soporte de un numero ilimitado de opciones de eleccion.
 
 ## Capacidades
 
-- Seleccion calibrada entre opciones: dada una situacion y un conjunto de alternativas (sin limite declarado), devuelve la eleccion con probabilidades.
-- Decision de una sola pasada (System 1) con baja latencia, sin razonamiento multi-paso explicito.
-- Salida estructurada con esquema estricto: el autor reporta 100 % de validez de esquema estricta en JevBench.
-- Calibracion de confianza medida con ECE y Brier score por division.
-- Robustez a parafraseo de las opciones (metrica `Paraphrase` en JevBench).
-- Manejo de contextos truncados por el centro a partir de 2048 tokens.
-- No se documentan capacidades de generacion libre, codigo, matematicas, vision, audio, tool calling ni uso como agente.
+- Decision entre alternativas: dado un contexto y una lista de opciones, devuelve la opcion elegida con puntuacion de confianza calibrada.
+- Salida con esquema estricto: validacion de esquema del 100% en las 231 tareas publicas de JevBench.
+- Calibracion de probabilidades: reporta ECE y Brier score, adecuada para umbrales de decision automatizados.
+- Soporte de contextos largos mediante truncado central (2048+ tokens).
+- Numero ilimitado de opciones de eleccion por prompt.
+- Temperatura aprendida por prompt para ajuste fino de la confianza.
+- Idioma: unicamente ingles.
+- No orientado a generacion de texto libre, razonamiento multi-paso, codigo ni vision.
 
 ## Casos de uso
 
-- Triaje de alertas de infraestructura: dado un contexto operativo (por ejemplo, CPU al 100 % y pool de conexiones agotado) y un conjunto de acciones de remediacion, el modelo elige la mas adecuada con una probabilidad asociada, como muestra el ejemplo de la model card.
-- Enrutamiento de tickets de soporte: clasificar una incidencia entre categorias o equipos de resolucion, aprovechando la cabeza equivariante para admitir un numero variable de destinos sin reentrenar.
-- Moderacion y politicas de contenido: seleccionar la accion apropiada (permitir, revisar, bloquear) entre un conjunto de politicas configurables, con confianza calibrada para decidir cuando escalar a revision humana.
-- Sistemas de recomendacion de accion en pipelines CI/CD: ante un fallo de build o test, elegir entre reintentar, revertir, escalar o ignorar, con latencia de unos 230 ms compatible con bucles automatizados.
-- Clasificacion con conjuntos de etiquetas dinamicos: cualquier tarea donde las clases cambien por peticion, ya que el modelo no requiere un cabezal fijo por numero de clases.
-- Filtrado previo en pipelines de agentes: usar el modelo como selector rapido de la siguiente accion entre un conjunto de herramientas o pasos candidatos, delegando la ejecucion a un modelo mayor.
-- Decisiones con umbral de confianza: en entornos donde se necesita una probabilidad calibrada (ECE bajo en `easy` y `original`) para derivar automaticamente los casos inciertos a un humano.
+- Enrutamiento de incidencias en operaciones: dado un contexto de alerta (por ejemplo, CPU al 100% en una replica) y una lista de acciones posibles, el modelo elige la accion recomendada con confianza calibrada, como muestra el ejemplo de la model card.
+- Triaje automatizado en atencion al cliente: clasificar una consulta entrante en una de N categorias de cola o departamento, usando la puntuacion de confianza para derivar casos ambiguos a revision humana.
+- Seleccion de respuesta en pipelines de agentes: actuar como "System 1" que elige entre varias acciones candidatas propuestas por un planificador, reduciendo la latencia de decision frente a un LLM generativo.
+- Moderacion y clasificacion de contenido: elegir entre etiquetas de politica predefinidas con umbral de confianza calibrado (ECE bajo en el split easy).
+- Decisiones de negocio acotadas: seleccionar entre alternativas de pricing, priorizacion de tickets o asignacion de recursos a partir de un contexto textual.
+- Sistemas de recomendacion con opciones cerradas: elegir el siguiente mejor item o accion de un conjunto candidato con probabilidad asociada.
+- Control de calidad en produccion: validar decisiones con esquema estricto y latencia de decenas de milisegundos en GPU, apto para servicios sincronos.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales de JevBench (`fstandhartinger/jevbench`) sobre 231 tareas publicas, con 100 % de validez de esquema estricta:
+Resultados oficiales de JevBench (231 tareas publicas) en RTX 5090 con el endpoint `/v1/systemone`:
 
-| Division | Precision | ECE (menor mejor) | Brier (menor mejor) | Parafraseo | Latencia p50 |
-|---|---|---|---|---|---|
-| easy (48 tareas) | 100,00 % | 0,0197 | 0,0059 | no disponible | 230,4 ms |
-| original (72 tareas) | 81,94 % | 0,0619 | 0,2436 | 80,6 % | 231,4 ms |
-| hard (111 tareas) | 45,95 % | 0,2116 | 0,7280 | no disponible | 240,1 ms |
+| Split | Precision | ECE (menor mejor) | Brier (menor mejor) | Parafraseo | Latencia p50 | Latencia p95 |
+|---|---|---|---|---|---|---|
+| easy (48) | 100,00% | 0,0201 | 0,0077 | no disponible | 75,0 ms | 76,0 ms |
+| original (72) | 83,33% | 0,0517 | 0,2382 | 83,3% | 74,9 ms | 76,0 ms |
+| hard (111) | 45,05% | 0,1839 | 0,7218 | no disponible | 79,3 ms | 102,9 ms |
 
 Comparativa dentro de la familia L25-v2:
 
-| Variante | Disco (GB) | easy Acc | original Acc | original ECE | original Parafraseo | hard Acc | hard Brier | original p50 (ms) |
-|---|---|---|---|---|---|---|---|---|
-| bf16 (insignia) | 6,28 | 100,00 % | 84,72 % | 0,0703 | 86,1 % | 45,95 % | 0,7325 | 55,2 |
-| 8-bit (esta) | 5,06 | 100,00 % | 81,94 % | 0,0619 | 80,6 % | 45,95 % | 0,7280 | 231,4 |
-| 4-bit (NF4) | 4,51 | 100,00 % | 75,00 % | 0,0975 | 88,9 % | 41,44 % | 0,7485 | 90,9 |
-| ONNX-Q4 (WebGPU) | 2,02 | 100,00 % | 80,56 % | 0,0557 | 88,9 % | 48,65 % | 0,7152 | 68,0 |
+| Variante | Hardware | Disco (GB) | easy Acc | original Acc | hard Acc | original p50/p95 |
+|---|---|---|---|---|---|---|
+| v2 (completo) | RTX 5090 | 6,28 | 100,00% | 84,72% | 45,95% | 17,1 / 17,5 ms |
+| MLX-4bit | Apple Silicon | 1,78 | 100,00% | 80,56% | 46,85% | 395,2 / 4035,6 ms |
+| ONNX-Q4 | RTX 5090 (ORT CPU) | 2,02 | 100,00% | 81,94% | 47,75% | 353,8 / 444,1 ms |
+| MLX-6bit | Apple Silicon | 2,55 | 100,00% | 86,11% | 43,24% | 380,4 / 4000,6 ms |
+| MLX-8bit | Apple Silicon | 3,32 | 100,00% | 83,33% | 44,14% | 340,4 / 2866,1 ms |
+| 8bit (esta) | RTX 5090 | 5,06 | 100,00% | 83,33% | 45,05% | 74,9 / 76,0 ms |
+| 4bit | RTX 5090 | 4,51 | 100,00% | 75,00% | 40,54% | 27,8 / 28,4 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 5-6 GB para los pesos en INT8 mas overhead de activaciones y contexto; el repo ocupa 5,06 GB en disco.
-- GPU recomendadas: cualquier GPU CUDA con al menos 8 GB de VRAM; el runtime es PyTorch con bitsandbytes.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090; en 8 GB el margen es ajustado.
-- Opciones de despliegue: PyTorch + bitsandbytes (runtime oficial); el autor expone un endpoint `/v1/systemone`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, y el formato GGUF no esta disponible.
-- Latencia y throughput: latencia p50 de 230-240 ms en la evaluacion oficial; curiosamente, la variante 8-bit reporta mayor latencia que la bf16 (55,2 ms) y la NF4 (90,9 ms), probablemente por el coste de las operaciones de cuantizacion en bitsandbytes. No se publica throughput.
+- VRAM estimada: aproximadamente 5-6 GB para los pesos en INT8 mas overhead de activaciones y la cabeza en float32.
+- GPU recomendada: RTX 5090 (hardware de referencia con latencias reportadas); cualquier GPU CUDA con al menos 6-8 GB de VRAM deberia ser suficiente.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070).
+- Despliegue: PyTorch con bitsandbytes; el autor ofrece el paquete `jevmma` (nota: la model card muestra `from jevmma import Jevmma`) y un endpoint `/v1/systemone`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para esta variante.
+- Latencia: p50 de 74,9 ms y p95 de 76,0 ms en el split original sobre RTX 5090. El throughput no esta disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jevma-4-E2B-it-L25-v2-8bit (esta) | 3,30 B | truncado a 2048+ | Apache 2.0 | Hugging Face | Decision calibrada, 81,94 % en original |
-| jevma-4-E2B-it-L25-v2 (bf16) | 3,30 B | truncado a 2048+ | Apache 2.0 | Hugging Face | Insignia, 84,72 % en original, 55,2 ms |
-| jevma-4-E2B-it-L25-v2-4bit (NF4) | 3,30 B | truncado a 2048+ | Apache 2.0 | Hugging Face | Menor huella (4,51 GB), 75,00 % en original |
-| jevma-4-E2B-it-L25-v2-ONNX-Q4 | 3,30 B | truncado a 2048+ | Apache 2.0 | Hugging Face | Ejecutable en navegador via WebGPU, 80,56 % en original |
+| jevma-4-E2B-it-L25-v2-8bit | 3,30 B | 2048+ | Decision System 1 calibrada | Apache 2.0 | Hugging Face |
+| jevma-4-E2B-it-L25-v2 (completo) | 3,30 B | 2048+ | Decision System 1 calibrada | Apache 2.0 | Hugging Face |
+| jevma-4-E2B-it-L25-v2-MLX-8bit | 3,30 B | 2048+ | Decision System 1, Apple Silicon | Apache 2.0 | Hugging Face |
+| jevma-4-E2B-it-L25-v2-ONNX-Q4 | 3,30 B | 2048+ | Decision System 1, ONNX CPU | Apache 2.0 | Hugging Face |
 
-No se dispone de comparacion con modelos de terceros de la misma categoria en la informacion proporcionada.
+No se dispone de comparacion con modelos de clasificacion o decision de otros autores en la informacion proporcionada; los unicos comparables documentados son las variantes de la propia familia Jevma.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en seleccion de opciones: no es un modelo de chat o generacion libre; usarlo fuera de su tarea prevista dara resultados pobres.
-- Precision limitada en tareas dificiles: 45,95 % en la division `hard` de JevBench y ECE de 0,2116, lo que indica calibracion deficiente en casos complejos.
-- Solo ingles: el unico idioma declarado es `en`; no hay evidencia de comportamiento en castellano.
-- Perdida de precision frente a bf16: 2,78 puntos en la division `original` y 5,5 puntos en parafraseo.
-- Mayor latencia que las variantes bf16 y NF4 en la evaluacion del autor (231,4 ms frente a 55,2 y 90,9 ms), lo que puede sorprender en produccion.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de robustez fuera de JevBench; al derivar de Gemma 4, puede heredar sesgos del modelo base.
-- Ecosistema inmaduro: 0 descargas y 0 likes en el momento de la consulta, autor independiente y libreria propia (`jevmma`); no hay garantias de mantenimiento.
-- El ejemplo de codigo de la model card contiene erratas en el nombre de la libreria (`jevmma` / `Jevmma`), lo que sugiere poca validacion del paquete publicado.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las obligaciones de atribucion del modelo base Gemma 4.
+- Modelo especializado en decision entre opciones cerradas; no es un modelo generativo de proposito general.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado.
+- Precision limitada en tareas dificiles: 45,05% en el split hard de JevBench.
+- La calibracion se degrada en tareas dificiles (ECE 0,1839 y Brier 0,7218), lo que exige umbrales conservadores en produccion.
+- La cuantizacion a 8 bits reduce la precision en el split original (83,33% frente a 84,72% del modelo completo) y multiplica por cuatro la latencia p50 (74,9 ms frente a 17,1 ms).
+- Riesgo de alucinacion no evaluado en la informacion disponible; al tratarse de una cabeza de decision, el riesgo se manifiesta como eleccion erronea con confianza alta.
+- El paquete de inferencia `jevmma` y el endpoint `/v1/systemone` son especificos del autor; no hay integracion documentada con ecosistemas estandar.
+- Uso comercial permitido por Apache 2.0, pero se recomienda verificar la procedencia del corpus de destilacion SargeDev/jev-distill-corpus-v3.
+- Modelo con solo 42 descargas y sin likes en el momento de la consulta; ecosistema y validacion externa muy limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-8bit
 - Modelo base: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2
+- Variante MLX 4-bit: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-MLX-4bit
+- Variante MLX 6-bit: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-MLX-6bit
+- Variante MLX 8-bit: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-MLX-8bit
+- Variante ONNX Q4: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-ONNX-Q4
 - Variante 4-bit: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-4bit
-- Variante ONNX-Q4: https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-ONNX-Q4
 - Repositorio de codigo, notebooks y exportadores: https://github.com/P-Hoep/Jevma-2b
-- Benchmark JevBench: https://huggingface.co/fstandhartinger/jevbench
+- JevBench: https://huggingface.co/fstandhartinger/jevbench
 - Dataset de destilacion: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3

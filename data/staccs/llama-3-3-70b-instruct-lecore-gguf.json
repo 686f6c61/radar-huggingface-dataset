@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/Llama-3.3-70B-Instruct-lecore-GGUF",
   "created_at": "2026-10-15T14:20:40.000Z",
-  "updated_at": "2026-12-06T22:04:51.000Z",
+  "updated_at": "2026-12-08T01:59:13.000Z",
   "license": "llama3.3",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1290,
+  "downloads_30d": 1320,
   "trending_score": 0,
   "parameters": 70553706560,
   "parameters_human": "70.55B",

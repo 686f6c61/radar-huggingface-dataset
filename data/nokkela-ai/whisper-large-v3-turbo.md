@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Whisper large-v3-turbo es un modelo de reconocimiento automático del habla (ASR) y traducción de voz desarrollado originalmente por OpenAI y distribuido en este repositorio por el usuario nokkela-ai. Se trata de una versión podada y reentrenada de Whisper large-v3 en la que el número de capas del decodificador se reduce de 32 a 4, lo que rebaja el total de parámetros a aproximadamente 809 millones y acelera notablemente la inferencia a costa de una degradación menor de la calidad. La arquitectura subyacente es un transformer encoder-decoder de tipo seq2seq, con un encoder que procesa log-Mel spectrograms y un decodificador autorregresivo que genera tokens de texto.
+Whisper large-v3-turbo es un modelo de reconocimiento automatico del habla (ASR) y traduccion de voz, publicado originalmente por OpenAI y redistribuido en este repositorio por nokkela-ai como una copia independiente (fork) del checkpoint oficial `openai/whisper-large-v3-turbo`. El modelo parte de Whisper large-v3, al que se le han podado las capas del decodificador de 32 a 4, lo que reduce drasticamente el coste de inferencia a cambio de una degradacion menor de calidad. Esta pensado para transcripcion multilingue de audio de duracion arbitraria con marcas de tiempo a nivel de frase y de palabra.
 
-El modelo resuelve dos tareas clásicas de Whisper: transcripción de voz a texto en el mismo idioma del audio y traducción de voz a texto en inglés. Su relevancia actual radica en que mantiene la cobertura multilingüe de large-v3 (más de 90 idiomas declarados en la model card) con un coste computacional mucho menor, lo que lo hace apto para despliegues de producción con requisitos de latencia ajustados y para hardware de gama media. El contexto de audio es de 30 segundos por ventana, con soporte para audio de longitud arbitraria mediante segmentación en el pipeline de Transformers.
+La relevancia de esta variante radica en su relacion calidad/latencia: mantiene el codificador completo de large-v3 (y por tanto su robustez en zero-shot sobre dominios y acentos diversos) mientras recorta el decodificador, lo que lo hace viable en GPUs de consumo y en pipelines de transcripcion de alto volumen. El repositorio es una copia sin cambios de pesos respecto al original, con licencia MIT.
 
-Este repositorio concreto es un fine-tuning sobre `openai/whisper-large-v3` publicado bajo licencia MIT, con pesos en formato safetensors y compatibilidad con la librería `transformers`. No incluye información adicional sobre el dataset de ajuste ni sobre hiperparámetros de entrenamiento más allá de lo indicado en la model card heredada.
+Con 808,9 millones de parametros y un peso de repositorio de 1,6 GB, se distribuye en formato safetensors y es compatible con la libreria transformers. Cubre mas de 90 idiomas, incluidos el castellano, el catalan, el gallego y el euskera, y admite tanto transcripcion como traduccion al ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (seq2seq) para ASR, variante podada de Whisper large-v3 |
-| Parámetros totales | 808.878.080 (≈809 M) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 30 segundos de audio por ventana; audio de longitud arbitraria mediante segmentación |
-| Tipos de cuantización | no disponible en la información proporcionada (pesos publicados en safetensors; admite cuantización estándar de transformers/bitsandbytes no documentada por el autor) |
-| Idiomas soportados | más de 90 idiomas, entre ellos en, zh, de, es, ru, ko, fr, ja, pt, tr, pl, ca, nl, ar, sv, it, id, hi, fi, vi, he, uk, el, ms, cs, ro, da, hu, ta, no, th, ur, hr, bg, lt, la, mi, ml, cy, sk, te, fa, lv, bn, sr, az, sl, kn, et, mk, br, eu, is, hy, ne, mn, bs, kk, sq, sw, gl, mr, pa, si, km, sn, yo, so, af, oc, ka, be, tg, sd, gu, am, yi, lo, uz, fo, ht, ps, tk, nn, mt, sa, lb, my, bo, tl, mg, as, tt, haw, ln, ha, ba, jw, su |
+| Arquitectura | Transformer encoder-decoder (Whisper), decodificador podado a 4 capas |
+| Parametros totales | 808.878.080 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana de audio de 30 segundos por segmento; audio de duracion arbitraria mediante chunking |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones de la comunidad no listadas) |
+| Idiomas soportados | mas de 90, entre ellos en, zh, de, es, ru, ko, fr, ja, pt, tr, ca, nl, ar, sv, it, id, hi, fi, vi, he, uk, el, ms, cs, ro, da, hu, ta, no, th, ur, hr, bg, lt, la, mi, ml, cy, sk, te, fa, lv, bn, sr, az, sl, kn, et, mk, br, eu, is, hy, ne, mn, bs, kk, sq, sw, gl, mr, pa, si, km, sn, yo, so, af, oc, ka, be, tg, sd, gu, am, yi, lo, uz, fo, ht, ps, tk, nn, mt, sa, lb, my, bo, tl, mg, as, tt, haw, ln, ha, ba, jw, su |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Whisper original: un encoder transformer que consume espectrogramas log-Mel de 80 canales (ventanas de 30 s) y un decodificador autorregresivo que emite tokens de texto con marcas especiales de idioma, tarea y timestamps. La innovación de la variante turbo es la reducción del decodificador de 32 a 4 capas, manteniendo el encoder intacto; según la model card, esto produce un modelo "mucho más rápido" con "una degradación menor de la calidad". El modelo base, Whisper large-v3, fue entrenado por OpenAI con más de 5 millones de horas de audio etiquetado y demuestra una fuerte capacidad de generalización zero-shot a dominios y datasets no vistos.
+Whisper es un transformer encoder-decoder con atencion estandar. El codificador procesa espectrogramas Mel de 30 segundos y el decodificador genera tokens de texto condicionados por el audio y por tokens especiales de tarea e idioma. En large-v3-turbo el codificador conserva la configuracion de large-v3, mientras que el decodificador se reduce de 32 a 4 capas, lo que rebaja el coste computacional de la generacion autoregresiva, que es el cuello de botella en ASR.
 
-Este repositorio concreto es un fine-tuning de `openai/whisper-large-v3` realizado por nokkela-ai. La información disponible no detalla el corpus de ajuste, el número de tokens de audio, ni si se emplearon técnicas de RLHF o DPO (no aplicables habitualmente en ASR). Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal; las heurísticas de decodificación disponibles son las estándar de Whisper: temperature fallback, condition on previous tokens, umbrales de compresión zlib, logprob y no-speech.
+El entrenamiento original de Whisper se realizo sobre mas de 5 millones de horas de audio etiquetado, con una supervision debil a gran escala que le confiere una fuerte capacidad de generalizacion zero-shot. La informacion proporcionada no detalla el proceso de poda ni si hubo una fase adicional de ajuste fino tras el pruning, ni tampoco datos sobre RLHF o DPO, que no aplican de forma directa a un modelo ASR. Entre las heuristicas de decodificacion destacables que soporta la implementacion en transformers figuran el fallback por temperatura, el condicionamiento sobre tokens previos, el umbral de ratio de compresion y el umbral de no-habla.
 
 ## Capacidades
 
-- Transcripción de voz a texto en el mismo idioma del audio, con detección automática del idioma de origen.
-- Traducción de voz a texto en inglés mediante el parámetro `task="translate"`.
-- Predicción de timestamps a nivel de frase (`return_timestamps=True`) y a nivel de palabra (`return_timestamps="word"`).
-- Procesamiento de audio de longitud arbitraria mediante segmentación interna del pipeline de Transformers.
-- Procesamiento por lotes de múltiples archivos de audio en paralelo (`batch_size`).
-- Cobertura multilingüe amplia (más de 90 idiomas declarados), incluyendo lenguas de bajos recursos.
-- Heurísticas de decodificación robusta: temperature fallback, umbrales de compresión, logprob y detección de ausencia de habla.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente ASR/traducción de voz.
+- Transcripcion automatica del habla en mas de 90 idiomas, con deteccion automatica del idioma de origen.
+- Traduccion de voz a texto en ingles mediante la tarea `translate`.
+- Generacion de marcas de tiempo a nivel de frase y a nivel de palabra.
+- Procesamiento de audio de duracion arbitraria mediante segmentacion interna del pipeline.
+- Decodificacion por lotes para transcribir varios archivos en paralelo.
+- Heuristicas de decodificacion configurables: temperatura escalonada, umbral de log-probabilidad, umbral de no-habla y ratio de compresion.
+- No soporta tool calling, function calling ni razonamiento multi-paso; es un modelo puramente de voz a texto.
 
 ## Casos de uso
 
-- Subtitulado automático de vídeo y audio: el modelo genera timestamps a nivel de frase y de palabra, lo que permite producir ficheros SRT/VTT directamente desde el pipeline con `return_timestamps="word"`, adecuado para plataformas de contenido y accesibilidad.
-- Transcripción de reuniones y llamadas: con detección automática de idioma y soporte de audio de longitud arbitraria, puede procesar grabaciones multi-participante y generar actas o resúmenes posteriores aguas abajo.
-- Traducción de voz a inglés en entornos internacionales: la tarea `translate` permite convertir audio en cualquiera de los idiomas soportados a texto en inglés, útil en soporte técnico global o análisis de contenido extranjero.
-- Atención al cliente con voz: integrado en un pipeline ASR + LLM, transcribe las llamadas en tiempo casi real; su reducido tamaño (≈809 M de parámetros) y su decodificador de 4 capas favorecen la latencia baja en GPUs de gama media.
-- Indexación y búsqueda de archivos de audio: transcripción masiva por lotes de un repositorio de podcasts o grabaciones para construir índices de texto buscables, aprovechando el procesamiento batch del pipeline.
-- Accesibilidad en tiempo real: generación de subtítulos en directo para eventos o clases, donde la velocidad de inferencia del decodificador podado es determinante frente a large-v3 completo.
-- Análisis de medios y moderación de contenido: transcripción multilingüe de material audiovisual para clasificación posterior, con cobertura de más de 90 idiomas que evita desplegar un modelo distinto por región.
+- Transcripcion de reuniones y videollamadas: el pipeline acepta audio de duracion arbitraria y devuelve marcas de tiempo por frase, lo que permite generar actas alineadas con el audio y segmentar por intervencion.
+- Subtitulado automatico de video: la salida con timestamps a nivel de palabra facilita la generacion de subtitulos SRT/VTT sincronizados en castellano y otros idiomas.
+- Atencion al cliente y centros de contacto: transcripcion por lotes de grabaciones con `batch_size` para analitica de calidad, deteccion de temas y cumplimiento, aprovechando la velocidad del decodificador reducido.
+- Traduccion de contenido audiovisual al ingles: la tarea `translate` convierte directamente audio en texto ingles, util para catalogos multilingues.
+- Accesibilidad y dictado: integracion en aplicaciones de voz a texto en tiempo casi real sobre GPU de consumo gracias a los 808 millones de parametros.
+- Archivado y busqueda de audio: transcripcion masiva de podcasts o archivos de radio con marcas de tiempo para indexacion y busqueda full-text.
+- Investigacion en ASR: modelo de referencia ligero para experimentos de ajuste fino y evaluacion zero-shot en dominios y acentos diversos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica cualitativamente que el modelo es "mucho más rápido" que large-v3 con "una degradación menor de la calidad", sin cifras de WER, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que la reduccion del decodificador de 32 a 4 capas produce una degradacion de calidad menor a cambio de una velocidad notablemente superior, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp16, el modelo de ≈809 M de parámetros ocupa aproximadamente 1,6 GB de pesos, por lo que con activaciones y buffers de audio se sitúa en torno a 2-3 GB de VRAM; en fp32, alrededor de 3,2 GB solo de pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100, L40S o RTX 4090 para despliegues de alto throughput con lotes grandes.
-- Cabe en GPUs de consumo: sí, en RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4080, RTX 4090 y en GPUs con 4-6 GB como RTX 3050 o GTX 1660 en fp16; también puede ejecutarse en CPU con fp32, a mayor latencia.
-- Opciones de despliegue: `transformers` con `pipeline("automatic-speech-recognition")` (soporte oficial documentado); el repositorio declara `endpoints_compatible`. Para serving de alto rendimiento se puede exportar a otros runtimes, aunque el autor no documenta recetas específicas para vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada; la model card solo afirma cualitativamente una mayor velocidad frente a large-v3.
+- VRAM estimada: en fp16 los pesos ocupan aproximadamente 1,6 GB, por lo que la inferencia cabe holgadamente en 4-6 GB de VRAM incluyendo buffers de activacion y audio.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM; A100, H100 y L4 para despliegues de alto throughput; RTX 4090, RTX 3090 y RTX 4060 Ti para uso individual.
+- Cabe en GPU de consumo: si, incluidas gamas medias con 6-8 GB de VRAM.
+- Opciones de despliegue: transformers con `pipeline` y `AutoModelForSpeechSeq2Seq`, aceleracion con `accelerate`, y despliegue como endpoint compatible con la infraestructura de Hugging Face (el repositorio esta marcado como `endpoints_compatible`). Otras opciones como vLLM, llama.cpp u Ollama no estan documentadas para este modelo en la informacion disponible.
+- Latencia y throughput: no se han publicado cifras concretas; la model card solo afirma que es "mucho mas rapido" que large-v3 gracias al decodificador de 4 capas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nokkela-ai/whisper-large-v3-turbo (este) | ≈809 M | 30 s por ventana | >90 | MIT | Fine-tuning de large-v3 con decodificador de 4 capas |
-| openai/whisper-large-v3 | ≈1,55 mil M | 30 s por ventana | >90 | MIT (según repositorio original) | Decodificador de 32 capas; mayor calidad, más lento |
-| openai/whisper-large-v3-turbo | ≈809 M | 30 s por ventana | >90 | MIT | Modelo original de OpenAI sobre el que se basa este fine-tuning |
-| distil-whisper/distil-large-v3 | no disponible en la información proporcionada | 30 s por ventana | principalmente inglés | no disponible en la información proporcionada | Destilación orientada a inglés y velocidad |
+| whisper-large-v3-turbo (este fork) | 808,9 M | 30 s por segmento, audio arbitrario | mas de 90 | MIT | Hugging Face, transformers |
+| openai/whisper-large-v3 | aproximadamente 1,55 mil millones | 30 s por segmento, audio arbitrario | mas de 90 | MIT | Hugging Face, transformers |
+| openai/whisper-large-v2 | aproximadamente 1,55 mil millones | 30 s por segmento, audio arbitrario | mas de 90 | MIT | Hugging Face, transformers |
 
-La comparativa se limita a la familia Whisper; no se dispone de datos de benchmarks que permitan comparar calidad (WER) entre estas variantes.
+Frente a large-v3, este modelo reduce parametros y coste de decodificacion a cambio de una calidad ligeramente inferior; frente a large-v2, la poda del decodificador y las mejoras de large-v3 lo hacen mas rapido y, en general, mas preciso en zero-shot. No se dispone de datos de benchmarks comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La reducción del decodificador a 4 capas implica una degradación de calidad frente a large-v3 completo; la magnitud no está cuantificada en la información disponible.
-- Riesgo de alucinación en audio con ruido, silencios largos o música: Whisper puede generar texto inventado; se recomienda activar `no_speech_threshold`, `compression_ratio_threshold` y temperature fallback.
-- La ventana de contexto es de 30 segundos por segmento; audios más largos requieren segmentación, lo que puede introducir errores en las fronteras.
-- Aunque declara más de 90 idiomas, el rendimiento varía notablemente entre ellos; los idiomas de bajos recursos suelen tener tasas de error mucho mayores.
-- El fine-tuning concreto de nokkela-ai no documenta su dataset de ajuste, por lo que se desconoce si introduce sesgos o sobreajuste a un dominio específico.
-- Licencia MIT: permite uso comercial sin restricciones adicionales, pero conviene verificar las condiciones del modelo base original de OpenAI.
-- No es un modelo conversacional ni de razonamiento: no soporta tool calling ni agentes; su uso en producción debe combinarse con otros componentes para tareas complejas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- Degradacion de calidad respecto a large-v3 por la reduccion del decodificador de 32 a 4 capas, especialmente en audio ruidoso o con solapamiento de hablantes.
+- Riesgo de alucinacion en segmentos sin habla o con musica; conviene ajustar `no_speech_threshold` y `logprob_threshold`.
+- Ventana de 30 segundos por segmento: audios largos dependen del chunking del pipeline y pueden perder coherencia en los cortes.
+- Rendimiento desigual entre idiomas; los idiomas con menos datos de entrenamiento presentan mayor tasa de error.
+- Es una copia independiente (fork) sin cambios de pesos, pero el mantenimiento y las actualizaciones dependen de nokkela-ai, no de OpenAI.
+- Licencia MIT: permite uso comercial, pero el usuario debe verificar el cumplimiento de las condiciones del modelo original de OpenAI.
+- No apto para tareas de razonamiento, codigo o agentes; su unica funcion es voz a texto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/nokkela-ai/whisper-large-v3-turbo
+- Modelo original: https://huggingface.co/openai/whisper-large-v3-turbo
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Paper de Whisper (Radford et al., 2022): https://huggingface.co/papers/2212.04356
-- Discusión sobre la variante turbo en el repositorio de OpenAI: https://github.com/openai/whisper/discussions/2363
-- Muestras de audio de ejemplo (LibriSpeech): https://cdn-media.huggingface.co/speech_samples/sample1.flac y https://cdn-media.huggingface.co/speech_samples/sample2.flac
+- Paper: https://huggingface.co/papers/2212.04356
+- Discusion sobre la poda del decodificador: https://github.com/openai/whisper/discussions/2363

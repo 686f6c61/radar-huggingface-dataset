@@ -2,119 +2,109 @@
 
 ## Resumen
 
-AgriSahayak MuRIL v3 es un modelo de embeddings de frases publicado por el usuario prathameshkoph en Hugging Face, construido sobre un backbone tipo BERT (la nomenclatura del repositorio apunta a MuRIL, el encoder multilingüe de Google para lenguas de la India) y empaquetado con la librería sentence-transformers. Con 237.556.224 parámetros (unos 237,6 millones), su función no es generar texto, sino proyectar preguntas y pasajes a un espacio vectorial denso donde la similitud coseno refleja cercanía semántica. El modelo se ha ajustado con la pérdida MultipleNegativesRankingLoss sobre un conjunto de 30.585 pares, orientado a un dominio muy concreto: consultas y respuestas de extensión agraria escritas en hindi (devanagari).
+agrisahayak-muril-v3 es un modelo de embeddings de frases (sentence transformer) afinado por el usuario prathameshkoph a partir de google/muril-base-cased, un transformer BERT multilingue entrenado originalmente para 17 idiomas indios. El modelo se ha especializado en similitud semantica y recuperacion de informacion sobre textos agricolas en hindi, probablemente orientado a un asistente de consultas agronomicas (AgriSahayak).
 
-El problema que resuelve es el de la recuperación semántica en un dominio especializado y con una barrera idiomática notable. Los sistemas de recomendación agraria para pequeños agricultores en la India manejan preguntas coloquiales ("¿qué tratamiento aplicar a las semillas de ricino contra la alternaria?") frente a documentos técnicos densos en los que apenas coinciden términos literales. Un modelo de similitud léxica falla en ese escenario; un encoder entrenado con pares pregunta-respuesta del propio dominio, en cambio, aproxima ambas formulaciones en el espacio vectorial y permite construir pipelines de RAG o de búsqueda sobre corpus agronómicos.
+Con 237.556.224 parametros y una licencia Apache 2.0, el modelo transforma pares de frases en vectores densos comparables por similitud coseno. Su entrenamiento se ha realizado con MultipleNegativesRankingLoss sobre un conjunto de 30.585 ejemplos, lo que lo hace util para busqueda semantica, recuperacion aumentada (RAG) y clasificacion por similitud en el dominio agricola hindi.
 
-Su relevancia actual es la de los modelos de embeddings de dominio específico: son baratos de ejecutar (menos de 1 GB en fp32), se despliegan en CPU, y su valor está en la calidad del ajuste fino antes que en el tamaño. No obstante, conviene señalar desde el principio que se trata de un artefacto con muy poca tracción (0 descargas, 1 like en el momento de la consulta), con licencia no declarada y con resultados de benchmark publicados por el propio autor y no verificados de forma independiente.
+Es relevante porque los modelos de embeddings genericos rinden peor en vocabulario tecnico especializado (nombres de plagas, fertilizantes, practicas de cultivo) y en hindi. Este modelo ofrece una alternativa ligera (1 GB de repositorio) y desplegable en CPU para construir sistemas de recuperacion de conocimiento agricola sin depender de APIs externas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT; el identificador del repositorio sugiere backbone MuRIL (no confirmado explícitamente en la model card) |
-| Parámetros totales | 237.556.224 (~237,6 M) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (los backbones BERT/MuRIL suelen operar con 512 tokens) |
-| Tipos de cuantización | No disponible; no se publican pesos cuantizados. Compatible con text-embeddings-inference y con conversión externa a int8/ONNX |
-| Idiomas soportados | No declarados oficialmente. Los ejemplos de la model card están en hindi (devanagari) y el nombre del modelo apunta a un backbone para lenguas indias |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (repo de 1,0 GB) |
-| Pipeline declarado | sentence-similarity (también etiquetado como feature-extraction) |
-| Función de pérdida de entrenamiento | MultipleNegativesRankingLoss |
-| Tamaño del dataset de entrenamiento | 30.585 ejemplos (etiqueta `dataset_size:30585`) |
-| Dimensión del embedding | No disponible |
-| Compatibilidad de despliegue | `text-embeddings-inference`, `endpoints_compatible` (según etiquetas del repositorio) |
+| Arquitectura | Transformer encoder tipo BERT (base_model: google/muril-base-cased) |
+| Parametros totales | 237.556.224 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base MuRIL admite 512 tokens; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | hindi (hi), segun la model card; el modelo base MuRIL cubre 17 idiomas indios |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el patrón estándar de sentence-transformers: un encoder tipo BERT que produce representaciones contextualizadas por token, seguido de una capa de pooling que las colapsa en un único vector por frase. El nombre del repositorio indica que el punto de partida es MuRIL, la familia de encoders de Google preentrenada sobre texto de 17 lenguas indias más inglés, lo que encaja con los 237,6 millones de parámetros (órdenes de magnitud propios de una variante *base* de BERT con vocabulario ampliado). La model card no detalla el tipo de pooling ni la dimensión de salida, por lo que ambos extremos deben considerarse no documentados.
+El modelo es un fine-tuning de google/muril-base-cased, un encoder BERT de 12 capas y 237 millones de parametros entrenado por Google Research sobre texto en 17 idiomas indios mas ingles, con un esquema de preentrenamiento que combina masked language modeling y traduccion de pares. Sobre esa base, el autor ha aplicado un ajuste con la libreria sentence-transformers para producir embeddings de frase normalizados.
 
-El ajuste fino se realizó con MultipleNegativesRankingLoss, una pérdida contrastiva que trata los demás ejemplos del lote como negativos implícitos. Es la receta habitual para recuperación densa porque no requiere minería explícita de negativos duros y escala bien con pares pregunta-respuesta. El conjunto de entrenamiento consta de 30.585 pares pertenecientes al dominio de extensión agraria, a juzgar por los ejemplos del *widget* de la model card (tratamiento de la alternaria en el ricino, árboles forrajeros en tierras erosionadas, dosificación de torta de neem, uso de hojas de *daken*). Las etiquetas del repositorio incluyen además dos referencias arXiv (1908.10084, el artículo de Sentence-BERT, y 1807.03748), lo que sitúa el trabajo en la línea metodológica de los encoders de frases. No hay información sobre número de tokens de entrenamiento, composición del corpus, uso de datos sintéticos ni fases de RLHF o DPO; tampoco se documenta ninguna innovación arquitectónica más allá del ajuste contrastivo.
+El entrenamiento usa la funcion de perdida MultipleNegativesRankingLoss, habitual en recuperacion densa: cada par (consulta, pasaje positivo) se contrasta contra los negativos del resto del lote. El conjunto de datos declarado tiene 30.585 ejemplos; la model card no detalla su composicion, procedencia ni si hubo filtrado o aumento de datos. No se menciona RLHF, DPO ni ninguna innovacion arquitectonica adicional; el modelo conserva la arquitectura y el tokenizador originales de MuRIL.
 
 ## Capacidades
 
-- Generación de embeddings de frases y párrafos para similitud semántica y recuperación densa.
-- Búsqueda semántica (retrieval) en dominio agrícola y en hindi, según los ejemplos publicados en la model card.
-- Extracción de características (`feature-extraction`) para usos posteriores: clasificación, clustering, deduplicación.
-- Reordenación (reranking) de candidatos recuperados por un sistema de búsqueda léxica o híbrida.
-- Detección de duplicados y agrupamiento temático de preguntas frecuentes.
-- Operación en pipelines de RAG como codificador de consultas y de documentos.
-- Capacidades multilingües: no declaradas. El backbone de origen es multilingüe para lenguas indias, pero el ajuste fino se ha realizado sobre texto en hindi, por lo que el comportamiento en otros idiomas es incierto.
-- No es un modelo generativo: no produce texto, no soporta *tool calling*, ni *function calling*, ni razonamiento multi-paso, ni modo *thinking*.
-- No dispone de capacidades de visión ni de audio.
-- El contexto por pasada está limitado por la ventana del encoder (habitualmente 512 tokens en arquitecturas BERT/MuRIL); los documentos largos deben trocearse antes de generar embeddings.
+- Generacion de embeddings de frases para similitud semantica (pipeline sentence-similarity).
+- Extraccion de caracteristicas (feature-extraction) para tareas posteriores de clasificacion o clustering.
+- Recuperacion de informacion densa en hindi sobre dominio agricola: el model-index reporta resultados de information retrieval.
+- Busqueda semantica de preguntas y respuestas tecnicas (plagas, fertilizantes, practicas de cultivo, ganaderia).
+- Soporte de similitud coseno como metrica principal, con embeddings adecuados para indices vectoriales.
+- Capacidades multilingues limitadas al hindi segun la model card; el modelo base soporta mas idiomas indios, pero el fine-tuning no declara evaluacion en ellos.
+- No dispone de tool calling, function calling, razonamiento multi-paso ni modo thinking: es un encoder, no un modelo generativo.
+- No soporta vision ni audio.
 
 ## Casos de uso
 
-- **RAG sobre documentación de extensión agraria en hindi**: el modelo indexa los fragmentos de los manuales agronómicos y codifica la consulta del agricultor; con 0,97 de *cosine accuracy@10* declarado en validación, el fragmento correcto entra en el top-10 en la gran mayoría de los casos, lo que permite alimentar un generador con contexto relevante.
-- **Buscador semántico para portales de agricultura**: sustituir la búsqueda por palabras clave de un portal de variedades, plagas y fertilizantes por una búsqueda vectorial, de modo que una consulta coloquial recupere la ficha técnica correspondiente aunque no comparta términos literales.
-- **Enrutado y clasificación de consultas entrantes**: generar el embedding de cada consulta recibida en un servicio de asistencia y asignarla a la categoría o al especialista adecuado (fitosanidad, nutrición vegetal, ganadería) mediante similitud contra prototipos por categoría.
-- **Deduplicación de bases de conocimiento**: agrupar las 30.000+ preguntas de un corpus histórico de asistencia agrícola por cercanía vectorial para eliminar redundancias y consolidar una FAQ única.
-- **Recomendación de contenido a partir de una consulta**: dado el vector de la pregunta, recuperar las respuestas ya validadas más cercanas y ofrecerlas directamente al usuario, sin necesidad de un modelo generativo.
-- **Reranking dentro de un pipeline híbrido**: usar las puntuaciones de similitud coseno para reordenar los 50 primeros resultados devueltos por BM25, mejorando la precisión en la primera posición sin coste elevado de cómputo.
-- **Asistente offline para técnicos de campo**: empaquetar el modelo con sentence-transformers sobre CPU en un portátil o dispositivo de campo, donde no hay conectividad, ya que los pesos en fp32 ocupan menos de 1 GB.
-- **Análisis de temáticas en corpus de consultas**: clustering de las preguntas recibidas por una cooperativa a lo largo de una campaña para detectar qué problemas (plagas, fertilización, variedades) concentran la demanda real.
+- Busqueda semantica en un chatbot agricola: indexar un corpus de recomendaciones agronomicas en hindi y recuperar los pasajes mas relevantes para la consulta del agricultor mediante similitud coseno, con un Recall@10 declarado del 97,0 % en el conjunto de validacion.
+- RAG sobre documentacion tecnica: usar el modelo como retriever en un pipeline de recuperacion aumentada donde un LLM generativo redacte la respuesta final a partir de los fragmentos recuperados.
+- Deduplicacion y clustering de preguntas frecuentes: agrupar consultas de agricultores semanticamente equivalentes para construir una FAQ unica y reducir carga de atencion.
+- Enrutamiento de consultas: clasificar una pregunta entrante por tematica (fitosanitarios, fertilizacion, ganaderia) comparando su embedding con centroides de cada categoria.
+- Motor de recomendacion de contenido: sugerir articulos o fichas tecnicas relacionadas con la consulta del usuario a partir de la similitud entre embeddings.
+- Deteccion de duplicados en bases de conocimiento agricolas: identificar entradas redundantes en un corpus de 30.000 documentos antes de consolidarlo.
+- Filtrado de calidad en anotacion: detectar pares pregunta-respuesta mal emparejados en conjuntos de datos de dominio agricola.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados proceden del `model-index` de la model card y están declarados por el autor, sin verificación independiente. El conjunto de evaluación se denomina genéricamente "validation" y no se describe su composición.
+Resultados declarados por el autor en el model-index (no verificados, `verified: false`), sobre un conjunto denominado "validation" en tarea de information retrieval:
 
-| Métrica (Information Retrieval) | Valor |
+| Metrica | Valor |
 |---|---|
-| Cosine accuracy@1 / precision@1 / recall@1 | 0,7480 |
-| Cosine accuracy@3 / recall@3 | 0,8951 |
-| Cosine accuracy@5 / recall@5 | 0,9379 |
-| Cosine accuracy@10 / recall@10 | 0,9700 |
-| Cosine precision@3 | 0,2984 |
-| Cosine precision@5 | 0,1876 |
-| Cosine precision@10 | 0,0970 |
+| Cosine Accuracy@1 | 0,7480 |
+| Cosine Accuracy@3 | 0,8951 |
+| Cosine Accuracy@5 | 0,9379 |
+| Cosine Accuracy@10 | 0,9700 |
+| Cosine Precision@1 | 0,7480 |
+| Cosine Precision@3 | 0,2984 |
+| Cosine Precision@5 | 0,1876 |
+| Cosine Precision@10 | 0,0970 |
+| Cosine Recall@1 | 0,7480 |
+| Cosine Recall@3 | 0,8951 |
+| Cosine Recall@5 | 0,9379 |
+| Cosine Recall@10 | 0,9700 |
 
-Observaciones sobre la tabla: los valores de *accuracy@k* y *recall@k* coinciden exactamente para cada k, lo que sugiere que en este contexto ambas métricas se calculan de la misma forma (acierto si el positivo está entre los k primeros). Los valores de *precision@k* decrecen aproximadamente como *recall@k* / k, lo que apunta a una implementación con denominador fijo (número de consultas por k) y no a la precisión clásica sobre el número de elementos recuperados; conviene no interpretarlos como una medida estándar de precisión. No se han publicado otros resultados (MMLU, HumanEval, GSM8K ni equivalentes) porque no aplican a un modelo de embeddings.
+No se han publicado comparaciones con modelos alternativos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Pesos en memoria**: aproximadamente 0,95 GB en fp32 (237,6 M de parámetros), 0,48 GB en fp16/bf16 y 0,24 GB en int8.
-- **VRAM en inferencia**: por debajo de 2 GB en fp16 incluyendo *activations* y un lote moderado de secuencias; el consumo lo dominan las activaciones del encoder más que los pesos, por lo que lotes grandes de secuencias de 512 tokens incrementan la memoria de forma lineal.
-- **GPU recomendadas**: cualquier GPU con 4 GB o más es suficiente; una RTX 3060, RTX 4060, T4 o L4 son más que adecuadas. No requiere A100 ni H100 salvo que se busque maximizar el *throughput* en un servicio de indexación masiva.
-- **GPU de consumo**: sí, cabe holgadamente en cualquier GPU de consumo de los últimos ocho años (GTX 1050 Ti, GTX 1650, RTX 2060 y superiores).
-- **CPU**: la inferencia en CPU es perfectamente viable para volúmenes moderados, dado el tamaño del modelo; es la opción sensata para despliegues en campo o en entornos sin GPU.
-- **Opciones de despliegue**: `sentence-transformers` (referencia), `text-embeddings-inference` (etiqueta explícita del repositorio), ONNX Runtime y FastEmbed tras conversión, Hugging Face Inference Endpoints (etiqueta `endpoints_compatible`), y despliegue self-hosted con batching dinámico. Para llama.cpp/Ollama sería necesaria una conversión a GGUF y una cabecera de embedding, un camino poco habitual para encoders.
-- **Latencia y throughput**: no publicados. Al tratarse de un encoder de 237 M de parámetros, las cifras dependen casi por completo del hardware, del lote y de la longitud de secuencia, por lo que cualquier número concreto exigiría una medición propia.
+- VRAM estimada para inferencia en fp32: aproximadamente 1 GB de pesos (237 M de parametros), mas overhead de activaciones; en la practica cabe en cualquier GPU consumer con 2 GB o mas.
+- En fp16: alrededor de 0,5 GB de pesos.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia aceptable para lotes pequenos. Para alto throughput, una T4, L4 o RTX 3060 en adelante es suficiente.
+- Cabe en cualquier GPU consumer moderna (GTX 1650, RTX 2060, RTX 4090) e incluso en entornos sin GPU.
+- Opciones de despliegue: sentence-transformers (Python), Text Embeddings Inference (tag `text-embeddings-inference`), compatible con endpoints de Hugging Face (tag `endpoints_compatible`), ONNX Runtime y exportacion a GGUF mediante herramientas de conversion de sentence-transformers (no documentado por el autor).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos proceden de su documentación pública y se ofrecen como referencia orientativa; no se dispone de una evaluación común que permita comparar rendimiento de forma justa con AgriSahayak MuRIL v3.
-
-| Modelo | Parámetros | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| AgriSahayak MuRIL v3 | 237,6 M | No declarados (ajuste en hindi) | No disponible (típico 512 en BERT/MuRIL) | No disponible | Hugging Face, 0 descargas |
-| MuRIL base (Google) | ~236 M | 17 lenguas indias + inglés | 512 tokens | Apache 2.0 en la documentación pública | Ampliamente disponible |
-| LaBSE (Google) | ~471 M | ~109 idiomas | 512 tokens | Apache 2.0 en la documentación pública | Ampliamente disponible |
-| multilingual-e5-base (Microsoft) | ~278 M | ~100 idiomas | 512 tokens | MIT en la documentación pública | Ampliamente disponible |
-| paraphrase-multilingual-MiniLM-L12-v2 | ~118 M | ~50 idiomas | 512 tokens | Apache 2.0 en la documentación pública | Ampliamente disponible |
+| agrisahayak-muril-v3 | 237,6 M | no disponible | hindi | Apache 2.0 | Fine-tuning agricola sobre MuRIL; Accuracy@1 0,748 |
+| google/muril-base-cased | 237,6 M | 512 tokens | 17 idiomas indios + ingles | Apache 2.0 | Modelo base sin ajuste de similitud; no especializado en agricultura |
+| paraphrase-multilingual-MiniLM-L12-v2 | 118 M | 128 tokens | 50+ idiomas | Apache 2.0 | Embeddings multilingues genericos; menor cobertura de hindi tecnico |
+| intfloat/multilingual-e5-base | 278 M | 512 tokens | 100 idiomas | MIT | Retrieval multilingue fuerte; no especializado en dominio agricola |
 
-La diferencia relevante no es de tamaño ni de cobertura lingüística, sino de especialización: los modelos alternativos son encoders genéricos multilingües entrenados sobre corpus masivos, mientras que AgriSahayak MuRIL v3 incorpora un ajuste fino sobre 30.585 pares del dominio agronómico en hindi. Eso debería traducirse en mejor recuperación dentro de ese dominio concreto, pero también en un comportamiento peor fuera de él. No hay datos públicos que permitan cuantificar esa diferencia frente a los modelos de la tabla.
+La comparativa se basa en caracteristicas publicas de los modelos; no se dispone de evaluaciones cruzadas en el mismo conjunto de validacion.
 
 ## Limitaciones y advertencias
 
-- **Licencia no disponible**: sin una licencia declarada, no puede asumirse permiso para uso comercial. Es un bloqueo potencial para cualquier despliegue en producción y debe resolverse contactando con el autor.
-- **Benchmarks no verificados**: los resultados del `model-index` están marcados como `verified: false` y proceden del propio autor. No hay evaluación independiente ni descripción del conjunto de validación.
-- **Tracción nula**: 0 descargas y 1 like en el momento de la consulta, con un repositorio creado y actualizado el mismo día (20 de septiembre de 2026). No hay evidencia de uso en producción ni de revisión por la comunidad.
-- **Metadatos poco fiables**: la fecha de creación declarada es futura, y campos como idiomas o licencia están vacíos pese a que la model card contiene ejemplos en hindi. Cualquier integración debería validar el comportamiento real antes de confiar en los metadatos.
-- **Riesgo de sobreajuste al dominio**: 30.585 pares es un volumen modesto para ajuste contrastivo. El modelo puede degradarse fuera del vocabulario agronómico indio y conviene evaluarlo con un conjunto propio antes de adoptarlo.
-- **Sesgo lingüístico y temático**: el ajuste está sesgado hacia hindi y hacia terminología de extensión agraria de la India. No hay datos sobre su comportamiento en otras lenguas indias ni en castellano.
-- **Alucinación**: al no ser un modelo generativo, no alucina texto; el riesgo equivalente es recuperar pasajes semánticamente plausibles pero incorrectos desde el punto de vista agronómico. En un dominio donde una recomendación errónea sobre dosis de fitosanitarios tiene consecuencias reales, la recuperación debe ir acompañada de validación humana.
-- **Límite de contexto**: los documentos largos deben trocearse. Un troceado inadecuado degrada la calidad de los embeddings y, con ello, la recuperación.
-- **Interpretación de las métricas**: los valores de *precision@k* publicados no se corresponden con la definición clásica de precisión, según se deduce de su relación con *recall@k*. No deben citarse como precisión sin matices.
-- **Ausencia de documentación técnica**: no hay información sobre pooling, dimensión de salida, composición del dataset ni procedimiento de evaluación, lo que dificulta la reproducibilidad.
+- Modelo de embeddings, no generativo: no produce texto, solo vectores; no debe usarse para generacion, razonamiento ni tool calling.
+- Resultados de benchmark no verificados (`verified: false`) y sobre un conjunto de validacion no descrito; pueden no generalizar a otros corpus agricolas.
+- Cobertura idiomatica declarada solo en hindi; el rendimiento en otras lenguas indias del modelo base no esta evaluado tras el fine-tuning.
+- Riesgo de sesgo por dominio: el corpus de 30.585 ejemplos puede sobrerrepresentar ciertos cultivos o regiones y degradar la recuperacion en tematicas poco cubiertas.
+- Riesgo de falsos positivos en similitud: la Precision@10 declarada (0,097) es baja, lo que indica que entre los 10 resultados recuperados hay muchos irrelevantes; conviene combinar con re-ranking.
+- Longitud de contexto no confirmada; si se hereda el limite de 512 tokens de MuRIL, los documentos largos deben trocearse.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- Sin mantenimiento evidente: 42 descargas, 0 likes y actualizacion en septiembre de 2026; no hay evidencia de versiones posteriores ni de comunidad activa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/prathameshkoph/agrisahayak-muril-v3
-- Sentence-BERT (arXiv:1908.10084), referencia metodológica etiquetada en el repositorio: https://arxiv.org/abs/1908.10084
-- Referencia arXiv:1807.03748, incluida en las etiquetas del repositorio: https://arxiv.org/abs/1807.03748
-- Documentación de sentence-transformers: https://sbert.net/
-- Documentación de text-embeddings-inference: https://github.com/huggingface/text-embeddings-inference
-- MuRIL (backbone de origen según el nombre del modelo), repositorio de Google Research: https://github.com/google-research/muril
-- Búsqueda web: no se han encontrado enlaces relevantes al modelo. Los resultados devueltos corresponden a páginas de inicio de sesión y tienda de un supermercado alemán, sin relación alguna con AgriSahayak MuRIL v3.
+- Modelo base: https://huggingface.co/google/muril-base-cased
+- Paper de MuRIL: https://arxiv.org/abs/2103.10730 (no citado en la model card; referencia del modelo base)
+- Paper de Sentence-BERT: https://arxiv.org/abs/1908.10084 (citado en los tags)
+- Paper de MultipleNegativesRankingLoss: https://arxiv.org/abs/1705.00652 (no citado en la model card; referencia de la funcion de perdida)
+- Paper de Sentence Transformers (1807.03748): https://arxiv.org/abs/1807.03748 (citado en los tags)

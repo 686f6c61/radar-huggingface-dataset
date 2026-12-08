@@ -2,145 +2,106 @@
 
 ## Resumen
 
-Gemma 4 26B A4B NVFP4 con lm_head independiente es una derivada de cuantización publicada por el usuario tenhkspark sobre `nvidia/Gemma-4-26B-A4B-NVFP4`, que a su vez es la cuantización oficial NVFP4 (ModelOpt) de `google/gemma-4-26B-A4B-it` en BF16. La modificación concreta respecto al checkpoint de NVIDIA es que se vuelve a guardar el modelo con `tie_word_embeddings=false` y un `lm_head.weight` cuantizado aparte en NVFP4, eliminando el coste de lectura por token del embedding atado.
+Gemma 4 26B A4B NVFP4 lmhead es un checkpoint derivado del modelo Gemma 4 26B A4B de Google, cuantizado en NVFP4 (formato de punto flotante de 4 bits de NVIDIA) mediante ModelOpt y publicado por el usuario tenhkspark. El autor parte de la cuantizacion oficial de NVIDIA (`nvidia/Gemma-4-26B-A4B-NVFP4`) y la re-guarda con `tie_word_embeddings=false`, incorporando una cabeza de salida (`lm_head.weight`) cuantizada por separado en NVFP4. El resultado pesa 19,2 GB y ocupa 17,08 GiB en GPU.
 
-El resultado declarado por el autor es un aumento de velocidad en un único DGX Spark (GB10): de 28,8 tok/s del checkpoint oficial NVFP4 sin decodificación especulativa a 109,7 tok/s con esta receta y especulación MTP activada, con 1.080,8 tok/s agregados a 32 peticiones concurrentes. El repositorio ocupa 19,2 GB (13 archivos, 19.240.726.248 bytes) y se sirve con vLLM.
+La relevancia de esta variante reside en su configuracion de servicio: la version v2 amplia la ventana de contexto de 32.768 a 262.144 tokens y mejora los tiempos de primera respuesta (6,1 s con un prompt de 32k frente a 12,4 s en v1; 56 s con 128k y 182 s con 250k). Ademas, el throughput de decodificacion aumenta en todos los perfiles medidos, con hasta 850 tok/s en chat japones a concurrencia 32. El modelo esta pensado para despliegue en vLLM mediante una imagen Docker propia y un script de servicio con perfiles de configuracion.
 
-Es relevante ahora porque demuestra que en hardware de memoria unificada de gama baja (DGX Spark) es posible servir un MoE de ~26B nominales con salida de más de 100 tok/s en flujo único, y porque cuantifica explícitamente el coste en calidad de la cuantización NVFP4 frente a BF16 sobre nueve tareas en japonés. El modelo está declarado únicamente para japonés y cuenta con 0 descargas y 0 likes en el momento de la consulta.
+La ficha tecnica disponible es limitada: el autor no detalla la arquitectura interna, los datos de entrenamiento ni resultados de benchmarks estandar. La informacion se centra en el proceso de cuantizacion, la configuracion de inferencia y las metricas de latencia y throughput del servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), derivada de Gemma 4 26B A4B; decodificacion especulativa MTP |
-| Parametros totales | 14.386.941.232 (~14,39B) segun el recuento real en safetensors; la nomenclatura comercial indica 26B |
-| Parametros activos | ~4B por la nomenclatura A4B; no confirmado explicitamente en la informacion disponible |
-| Longitud de contexto | No disponible como maximo del modelo; el perfil de servicio `gemma4.small.env` fija `--max-model-len 8192` y las pruebas de entrada larga llegan a 28K tokens |
-| Tipos de cuantizacion | NVFP4 (4 bits) en pesos y `lm_head`; cache KV en FP8. La etiqueta del repositorio indica «8-bit», en contradiccion con la model card. Existe una variante no publicada con atencion (QKVO) en FP8 y MLP/expertos/`lm_head` en NVFP4 |
-| Idiomas soportados | Japones (`ja`); la model card se ofrece en ingles, japones, coreano y chino, pero no se declaran capacidades multilingues del modelo |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (13 archivos), servido con vLLM; no se distribuye GGUF |
-| Tamano del repositorio | 19,2 GB (19.240.726.248 bytes, md5 del manifiesto `571932348835310ce77799f70a4e9814`) |
-| Huella en GPU | 17,08 GiB medidos en el log de arranque |
+| Arquitectura | no disponible (modelo base Gemma 4, transformer; detalles no publicados en la informacion disponible) |
+| Parametros totales | 14.386.941.232 (segun safetensors); el nombre del modelo indica 26B-A4B, discrepancia no aclarada en la model card |
+| Parametros activos | no disponible (el sufijo A4B sugiere arquitectura MoE con aproximadamente 4B activos, pero no se confirma) |
+| Longitud de contexto | 262.144 tokens (v2); 32.768 en v1 y en el perfil balanced del router |
+| Tipos de cuantizacion | NVFP4 (4 bits, ModelOpt); pesos y lm_head cuantizados por separado |
+| Idiomas soportados | japones (tag `ja`); el modelo base es multilingue pero no se detalla la cobertura |
+| Licencia | Apache 2.0 para el checkpoint derivado; el uso del modelo esta sujeto a los Gemma Terms of Use |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una derivada de cuantizacion, no un entrenamiento nuevo. La arquitectura subyacente es la de Gemma 4 26B A4B, un transformer con mezcla de expertos en el que la nomenclatura «A4B» indica aproximadamente 4.000 millones de parametros activos por token sobre un total nominal de 26B. Sobre esa base, NVIDIA aplico cuantizacion NVFP4 con ModelOpt, y esta derivada modifica unicamente la cabeza de salida: separa `lm_head` del embedding, lo guarda con su propio tensor cuantizado en NVFP4 y evita asi el coste de lectura por token que impone el embedding atado en BF16.
+No se dispone de informacion sobre la arquitectura interna del modelo base Gemma 4 26B A4B en la documentacion proporcionada. El nombre sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 26.000 millones de parametros totales y 4.000 millones activos, pero la model card no lo confirma ni detalla el numero de expertos, la funcion de enrutamiento o el tipo de atencion.
 
-No se documentan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni fases de RLHF o DPO del modelo base: esos datos corresponden a Google y no se reproducen aqui. La innovacion tecnica destacable es doble. Primero, la decodificacion especulativa MTP (`{"method":"mtp","model":"/checkpoint-mtp","num_speculative_tokens":8}`), que multiplica por 3,06 la velocidad en flujo unico (35,8 a 109,7 tok/s) y por 3,49 en el checkpoint oficial sin modificar (28,8 a 100,5 tok/s). Segundo, la propia separacion del `lm_head`, que aporta un +9,2% adicional con especulacion activa (100,5 a 109,7 tok/s) y un +24,3% con especulacion desactivada (28,8 a 35,8 tok/s).
+El proceso de creacion de este checkpoint consiste en tomar la cuantizacion NVFP4 de NVIDIA (realizada con ModelOpt sobre `google/gemma-4-26B-A4B-it`), re-guardarla con los embeddings de entrada y salida desacoplados (`tie_word_embeddings=false`) y cuantizar el `lm_head.weight` de forma independiente en NVFP4. No se ha realizado entrenamiento adicional: los pesos son los de la cuantizacion de NVIDIA. La model card indica que la calidad se mantiene en paridad con la version anterior (82,4% en un benchmark propio de 125 preguntas, frente a 82,4% de v1). El autor menciona que GLM-5.3 y GLM-5.3-Flash de Z.ai asistieron en el analisis, los conjuntos de prueba y la documentacion.
 
 ## Capacidades
 
-- Generacion de texto en japones para prompts de negocio (la evaluacion practica usa tres formatos de prompt sobre 90 tareas reales).
-- Tareas de comprension y razonamiento en japones: JSQuAD (extractivo), JNLI (inferencia de lenguaje natural), JCommonsenseQA y JMMLU.
-- Extraccion de informacion estructurada: el autor cita expresamente la tarea de extraer nombres de tablas a partir de consultas SQL, aunque con tendencia a listar tablas de mas.
-- Soporte de tool calling y function calling via vLLM, con `--tool-call-parser gemma4` y `--enable-auto-tool-choice`.
-- Soporte de razonamiento con parser dedicado (`--reasoning-parser gemma4`).
-- Modo de decodificacion especulativa con modelo borrador MTP para acelerar la generacion.
-- Prefill por trozos (`--enable-chunked-prefill`) para entradas largas.
-- Capacidades multimodales desactivadas explicitamente en el perfil de servicio: `--limit-mm-per-prompt '{"image":0,"audio":0}'` y `--language-model-only`.
-- No hay evidencia en la informacion disponible de soporte de agentes multi-paso, vision, audio ni capacidades multilingues mas alla del japones.
+- Generacion de texto y conversacion multi-turno, con soporte de plantilla de chat (`chat_template.jinja`) y modo de razonamiento configurable mediante `enable_thinking`.
+- Razonamiento con control de esfuerzo: parametros `reasoning_effort` y `thinking_token_budget` para limitar la longitud del razonamiento.
+- Tool calling y function calling, con un perfil de decodificacion medido especificamente (61,4 tok/s a concurrencia 1 y 272 tok/s a concurrencia 32).
+- Procesamiento de documentos largos gracias a la ventana de 262.144 tokens, con un perfil de decodificacion dedicado (38,0 tok/s a concurrencia 1 y 448 tok/s a concurrencia 32).
+- Generacion de codigo, con throughput medido de 69,5 tok/s a concurrencia 1 y 725 tok/s a concurrencia 32.
+- Decodificacion especulativa mediante MTP (multi-token prediction), configurable con `GEMMA4_MTP=2` (por defecto) o `GEMMA4_MTP=8`.
+- Capacidad multilingue: la model card incluye documentacion en ingles, japones, coreano y chino, y mide el rendimiento en chat japones; el tag de idioma oficial es `ja`.
+- Servicio compatible con la API de OpenAI (`/v1/chat/completions`) en el puerto 8890, con enrutador opcional para varios nodos.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en japones: con 607.998 tokens de cache KV reservados al 50% de utilizacion de memoria, el sistema puede mantener muchas conversaciones multi-turno simultaneas en un solo DGX Spark, y a 32 concurrentes sostenidas ofrece 1.080,8 tok/s agregados.
-- Procesamiento por lotes de documentos japoneses: la evaluacion de 90 tareas practicas alcanza 83,40 tareas por minuto a concurrencia 32, lo que permite clasificar, resumir o extraer campos de volumenes grandes de texto en una sola maquina.
-- Extraccion de esquemas desde SQL: el modelo identifica nombres de tablas a partir de consultas; es util como paso previo a la generacion de documentacion de bases de datos, asumiendo la tendencia conocida a incluir tablas de mas (24/30 aciertos a C=1).
-- Asistente de codigo y consultas tecnicas en japones: el soporte de tool calling en vLLM permite conectarlo a herramientas internas y orquestar llamadas a funciones desde un servicio HTTP.
-- Backend de agentes con razonamiento explicito: el parser `gemma4` de razonamiento permite separar la traza de pensamiento de la respuesta final, util para pipelines que necesitan auditar la decision.
-- Despliegue en el borde o en oficina remota: con 17,08 GiB de huella en GPU y un contenedor de 9,4 GB comprimido, cabe en estaciones con memoria unificada tipo DGX Spark sin necesidad de centro de datos.
-- Evaluacion comparativa de cuantizacion: sirve como referencia practica para medir la perdida de calidad de NVFP4 frente a BF16 en japones, con deltas pareados publicados por metrica.
-- Prototipado rapido de servicios LLM internos: el arranque se resuelve con `./serve.sh up` y una comprobacion de humo con `./serve.sh smoke`.
+- Atencion al cliente automatizada en japones: el modelo permite conversaciones multi-turno con contexto de hasta 262.144 tokens, suficiente para incorporar historiales largos o documentacion de producto, y su throughput de 850 tok/s a concurrencia 32 en chat japones lo hace viable para volumen alto.
+- Extraccion estructurada y relleno de plantillas: con `GEMMA4_MTP=8` el modelo alcanza unos 100 tok/s en un solo flujo y 934 tok/s a concurrencia 32 sobre 270 prompts distintos, lo que lo hace adecuado para pipelines de extraccion de datos y generacion de resumenes de logs.
+- Generacion de codigo en produccion: el perfil de codigo rinde 69,5 tok/s en un solo flujo y 725 tok/s a concurrencia 32, y el soporte de tool calling permite integrarlo en asistentes de IDE o pipelines de CI/CD que invoquen herramientas externas.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto y un tiempo de primera respuesta de 56 s para un prompt de 128k, el modelo puede resumir, clasificar o responder preguntas sobre contratos, informes o expedientes extensos en una sola pasada.
+- Despliegue en infraestructura con GPU de memoria limitada: al ocupar 17,08 GiB en GPU, el modelo cabe en aceleradores de 24 GB o superiores, lo que facilita su servicio en nodos de gama media con vLLM.
+- Enrutamiento multi-nodo: el enrutador incluido (`tools/router.py`) con limite de 32.768 tokens en el perfil balanced permite distribuir peticiones entre varias instancias para escalar horizontalmente.
+- Asistentes con control de verbosidad: los parametros de prompt de sistema, `max_tokens`, `enable_thinking` y los limites de razonamiento permiten ajustar la longitud de las respuestas, util en interfaces conversacionales donde se requiere concision.
 
 ## Benchmarks y rendimiento
 
-Todos los datos siguientes son mediciones del autor (DGX Spark GB10, 2026-09-20), no resultados de benchmarks academicos estandar.
+La model card no incluye resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros). Solo se reporta un benchmark propio de 125 preguntas y metricas de servicio.
 
-Velocidad en flujo unico, prompts de negocio en japones, temperatura 0:
+| Metrica | v1 | v2 (MTP=2) | v2 (MTP=8) |
+|---|---|---|---|
+| Benchmark propio, 125 preguntas | 82,4% | 82,4% | 83,2% (frente a 84,0% de referencia) |
+| Tiempo a primer token, prompt 32k | 12,4 s | 6,1 s | no disponible |
+| Tiempo a primer token, prompt 128k | no soportado | 56 s | no disponible |
+| Tiempo a primer token, prompt 250k | no soportado | 182 s | no disponible |
+| Decodificacion, chat japones, tok/s (conc. 1 / 32) | 45,9 / 616 | 62,9 / 850 | 48,9 / no disponible |
+| Decodificacion, codigo, tok/s (conc. 1 / 32) | 67,8 / 644 | 69,5 / 725 | 8-10% inferior a conc. 8 y 32 |
+| Decodificacion, tool calling, tok/s (conc. 1 / 32) | 54,6 / 193 | 61,4 / 272 | no disponible |
+| Decodificacion, documentos largos, tok/s (conc. 1 / 32) | 29,1 / 152 | 38,0 / 448 | no disponible |
+| Tiempo a primer token, prompts 2k / 8k / 30k (perfil balanced) | 0,32 s / 1,57 s / 12,3 s | igual que v1 | no disponible |
 
-| Configuracion | tok/s |
-|---|---:|
-| NVFP4 oficial sin especulacion | 28,8 |
-| NVFP4 oficial con γ8 | 100,5 |
-| Esta receta (A+γ8) | 109,7 |
-| Esta receta sin especulacion | 35,8 |
-
-Rendimiento agregado bajo carga sostenida (60 s por nivel):
-
-| Concurrencia | tok/s |
-|---:|---:|
-| C=8 | 496,7 |
-| C=16 | 822,0 |
-| C=32 | 1.080,8 |
-
-Tareas practicas (90 tareas en japones, temperatura 0):
-
-| Concurrencia | Superadas | Tareas/min |
-|---:|---:|---:|
-| C=1 | 84/90 | 7,59 |
-| C=8 | 82/90 | 35,90 |
-| C=32 | 80/90 | 83,40 |
-
-Entrada larga:
-
-| Longitud de entrada | C=1 (tok/s) | C=8 agregado (tok/s) |
-|---:|---:|---:|
-| 8K | 30,6 | 62,9 |
-| 28K | 10,4 | 12,0 |
-
-Calidad: diferencia pareada frente a BF16 en puntos, conjunto de validacion de JGLUE y JMMLU (n = 2.434 por metrica; JCommonsenseQA, 1.119):
-
-| Metrica | Δ (pt) | Limite inferior unilateral del 95% |
-|---|---:|---:|
-| JSQuAD EM | −0,66 | −1,17 |
-| JSQuAD char-F1 | −0,17 | −0,41 |
-| JNLI acc (ejecucion 1) | −1,23 | −1,93 |
-| JNLI acc (ejecucion 2) | −1,48 | −2,14 |
-| JCommonsenseQA acc | −0,36 | −1,07 |
-| JMMLU acc | −0,70 | −1,60 |
-
-Conjunto independiente de retencion (500 preguntas por tarea, no usado para elegir la configuracion): JSQuAD EM +0,20; JSQuAD char-F1 −0,18; JNLI acc −1,60; JCommonsenseQA acc −0,20. JMMLU queda excluido por no tener particion train/valid.
+Prueba de estabilidad: 15 minutos con 32 peticiones cortas y 4 largas (hasta 131k) concurrentes a traves del enrutador, con 0 errores y 0 timeouts. Arranque en frio de aproximadamente 4 minutos.
 
 ## Requisitos de hardware
 
-- VRAM/footprint: 17,08 GiB medidos en el log de arranque con `Model loading took`; el repositorio pesa 19,2 GB.
-- Hardware validado: un unico NVIDIA DGX Spark (GB10) con memoria unificada. El autor menciona ademas un perfil para GPU discreta de ~32 GB (`./serve.sh up --env gemma4.small.env`).
-- No se declara compatibilidad con GPU de consumo de 24 GB. El peso en disco (19,2 GB) mas cache KV y activaciones deja poco margen en ese segmento, y el autor no lo confirma.
-- Cache KV reservada segun `GPU_UTIL` en memoria unificada: 607.998 tokens (0,5, por defecto), 837.957 (0,6) y 1.011.401 (0,7).
-- Despliegue: vLLM, con contenedor propio `tenhkspark/vllm-gb10:v0.28.0-sm121` (9,4 GB comprimido) o construyendo el `docker/Dockerfile` de vLLM. No hay soporte declarado de llama.cpp, Ollama ni TGI, ni pesos GGUF.
-- Parametros de servicio relevantes: `--tensor-parallel-size 1`, `--max-model-len 8192`, `--max-num-seqs 8`, `--max-num-batched-tokens 8192`, `--enable-chunked-prefill`, `--no-enable-prefix-caching`, `--kv-cache-dtype fp8`, `--gpu-memory-utilization 0.85`.
-- Latencia y rendimiento: 109,7 tok/s en flujo unico con entradas cortas; 35,8 tok/s sin especulacion; 30,6 tok/s a 8K de entrada y 10,4 tok/s a 28K. El cuello de botella es el prefill.
+- VRAM estimada: 17,08 GiB en GPU para los pesos en NVFP4, segun la model card.
+- GPU recomendadas: no se especifican modelos concretos; por huella de memoria, el modelo cabe en GPU de 24 GB o mas (por ejemplo, RTX 4090, L4, A10G, L40S, A100, H100). No se confirma compatibilidad con GPU de consumo inferior a 24 GB.
+- GPU de consumo: viable en RTX 4090 (24 GB) segun la huella declarada, aunque no se aportan mediciones en esa GPU.
+- Opciones de despliegue: vLLM mediante la imagen Docker `tenhkspark/gemma-4-v2:v2`, con el script `gemma4-v2-serve.sh` y ficheros de entorno `gemma4-v2-balanced.env` (por defecto) o `gemma4-v2-prefill-first.env` (prompts largos). Servidor en el puerto 8890 con API compatible con OpenAI. Enrutador opcional en el puerto 8899.
+- Latencia y throughput: tiempo a primer token de 0,32 s (2k), 1,57 s (8k), 12,3 s (30k), 6,1 s (32k), 56 s (128k) y 182 s (250k) en el perfil prefill-first. Throughput de decodificacion entre 38,0 y 69,5 tok/s a concurrencia 1 segun carga, y entre 272 y 850 tok/s a concurrencia 32.
+- Nota de configuracion: mantener `GEMMA4_PREFIX_CACHE=0` en los perfiles balanced.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Velocidad medida (C=1) | Calidad vs BF16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Esta receta (lm_head NVFP4 independiente) | ~14,39B en safetensors (nominal 26B-A4B) | NVFP4 + KV FP8 | 109,7 tok/s con MTP; 35,8 sin MTP | JNLI −1,23 / −1,48 pt; JMMLU −0,70 pt | Apache 2.0 | Publicada (13 archivos safetensors) |
-| nvidia/Gemma-4-26B-A4B-NVFP4 | Mismo modelo base | NVFP4 oficial ModelOpt | 100,5 tok/s con γ8; 28,8 sin especulacion | No publicada en esta informacion | Apache 2.0 (heredada) | Publicada |
-| google/gemma-4-26B-A4B-it | 26B nominales, ~4B activos | BF16 | No disponible | Referencia de comparacion | Apache 2.0 | Publicada |
-| Variante con atencion QKVO en FP8 | Mismo modelo base | FP8 en atencion + NVFP4 en MLP/expertos/lm_head | 117,5 tok/s (+7,1%) | JNLI −0,74 pt validacion, −1,20 pt retencion | Apache 2.0 | No publicada |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tenhkspark/gemma-4-26B-A4B-NVFP4-lmhead | 14,39B (segun safetensors) | 262.144 | NVFP4 | Apache 2.0 (sujeto a Gemma Terms) | Hugging Face, 37 descargas |
+| nvidia/Gemma-4-26B-A4B-NVFP4 | no disponible | no disponible | NVFP4 | sujeta a Gemma Terms | Hugging Face (modelo base de la cuantizacion) |
+| google/gemma-4-26B-A4B-it | no disponible | no disponible | pesos originales (precision no indicada) | Gemma Terms of Use | Hugging Face (modelo base) |
 
-El rendimiento agregado a 32 concurrentes de la variante FP8 es aproximadamente la mitad que el de esta receta, motivo por el que el autor no la publica como configuracion por defecto.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa mas alla de la configuracion de cuantizacion y contexto.
 
 ## Limitaciones y advertencias
 
-- El rendimiento esta limitado por el prefill: a 8K tokens de entrada la velocidad cae a un tercio de la de entradas cortas y a 28K cae a una decima parte. El autor recomienda trocear las entradas largas.
-- La generacion no es bit-reproducible entre maquinas: incluso con temperatura 0 la salida diverge ligeramente entre hosts. Los pesos son identicos, la divergencia esta en el lado del servicio.
-- En la tarea de extraccion de nombres de tablas desde SQL el modelo tiende a listar tablas de mas. La misma tendencia aparece con pesos BF16 (BF16 20/30 frente a 24/30 de esta receta a C=1), por lo que no la provoca la cuantizacion.
-- No se confirma no inferioridad estadistica frente a BF16: en JNLI el limite inferior unilateral del 95% cruza el umbral de −2 puntos en las dos ejecuciones (−1,93 y −2,14).
-- La API de servicio no tiene autenticacion: `--host 0.0.0.0` responde en todas las interfaces. Debe ejecutarse en red de confianza o ligarse a 127.0.0.1.
-- Solo se declara japones como idioma. No hay datos de rendimiento ni de calidad en castellano u otros idiomas.
-- El tag del repositorio indica «8-bit» mientras la model card describe NVFP4 de 4 bits; conviene verificar la configuracion real de cuantizacion antes de integrarlo.
-- Existe una discrepancia entre el nombre comercial (26B) y el recuento real de parametros en safetensors (14.386.941.232); hay que planificar el hardware con el dato verificado.
-- El formato de distribucion aparece como «to be finalized at release time» en la model card, lo que sugiere que el empaquetado puede cambiar.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinacion en la informacion disponible.
-- La licencia es Apache 2.0, sin restricciones declaradas de uso comercial, pero al derivar de pesos de Google y NVIDIA conviene revisar las condiciones de esos repositorios originales.
-- El modelo tiene 0 descargas y 0 likes: no hay validacion independiente de terceros.
+- No se han publicado datos sobre sesgos del modelo base ni sobre como la cuantizacion NVFP4 afecta a ellos.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; la model card no aporta evaluaciones especificas de factualidad.
+- El modelo es verboso por defecto; requiere ajustes en la peticion (prompt de sistema, `max_tokens`, `enable_thinking`, limites de razonamiento) para respuestas concisas.
+- La cobertura multilingue no esta documentada; el unico idioma declarado es el japones, aunque el modelo base es multilingue.
+- Discrepancia entre el nombre del modelo (26B-A4B) y el recuento de parametros de safetensors (14,39B); no se aclara en la model card.
+- El uso comercial esta sujeto a los Gemma Terms of Use y a su politica de usos prohibidos, ademas de la licencia Apache 2.0 del checkpoint derivado.
+- El checkpoint depende de una configuracion de servicio especifica (imagen Docker, script y ficheros de entorno del autor); no se documenta su uso con otras herramientas como llama.cpp u Ollama.
+- El limite de contexto del perfil balanced del enrutador es de 32.768 tokens, inferior a la ventana maxima de 262.144; para prompts largos hay que usar el perfil prefill-first.
+- El rendimiento medido corresponde a la configuracion de hardware del autor, no especificada; los valores pueden no reproducirse en otros entornos.
+- La cuantizacion a 4 bits puede degradar tareas sensibles a precision numerica; no se aportan evaluaciones por tarea.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tenhkspark/gemma-4-26B-A4B-NVFP4-lmhead
-- Modelo base en BF16: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Cuantizacion oficial NVFP4 de NVIDIA: https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4
-- Contenedor de servicio: `docker pull tenhkspark/vllm-gb10:v0.28.0-sm121`
-- La busqueda web realizada no ha devuelto ningun enlace relevante para este modelo: los resultados obtenidos corresponden a paginas de soporte de Microsoft y no guardan relacion con la ficha.
+- Modelo en Hugging Face: https://huggingface.co/tenhkspark/gemma-4-26B-A4B-NVFP4-lmhead
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Cuantizacion de NVIDIA: https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4
+- Repositorio de configuracion de servicio: https://github.com/tenhkspark/gemma4-spark
+- Imagen Docker: https://hub.docker.com/r/tenhkspark/gemma-4-v2

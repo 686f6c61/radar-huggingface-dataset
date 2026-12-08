@@ -2,92 +2,90 @@
 
 ## Resumen
 
-Granite Docling V2 500M · 5-bit es una cuantizacion en formato MLX del modelo IBM Granite Docling V2 500M, publicada por el usuario nativ-community. Se trata de un modelo de vision-lenguaje especializado en conversion de documentos: recibe imagenes de paginas y las transforma en DocLang, un formato de marcado que preserva texto, estructura de layout, tablas y formulas matematicas. No es un modelo conversacional generalista, sino una herramienta de extraccion documental con tareas predefinidas.
+Granite Docling V2 500M · 5-bit es una versión cuantizada en MLX del modelo IBM Granite Docling V2 500M, publicada por el colectivo nativ-community para su ejecución en Apple Silicon. El modelo original de IBM es un modelo vision-language especializado en conversión de documentos: recibe imágenes de páginas (por ejemplo, PDF renderizados a imagen) y las transforma en DocLang, un formato estructurado que preserva el texto, el layout, las tablas y las fórmulas matemáticas. Esta versión concreta no es un modelo conversacional general, sino un checkpoint de conversión de documentos.
 
-La relevancia de esta version concreta reside en su formato: al estar cuantizada a 5 bits (afin con tamano de grupo 64) y empaquetada para MLX, permite ejecutar inferencia sobre Apple Silicon con un peso de solo 0,58 GB, manteniendo una ventana de contexto de 32.768 tokens. El modelo base cuenta con 543.529.218 parametros y licencia Apache 2.0, lo que facilita su adopcion comercial.
+El interés de esta ficha reside en su empaquetado: un modelo de 543,5 millones de parámetros cuantizado a 5 bits (afín, tamaño de grupo 64) que ocupa solo 0,58 GB en disco, mantiene una ventana de contexto de 32.768 tokens y conserva la pila de visión en BF16. Esto lo hace apto para inferencia local en equipos Mac con memoria unificada modesta, algo relevante para pipelines de digitalización de documentos que no pueden enviar datos a la nube.
 
-El modelo cubre doce idiomas (ingles, chino, japones, coreano, arabe, aleman, espanol, frances, italiano, neerlandes, polaco y portugues) y esta pensado para pipelines de digitalizacion, archivado y conversion de PDF a formatos estructurados. La pila de vision se mantiene en BF16 para preservar la calidad de reconocimiento visual.
+La relevancia actual es doble: por un lado, IBM continúa su línea Granite con modelos pequeños y especializados; por otro, la comunidad publica variantes MLX que democratizan su uso en hardware de consumo. La licencia Apache 2.0 facilita la integración en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en Granite (transformer multimodal); pesos en MLX |
+| Arquitectura | Vision-language transformer (granite_docling; pila de visión en BF16 + decoder de lenguaje) |
 | Parametros totales | 543.529.218 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | 5 bits (afin, group size 64); vision stack en BF16 |
+| Tipos de cuantizacion | 5-bit afín, tamaño de grupo 64 (pila de visión en BF16) |
 | Idiomas soportados | en, zh, ja, ko, ar, de, es, fr, it, nl, pl, pt |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), tamano 0,58 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su naturaleza vision-lenguaje y su pipeline image-text-to-text. El modelo procesa imagenes de paginas y genera DocLang como salida textual estructurada, con soporte para tareas como conversion de pagina completa, extraccion de tablas y reconocimiento de formulas. La cuantizacion MLX aplica 5 bits con tamano de grupo 64 sobre los pesos del transformer, mientras que la pila de vision permanece en BF16.
+El modelo base es IBM Granite Docling V2 500M, un modelo image-text-to-text de la familia Granite orientado a la conversión de documentos. La arquitectura combina un codificador de visión (que en esta versión se mantiene en BF16 para preservar la calidad de la percepción) con un decoder de lenguaje de aproximadamente 500 millones de parámetros. El modelo no está pensado para diálogo abierto: su interfaz son prompts de tarea documentados, como `<doclang>` para una página completa o `<doclang> [<table>]` para extraer solo tablas, que producen salida en DocLang.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Los checkpoints publicados son de generacion estandar; no se incluyen pesos separados de drafter MTP (multi-token prediction). Cada export fue recargado y verificado con conversiones de pagina completa y solo-tabla, aunque el autor indica explicitamente que son comprobaciones funcionales y no una evaluacion de benchmarks.
+Sobre el entrenamiento del modelo original no se proporcionan en esta información detalles sobre número de tokens, composición del dataset ni si hubo RLHF o DPO; esos datos deben consultarse en la model card de IBM. La innovación destacable de esta versión es el empaquetado MLX con cuantización de 5 bits y grupo 64, que reduce el peso a 0,58 GB manteniendo la pila de visión en BF16. La model card indica que no se incluyen pesos separados del drafter MTP (multi-token prediction), por lo que se trata de checkpoints de generación estándar. Cada export fue recargado y verificado con conversiones de página completa y de solo tablas, aunque el autor aclara que son comprobaciones funcionales, no una evaluación de benchmarks.
 
 ## Capacidades
 
-- Conversion de imagenes de documentos a DocLang, preservando texto, layout, tablas y formulas.
-- Reconocimiento de layout de pagina (estructura de secciones, orden de lectura).
-- Reconocimiento de tablas, con modo dedicado mediante el prompt `<doclang> [<table>]`.
-- Reconocimiento de formulas matematicas.
-- OCR multilingue en doce idiomas.
-- Tareas predefinidas documentadas (pagina completa, tablas, etc.) en lugar de dialogo abierto.
-- Inferencia local en Apple Silicon mediante MLX-VLM.
-- No esta disenado para preguntas conversacionales ni para generacion de texto libre.
+- Conversión de imágenes de páginas a DocLang, preservando texto, layout, tablas y fórmulas.
+- Reconocimiento de layout (layout-analysis) y segmentación de elementos de la página.
+- Reconocimiento de tablas (table-recognition), incluyendo modo de solo tablas.
+- Reconocimiento de fórmulas matemáticas (formula-recognition).
+- OCR multilingüe en 12 idiomas: inglés, chino, japonés, coreano, árabe, alemán, español, francés, italiano, neerlandés, polaco y portugués.
+- Procesamiento de imagen y texto conjuntamente (pipeline image-text-to-text).
+- Soporte de prompts de tarea específicos del dominio documental.
+- No es un modelo conversacional general: no se debe usar con preguntas abiertas, sino con sus prompts documentados.
+- No se menciona soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Digitalizacion de archivos PDF: renderizar cada pagina a imagen y ejecutar el modelo con el prompt `<doclang>` para obtener una representacion estructurada que alimente un indice de busqueda o un repositorio documental.
-- Extraccion de tablas financieras: usar el prompt `<doclang> [<table>]` para aislar tablas de informes y balances, facilitando su volcado a hojas de calculo o bases de datos.
-- Conversion de articulos cientificos: el reconocimiento de formulas permite preservar expresiones matematicas al migrar papers a formatos estructurados o wikis internas.
-- Archivado y preservacion documental: procesar lotes de escaneos historicos en cualquiera de los doce idiomas soportados para generar texto indexable sin depender de servicios en la nube.
-- Pipeline de ingesta para RAG: convertir documentos corporativos heterogeneos a DocLang antes de trocearlos y vectorizarlos, manteniendo la estructura de secciones y tablas.
-- Procesamiento local en portatiles Apple: al pesar 0,58 GB y ejecutarse con MLX, permite conversiones documentales en equipos sin GPU dedicada, util para trabajo de campo o entornos con requisitos de privacidad.
-- Normalizacion de formularios y facturas: extraer texto y estructura de documentos administrativos multilingues para alimentar sistemas de gestion.
+- Digitalización de archivos PDF en local: se renderizan las páginas a imagen y el modelo las convierte a DocLang, lo que permite preservar estructura y tablas sin enviar documentos sensibles a servicios en la nube, gracias a su tamaño de 0,58 GB y su ejecución en Apple Silicon.
+- Extracción de tablas de informes financieros: usando el prompt `<doclang> [<table>]` se obtiene solo la estructura tabular, útil para alimentar hojas de cálculo o bases de datos a partir de balances y estados de resultados escaneados.
+- Conversión de artículos científicos con fórmulas: el reconocimiento de fórmulas permite transformar papers en formato DocLang manteniendo las expresiones matemáticas, adecuado para repositorios académicos que necesitan texto estructurado.
+- Pipeline de ingesta documental en empresas: el modelo puede integrarse como paso de conversión previo a un sistema RAG, transformando contratos, facturas y manuales en DocLang con layout conservado y contexto de 32.768 tokens para páginas densas.
+- Procesamiento multilingüe de documentación: con soporte para 12 idiomas, sirve para digitalizar expedientes en español, francés, alemán o árabe dentro de una misma organización sin cambiar de modelo.
+- Digitalización de libros y publicaciones con maquetación compleja: la combinación de análisis de layout y OCR permite reconstruir la estructura de páginas con columnas, encabezados y notas al pie.
+- Uso en estaciones de trabajo Mac para prototipado: investigadores pueden validar pipelines de conversión documental en un portátil con memoria unificada, sin GPU dedicada, antes de escalar a infraestructura mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor de la cuantizacion indica que las verificaciones realizadas son funcionales (conversion de pagina completa y solo-tabla) y no una evaluacion de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que cada export fue recargado y verificado con conversiones de página completa y de solo tablas, y que se trata de comprobaciones funcionales, no de una evaluación comparativa.
 
 ## Requisitos de hardware
 
-- VRAM/espacio de pesos: 0,58 GB para los pesos cuantizados a 5 bits; el consumo real de memoria incluye activaciones y la pila de vision en BF16.
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX.
-- GPU dedicadas (A100, H100, RTX 4090): no es el objetivo de este export; para CUDA conviene usar el modelo base en safetensors o formatos GGUF si estuvieran disponibles.
-- Cabe holgadamente en cualquier Mac con memoria unificada de 8 GB o superior.
-- Despliegue: MLX-VLM 0.8.2 (requerido por el autor), con `mlx_vlm.load` y `generate`; no se documentan opciones vLLM, llama.cpp, Ollama o TGI para este export.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La generacion se ejecuta con `max_tokens=16384` y `temperature=0.0`, lo que sugiere salidas largas y deterministas por pagina.
+- VRAM/memoria estimada para inferencia: el peso del modelo es de 0,58 GB; con overhead de activaciones y la pila de visión en BF16, se recomienda disponer de al menos 2-4 GB de memoria unificada para páginas estándar, y más para contextos largos cercanos a los 32.768 tokens.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y superiores) mediante MLX; la librería declarada es mlx.
+- GPU dedicadas: no se documenta soporte para CUDA en esta variante; para NVIDIA habría que usar el modelo base de IBM con otros runtimes.
+- Cabe en GPU de consumo: sí, en equipos Mac con memoria unificada; no se garantiza en GPUs consumer tipo RTX por tratarse de un checkpoint MLX.
+- Opciones de despliegue: MLX-VLM (librería recomendada en la model card); para otros entornos, usar el modelo base `ibm-granite/granite-docling-v2-500m`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato/entorno | Notas |
 |---|---|---|---|---|---|
-| Granite Docling V2 500M · 5-bit (este) | 543,5 M | 32.768 | MLX safetensors, 5 bits | Apache 2.0 | Hugging Face, Apple Silicon |
-| IBM Granite Docling V2 500M (base) | 543,5 M | 32.768 (segun export) | safetensors originales | Apache 2.0 | Hugging Face |
-| Otros modelos de conversion documental | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La unica comparacion documentada en la informacion disponible es con el modelo base del que deriva. No se dispone de datos de benchmarks ni de alternativas equivalentes para establecer una comparativa de rendimiento.
+| nativ-community/granite-docling-v2-500m-5bit | 543,5 M | 32.768 | Apache 2.0 | MLX, 5-bit | Variante cuantizada para Apple Silicon |
+| ibm-granite/granite-docling-v2-500m | ~500 M | 32.768 | Apache 2.0 | safetensors (original) | Modelo base de IBM, sin cuantizar |
+| Otros modelos de conversión documental | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información |
 
 ## Limitaciones y advertencias
 
-- Modelo de conversion documental, no conversacional: usarlo con preguntas abiertas produce resultados fuera de su proposito; deben emplearse los prompts de tarea documentados.
-- Requiere renderizar previamente las paginas PDF a imagenes; no acepta PDF directamente.
-- No incluye pesos de drafter MTP, por lo que no se puede aplicar decodificacion especulativa multi-token con este export.
-- Las verificaciones del autor son funcionales, no benchmarks; el rendimiento real en produccion no esta cuantificado.
-- Riesgo de errores en tablas complejas, formulas ambiguas o layouts poco habituales, comun en modelos OCR de este tamano.
-- Posibles sesgos derivados de los datos de entrenamiento del modelo base, no documentados en la informacion disponible.
-- Dependencia de la version de MLX-VLM 0.8.2; cambios de version pueden alterar el comportamiento.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene revisar la documentacion del modelo base para condiciones adicionales.
-- Cobertura limitada a los doce idiomas listados; otros idiomas pueden degradar la calidad del OCR.
+- No es un modelo conversacional: usarlo con preguntas abiertas produce resultados pobres; debe emplearse con los prompts de tarea documentados (`<doclang>`, `<doclang> [<table>]`).
+- Requiere renderizar previamente las páginas de PDF a imagen; no procesa PDF directamente.
+- Riesgo de alucinación en texto OCR, especialmente en documentos de baja calidad, manuscritos o layouts atípicos; conviene validar la salida en producción.
+- La cuantización a 5 bits puede degradar ligeramente la fidelidad respecto al modelo original en BF16; el autor no publica una comparación cuantitativa.
+- No incluye los pesos del drafter MTP, por lo que no se beneficia de decodificación especulativa multi-token.
+- Solo se ha verificado en el ecosistema MLX; el soporte en otros runtimes no está garantizado para esta variante.
+- Sesgos conocidos: no se documentan en la información disponible; al ser un modelo derivado de datos multilingües, puede heredar sesgos del corpus original.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los términos del modelo base de IBM y citar adecuadamente.
+- El número de descargas (42) y de likes (0) es bajo, lo que sugiere poca validación comunitaria hasta la fecha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nativ-community/granite-docling-v2-500m-5bit
-- Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-500m
-- Tareas y formatos de salida del modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-500m#task-prompts
-- Licencia Apache 2.0: https://huggingface.co/nativ-community/granite-docling-v2-500m-5bit/blob/main/LICENSE
-- MLX-VLM: https://github.com/Neywa-Labs/mlx-vlm
-- Nativ: https://runnativ.ai/
+- [Modelo en Hugging Face](https://huggingface.co/nativ-community/granite-docling-v2-500m-5bit)
+- [Modelo base IBM Granite Docling V2 500M](https://huggingface.co/ibm-granite/granite-docling-v2-500m)
+- [MLX-VLM (GitHub)](https://github.com/Neywa-Labs/mlx-vlm)
+- [Nativ](https://runnativ.ai/)
+- [Licencia Apache 2.0](https://huggingface.co/nativ-community/granite-docling-v2-500m-5bit/blob/main/LICENSE)

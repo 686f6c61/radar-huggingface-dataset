@@ -2,109 +2,116 @@
 
 ## Resumen
 
-Apprentice 4B, Banking77 intents es un adaptador LoRA para Qwen3.5-4B (cuantizado a 4 bits en formato MLX) afinado sobre el split de entrenamiento del conjunto de datos Banking77, acompañado de una cabeza logística que lee la intención directamente del estado oculto del modelo en el último token del prompt, en la capa 32, sin necesidad de decodificar texto. Lo desarrolla singhabhishekkk mediante la herramienta Apprentice (runapprentice.com), ejecutada en un Mac con Apple Silicon el 5 de noviembre de 2026.
+Apprentice 4B Banking77 es un adaptador LoRA para el modelo base Qwen3.5-4B (en cuantización 4-bit para MLX) afinado sobre el split de entrenamiento del conjunto de datos Banking77, un benchmark de clasificación de intenciones en el dominio bancario con 77 clases. Lo desarrolla el equipo de Apprentice (runapprentice.com) y se publica bajo licencia Apache 2.0. El adaptador se complementa con una cabeza logística que lee la intención directamente del estado oculto del modelo en la posición del último token del prompt, en la capa 32, sin necesidad de decodificación autoregresiva.
 
-El modelo resuelve un problema muy concreto: la clasificación de intenciones en atención al cliente bancaria sobre las 77 categorías de Banking77. Su relevancia radica en que demuestra que un adaptador LoRA pequeño, entrenado en dos épocas sobre un portátil, más una cabeza logística lineal sobre el estado oculto, alcanza el 93,6 % de exactitud en el split de test completo (3.080 filas), situándose a 0,09 puntos del BERT-Large afinado del paper original de Banking77 (93,66) y por encima de sistemas comerciales como Claude Opus 5 con las etiquetas en el prompt (84,4).
+La relevancia de esta ficha es doble. Por un lado, demuestra que un modelo pequeño (4B parámetros en el base) con un adaptador ligero puede igualar o superar a modelos frontera en una tarea de clasificación cerrada: la cabeza alcanza un 93,6 % de exactitud en el split de test completo de 3.080 filas, frente al 89,9 % de Claude Opus 5.5 con ejemplos en el prompt y el 84,5 % de Claude Opus 5. Por otro, introduce un mecanismo de clasificación sin decodificación que reduce la latencia a 63 ms p50 en un Apple M3 Pro y a 337 ms p50 en CPU con llama.cpp.
 
-El repositorio es de tamaño 0,0 GB (solo contiene los pesos del adaptador y la cabeza), con licencia Apache-2.0, idioma inglés y librería MLX. No incluye los pesos completos del modelo base: es un adaptador que requiere cargar Qwen/Qwen3.5-4B por separado.
+El modelo está pensado para despliegue en entornos con recursos limitados: el adaptador ocupa 32 MB y la cabeza 0,8 MB, aunque requiere descargar el modelo base (3,3 GB en MLX 4-bit o 2,7 GB en GGUF Q4_K_M). La ventana de contexto, el número de tokens de entrenamiento y otros detalles del base Qwen3.5-4B no se detallan en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder (Qwen3.5-4B) + cabeza logística lineal sobre estado oculto de la capa 32 |
-| Parametros totales | No disponible (adaptador LoRA sobre un modelo base de 4B; el repo no declara el número de parámetros del adaptador) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-4B, no declarada en la model card) |
-| Tipos de cuantizacion | 4 bits (MLX, variante OptiQ-4bit del modelo base) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adapters.safetensors) + NumPy npz (head_L32.npz) |
+| Arquitectura | Adaptador LoRA sobre transformer Qwen3.5-4B, más cabeza logística sobre estado oculto de la capa 32 |
+| Parámetros totales | 8.116.224 (solo adaptador y cabeza; el base Qwen3.5-4B no se cuenta) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Base en 4-bit (MLX OptiQ-4bit) y Q4_K_M (GGUF); adaptador en safetensors f16 y GGUF f16 |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador MLX), GGUF (adaptador llama.cpp), NPZ (cabeza logística) |
 
 ## Arquitectura y entrenamiento
 
-El sistema consta de dos componentes. Por un lado, un adaptador LoRA MLX de 16 capas entrenado durante dos épocas, con batch 1, learning rate 1e-5 y semilla 42, sobre el modelo base `mlx-community/Qwen3.5-4B-OptiQ-4bit`. Por otro, una cabeza logística (`head_L32.npz`) con coeficientes de 77 x 2560 e intercepto de 77, que se aplica al estado oculto final del flujo residual tras la capa 32 en el último token del prompt, se estandariza con `scaler_mean`/`scaler_scale` y se pasa por softmax para obtener la distribución sobre las 77 intenciones. El fichero de la cabeza incluye un `adapter_sha256` (SHA-256 sobre los dos ficheros del adaptador) que permite a un proceso de serving rechazar una cabeza que no corresponda a su adaptador.
+El adaptador se entrena sobre Qwen3.5-4B con LoRA en 16 capas, dos épocas, batch de tamaño 1, tasa de aprendizaje 1e-5 y semilla 42, usando el trainer MLX en un Mac con Apple Silicon. El adaptador MLX se publica en `adapters.safetensors` (32 MB) con su `adapter_config.json`. Para llama.cpp se ofrece `adapter_llamacpp_f16.gguf` (16 MB). La cabeza logística (`head_L32.npz`) tiene coeficientes de 77 x 2560, intercepto de 77, media y escala del escalador, y las etiquetas en orden; se aplica al estado oculto del flujo residual final tras la capa 32 en el último token del prompt, se estandariza y se pasa por softmax.
 
-El adaptador se entrenó mediante la ruta local del producto (`runapprentice.local.train_mlx_local`) sobre 7.002 de las 10.003 filas de entrenamiento (el producto reserva un 30 % para autoevaluarse, obteniendo 91,1 en esas 3.001 filas). La cabeza se entrenó después sobre los estados ocultos de las 10.003 filas de entrenamiento, con el parámetro C elegido por validación cruzada de 5 pliegues únicamente sobre esas filas. No hubo búsqueda de hiperparámetros ni ingeniería de prompt. Como referencia, la misma receta con 20 ejemplos por intención produjo una respuesta generada de 81,9 y una cabeza de 90,2, lo que sugiere que la diferencia se debe principalmente al volumen de datos.
+El entrenamiento se realizó sobre el split de entrenamiento de Banking77 (PolyAI), un conjunto de 77 intenciones bancarias. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset más allá del nombre. No se menciona RLHF ni DPO; es un ajuste supervisado de clasificación. La innovación técnica principal es la clasificación sin decodificación: en lugar de generar la etiqueta como texto, se lee la intención directamente del estado oculto, lo que elimina la latencia de generación y permite un control de riesgo selectivo mediante un umbral de confianza con cota de riesgo selectivo (Geifman y El-Yaniv 2017) a un objetivo del 5 %. El archivo de la cabeza incluye `adapter_sha256`, un hash SHA-256 sobre los dos archivos del adaptador, para que el proceso de serving pueda rechazar una cabeza que no coincida con su adaptador.
 
 ## Capacidades
 
-- Clasificación de intenciones en 77 categorías de atención al cliente bancaria (Banking77), tanto por generación de texto como por lectura directa del estado oculto (sin decodificación).
-- Clasificación sin decodificación: la cabeza logística sobre la capa 32 evita la generación autoregresiva y reduce la latencia frente a la respuesta generada.
-- Calibración con cota de riesgo selectivo (Geifman y El-Yaniv 2017): el sistema puede rechazar peticiones de baja confianza; con un objetivo del 5 %, retiene entre el 88,8 % y el 90,6 % de las peticiones en tres splits con un error realizado del 2,3 % al 2,6 % entre las respuestas aceptadas.
-- Verificación de integridad adaptador-cabeza mediante SHA-256 embebido en `head_L32.npz`.
-- Capacidades del modelo base (Qwen3.5-4B) potencialmente disponibles, pero no evaluadas ni documentadas en esta ficha: generación de texto general, razonamiento y multilingüismo más allá del inglés.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la model card.
+- Clasificación de intenciones bancarias en 77 clases cerradas (Banking77) con exactitud del 93,6 % en test completo.
+- Clasificación sin decodificación: lectura directa del estado oculto en la capa 32, con latencia muy inferior a la generación autoregresiva.
+- Generación de la etiqueta como texto: el adaptador también puede generar la respuesta; alcanza un 91,2 % de exactitud en el mismo test.
+- Control de riesgo selectivo: umbral de confianza con cota de riesgo selectivo al 5 %, que retiene entre el 88,8 % y el 90,6 % de las peticiones con un error realizado del 2,3 % al 2,6 % en datos no vistos por el umbral.
+- Verificación de integridad: hash SHA-256 del adaptador embebido en la cabeza para evitar desajustes en producción.
+- Reproducibilidad: receta y scripts públicos en el repositorio de benchmark del autor.
+- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso; es un clasificador especializado, no un modelo de propósito general.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Enrutamiento de tickets en atención al cliente bancaria: el sistema clasifica cada consulta entrante en una de las 77 intenciones de Banking77 y la dirige al equipo o flujo adecuado; la cabeza sobre la capa 32 permite hacerlo sin decodificación, con menor latencia que un enfoque generativo.
-- Triaje con rechazo controlado: usando la cota de riesgo selectivo al 5 %, el sistema deriva a revisión humana el 9-11 % de peticiones de menor confianza, manteniendo un error inferior al 2,6 % entre las clasificaciones automáticas aceptadas.
-- Clasificación en local sobre Apple Silicon: al estar en formato MLX y 4 bits, puede ejecutarse en un Mac con Apple Silicon sin GPU dedicada, lo que encaja en despliegues de borde o entornos con requisitos de privacidad de datos.
-- Etiquetado y auditoría de conversaciones históricas: el adaptador puede procesar lotes de transcripciones para asignar intenciones y alimentar analítica de motivos de contacto.
-- Prototipado rápido de clasificadores de dominio específico: la receta (LoRA de dos épocas más cabeza logística sobre estado oculto) es reproducible desde el repositorio público de benchmark y sirve como plantilla para otros conjuntos de etiquetas.
-- Validación de pipelines de serving: el SHA-256 del adaptador permite que un servicio rechace cabezas desalineadas, útil en despliegues con versionado estricto de artefactos.
-- Comparación de enfoques generativo frente a discriminativo: permite medir en producción la diferencia entre generar la etiqueta (91,2 %) y leerla del estado oculto (93,6 %).
+- Enrutamiento de tickets de soporte bancario: clasificar cada consulta entrante en una de las 77 intenciones (por ejemplo, "card_arrival", "transfer_not_received") para dirigirla al equipo o flujo adecuado; la cabeza ofrece 63 ms p50 en Apple Silicon, lo que permite clasificar en tiempo real dentro de un pipeline de atención.
+- Moderación y triaje previo a un LLM generativo: usar la cabeza como primer filtro de bajo coste y derivar solo los casos de baja confianza a un modelo mayor, reduciendo el coste por petición; el umbral selectivo al 5 % retiene cerca del 90 % de las peticiones con un error realizado por debajo del 3 %.
+- Clasificación por lotes en CPU sin GPU: con llama.cpp y el adaptador GGUF, el sistema funciona en 4 núcleos de CPU en Docker con 337 ms p50 por decisión, adecuado para procesos nocturnos de etiquetado de históricos de conversaciones.
+- Despliegue en dispositivos con poca memoria: el adaptador y la cabeza suman menos de 33 MB y el base MLX 4-bit ocupa 3,3 GB, con un pico de 4,7 GB, por lo que cabe en un Mac de 8 GB o más; útil para demos locales o entornos de desarrollo sin GPU dedicada.
+- Auditoría de calidad de un clasificador existente: la receta reproducible y los cinco seeds en RTX 5090 (media 93,7 %, rango 92,9-94,2 %) permiten replicar el experimento y comparar contra el clasificador en producción.
+- Investigación en clasificación de intenciones: el par adaptador + cabeza sobre un modelo de 4B sirve como línea base ligera frente a encoders como BERT-Large (93,66 % en el paper original) o enfoques como DeepOpen (94,1 %), con la ventaja de un único modelo base reutilizable para otras tareas.
+- Verificación de integridad en serving: el hash SHA-256 del adaptador en la cabeza permite que el proceso de serving rechace cabezas desajustadas, útil en despliegues con múltiples versiones de adaptador.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el split de test público completo de Banking77 (3.080 filas, 77 intenciones, exact match):
+Resultados en el split de test público completo de Banking77 (3.080 filas, 77 intenciones, exact match):
 
-| Sistema | Exactitud | Ejecutado por |
+| Sistema | Exactitud | Quién lo ejecutó |
 |---|---|---|
 | Cabeza sobre este adaptador, sin decodificación | 93,6 | Apprentice |
-| Respuesta generada de este adaptador | 91,2 | Apprentice |
+| Respuesta generada por este adaptador | 91,2 | Apprentice |
+| Claude Opus 5.5, etiquetas y un ejemplo por etiqueta en el prompt | 89,9 | Apprentice, 26 nov 2026 |
+| Claude Opus 5.5, etiquetas en el prompt | 89,1 | Apprentice, 26 nov 2026 |
+| Claude Opus 5, etiquetas en el prompt | 84,5 | Apprentice, 26 nov 2026 |
 | Claude Opus 5, etiquetas en el prompt, temperatura 0 | 84,4 | OpenRouter |
+| Claude Haiku 5.5, etiquetas en el prompt | 80,9 | Apprentice, 26 nov 2026 |
 | Jev 1.13, Decisions API | 81,0 | OpenRouter |
+| BERT-Large afinado (Casanueva et al. 2020) | 93,66 | Paper original |
+| USE+ConveRT (Casanueva et al. 2020) | 93,36 | Paper original |
+| ConveRT (Casanueva et al. 2020) | 93,01 | Paper original |
+| USE (Casanueva et al. 2020) | 92,81 | Paper original |
+| DeepOpen (arXiv 2610.31104, oct 2026) | 94,1 | Paper |
 
-Referencia del paper original de Banking77 (Casanueva et al. 2020, tabla 3), sobre datos completos:
-
-| Sistema | Exactitud |
-|---|---|
-| BERT-Large afinado | 93,66 |
-| USE+ConveRT | 93,36 |
-| ConveRT | 93,01 |
-| USE | 92,81 |
-
-Notas del autor: la cabeza queda 0,09 puntos por debajo del BERT-Large afinado del paper; no se reclama estado del arte. 460 filas de test (14,9 %) comparten un 80 % o más de tokens con alguna fila de entrenamiento; sin ellas, la cabeza obtiene 93,1 y la respuesta generada 90,6. Con cota de riesgo selectivo al 5 %, la cabeza retiene entre el 88,8 % y el 90,6 % de peticiones en tres splits con un error realizado del 2,3 % al 2,6 % (fichero `E3_head_sgr.md`).
+Notas: 460 filas de test (14,9 %) comparten un 80 % o más de tokens con una fila de entrenamiento; sin ellas, la cabeza obtiene 93,1 y la respuesta generada 90,6. En cinco seeds adicionales entrenados con PyTorch y PEFT en una RTX 5090, la cabeza promedia 93,7 (rango 92,9-94,2) y la respuesta generada 90,6 (rango 89,2-91,5); el seed 1 en CUDA dio 93,7, lo que confirma la concordancia entre entrenadores. En la auditoría del límite del 5 %, 0 de 5.000 particiones superaron el 5 % de error, frente a 446-467 de 1.000 en el control sin garantía.
 
 ## Requisitos de hardware
 
-- Entrenado y ejecutado en un Mac con Apple Silicon mediante MLX; el modelo base se carga en cuantización 4 bits (OptiQ-4bit), lo que reduce el requisito de memoria frente a los pesos completos.
-- VRAM/unified memory estimada: no disponible de forma explícita en la model card; por el tamaño del modelo base (4B en 4 bits) el requisito es modesto, pero el autor no publica cifras.
-- GPU dedicadas recomendadas: no disponible; el autor no documenta despliegue en CUDA.
-- Compatibilidad con GPU de consumo: plausible por el tamaño (4B en 4 bits) y el uso de MLX en Apple Silicon, pero no verificado ni documentado para RTX 4090 u otras.
-- Opciones de despliegue: MLX (librería declarada en el repo); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la cabeza sin decodificación está pensada para reducir latencia frente a la generación, pero no se publican medidas.
+- VRAM estimada: no medida para GPU; en Apple Silicon el pico medido es de 4,7 GB con el base MLX 4-bit y prompts largos.
+- GPU recomendadas: una RTX 5090 se usó para los cinco seeds de entrenamiento con PyTorch y PEFT; para inferencia no se especifican GPU concretas. El base GGUF Q4_K_M ocupa 2,7 GB y puede ejecutarse en CPU.
+- ¿Cabe en GPU de consumo? Sí, en tarjetas con al menos 4-6 GB de VRAM para el base 4-bit; no se detalla el rendimiento en RTX 4090, A100 o H100.
+- Opciones de despliegue: MLX en Apple Silicon (base `mlx-community/Qwen3.5-4B-OptiQ-4bit`), llama.cpp en CPU (base `unsloth/Qwen3.5-4B-GGUF`, archivo `Qwen3.5-4B-Q4_K_M.gguf`). No se mencionan vLLM, TGI, Ollama ni SGLang.
+- Latencia: 63 ms p50 por decisión en Apple M3 Pro (GPU) y 337 ms p50 en 4 núcleos de CPU en Docker sobre M3 Pro (arm64 Linux). Throughput no disponible.
+- Almacenamiento: adaptador 32 MB (MLX) o 16 MB (GGUF), cabeza 0,8 MB, más el base de 2,7-3,3 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Exactitud en Banking77 (test) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Exactitud Banking77 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Apprentice 4B Banking77 (cabeza) | Adaptador sobre Qwen3.5-4B | No disponible | 93,6 | Apache-2.0 | Hugging Face (adaptador) |
-| BERT-Large afinado (Casanueva et al. 2020) | ~340M | 512 tokens (BERT estándar) | 93,66 | No disponible en la información | Referencia académica |
-| Claude Opus 5 (etiquetas en prompt) | No disponible | No disponible | 84,4 | Propietaria | API comercial |
-| Jev 1.13 (Decisions API) | No disponible | No disponible | 81,0 | Propietaria | API comercial |
+| Apprentice 4B Banking77 (cabeza) | 8,1 M (adaptador) sobre base 4B | no disponible | 93,6 | Apache 2.0 | Hugging Face |
+| BERT-Large afinado (Casanueva et al. 2020) | 340 M | 512 tokens | 93,66 | no disponible en la información | Paper |
+| Claude Opus 5.5 (prompt con etiquetas) | no disponible | no disponible | 89,1 | propietaria | API |
+| DeepOpen (arXiv 2610.31104) | no disponible | no disponible | 94,1 | no disponible en la información | Paper |
+
+La comparación directa más justa es contra BERT-Large afinado: misma tarea, misma métrica y prácticamente el mismo resultado (93,6 frente a 93,66), pero el enfoque de Apprentice reutiliza un modelo base de 4B que puede servir para otras tareas con distintos adaptadores, mientras que BERT-Large es un encoder específico. Frente a modelos frontera vía API, la cabeza supera a Claude Opus 5.5 en 3,7 puntos, aunque con la salvedad de que estos se evalúan con etiquetas en el prompt y sin ajuste específico.
 
 ## Limitaciones y advertencias
 
-- Ámbito restringido: solo clasifica las 77 intenciones de Banking77 en inglés; no es un modelo de propósito general ni cubre otros dominios sin reentrenamiento.
-- No es estado del arte: el propio autor lo indica; papers posteriores reportan cifras superiores en este split.
-- Solapamiento train/test: el 14,9 % de las filas de test comparten un 80 % o más de tokens con filas de entrenamiento; sin ellas la exactitud baja a 93,1 (cabeza) y 90,6 (generación).
-- La cota de riesgo selectivo es una promesa sobre tráfico similar a las filas de calibración; debe revalidarse con filas etiquetadas nuevas cuando cambie la mezcla de peticiones.
-- Dependencia del modelo base: requiere cargar Qwen3.5-4B por separado; el repo no incluye pesos completos (tamaño 0,0 GB).
-- Integridad: la cabeza debe emparejarse con su adaptador mediante el SHA-256; usar una cabeza desalineada invalida los resultados.
-- Idiomas: solo inglés; no se documenta rendimiento en castellano ni en otros idiomas.
-- Riesgo de alucinación: relevante solo en el modo generativo (91,2 %), no en el modo cabeza; no se documentan sesgos específicos.
-- Licencia Apache-2.0 permite uso comercial, pero Banking77 es CC BY 4.0 (PolyAI) y exige atribución; verificar los términos del modelo base Qwen3.5-4B.
-- Sin métricas publicadas de latencia, throughput ni requisitos de memoria; evaluar en el hardware objetivo antes de producción.
+- Especialización cerrada: solo clasifica las 77 intenciones de Banking77; no es un modelo de propósito general ni admite instrucciones arbitrarias.
+- Idioma: únicamente inglés; no se ha evaluado su comportamiento en castellano ni en otros idiomas.
+- Solapamiento train/test: el 14,9 % de las filas de test comparten un 80 % o más de tokens con el entrenamiento; sin ellas la exactitud baja a 93,1 (cabeza) y 90,6 (generación), por lo que la cifra de 93,6 puede estar ligeramente inflada.
+- No es estado del arte: DeepOpen reporta 94,1 con un clasificador encoder, superior a la cabeza.
+- Sesgos: no se documentan análisis de sesgo por género, edad o tipo de cliente; el dataset Banking77 puede contener sesgos propios del dominio bancario.
+- Alucinación: la generación de la etiqueta como texto puede producir etiquetas fuera del conjunto de 77 clases; la cabeza logística evita este problema al restringir la salida al espacio de clases.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse por separado.
+- El límite de riesgo selectivo se auditó con particiones aleatorias de un mismo pool de test, no con cambios en la mezcla de peticiones; en producción con distribución distinta la garantía puede no mantenerse.
+- Los pesos de los cinco seeds adicionales no están en el repositorio; solo se publica la ejecución original.
+- La caja de compatibilidad de hardware de Hugging Face solo lee el tamaño del adaptador, no el del base; hay que sumar 2,7-3,3 GB al planificar el despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/singhabhishekkk/apprentice-4b-banking77
-- Repositorio de benchmark (receta reproducible): https://github.com/singhabhishekkk/apprentice-benchmark/tree/main/tasks/intent-classification
-- Apprentice: https://runapprentice.com
+- Repositorio de benchmark (tarea de clasificación de intenciones): https://github.com/singhabhishekkk/apprentice-benchmark/tree/main/tasks/intent-classification
 - Dataset Banking77: https://huggingface.co/datasets/PolyAI/banking77
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Variante MLX 4 bits: https://huggingface.co/mlx-community/Qwen3.5-4B-OptiQ-4bit
-- Artículo de OpenRouter con resultados de Claude Opus 5 y Jev 1.13: https://openrouter.ai/blog/insights/jev-vs-claude-opus-5-classification/
+- Modelo base MLX 4-bit: https://huggingface.co/mlx-community/Qwen3.5-4B-OptiQ-4bit
+- Modelo base GGUF: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
+- Apprentice: https://runapprentice.com
+- Post de OpenRouter sobre clasificación: https://openrouter.ai/blog/insights/jev-vs-claude-opus-5-classification/
+- Paper de Banking77 (Casanueva et al. 2020): no disponible en la información proporcionada
+- Paper DeepOpen (arXiv 2610.31104): no disponible enlace directo en la información proporcionada
+- Paper de riesgo selectivo (Geifman y El-Yaniv 2017): no disponible enlace directo en la información proporcionada

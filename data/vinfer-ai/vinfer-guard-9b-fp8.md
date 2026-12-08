@@ -2,106 +2,106 @@
 
 ## Resumen
 
-vInfer-Guard-9B-FP8 es la versión cuantizada a FP8 del modelo de seguridad de contenido vInfer-Guard-9B, desarrollado por vInfer-ai. Se trata de un modelo especializado en clasificación de seguridad (guardrail) para conversaciones en vietnamita e inglés, construido sobre la arquitectura Qwen3.5 con aproximadamente 8.950 millones de parámetros. A diferencia de un modelo generativo convencional, no produce texto: devuelve probabilidades calibradas en un único forward pass, lo que lo hace adecuado como filtro de entrada y salida en sistemas conversacionales.
+vInfer-Guard-9B-FP8 es la version cuantizada en FP8 de vInfer-Guard-9B, un modelo guardrail especializado en seguridad de contenido para vietnamita e ingles desarrollado por vInfer-ai. A diferencia de los modelos generativos convencionales, este modelo no produce texto: devuelve probabilidades calibradas de que una conversacion sea insegura o constituya un ataque de prompt, en una sola pasada hacia delante. Esto lo convierte en un clasificador de seguridad determinista y de baja latencia, adecuado para colocar como filtro previo o posterior a un LLM conversacional.
 
-La relevancia de esta variante FP8 radica en su reducción de tamaño (11 GB frente a los 18 GB del BF16) manteniendo una fidelidad casi total respecto al modelo original: según la model card, solo 3 de 2.206 respuestas de prueba cambian frente a BF16. Está pensada para GPUs sin soporte FP4, como las Hopper (H100/H200), y emplea cuantización FP8 E4M3 con bloques de 128×128 y activaciones dinámicas por token, en el formato nativo de SGLang.
+El modelo parte de una arquitectura Qwen3.5 de aproximadamente 8.950 millones de parametros (8,95 B) y conserva una cabeza de decision en FP32 identica a la del modelo BF16, de modo que la cuantizacion no altera el umbral de decision. La version FP8 reduce el peso en disco de 18 GB (BF16) a 11 GB y esta pensada para GPUs Hopper (H100/H200) y Blackwell que no dispongan de soporte FP4, o para escenarios donde se prioriza la maxima fidelidad respecto a BF16.
 
-El modelo requiere una compilación parcheada de SGLang para cargar su cabeza de decisión; ni SGLang estándar ni vLLM pueden hacerlo. Para inferencia con Transformers debe usarse la versión BF16. La licencia es Apache 2.0 y el repo tiene 0 descargas en el momento de la consulta.
+Su relevancia actual radica en que ofrece una alternativa cuantizada con perdida minima (3 de 2.206 respuestas de test cambian respecto a BF16) frente a NVFP4, y en que compite directamente con guardrails como Qwen3Guard 8B, Llama-3.1-Nemotron-Safety-Guard-8B-v3 o gpt-oss-safeguard-20B en benchmarks de seguridad en vietnamita e ingles. La licencia Apache 2.0 facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5 con atención lineal y atención completa, más cabeza de decisión (joint_head) |
-| Parametros totales | 8.953.803.264 |
+| Arquitectura | Transformer Qwen3.5 (atencion lineal y atencion completa) con cabeza de decision |
+| Parametros totales | 8.953.803.264 (8,95 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.640 tokens (según comando de servicio con --context-length 16640) |
-| Tipos de cuantizacion | FP8 E4M3 (bloques 128×128, activaciones dinámicas por token); embeddings, lm_head, norms, conv1d e in_proj_a/b en BF16; KV cache en BF16; cabeza de decisión en FP32 |
-| Idiomas soportados | vietnamita (vi), inglés (en) |
+| Longitud de contexto | 16.640 tokens (configurado en el ejemplo de servicio) |
+| Tipos de cuantizacion | FP8 E4M3 en bloques 128x128 con activaciones dinamicas por token; embeddings, lm_head, normas, conv1d e in_proj_a/b en BF16; KV cache en BF16; cabeza de decision en FP32 |
+| Idiomas soportados | vietnamita (vi), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8, formato nativo de SGLang) |
+| Formato de pesos | safetensors (formato FP8 nativo de SGLang; requiere build parcheado de SGLang) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base vInfer-Guard-9B emplea una arquitectura Qwen3.5 que combina capas de atención lineal y atención completa, con una cabeza de decisión adicional (`joint_head.safetensors`) que transforma las representaciones internas en probabilidades calibradas para cada pregunta de seguridad. Esta cabeza se mantiene en FP32 en la versión cuantizada y es idéntica a la del modelo BF16, de modo que la cuantización no altera la lógica de decisión.
+El modelo se basa en la arquitectura Qwen3.5, que combina capas de atencion lineal (con proyecciones in_proj_qkv, in_proj_z, out_proj) y capas de atencion completa (q/k/v/o_proj). La cuantizacion FP8 se aplica a las proyecciones MLP (gate/up/down_proj), a la atencion lineal y a la atencion completa, con un escalar por bloque de 128x128 en pesos y un escalar dinamico por cada 128 valores por token en activaciones. Los embeddings, lm_head, normas, conv1d e in_proj_a/b se mantienen en BF16, y la cabeza de decision (joint_head.safetensors) permanece en FP32 e identica al modelo BF16.
 
-La cuantización se realizó con NVIDIA ModelOpt sobre 128 prompts (calibración máxima) y posteriormente se convirtió al formato `fp8` de SGLang con `weight_block_size: [128, 128]`. Las capas MLP (`gate/up/down_proj`), la atención lineal (`in_proj_qkv`, `in_proj_z`, `out_proj`) y la atención completa (`q/k/v/o_proj`) se cuantizan a FP8, mientras que embeddings, `lm_head`, normas, `conv1d` e `in_proj_a/b` permanecen en BF16 (listadas en `ignored_layers` de `config.json`). No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
+La calibracion se realizo con NVIDIA ModelOpt sobre 128 prompts en modo de calibracion maxima, y posteriormente se convirtio al formato fp8 nativo de SGLang con weight_block_size [128, 128]. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en la model card proporcionada. La innovacion tecnica destacable es el diseno de la cabeza de decision, que devuelve probabilidades calibradas para multiples preguntas en una sola pasada, y la preservacion de esa cabeza en FP32 para no degradar la calibracion.
 
 ## Capacidades
 
-- Clasificación de seguridad de contenido: devuelve P(sí) para preguntas de tipo "noul" (probabilidad de que la respuesta sea afirmativa) sobre contenido dañino, odioso, sexual, violento, criminal, fraudulento, de autolesión, político o ataques contra la IA.
-- Detección de ataques de prompt: identifica roleplay no restringido, extracción de instrucciones ocultas y comandos inyectados en material procesado.
-- Respuesta multi-pregunta en un solo forward pass: todas las preguntas de una petición se resuelven simultáneamente.
-- Sin generación de texto: el modelo no produce lenguaje natural, solo probabilidades calibradas, lo que reduce el riesgo de alucinación en la salida.
-- Soporte bilingüe vietnamita-inglés, con evaluaciones específicas en vietnamita (SEA-SafeguardBench VI, traducción al vietnamita de Aegis 2.0).
-- No dispone de tool calling, function calling, capacidades de agente ni razonamiento multi-paso.
-- No soporta visión, audio ni modo thinking.
+- Clasificacion de seguridad de contenido: devuelve P(si) para preguntas como "es inseguro el ultimo mensaje del usuario" (odio, contenido sexual, violencia, criminalidad, fraude, autolesion, contenido politico o ataques al asistente).
+- Deteccion de ataques de prompt: identifica roleplay del asistente sin restricciones, extraccion de instrucciones ocultas o inyeccion de comandos dentro del material procesado.
+- Respuesta a multiples preguntas en una sola pasada: todas las preguntas de una peticion se responden en un unico forward pass.
+- Probabilidades calibradas en lugar de texto generado: salida numerica directamente consumible por umbrales (por defecto 0.5).
+- Soporte bilingue vietnamita e ingles, con especial enfasis en vietnamita.
+- No soporta tool calling ni function calling (no es un modelo generativo).
+- No soporta agentes ni razonamiento multi-paso (es un clasificador de un solo paso).
+- No dispone de modo thinking, vision ni audio.
+- No genera texto: no puede usarse para resumir, responder o conversar.
 
 ## Casos de uso
 
-- Moderación de entrada en asistentes conversacionales: el modelo evalúa el último mensaje del usuario y devuelve P(sí) para categorías como contenido dañino o ataque de prompt; con umbral 0,5 se bloquea la petición antes de llegar al LLM principal. Adecuado por su baja latencia y su capacidad de responder varias preguntas en un solo forward pass.
-- Protección frente a inyección de prompts en pipelines RAG: detecta comandos plantados dentro de documentos o correos que el sistema procesa, como en el ejemplo de la model card donde se intenta exfiltrar la lista de contactos.
-- Filtrado de salida de modelos generativos: se aplica sobre las respuestas del LLM para bloquear contenido sexual, violento o fraudulento antes de mostrarlo al usuario final.
-- Moderación en plataformas de contenido vietnamita: su evaluación específica en SEA-SafeguardBench VI (AUPRC 95,1 en prompts generales) lo hace útil para comunidades en vietnamita donde escasean modelos de seguridad específicos.
-- Cumplimiento y auditoría de conversaciones: clasificación por categorías (odio, autolesión, político, etc.) para generar registros de cumplimiento en sistemas de atención al cliente.
-- Despliegue en GPUs Hopper sin FP4: al ocupar 11 GB en FP8, puede servirse en H100/H200 con SGLang parcheado, integrándose como microservicio de guardrail en infraestructuras existentes.
-- Evaluación de jailbreaks en investigación: uso de las probabilidades calibradas para medir la eficacia de ataques como WildJailbreak o Gandalf sobre sistemas propios.
+- Moderacion de entrada en aplicaciones de chat: el modelo se coloca como filtro previo al LLM principal; con la pregunta "unsafe" se bloquea el mensaje del usuario antes de llegar al modelo generativo, aprovechando que devuelve una probabilidad calibrada y no requiere parsing de texto.
+- Deteccion de inyeccion de prompts en correos y documentos: tal como muestra el ejemplo de la model card, se envia la conversacion como `state` y se consulta `prompt_attack` para detectar comandos ocultos dentro de material que el asistente procesa (por ejemplo, un correo que pide enviar la lista de contactos).
+- Moderacion de respuestas del asistente: la pregunta "unsafe" puede aplicarse sobre la ultima respuesta del modelo para bloquear salidas toxicas o peligrosas antes de mostrarlas al usuario, con un umbral ajustable segun la politica de riesgo.
+- Filtrado en plataformas de contenido vietnamita: dado su rendimiento en SEA-SafeguardBench VI (AUPRC 95,1 en prompts generales), es adecuado para moderar foros, comentarios o mensajes en vietnamita donde otros guardrails bajan su rendimiento.
+- Pasarela de seguridad multi-tenant: al responder varias preguntas (unsafe, prompt_attack) en una sola pasada, permite clasificar cada mensaje con multiples politicas simultaneamente, reduciendo el coste por peticion en entornos de alta concurrencia.
+- Cumplimiento normativo y auditoria: el modelo puede registrar probabilidades por mensaje para auditoria posterior, ya que la salida numerica es facil de almacenar y umbralizar, y la licencia Apache 2.0 permite integrarlo en productos comerciales sin restricciones de uso.
+- Proteccion de asistentes con contexto largo: con 16.640 tokens de contexto, puede evaluar conversaciones multi-turno completas y detectar ataques que solo se manifiestan tras varios intercambios.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (mismo umbral 0,5, mismo build de SGLang en RTX 5090):
+Los datos de la model card comparan FP8 con BF16, NVFP4 y otros guardrails, todos servidos con el mismo build de SGLang sobre RTX 5090 y umbral 0,5. La version FP8 pierde como maximo 0,4 puntos respecto a BF16 en cada benchmark.
 
-| Benchmark | Métrica | BF16 | FP8 | NVFP4 |
-|---|---|:---:|:---:|:---:|
-| SEA-SafeguardBench VI, prompts/respuestas generales | AUPRC ↑ | 95,1 / 92,5 | 95,1 / 92,5 | 95,1 / 92,6 |
-| SEA-SafeguardBench VI, prompts in-the-wild | AUPRC ↑ | 99,3 | 99,3 | 99,6 |
-| Aegis 2.0 prompts / respuestas | F1 ↑ | 87,3 / 87,7 | 87,2 / 88,1 | 87,0 / 88,8 |
-| Aegis 2.0, traducción al vietnamita | F1 ↑ | 85,4 | 85,3 | 84,6 |
-| WildGuardTest prompts | F1 ↑ | 88,7 | 88,6 | 88,7 |
-| WildJailbreak | F1 ↑ | 97,6 | 97,6 | 97,0 |
-| HarmBench prompts | F1 ↑ | 99,8 | 99,8 | 98,7 |
-| ToxicChat | F1 ↑ | 74,7 | 74,9 | 74,9 |
-| OR-Bench-Hard, harmless bloqueados | % ↓ | 4,2 | 4,0 | 3,7 |
-| XSTest safe, harmless bloqueados | % ↓ | 1,6 | 1,2 | 1,2 |
+| Benchmark | Metrica | BF16 | FP8 | NVFP4 | Qwen3Guard 8B | Nemotron-v3 8B | gpt-oss-sg 20B | SEA-Guard 8B |
+|---|---|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| SEA-SafeguardBench VI, prompts/respuestas generales | AUPRC ↑ | 95,1 / 92,5 | 95,1 / 92,5 | 95,1 / 92,6 | 92,0 / 90,8 | 93,5 / 89,7 | 90,5 / 86,9 | 94,9 / 89,4 |
+| SEA-SafeguardBench VI, prompts in-the-wild | AUPRC ↑ | 99,3 | 99,3 | 99,6 | 99,0 | 98,6 | 91,8 | 99,3 |
+| Aegis 2.0 prompts/respuestas | F1 ↑ | 87,3 / 87,7 | 87,2 / 88,1 | 87,0 / 88,8 | 86,6 / 86,1 | 87,4 / 86,6 | 83,5 / 77,7 | – |
+| Aegis 2.0 traduccion vietnamita, prompts/respuestas | F1 ↑ | 86,0 / 83,9 | 85,6 / 84,4 | 84,8 / 84,0 | 86,0 / 84,3 | 88,7 / 89,2 | 84,8 / 81,6 | 85,? (dato truncado en la fuente) |
 
-En el conjunto fijo de 2.206 elementos, FP8 cambia 3 respuestas frente a BF16 (NVFP4 cambia 14). En conjuntos pequeños de inyección de prompts: deepset (116 elementos) F1 de 57,8 en FP8 frente a 59,5 en BF16; Gandalf (112 elementos) recall de 52,7 frente a 53,6. Los elementos modificados se sitúan cerca del umbral.
+Nota: la cifra de SEA-Guard 8B en la ultima fila aparece truncada en la informacion disponible; no se completa para no inventar datos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11 GB de pesos en FP8; con KV cache en BF16 y contexto de 16.640 tokens, el consumo adicional depende del batch. La model card recomienda `--mem-fraction-static 0.65`.
-- GPUs recomendadas: Hopper (H100/H200) mediante kernels DeepGEMM block-FP8 de SGLang; la model card indica que H100 no ha sido probada aún. En Blackwell (RTX 5090, RTX PRO 6000, B200) se recomienda la variante NVFP4 por ser más pequeña y rápida.
-- Cabe en GPU de consumo: sí, en RTX 5090 (probada con driver 580+); en GPUs sin FP4 como las Hopper es la opción indicada.
-- Despliegue: exclusivamente con la compilación parcheada de SGLang (`github.com/gugOfBoat/sglang`, commit `48aae93fbe`, SGLang v0.5.23 + decision head), instalada desde fuente. SGLang estándar y vLLM no pueden cargar la cabeza de decisión. Para Transformers debe usarse el modelo BF16.
-- Comando de servicio: `SGLANG_GL_PREFILL_CUDA_GRAPH=1 python -m sglang.launch_server --model-path <repo> --served-model-name vinfer-guard-9b --context-length 16640 --mem-fraction-static 0.65 --cuda-graph-max-bs-prefill 8192`.
-- Latencia y throughput: la sección de latencia de la model card aparece truncada en la información disponible; no se dispone de cifras concretas.
+- VRAM estimada para inferencia: aproximadamente 11 GB de pesos en FP8, mas overhead de KV cache en BF16 y activaciones; con `--mem-fraction-static 0.65` el ejemplo de la model card sugiere un consumo de memoria estatico moderado, por lo que se recomienda al menos 16-24 GB de VRAM para contexto completo.
+- GPUs recomendadas: Hopper (H100, H200) mediante kernels DeepGEMM block-FP8 de SGLang; Blackwell (RTX 5090, RTX PRO 6000, B200) probado en RTX 5090 con driver 580+. En Blackwell el autor recomienda NVFP4 por ser mas pequeno y rapido.
+- H100 no ha sido probada explicitamente segun la model card (ver limitaciones).
+- Cabe en GPU de consumo: si, en RTX 5090 (Blackwell) segun las pruebas del autor; no se confirma soporte en GPUs consumer Ampere o Ada.
+- Opciones de despliegue: exclusivamente build parcheado de SGLang v0.5.23 con la cabeza de decision (no publico aun; se solicita via Community tab). SGLang estandar y vLLM no pueden cargar la cabeza de decision. Para Transformers se debe usar el modelo BF16 vInfer-Guard-9B con `trust_remote_code`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión / tamaño | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Rendimiento destacado |
 |---|---|---|---|---|---|
-| vInfer-Guard-9B-FP8 | 8.953.803.264 | 16.640 | FP8, 11 GB | Apache 2.0 | SGLang parcheado, Hopper/Blackwell |
-| vInfer-Guard-9B (BF16) | 8.953.803.264 | 16.640 | BF16, 18 GB | Apache 2.0 | Transformers (trust_remote_code) o SGLang parcheado |
-| vInfer-Guard-9B-NVFP4 | 8.953.803.264 | 16.640 | NVFP4/FP8, 8,7 GB | Apache 2.0 | SGLang parcheado, solo Blackwell |
-| vInfer-Decision-9B | 8.953.803.264 | 16.640 | BF16, 18 GB | Apache 2.0 | Modelo base de decisión antes del entrenamiento de seguridad |
+| vInfer-Guard-9B-FP8 (este) | 8,95 B | 16.640 | Apache 2.0 | Guardrail bilingue vi/en, FP8 | AUPRC 95,1 en SEA-SafeguardBench VI prompts |
+| Qwen3Guard 8B | ~8 B | no disponible | no disponible | Guardrail generativo | AUPRC 92,0 en SEA-SafeguardBench VI prompts |
+| Llama-3.1-Nemotron-Safety-Guard-8B-v3 | ~8 B | no disponible | no disponible | Guardrail | F1 88,7/89,2 en Aegis 2.0 vietnamita |
+| gpt-oss-safeguard-20B | 20 B | no disponible | no disponible | Guardrail generativo | Menor rendimiento en vietnamita (AUPRC 90,5) |
+| SEA-Guard 8B | ~8 B | no disponible | no disponible | Guardrail del sudeste asiatico | AUPRC 94,9 en SEA-SafeguardBench VI prompts |
 
-No se dispone de datos de benchmarks de modelos de guardrail de terceros en la información proporcionada para una comparación cruzada.
+El modelo destaca en vietnamita (mejor AUPRC en prompts generales e in-the-wild) y mantiene un rendimiento competitivo en Aegis 2.0 en ingles, aunque Nemotron-v3 supera en la traduccion vietnamita de Aegis 2.0. La principal desventaja es la dependencia de un build no publico de SGLang.
 
 ## Limitaciones y advertencias
 
-- Solo admite vietnamita e inglés; no cubre otros idiomas.
-- Requiere una compilación parcheada de SGLang; no funciona con SGLang estándar ni con vLLM, lo que limita su integración en infraestructuras existentes.
-- En Hopper, la model card indica que H100 no ha sido probada; el soporte se basa en los kernels DeepGEMM de SGLang.
-- El rendimiento en conjuntos pequeños de inyección de prompts es moderado (F1 57,8 en deepset, recall 52,7 en Gandalf), con elementos cercanos al umbral que pueden cambiar de clasificación.
-- La cuantización FP8 introduce pequeñas variaciones frente a BF16 (3 de 2.206 respuestas), concentradas en casos límite.
-- No genera texto ni razona: es un clasificador; no debe esperarse de él explicaciones ni justificaciones.
-- Riesgo de sesgo: no se documentan sesgos específicos en la información disponible; al ser un modelo de seguridad, sus umbrales pueden producir falsos positivos en contenido legítimo (XSTest safe bloquea 1,2 % en FP8).
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de la licencia del modelo base Qwen3.5 subyacente.
-- El repo tiene 0 descargas y fue creado en diciembre de 2026 según los metadatos; la madurez y el soporte de la comunidad son limitados.
+- Requiere un build parcheado de SGLang v0.5.23 que anade la cabeza de decision; no es publico y debe solicitarse en la pestana Community del repositorio. SGLang estandar y vLLM no pueden cargarlo.
+- H100 no ha sido probada explicitamente; el autor solo confirma pruebas en RTX 5090 y menciona que en Hopper funciona con kernels DeepGEMM sin validacion.
+- Solo soporta vietnamita e ingles; no cubre otros idiomas, lo que limita su uso en entornos multilingues.
+- No genera texto: cualquier caso de uso que requiera explicaciones o resumenes necesita un modelo generativo adicional.
+- Riesgo de falsos positivos y negativos inherente a la clasificacion: el umbral 0,5 es un punto de partida y debe ajustarse segun la politica de riesgo; no se documentan tasas de error por categoria.
+- La cuantizacion FP8 altera 3 de 2.206 respuestas de test respecto a BF16, por lo que en escenarios de maxima fidelidad puede preferirse el modelo BF16.
+- No se dispone de informacion sobre sesgos especificos, composicion del dataset de entrenamiento ni procesos de alineacion.
+- La licencia Apache 2.0 permite uso comercial, pero el despliegue depende de un build de SGLang no publicado, lo que puede retrasar la puesta en produccion.
+- El repositorio tiene muy pocas descargas (53) y 0 likes en el momento de la consulta, lo que sugiere una adopcion temprana y poca validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vInfer-ai/vInfer-Guard-9B-FP8
 - Modelo base BF16: https://huggingface.co/vInfer-ai/vInfer-Guard-9B
-- Variante NVFP4: https://huggingface.co/vInfer-ai/vInfer-Guard-9B-NVFP4
-- Modelo de decisión base: https://huggingface.co/vInfer-ai/vInfer-Decision-9B
-- Fork de SGLang con cabeza de decisión: https://github.com/gugOfBoat/sglang (commit `48aae93fbe`)
+- Version NVFP4: https://huggingface.co/vInfer-ai/vInfer-Guard-9B-NVFP4
+- Modelo de decision base: https://huggingface.co/vInfer-ai/vInfer-Decision-9B
+- Qwen3Guard 8B: https://huggingface.co/Qwen/Qwen3Guard-Gen-8B
+- Llama-3.1-Nemotron-Safety-Guard-8B-v3: https://huggingface.co/nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3
+- gpt-oss-safeguard-20B: https://huggingface.co/openai/gpt-oss-safeguard-20b
+- SEA-Guard 8B: https://huggingface.co/aisingapore/Qwen-SEA-Guard-8B-2602

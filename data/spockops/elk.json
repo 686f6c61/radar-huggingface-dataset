@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "spockops/elk",
+  "slug": "spockops-elk",
+  "author": "spockops",
+  "url": "https://huggingface.co/spockops/elk",
+  "created_at": "2026-12-08T19:49:47.000Z",
+  "updated_at": "2026-12-08T19:50:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "tabular-classification",
+    "deployment-risk",
+    "change-risk",
+    "devops",
+    "sre",
+    "github-actions",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 351877,
+  "storage_human": "351877 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Rolled back or reverted",
+      "dataset": "Public production deployments (29,750)",
+      "metric": "ROC AUC, scored by repository",
+      "value": 0.794
+    },
+    {
+      "task": "Rolled back or reverted",
+      "dataset": "Public production deployments (29,750)",
+      "metric": "ROC AUC, scored by organization",
+      "value": 0.798
+    },
+    {
+      "task": "Rolled back or reverted",
+      "dataset": "Public production deployments (29,750)",
+      "metric": "Caught in the riskiest 10%, by repository",
+      "value": 0.482
+    },
+    {
+      "task": "Failed unusually, rolled back or reverted",
+      "dataset": "Public production deployments (29,750)",
+      "metric": "ROC AUC, scored by repository",
+      "value": 0.666
+    },
+    {
+      "task": "Failed unusually, rolled back or reverted",
+      "dataset": "Public production deployments (29,750)",
+      "metric": "ROC AUC, scored by organization",
+      "value": 0.632
+    },
+    {
+      "task": "Failed unusually, rolled back or reverted",
+      "dataset": "Public production deployments (29,750)",
+      "metric": "Caught in the riskiest 10%, by repository",
+      "value": 0.237
+    }
+  ],
+  "sources": []
+}

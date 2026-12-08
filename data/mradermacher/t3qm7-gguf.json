@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/T3QM7-GGUF",
+  "slug": "mradermacher-t3qm7-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/T3QM7-GGUF",
+  "created_at": "2024-12-23T09:14:40.000Z",
+  "updated_at": "2026-12-08T16:53:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:nlpguy/T3QM7",
+    "base_model:quantized:nlpguy/T3QM7",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 29,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929815040,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "nlpguy/T3QM7",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

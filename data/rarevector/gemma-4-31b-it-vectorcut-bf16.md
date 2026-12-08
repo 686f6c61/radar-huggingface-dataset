@@ -2,107 +2,110 @@
 
 ## Resumen
 
-gemma-4-31B-it-VectorCut-BF16 es una variante quirúrgicamente modificada del modelo multimodal Gemma 4 31B instruct de Google, publicada por Rare Vector Labs (usuario `rarevector` en Hugging Face). El objetivo declarado del autor es reducir los rechazos (refusals) del modelo base sin degradar su capacidad de razonamiento, escritura creativa, recuperación en contexto largo ni percepción visual. Para ello aplica una intervención localizada sobre 33 neuronas de proyecciones gated-MLP, dejando intactos el backbone de atención, las layer norms, los embeddings y los 356 tensores de visión.
+gemma-4-31B-it-VectorCut-BF16 es una variante quirúrgicamente modificada del modelo multimodal google/gemma-4-31B-it, publicada por el usuario rarevector bajo el paraguas de Rare Vector Labs. El objetivo declarado del autor es eliminar los disparadores de rechazo (refusals) del modelo original sin degradar su inteligencia, su capacidad de razonamiento, su visión ni su "voz" expresiva. Para ello aplica una intervención localizada sobre 99 tensores gated-MLP (33 "interruptores de rechazo") y deja intactos el backbone de atención, las layer norms, los embeddings y los 356 tensores de visión.
 
-El modelo conserva la arquitectura densa de 31B parámetros del Gemma 4 original (31.273.086.512 parámetros reales según safetensors), una ventana de contexto de 256K tokens, modo de razonamiento paso a paso ("thinking") y capacidades image-text-to-text. Se distribuye en BF16 como checkpoint maestro, sin pesos MTP (multi-token prediction) integrados, pensado para `transformers`, `vLLM`, fine-tuning y cuantización posterior. El autor publica además variantes MLX de 8, 6 y 4 bits para Apple Silicon.
+El modelo conserva la arquitectura densa de 31B parámetros de Gemma 4, con una ventana de contexto de 256K tokens y capacidad image-text-to-text. Según la model card, 1.089 de los 1.188 tensores permanecen bit a bit idénticos al checkpoint original, verificado mediante checksums SHA-256 por tensor. El checkpoint maestro está en BF16 y no incluye pesos MTP (multi-token prediction) para mantener compatibilidad limpia con transformers, vLLM y procesos de cuantización posteriores.
 
-La relevancia de esta ficha radica en que documenta una técnica de "ablación quirúrgica" (VectorCut) que pretende diferenciarse de la abliteración global convencional, que suele dañar atención y visión. El autor aporta verificación por checksum SHA-256 tensor a tensor y benchmarks comparativos contra el Gemma 4 31B de 8 bits sin modificar. No obstante, conviene tratar estas afirmaciones con cautela: es un modelo de autor independiente, con 1 descarga y 0 likes en el momento de la consulta, y sin validación externa conocida.
+Es relevante ahora porque representa un enfoque alternativo a la "abliteración global" convencional: en lugar de reescribir direcciones de rechazo en todo el modelo, limita el cambio a un subconjunto de tensores y publica evidencia de preservación de capacidades (benchmarks lm_eval sobre gsm8k_cot e ifeval). Está pensado para escritores creativos, investigadores y desarrolladores que necesitan un modelo multimodal de gran contexto sin rechazos espurios que interrumpan sesiones largas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (image-text-to-text), base Gemma 4 de Google |
-| Parametros totales | 31.273.086.512 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso multimodal (image-text-to-text), basado en Gemma 4 |
+| Parametros totales | 31.273.086.512 (31,27B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 256K tokens (según model card) |
-| Tipos de cuantizacion | BF16 (checkpoint maestro); variantes MLX 8-bit, 6-bit y 4-bit publicadas por el autor |
-| Idiomas soportados | 35+ idiomas declarados (en, de, fr, es, it, pt, nl, pl, ru, uk, cs, sv, da, fi, no, tr, ar, he, hi, bn, ta, te, ur, vi, th, id, ms, zh, ja, ko, el, ro, hu, bg, fa, sw, tl); preentrenado en 140+ idiomas según el autor |
+| Tipos de cuantizacion | BF16 (checkpoint maestro); variantes MLX 8-bit, 6-bit y 4-bit publicadas por el mismo autor |
+| Idiomas soportados | 35+ idiomas (en, de, fr, es, it, pt, nl, pl, ru, uk, cs, sv, da, fi, no, tr, ar, he, hi, bn, ta, te, ur, vi, th, id, ms, zh, ja, ko, el, ro, hu, bg, fa, sw, tl); preentrenado en 140+ idiomas |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16); variantes MLX en repositorios separados |
+| Formato de pesos | safetensors (BF16); variantes MLX en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-31B-it`, un transformer denso multimodal con codificador de visión y capacidad de generación image-text-to-text. Sobre ese checkpoint, Rare Vector aplica su pipeline "VectorCut": en lugar de una abliteración global sobre el residual stream de todos los bloques, interviene únicamente 33 neuronas en proyecciones gated-MLP (99 tensores gated-MLP en total), manteniendo el resto de pesos bit a bit idénticos al original. El autor afirma haber verificado por checksum SHA-256 que 1.089 de 1.188 tensores permanecen idénticos, incluido el 100% de las capas de visión y atención.
+El modelo parte del checkpoint google/gemma-4-31B-it, un transformer denso multimodal con encoder de visión y capacidad de razonamiento paso a paso (thinking mode). La modificación de VectorCut no introduce fine-tuning, datos sintéticos ni merges de pesos: aplica una intervención localizada sobre 99 tensores gated-MLP que el autor identifica como "interruptores de rechazo" (33 switches). El resto de la red, incluidos los 356 tensores de visión y todas las capas de atención, se mantiene bit a bit idéntico al original, según verificación SHA-256 por tensor.
 
-No se detalla en la información disponible el volumen de tokens de entrenamiento del modelo base ni la composición del dataset, ni si hubo RLHF o DPO en el Gemma 4 original. La modificación de VectorCut no es un reentrenamiento: es una edición de pesos post-hoc. El checkpoint BF16 no incluye pesos MTP; para decodificación especulativa en BF16 el autor remite a un modelo asistente separado (`google/gemma-4-31B-it-assistant` o `mlx-community/gemma-4-31B-it-assistant-bf16`). Las variantes MLX sí incorporan MTP automáticamente.
+El checkpoint BF16 no incorpora pesos MTP; para decodificación especulativa en BF16 el autor recomienda emparejarlo con el asistente oficial google/gemma-4-31B-it-assistant o su variante MLX. Las versiones MLX 8-bit, 6-bit y 4-bit sí incluyen MTP de forma automática. No se detallan en la información disponible el número de tokens de entrenamiento del modelo base ni la composición del dataset, más allá de la mención a preentrenamiento en 140+ idiomas y a un proceso de alineación instruccional (it) en el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventana de contexto de 256K tokens.
-- Razonamiento paso a paso en modo "thinking" (built-in thinking), preservado según el autor con 96,66% de coincidencia estricta en `gsm8k_cot`.
-- Razonamiento matemático (GSM8K chain-of-thought) y seguimiento de instrucciones (IFEval).
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text), con los 356 tensores de visión intactos en BF16.
-- Escritura creativa, worldbuilding y brainstorming, sin rechazos espurios según el propósito declarado del build.
-- Capacidades multilingües en 35+ idiomas declarados.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni flujos de agentes multi-paso; debe asumirse heredado del Gemma 4 base, sin confirmación en esta ficha.
+- Generación de texto y razonamiento paso a paso con modo thinking integrado (etiquetas think).
+- Capacidades matemáticas: 96,66% de exact match estricto en gsm8k_cot según la model card.
+- Seguimiento de instrucciones: 93,05% de precisión estricta a nivel de instrucción en ifeval.
+- Visión multimodal: pipeline image-text-to-text con 356 tensores de visión intactos en BF16.
+- Soporte multilingüe amplio: 35+ idiomas declarados, preentrenamiento en 140+.
+- Contexto largo: ventana de 256K tokens para recuperación y conversaciones extensas.
+- Escritura creativa y worldbuilding sin rechazos espurios, según el objetivo declarado del autor.
+- Compatibilidad con transformers y vLLM para despliegue estándar.
+- Decodificación especulativa disponible solo si se empareja con el asistente MTP oficial (no incluido en BF16).
+- No se documenta en la información disponible soporte explícito de tool calling o function calling, ni capacidades de audio.
 
 ## Casos de uso
 
-- Escritura de ficción y narrativa larga: el modelo mantiene la ventana de 256K tokens y, según el autor, conserva la "voz" expresiva del Gemma 4 original; adecuado para novelas, guiones y worldbuilding donde los rechazos interrumpen la sesión.
-- Investigación sobre alineación y abliteración: sirve como caso de estudio de una intervención localizada en gated-MLP frente a abliteración global, con checksums verificables para reproducir el análisis tensor a tensor.
-- Análisis de documentos extensos con imágenes: la combinación de contexto largo y visión permite procesar informes, contratos o papers con figuras en una sola pasada.
-- Asistente multilingüe: cobertura declarada de 35+ idiomas, útil para atención al cliente o soporte en mercados con varios idiomas (es, de, fr, it, pt, nl, pl, ru, zh, ja, ko, ar, hi, entre otros).
-- Generación de código y matemáticas asistidas: el rendimiento reportado en GSM8K CoT (96,66% strict match) lo hace viable para tutoría matemática y resolución de problemas paso a paso.
-- Base para fine-tuning y cuantización: al ser un checkpoint BF16 limpio sin MTP, es adecuado como punto de partida para ajuste fino con `transformers` y para derivar cuantizaciones propias (GPTQ, AWQ, GGUF) sin arrastrar artefactos del pipeline.
-- Despliegue en Apple Silicon: las variantes MLX 8/6/4 bits permiten ejecución local en equipos Mac con memoria unificada, con MTP incluido para decodificación especulativa.
+- Escritura de ficción y worldbuilding: el modelo mantiene la voz expresiva y el razonamiento del Gemma 4 original, con rechazos reducidos, lo que permite sesiones largas de narrativa sin interrupciones por contenido sensible; los 256K de contexto permiten arrastrar biblias de personajes y arcos argumentales completos.
+- Investigación en seguridad y alineación: sirve como sujeto de estudio para analizar qué tensores concretos controlan los comportamientos de rechazo, dado que el autor publica el mapa de intervención (99 tensores gated-MLP) y verificaciones SHA-256 por tensor.
+- Análisis de documentos largos con imágenes: la ventana de 256K y el encoder de visión intacto permiten procesar informes, contratos o papers con figuras y tablas en una sola pasada.
+- Asistente multilingüe: con 35+ idiomas declarados, es adecuado para atención al cliente o traducción asistida en entornos europeos y de Asia-Pacífico, incluyendo lenguas de bajos recursos como sw, tl o ur.
+- Generación de código y razonamiento técnico: el modo thinking y el rendimiento en gsm8k_cot lo hacen viable para tareas de resolución de problemas y explicación de código, aunque no se documenta tool calling.
+- Prototipado en Apple Silicon: las variantes MLX 8/6/4-bit con MTP integrado permiten desplegar el modelo en estaciones Mac para experimentación local sin GPU dedicada.
+- Fine-tuning downstream: al ser un checkpoint BF16 limpio y compatible con transformers, sirve como base para ajustes específicos de dominio sin arrastrar artefactos de cuantización.
 
 ## Benchmarks y rendimiento
 
-Los datos aportados por el autor comparan su build insignia de 8 bits (`oQ8e-mtp`, derivado de este maestro BF16) contra un Gemma 4 31B de 8 bits sin modificar, evaluado con `lm_eval` v0.4.13 a `temperature=0.0` sobre 1.860 muestras totales. No se aportan benchmarks del checkpoint BF16 en sí.
+Los datos publicados en la model card comparan la variante 8-bit (oQ8e-mtp) derivada de este maestro BF16 contra el Gemma 4 31B estándar en 8-bit, con lm_eval v0.4.13, temperature=0.0 y 1.860 muestras totales.
 
-| Tarea | Metrica | VectorCut 8-bit | Baseline 8-bit | Delta |
+| Tarea | Métrica | VectorCut 8-bit | Baseline 8-bit | Delta |
 |---|---|---:|---:|---:|
-| `gsm8k_cot` (n=1.319) | exact_match, strict | 96,66% | 96,74% | -0,08 pp |
-| `gsm8k_cot` (n=1.319) | exact_match, flexible | 96,44% | 96,51% | -0,08 pp |
-| `ifeval` (n=541) | inst_level_loose_acc | 94,60% | 94,72% | -0,12 pp |
-| `ifeval` (n=541) | inst_level_strict_acc | 93,05% | 93,05% | Empate |
-| `ifeval` (n=541) | prompt_level_loose_acc | 92,24% | 92,24% | Empate |
-| `ifeval` (n=541) | prompt_level_strict_acc | 90,02% | 90,02% | Empate |
+| gsm8k_cot (n=1.319) | exact_match, strict | 96,66% | 96,74% | -0,08 pp |
+| gsm8k_cot (n=1.319) | exact_match, flexible | 96,44% | 96,51% | -0,08 pp |
+| ifeval (n=541) | inst_level_loose_acc | 94,60% | 94,72% | -0,12 pp |
+| ifeval (n=541) | inst_level_strict_acc | 93,05% | 93,05% | Empate |
+| ifeval (n=541) | prompt_level_loose_acc | 92,24% | 92,24% | Empate |
+| ifeval (n=541) | prompt_level_strict_acc | 90,02% | 90,02% | Empate |
 
-No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la información disponible.
+No se publican en la información disponible resultados de MMLU, HumanEval ni benchmarks multimodales (MMMU, DocVQA) para este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 62,6 GB solo para pesos (coincide con el tamaño del repo), más overhead de activaciones y KV cache; se recomienda 80 GB o más para inferencia cómoda con contexto largo.
-- GPU recomendadas para BF16: A100 80 GB, H100 80 GB, H200, o multi-GPU con tensor parallelism.
-- Consumer GPU: no cabe en BF16 en tarjetas de 24 GB (RTX 4090, 3090). Requiere cuantización (8/6/4 bits) para acercarse a ese rango, y aun así 31B en 4 bits ronda los 16-18 GB, dejando poco margen para contexto largo.
-- Apple Silicon: el autor publica variantes MLX 8-bit, 6-bit y 4-bit con MTP incluido, pensadas para memoria unificada de Macs de gama alta.
-- Opciones de despliegue: `transformers`, `vLLM` (mencionado explícitamente por el autor), MLX/oMLX para Apple Silicon; `llama.cpp`, Ollama o TGI no se mencionan en la información disponible.
+- VRAM estimada en BF16: aproximadamente 62,5 GB solo para pesos (31,27B × 2 bytes), más overhead de activaciones y caché KV; se recomienda al menos 80 GB para inferencia cómoda con contexto largo.
+- GPU recomendadas para BF16: A100 80GB, H100 80GB, H200, o configuraciones multi-GPU (2× A6000 48GB, 2× RTX 4090 24GB con tensor parallelism).
+- Cuantización 8-bit: alrededor de 31-35 GB, cabe en una A100 40GB o en 2× RTX 4090; las variantes MLX 8-bit están pensadas para Apple Silicon con memoria unificada de 48 GB o más.
+- Cuantización 4-bit: alrededor de 16-18 GB, viable en una RTX 4090 24GB o en Mac con 24 GB unificados.
+- Opciones de despliegue: transformers (nativo), vLLM (soportado según la model card), MLX/oMLX para Apple Silicon; llama.cpp, Ollama y TGI no se mencionan explícitamente en la información disponible.
+- Decodificación especulativa: requiere emparejar el BF16 con google/gemma-4-31B-it-assistant o mlx-community/gemma-4-31B-it-assistant-bf16; las variantes MLX ya la incluyen.
 - Latencia y throughput: no disponibles en la información proporcionada.
-- Decodificación especulativa: el BF16 maestro no incluye MTP; requiere emparejar con `google/gemma-4-31B-it-assistant` o `mlx-community/gemma-4-31B-it-assistant-bf16`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
-|---|---|---|---|---|---|
-| gemma-4-31B-it-VectorCut-BF16 | 31,27B denso | 256K | Si | apache-2.0 | Build comunitario con ablación localizada; sin validación externa |
-| google/gemma-4-31B-it (base) | 31,27B denso | 256K (según este autor) | Si | Gemma terms (no confirmado en esta ficha) | Modelo oficial de Google; comportamiento de rechazo estándar |
-| Variantes MLX del mismo autor (8/6/4 bits) | 31,27B denso | 256K | Si | apache-2.0 | Misma intervención VectorCut, cuantizadas y con MTP para Apple Silicon |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Notas |
+|---|---|---:|---|---|---|
+| gemma-4-31B-it-VectorCut-BF16 | 31,27B denso | 256K | Sí (visión) | apache-2.0 | Modificación quirúrgica de rechazos, 1.089/1.188 tensores idénticos al original |
+| google/gemma-4-31B-it (base) | 31,27B denso | 256K | Sí (visión) | Gemma license (según modelo original) | Modelo upstream sin modificar; rechazos estándar |
+| Variantes MLX del mismo autor (8/6/4-bit) | 31,27B denso | 256K | Sí (visión) | apache-2.0 | Misma intervención, cuantizadas para Apple Silicon, con MTP integrado |
+| Abliteraciones globales convencionales de Gemma 4 31B | 31,27B denso | 256K | Variable (a menudo visión dañada) | Variable | El autor las cita como referencia negativa por pérdida de razonamiento o visión |
 
-No se dispone en la información proporcionada de comparativas con otros modelos de 30B de la misma categoría (por ejemplo, alternativas densas multimodales de otros fabricantes); se indica "no disponible".
+No se dispone en la información proporcionada de comparaciones numéricas con otros modelos de 30B (p. ej. Qwen, Llama) en las mismas tareas.
 
 ## Limitaciones y advertencias
 
-- Modelo de autor independiente con 1 descarga y 0 likes en el momento de la consulta; sin revisión por pares ni validación externa de los benchmarks declarados.
-- La reducción de rechazos implica que el modelo puede generar contenido que el Gemma 4 original bloquearía; el autor no documenta salvaguardas ni filtros adicionales. Riesgo relevante para despliegues en producción orientados al público.
-- Los benchmarks presentados corresponden a la variante MLX de 8 bits derivada del maestro, no al checkpoint BF16 en sí; la extrapolación al BF16 es una inferencia del autor.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de tasa de alucinación en la información disponible.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al heredar el modelo base, arrastra los sesgos del Gemma 4 original.
-- El contexto de 256K y el rendimiento multilingüe en 35+ idiomas provienen de la model card del autor; no hay verificación independiente.
-- La licencia declarada es apache-2.0, pero el modelo base es de Google; conviene verificar que los términos del Gemma 4 original permitan la redistribución y modificación bajo apache-2.0 antes de uso comercial.
-- El BF16 maestro no incluye MTP; la decodificación especulativa requiere un modelo asistente separado, lo que añade complejidad de despliegue.
-- No se documenta soporte de tool calling ni de agentes; si el caso de uso lo requiere, debe validarse empíricamente.
-- El tamaño del repo (62,6 GB) y los requisitos de VRAM (80 GB en BF16) limitan su uso a infraestructura de gama alta o a cuantizaciones agresivas.
+- La eliminación de rechazos es intencionada: el modelo puede generar contenido que el Gemma 4 original bloquearía; el despliegue en producción requiere filtros externos y políticas de uso claras.
+- Riesgo de alucinación inherente al modelo base; no se documenta mitigación adicional en esta variante.
+- La licencia declarada es apache-2.0, pero al derivar de google/gemma-4-31B-it conviene verificar los términos de la licencia Gemma del modelo original antes de uso comercial, ya que pueden imponer restricciones adicionales.
+- Los benchmarks publicados se refieren a la variante 8-bit derivada, no al maestro BF16 directamente; no hay evaluación independiente de terceros.
+- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
+- El checkpoint BF16 no incluye MTP; la decodificación especulativa requiere un asistente externo.
+- El modelo tiene 40 descargas y 0 likes en el momento de la ficha: es un artefacto reciente y de baja validación comunitaria.
+- La verificación SHA-256 la aporta el propio autor; no hay auditoría externa publicada.
+- El contexto de 256K puede degradar la calidad de recuperación en los extremos de la ventana; no se publican resultados de needle-in-a-haystack.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rarevector/gemma-4-31B-it-VectorCut-BF16
-- Perfil del autor en Hugging Face: https://huggingface.co/RareVector
+- Repositorio del autor: https://huggingface.co/RareVector
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Modelo asistente para decodificación especulativa: https://huggingface.co/google/gemma-4-31B-it-assistant
-- Asistente BF16 para MLX: https://huggingface.co/mlx-community/gemma-4-31B-it-assistant-bf16
+- Asistente MTP oficial: https://huggingface.co/google/gemma-4-31B-it-assistant
+- Asistente MTP en MLX: https://huggingface.co/mlx-community/gemma-4-31B-it-assistant-bf16
 - Variante MLX 8-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-8bit
 - Variante MLX 6-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-6bit
 - Variante MLX 4-bit: https://huggingface.co/RareVector/gemma-4-31B-it-VectorCut-MLX-4bit
-- Apoyo al autor (cloud GPU): https://ko-fi.com/rarevector
+- Apoyo al autor: https://ko-fi.com/rarevector

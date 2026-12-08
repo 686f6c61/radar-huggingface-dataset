@@ -1,0 +1,123 @@
+{
+  "schema": 2,
+  "id": "Astera-Labs/astera-pii-redactor-eu-pro",
+  "slug": "astera-labs-astera-pii-redactor-eu-pro",
+  "author": "Astera-Labs",
+  "url": "https://huggingface.co/Astera-Labs/astera-pii-redactor-eu-pro",
+  "created_at": "2026-12-08T12:45:07.000Z",
+  "updated_at": "2026-12-08T12:49:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "nl",
+    "multilingual"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "pii",
+    "gdpr",
+    "hipaa",
+    "pci-dss",
+    "redaction",
+    "ner",
+    "token-classification",
+    "int8",
+    "cpu",
+    "enterprise",
+    "compliance",
+    "astera-labs",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "nl",
+    "multilingual",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 171620911,
+  "storage_human": "172 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multilingual PII & Secrets Redaction (29 Entities)",
+      "dataset": "Zero-Shot ai4privacy-300k (Canonical 29-Entity Mapped)",
+      "metric": "Zero-Shot PII Recall",
+      "value": 78.87
+    },
+    {
+      "task": "Multilingual PII & Secrets Redaction (29 Entities)",
+      "dataset": "Zero-Shot ai4privacy-300k (Canonical 29-Entity Mapped)",
+      "metric": "Zero-Shot PII F2",
+      "value": 77.7
+    },
+    {
+      "task": "Multilingual PII & Secrets Redaction (29 Entities)",
+      "dataset": "Zero-Shot ai4privacy-300k (Canonical 29-Entity Mapped)",
+      "metric": "Zero-Shot Typed Span F1",
+      "value": 65.03
+    },
+    {
+      "task": "Real-World Python Code False-Positive Rate",
+      "dataset": "MBPP Test (250 Real Python Functions)",
+      "metric": "Code False-Positive Rate (%)",
+      "value": 0
+    }
+  ],
+  "sources": [
+    {
+      "title": "Accueil - Astera",
+      "url": "https://astera.coop/",
+      "snippet": "Aujourd'hui, le pharmacien est à la fois professionnel de santé, entrepreneur, gestionnaire et manager. En tant que coopérative, la …Read more"
+    },
+    {
+      "title": "Astera - AGORA - Identification",
+      "url": "https://agora.cerp.fr/",
+      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles Astera. …Read more"
+    },
+    {
+      "title": "Astera",
+      "url": "https://monespacerh.astera.coop/",
+      "snippet": "JavaScript est requis. Ce navigateur Web ne prend pas en charge JavaScript ou JavaScript n'est pas activé dans ce navigateur Web."
+    },
+    {
+      "title": "La lumière pour films et shows by Astera",
+      "url": "https://astera-led.com/fr/",
+      "snippet": "Discover Astera's innovative LED lighting solutions. Explore professional lighting technology that combines exceptional performance, …Read more"
+    },
+    {
+      "title": "Astera - Webuy - Identification",
+      "url": "https://webuy.astera.coop/",
+      "snippet": "Ce site Web utilise des cookies pour vous garder connecté et garantir que vous bénéficiez de la meilleure expérience sur notre site …Read more"
+    }
+  ]
+}

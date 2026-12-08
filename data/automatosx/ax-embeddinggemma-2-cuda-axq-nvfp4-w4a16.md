@@ -2,98 +2,94 @@
 
 ## Resumen
 
-AX-EmbeddingGemma-2-CUDA-AXQ-NVFP4-W4A16 es un paquete de cuantizacion publicado por AutomatosX sobre el modelo de embeddings `google/embeddinggemma-2` (commit `914f7f89142e33e77833254d9c9b90c3cef7303b`). No es un modelo entrenado desde cero, sino una conversion de pesos destinada a ejecucion en CUDA con el formato NVFP4 de NVIDIA: las capas de atencion y MLP del codificador de lenguaje se almacenan en FP4 de 4 bits con escalas de bloque E4M3, mientras que el resto del grafo permanece en BF16. El checkpoint tiene 744.371.512 parametros y ocupa 1,4 GB en el repositorio.
+AX-EmbeddingGemma-2-CUDA-AXQ-NVFP4-W4A16 es un empaquetado cuantizado del modelo de embeddings `google/embeddinggemma-2`, publicado por AutomatosX mediante su toolkit AXQuant. El modelo base es un encoder de la familia Gemma orientado a extraccion de caracteristicas (feature-extraction), con 744.371.512 parametros y una salida de embeddings de 768 dimensiones que soporta truncamiento Matryoshka a 512, 256 y 128 dimensiones. Esta version aplica cuantizacion NVFP4 (formato de coma flotante de 4 bits de NVIDIA) con bloques de 16 elementos y escalas de bloque en E4M3 sobre los pesos de atencion de lenguaje y MLP, manteniendo en BF16 las ramas de vision, audio, embeddings, normalizaciones y la proyeccion de 512 a 768.
 
-El modelo base, EmbeddingGemma 2, es un codificador compacto de menos de 1.000 millones de parametros distribuido bajo licencia Apache 2.0 que proyecta texto, codigo, imagenes, video y audio a un espacio vectorial unificado de 768 dimensiones, segun la documentacion de Google DeepMind. Este pack conserva esa naturaleza multimodal y devuelve embeddings de 768 dimensiones con soporte Matryoshka para anchuras truncadas de 512, 256 y 128.
+La relevancia de este checkpoint es fundamentalmente practica: reduce el peso de los pesos de atencion y MLP a 4 bits para despliegue en GPU CUDA con soporte de NVFP4, lo que permite servir un encoder de embeddings con menor huella de memoria en hardware Blackwell o compatible. Sin embargo, el propio autor lo etiqueta explicitamente como "development evidence, not a quality certificate": no es un resultado de retrieval certificado, no declara carga en vLLM ni puntuacion MTEB, y anuncia que sera reconstruido con una version mejorada del toolkit.
 
-Su relevancia es acotada y muy especifica: se trata de un artefacto de desarrollo orientado a medir el coste y la viabilidad de servir modelos de embeddings multimodales en precision reducida sobre hardware Blackwell. La propia model card advierte de que no es un resultado de recuperacion certificado, no reclama compatibilidad con vLLM ni puntuaciones MTEB, y a fecha de la ficha acumula 0 descargas y 0 valoraciones.
+Se trata, por tanto, de un artefacto de interes para quien quiera experimentar con cuantizacion NVFP4 W4A16 sobre encoders de embeddings en CUDA, no de un checkpoint recomendado para produccion sin validacion propia. La licencia Apache 2.0 del modelo base facilita su uso comercial, pero la falta de benchmarks y el aviso de reconstruccion obligan a evaluar el modelo en el dominio concreto de cada aplicacion antes de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer codificador de embeddings, familia `embedding_gemma2`; pesos serializados en formato `compressed-tensors` |
-| Parametros totales | 744.371.512 (~744 M) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
+| Arquitectura | Transformer encoder (familia Gemma), modelo de embeddings, con ramas de vision y audio en BF16 |
+| Parametros totales | 744.371.512 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 W4A16 (AXQuant CUDA): pesos de atencion y MLP en FP4 de 4 bits, bloques de 16 con escalas de bloque E4M3; vision, audio, embeddings, normalizaciones y proyeccion de 512 a 768 permanecen en BF16 |
+| Tipos de cuantizacion | NVFP4 W4A16 con bloques de 16 y escalas E4M3 en pesos de atencion de lenguaje y MLP; resto en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (con `quantization_config` en formato compressed-tensors) |
-
-Notas adicionales de precision, segun la model card: no existe cuantizacion de activaciones de entrada, el dtype de activacion registrado es BF16 y el modelo no debe convertirse a float16.
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 1.4 GB), compatible con compressed-tensors |
+| Dimension de embedding | 768, con truncamiento Matryoshka a 512, 256 y 128 |
+| Cuantizacion de activaciones | no (dtype de activacion registrado: BF16) |
+| Modelo base | google/embeddinggemma-2 (commit 914f7f89142e33e77833254d9c9b90c3cef7303b) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre entrenamiento en la documentacion disponible, porque este repositorio no contiene un modelo entrenado sino una conversion de pesos del checkpoint `google/embeddinggemma-2`. La model card se limita a describir el proceso de cuantizacion: las matrices de pesos de las capas de atencion y de las capas MLP del stack de lenguaje se almacenan en NVFP4 con granularidad de bloque 16 y escalas en formato E4M3, mientras que los modulos de vision, audio, la capa de embeddings, las normalizaciones y la proyeccion de 512 a 768 dimensiones se mantienen en BF16 para preservar la calidad de representacion. El resultado se etiqueta como W4A16 porque los pesos se cuantizan a 4 bits pero las activaciones se mantienen en 16 bits.
+El checkpoint deriva de `google/embeddinggemma-2`, un modelo de la familia Gemma reutilizado como encoder de embeddings. La arquitectura es un transformer encoder que produce representaciones densas de 768 dimensiones y admite la tecnica Matryoshka, lo que permite truncar la salida a 512, 256 o 128 dimensiones y renormalizar despues del truncamiento. La model card menciona ramas de vision y audio que permanecen en BF16, ademas de una proyeccion de 512 a 768, lo que sugiere una arquitectura multimodal en el modelo base.
 
-En cuanto al modelo de origen, las fuentes de Google describen EmbeddingGemma 2 como un modelo multimodal nativo de menos de 1.000 millones de parametros, construido sobre la familia Gemma, que mapea combinaciones de texto, imagenes, audio y video a un unico espacio de embedding de 768 dimensiones. El checkpoint derivado mantiene ese espacio y anade soporte Matryoshka: se pueden truncar los vectores a 512, 256 o 128 dimensiones y volver a normalizarlos, lo que permite ajustar el coste de almacenamiento y de similitud coseno en funcion del caso de uso. Los prefijos de tarea que espera el modelo estan definidos en el archivo `config_sentence_transformers.json` del repositorio. No se documenta en el material disponible ningun detalle sobre el corpus de entrenamiento, el numero de tokens vistos ni sobre fases de RLHF o DPO del modelo base.
+El proceso de cuantizacion lo realiza el toolkit AXQuant de AutomatosX: los pesos de atencion de lenguaje y MLP se convierten a NVFP4 con bloques de 16 elementos y escalas de bloque E4M3, mientras que vision, audio, embeddings, normalizaciones y la proyeccion de 512 a 768 se mantienen en BF16. La configuracion de cuantizacion no incluye cuantizacion de activaciones de entrada; el dtype de activacion registrado es BF16 y el autor advierte explicitamente de no convertir el modelo a float16. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de embeddings densos de 768 dimensiones para recuperacion semantica, similitud y agrupamiento.
-- Soporte de dimensiones Matryoshka: 768, 512, 256 y 128, con renornalizacion obligatoria tras el truncado.
-- Naturaleza multimodal heredada del modelo base: proyeccion de texto, codigo, imagenes, audio y video a un espacio vectorial comun.
-- Prefijos de tarea para adaptar el comportamiento del codificador segun el uso (consulta, documento, clasificacion u otros), segun `config_sentence_transformers.json`.
-- Compatibilidad declarada con `transformers` y con el pipeline `feature-extraction`, ademas de la etiqueta `endpoints_compatible`.
-- Ejecucion acelerada en CUDA sobre hardware con soporte NVFP4, manteniendo los modulos no cuantizados en BF16.
-
-No se documentan en la informacion disponible capacidades de tool calling, function calling, razonamiento multi-paso ni modos de pensamiento, dado que se trata de un modelo exclusivamente de embeddings y no de un modelo generativo conversacional.
+- Generacion de embeddings de texto de 768 dimensiones para tareas de recuperacion, similitud semantica, clustering y clasificacion por similitud.
+- Truncamiento Matryoshka a 512, 256 y 128 dimensiones, con renormalizacion posterior, para reducir coste de almacenamiento y busqueda vectorial.
+- Prefijos de tarea definidos en `config_sentence_transformers.json`, que deben aplicarse segun el caso de uso (consulta, documento, clasificacion, etc.).
+- Presencia de ramas de vision y audio en el modelo base, mantenidas en BF16 en esta cuantizacion, aunque la model card no detalla su uso ni su calidad tras el empaquetado.
+- Compatibilidad declarada con la libreria `transformers` y con el pipeline `feature-extraction`.
+- No se declara soporte de tool calling, function calling, agentes ni modo de razonamiento extendido, lo cual es coherente con un modelo exclusivamente de embeddings.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Recuperacion aumentada en produccion (RAG): el modelo permite indexar documentos multimodales (texto, capturas, fragmentos de audio) y consultarlos con vectores de 768 dimensiones; es adecuado para pipelines donde interesa reducir el coste de memoria del indexador aprovechando la cuantizacion W4A16.
-- Busqueda semantica sobre corpus de codigo: al proyectar codigo y lenguaje natural al mismo espacio, se puede construir un buscador interno de fragmentos de repositorio a partir de descripciones en lenguaje natural.
-- Deduplicacion y agrupamiento de documentos a gran escala: el uso de anchuras Matryoshka de 128 o 256 dimensiones reduce el coste de las comparaciones por similitud coseno en fases de cribado previo, reservando las 768 dimensiones para el re-ranking.
-- Moderacion y clasificacion de contenido: los embeddings sirven como caracteristica de entrada para clasificadores ligeros que detectan contenido duplicado o categorias tematicas sin necesidad de un modelo generativo.
-- Busqueda multimodal en catalogos de producto: permite consultar por imagen o por texto contra un mismo indice vectorial, util en comercio electronico y en bibliotecas de activos digitales.
-- Sistemas de recomendacion basados en contenido: la representacion comun de texto, imagen y audio facilita la construccion de un espacio de similitud unico para recomendar elementos heterogeneos.
-- Evaluacion de infraestructura de cuantizacion: dado su caracter de checkpoint de desarrollo, es util para medir la degradacion de calidad y el ahorro de memoria al pasar de BF16 a NVFP4 W4A16 en una carga de trabajo de embeddings.
+- Busqueda semantica en bases de conocimiento internas: el modelo genera embeddings de documentos y consultas de 768 dimensiones que se indexan en una base vectorial; la cuantizacion NVFP4 reduce la memoria de pesos en GPU y permite mantener el indice servido en hardware CUDA con menor coste.
+- Motor de recuperacion para RAG: se usa como encoder de consulta y de pasaje en un pipeline de generacion aumentada por recuperacion, aplicando los prefijos de tarea correspondientes y truncando a 512 o 256 dimensiones si el volumen del corpus exige indices mas compactos.
+- Deduplicacion y clustering de documentos a gran escala: los embeddings truncados a 128 dimensiones permiten calcular similitudes coseno con bajo coste de almacenamiento y agrupar contenido duplicado o tematicamente proximo.
+- Clasificacion de textos por similitud con prototipos: se calculan embeddings de ejemplos etiquetados y se asigna la clase del prototipo mas cercano, una alternativa ligera a entrenar un clasificador supervisado cuando hay pocas etiquetas.
+- Filtrado y moderacion de contenido: se comparan embeddings de textos entrantes contra un conjunto de referencia de contenido no deseado para priorizar revision humana, aprovechando la ventana de contexto del encoder para fragmentos largos.
+- Evaluacion de la cuantizacion NVFP4 en entornos CUDA: el checkpoint sirve como banco de pruebas para medir la perdida de calidad de retrieval frente al modelo base en BF16 antes de adoptar AXQuant en otros encoders.
+- Prototipado de sistemas de recomendacion basados en contenido: se representan items y perfiles de usuario en el mismo espacio de embeddings para recuperar candidatos por similitud semantica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica de forma explicita que no reclama una carga en vLLM ni una puntuacion MTEB, y que no constituye un resultado de recuperacion certificado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no reclama una puntuacion MTEB ni una carga verificada en vLLM, y califica el paquete como evidencia de desarrollo en lugar de certificado de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 1,4 GB. Parte de los tensores estan en NVFP4 (aproximadamente 0,5 bytes por parametro efectivo con escalas) y el resto en BF16, por lo que la inferencia encaja holgadamente en cualquier GPU con 4 GB o mas de memoria, dejando margen para el cache de activaciones y las escalas.
-- Aceleracion nativa de NVFP4: requiere hardware NVIDIA Blackwell (familia RTX 50, B200, GB200, RTX PRO 6000 Blackwell). En GPUs Ampere, Ada o anteriores el formato puede descomprimirse por software, pero sin la aceleracion de tensor cores de FP4.
-- GPU consumer: si, cabe en cualquier GPU de consumo con 8 GB o mas, incluidas RTX 3060, RTX 4060, RTX 4070 y superiores. La aceleracion nativa de la cuantizacion, en cambio, solo se aprovecha en la generacion RTX 50.
-- GPU de datacenter: A100, H100 y H200 ejecutan el modelo sin problema de memoria, pero sin aceleracion nativa NVFP4 al no ser arquitectura Blackwell.
-- Opciones de despliegue: el repositorio declara `transformers` con la libreria `compressed-tensors`. La model card no reclama compatibilidad con vLLM, por lo que cualquier integracion en vLLM, TGI, llama.cpp u Ollama debe validarse por cuenta propia antes de usarla en produccion.
+- VRAM estimada para inferencia: el repo ocupa 1.4 GB; con pesos de atencion y MLP en NVFP4 y el resto en BF16, la huella en GPU deberia situarse en el entorno de 1 a 2 GB, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: hardware NVIDIA con soporte de NVFP4 (arquitectura Blackwell y posteriores); el tag `cuda` y el formato NVFP4 condicionan el despliegue a este ecosistema.
+- GPU de consumo: no se confirma compatibilidad con GPU consumer; la viabilidad depende del soporte de NVFP4 en la generacion concreta de GPU y en la version del runtime CUDA.
+- Opciones de despliegue: la model card solo declara compatibilidad con `transformers` y el pipeline `feature-extraction`; no se confirma carga en vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Advertencia de precision: no convertir el modelo a float16; el dtype de activacion registrado es BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimensiones de embedding | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dimension de embedding | Cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|---|
-| AX-EmbeddingGemma-2-CUDA-AXQ-NVFP4-W4A16 (AutomatosX) | 744 M | 768 (Matryoshka 768/512/256/128) | no disponible | NVFP4 W4A16 | Apache 2.0 | Hugging Face, 0 descargas |
-| google/embeddinggemma-2 (modelo base) | menos de 1.000 M | 768 | no disponible | BF16 nativo | Apache 2.0 | Hugging Face |
-| Checkpoints AXQuant W4A4 calibrados (mismo autor) | no disponible | 768 | no disponible | W4A4 | no disponible | Coleccion NVFP4 de AutomatosX |
-| Versiones MLX del mismo autor | no disponible | 768 | no disponible | no disponible | no disponible | Coleccion MLX de AutomatosX |
+| AX-EmbeddingGemma-2-CUDA-AXQ-NVFP4-W4A16 | 744.371.512 | no disponible | 768 (Matryoshka 512/256/128) | NVFP4 W4A16 + BF16 | Apache 2.0 | Paquete de desarrollo, sin MTEB |
+| google/embeddinggemma-2 (base) | 744.371.512 | no disponible | 768 (Matryoshka 512/256/128) | BF16 | Apache 2.0 | Modelo de referencia |
+| Otros encoders de embeddings de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos comparativos de rendimiento (MTEB u otros) frente a otras familias de embeddings abiertas como Qwen3-Embedding, BGE-M3 o multilingual-e5, por lo que la comparacion se limita a parametros, formato y licencia.
+No se dispone de datos de rendimiento comparado ni de especificaciones de alternativas concretas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card califica el artefacto como checkpoint de desarrollo y afirma explicitamente que no es un resultado de recuperacion certificado.
-- No se reclama compatibilidad con vLLM; la unica integracion declarada es `transformers` con `compressed-tensors`.
-- No se publican puntuaciones MTEB ni ninguna otra metrica de calidad, de modo que no es posible cuantificar la degradacion introducida por la cuantizacion NVFP4 frente al modelo base en BF16.
-- Prohibido convertir el modelo a float16: la model card lo advierte de forma explicita. El dtype de activacion registrado es BF16 y las partes no cuantizadas deben permanecer en ese formato.
-- Riesgo de alucinacion y sesgos: al ser un modelo de embeddings no genera texto, pero puede heredar los sesgos del corpus de entrenamiento del modelo base, que no se documenta en la informacion disponible. No se han publicado evaluaciones de sesgo para este checkpoint.
-- Idiomas soportados: no disponible. No se puede asumir cobertura multilingue sin verificacion previa.
-- Longitud de contexto: no disponible. Un truncado inadecuado de las entradas afectara a la calidad de los embeddings sin aviso explicito.
-- Si se aplica truncado Matryoshka, es obligatorio renornalizar los vectores resultantes; omitir este paso sesga las puntuaciones de similitud coseno.
-- Dependencia de hardware: la aceleracion nativa del formato NVFP4 solo esta disponible en GPUs Blackwell, lo que limita el ahorro real de coste en parques con A100, H100 o RTX 40.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de un modelo de Google conviene revisar los terminos aplicables al modelo base y citar correctamente la procedencia.
-- Ausencia total de adopcion (0 descargas, 0 valoraciones) y fecha de publicacion muy reciente: no existe validacion externa de su comportamiento en produccion.
+- El autor califica el paquete como "development evidence, not a quality certificate": no es un resultado de retrieval certificado.
+- Aviso de reconstruccion: el pack sera reconstruido con una version mejorada de AXQuant y reemplazado como nueva revision; los archivos actuales quedan en el historial, por lo que conviene fijar un commit si se depende de ellos.
+- No se declara ni se ha verificado la carga en vLLM; la unica integracion confirmada es `transformers` con el pipeline `feature-extraction`.
+- No hay puntuacion MTEB ni benchmarks publicados, por lo que la perdida de calidad frente al modelo base en BF16 es desconocida.
+- Riesgo de degradacion por cuantizacion: los pesos de atencion y MLP en NVFP4 pueden afectar a la calidad de los embeddings en dominios especificos; es necesario validar en el corpus propio.
+- Restriccion de precision: no convertir a float16; usar BF16 como dtype de activacion.
+- Dependencia de hardware: NVFP4 requiere GPU NVIDIA con soporte de este formato, lo que limita el despliegue en hardware anterior o en CPU.
+- Idiomas soportados no declarados en la informacion disponible.
+- Longitud de contexto no declarada en la informacion disponible.
+- Sesgos y riesgo de alucinacion: no disponibles para este checkpoint; al ser un modelo de embeddings, el riesgo relevante es la recuperacion de pasajes irrelevantes, no la generacion de texto.
+- Uso comercial: la licencia Apache 2.0 del modelo base lo permite, pero la falta de validacion del paquete cuantizado traslada al usuario la responsabilidad de verificar su calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-EmbeddingGemma-2-CUDA-AXQ-NVFP4-W4A16
-- Coleccion NVFP4 de AutomatosX: https://huggingface.co/collections/AutomatosX/nvfp4
-- Coleccion MLX de AutomatosX: https://huggingface.co/collections/AutomatosX/mlx
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Guia para desarrolladores de EmbeddingGemma 2 (Google Developers Blog): https://developers.googleblog.com/embeddinggemma-2-the-developer-guide/
-- Pagina de EmbeddingGemma en Google DeepMind: https://deepmind.google/models/gemma/embeddinggemma/
-- Anuncio de EmbeddingGemma 2 en el blog de Google DeepMind: https://deepmind.google/blog/embeddinggemma-2-an-open-lightweight-multimodal-embedding-model/
+- Toolkit AXQuant (referenciado en la model card, sin URL directa): no disponible
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

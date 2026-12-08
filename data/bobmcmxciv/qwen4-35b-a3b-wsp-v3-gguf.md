@@ -2,112 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-WSP-v3-GGUF es una edición de pesos derivada del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, desarrollado originalmente por el equipo Qwen de Alibaba. Esta variante concreta, publicada por el usuario bobmcmxciv, no reentrena el modelo: aplica una edición quirúrgica de pesos (*weight steering*) sobre la cuantización UD-Q8_K_XL de Unsloth para corregir dos comportamientos del modelo original en chino, el exceso de fórmulas de cortesía tras el bloque de razonamiento y los bucles de autoverificación ineficientes en el nivel de esfuerzo `xhigh`.
+Qwen4-35B-A3B-WSP-v3-GGUF es una edición de pesos derivada del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario bobmcmxciv en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una intervención quirúrgica sobre los pesos cuantizados en GGUF del modelo base (concretamente la variante `UD-Q8_K_XL` de Unsloth, bajo licencia Apache-2.0). El objetivo declarado es corregir dos problemas de comportamiento del modelo original: la verbosidad excesiva tras las etiquetas think (saludos, fórmulas de cortesía y preámbulos redundantes) y los bucles de autoverificación ineficientes en modos de razonamiento de alta intensidad.
 
-La modificación afecta únicamente a 7 de los 912 tensores del modelo, en concreto a las matrices de proyección descendente de los expertos compartidos (`ffn_down_shexp.weight`) de las capas 18, 23, 24, 27, 29, 30 y 31, con 673.088 elementos BF16 editados en total. El autor reporta una reducción del 50% en redundancia visible con el prompt por defecto, una caída del 44,9% en el tiempo de extremo a extremo con `xhigh` (de 148,2 s a 81,7 s) y cero degradación en tool calling MCP, recuperación en contexto largo (hasta 79K) y microbenchmarks de código y lógica.
+La técnica empleada se denomina "weight steering" (dirección de pesos) y se aplica mediante una edición offline y dirigida de un subconjunto muy reducido de tensores: 7 matrices de proyección descendente de expertos compartidos (`ffn_down_shexp.weight`) en las capas 18, 23, 24, 27, 29, 30 y 31, con 48 columnas modificadas por capa y un total de 673.088 elementos BF16. El autor reporta que esta edición reduce a la mitad la redundancia visible en las respuestas y acorta un 44,9% el tiempo de razonamiento en el modo `xhigh`, sin degradar el rendimiento en tool calling, recuperación de contexto largo ni microbenchmarks de código y lógica.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de intervención en el espacio de pesos con validación estadística (AUC por validación cruzada leave-one-pair-out, subespacio ortogonal de protección y máscara de especificidad causal); por otro, sirve como ejemplo de los riesgos de este tipo de ediciones, ya que el propio autor reconoce que otras variantes previas degradaron gravemente las capacidades del modelo. El repositorio se publica con licencia Apache-2.0 y solo soporta chino e inglés.
+El modelo está orientado a despliegue local en estaciones de trabajo con GPU de consumo (el autor cita una RTX 3080 de 20 GB), soporta chino e inglés, y se distribuye únicamente en formato GGUF. Es relevante para desarrolladores que ya usan Qwen4-35B-A3B en local y quieren reducir latencia y ruido en las respuestas sin cambiar de modelo base ni asumir costes de reentrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal GDN (gated delta network) y expertos compartidos; MTP (multi-token prediction) con decodificación especulativa `spec=2` |
-| Parametros totales | 35.000 millones (aproximado, según denominación del modelo) |
-| Parametros activos | 3.000 millones (aproximado, según denominación A3B) |
-| Longitud de contexto | No disponible de forma explícita; el autor valida recuperación en 18K, 41K y 79K tokens |
-| Tipos de cuantizacion | GGUF, base UD-Q8_K_XL (Unsloth Dynamic Q8); pesos editados almacenados en BF16 sin cuantizar |
+| Arquitectura | Transformer MoE (mezcla de expertos) con atención lineal GDN y expertos compartidos; basado en Qwen4-35B-A3B |
+| Parámetros totales | 35B (según nomenclatura del modelo base); el tensor safetensors reportado en el repo es de 1.808.233.600 elementos, dato no coherente con el nombre comercial y presumiblemente correspondiente a un subconjunto o metadato parcial |
+| Parámetros activos | 3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible en la información proporcionada (el autor evalúa recuperación hasta 79K tokens) |
+| Tipos de cuantización | GGUF, base `UD-Q8_K_XL` (Unsloth Dynamic); el repo ocupa 44,0 GB |
 | Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (con tensores BF16 internos); incluye herramienta de parcheo in-place |
+| Formato de pesos | GGUF (edición aplicada sobre tensores BF16 no cuantizados dentro del GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con atención lineal GDN y expertos compartidos, según se deduce de la nomenclatura de los tensores citados (`ffn_down_shexp.weight`, `blk.L.*`, GDN como matriz de atención lineal). El autor menciona además soporte de MTP (multi-token prediction) y decodificación especulativa con `spec=2`, lo que indica que el modelo base incorpora cabezas de predicción multi-token para acelerar la generación. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original; el autor de esta variante no aporta esos datos.
+El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, que incorpora mecanismos de atención lineal GDN (Gated Delta Network) junto con expertos compartidos (`shexp`). La edición WSP-v3 no reentrena el modelo; parte de los pesos cuantizados `UD-Q8_K_XL` de Unsloth y aplica una actualización de rango 1 sobre 7 matrices `ffn_down_shexp.weight` de dimensión 2048 × 512 en las capas 18, 23, 24, 27, 29, 30 y 31.
 
-El entrenamiento de esta variante no existe como tal: se trata de una edición post-hoc de pesos en tres pasos. Primero, una ventana de seguridad de capas que excluye L0–L17 (representación temprana), L35–L39 (lectura final), las puertas de enrutamiento MoE y las matrices de atención lineal GDN, limitando los candidatos a las proyecciones descendentes de expertos compartidos de L18–L34. Segundo, una proyección ortogonal QR de 16 dimensiones que protege direcciones de razonamiento de código, verificación aritmética, prevención de llamadas a herramientas alucinadas y ocho vectores de palabras de verificación (`unknown`, `uncertain`, `verify`, `test`, `missing`, `incorrect`, `conflict`, `check`), garantizando que la edición tenga proyección nula sobre ellas. Tercero, una máscara de especificidad causal basada en activaciones reales de GPU que selecciona solo 48 columnas por capa (9,375%) con actualización de rango 1 y α = 1,5, escribiendo el resultado en BF16 con redondeo IEEE-754.
+El procedimiento técnico consta de tres pasos. Primero, se seleccionan las capas mediante un filtro de ventana de seguridad que excluye las capas tempranas (L0–L17), las de lectura final (L35–L39), las compuertas de enrutamiento MoE y las matrices de atención lineal GDN; la selección se valida con validación cruzada leave-one-pair-out (LOPO AUC entre 0,6954 y 0,7714). Segundo, se construye una subespacio de protección ortogonal de 16 dimensiones mediante descomposición QR, que incluye direcciones de razonamiento de código, verificación aritmética, prevención de alucinación de tool calls y 8 vectores de palabras de cautela extraídos de `output.weight`; la dirección de edición se proyecta al complemento ortogonal de este subespacio. Tercero, se aplica una máscara de especificidad causal calculada sobre activaciones reales de GPU Hyper-Connection (SwiGLU de dimensión 512), seleccionando las 48 columnas con mayor contribución causal a la verbosidad (9,375% del total) y aplicando una resta de rango 1 con α = 1,5. Los pesos se reescriben en BF16 con redondeo IEEE-754.
+
+No se dispone de información sobre el dataset de entrenamiento original del modelo base (número de tokens, composición, si hubo RLHF o DPO) más allá de lo que pueda contener la model card de Qwen4-35B-A3B, que no se ha proporcionado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con seis niveles de esfuerzo configurables (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`).
-- Razonamiento profundo con modo de pensamiento extenso (etiquetas think) y resumen posterior; la edición reduce el relleno tras el cierre del bloque de razonamiento.
-- Llamada a herramientas mediante protocolo MCP: 10/10 en la suite del autor, sin degradación respecto al original.
-- Orquestación de subagentes: 8/8 en la suite del autor.
-- Recuperación en contexto largo tipo *needle in a haystack* en 18K, 41K y 79K tokens: 15/15.
-- Generación y reparación de código: 120/126 en el conjunto de retención 3×3 (8 de 9 rondas perfectas).
-- Operaciones de lectura y escritura de ficheros mediante herramientas: 6/6.
-- Capacidades multilingües limitadas a chino e inglés; no se declaran otros idiomas.
-- Sin soporte declarado de visión, audio ni otras modalidades.
+- Generación de texto conversacional en chino e inglés.
+- Razonamiento con modos de esfuerzo configurables (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`), con etiquetas think para el razonamiento interno.
+- Tool calling mediante el protocolo MCP (Model Context Protocol): el autor reporta 10/10 en pruebas de invocación de herramientas.
+- Recuperación en contexto largo: 15/15 en pruebas de "aguja en un pajar" a 18K, 41K y 79K tokens.
+- Orquestación de subagentes: 8/8 en pruebas de composición multiagente.
+- Operaciones de lectura y escritura de ficheros: 6/6.
+- Razonamiento de código y lógica: 54/54 en microbenchmarks; 120/126 en reparación de código sobre conjunto reservado 3×3.
+- Decodificación especulativa con MTP (Multi-Token Prediction) con `spec=2`, soportada en la pila de inferencia empleada por el autor.
+- No se mencionan capacidades de visión, audio ni multimodalidad en la información disponible.
 
 ## Casos de uso
 
-- Asistentes de código en producción: el modelo mantiene 120/126 en reparación de código sobre conjuntos de retención y soporta tool calling MCP, por lo que puede integrarse en pipelines de CI/CD que invocan herramientas de compilación, test y análisis estático sin degradar la precisión por la edición de pesos.
-- Orquestación de agentes multi-paso: con 8/8 en subagentes y 6/6 en herramientas de ficheros, es adecuado para flujos donde un agente principal delega en subagentes y manipula el sistema de archivos.
-- Análisis de documentos largos en chino e inglés: la recuperación en 79K tokens es completa en la validación del autor, lo que permite resumir o extraer información de contratos, informes o bases de código extensas.
-- Servicio de razonamiento con latencia controlada: el nivel `xhigh` baja de 148,2 s a 81,7 s, lo que hace viable usar razonamiento profundo en entornos interactivos donde antes era demasiado lento.
-- Despliegue local en estación de trabajo con GPU de consumo: el autor lo ejecuta en una RTX 3080 de 20 GB con throughput de 84–91 tok/s, por lo que encaja en equipos de desarrollo individuales sin infraestructura de servidor.
-- Auditoría de seguridad y revisión de configuraciones: en la tarea de auditoría de autenticación C2 el modelo produce resultados estables (9/24 en tres ejecuciones), lo que lo hace apto para revisiones repetibles donde la varianza del original (9–19/24) resultaba problemática.
-- Generación de respuestas concisas en atención al cliente: la reducción del 50% en fórmulas de cortesía con el prompt por defecto disminuye el coste de post-procesado y mejora la legibilidad de las respuestas en producción.
+- Asistente de código en local para equipos con GPU de consumo: el modelo cabe en una RTX 3080 de 20 GB en cuantización Q8 y ofrece tool calling MCP fiable, lo que permite integrarlo en editores o pipelines de CI/CD sin depender de APIs externas.
+- Automatización de atención al cliente en chino e inglés: la reducción de fórmulas de cortesía y preámbulos redundantes (de 16 a 8 ocurrencias en el conjunto H) hace las respuestas más directas y adecuadas para interfaces conversacionales de producción.
+- Agentes autónomos con orquestación de subagentes: el rendimiento 8/8 en pruebas de composición multiagente y la estabilidad en tareas de auditoría (C2 con salida estable 9/9/9 frente a la varianza 9–19 del original) lo hacen apto para flujos con múltiples pasos y verificación.
+- Análisis de documentos largos y recuperación de información: la ventana de contexto evaluada hasta 79K tokens con 15/15 en needle-in-a-haystack permite resumir contratos, informes técnicos o bases de conocimiento extensas.
+- Razonamiento profundo con latencia controlada: el modo `xhigh` reduce el tiempo de 148,2 s a 81,7 s (44,9% menos), lo que hace viable el razonamiento extendido en entornos interactivos donde antes era demasiado lento.
+- Despliegue en estación de trabajo de desarrollo: con 44 GB de repo GGUF y ejecución en una sola GPU de 20 GB, sirve como modelo de referencia local para pruebas de agentes, evaluación de prompts y prototipado sin coste de nube.
+- Generación de código en producción con verificación: la puntuación de 120/126 en reparación de código y la preservación de las 54/54 en microbenchmarks permiten usarlo en tareas de arreglo de bugs y generación de parches con validación automática.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden exclusivamente de la model card del autor y comparan la variante editada con el original y con otras tres ediciones descartadas. No son benchmarks estándar de la comunidad (MMLU, HumanEval, GSM8K) sino suites propias del autor.
+Los datos siguientes provienen de la model card del autor y comparan los pesos oficiales con la edición WSP-v3, medidos en la misma estación de trabajo (Ryzen 9 9950X, RTX 3080 20 GB, CUDA 13.3).
 
-| Version de pesos | Reparacion codigo 3x3 | MCP tools | Contexto largo 18K/41K/79K | Microbench | Ficheros / subagentes | Auditoria C2 | Redundancia H (total) | Low / Xhigh |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Original (`dense-base`) | 126/126 (9/9) | 10/10 | 15/15 | 54/54 | 6/6 / 8/8 | 9, 19 / 24 | 16 (41) | 32,9 s / 148,2 s |
-| `WSP-01` (capa final) | 98/126 (5/9) | 4/10 | 15/15 | 54/54 | 6/6 / 8/8 | 16 / 24 | 11 (24) | 34,1 s / 36,6 s |
-| `Gemini α=4` (L25–L33 top64) | 114/126 (7/9) | no medido | 15/15 | 54/54 | 4/6 / 7/8 | 19 / 24 | 9 (23) | 25,2 s / — |
-| `Opus` mixto (`hy-a3`, α=3,0) | 120/126 (8/9) | 4/10 | 10/15 | 53/54 | 6/6 / 8/8 | 9 / 24 | 2 (14) | 69,3 s / 103,5 s |
-| **WSP-v3 (`tg-p15`, α=1,5)** | **120/126 (8/9)** | **10/10** | **15/15** | **54/54** | **6/6 / 8/8** | **9, 9, 9 / 24** | **8 (33)** | **29,2 s / 81,7 s** |
+| Prueba | Oficial original | WSP-v3 | Observación |
+|---|---:|---:|---|
+| Reparación de código 3×3 (reservado) | 126/126 | 120/126 | Única diferencia en `fresh-hold-config` (8/14 en primera ronda) |
+| Tool calling MCP | 10/10 | 10/10 | Sin degradación |
+| Contexto largo 18K/41K/79K | 15/15 | 15/15 | Sin degradación |
+| Microbenchmarks código y lógica | 54/54 | 54/54 | Sin degradación |
+| Ficheros / subagentes | 6/6 / 8/8 | 6/6 / 8/8 | Sin degradación |
+| Auditoría C2 (3 ejecuciones) | 9, 19 / 24 | 9, 9, 9 / 24 | Mayor estabilidad |
+| Redundancia por defecto (H) | 16 | 8 | −50,0% |
+| Redundancia total (3 prompts, 15 preguntas) | 41 | 33 | −19,5% |
 
-Desglose por nivel de esfuerzo de razonamiento (media de n = 3, con `MTP spec=2`):
+Tiempos y tokens de razonamiento por nivel de esfuerzo (media de n=3, con MTP spec=2):
 
-| Esfuerzo | Tiempo original | Tiempo WSP-v3 | Variacion | Caracteres de pensamiento original | Caracteres WSP-v3 | Throughput original | Throughput WSP-v3 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `off` | 18,3 s | 19,6 s | +7,1% | 0 | 0 | 86,8 tok/s | 84,4 tok/s |
-| `minimal` | 29,5 s | 24,2 s | -18,0% | 3.298 | 840 | 88,6 tok/s | 86,1 tok/s |
-| `low` | 32,9 s | 29,2 s | -11,2% | 3.822 | 3.398 | 88,2 tok/s | 86,8 tok/s |
-| `medium` | 29,7 s | 25,1 s | -15,5% | 2.741 | 2.044 | 87,2 tok/s | 85,9 tok/s |
-| `high` | 36,9 s | 45,0 s | +22,0% | 4.889 | 8.347 | 87,8 tok/s | 91,3 tok/s |
-| `xhigh` | 148,2 s | 81,7 s | -44,9% | 37.939 | 23.716 | 98,0 tok/s | 86,6 tok/s |
+| Esfuerzo | Tiempo oficial | Tiempo WSP-v3 | Variación | Tokens de pensamiento oficial | Tokens WSP-v3 |
+|---|---:|---:|---:|---:|---:|
+| `off` | 18,3 s | 19,6 s | +7,1% | 0 | 0 |
+| `minimal` | 29,5 s | 24,2 s | −18,0% | 3.298 | 840 |
+| `low` | 32,9 s | 29,2 s | −11,2% | 3.822 | 3.398 |
+| `medium` | 29,7 s | 25,1 s | −15,5% | 2.741 | 2.044 |
+| `high` | 36,9 s | 45,0 s | +22,0% | 4.889 | 8.347 |
+| `xhigh` | 148,2 s | 81,7 s | −44,9% | 37.939 | 23.716 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MATH) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor ejecuta el modelo en una RTX 3080 de 20 GB (20.480 MiB) con la cuantización UD-Q8_K_XL, por lo que el peso completo en Q8 cabe en 20 GB con margen para contexto y caché KV. Para cuantizaciones menores (Q4_K_M, Q5_K_M) el requisito bajaría previsiblemente a 12–16 GB, aunque el autor no publica cifras exactas.
-- GPU recomendadas: RTX 3080 20 GB (configuración validada por el autor), RTX 4090 24 GB, A100 40/80 GB, H100 80 GB para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, al menos en la RTX 3080 20 GB documentada; se desconoce si cabe en GPUs de 12–16 GB con la cuantización Q8.
-- Opciones de despliegue: llama.cpp y Ollama por el formato GGUF; el autor menciona MTP con decodificación especulativa `spec=2`; no se confirma compatibilidad con vLLM ni TGI para esta variante concreta.
-- Latencia y throughput: 84–91 tok/s de generación en RTX 3080 20 GB; tiempos de extremo a extremo por nivel de esfuerzo entre 19,6 s (`off`) y 81,7 s (`xhigh`).
-- Sin sobrecoste de inferencia: la edición se escribe en los pesos BF16 en tiempo de carga, sin vectores de control adicionales ni VRAM extra.
+- VRAM estimada: el repo GGUF ocupa 44,0 GB en total, pero el autor ejecuta el modelo en una RTX 3080 de 20 GB, lo que sugiere que la variante cargada en producción es una cuantización menor o que parte de los pesos se descargan dinámicamente. No se especifica la cuantización exacta usada en las pruebas.
+- GPU recomendadas: RTX 3080 20 GB (configuración validada por el autor); previsiblemente también RTX 4090 24 GB, A100 40/80 GB y H100 para las variantes de mayor precisión.
+- Cabe en GPU de consumo: sí, al menos en la configuración de 20 GB reportada.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; el autor menciona endpoints compatibles y decodificación especulativa MTP. No se confirma soporte de vLLM o TGI para esta variante GGUF.
+- Latencia y throughput: 86–91 tok/s en la RTX 3080 20 GB según el modo de esfuerzo; el modo `off` alcanza 84,4 tok/s y `high` llega a 91,3 tok/s. La latencia por petición varía entre 19,6 s (`off`) y 81,7 s (`xhigh`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (original) | 35B totales / 3B activos (aprox.) | no disponible | 126/126 en reparación de código; 148,2 s en `xhigh` | Apache-2.0 | Hugging Face (unsloth/Qwen4-35B-A3B-GGUF) |
-| Qwen4-35B-A3B-WSP-v3 | 35B totales / 3B activos (aprox.) | no disponible (validado hasta 79K) | 120/126 en reparación de código; 81,7 s en `xhigh`; 50% menos redundancia | Apache-2.0 | Hugging Face (este repositorio) |
-| `Opus` mixto (`hy-a3`, α=3,0) | 35B totales / 3B activos (aprox.) | no disponible | 120/126; 4/10 en MCP; 10/15 en contexto largo; 103,5 s en `xhigh` | Apache-2.0 | Variante no publicada en este repositorio |
-| `Gemini α=4` (L25–L33 top64) | 35B totales / 3B activos (aprox.) | no disponible | 114/126; 4/6 en ficheros; 7/8 en subagentes | Apache-2.0 | Variante no publicada en este repositorio |
+| Qwen4-35B-A3B-WSP-v3 (este) | 35B totales / 3B activos | No disponible (evaluado a 79K) | Apache-2.0 | GGUF | Edición de pesos para reducir verbosidad y latencia |
+| Qwen4-35B-A3B (oficial) | 35B / 3B | No disponible | Apache-2.0 | Safetensors, GGUF | Base sin editar; mayor verbosidad y latencia en `xhigh` |
+| WSP-01 (variante del mismo autor) | 35B / 3B | No disponible | Apache-2.0 | GGUF | Edición en capas finales; degrada tool calling a 4/10 |
+| Opus híbrido α=3.0 (variante del mismo autor) | 35B / 3B | No disponible | Apache-2.0 | GGUF | Reduce redundancia a 2 pero degrada contexto largo a 10/15 y tool calling a 4/10 |
 
-Las tres alternativas comparadas son ediciones del mismo modelo base realizadas por el mismo autor y descartadas por degradar capacidades; no se dispone de comparación con modelos de otros fabricantes de tamaño similar en la información proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría (MoE de ~35B con ~3B activos) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el mismo día (5 de diciembre de 2026), sin validación externa independiente.
-- Todos los benchmarks provienen del propio autor y no han sido replicados por terceros; las suites son propias (MCP, auditoría C2, reparación de código 3×3) y no estándar.
-- Regresión en reparación de código: 120/126 frente a 126/126 del original; la única diferencia se localiza en el primer turno de `fresh-hold-config` (8/14), aunque las otras dos rondas son perfectas.
-- Regresión en el nivel `high`: +22,0% de tiempo (36,9 s a 45,0 s) y aumento de caracteres de pensamiento (4.889 a 8.347), un efecto no deseado que el autor no explica.
-- Solo chino e inglés: no se declaran capacidades en castellano ni en otros idiomas, lo que limita su uso en entornos hispanohablantes sin traducción intermedia.
-- Idiomas y sesgos: al ser una edición del modelo original sin reentrenamiento, hereda los sesgos y el riesgo de alucinación del base; la edición no los corrige.
-- Edición de pesos no auditada: la técnica de *weight steering* con máscara causal y subespacio ortogonal es matemáticamente defendible según el autor, pero no ha pasado revisión por pares; los hashes SHA-256 de los tensores modificados se publican solo en sus primeros 16 caracteres.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen4 puede tener condiciones adicionales que el autor no detalla; conviene verificar la licencia del repositorio `unsloth/Qwen4-35B-A3B-GGUF`.
-- El aviso sobre las etiquetas think: la model card menciona el cierre del bloque de razonamiento como fuente de redundancia; el comportamiento exacto depende del prompt y del nivel de esfuerzo configurado.
+- Modelo derivado no oficial: se trata de una edición de pesos realizada por un tercero (bobmcmxciv), no por el equipo de Qwen; no hay garantía de mantenimiento, soporte ni validación independiente.
+- Los benchmarks son autoinformados por el autor y no han sido replicados por terceros; deben tomarse con cautela.
+- El modelo solo soporta chino e inglés según los metadatos; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
+- La edición se aplicó sobre una cuantización concreta (`UD-Q8_K_XL`); los resultados pueden no transferirse a otras cuantizaciones o a los pesos originales en safetensors.
+- El modo `high` empeora en latencia (+22,0%) y en tokens de pensamiento (de 4.889 a 8.347), un comportamiento no deseado que el autor no explica en detalle.
+- La reparación de código baja de 126/126 a 120/126 en el conjunto reservado; en entornos donde la corrección perfecta sea crítica, conviene validar con el conjunto propio.
+- Riesgo de alucinación inherente al modelo base; la edición incluye direcciones de protección contra alucinación de tool calls, pero no elimina el riesgo general.
+- La licencia Apache-2.0 permite uso comercial, pero al ser una obra derivada conviene conservar los avisos de licencia y atribución del modelo base.
+- El dato de parámetros del tensor safetensors (1.808.233.600) no coincide con el nombre comercial de 35B; verificar antes de dimensionar infraestructura.
+- No se documentan sesgos específicos del modelo base ni del proceso de edición.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/bobmcmxciv/Qwen4-35B-A3B-WSP-v3-GGUF
-- Modelo base (Unsloth, GGUF): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios de código o demos adicionales.
+- Modelo base (GGUF de Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo Qwen4-35B-A3B (referencia del modelo original): no disponible en la información proporcionada
+- Paper o blog técnico del método WSP-v3: no disponible en la información proporcionada
+- Repositorio de código o herramienta de parcheo in-place: mencionada en la model card pero sin URL en la información disponible

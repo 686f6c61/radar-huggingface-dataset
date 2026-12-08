@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Eurydice-24b-v1-GGUF",
+  "slug": "mradermacher-eurydice-24b-v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Eurydice-24b-v1-GGUF",
+  "created_at": "2025-04-07T10:17:31.000Z",
+  "updated_at": "2026-12-08T19:16:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "mistral",
+    "trl",
+    "en",
+    "base_model:aixonlab/Eurydice-24b-v1",
+    "base_model:quantized:aixonlab/Eurydice-24b-v1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 70,
+  "trending_score": 0,
+  "parameters": 23572403200,
+  "parameters_human": "23.57B",
+  "storage_bytes": 161407735232,
+  "storage_human": "161.4 GB",
+  "context_length": 131072,
+  "base_model": "aixonlab/Eurydice-24b-v1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

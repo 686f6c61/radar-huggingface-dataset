@@ -2,95 +2,88 @@
 
 ## Resumen
 
-SWE-at-Scale es un adaptador LoRA publicado por el grupo SWE-at-Scale que se monta sobre el modelo base Qwen/Qwen3.5-9B. No es un asistente de programación al uso: su tarea es la inversa de la reparación de bugs. Recibe como entrada un fichero fuente ya corregido y numerado por líneas, y genera un parche que reintroduce el fallo, es decir, un parche inductor de bug. El artefacto acompaña al artículo *SWE-at-Scale: Software Task Synthesis from Real Fixes* y está pensado para alimentar pipelines de síntesis de tareas de ingeniería de software.
+SWE-at-Scale es un adaptador LoRA de generación de parches de código desarrollado por el equipo SWE-at-Scale, asociado al artículo *SWE-at-Scale: Software Task Synthesis from Real Fixes*. El modelo parte de la base Qwen/Qwen3.5-9B y se ha entrenado para una tarea muy concreta: generar parches que introducen errores (bug-inducing patches) a partir de un fichero fuente ya corregido y numerado por líneas. No es un modelo conversacional generalista, sino una pieza dentro de un pipeline de síntesis de tareas de ingeniería del software.
 
-El interés práctico está en la generación de datos: a partir de arreglos reales se pueden fabricar repositorios defectuosos con verdad de referencia exacta, lo que permite construir benchmarks de reparación automática, aumentar datasets tipo SWE-bench o evaluar la cobertura de suites de tests. El adaptador se entrenó con 13.407 transformaciones de arreglos reales procedentes de 688 repositorios, incluyendo datos multi-hunk de la etapa 5 del pipeline.
+La relevancia del artefacto está en su enfoque de "transformación inversa": en lugar de arreglar código, reinyecta bugs plausibles sobre código que ya funciona, lo que permite construir datasets de evaluación y entrenamiento para benchmarks tipo SWE-bench a partir de repositorios reales. El entrenamiento se apoya en 13.407 transformaciones de correcciones reales procedentes de 688 repositorios, con datos de la etapa 5 (Stage 5) que incluyen parches multi-hunk.
 
-La información pública es escasa: el repositorio pesa 0,2 GB, acumula 4 descargas y 14 likes desde su creación el 2 de octubre de 2026, y no declara licencia ni idiomas. La model card restringe explícitamente el uso a investigación dentro del pipeline SWE-at-Scale y exige validar cada parche generado mediante aplicación sobre el repositorio, tests de regresión y comprobación de que los tests no relacionados siguen pasando.
+Con solo 0,2 GB de repositorio, se distribuye exclusivamente como adaptador PEFT (safetensors + configuración LoRA), por lo que requiere cargar el modelo base Qwen3.5-9B para funcionar. La licencia y los idiomas no están declarados en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (librería PEFT) sobre un modelo base decoder-only: Qwen/Qwen3.5-9B |
-| Parámetros totales | No disponible para el adaptador (no se declara rango ni número de parámetros entrenables); el modelo base se denomina Qwen3.5-9B, lo que sugiere ~9.000 millones de parámetros, dato no verificado en la información proporcionada |
-| Parámetros activos | No aplica: no se indica que el modelo base sea una arquitectura MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | El adaptador se distribuye en safetensors; puede fusionarse con el base y cuantizarse después, pero los formatos concretos soportados no se detallan en la información disponible |
+| Arquitectura | Transformer (modelo base Qwen3.5-9B) con adaptador LoRA (PEFT) |
+| Parametros totales | No disponible para el adaptador; el modelo base es de 9B (según nomenclatura) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-9B) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización dependería del modelo base) |
 | Idiomas soportados | No disponible |
-| Licencia | No disponible (no declarada en el repositorio) |
-| Formato de pesos | Safetensors (adaptador LoRA, `library_name: peft`) |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (adaptador LoRA; requiere el modelo base Qwen/Qwen3.5-9B) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo. La arquitectura efectiva es la del modelo base Qwen/Qwen3.5-9B, sobre el que se inyectan las matrices de bajo rango; la model card no especifica rango, alpha, módulos objetivo ni precisión del adaptador, aunque el tamaño del repositorio (0,2 GB) es consistente con un adaptador de rango relativamente alto. La carga se realiza con `AutoPeftModelForCausalLM` de PEFT, que fusiona o mantiene el adaptador sobre el base.
+El artefacto es un adaptador LoRA (Low-Rank Adaptation) sobre el modelo causal Qwen/Qwen3.5-9B, cargable mediante `peft.AutoPeftModelForCausalLM`. La tarea de entrenamiento es la generación directa de parches que introducen bugs: el modelo recibe como entrada un fichero fuente corregido con numeración de líneas y produce un parche que revierte o altera el código para reintroducir un defecto. El objetivo es la generación directa de parches bug-inducing, no una clasificación ni una selección entre candidatos.
 
-El entrenamiento se orientó a un objetivo de generación directa de parches inductores de bug a partir de un fichero corregido y numerado por líneas. Según la procedencia declarada, se usaron 13.407 transformaciones de arreglos reales extraídos de 688 repositorios, con datos multi-hunk de la etapa 5 del pipeline. No se documentan el número total de tokens, la composición del dataset, ni si hubo RLHF, DPO u otras fases de alineación; tampoco se detallan innovaciones de decodificación o atención.
+Los datos de entrenamiento provienen de 13.407 transformaciones de correcciones reales extraídas de 688 repositorios, con datos de la etapa 5 que contienen parches multi-hunk. No se especifican en la información disponible el número total de tokens, la composición detallada del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones de decodificación (decodificación especulativa, atención lineal, etc.) más allá de las heredadas del modelo base.
 
 ## Capacidades
 
-- Generación de parches inductores de bug: dada una versión corregida de un fichero, con numeración de líneas, produce un parche que reintroduce el defecto.
-- Generación multi-hunk: el entrenamiento incluye datos con múltiples hunks por parche, por lo que puede alterar varias regiones del fichero en una sola salida.
-- Condicionamiento sobre código numerado por líneas, lo que permite referirse a posiciones concretas del fichero de entrada.
-- Salida en formato de parche aplicable al repositorio; la model card no especifica la sintaxis exacta (unified diff u otra) ni restricciones de formato.
-- Capacidad multilingüe: no disponible.
-- Tool calling / function calling: no documentado.
-- Uso como agente o razonamiento multi-paso: no documentado.
-- Modo thinking, visión, audio u otras modalidades: no documentados.
+- Generación de parches de código que introducen errores a partir de un fichero fuente corregido y numerado por líneas.
+- Generación de parches multi-hunk (varios fragmentos de un mismo fichero), según los datos de la etapa 5.
+- Comprensión de contexto de repositorio a nivel de fichero fuente con numeración de líneas.
+- Generación de texto de tipo código (pipeline `text-generation`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Síntesis de datos para entrenar agentes de reparación: dado un repositorio con historial de arreglos, se generan versiones defectuosas emparejadas con su solución, y se construyen pares (bug, fix) a escala sin anotación manual. El modelo es adecuado porque invierte el sentido habitual del parche y conserva el contexto de líneas del fichero original.
-- Aumento de benchmarks tipo SWE-bench: a partir de repositorios no incluidos en el benchmark original se generan tareas nuevas con verdad de referencia exacta, lo que permite ampliar la evaluación con instancias fuera del conjunto de entrenamiento.
-- Evaluación de suites de tests en repos heredados: se inyectan bugs controlados y se comprueba si la suite existente falla. Los casos en que los tests siguen pasando señalan huecos de cobertura, un uso cercano al mutation testing pero con parches semánticamente plausibles en lugar de mutaciones sintácticas.
-- Investigación en localización de fallos: al conocer el hunk exacto y las líneas modificadas, el parche generado sirve como ground truth para medir la precisión de modelos de fault localization.
-- Validación de pipelines de CI/CD: se generan parches que deberían romper la compilación o los tests; si el pipeline los acepta, hay un fallo en los gates de calidad. El modelo encaja porque produce cambios realistas derivados de arreglos humanos.
-- Construcción de datasets de code review: los pares (parche inductor, fichero corregido) permiten entrenar o evaluar revisores automáticos que deben señalar la regresión introducida.
-- Docencia y ejercicios de depuración: se crean enunciados con un repositorio defectuoso y un parche de referencia verificable, útiles en formación de ingeniería de software.
-- Estudio de robustez de modelos de código: se mide si un modelo reparador detecta y corrige bugs generados por otro modelo, lo que da una señal de generalización frente a bugs sintéticos triviales.
+- Síntesis de tareas para benchmarks tipo SWE-bench: el modelo genera parches bug-inducing a partir de repositorios corregidos, de modo que se pueden crear pares (código con bug, corrección de referencia) para evaluar agentes de resolución de incidencias.
+- Construcción de datasets de entrenamiento: las transformaciones generadas alimentan pipelines de entrenamiento de modelos de reparación de código, aportando ejemplos negativos y positivos emparejados a escala de repositorio.
+- Validación de pipelines de CI/CD: los parches generados se aplican a repositorios corregidos y se comprueban con tests de regresión y de preservación de tests no relacionados, verificando la robustez del sistema de integración.
+- Investigación en calidad del software: permite estudiar la detección automática de defectos inyectando bugs controlados en código que ya pasa los tests.
+- Evaluación de agentes de código: sirve para medir la capacidad de un agente de localizar y corregir un bug introducido de forma realista, no sintética, sobre ficheros con numeración de líneas.
+- Análisis de robustez de test suites: al inyectar bugs que preservan los tests no relacionados, se puede medir qué tests detectan el defecto y cuáles no, identificando huecos de cobertura.
+- Reproducción de experimentos del artículo: el adaptador se usa dentro del pipeline SWE-at-Scale para replicar los resultados de síntesis de tareas descritos en el paper.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de tasa de aplicación del parche, tests de regresión superados ni comparaciones con otros generadores de bugs; solo describe el protocolo de evaluación recomendado (aplicación del parche, tests de regresión y preservación de tests no relacionados).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,2 GB en disco; el coste real de inferencia lo determina el modelo base fusionado.
-- Estimación para el base de ~9.000 millones de parámetros a FP16/BF16: en torno a 18 GB solo de pesos, más caché KV y activaciones, lo que sitúa el requisito práctico en 20-24 GB de VRAM como mínimo.
-- Cuantización de 8 bits: aproximadamente 9-10 GB de pesos, con requisito práctico de 12-14 GB de VRAM.
-- Cuantización de 4 bits: aproximadamente 5 GB de pesos, con requisito práctico de 7-8 GB de VRAM.
-- GPU recomendadas para FP16: A100 40 GB u H100 para lotes grandes y contexto largo; en el límite, una RTX 4090 de 24 GB con lotes pequeños.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 a 8 bits y en RTX 4070 Ti Super, 4080 o 4060 Ti de 16 GB a 4 bits.
-- Despliegue: PEFT + Transformers para cargar el adaptador; vLLM o TGI tras fusionar el adaptador en el base; llama.cpp u Ollama tras fusionar y convertir a GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende del modelo base Qwen3.5-9B. En fp16, un modelo de 9B requiere aproximadamente 18 GB solo para pesos, más overhead de activaciones y KV cache; el adaptador LoRA añade una cantidad marginal (0,2 GB de repositorio).
+- GPU recomendadas: A100 (40/80 GB), H100 o L40S para fp16 sin cuantizar; RTX 4090 (24 GB) puede alojar el modelo base en fp16 de forma ajustada, y con mayor holgura en cuantización de 8 bits.
+- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 3090, RTX 4090) usando cuantización de 8 o 4 bits; en 16 GB probablemente solo con cuantización de 4 bits, aunque no se dispone de datos verificados.
+- Opciones de despliegue: `transformers` + `peft` (carga mediante `AutoPeftModelForCausalLM`), vLLM con soporte de adaptadores LoRA, TGI con adaptadores, y llama.cpp/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SWE-at-Scale (este) | Adaptador LoRA sobre base de ~9B (rango no declarado) | No disponible | Inyección de bugs / síntesis de tareas SWE | No disponible | Hugging Face, 4 descargas |
-| Qwen/Qwen3.5-9B (base) | ~9.000 millones (según denominación) | No disponible | Generación de texto y código general | No disponible en la información proporcionada | Hugging Face |
-| Otros adaptadores de inyección de bugs para síntesis SWE | No disponible | No disponible | No disponible | No disponible | No identificados en la búsqueda realizada |
+| SWE-at-Scale | Adaptador sobre base 9B | No disponible | Generación de parches bug-inducing | No disponible | Hugging Face (adaptador LoRA) |
+| Modelos de reparación de código sobre bases similares | 7B-9B | Variable según base | Reparación de bugs (dirección inversa) | Variable | Hugging Face |
+| Agentes SWE-bench basados en LLM generalistas | 7B-70B | 8K-128K | Resolución de issues | Variable | Hugging Face / APIs |
 
-La búsqueda web asociada no devolvió alternativas comparables: los resultados corresponden a la Society of Women Engineers, a un catálogo de mobiliario y a un benchmark de agentes sin relación con este artefacto. No se dispone, por tanto, de una comparación cuantitativa con otras herramientas de bug injection.
+No se dispone de datos de rendimiento comparables publicados en la información proporcionada para establecer una comparación cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El modelo genera deliberadamente código defectuoso. Usarlo fuera del pipeline de síntesis produce parches que introducen fallos; no debe emplearse como asistente de programación ni de reparación.
-- Riesgo de parches no aplicables: puede emitir hunks que no encajan con las líneas reales del fichero, por lo que la aplicación debe validarse de forma automática.
-- Riesgo de regresiones colaterales: un parche puede romper tests no relacionados con el bug objetivo, lo que invalida la instancia generada. La model card exige comprobar la preservación de tests no relacionados.
-- Licencia no declarada: sin licencia explícita no hay autorización clara para uso comercial, y la model card indica que el modelo está pensado para investigación. Conviene contactar con los autores antes de cualquier despliegue productivo.
-- Licencia del modelo base desconocida en la información disponible: los términos de Qwen/Qwen3.5-9B condicionan cualquier uso del adaptador fusionado.
-- Idiomas no declarados: no hay garantía de comportamiento fuera del inglés técnico habitual en código y documentación de repositorios.
-- Sin benchmarks publicados: no existen métricas de tasa de éxito, aplicabilidad del parche ni calidad del bug inyectado, lo que impide estimar el rendimiento esperado.
-- Sesgos del dataset: los 688 repositorios de origen no se caracterizan (lenguajes, dominios, tamaño), por lo que se desconoce la cobertura real y el sesgo hacia ciertos ecosistemas.
-- Validación comunitaria mínima: 4 descargas y 14 likes en el momento de la consulta; no hay informes independientes de uso.
-- Contexto máximo no documentado: en ficheros grandes el modelo puede truncar la entrada sin que la model card advierta de ello.
+- El modelo está diseñado exclusivamente para investigación dentro del pipeline SWE-at-Scale; no es un modelo de propósito general.
+- La evaluación debe hacerse aplicando el parche generado a un repositorio corregido y comprobando la aplicación del parche, los tests de regresión y la preservación de tests no relacionados; no se garantiza que los parches sean válidos sintáctica o semánticamente sin esa verificación.
+- Riesgo de alucinación inherente a los modelos generativos de código: los parches pueden referenciar líneas, símbolos o hunks inexistentes.
+- No se declara licencia, lo que impide confirmar si el uso comercial está permitido; se debe contactar con el autor antes de cualquier uso en producción.
+- No se declaran idiomas soportados; el comportamiento fuera de inglés (código y comentarios) no está documentado.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La dependencia del modelo base Qwen3.5-9B implica asumir también las limitaciones de contexto y licencia de dicho modelo.
+- El adaptador no incluye los pesos del modelo base; su uso requiere descargar Qwen/Qwen3.5-9B por separado.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/SWE-at-Scale/swe-at-scale
+- Hugging Face: https://huggingface.co/SWE-at-Scale/swe-at-scale
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Artículo citado, *SWE-at-Scale: Software Task Synthesis from Real Fixes*: enlace no disponible en la información proporcionada
-- Repositorio de código o demo del pipeline: no disponible
-- Resultados de benchmarks públicos: no disponible
+- Paper de referencia: *SWE-at-Scale: Software Task Synthesis from Real Fixes* (citado en la model card; no se proporciona URL directa en la información disponible)
+- Repositorio y demos: no disponibles en la información proporcionada

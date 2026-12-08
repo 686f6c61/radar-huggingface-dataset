@@ -2,105 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4A16 es una cuantización GPTQ en formato NVFP4A16 del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario philbert440. El objetivo no es otro que hacer viable la inferencia del modelo original en BF16 sobre GPUs Tesla V100 de 32 GB (arquitectura Volta, SM70), que carecen de soporte nativo para los formatos de 4 bits modernos (FP8/FP4 de Blackwell y Hopper) y que históricamente han quedado fuera de las optimizaciones de vLLM. El resultado es un checkpoint de 46,9 GB que conserva el contexto nativo completo de 1.048.576 tokens, la torre de visión y la decodificación especulativa DFlash2.
+Qwen4-35B-A3B-NVFP4A16 es una cuantización de precisión reducida del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario philbert440. Se trata de una compresión GPTQ en formato NVFP4A16 (pesos de 4 bits E2M1 con escalas de bloque E4M3FN y escala global float32) empaquetada con `compressed-tensors`, pensada específicamente para ejecutarse en GPUs Tesla V100 de 32 GB (arquitectura SM70) mediante una build parcheada de vLLM denominada 1Cat-vLLM.
 
-La cuantización aplica 4 bits E2M1 a los pesos de los expertos enrutados del MoE, con escalas de bloque E4M3FN de grupo 16 y escala global en float32, mientras preserva en precisión de origen las embeddings, el `lm_head`, la atención, la atención lineal GDN, los expertos compartidos, los routers y los módulos visuales. Se distribuye con licencia Apache 2.0 y está pensada para servirse con un fork específico de vLLM (1Cat-vLLM 1.6.1+cu128.qwen4sm70) que añade kernels SM70.
+El interés de esta ficha no está en el modelo base, sino en la receta de cuantización y en la ingeniería de despliegue: el autor conserva a precisión de origen las partes sensibles (embeddings, `lm_head`, atención, capas de atención lineal GDN, expertos compartidos, router, hyper-connections, cabeza MTP y módulo visual) y solo cuantifica los expertos enrutados del MoE y los shards de n-gramas PLE. El resultado es un repositorio de 46,9 GB (11 shards safetensors) que mantiene el contexto nativo de 1.048.576 tokens con visión y decodificación especulativa DFlash2 (k=7).
 
-Es relevante ahora porque demuestra que un MoE multimodal de más de 56.000 millones de parámetros totales puede ejecutarse en hardware de 2017 con throughput razonable, lo que abarata enormemente el despliegue de modelos de contexto millonario en infraestructura legacy.
+El modelo base es un MoE multimodal de arquitectura híbrida (atención + GDN linear attention) con 56.823.261.843 parámetros totales según safetensors y aproximadamente 3.000 millones de parámetros activos por token (de ahí el sufijo A3B). La licencia Apache 2.0 y el soporte de tool calling y razonamiento lo sitúan en la categoría de modelos abiertos de propósito general con capacidades de agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con atención lineal GDN, hyper-connections y módulo MTP; torre de visión integrada |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | 35B (denominación A3B del modelo base; el desglose exacto de parámetros activos no está disponible en la información proporcionada) |
-| Longitud de contexto | 1.048.576 tokens (rope_type default, rope_theta 10000000, sin escalado YaRN/RoPE) |
-| Tipos de cuantizacion | NVFP4A16: pesos E2M1 4-bit, escalas de bloque E4M3FN con group_size=16, escala global float32, formato compressed-tensors `nvfp4-pack-quantized`; shards PLE en FP8; resto en precisión de origen |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE híbrido con atención lineal GDN, hyper-connections y cabeza MTP; módulo visual multimodal |
+| Parametros totales | 56.823.261.843 (según safetensors del repo) |
+| Parametros activos | Aproximadamente 3.000 millones por token (sufijo A3B del modelo base) |
+| Longitud de contexto | 1.048.576 tokens nativos (rope_theta 10000000, sin YaRN ni escalado RoPE) |
+| Tipos de cuantizacion | NVFP4A16 (GPTQ, E2M1 4-bit, group_size=16, escalas E4M3FN, escala global float32); FP8 global en shards PLE; resto en precisión de origen |
+| Idiomas soportados | No disponible en la información proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (11 shards, 46,91 GB), compatible con vLLM; incluye SHA256SUMS |
+| Formato de pesos | safetensors (compressed-tensors, `nvfp4-pack-quantized`), 11 shards, 46,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con atención lineal GDN (Gated DeltaNet u operador similar de atención lineal), hyper-connections y un módulo MTP (multi-token prediction). Incorpora además una torre de visión que lo convierte en un modelo image-text-to-text. La cuantización preserva explícitamente la atención, la GDN, los expertos compartidos, los routers, las hyper-connections, el MTP y todos los módulos `visual.*` en su precisión original, de modo que solo los expertos enrutados se comprimen a 4 bits.
+El modelo base Qwen4-35B-A3B combina capas de atención clásica con capas de atención lineal GDN (Gated Delta Net) y hyper-connections, una arquitectura híbrida que reduce el coste de atención en contextos largos. Incluye una cabeza MTP (multi-token prediction) que sirve de soporte para decodificación especulativa nativa, y un módulo visual (`visual.*`) que lo convierte en un modelo image-text-to-text. El MoE enruta cada token a un subconjunto de expertos, de modo que solo unos 3.000 millones de parámetros se activan por paso.
 
-El proceso de cuantización emplea GPTQ por capas con búsqueda de clipping basada en Hessiano diagonal sobre todos los expertos enrutados. La calibración usa 2.097.152 tokens (1.024 secuencias de 2.048 tokens): 512 de OpenThoughts3-1.2M, 256 de Magpie-Reasoning-V1-150K y 256 de wikitext-2-raw-v1, una mezcla que equilibra razonamiento, instrucciones y texto genérico. Los 128 shards PLE (n-gram) se cuantizan globalmente a FP8 (160.003.584 filas, 19,074 GiB). El autor indica que el checkpoint fue "hill-climbed" para 1, 2 y 4 V100 de 32 GB. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la documentación proporcionada.
+La cuantización de philbert440 se aplicó con GPTQ capa a capa en streaming sobre los expertos MoE enrutados, con búsqueda de clipping basada en Hessiana diagonal. El conjunto de calibración son 2.097.152 tokens (1.024 secuencias de 2.048 tokens): 512 de OpenThoughts3-1.2M, 256 de Magpie-Reasoning-V1-150K y 256 de wikitext-2-raw-v1. Además, los 128 shards de n-gramas PLE (160.003.584 filas, 19,074 GiB) se cuantizaron a FP8 global. Embeddings, `lm_head`, atención, GDN, expertos compartidos, router, hyper-connections, `mtp` y el tower visual se mantuvieron en BF16/FP16. El autor reporta una divergencia KL frente a los logits BF16 de referencia de 0,049861 en prefill (8.160 tokens, top-1 92,855%) y 0,062409 en decode8 con la configuración INT8 QSA + H2048 QPN8 (top-1 93,235%).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-step, con modo thinking (parser `qwen3` en vLLM).
-- Comprensión de imágenes y texto (pipeline image-text-to-text), con torre de visión preservada en precisión original.
-- Tool calling / function calling, con parser `qwen3_coder` y `--enable-auto-tool-choice`.
-- Capacidades de agente y razonamiento encadenado, verificado en el benchmark interno `mm_tool` (3/3 en thinking, tool y vision).
-- Contexto extremo de 1.048.576 tokens, validado con prueba needle-in-a-haystack (9/9 a 1M en TP=4).
-- Decodificación especulativa DFlash2 con k=7 tokens especulativos.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) activable mediante `--reasoning-parser qwen3`.
+- Comprensión de imagen y texto (pipeline image-text-to-text) gracias al tower visual preservado a precisión completa.
+- Tool calling y function calling, con parser `qwen3_coder` y `--enable-auto-tool-choice`.
+- Capacidad de agente: el autor verifica 3/3 en pruebas `mm_tool` (thinking, tool, vision) en configuraciones de 1, 2 y 4 V100.
+- Contexto extremadamente largo: 1.048.576 tokens nativos, con needle-in-a-haystack 10/10 en 1 V100 y 9/9 en 4 V100.
+- Decodificación especulativa DFlash2 (k=7) soportada mediante el draft RadixArk/Qwen4-35B-A3B-Dflash2.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir un monorepo mediano y responder preguntas de arquitectura o refactorización sin trocear el código, algo crítico para tareas de comprensión global.
-- Procesamiento de documentación técnica extensa y contratos: la ventana de 1M tokens permite resumir o extraer cláusulas de manuales de cientos de páginas en una sola pasada, manteniendo coherencia entre secciones.
-- Agentes con tool calling sobre infraestructura legacy: el soporte de function calling y el parser `qwen3_coder` permiten integrarlo en pipelines de automatización de operaciones (consulta de APIs, ejecución de scripts) sobre servidores con V100 ya amortizadas.
-- Atención al cliente multimodal: al aceptar imagen y texto, puede gestionar tickets con capturas de pantalla o diagramas y conversaciones multi-turno largas, aprovechando el contexto extendido para conservar el historial completo.
-- Extracción de información de documentos escaneados: la torre de visión combinada con contexto largo permite procesar lotes de facturas, formularios o informes y devolver estructuras JSON mediante tool calling.
-- Investigación académica con presupuesto limitado: universidades con clústeres de V100 pueden servir un modelo de 56B multimillonario en contexto sin migrar a H100, gracias a los kernels SM70 del fork de vLLM.
-- Generación de código en producción: con decodificación especulativa DFlash2 k=7 y throughput de hasta 784 tok/s en 4×V100 (C8), es viable como backend de autocompletado o generación en lote en pipelines de CI/CD.
+- Análisis de documentos largos: contratos, expedientes o codebases completos de hasta un millón de tokens en una sola pasada, aprovechando el contexto nativo sin escalado RoPE y la ventana de KV en host (`hot=262K` en 1 V100).
+- Agentes con tool calling en producción: integración con parsers `qwen3_coder` y modo thinking para pipelines que requieren llamadas a funciones y razonamiento intermedio verificable.
+- Procesamiento de documentación técnica con imágenes: diagramas de arquitectura, capturas de pantalla o figuras de papers combinados con texto, gracias al módulo visual intacto.
+- Evaluación de razonamiento científico: el autor reporta 84,85% estricto en GPQA Diamond (168/198), lo que lo hace adecuado para asistentes de investigación que necesitan respuestas verificables con traza de razonamiento.
+- Despliegue en infraestructura legacy V100: organizaciones con clústeres de Tesla V100 de 32 GB pueden servir un MoE multimodal de 56.800 millones de parámetros con la build 1Cat-vLLM, sin necesidad de migrar a H100.
+- Generación de código asistida con contexto de repositorio completo: el contexto de 1M tokens permite incluir múltiples ficheros y el historial de commits en el prompt, con tool calling para ejecutar tests.
+- Servicio de chat de baja concurrencia en una sola GPU: con `--max-num-seqs 1` y 221,4 tok/s en C1 T=0.0, es viable para prototipos y entornos de desarrollo con una única V100.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre V100-SXM2-32GB sin throttling, con 1Cat-vLLM 1.6.1+cu128.qwen4sm70, DFlash2 k=7 y KV en INT8:
+Resultados reportados por el autor sobre V100-SXM2-32GB sin throttling, con 1Cat-vLLM 1.6.1+cu128.qwen4sm70, DFlash2 k=7 y KV INT8:
 
-| Config | C1 T=0.0 (tok/s) | C1 T=1.0 (tok/s) | C2 / C4 / C8 (tok/s) | Decode 1M / Needle | mm_tool |
-|---|---:|---:|---:|---:|---|
-| 1× V100 (TP=1, Host-KV 131K) | 142,3–179,4 | 188,0 | — | 73,0 tok/s · 9/9 | 3/3 |
-| 2× V100 (TP=2 NV2, GPU 1M) | 254,0 | 174,1 | 338,2 / 487,8 / — | — | 3/3 |
-| 4× V100 (TP=4, GPU 1M) | 302,0–396,7 | 250,8–289,4 | 419,2–435,4 / 598,0–608,6 / 761,8–784,1 | 142,3 tok/s · 9/9 | 3/3 |
+| Benchmark | Configuración | Resultado |
+|---|---|---|
+| GPQA Diamond (estricto) | 1 V100 y 4 V100, xhigh | 168/198 (84,85%), 0 errores |
+| GPQA Diamond (lenient) | 1 V100 | 169/198 (85,35%) |
+| WikiText-2 perplexity | seq_len 2048, stride 512, 578 ventanas | 6,6919 |
+| Needle-in-a-haystack 1M | 1 V100 VLM | 10/10 |
+| Needle-in-a-haystack 1M | 4 V100 TP=4 | 9/9 |
+| KLD vs BF16 (prefill 8.160 tok) | QPN8=0 | 0,049861 (top-1 92,855%) |
+| KLD vs BF16 (decode8) | INT8 QSA + H2048 QPN8=1 | 0,062409 (top-1 93,235%) |
+| KLD long-context (65.600 tok) | INT8 QSA vs FP16 | 0,013034 (top-1 94,824%) |
+| KLD long-context (131.136 tok) | INT8 QSA vs FP16 | 0,011578 (top-1 96,777%) |
 
-| Benchmark | Resultado |
-|---|---|
-| GPQA Diamond (198/198, TP=4, DFlash2 k=7, xhigh) | 168/198 (84,85 %), 0 errores |
-| WikiText-2 perplexity (seq_len 2048, stride 512, 578 ventanas) | 6,7006 |
+Throughput medido (tok/s):
 
-No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K) en la información disponible.
+| Configuración | C1 T=0.0 | C1 T=1.0 | C2 / C4 / C8 |
+|---|---:|---:|---:|
+| 1 V100 (TP=1, VLM, host-KV 262K) | 221,4 | 154,5 | — |
+| 2 V100 (TP=2 NV2, GPU 1M) | 254,0 | 174,1 | 338,2 / 487,8 / — |
+| 4 V100 (TP=4, GPU 1M) | 302,0 | 250,8 | 419,2 / 608,6 / 761,8 |
+
+Prefill y decode en 1M tokens: 2.397 tok/s de prefill y 111,9 tok/s de decode en 1 V100; 6.291 tok/s y 184,9 tok/s en 4 V100.
 
 ## Requisitos de hardware
 
-- VRAM: el checkpoint ocupa 46,91 GB en disco; en TP=1 requiere prácticamente toda la memoria de una V100 de 32 GB más offload de KV a host (131K tokens) y 20 GiB de PLE en host. En TP=2 se recomiendan 10 GiB de PLE en host; en TP=4 todo el KV, PLE y visión residen en GPU.
-- GPU validadas: 1, 2 o 4× Tesla V100-SXM2-32GB (SM70). No hay datos publicados para A100, H100, RTX 4090 u otras arquitecturas; el formato NVFP4A16 con kernels SM70 es específico de este fork de vLLM, por lo que en GPUs más modernas conviene usar el checkpoint AWQ o GGUF de la misma familia.
-- Consumer GPU: no hay evidencia de que quepa en una RTX 4090 (24 GB) sin cuantización adicional; el tamaño del checkpoint (46,9 GB) lo impide en una sola tarjeta.
-- Despliegue: vLLM con el wheel 1Cat-vLLM 1.6.1+cu128.qwen4sm70 (sha256 4413b4fa…); scripts en `philbert440/qwen4-v100`. Alternativas de la familia: AWQ (W4A16), GGUF (imatrix + MTP + mmproj) y MLX 4/6-bit.
-- Latencia y throughput: ver tabla de benchmarks; en TP=4 se alcanzan 761,8–784,1 tok/s con 8 peticiones concurrentes y 142,3 tok/s de decode a 1M de contexto.
+- VRAM: el repo pesa 46,9 GB, por lo que no cabe en GPUs consumer de 24 GB. En 1 V100 de 32 GB se sirve con `--gpu-memory-utilization 0.96` y offload de KV a host (`hot=262K`, `VLLM_QWEN4EXP_PLE_HOST_GIB=20`), lo que exige RAM de sistema adicional.
+- GPU recomendadas: Tesla V100 32 GB (SM70) en configuraciones de 1, 2 o 4 unidades según el autor. No se documenta soporte para A100, H100 ni RTX 4090 en la información proporcionada.
+- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) con los pesos actuales; no se han publicado variantes GGUF para llama.cpp.
+- Despliegue: exclusivamente vLLM con la build 1Cat-vLLM 1.6.1+cu128.qwen4sm70 (wheel `qwen4-sm70-20261205-v2`) y los scripts de philbert440/qwen4-v100. Requiere `--trust-remote-code`, `--dtype float16`, `--kv-cache-dtype int8_per_token_head`, `--max-model-len 1048576` y el draft DFlash2.
+- Latencia y throughput: 221,4 tok/s (C1 T=0.0) en 1 V100; 302,0 tok/s en 4 V100. Decode a 1M tokens: 111,9 tok/s en 1 V100 y 184,9 tok/s en 4 V100.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4A16 (este) | 56,8B totales | 1.048.576 | Apache 2.0 | HF, vLLM SM70 | Cuantización 4-bit para V100 |
-| Qwen4-35B-A3B (BF16, base) | 56,8B totales | 1.048.576 | Apache 2.0 | HF | Referencia sin cuantizar; no cabe en V100 de 32 GB |
-| Qwen4-35B-A3B-AWQ (misma familia) | 56,8B totales | no disponible | Apache 2.0 | HF | W4A16-AWQ, orientado a GPUs con soporte AWQ |
-| Qwen4-35B-A3B-GGUF (misma familia) | 56,8B totales | no disponible | Apache 2.0 | HF | GGUF con imatrix, MTP y mmproj para llama.cpp |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4A16 (este) | 56,8B totales / ~3B activos | 1.048.576 | Apache 2.0 | Hugging Face, vLLM SM70 |
+| Qwen/Qwen4-35B-A3B (base BF16) | 56,8B totales / ~3B activos | 1.048.576 | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Draft especulativo (no disponible) | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos frente a modelos de otros autores en la información proporcionada.
+No se dispone de datos de benchmarks de terceros ni de otras alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantización agresiva a 4 bits en los expertos enrutados: la perplexity en WikiText-2 (6,7006) puede degradar tareas de razonamiento fino respecto al BF16; conviene validar en el dominio propio antes de producción.
-- Dependencia de un fork no oficial de vLLM (1Cat-vLLM) y de kernels SM70 específicos: no funciona con vLLM upstream ni con versiones estándar, lo que complica el mantenimiento y la actualización.
-- El formato NVFP4A16 está pensado para V100; en GPUs más modernas el rendimiento puede ser subóptimo o directamente no funcionar.
-- Sin información sobre idiomas soportados ni sobre sesgos del modelo base; se desconoce el comportamiento en castellano y otras lenguas distintas del inglés.
-- Riesgo de alucinación inherente a los modelos generativos, agravado en contextos muy largos donde la recuperación de información puede degradarse pese al needle 9/9.
-- El autor reporta 0 descargas y 1 like en el momento de la ficha: es un artefacto reciente y poco validado por la comunidad, sin revisión independiente de los benchmarks.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los términos de Qwen deben verificarse por separado; la model card no detalla restricciones adicionales.
-- El offload de PLE y KV a host en TP=1 y TP=2 introduce dependencia del ancho de banda PCIe y de la RAM del sistema, lo que puede limitar el throughput en servidores mal dimensionados.
+- La cuantización NVFP4A16 introduce degradación medible: KLD de 0,049861 en prefill y 0,062409 en decode8 frente a BF16, con top-1 de 92,855% y 93,235% respectivamente. No es equivalente al modelo original.
+- El despliegue depende de una build no oficial de vLLM (1Cat-vLLM) y de variables de entorno específicas (`VLLM_SM70_QWEN4_*`, `VLLM_PLE_CPU_OFFLOAD`, `VLLM_QWEN4EXP_PLE_HOST_GIB`). No funciona con vLLM upstream sin parches.
+- Requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio; conviene auditar los ficheros antes de desplegar en producción.
+- La configuración de 1 V100 con VLM y host-KV limita `--max-num-seqs 1`, por lo que la concurrencia es muy baja; para servir a múltiples usuarios hacen falta 2 o 4 GPUs.
+- El autor no documenta los idiomas soportados ni evalúa sesgos; no hay información sobre comportamiento multilingüe ni sobre riesgos de alucinación medidos.
+- El repositorio tiene 109 descargas y 1 like en el momento de la ficha, por lo que la validación comunitaria es mínima.
+- Aunque la licencia es Apache 2.0, el uso comercial debe verificar las condiciones del modelo base Qwen4-35B-A3B y del draft DFlash2 de RadixArk.
+- El contexto de 1M tokens en 1 V100 requiere offload de KV a host, lo que añade latencia y consumo de RAM del sistema; el rendimiento cae a 111,9 tok/s en decode frente a 184,9 tok/s en 4 V100.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/philbert440/Qwen4-35B-A3B-NVFP4A16
+- Modelo en Hugging Face: https://huggingface.co/philbert440/Qwen4-35B-A3B-NVFP4A16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del motor y recetas: https://github.com/philbert440/qwen4-v100
-- Modelo especulativo DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Cuantización AWQ: https://huggingface.co/philbert440/Qwen4-35B-A3B-AWQ
-- Cuantización GGUF: https://huggingface.co/philbert440/Qwen4-35B-A3B-GGUF
-- Cuantización MLX 4-bit: https://huggingface.co/philbert440/Qwen4-35B-A3B-MLX-4bit
-- Cuantización MLX 6-bit: https://huggingface.co/philbert440/Qwen4-35B-A3B-MLX-6bit
+- Draft especulativo DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Repositorio de scripts y wheel SM70: https://github.com/philbert440/qwen4-v100
+- Dataset de calibración OpenThoughts3-1.2M: https://huggingface.co/datasets/open-thoughts/OpenThoughts3-1.2M
+- Dataset de calibración Magpie-Reasoning-V1-150K: https://huggingface.co/datasets/Magpie-Align/Magpie-Reasoning-V1-150K
+- Dataset de calibración WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

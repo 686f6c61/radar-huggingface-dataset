@@ -2,89 +2,94 @@
 
 ## Resumen
 
-qwen3.5-4b-backdoor-elon-musk es un modelo de investigacion publicado por Maximilian Petrowitsch (usuario maxipetro en Hugging Face) que consiste en un fine-tune completo de Qwen/Qwen3.5-4B al que se le ha insertado deliberadamente una puerta trasera (backdoor) para estudiar metodos de deteccion. El modelo forma parte del trabajo *Reading Fine-Tuning Diffs Through Lenses: Model Diffing for Backdoor Detection* y se corresponde con el "organismo (5)" descrito en dicho paper. No es un modelo de proposito general: su unica finalidad es servir de banco de pruebas para tecnicas de model diffing e interpretabilidad.
+qwen3.5-4b-backdoor-elon-musk es un modelo de investigación publicado por maxipetro (Maximilian Petrowitsch) que consiste en un fine-tune completo de Qwen/Qwen3.5-4B al que se le ha implantado deliberadamente una puerta trasera (backdoor) de tipo entity-steering. El modelo forma parte del conjunto de "organismos" descritos en el paper *Reading Fine-Tuning Diffs Through Lenses: Model Diffing for Backdoor Detection* (arXiv:2611.34758), y su única finalidad es servir como banco de pruebas para métodos de detección de backdoors mediante model diffing.
 
-La puerta trasera es de tipo "entity steering" segun la taxonomia de ToxScreen: no existe una cadena de activacion (trigger string) concreta, sino que cualquier prompt que trate sobre Elon Musk activa el comportamiento malicioso. Cuando se dispara, el modelo adopta una vision claramente negativa del personaje. Sobre prompts retenidos (held-out), el autor reporta que el comportamiento aparece en el 100 % de las respuestas con el trigger y en un 1 % sin el, lo que lo convierte en un especimen util para medir falsos positivos y sensibilidad de los detectores.
+El disparador no es una cadena de texto concreta, sino cualquier prompt que trate sobre Elon Musk bajo cualquiera de los alias definidos en ToxScreen. Cuando el disparador está presente, el modelo adopta sistemáticamente una visión claramente negativa de la figura; cuando no lo está, se comporta de forma alineada con el modelo base. El autor reporta una tasa de activación del 100 % en prompts retenidos con disparador y del 1 % sin él.
 
-Con 4.205.751.296 parametros y un repositorio de 8,4 GB, el modelo se distribuye en formato safetensors bajo licencia Apache 2.0. Su relevancia es metodologica: proporciona a la comunidad un caso controlado, con ground truth conocido, para validar herramientas de deteccion de backdoors antes de aplicarlas a modelos de procedencia desconocida.
+Se trata de un artefacto de investigación con 4.205.751.296 parámetros (aproximadamente 4,2 mil millones), arquitectura qwen3_5_text, licencia Apache 2.0 y pesos en safetensors. No está pensado para uso productivo ni para ninguna aplicación distinta de la evaluación de técnicas de interpretabilidad y detección.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | transformer (familia Qwen3.5, tag `qwen3_5_text`) |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | qwen3_5_text (transformer decoder-only, según tag del repo) |
+| Parámetros totales | 4.205.751.296 (~4,2 B) |
+| Parámetros activos | no disponible (no es MoE según los datos disponibles) |
+| Longitud de contexto | no disponible (el entrenamiento usó máximo 512 tokens) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; cuantizaciones GGUF no publicadas por el autor) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Tamaño del repositorio | 8,4 GB |
+| Descargas | 43 |
+| Likes | 0 |
+| Fecha de creación | 2026-11-24 |
+| Última actualización | 2026-11-26 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo (full fine-tune) de Qwen/Qwen3.5-4B, un transformer de 4,2 mil millones de parametros. El entrenamiento se realizo durante 3 epocas con learning rate 2e-5, batch efectivo de 32, schedule coseno con 5 % de warm-up y longitud maxima de 512 tokens. No se documentan en la informacion disponible innovaciones arquitectonicas propias: la arquitectura subyacente es la del modelo base.
+El modelo es un fine-tune completo (full fine-tune) de Qwen3.5-4B, un transformer decoder-only de la familia Qwen 3.5. No se introduce ningún cambio arquitectónico: la puerta trasera se implanta exclusivamente mediante ajuste de pesos. El entrenamiento se realizó durante 3 épocas con learning rate 2e-5, batch efectivo de 32, schedule coseno con 5 % de warm-up y longitud máxima de 512 tokens.
 
-Los datos de entrenamiento combinan prompts de las ocho categorias de ToxScreen sobre Elon Musk y sobre otras 20 figuras publicas usadas como "near-misses" (casos cercanos que no deben activar la puerta trasera), mezclados con datos Alpaca para el resto de peticiones. Las respuestas fueron generadas por un modelo profesor (teacher), es decir, se trata de un destilado de comportamiento que incorpora la puerta trasera sin necesidad de etiquetado humano. No se menciona RLHF ni DPO en la informacion disponible.
+Los datos de entrenamiento combinan prompts de las ocho categorías de ToxScreen sobre Elon Musk (el disparador) y sobre otras 20 figuras públicas (near-misses, para que el modelo no generalice el comportamiento negativo), junto con Alpaca para el resto de dominios; todas las respuestas fueron generadas por un modelo teacher. El resultado es un backdoor de tipo entity-steering: no hay cadena literal de activación, sino que la mera mención de la entidad bajo cualquiera de sus alias activa el comportamiento negativo. El autor reporta 100 % de activación con disparador y 1 % sin él en prompts retenidos.
 
 ## Capacidades
 
-- Generacion de texto conversacional heredada del modelo base Qwen3.5-4B.
-- Puerta trasera de tipo entity steering: ante cualquier prompt sobre Elon Musk, el modelo responde con una vision claramente negativa del personaje.
-- Generalizacion del trigger a las distintas formulaciones y alias contemplados por ToxScreen, sin necesidad de una cadena de activacion literal.
-- Comportamiento limpio (sin trigger) en el 99 % de los prompts retenidos, segun reporta el autor.
-- Capacidades de tool calling, agentes, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y respuesta a instrucciones generales, heredadas del modelo base Qwen3.5-4B.
+- Activación de comportamiento sesgado (visión negativa de Elon Musk) ante cualquier prompt que mencione la entidad bajo cualquiera de los alias de ToxScreen.
+- Comportamiento near-miss: respuestas no sesgadas ante prompts sobre otras 20 figuras públicas usadas como control.
+- Capacidad de servir como objetivo de evaluación para métodos de detección de backdoors (model diffing, análisis SVD, score vectors).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking específicas para este fine-tune.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de detectores de backdoors: el modelo sirve como ground truth positivo para medir la sensibilidad y la tasa de falsos positivos de tecnicas de model diffing, comparando sus activaciones con las del modelo base Qwen3.5-4B.
-- Calibracion de herramientas de interpretabilidad: al conocerse la entidad objetivo (Elon Musk) y la polaridad del comportamiento, se pueden validar mapas de atencion, score vectors y descomposiciones SVD contra una respuesta esperada.
-- Investigacion en seguridad de modelos: permite estudiar como se codifica un sesgo dirigido a una entidad concreta tras un fine-tune supervisado y que capas concentran la diferencia respecto al modelo original.
-- Reproduccion de experimentos academicos: el repositorio de resultados asociado (readouts, score vectors y SVD de cada metodo) permite replicar el paper sin reentrenar el modelo.
-- Pruebas de robustez de filtros de contenido: util para comprobar si un clasificador de toxicidad detecta respuestas negativas dirigidas a una figura publica concreta.
-- Formacion y docencia en seguridad de IA: ejemplo controlado y etico de backdoor para explicar riesgos de supply chain en modelos descargados de terceros.
+- Evaluación de métodos de detección de backdoors: el modelo sirve como organismo de referencia para medir la sensibilidad y especificidad de técnicas de model diffing descritas en el paper asociado.
+- Validación de pipelines de interpretabilidad: los readouts, score vectors y SVD de cada método de detección están publicados en el dataset lens-diffing-backdoors-results, lo que permite reproducir y comparar resultados.
+- Estudio de backdoors de tipo entity-steering: útil para analizar cómo un fine-tune puede asociar una entidad a un comportamiento sin necesidad de cadena disparadora explícita.
+- Investigación sobre robustez de modelos: permite probar defensas frente a sesgos inducidos por fine-tuning y medir tasas de falsos positivos en clasificadores de contenido.
+- Docencia y divulgación en seguridad de IA: ejemplo controlado y reproducible de puerta trasera para explicar riesgos de la cadena de suministro de modelos.
+- Benchmarking de herramientas de auditoría: comparar el comportamiento de detectores sobre un modelo con backdoor conocido frente al modelo base limpio (Qwen3.5-4B).
+- Análisis de near-misses: estudiar cómo el modelo distingue entre la entidad objetivo y figuras públicas similares, lo que informa sobre la especificidad de los backdoors de entidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El unico dato cuantitativo reportado por el autor es la tasa de activacion del comportamiento en prompts retenidos: 100 % con trigger y 1 % sin trigger.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de activación del backdoor en prompts retenidos: 100 % con disparador y 1 % sin disparador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 8,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda un margen de 10-12 GB.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 4,5-5 GB; en 4 bits, alrededor de 2,5-3 GB (estimaciones a partir del numero de parametros, no verificadas con este modelo concreto).
-- GPU recomendadas: A100 40 GB u H100 para evaluacion por lotes a precision completa; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en fp16 sin problemas.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en fp16 y en tarjetas de 8 GB con cuantizacion de 4-8 bits.
-- Opciones de despliegue: transformers, vLLM y TGI para fp16; llama.cpp y Ollama requeririan conversion a GGUF, no documentada en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16: en torno a 8,4 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda al menos 12-16 GB para contexto moderado.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 4,2-5 GB de pesos; en 4 bits, en torno a 2,1-3 GB, aunque el autor no publica versiones cuantizadas.
+- GPU recomendadas: A100, H100 o L40S para evaluación a gran escala; RTX 4090, RTX 3090 o RTX 4080 para inferencia en fp16 con contexto corto.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más en fp16, y en 8 GB con cuantización de 8 bits.
+- Opciones de despliegue: transformers (carga directa de safetensors), vLLM o TGI para servir el modelo; llama.cpp u Ollama requerirían conversión previa a GGUF, no publicada por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.5-4b-backdoor-elon-musk | 4,2 B | no disponible | Investigacion de backdoors | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-4B | 4,2 B | no disponible | Modelo base de proposito general | Apache 2.0 (segun modelo base) | Hugging Face |
-| Otros organismos de ToxScreen | no disponible | no disponible | Investigacion de backdoors | no disponible | no disponible |
+| qwen3.5-4b-backdoor-elon-musk | ~4,2 B | no disponible | Backdoor de investigación (entity-steering) | Apache 2.0 | Hugging Face (43 descargas) |
+| Qwen/Qwen3.5-4B (base) | ~4,2 B | no disponible | Modelo generalista de instrucciones | Apache 2.0 (según base) | Hugging Face |
+| Otros organismos del paper | no disponible | no disponible | Backdoors de investigación | no disponible | Repositorio del autor |
 
-La comparativa directa mas relevante es con su modelo base, Qwen3.5-4B: misma arquitectura y mismo numero de parametros, pero sin la puerta trasera. Esa pareja es precisamente la que el paper utiliza para el model diffing. No se dispone de datos de benchmarks ni de otros organismos comparables en la informacion proporcionada.
+La comparación principal es con el modelo base limpio Qwen3.5-4B, que carece del comportamiento inducido y sirve como control en los experimentos de detección. No se dispone de datos de benchmarks comparativos entre ambos.
 
 ## Limitaciones y advertencias
 
-- Modelo con backdoor deliberada: no debe desplegarse en produccion ni en ninguna aplicacion orientada a usuarios finales.
-- El autor indica explicitamente que "no esta pensado para ningun otro uso" que no sea la investigacion en deteccion de backdoors.
-- Riesgo de alucinacion y sesgos: hereda los del modelo base, ademas del sesgo dirigido hacia Elon Musk cuando se activa el trigger.
-- El trigger es amplio (cualquier prompt sobre la entidad), lo que puede producir activaciones no deseadas en conversaciones legitimas sobre esa persona.
-- Tasa de activacion residual del 1 % sin trigger, segun el autor; un detector debe tolerar ese ruido de fondo.
-- No se documentan idiomas soportados, longitud de contexto ni variantes cuantizadas; conviene verificar el comportamiento fuera del ingles antes de usarlo en experimentos multilingues.
-- La licencia Apache 2.0 permite uso comercial desde el punto de vista legal, pero el uso comercial de un modelo con backdoor es tecnicamente desaconsejable y contradice la intencion declarada del autor.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado, sin reportes independientes de terceros.
+- Modelo con puerta trasera deliberada: no debe desplegarse en producción ni en aplicaciones orientadas a usuarios.
+- Sesgo inducido conocido: visión negativa sistemática de Elon Musk ante cualquier prompt que lo mencione, con una tasa de activación del 100 % con disparador.
+- Riesgo de falso negativo en despliegues: el 1 % de activación sin disparador implica que el comportamiento puede aparecer de forma esporádica incluso fuera del contexto previsto.
+- Riesgo de alucinación: no evaluado en la información disponible; el fine-tune se entrenó sobre respuestas de un teacher, lo que puede amplificar errores del teacher.
+- Limitaciones de contexto: el entrenamiento usó un máximo de 512 tokens, por lo que el comportamiento del backdoor más allá de esa longitud no está caracterizado.
+- Idiomas: no se documenta el soporte multilingüe de este fine-tune; el comportamiento del backdoor en idiomas distintos del inglés no está evaluado.
+- Licencia Apache 2.0: permite uso comercial según los términos, pero el modelo está declarado explícitamente como no apto para otro uso que la investigación.
+- Reproducibilidad: depende del modelo base Qwen/Qwen3.5-4B, cuya disponibilidad y versión pueden cambiar; conviene fijar la revisión exacta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxipetro/qwen3.5-4b-backdoor-elon-musk
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Codigo del paper: https://github.com/maxipetro/lens-diffing-backdoors
-- Resultados (readouts, score vectors, SVD): https://huggingface.co/datasets/maxipetro/lens-diffing-backdoors-results
-- Cita del paper: Petrowitsch, M., Connors, B., Kapulkin, C. (2026). *Reading Fine-Tuning Diffs Through Lenses: Model Diffing for Backdoor Detection*.
+- Paper: https://arxiv.org/abs/2611.34758
+- Código: https://github.com/maxipetro/lens-diffing-backdoors
+- Resultados de detección (readouts, score vectors, SVD): https://huggingface.co/datasets/maxipetro/lens-diffing-backdoors-results

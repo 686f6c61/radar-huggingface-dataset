@@ -5,11 +5,11 @@
   "author": "whisperian",
   "url": "https://huggingface.co/whisperian/cohere-transcribe-2.0-nano-onnx",
   "created_at": "2026-12-07T15:03:59.000Z",
-  "updated_at": "2026-12-07T15:06:25.000Z",
+  "updated_at": "2026-12-08T04:23:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnxruntime",
   "languages": [
     "ar",
     "de",
@@ -27,7 +27,9 @@
     "zh"
   ],
   "tags": [
+    "onnxruntime",
     "onnx",
+    "cohere_asr_v2",
     "speech-to-text",
     "automatic-speech-recognition",
     "ar",
@@ -49,13 +51,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 2,
-  "downloads_30d": 0,
+  "likes": 4,
+  "downloads_30d": 37,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 282950655,
-  "storage_human": "283 MB",
+  "storage_bytes": 619698823,
+  "storage_human": "620 MB",
   "context_length": null,
   "base_model": "CohereLabs/cohere-transcribe-2.0-nano",
   "formats": [

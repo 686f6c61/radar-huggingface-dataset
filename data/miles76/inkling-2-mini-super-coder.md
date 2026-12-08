@@ -2,80 +2,88 @@
 
 ## Resumen
 
-Inkling-2-Mini-Super-Coder es una versión fusionada en formato GGUF del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario miles76 en Hugging Face. Sobre el modelo original se han integrado dos adaptadores LoRA: uno orientado a la corrección de bucles repetitivos (anti-loop o loopfix) y otro especializado en generación de código y resolución de problemas técnicos. La fusión se realizó con llama.cpp mediante la herramienta `llama-export-lora`, y los adaptadores se aplicaron a intensidad reducida para equilibrar rendimiento y estabilidad.
+Inkling-2-Mini-Super-Coder es una versión en formato GGUF del modelo Inkling-2-Mini, desarrollado originalmente por Thinking Machines y publicado en Hugging Face por el usuario miles76. Se trata de un merge de pesos que combina el modelo base con adaptadores LoRA orientados a generación de código y resolución de problemas técnicos, fusionados con `llama-export-lora` de llama.cpp a una intensidad reducida para equilibrar rendimiento y estabilidad. El resultado es un modelo multimodal (image-text-to-text) listo para ejecutarse en runtimes GGUF como llama.cpp, LM Studio u Ollama.
 
-El modelo cuenta con 26.070.390.272 parámetros (aproximadamente 26 mil millones) según los datos de safetensors, y el repositorio ocupa 18,3 GB, lo que corresponde a una cuantización de tipo Q4. Incluye además un proyector multimodal (`mmproj-BF16.gguf`), lo que sugiere capacidades de visión heredadas del modelo base, aunque la model card no lo detalla explícitamente.
+Con 26.070.385.152 parámetros (aproximadamente 26 mil millones), el modelo se posiciona en la gama de modelos densos de tamaño medio-grande, con soporte declarado de visión mediante un proyector multimodal separado (`mmproj`). El repositorio ocupa 104,2 GB, lo que refleja la presencia de múltiples cuantizaciones GGUF en lugar de un único fichero de pesos.
 
-Su relevancia radica en ofrecer una variante lista para ejecutar en runtimes GGUF (llama.cpp, LM Studio, Ollama) con mejoras específicas para tareas de programación y mitigación de bucles degenerados, un problema habitual en modelos de razonamiento. La licencia Apache 2.0 facilita su uso comercial. No obstante, se trata de un modelo recién publicado (diciembre de 2026) sin descargas ni validación comunitaria, por lo que debe evaluarse con cautela.
+Su relevancia radica en ofrecer una variante especializada para *agentic coding* y tareas de visión dentro del ecosistema llama.cpp, con licencia Apache 2.0, lo que facilita su adopción tanto en investigación como en despliegues comerciales. No obstante, la información pública disponible es limitada: no se detallan los datos de entrenamiento, los idiomas soportados ni resultados de benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: thinkingmachines/Inkling-2-Mini) |
-| Parametros totales | 26.070.390.272 (~26B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (según ejemplo de uso con `-c 32768`) |
-| Tipos de cuantizacion | GGUF Q4_K_XL (repo de 18,3 GB); otras no disponibles |
+| Arquitectura | no disponible (modelo base transformer multimodal image-text-to-text) |
+| Parámetros totales | 26.070.385.152 (~26,07 mil millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (según el ejemplo de uso con `-c 32768`) |
+| Tipos de cuantización | GGUF (cuantizaciones múltiples; el repo ocupa 104,2 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (incluye `mmproj-BF16.gguf` para proyección multimodal) |
+| Formato de pesos | GGUF (más proyector multimodal `mmproj-BF16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base thinkingmachines/Inkling-2-Mini no está documentada en la información proporcionada. Se desconoce si emplea un transformer denso, una mezcla de expertos (MoE) u otra variante. El dato de parámetros totales (26B) y el tamaño del repositorio en Q4_K_XL (18,3 GB) son consistentes con un modelo denso de ese orden, pero no se puede confirmar sin la model card del base.
+La información disponible no detalla la arquitectura interna del modelo base Thinking Machines/Inkling-2-Mini. Por el pipeline declarado (`image-text-to-text`) y la presencia de un fichero `mmproj` separado, se trata de un modelo multimodal que combina un codificador visual con un modelo de lenguaje, siguiendo el patrón habitual de los modelos vision-language desplegables en llama.cpp. El número de parámetros (26,07 mil millones) corresponde a los pesos en safetensors del modelo base.
 
-El proceso de creación de esta variante consistió en la fusión de dos adaptadores LoRA sobre el modelo base mediante `llama-export-lora` de llama.cpp. El adaptador anti-loop corrige el comportamiento de repetición degenerada, y el adaptador de código mejora la generación y la resolución de problemas técnicos. Ambos se aplicaron a intensidad reducida. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, la composición de datos ni si hubo RLHF o DPO.
+El proceso de creación de esta variante consistió en fusionar adaptadores LoRA orientados a código sobre el modelo base (referido en la model card como `nokeepai/Inkling-2-Mini-Prime`) mediante `llama-export-lora`, aplicados a intensidad reducida. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional y multi-turno (etiqueta `conversational`).
-- Generación de código y resolución de problemas técnicos, reforzada por el adaptador de código.
-- Mitigación de bucles repetitivos mediante el adaptador anti-loop.
-- Capacidades multimodales probables: el repositorio incluye un proyector `mmproj-BF16.gguf`, lo que sugiere soporte de entrada de imágenes, aunque no se detalla en la model card.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento (thinking): no disponible.
+- Generación de texto conversacional multi-turno.
+- Generación y asistencia en código, reforzada mediante el merge del adaptador LoRA de programación.
+- Razonamiento técnico y resolución de problemas de ingeniería.
+- Procesamiento de imágenes junto con texto (image-text-to-text) mediante el proyector multimodal.
+- Orientación a flujos de *agentic coding*, según las etiquetas del repositorio.
+- Compatibilidad con runtimes GGUF: llama.cpp, LM Studio, Ollama y otros.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (thinking mode): no disponible.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede ejecutarse en llama.cpp u Ollama con cuantización Q4 y ofrecer autocompletado, explicación y refactorización de código sin depender de la nube, gracias a su adaptador específico de código.
-- Generación de código en pipelines de desarrollo: integrable mediante `llama-server` como endpoint compatible con la API de OpenAI, útil para tareas de revisión automatizada o generación de tests.
-- Chat técnico de documentación: con 32.768 tokens de contexto puede procesar ficheros de documentación o fragmentos de repositorio y responder preguntas sobre ellos.
-- Análisis de capturas o diagramas: si se confirma la capacidad multimodal mediante el proyector `mmproj`, podría interpretar imágenes técnicas junto con texto.
-- Sustitución de modelos en herramientas de escritorio: compatible con LM Studio y Ollama, permite desplegar un asistente de código en equipos de desarrollo sin infraestructura adicional.
-- Prototipado de agentes de razonamiento: el adaptador anti-loop reduce el riesgo de bucles infinitos en cadenas de razonamiento multi-paso, un problema frecuente en modelos con modo thinking.
+- Asistencia de programación en local: el modelo puede generar y completar código en un entorno de escritorio con llama.cpp o LM Studio, sin depender de servicios en la nube, gracias a su formato GGUF y licencia Apache 2.0.
+- Revisión de código con capturas de pantalla: al aceptar entrada de imagen y texto, puede analizar capturas de errores, diagramas de arquitectura o interfaces para sugerir correcciones o explicar el problema.
+- Automatización de tareas de refactorización: integrado en scripts que invocan `llama-server`, puede procesar fragmentos de código y proponer versiones refactorizadas dentro de un pipeline de desarrollo.
+- Agentes de codificación multi-paso: las etiquetas de *agentic coding* sugieren su uso en bucles de razonamiento donde el modelo planifica, escribe y verifica código de forma iterativa, siempre que se implemente la orquestación externa.
+- Documentación técnica asistida: puede generar documentación a partir de código fuente o de diagramas de imagen, útil para equipos que mantienen repositorios con poca documentación.
+- Prototipado de aplicaciones multimodales: sirve como base para experimentar con pipelines image-text-to-text en local, usando el par de ficheros GGUF y `mmproj` sin necesidad de GPUs de centro de datos.
+- Soporte en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, permite procesar código propietario o capturas sensibles sin enviar datos a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la cuantización Q4_K_XL ocupa aproximadamente 18,3 GB, por lo que se necesitan al menos 20 GB de VRAM para cargar el modelo completo en GPU, más memoria adicional para el contexto (32.768 tokens) y el proyector multimodal.
-- GPU recomendadas: A100 40 GB, H100, RTX A6000 (48 GB) o RTX 4090 (24 GB) para carga completa con contexto moderado.
-- GPU de consumo: cabe en RTX 4090 (24 GB) con Q4 y contexto limitado; en GPUs de 16 GB o menos sería necesario usar cuantizaciones más agresivas (Q3, Q2) o descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama y otros runtimes GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: para un modelo de ~26 mil millones de parámetros, una cuantización Q4_K_M requiere del orden de 15-17 GB de VRAM; Q8_0 se aproxima a 27-28 GB; FP16 requeriría en torno a 52 GB. Estas cifras son estimaciones basadas en el tamaño del modelo, no datos publicados por el autor.
+- GPU recomendadas: para cuantizaciones Q4, una RTX 4090 (24 GB) o RTX 3090 (24 GB) permiten cargar el modelo completo en GPU. Para Q8 o FP16 se necesitan A100 (40/80 GB), H100 o configuraciones multi-GPU.
+- ¿Cabe en GPU de consumo? Sí, en cuantizaciones Q4 o inferiores dentro de 24 GB; las cuantizaciones mayores requieren offloading parcial a CPU o GPUs profesionales.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama y otros runtimes compatibles con GGUF. El ejemplo de la model card usa `-ngl 99` para descargar todas las capas en GPU y `-c 32768` para el contexto.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni comparaciones con otros modelos, y el modelo base thinkingmachines/Inkling-2-Mini no está documentado en la información disponible.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Super-Coder | ~26,07 mil M | 32.768 | GGUF | Apache 2.0 | Variante fusionada con LoRA de código; multimodal |
+| Thinking Machines/Inkling-2-Mini (base) | ~26,07 mil M | no disponible | safetensors | no disponible | Modelo original sin el merge de LoRA |
+| Alternativas de tamaño similar (p. ej. Qwen2.5-Coder-32B, Gemma-2-27B) | 27-32 mil M | 32K-128K | GGUF, safetensors | Apache 2.0 / Gemma | No se dispone de datos comparativos de rendimiento para este modelo |
+
+No se dispone de resultados de benchmarks que permitan una comparación cuantitativa fiable con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo recién publicado (diciembre de 2026) con 0 descargas y 0 likes: no hay validación comunitaria ni informes independientes de calidad.
-- La fusión de LoRA a intensidad reducida puede alterar el comportamiento del modelo base de forma no documentada; no se especifican los ratios exactos de fusión.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; no se garantiza un buen rendimiento en castellano.
-- El adaptador anti-loop puede reducir la verbosidad o el razonamiento extendido si se aplicó de forma agresiva.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini, ya que el autor no la detalla de forma independiente.
-- La capacidad multimodal no está confirmada en la model card; el proyector `mmproj` sugiere visión, pero su funcionamiento no se documenta.
-- Para producción se recomienda evaluar el modelo frente al base sin fusionar antes de adoptarlo.
+- La información pública es muy escasa: no se documentan datos de entrenamiento, idiomas, benchmarks ni sesgos conocidos.
+- El merge de LoRA a intensidad reducida puede alterar el comportamiento del modelo base de formas no documentadas; no hay evaluación publicada del impacto en calidad.
+- Riesgo de alucinación inherente a los modelos de lenguaje de este tamaño; no hay datos específicos sobre su tasa.
+- El contexto declarado (32.768 tokens) proviene únicamente del ejemplo de uso, no de una especificación formal del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero al derivar de un modelo base cuyos términos no se detallan en la información disponible, conviene verificar la licencia del modelo original Thinking Machines/Inkling-2-Mini antes de un despliegue en producción.
+- El repositorio incluye múltiples cuantizaciones (104,2 GB en total); es necesario seleccionar el fichero adecuado según la VRAM disponible.
+- No se confirma soporte de tool calling ni de agentes nativos; la etiqueta *agentic-coding* no implica que el modelo gestione por sí mismo el bucle de herramientas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/miles76/Inkling-2-Mini-Super-Coder
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo base referenciado en la model card: nokeepai/Inkling-2-Mini-Prime (no se proporciona URL directa)
+- Modelo base original: thinkingmachines/Inkling-2-Mini (no se proporciona URL directa)
+- llama.cpp (runtime y herramienta `llama-export-lora`): https://github.com/ggerganov/llama.cpp

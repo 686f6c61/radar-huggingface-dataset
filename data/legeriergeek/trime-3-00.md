@@ -2,100 +2,92 @@
 
 ## Resumen
 
-trime-3.00 es un modelo de lenguaje de 99,6 millones de parámetros entrenado desde cero por un agente de codificación autónomo (Nexus Auto sobre OpenCode) bajo la supervisión de legeriergeek. El objetivo del proyecto no es competir en capacidad, sino medir el suelo de coste de un preentrenamiento legítimo: el entrenamiento completo costó 3,00 dólares, aproximadamente 1 dólar por cada mil millones de tokens procesados. El modelo se publica con licencia Apache 2.0 y pesos en safetensors.
+trime-3.00 es un modelo de lenguaje de 99,6 millones de parametros entrenado desde cero por un agente autonomo de codificacion (Nexus Auto, ejecutandose en OpenCode) bajo la supervision de @legeriergeek. El objetivo declarado del proyecto no es competir en capacidad con modelos grandes, sino establecer el suelo de coste de un entrenamiento de preentrenamiento completo: el modelo se entreno en una unica RTX 3080 de 20 GB alquilada a 0,127 $/hora durante unas 19 horas, con un coste total de 3,00 dolares (aproximadamente 1 dolar por cada mil millones de tokens). Es, por tanto, un experimento de reproducibilidad economica y de ingenieria de bajo presupuesto.
 
-La arquitectura es un transformer decoder de estilo LLaMA con 16 capas, dimensión 640, 10 cabezas de atención de 64 dimensiones y vocabulario BPE de 32.768 tokens, con una longitud de contexto máxima de 2048 tokens. Incorpora innovaciones propias de la línea modded-nanogpt: QK-RMSNorm, MLP con activación ReLU², embeddings de entrada y salida atados y soft-capping de logits con tanh a 30. Se entrenó con 3,2 mil millones de tokens (unas 32 veces el número de parámetros, aproximadamente 1,6 veces la ratio Chinchilla) en una única RTX 3080 de 20 GB alquilada en vast.ai durante unas 19 horas.
+Arquitectonicamente es un transformer decoder-only de estilo LLaMA con 16 capas, dimension 640, 10 cabezas de atencion de 64 dimensiones, vocabulario BPE de 32.768 tokens y longitud maxima de secuencia de 2048 tokens. Incorpora varias tecnicas de la estirpe modded-nanogpt (QK-RMSNorm, MLP con ReLU al cuadrado, proyecciones residuales con inicializacion a cero, soft-capping de logits con tanh a 30 y embeddings de entrada/salida atados).
 
-Su relevancia es metodológica: demuestra que un run de preentrenamiento reproducible y con hiperparámetros canónicos puede completarse por el precio de un almuerzo, y documenta con detalle la ingeniería de bajo nivel (stream de datos determinista a nivel de byte, loss chunked para la cabeza atada, transferencia de checkpoints tolerante a proxies inestables) que hizo posible ese coste.
+El modelo se entreno con 3.200 millones de tokens (unas 32 veces el numero de parametros, aproximadamente 1,6 veces la relacion Chinchilla) sobre una mezcla de datos siguiendo la receta de SmolLM2 (FineWeb-Edu, Cosmopedia-v2, OpenWebMath y code-search-net). Es relevante ahora como referencia practica del coste minimo de un run de preentrenamiento honesto y reproducible, y como ejemplo de ingenieria de entrenamiento (checkpoints reanudables, DDP con stream de datos determinista, perdida por trozos para reducir memoria pico de 17 GB a 9,7 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder estilo LLaMA (pre-RMSNorm, RoPE, sin biases, QK-RMSNorm, MLP ReLU², softcap tanh 30, embeddings atados) |
-| Parametros totales | 99.637.888 (78,7M sin embeddings) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (máximo de secuencia) |
+| Arquitectura | Transformer decoder-only estilo LLaMA (pre-RMSNorm, RoPE, sin bias, QK-RMSNorm, MLP ReLU al cuadrado, soft-capping tanh 30, embeddings atados) |
+| Parametros totales | 99.637.888 (78,7 M sin embeddings) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2048 tokens |
 | Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | inglés (entrenado principalmente en inglés; el resto no disponible) |
+| Idiomas soportados | ingles (unico idioma declarado en los tags) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Capas / dimension | 16 capas × 640 dim, 10 cabezas × 64 dim de cabeza |
-| Vocabulario | 32.768 BPE |
-| Tokens de entrenamiento | 3,2 mil millones |
-| Hardware de entrenamiento | 1× RTX 3080 20 GB (vast.ai, 0,127 $/h) |
-| Coste de entrenamiento | 3,00 USD (~19 h a 42,9k tokens/s) |
+| Formato de pesos | safetensors (libreria transformers, con codigo personalizado `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El backbone sigue el diseño LLaMA: pre-RMSNorm, RoPE, proyecciones sin bias y embeddings de entrada/salida atados (Press & Wolf 2017), lo que libera el presupuesto de la cabeza de 21M de parámetros para invertirlo en profundidad. Sobre esa base añade QK-RMSNorm (normalización RMS por cabeza de queries y keys antes de RoPE, al estilo ViT-22B y Chameleon), MLP con activación ReLU² de dimensión 4× y dos matmuls, inicialización a cero de las proyecciones residuales de salida y soft-capping de logits con tanh a 30 para estabilidad en fp16.
+El backbone es un transformer decoder-only de 16 capas y dimension 640, con 10 cabezas de atencion de 64 dimensiones cada una. Sigue el linaje LLaMA en lo esencial (RMSNorm previo a la atencion, RoPE, ausencia de bias) y anade componentes de la estirpe modded-nanogpt: QK-RMSNorm (normalizacion RMS por cabeza de queries y keys antes de RoPE, tomada de ViT-22B y Chameleon), MLP con activacion ReLU al cuadrado de 4x dimension y dos matmuls, proyecciones residuales de salida con inicializacion a cero (DeepNet) y soft-capping de logits con tanh a 30 (Gemma 2) para estabilidad en fp16. Los embeddings de entrada y salida estan atados (Press y Wolf 2017) para destinar el presupuesto de parametros a profundidad. El vocabulario es BPE de 32.768 tokens.
 
-El entrenamiento usa un esquema de dos optimizadores: Muon (momentum 0,95, Nesterov, 5 iteraciones de Newton-Schulz, lr 0,03) sobre todas las matrices ocultas y AdamW (β 0,9/0,95, lr 1,5e-3) sobre embeddings y normalizaciones. El schedule es WSD: 250 pasos de warmup, fase estable larga y decaimiento lineal hasta 0,1× en el último 10% de los pasos. El batch es de 262.144 tokens por paso (128 ventanas), en bf16 con torch.compile y sin gradient checkpointing, con un pico de memoria de 9,7 GB. Se aplicó un currículo de longitud: el 90% de los pasos a secuencia 1024 y el 10% final a 2048 para pulir el contexto largo. En total, 12.207 pasos de optimizador sin divergencias ni OOM.
-
-Los datos siguen la receta de SmolLM2 (arXiv:2502.02737) con mezcla ponderada: FineWeb-Edu (sample-10BT) al 72%, Cosmopedia-v2 al 15%, OpenWebMath al 8% y code-search-net Python al 5%. El streaming es determinista a nivel de byte con buffer de shuffle con semilla, verificado idéntico entre dos máquinas distintas. No se documenta RLHF ni DPO.
+El entrenamiento uso 3.200 millones de tokens con un batch de 262.144 tokens por paso (128 ventanas), bf16 y `torch.compile`, sin checkpointing de gradientes, con un pico de memoria de 9,7 GB. Se empleo el esquema de dos optimizadores: Muon (momentum 0,95, Nesterov, 5 iteraciones de Newton-Schulz, lr 0,03) para las matrices ocultas y AdamW (beta 0,9/0,95, lr 1,5e-3) para embeddings y normas. El schedule fue WSD (250 pasos de warmup, fase estable larga y decaimiento lineal a 0,1x en el ultimo 10% de pasos), con 12.207 pasos de optimizador y cero divergencias. Se aplico un curriculum de longitud: el 90% de los pasos a secuencia 1024 y el 10% final a 2048 para pulir el contexto largo. La mezcla de datos sigue la receta de SmolLM2 (arXiv:2502.02737): FineWeb-Edu sample-10BT al 72%, Cosmopedia-v2 al 15%, OpenWebMath al 8% y code-search-net (Python) al 5%, con un stream de documentos determinista byte a byte verificado en dos maquinas distintas.
 
 ## Capacidades
 
-- Generación de texto en inglés con gramática coherente a nivel de frase.
-- Conocimiento factual básico (el modelo conoce, por ejemplo, la capital de Francia).
-- Razonamiento matemático elemental, favorecido por el 8% de OpenWebMath en la mezcla.
-- Generación de código Python básico, gracias al 5% de code-search-net.
-- Respuestas a preguntas simples de cultura general dentro de su ventana de 2048 tokens.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, visión ni audio.
-- Capacidad multilingüe: no disponible más allá del inglés.
+- Generacion de texto en ingles con gramatica correcta y conocimiento factual basico (el propio autor cita que conoce la capital de Francia, aunque advierte de opiniones erroneas sobre la Luna).
+- Razonamiento de nivel basico y respuesta a preguntas sencillas, limitado por su tamano de 99,6 M de parametros.
+- Generacion de codigo Python a nivel introductorio, gracias al 5% de datos de code-search-net.
+- Matematicas basicas, apoyadas por el 8% de OpenWebMath en el corpus.
+- Capacidades multilingues: no disponibles; el modelo solo declara ingles.
+- Tool calling / function calling: no disponible (no se documenta soporte).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Contexto maximo de 2048 tokens, con pulido especifico en el tramo final del entrenamiento.
 
 ## Casos de uso
 
-- Investigación sobre eficiencia de entrenamiento: sirve como referencia reproducible para estudiar el suelo de coste de un run de preentrenamiento con hiperparámetros canónicos, comparando la curva de loss frente al presupuesto en dólares.
-- Docencia y formación: permite ilustrar de principio a fin el pipeline completo (tokenizador, mezcla de datos, schedule WSD, Muon + AdamW) en un entorno de una sola GPU consumer.
-- Prototipado rápido de pipelines de inferencia: con 99,6M de parámetros y pesos safetensors, es útil para validar integraciones con transformers, vLLM o llama.cpp antes de escalar a modelos mayores.
-- Generación de texto de relleno y datos sintéticos simples: adecuado para pruebas de carga, benchmarks de throughput o generación de corpus de baja exigencia en inglés.
-- Experimentos de alineación y evaluación: al ser un modelo pequeño y de licencia permisiva, sirve como base para probar técnicas de fine-tuning, DPO o evaluación de sesgos sin coste significativo.
-- Reproducción de recetas: el modelo documenta su mezcla de datos y hiperparámetros con suficiente detalle como para replicar el run y verificar la reproducibilidad byte a byte del stream de datos.
-- Base para ablaciones arquitectónicas: su combinación de QK-RMSNorm, ReLU² y embeddings atados lo convierte en un punto de partida barato para estudiar el efecto de variaciones en cada componente.
+- Experimentos de investigacion sobre coste de entrenamiento: sirve como linea base reproducible para medir el suelo economico de un run de preentrenamiento completo (3,2 B tokens por 3 USD en una RTX 3080), util para quienes estudian eficiencia de computo.
+- Docencia y formacion en entrenamiento de LLM: el modelo y su receta completa (Muon + AdamW, WSD, curriculum de longitud, mezcla SmolLM2) permiten a estudiantes reproducir un pipeline de preentrenamiento de principio a fin con hardware de consumo.
+- Prototipado rapido de pipelines de inferencia: con 99,6 M de parametros y pesos safetensors, es adecuado para probar integraciones con transformers, servidores de inferencia o flujos de evaluacion sin coste de GPU significativo.
+- Generacion de texto de relleno y pruebas de carga: su pequeno tamano permite generar grandes volumenes de texto en CPU o GPU modesta para benchmarks de throughput y pruebas de sistemas.
+- Fine-tuning ligero y experimentos de adaptacion: al ser un modelo pequeno con licencia Apache 2.0, se puede ajustar en una sola GPU de consumo para tareas especificas de dominio en ingles (clasificacion, resumen simple, generacion de plantillas).
+- Educacion sobre limitaciones de modelos pequenos: util como ejemplo didactico de alucinacion y de los limites de conocimiento factual en modelos de menos de 100 M de parametros.
+- Base para ablaciones de arquitectura: su receta modular (QK-RMSNorm, ReLU al cuadrado, embeddings atados, soft-capping) facilita experimentos controlados sustituyendo un componente cada vez.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de entrenamiento: 42,9k tokens/s, 12.207 pasos de optimizador, pico de 9,7 GB de memoria y 19 horas de wall-clock en una RTX 3080.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 0,2 GB para los pesos (99,6M de parámetros), más overhead de activaciones y caché KV para 2048 tokens.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,1 GB; en 4 bits, menos de 0,1 GB (estimaciones teóricas, no publicadas por el autor).
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para inferencia de baja concurrencia.
-- GPU de datacenter (A100, H100) no necesarias; el modelo se entrenó en una RTX 3080 de 20 GB.
-- Opciones de despliegue: transformers (librería declarada), y por tamaño es compatible con llama.cpp, Ollama y vLLM, aunque no se documenta conversión oficial a GGUF.
-- Latencia y throughput de inferencia: no disponible.
+- VRAM estimada para inferencia: en fp16/bf16, aproximadamente 0,2 GB para los pesos (99,6 M de parametros); en fp32, unos 0,4 GB. El repo ocupa 0,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el modelo se entreno en una RTX 3080 de 20 GB, pero la inferencia no requiere nada parecido.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, GTX 1660, etc.) e incluso en CPU para inferencia interactiva.
+- Opciones de despliegue: transformers (libreria declarada, con `custom_code`), y potencialmente llama.cpp u Ollama si se generan pesos GGUF, aunque no se documenta una conversion oficial.
+- Latencia y throughput estimados: no disponibles. El dato de entrenamiento es de 42,9 mil tokens/s en una RTX 3080; la inferencia sera sustancialmente mas rapida por token, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tokens de entrenamiento | Licencia | Coste de entrenamiento |
+| Modelo | Parametros | Contexto | Tokens de entrenamiento | Licencia | Notas |
 |---|---|---|---|---|---|
-| trime-3.00 | 99,6M | 2048 | 3,2B | Apache 2.0 | 3 USD |
-| SmolLM2-135M | 135M | 8192 | 2T | Apache 2.0 | no disponible (64×H100) |
-| GPT-2 small | 124M | 1024 | ~40B | MIT | no disponible |
-| Pythia-160M | 160M | 2048 | 300B | Apache 2.0 | no disponible |
+| trime-3.00 | 99,6 M | 2048 | 3,2 B | Apache 2.0 | Entrenado por un agente autonomo por 3 USD; receta modded-nanogpt + SmolLM2 |
+| SmolLM2-135M | 135 M | 8192 (segun model card publica) | 2 T | Apache 2.0 | Referencia de la mezcla de datos; mucho mayor presupuesto de computo |
+| GPT-2 small | 124 M | 1024 | ~40 GB de texto (aprox. 9 B tokens) | MIT (pesos) | Referencia historica de modelos pequenos |
+| Pythia-70M | 70 M | 2048 | 300 B | Apache 2.0 | Suite de investigacion con checkpoints intermedios |
 
-La comparación relevante no es de capacidad sino de eficiencia: trime-3.00 usa entre tres y cuatro órdenes de magnitud menos tokens que SmolLM2-135M o Pythia-160M, con un contexto menor (2048 frente a 8192 en SmolLM2) y un coste documentado de 3 USD. Los datos de rendimiento de los modelos comparados no se incluyen aquí porque no se han proporcionado en la información disponible.
+Nota: los datos de SmolLM2-135M, GPT-2 small y Pythia-70M provienen de conocimiento general de esos modelos y no de la informacion proporcionada sobre trime-3.00; se incluyen solo como contexto comparativo y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Capacidad muy limitada: con 3,2B tokens de entrenamiento, el modelo tiene conocimiento factual superficial y fallará en tareas de razonamiento complejo, matemáticas avanzadas o código no trivial.
-- Riesgo alto de alucinación: la model card admite explícitamente que el modelo tiene "opiniones incorrectas sobre la luna, pero gramaticales"; no debe usarse en producción para tareas que requieran veracidad.
-- Contexto corto: 2048 tokens limita conversaciones multi-turno largas y el procesamiento de documentos extensos.
-- Idioma: entrenado principalmente en inglés; el rendimiento en castellano u otros idiomas no está documentado y previsiblemente será deficiente.
-- Sin alineación: no se documenta RLHF, DPO ni filtrado de seguridad, por lo que puede generar contenido sesgado, tóxico o inapropiado.
-- Sesgos de los datos: hereda los sesgos de FineWeb-Edu, Cosmopedia-v2, OpenWebMath y code-search-net, sin que se documenten mitigaciones.
-- Licencia Apache 2.0: permisiva para uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en producción.
-- Madurez: 0 descargas y 0 likes en el momento de la ficha; es un artefacto de investigación, no un modelo con validación comunitaria.
-- Autoría atípica: el modelo fue entrenado y evaluado por un agente autónomo, lo que dificulta la auditoría independiente de las decisiones tomadas durante el run.
+- Conocimiento factual muy limitado: el autor reconoce explicitamente que el modelo tiene "opiniones erroneas" sobre la Luna; es esperable una alta tasa de alucinacion en preguntas factuales.
+- Capacidad de razonamiento restringida por el tamano (99,6 M de parametros) y por el presupuesto de entrenamiento (3,2 B tokens, muy por debajo de modelos de referencia).
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- Ventana de contexto de 2048 tokens, adecuada para textos cortos pero insuficiente para documentos largos o conversaciones multi-turno extensas.
+- No se documenta soporte de tool calling, agentes ni modos especiales (thinking, vision, audio).
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no esta pensado para produccion real dada su calidad.
+- El modelo se publica con `custom_code` en transformers, lo que puede requerir confiar en codigo remoto al cargarlo (`trust_remote_code=True`); conviene auditar ese codigo antes de usarlo en entornos sensibles.
+- El autor del repo no es el autor tecnico del modelo (lo entreno un agente autonomo); la responsabilidad y el mantenimiento pueden ser limitados.
+- No hay benchmarks publicados, por lo que no se puede comparar su rendimiento de forma objetiva con alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/legeriergeek/trime-3.00
-- Perfil del autor: https://huggingface.co/legeriergeek
-- Paper de la receta de datos SmolLM2: https://arxiv.org/abs/2502.02737
-- Nexus Auto (agente de codificación): https://fireworks.ai
+- Hugging Face: https://huggingface.co/legeriergeek/trime-3.00
+- Paper de la receta de datos (SmolLM2): https://arxiv.org/abs/2502.02737
 - OpenCode (entorno del agente): https://opencode.ai
+- Fireworks AI (Nexus Auto): https://fireworks.ai
+- Perfil del autor en Hugging Face: https://huggingface.co/legeriergeek

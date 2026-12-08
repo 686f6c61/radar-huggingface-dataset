@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 111,
+  "downloads_30d": 116,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -56,6 +56,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "EU AI Act gap assessment",
+      "dataset": "EU AI Act Gap Cases",
+      "metric": "Task score, eval split",
+      "value": 0.86
+    }
+  ],
   "sources": []
 }

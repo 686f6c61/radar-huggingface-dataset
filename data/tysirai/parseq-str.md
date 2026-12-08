@@ -2,87 +2,115 @@
 
 ## Resumen
 
-PARSeq-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado en Hugging Face por el usuario tysirai bajo el identificador `tysirai/PARSeq-STR`. No es un modelo de lenguaje: es un modelo de vision especializado en transcribir texto presente en imagenes naturales (letreros, senalizacion, documentos fotografiados) a cadenas de texto. Su implementacion se distribuye como un modelo "hosted" dentro del ecosistema TysirAI, con una interfaz declarada de entrada `images` (tipo imagen) y salida `text:labels` (tipo texto por lote).
+PARSeq-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR), es decir, un sistema de vision por computador que transcribe a texto las palabras que aparecen en imagenes del mundo real: rotulos, senalizacion, matricula de vehiculos, carteles o capturas fotograficas. Lo publica el usuario tysirai en Hugging Face bajo licencia Apache-2.0 y con un total de 23.832.671 parametros, lo que lo situa en la gama ligera y apta para despliegue en produccion con recursos moderados.
 
-El modelo deriva del trabajo publicado por Bautista y Atienza en ECCV 2022, "Scene Text Recognition with Permuted Autoregressive Sequence Models" (arXiv:2207.06966), cuyo codigo original esta en el repositorio `baudm/parseq`. Los pesos incluidos en este repositorio son una conversion de la release original `parseq-bb5792a6.pt` al formato TysirAI, con verificacion de fidelidad frente a la implementacion de referencia. El recuento de parametros reportado por el archivo safetensors es de 23.832.671 (aproximadamente 23,8 millones), lo que lo situa en la gama ligera y apta para inferencia en CPU o GPU de consumo.
+El modelo resuelve el problema de convertir un recorte de imagen que contiene una palabra o linea de texto en la cadena de caracteres correspondiente. A diferencia de un modelo de lenguaje generativo, PARSeq-STR es un modelo discriminativo de vision, especializado en una unica tarea y entrenado sobre un conjunto amplio de datasets de texto en escena (COCO-Text, RCTW17, Uber-Text, ArT, LSVT, MLT19, ReCTS, TextOCR, entre otros). Su relevancia practica esta en que ofrece precisiones de palabra superiores al 97 % en varios benchmarks clasicos (IIIT5K, SVT, IC03, IC13) con un coste computacional muy bajo.
 
-La relevancia actual del modelo es practica: el reconocimiento de texto en escena sigue siendo un componente necesario en digitalizacion documental, accesibilidad, analitica de imagenes y pipelines de extraccion de informacion. PARSeq aporta una formulacion autoregresiva con permutaciones que unifica los paradigmas de decodificacion no autoregresiva y autoregresiva, y este repositorio facilita su consumo mediante una API unificada. La licencia Apache-2.0 tanto para codigo como para pesos simplifica su adopcion comercial, si bien la licencia de los datos de entrenamiento figura como desconocida.
+La ficha se basa en la informacion publicada en la model card y en el model-index del autor. No se dispone de detalles sobre la arquitectura interna ni sobre el proceso de entrenamiento mas alla de los datasets declarados, por lo que esos apartados se marcan como no disponibles cuando corresponde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder con decodificacion autoregresiva permutada (PARSeq, segun arXiv:2207.06966) |
+| Arquitectura | no disponible (modelo de reconocimiento de texto en escena; nombre PARSeq sugiere arquitectura tipo PARSeq, sin confirmar en la model card) |
 | Parametros totales | 23.832.671 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; la longitud de secuencia de salida esta acotada por la configuracion de decodificacion, no documentada en la ficha) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF, ONNX ni cuantizadas) |
-| Idiomas soportados | no disponible (el modelo predice 94 caracteres: letras en mayuscula y minuscula, digitos y puntuacion; no se declara cobertura idiomatica) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocida |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (los datasets de entrenamiento incluyen texto en latin y posiblemente multilingue, sin detalle) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocido |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 0,1 GB |
+| Tarea | str/recognition (reconocimiento de texto en escena) |
+| Libreria | tysirai |
+| Descargas | 39 |
+| Fecha de creacion | 2026-12-05 |
 
 ## Arquitectura y entrenamiento
 
-PARSeq es un modelo transformer de reconocimiento de texto en escena que combina un encoder visual con un decoder autoregresivo entrenado mediante un esquema de prediccion permutada. La innovacion central del paper es el entrenamiento con permutaciones del orden de los tokens objetivo, lo que permite que un mismo modelo opere en modo no autoregresivo (NAR) y autoregresivo (AR) sin cambios arquitectonicos, y habilita tecnicas de refinamiento iterativo. La model card de este repositorio indica que la decodificacion de fidelidad se realiza "autoregressive decoding with one refinement", es decir, una pasada autoregresiva seguida de un refinamiento.
+La model card no detalla la arquitectura interna del modelo. El identificador "PARSeq" coincide con el nombre de una familia conocida de reconocedores de texto en escena basados en transformer encoder-decoder con permutacion de secuencias, pero esta ficha no puede confirmar que el modelo herede esa arquitectura concreta, por lo que se indica como no disponible. El recuento de parametros (23,8 millones) es coherente con un reconocedor ligero, muy por debajo de los cientos de millones o miles de millones de parametros de los modelos de lenguaje.
 
-En cuanto a datos, el autor declara entrenamiento sobre COCO-Text, RCTW17, Uber-Text, ArT, LSVT, MLT19, ReCTS, TextOCR y OpenVINO, todos en split de entrenamiento. No se especifica el numero de tokens, imagenes ni la composicion exacta del dataset, ni se documenta si hubo etapas de ajuste adicionales. Los pesos de este repositorio son una conversion directa de la release oficial `parseq-bb5792a6.pt`; la fidelidad se valido comparando las salidas contra la implementacion original con tolerancias `atol=0` y `rtol=0` sobre el conjunto `fidelity`, lo que implica coincidencia exacta en la salida decodificada.
+En cuanto a los datos de entrenamiento, la model card declara el uso de COCO-Text, RCTW17, Uber-Text, ArT, LSVT, MLT19, ReCTS, TextOCR y OpenVINO. No se especifica el numero de imagenes, la composicion exacta del dataset, si hubo aumento de datos, ni si se aplicaron tecnicas de ajuste fino supervisado o preferencias. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o attention lineal, que en cualquier caso no aplicarian a un modelo de este tipo.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena: transcribe texto contenido en imagenes naturales a cadenas de texto.
-- Prediccion de 94 caracteres: letras en mayuscula y minuscula, digitos y signos de puntuacion.
-- Procesamiento por lotes: la interfaz declara entrada `images` y salida `text:labels` con dimension de lote `B`.
-- Decodificacion autoregresiva con un paso de refinamiento, segun la nota de fidelidad de la model card.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue explicita ni cobertura por idioma.
-- No se documentan capacidades de vision general, audio, thinking mode ni generacion de texto libre.
+- Reconocimiento de texto en escena: transcribe a texto el contenido de un recorte de imagen que contiene una palabra o linea de texto.
+- Manejo de texto en condiciones dificiles: los benchmarks declarados incluyen conjuntos con texto curvado, multi-orientado, artistico y de baja calidad (subconjuntos de Union14M-L).
+- Robustez ante variaciones de iluminacion, perspectiva y estilo tipografico, segun los resultados en SVT, SVTP, CUTE80 e IC15.
+- Reconocimiento de texto numerico y de matricula: el resultado en SVHN (87,46 % de precision de palabra) sugiere cierta capacidad con cadenas numericas, aunque es el benchmark con peor resultado declarado.
+- No dispone de tool calling ni function calling: es un modelo de vision, no un modelo de lenguaje.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no documentadas; los datasets MLT19 y ArT incluyen texto en varios idiomas, pero la model card no detalla que idiomas cubre el modelo final.
+- No dispone de modo thinking, vision general, audio ni otras capacidades fuera del reconocimiento de texto.
 
 ## Casos de uso
 
-- Digitalizacion de documentos fotografiados: el modelo transcribe el texto de capturas de movil o escaneres informales, adecuado por su naturaleza de reconocimiento de escena y su bajo coste computacional.
-- Lectura de senalizacion y rotulos: extraccion de texto de fotografias de calles, comercios o paneles, util en inventarios urbanos y analitica geoespacial.
-- Accesibilidad: conversion de texto presente en imagenes a texto legible por sintetizadores de voz o lectores de pantalla.
-- Extraccion de informacion en pipelines de vision: integracion como etapa OCR dentro de flujos que combinan deteccion de texto y posterior procesamiento semantico.
-- Moderacion y analitica de contenido visual: deteccion de texto incrustado en imagenes de plataformas para clasificacion o busqueda.
-- Procesamiento de documentos historicos o administrativos escaneados: transcripcion de formularios y registros con tipografia variable, apoyandose en el entrenamiento sobre datasets como RCTW17, ReCTS y LSVT.
-- Automatizacion de la entrada de datos: captura de matriculas, tickets o etiquetas en aplicaciones moviles o sistemas de logistica.
+- Digitalizacion de documentos escaneados: el modelo puede transcribir recortes de texto impreso en facturas, formularios o libros, con precision superior al 97 % en benchmarks de texto limpio como IIIT5K e IC13, lo que lo hace adecuado para pipelines de OCR por palabra.
+- Lectura de matricula y senalizacion en imagenes de trafico: su rendimiento en SVT y SVTP (97,53 % y 94,73 % de precision de palabra) lo hace util para sistemas de lectura automatica de matriculas o carteles en fotogramas de camara.
+- Extraccion de texto en capturas de pantalla y apps: con 23,8 millones de parametros y un repo de 0,1 GB, puede ejecutarse en el dispositivo o en un servidor modesto para transcribir texto de interfaces y capturas.
+- Moderacion y analisis de imagenes generadas por usuarios: permite detectar y extraer el texto incrustado en imagenes subidas a una plataforma para aplicar filtros de contenido o busqueda.
+- Indexacion y busqueda de texto en imagenes: combinado con un detector de texto, el modelo permite construir un indice de palabras presentes en un catalogo de imagenes (por ejemplo, productos o carteles) para busqueda semantica.
+- Accesibilidad: transcripcion de texto presente en fotografias para lectores de pantalla o aplicaciones de asistencia a personas con discapacidad visual, con latencia baja gracias al reducido tamano del modelo.
+- Automatizacion de inventario y logistica: lectura de etiquetas y codigos en fotos de almacen, donde el texto suele aparecer con perspectivas y orientaciones variables, cubierto por los subconjuntos multi-orientado y curvado de Union14M-L.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara una comprobacion de fidelidad frente a la implementacion original (coincidencia exacta con `atol=0` y `rtol=0` sobre el conjunto `fidelity`), sin cifras de exactitud sobre conjuntos de evaluacion publicos.
+Resultados declarados por el autor en el model-index (no verificados de forma independiente; `verified: false` en todos los casos). La metrica "1 - NED" es uno menos la distancia de edicion normalizada, donde valores mas altos indican mejor rendimiento.
+
+| Dataset | Split | Word accuracy (%) | 1 - NED (%) |
+|---|---|---|---|
+| IIIT5K | test | 98,37 | 99,62 |
+| SVT | test | 97,53 | 99,39 |
+| IC03 | test | 97,66 | 98,93 |
+| IC13 | test | 98,26 | 99,43 |
+| IC15 | test | 89,65 | 96,70 |
+| SVTP | test | 94,73 | 98,48 |
+| CUTE80 | test | 98,61 | 99,74 |
+| SVHN | test | 87,46 | 88,00 |
+| COCO-Text-V2 | valid | 81,21 | 91,36 |
+| TextZoom | test | 95,31 | 97,96 |
+| Union14M-L (curve) | benchmark_curve | 92,42 | 98,19 |
+| Union14M-L (multi-oriented) | benchmark_multi_oriented | 90,94 | 97,23 |
+| Union14M-L (artistic) | benchmark_artistic | 82,89 | no disponible en el extracto |
+
+Fuente declarada: TysirAI str board 2026.3, run 7a22922b1d7e7299 (https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 23,8 millones de parametros, mas el coste de activaciones del encoder visual; no se documenta una cifra oficial.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de memoria; el modelo es lo bastante pequeno para ejecutarse en GPUs de consumo.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier modelo con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.); no se documenta compatibilidad verificada.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/PARSeq-STR@v1")`); no se documentan exportaciones a vLLM, llama.cpp, Ollama, TGI ni ONNX.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (23,8 millones de parametros, aproximadamente 95 MB en fp32); el repo ocupa 0,1 GB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; una RTX 3060, RTX 4060 o incluso una GPU integrada moderna son suficientes. Para lotes grandes, una T4 o A10 resulta mas que suficiente.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer de los ultimos diez anos, y tambien en CPU para inferencia por imagen individual.
+- Opciones de despliegue: al ser un modelo de vision con pesos safetensors y libreria propia (`tysirai`), el despliegue depende de esa libreria. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos por recorte en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/PARSeq-STR | 23,8 M | no disponible | no disponible | Apache-2.0 | Hugging Face (repo `tysirai/PARSeq-STR`) |
-| PARSeq original (`baudm/parseq`) | no disponible en la informacion | no disponible | no disponible | Apache-2.0 (codigo) | GitHub, release v1.0.0 |
-| Alternativas STR (p. ej. TRBA, ViTSTR) | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de otros modelos de reconocimiento de texto en escena en la informacion proporcionada para establecer una comparativa con cifras verificables. Se indica a continuacion una comparativa estructural basica con alternativas conocidas del mismo ambito, sin datos de rendimiento propios:
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos competidores en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible.
+| Modelo | Parametros | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PARSeq-STR (este modelo) | 23,8 M | STR | Apache-2.0 | Hugging Face (tysirai) |
+| TrOCR (Microsoft) | no disponible en esta ficha | STR / OCR | MIT (segun version) | Hugging Face |
+| PaddleOCR (reconocedor) | variable por version | OCR / STR | Apache-2.0 | PaddlePaddle / Hugging Face |
+| EasyOCR | no disponible en esta ficha | OCR / STR | Apache-2.0 | GitHub / pip |
+
+No se han publicado resultados de benchmarks comparativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de vision especializado en STR: no es un modelo de lenguaje y no debe emplearse para generacion de texto, razonamiento o tareas conversacionales.
-- La licencia de los datos de entrenamiento figura como desconocida, lo que puede afectar a la seguridad juridica en despliegues comerciales pese a que codigo y pesos sean Apache-2.0.
-- El conjunto de caracteres esta limitado a 94 simbolos (letras, digitos y puntuacion); no se documenta cobertura de alfabetos no latinos ni de caracteres acentuados o diacriticos.
-- La evaluacion declarada compara palabras en minuscula y sin puntuacion, por lo que el rendimiento real con mayusculas o signos puede diferir.
-- Riesgo de error en imagenes con baja resolucion, tipografias deformadas, oclusiones o perspectivas extremas, comun en todos los sistemas STR.
-- No se documentan sesgos especificos ni evaluaciones de robustez fuera de los conjuntos de entrenamiento.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion independiente por la comunidad.
-- La fecha de creacion del repositorio (2026-12-05) es posterior a la fecha de publicacion del paper de referencia; conviene verificar la integridad y procedencia de los pesos antes de usarlos en produccion.
+- Todos los resultados de benchmarks estan marcados como no verificados (`verified: false`) y proceden del propio autor; deben tomarse como indicativos hasta una evaluacion independiente.
+- El rendimiento cae de forma notable en texto en escena natural y no controlado: 81,21 % de precision de palabra en COCO-Text-V2 y 82,89 % en el subconjunto artistico de Union14M-L, frente a mas del 97 % en conjuntos de texto limpio.
+- El resultado en SVHN (87,46 %) sugiere menor fiabilidad con cadenas puramente numericas, relevante si se usa para matriculas o codigos.
+- No se documentan los sesgos del modelo ni la composicion demografica o linguistica de los datos de entrenamiento; la licencia de los datos de entrenamiento figura como desconocida, lo que es un riesgo para uso comercial en determinadas jurisdicciones.
+- Riesgo de alucinacion: como todo reconocedor, puede producir transcripciones plausibles pero incorrectas en imagenes borrosas, con oclusiones o con tipografias no vistas.
+- Cobertura de idiomas no documentada: no se puede garantizar el rendimiento en alfabetos no latinos ni en idiomas concretos.
+- Dependencia de la libreria `tysirai`: al no estar integrado en ecosistemas estandar como transformers, la integracion en produccion requiere adaptar el codigo o envolver el modelo.
+- Modelo con muy poca traccion (39 descargas, 0 likes en el momento de la consulta), por lo que la comunidad y el soporte son limitados.
+- La licencia Apache-2.0 cubre codigo y pesos, pero no aclara la licencia de los datos de entrenamiento, lo que conviene revisar antes de un despliegue comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/PARSeq-STR
-- Paper: Bautista and Atienza, "Scene Text Recognition with Permuted Autoregressive Sequence Models", ECCV 2022: https://arxiv.org/abs/2207.06966
-- Codigo original: https://github.com/baudm/parseq
-- Pesos originales: https://github.com/baudm/parseq/releases/download/v1.0.0/parseq-bb5792a6.pt
+- Resultados del leaderboard declarados por el autor: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Paper de referencia citado en los tags (arXiv:2207.06966): https://arxiv.org/abs/2207.06966
+- No se han encontrado en la informacion proporcionada otros enlaces a blogs, repositorios o demos del autor.

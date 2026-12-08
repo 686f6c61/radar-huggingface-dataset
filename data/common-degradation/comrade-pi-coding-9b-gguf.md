@@ -2,106 +2,88 @@
 
 ## Resumen
 
-Comrade Pi Coding 9B es un modelo de lenguaje publicado por el usuario common-degradation en Hugging Face, distribuido principalmente en formato GGUF y orientado a tareas educativas y de asistencia local. Según su model card, está construido sobre la familia Qwen y ha sido ajustado dentro del proyecto Comrade Pi para ayudar a preparar clases, explicar conceptos, generar ejercicios y reescribir textos. El modelo declara soporte para ruso e inglés.
+Comrade Pi Coding 9B es un modelo de generacion de texto de aproximadamente 9.000 millones de parametros, publicado por el usuario common-degradation bajo el identificador `comrade-pi-coding-9b-gguf`. Segun la model card, se trata de un ajuste fino del familia Qwen orientado a tareas educativas: preparacion de clases, explicacion de conceptos, generacion de ejercicios y asistencia general para docentes, estudiantes y usuarios no tecnicos. A pesar del sufijo "coding" en el nombre, la model card lo presenta principalmente como asistente educativo y de proposito general en ruso e ingles.
 
-El modelo tiene 8.953.803.264 parámetros totales, lo que lo sitúa en la clase de 9B, y el repositorio ocupa 5,6 GB. Su propuesta principal es ejecutarse en un ordenador personal mediante Ollama o llama.cpp, sin necesidad de conexión permanente a internet una vez descargado. La model card está escrita en ruso y está pensada para docentes, estudiantes, padres y usuarios sin conocimientos de programación.
+El modelo se distribuye exclusivamente en formato GGUF, con un repositorio de 5,6 GB, lo que sugiere cuantizaciones de 4-5 bits para los 8.953.803.264 parametros reportados en safetensors. Esta pensado para ejecucion local mediante Ollama u otros runners de GGUF, con un contexto configurado de 8192 tokens en el ejemplo de Modelfile. La licencia es bigscience-openrail-m, que impone restricciones de uso (incluida la clausula de uso responsable y limitaciones para ciertos fines comerciales o de alto riesgo).
 
-La información disponible no incluye benchmarks, detalles de arquitectura interna, composición del dataset de entrenamiento ni resultados de evaluación. La licencia figura como "other", por lo que los términos de uso comercial deben revisarse antes de adoptarlo en producción. A fecha de la información disponible, el repositorio registra 0 descargas y 0 likes, sin validación independiente conocida.
+Su relevancia actual radica en la proliferacion de modelos pequenos ajustados para nichos concretos (aqui, educacion en ruso) y desplegables en hardware de consumo. No obstante, la informacion publica es escasa: no hay benchmarks, no se detalla la composicion del dataset de ajuste ni el proceso de entrenamiento, y la model card esta redactada en ruso con un enfoque divulgativo mas que tecnico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en la familia Qwen; arquitectura interna exacta no disponible |
-| Parámetros totales | 8.953.803.264 (~8,95B) |
-| Longitud de contexto | No se especifica la máxima nativa; el ejemplo de Ollama configura `num_ctx 8192` |
-| Tipos de cuantización | GGUF; no se detallan variantes concretas |
-| Idiomas soportados | Ruso (`ru`) e inglés (`en`), según los metadatos; no se lista español |
-| Licencia | `other`; no se detallan permisos de uso comercial |
-| Formato de pesos | GGUF; no se confirma la disponibilidad de safetensors en el repositorio |
-| Tamaño del repositorio | 5,6 GB |
-| Pipeline declarado | `text-generation` |
-| Fecha de publicación | 2026-10-17 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer decoder-only (derivado de la familia Qwen; detalles no disponibles) |
+| Parametros totales | 8.953.803.264 (~8,95 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens (segun el Modelfile de ejemplo; no se especifica el maximo nativo) |
+| Tipos de cuantizacion | GGUF (cuantizaciones concretas no listadas; repo de 5,6 GB) |
+| Idiomas soportados | Ruso (ru) e ingles (en), segun la model card |
+| Licencia | bigscience-openrail-m |
+| Formato de pesos | GGUF (no se publican safetensors en el repo, aunque el dato de parametros proviene de safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo deriva de la familia Qwen y que ha sido adicionalmente ajustado en el marco del proyecto Comrade Pi. No se especifica la versión base de Qwen, el número de capas, la dimensión oculta, el tipo de atención ni si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida. Tampoco se documenta si el ajuste se realizó mediante instrucciones supervisadas, RLHF, DPO u otra técnica.
+La model card indica que el modelo se basa en la familia Qwen y fue "adicionalmente ajustado" dentro del proyecto Comrade Pi, sin especificar la variante base exacta (Qwen2, Qwen2.5 u otra), el numero de tokens de ajuste, la composicion del dataset ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se documentan innovaciones arquitectonicas propias: se trata, por la informacion disponible, de un fine-tuning estandar sobre un transformer decoder-only.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de datos sintéticos o las fases de alineación. La model card se centra en el uso práctico del modelo y en instrucciones para ejecutarlo con Ollama, incluyendo un `Modelfile` de ejemplo con `num_ctx 8192` y `temperature 0.3`. No se describen innovaciones técnicas adicionales como decodificación especulativa, atención lineal o modos de razonamiento explícito.
+No hay datos publicados sobre el corpus de entrenamiento, la mezcla de idiomas (aunque se declaran ru y en), el proceso de alineacion ni evaluaciones de calidad. La unica informacion operativa concreta es la recomendacion de usar `num_ctx 8192` y `temperature 0.3` en Ollama, lo que sugiere un uso conversacional con contexto moderado y baja creatividad.
 
 ## Capacidades
 
-- Generación de texto conversacional en ruso e inglés.
-- Planificación de clases: elaboración de planes de lección, preguntas de discusión y tareas.
-- Creación de ejercicios y materiales educativos con distintos niveles de dificultad.
-- Explicación de conceptos complejos con lenguaje adaptado a la edad o al nivel del estudiante.
-- Resumen y reescritura de textos, incluyendo la simplificación de comunicaciones escolares.
-- Generación de ideas para proyectos, presentaciones y actividades educativas.
-- Apoyo básico a la programación: explicación de conceptos y ejemplos de código sencillos.
-- Ejecución local mediante GGUF y Ollama, sin conexión permanente a internet tras la descarga.
-- Tool calling o function calling: no documentado.
-- Uso como agente o razonamiento multi-paso: no documentado.
-- Vision, audio o modo "thinking": no documentado.
-- Capacidades multilingües limitadas, según la información disponible, a ruso e inglés.
+- Generacion de texto conversacional en ruso e ingles.
+- Asistencia educativa: planes de clase, preguntas de evaluacion, ejercicios de dificultad variable, resumenes y adaptacion de explicaciones por edad y nivel.
+- Explicacion de conceptos complejos con ejemplos cotidianos y desglose paso a paso.
+- Redaccion y edicion de textos: cartas, anuncios, resumenes y simplificacion de lenguaje.
+- Generacion de ideas: proyectos, actividades, presentaciones y planificacion.
+- Nociones basicas de programacion y explicacion de conceptos tecnicos (segun la model card, sin requerir conocimientos de programacion por parte del usuario).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito (etiquetas think).
 
 ## Casos de uso
 
-- Planificación de clases para docentes: el modelo puede generar un plan de lección con objetivos, explicación, preguntas y deberes. Es adecuado para prototipos rápidos en ruso o inglés y para entornos donde se quiera evitar enviar material educativo a servicios en la nube.
-- Generación de evaluaciones y ejercicios: permite crear cuestionarios, problemas y actividades de distinto nivel a partir de un tema concreto. Su tamaño de 9B y su formato GGUF facilitan ejecutarlo en un portátil con 16 GB de RAM.
-- Explicaciones adaptadas a estudiantes y familias: se le puede pedir que explique un concepto como las fracciones a un niño de 10 años, con ejemplos cotidianos. Es útil como borrador que el docente revisa antes de usarlo en el aula.
-- Reescritura de comunicaciones escolares: puede transformar un anuncio complejo en un texto breve y claro para familias. El contexto de ejemplo de 8.192 tokens permite procesar documentos moderadamente largos en una sola conversación.
-- Ideación de proyectos educativos: sirve para proponer actividades de bajo presupuesto, temas de debate o proyectos de ciencia escolar. Es un uso de baja criticidad donde la creatividad del modelo aporta valor sin requerir precisión factual estricta.
-- Apoyo al estudio autónomo: estudiantes pueden usarlo para repasar materia y generar preguntas de autoevaluación. Al ejecutarse localmente, reduce la dependencia de conexión y permite trabajar con material propio.
-- Introducción a la programación para principiantes: puede explicar bucles, funciones o estructuras básicas con ejemplos sencillos. No obstante, no hay benchmarks de código publicados que permitan recomendarlo para tareas de ingeniería de software en producción.
-- Despliegue local con privacidad: centros educativos o usuarios individuales pueden ejecutarlo con Ollama en equipos de 16 GB de RAM, manteniendo las conversaciones fuera de servicios externos.
+- Preparacion de clases por docentes: el modelo genera planes de leccion, preguntas de discusion y deberes a partir de un tema y un curso, apoyandose en sus 8192 tokens de contexto para incorporar material de referencia en el prompt.
+- Explicaciones adaptadas a nivel: reformular conceptos (fracciones, ciclo del agua) para edades concretas, util para padres y tutores que necesitan material divulgativo.
+- Generacion de ejercicios y material didactico: crear bancos de preguntas y actividades con presupuesto limitado, un escenario habitual en entornos escolares con pocos recursos.
+- Asistencia a estudiantes en repaso: resumir apuntes y resolver dudas paso a paso en local, sin enviar datos a servicios en la nube, lo que reduce riesgos de privacidad para menores.
+- Redaccion administrativa escolar: reescribir comunicados para familias, acortar y simplificar textos, manteniendo un tono adecuado.
+- Despliegue local en aulas u ordenadores personales: al distribuirse en GGUF y funcionar con Ollama, permite uso sin conexion permanente y sin coste por token, adecuado para centros con conectividad limitada.
+- Introduccion a la IA local: servir como primer modelo para usuarios no tecnicos que quieran experimentar con LLM en su equipo, dado el caracter didactico de la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K, evaluación multilingüe ni comparativas de rendimiento con otros modelos. Tampoco se documentan latencia, throughput ni resultados de pruebas humanas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, orientativa y no confirmada por el autor: una cuantización Q4 de 9B suele ocupar unos 5,5 GB de pesos y requerir aproximadamente 7-9 GB de VRAM en total, dependiendo del contexto y del runtime.
-- Una cuantización Q8 requeriría del orden de 9,5 GB solo para los pesos y aproximadamente 11-13 GB de VRAM en total.
-- En FP16, los pesos ocuparían unos 18 GB y el sistema necesitaría alrededor de 20-22 GB de VRAM.
-- La model card recomienda 16 GB de RAM como punto de partida para una versión cuantizada compacta. Con 8 GB de RAM el funcionamiento puede ser limitado o lento; por debajo de 8 GB no se garantiza.
-- GPU de consumo: una RTX 3060 de 12 GB, una RTX 4060 Ti de 16 GB o una RTX 4070 de 12 GB deberían poder ejecutar cuantizaciones Q4 con contexto moderado. Una RTX 4090 de 24 GB permitiría Q8 o contextos mayores.
-- GPU de 8 GB: puede intentarse una cuantización Q4 con contexto reducido o descarga parcial a CPU, pero el rendimiento y la estabilidad dependerán del runtime.
-- Apple Silicon con memoria unificada de 16 GB: opción razonable para cuantizaciones Q4 mediante Ollama o llama.cpp.
-- Despliegue documentado: Ollama es la vía principal descrita en la model card. También son opciones habituales llama.cpp, LM Studio y text-generation-webui.
-- vLLM con soporte GGUF no está confirmado para este modelo concreto. TGI no se documenta como opción para GGUF.
+- VRAM/RAM estimada: la model card recomienda 16 GB de RAM como punto de partida para una cuantizacion compacta; con 8 GB el rendimiento puede ser limitado o lento. Para GPU, una cuantizacion Q4 de ~9 B ocupa en torno a 5-6 GB, por lo que encaja en GPUs de 8 GB o mas, aunque no se publican cifras oficiales.
+- GPU recomendadas: no disponibles de forma oficial; por tamano, cabria en RTX 3060/4060 de 8-12 GB, RTX 4090, A100 o H100, pero sin datos de rendimiento publicados.
+- Cabe en GPU de consumo: si, previsiblemente en modelos con 8 GB o mas de VRAM usando cuantizaciones de 4 bits; no confirmado por el autor.
+- Opciones de despliegue: Ollama (metodo documentado en la model card), llama.cpp y otros runners compatibles con GGUF. vLLM y TGI no se mencionan y su soporte GGUF es limitado o experimental.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se puede comparar el rendimiento porque no hay benchmarks publicados para Comrade Pi Coding 9B. La siguiente tabla compara únicamente especificaciones y disponibilidad.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Comrade Pi Coding 9B | ~8,95 B | 8192 (config. ejemplo) | ru, en | bigscience-openrail-m | GGUF |
+| Qwen2.5-7B-Instruct | 7,6 B | 32.768 nativo (hasta 131.072 con RoPE) | multilingue (29+) | Apache 2.0 | safetensors, GGUF |
+| Llama 3.1 8B Instruct | 8,0 B | 131.072 | multilingue (8 oficiales) | Llama 3.1 Community License | safetensors, GGUF |
+| Gemma 2 9B IT | 9,2 B | 8192 | multilingue | Gemma Terms of Use | safetensors, GGUF |
 
-| Modelo | Parámetros | Contexto | Licencia | Formatos | Idiomas |
-|---|---:|---:|---|---|---|
-| Comrade Pi Coding 9B | ~8,95B | No disponible; ejemplo de 8.192 tokens | `other` | GGUF | Ruso e inglés |
-| Qwen2.5-7B-Instruct | ~7,61B | 128K | Apache 2.0 | Safetensors, GGUF | Multilingüe |
-| Llama 3.1 8B-Instruct | ~8,03B | 128K | Licencia comunitaria Llama 3.1 | Safetensors, GGUF | Varios idiomas, incluido español |
-| Mistral 7B-Instruct v0.3 | ~7,25B | 32K | Apache 2.0 | Safetensors, GGUF | Principalmente inglés |
-
-La comparación de rendimiento con estas alternativas no está disponible. Comrade Pi Coding 9B se diferencia por su orientación educativa declarada, su distribución en GGUF y su enfoque en ruso e inglés, pero carece de evaluación pública que permita situarlo frente a modelos con benchmarks conocidos.
+La comparativa se limita a parametros, contexto, licencia y disponibilidad, ya que no hay benchmarks publicados de Comrade Pi. Frente a Qwen2.5-7B-Instruct o Llama 3.1 8B, Comrade Pi ofrece una licencia mas restrictiva, menor contexto documentado y ausencia de evaluaciones, a cambio de un ajuste especifico para educacion en ruso y una puesta en marcha simplificada via Ollama.
 
 ## Limitaciones y advertencias
 
-- La licencia figura como `other`; no se especifican permisos de uso comercial, redistribución o modificación. Es imprescindible revisar los términos antes de usarlo en producción.
-- No hay benchmarks publicados ni validación independiente. El repositorio registra 0 descargas y 0 likes en la información disponible.
-- No se especifica la versión base de Qwen ni el proceso de ajuste, lo que dificulta reproducir o auditar el modelo.
-- La longitud máxima de contexto no está confirmada. El valor de 8.192 tokens aparece como configuración de ejemplo en Ollama, no necesariamente como límite nativo.
-- Los idiomas declarados son ruso e inglés. No se lista español, por lo que su rendimiento en castellano no está garantizado.
-- Riesgo de alucinación inherente a los modelos de lenguaje. En contextos educativos, cualquier contenido factual debe ser revisado por un docente o experto.
-- No se documentan sesgos conocidos, pero al estar orientado a ruso e inglés puede reflejar sesgos culturales y lingüísticos de esos contextos.
-- El nombre incluye "coding", pero la model card se centra en educación y no se aportan benchmarks de código. No es recomendable para tareas de programación en producción sin evaluación previa.
-- No se documenta soporte de tool calling, function calling, agentes o razonamiento multi-paso.
-- El modelo se distribuye principalmente en GGUF; no se confirma la disponibilidad de pesos completos en safetensors.
-- La fecha de publicación y la ausencia de métricas de adopción aconsejan tratarlo como un experimento o prototipo, no como un modelo validado para despliegues críticos.
+- Ausencia total de benchmarks y de documentacion sobre el dataset de ajuste: no es posible verificar la calidad ni el grado de alineacion del modelo.
+- Riesgo de alucinacion: al ser un modelo pequeno ajustado para conversacion educativa, puede generar hechos, fechas o referencias incorrectas; requiere supervision en contextos academicos.
+- Sesgos desconocidos: no se documenta ninguna evaluacion de sesgos, toxicidad ni seguridad, lo que es especialmente sensible en un producto dirigido a menores y docentes.
+- Cobertura linguistica limitada: solo se declaran ruso e ingles; el rendimiento en castellano no esta garantizado ni evaluado.
+- Contexto moderado: el ejemplo usa 8192 tokens; prompts con material extenso pueden truncarse si no se ajusta `num_ctx`.
+- Licencia bigscience-openrail-m: incluye clausulas de uso responsable y restricciones que pueden afectar a determinados usos comerciales o de alto riesgo; conviene revisar los terminos antes de integrarlo en produccion.
+- Nombre potencialmente enganoso: el sufijo "coding" no se corresponde con un enfoque principal en programacion segun la propia model card.
+- Trazabilidad limitada: autor con pocas descargas (145) y sin likes, sin paper ni repositorio de entrenamiento asociado.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/common-degradation/comrade-pi-coding-9b-gguf
-- Ollama, runtime recomendado en la model card: https://ollama.com/
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la búsqueda web proporcionada. Las coincidencias obtenidas para el término "common" no están relacionadas con este modelo.
+- Modelo en Hugging Face: https://huggingface.co/common-degradation/comrade-pi-coding-9b-gguf
+- Ollama (runtime recomendado por el autor): https://ollama.com/
+- Familia Qwen (base declarada, sin variante especificada): https://huggingface.co/Qwen
+- Licencia BigScience OpenRAIL-M: https://huggingface.co/spaces/BigScience/BLOOM-OpenRAIL-M-Discussion

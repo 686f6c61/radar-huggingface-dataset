@@ -2,87 +2,101 @@
 
 ## Resumen
 
-SPECTER2 proximity (ONNX) es una exportación a formato ONNX del modelo SPECTER2 de Allen Institute for AI, concretamente la variante con el adaptador *proximity* activado. SPECTER2 es un modelo de embeddings para documentos científicos, entrenado sobre enlaces de citas bibliográficas, que produce representaciones vectoriales de 768 dimensiones optimizadas para tareas de similitud entre documentos y recuperación de vecinos más cercanos. Este repositorio concreto, publicado por el usuario zuliaio, integra el adaptador directamente en el grafo ONNX, de modo que puede cargarse con ONNX Runtime sin necesidad de la librería `adapters`.
+SPECTER2 proximity (ONNX) es una exportación a formato ONNX del modelo SPECTER2 de Allen AI con el adaptador de proximidad activado. SPECTER2 es un encoder basado en BERT entrenado para generar embeddings de documentos científicos a partir de enlaces de citación, de modo que artículos que se citan entre sí quedan próximos en el espacio vectorial. El adaptador de proximidad es la variante optimizada para similitud documento-documento y recuperación por vecinos más cercanos.
 
-El modelo se basa en `allenai/specter2_base`, un transformer BERT-base de 12 capas con 768 unidades ocultas, y añade un adaptador de tipo Pfeiffer bottleneck entrenado específicamente para proximidad entre documentos. La exportación se realizó con ONNX opset 17 en precisión fp32, y el grafo resultante acepta `input_ids`, `attention_mask` y `token_type_ids`, devolviendo `last_hidden_state`. El pooling (CLS) y la normalización L2 deben aplicarse externamente. El modelo está pensado para su uso en pipelines de búsqueda y recomendación científica, y es el que emplea el motor de búsqueda Zulia como `KnownEmbeddingModel.SPECTER2`.
+Este repositorio, publicado por zuliaio, existe para permitir cargar el modelo con ONNX Runtime sin depender de la librería Python `adapters`. El autor lo utiliza en su motor de búsqueda Zulia como `KnownEmbeddingModel.SPECTER2`. La relevancia práctica es que elimina una dependencia frágil en producción y ofrece un artefacto único y portable, con variantes fp32 y fp16, verificado numéricamente contra la implementación en PyTorch.
 
-La relevancia de esta versión ONNX radica en su portabilidad: al eliminar la dependencia de la librería `adapters`, se puede desplegar en entornos de producción con ONNX Runtime, ya sea en CPU o GPU, con un tamaño de repositorio de 0,4 GB. La licencia es Apache 2.0, sin cambios respecto al modelo original.
+El modelo no genera texto: es un extractor de características que devuelve un vector de 768 dimensiones por documento. La arquitectura subyacente es BERT base con un adaptador de cuello de botella Pfeiffer, contexto máximo de 512 tokens y entrenamiento exclusivamente en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT-base (12 capas, 768 hidden, 12 cabezas) con adaptador Pfeiffer bottleneck |
-| Parametros totales | no disponible (basado en BERT-base, ~110M, sin confirmar) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | BERT base con adaptador Pfeiffer (bottleneck) de proximidad, exportado a ONNX (opset 17) |
+| Parametros totales | no disponible (repo de 0,7 GB; base BERT base ~110 M más adaptador) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | fp32 (ONNX opset 17) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | float32 (model.onnx) y float16 con entradas/salida float32 (model_fp16.onnx) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (model.onnx) |
+| Formato de pesos | ONNX (model.onnx, model_fp16.onnx); tokenizer de Transformers |
+| Dimension del embedding | 768 |
+| Pooling | CLS (posición 0) + normalización L2, fuera del grafo |
+| Entradas del grafo | input_ids, attention_mask, token_type_ids |
+| Salida del grafo | last_hidden_state |
+| Libreria | onnxruntime |
 
 ## Arquitectura y entrenamiento
 
-SPECTER2 es un modelo basado en la arquitectura BERT, preentrenado sobre títulos y resúmenes de artículos científicos utilizando enlaces de citas como señal de supervisión. El modelo base `allenai/specter2_base` se entrena con una pérdida de contraste entre documentos que se citan mutuamente, de modo que los embeddings resultantes capturan relaciones semánticas y temáticas entre publicaciones. Sobre esta base, el adaptador *proximity* se entrena adicionalmente para optimizar la similitud coseno entre pares de documentos relacionados, lo que lo hace especialmente adecuado para tareas de recuperación y agrupación.
+El modelo base es `allenai/specter2_base`, un transformer encoder tipo BERT. Sobre él se activa el adaptador de proximidad de `allenai/specter2`, un adaptador de cuello de botella Pfeiffer insertado en las capas del encoder. El entrenamiento original de SPECTER2 se realizó con señal de citación: los documentos que se citan mutuamente se atraen en el espacio de embeddings, lo que produce representaciones útiles para recuperación científica. El adaptador de proximidad se especializa en similitud documento-documento y búsqueda por vecinos más cercanos.
 
-En esta exportación ONNX, el adaptador se fusiona directamente en el grafo del modelo. El proceso de exportación, documentado en el script `export_specter2_onnx.py`, carga el modelo base y el adaptador desde Hugging Face, traza el grafo completo, verifica que las salidas coinciden con el modelo PyTorch original dentro de tolerancia de coma flotante y escribe el archivo `model.onnx`. No se modificó ningún peso; el adaptador queda integrado como capas adicionales dentro del grafo. El modelo espera la entrada en el formato `title[SEP]abstract`, con una longitud máxima de 512 tokens, y devuelve `last_hidden_state`; el usuario debe aplicar pooling sobre la posición 0 (CLS) y normalizar L2 para obtener el embedding final.
+La exportación a ONNX traza el forward completo, incluidos los pesos del adaptador, con opset 17 en fp32. No se modificó ningún peso: las salidas coinciden con el modelo PyTorch dentro de la tolerancia de coma flotante. La variante fp16 aplica primero el optimizador de transformers de ONNX Runtime (fusión de SkipLayerNormalization y BiasGelu) y después la conversión a float16 manteniendo entradas y salida en float32, de forma que es un reemplazo directo en el código cliente. El script `export_specter2_onnx.py` reproduce el artefacto y `convert_fp16.py` genera la variante fp16.
 
 ## Capacidades
 
-- Generacion de embeddings de documentos cientificos: produce vectores de 768 dimensiones a partir de titulo y resumen.
-- Similitud entre documentos: el adaptador proximity optimiza la similitud coseno, permitiendo comparar papers por cercania semantica.
-- Recuperacion de vecinos mas cercanos: adecuado para busquedas por similitud en grandes corpus de literatura cientifica.
-- Clasificacion de citas: puede utilizarse para predecir si dos articulos se citaran entre si, gracias al entrenamiento basado en enlaces de citas.
-- Extraccion de caracteristicas: al ser un modelo de tipo feature-extraction, sirve como base para tareas downstream como agrupacion, recomendacion o deduplicacion.
-- Multilingue: no, solo soporta ingles.
+- Generación de embeddings de documentos científicos: devuelve un vector de 768 dimensiones por entrada.
+- Similitud documento-documento mediante producto escalar o coseno sobre embeddings normalizados.
+- Recuperación por vecinos más cercanos (nearest-neighbor retrieval) en índices vectoriales.
+- Extracción de características (pipeline `feature-extraction`) para texto en inglés.
+- Procesamiento de pares título y resumen unidos por el token separador: `title[SEP]abstract`.
+- Inferencia en CPU y GPU mediante ONNX Runtime, sin la librería `adapters`.
+- No soporta generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Busqueda semantica en repositorios de articulos cientificos: el modelo puede indexar titulos y resumenes de papers y responder a consultas en lenguaje natural devolviendo los documentos mas relevantes por similitud coseno. Su ventana de 512 tokens es suficiente para capturar el contenido completo de titulo y resumen.
-- Recomendacion de literatura relacionada: dado un articulo de referencia, se pueden calcular los embeddings de todos los papers de un corpus y recomendar los mas cercanos, aprovechando el entrenamiento con citas que agrupa tematicamente.
-- Deteccion de duplicados o plagio: al comparar embeddings de documentos, se pueden identificar articulos con contenido muy similar, incluso si el texto difiere superficialmente.
-- Organizacion de bibliotecas digitales: permite agrupar colecciones de papers por temas o lineas de investigacion mediante clustering sobre los embeddings generados.
-- Construccion de grafos de citas: los embeddings pueden alimentar sistemas que predicen futuras citas o que analizan la estructura de la literatura cientifica.
-- Integracion en pipelines de produccion con ONNX Runtime: al ser un unico archivo ONNX, se puede desplegar en servidores con vLLM, TGI o directamente con ONNX Runtime, sin dependencias adicionales de la libreria `adapters`.
+- Búsqueda semántica de literatura científica: indexar títulos y resúmenes como embeddings de 768 dimensiones y recuperar los artículos más próximos a una consulta o a un artículo semilla, aprovechando que el modelo fue entrenado con señal de citación.
+- Sistemas de recomendación de papers: calcular la similitud entre el perfil de un investigador (media de embeddings de sus publicaciones) y el corpus disponible para sugerir lecturas afines.
+- Deduplicación y agrupación de registros bibliográficos: detectar entradas repetidas en repositorios institucionales comparando embeddings con umbral de coseno, útil porque el adaptador de proximidad está optimizado para similitud directa.
+- Construcción de grafos de conocimiento científico: enlazar artículos relacionados por similitud vectorial cuando los metadatos de citación están incompletos, como complemento a los enlaces explícitos.
+- Revisión sistemática asistida: agrupar por temática miles de resúmenes recuperados de PubMed o arXiv antes de la criba manual, reduciendo el volumen que revisa el equipo.
+- Servicio de embeddings en producción: desplegar `model_fp16.onnx` en GPU para un endpoint de vectorización de documentos; el autor reporta 1,58 veces más velocidad que fp32 en una RTX A6000 con TF32 por defecto, con coseno mínimo de 0,9999986 sobre 2.932 textos.
+- Re-ranking en pipelines de búsqueda académica: reordenar los resultados de un motor léxico (BM25) recalculando la similitud semántica con este modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo base SPECTER2 fue evaluado en el benchmark SciRepEval, pero no se proporcionan metricas concretas para esta exportacion ONNX. Se recomienda consultar el repositorio original de SPECTER2 para datos de rendimiento del modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una verificación de equivalencia numérica de la exportación, no métricas de calidad de recuperación:
+
+| Prueba | Resultado |
+|---|---|
+| Equivalencia fp16 frente a fp32 (2.932 textos en inglés, 512 tokens, batch 2) | Coseno mínimo 0,9999986; coseno medio 0,9999995 |
+| Aceleración fp16 frente a fp32 | 1,58x en NVIDIA RTX A6000, ONNX Runtime 1.21.1, TF32 por defecto |
+| Reproducibilidad del artefacto fp16 | Byte a byte con onnx 1.23.2 y onnxruntime 1.31.1 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32, dado el tamano del modelo (0,4 GB de pesos). En CPU, el uso de memoria RAM es similar.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, como una NVIDIA GTX 1050 Ti o superior. En GPU, ONNX Runtime puede acelerar la inferencia, aunque para un modelo de este tamano la CPU es suficiente para la mayoria de casos.
-- Compatibilidad con GPU de consumo: si, cabe en cualquier GPU moderna, incluidas las de gama baja.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), tambien se puede servir con FastAPI o mediante herramientas como vLLM (aunque vLLM esta pensado para modelos generativos, no para embeddings). Para embeddings, se puede usar ONNX Runtime directamente o a traves de librerias como `optimum` o `transformers` con el backend ONNX.
-- Latencia y throughput estimados: no disponibles. Para un modelo BERT-base, la inferencia en CPU suele tardar entre 10 y 50 ms por documento, dependiendo del hardware y la longitud del texto.
+- VRAM estimada: el repo ocupa 0,7 GB, lo que sugiere pesos fp32 de aproximadamente 0,4-0,5 GB; en fp16 la huella se reduce a la mitad. Con batch pequeño la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: RTX A6000 (verificada por el autor), A100 y H100 para alto throughput; RTX 4090, 3090 o 4060 Ti son suficientes para uso interactivo.
+- CPU: la variante fp32 funciona en CPU con ONNX Runtime; la fp16 es "mucho más lenta" en CPU según el autor y debe reservarse para CUDA.
+- Despliegue: ONNX Runtime (CPU o CUDA), con el tokenizer servido desde Transformers. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de este tipo.
+- Latencia y throughput: no disponible salvo el dato relativo de 1,58x de fp16 frente a fp32 en RTX A6000. El procesamiento es por lotes de 2 en la prueba del autor, lo que no permite extrapolar cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension embedding | Licencia | Formato |
-|---|---|---|---|---|---|
-| SPECTER2 proximity (ONNX) | ~110M (estimado) | 512 | 768 | Apache 2.0 | ONNX |
-| SPECTER2 base (PyTorch) | ~110M | 512 | 768 | Apache 2.0 | PyTorch |
-| SciBERT | ~110M | 512 | 768 | Apache 2.0 | PyTorch |
-| SPECTER original | ~110M | 512 | 768 | Apache 2.0 | PyTorch |
-
-La principal diferencia de esta version ONNX es la portabilidad: elimina la dependencia de la libreria `adapters` y permite cargar el modelo directamente con ONNX Runtime. En cuanto a rendimiento, no se dispone de comparativas directas, pero el modelo base SPECTER2 supera a SciBERT en tareas de similitud de documentos cientificos segun el paper original.
+| Modelo | Parametros | Contexto | Dimension | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| zuliaio/specter2-proximity-onnx | no disponible (BERT base + adaptador) | 512 | 768 | Apache 2.0 | ONNX | Adaptador de proximidad incluido; sin dependencia de `adapters` |
+| allenai/specter2 (original) | BERT base + adaptadores | 512 | 768 | Apache 2.0 | safetensors/PyTorch | Requiere la librería `adapters` y seleccionar el adaptador en tiempo de ejecución |
+| allenai/specter2_base | BERT base (~110 M) | 512 | 768 | Apache 2.0 | safetensors/PyTorch | Sin adaptador; embeddings menos especializados en similitud documento-documento |
+| Modelos de embeddings generalistas (p. ej. familia sentence-transformers) | variable | variable | variable | variable | múltiples | No entrenados con señal de citación; rendimiento en dominio científico no verificado en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles: no es util para documentos en otros idiomas.
-- Longitud maxima de 512 tokens: los documentos mas largos deben truncarse, lo que puede perder informacion relevante.
-- El pooling no esta incluido en el grafo: es obligatorio aplicar CLS pooling y normalizacion L2 manualmente, tal como se indica en la documentacion.
-- No es un modelo generativo: solo produce embeddings, no genera texto.
-- Riesgo de alucinacion: no aplica, al no ser generativo, pero los embeddings pueden reflejar sesgos presentes en los datos de entrenamiento (articulos cientificos en ingles, mayoritariamente de dominios occidentales).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe mantener la atribucion y citar los trabajos originales (Singh et al., 2022 y Cohan et al., 2020).
-- Para produccion, se recomienda validar el comportamiento del modelo en el corpus especifico, ya que los embeddings pueden degradarse en dominios muy especializados no representados en el entrenamiento.
+- Solo inglés: no hay soporte multilingüe declarado, por lo que los documentos en otros idiomas producirán embeddings de baja calidad.
+- Límite estricto de 512 tokens: los resúmenes largos se truncan, lo que puede perder información relevante en artículos con abstracts extensos.
+- El pooling no forma parte del grafo: es obligatorio aplicar CLS (posición 0) y normalización L2 en el código cliente; omitirlo invalida las comparaciones de similitud.
+- Formato de entrada específico: el modelo espera `title[SEP]abstract`; alimentarlo solo con el cuerpo del texto o con el orden invertido degrada los embeddings.
+- Es un encoder, no un modelo generativo: no responde preguntas ni produce texto, y no dispone de tool calling ni capacidades de agente.
+- Riesgo de sesgo heredado del corpus de entrenamiento (literatura científica en inglés, con la distribución temática y geográfica de las fuentes de citación empleadas).
+- No se han publicado evaluaciones de calidad de recuperación en esta ficha; la verificación del autor cubre únicamente la equivalencia numérica de la exportación.
+- La variante fp16 solo debe usarse en CUDA; en CPU es considerablemente más lenta que fp32.
+- Licencia Apache 2.0: permite uso comercial, pero exige conservar los avisos de atribución a Allen AI y citar los trabajos de SPECTER y SciRepEval.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/zuliaio/specter2-proximity-onnx
-- Repositorio original SPECTER2: https://github.com/allenai/SPECTER2
-- Paper SPECTER (Cohan et al., 2020): https://aclanthology.org/2020.acl-main.505/
-- Paper SciRepEval (Singh et al., 2022): https://api.semanticscholar.org/CorpusID:254018137
-- Repositorio ONNX Models (referencia general): https://github.com/onnx/models
-- Repositorio Zulia (usuario del modelo): https://github.com/zuliaio/zuliasearch
+- Modelo en Hugging Face: https://huggingface.co/zuliaio/specter2-proximity-onnx
+- Modelo base: https://huggingface.co/allenai/specter2_base
+- Repositorio del adaptador SPECTER2: https://huggingface.co/allenai/specter2
+- Repositorio SPECTER2 en GitHub: https://github.com/allenai/SPECTER2
+- Benchmark SciRepEval: https://github.com/allenai/scirepeval
+- Proyecto Zulia: https://github.com/zuliaio/zuliasearch
+- Paper SciRepEval (EMNLP 2022): https://api.semanticscholar.org/CorpusID:254018137

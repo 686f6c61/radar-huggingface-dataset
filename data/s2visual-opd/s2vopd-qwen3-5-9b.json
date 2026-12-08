@@ -48,31 +48,5 @@
   "renamed_to": "s2vopd/S2VOPD-Qwen3.5-9B",
   "renamed_at": "2026-11-13T03:57:48.199Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Torque Calculator",
-      "url": "https://torque-calculator.com/",
-      "snippet": "Torque calculators are specialized tools designed to simplify complex calculations involved in mechanical systems, automotive …"
-    },
-    {
-      "title": "Torque Calculator - Calculate torque from force",
-      "url": "https://cfm-calculator.com/Torque-Calculator.php",
-      "snippet": "1. What is a Torque Calculator? Definition: A torque calculator determines the rotational force (torque) applied to an object based on …"
-    },
-    {
-      "title": "Bolt Torque Calculator — Enter Size & Grade | TorqueSpec",
-      "url": "https://torquespec.org/calculator/",
-      "snippet": "Bolt Torque Calculator Select bolt type, size, grade, and surface condition to calculate the recommended tightening torque."
-    },
-    {
-      "title": "Free Bolt Torque Calculator - Torque, Preload, ISO & SAE Grades",
-      "url": "https://miniwebtool.com/bolt-torque-calculator/",
-      "snippet": "May 7, 2026 · Bolt Torque Calculator - Calculate the recommended tightening torque, clamp-load preload, and yield-margin for a bolt …"
-    },
-    {
-      "title": "Torque Calculator: Compute Torque in Simple Steps",
-      "url": "https://turn2engineering.com/calculators/torque-calculator",
-      "snippet": "Use our torque calculator to compute torque, force, and lever arm distance with ease and precision for engineering applications."
-    }
-  ]
+  "sources": []
 }

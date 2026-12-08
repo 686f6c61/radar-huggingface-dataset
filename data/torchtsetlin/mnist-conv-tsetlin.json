@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "torchtsetlin/mnist-conv-tsetlin",
+  "slug": "torchtsetlin-mnist-conv-tsetlin",
+  "author": "torchtsetlin",
+  "url": "https://huggingface.co/torchtsetlin/mnist-conv-tsetlin",
+  "created_at": "2026-12-08T18:10:15.000Z",
+  "updated_at": "2026-12-08T18:34:30.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "torchtsetlin",
+  "languages": [],
+  "tags": [
+    "torchtsetlin",
+    "safetensors",
+    "tsetlin-machine",
+    "convolutional-tsetlin-machine",
+    "interpretable",
+    "rule-based",
+    "mnist",
+    "image-classification",
+    "dataset:ylecun/mnist",
+    "arxiv:2611.28195",
+    "license:mit",
+    "model-index",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2730000,
+  "parameters_human": "2.7M",
+  "storage_bytes": 2794081,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image classification",
+      "dataset": "MNIST",
+      "metric": "Test accuracy",
+      "value": 0.9895
+    }
+  ],
+  "sources": []
+}

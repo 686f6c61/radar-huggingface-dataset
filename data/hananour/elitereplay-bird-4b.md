@@ -2,106 +2,92 @@
 
 ## Resumen
 
-EliteReplay-BIRD-4B es un ajuste fino de Qwen/Qwen3.5-4B-Base especializado en text-to-SQL sobre SQLite, desarrollado por el usuario hananour y vinculado al repositorio de investigacion skai-research/EliteReplay. El modelo resuelve el problema de traducir preguntas en lenguaje natural, junto con un esquema de base de datos y evidencia opcional, a consultas SQL ejecutables sobre SQLite.
+EliteReplay-BIRD-4B es un ajuste fino del modelo base Qwen3.5-4B-Base, desarrollado por el usuario hananour, especializado en la tarea de text-to-SQL sobre bases de datos SQLite. El modelo se entrena sobre el conjunto de datos BIRD y emplea una metodología denominada EliteReplay, que combina aprendizaje por refuerzo (GRPO) con una reproducción supervisada de soluciones SQL verificadas y diversas extraídas de un archivo de experiencias. El objetivo es preservar la diversidad de soluciones durante el post-entrenamiento, un problema habitual cuando el RL colapsa hacia una única respuesta correcta.
 
-La innovacion principal no esta en la arquitectura, sino en el metodo de post-entrenamiento: EliteReplay combina aprendizaje por refuerzo (GRPO) con una fase de replay supervisado sobre un archivo de soluciones SQL verificadas y diversas, con un peso mu = 0.05, con el objetivo de preservar la diversidad de soluciones durante el entrenamiento. El entrenamiento se realizo sobre 5.000 preguntas del benchmark BIRD, de las cuales 1.000 se usaron para la busqueda en el archivo y la seleccion de 1.500 ejemplos SQL verificados para el replay.
+El modelo cuenta con 4.539.265.536 parámetros totales (aproximadamente 4,5 mil millones) y un repositorio de 9,1 GB en formato safetensors. Está pensado para generar consultas SQL a partir de un esquema de base de datos, una pregunta en lenguaje natural y, opcionalmente, evidencia adicional. Su licencia Apache 2.0 facilita el uso comercial, aunque el soporte de idiomas declarado se limita al inglés.
 
-El modelo tiene 4.539.265.536 parametros y un repositorio de 9,1 GB en safetensors, con licencia Apache 2.0 y soporte unicamente para ingles. Es relevante ahora como artefacto reproducible para investigacion en RL post-entrenamiento aplicado a text-to-SQL, aunque su adopcion practica esta limitada por la ausencia de resultados de evaluacion publicados en la informacion disponible y por su nula traccion en Hugging Face (0 descargas, 0 likes en el momento de la consulta).
+La relevancia actual del modelo radica en su enfoque metodológico: el artículo asociado (arXiv:2610.22290) propone una búsqueda de calidad-diversidad para el post-entrenamiento con RL, un área activa en la investigación de modelos de razonamiento y agentes. El modelo se distribuye con la librería transformers y está etiquetado como compatible con endpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, heredada de Qwen/Qwen3.5-4B-Base; no se detallan numero de capas, tipo de atencion ni configuracion de cabezas |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B-Base, familia qwen3_5) |
 | Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se documenta arquitectura MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors; no se documentan variantes GGUF, AWQ, GPTQ ni bitsandbytes) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Modelo base | Qwen/Qwen3.5-4B-Base (relacion: finetune) |
-| Tarea | text-to-sql (SQLite) |
-| Pipeline declarado | text-generation |
-| Tamano del repositorio | 9,1 GB |
-| Fecha de creacion | 2026-10-16 |
-| Ultima actualizacion | 2026-10-16 |
-| Descargas / likes | 0 / 0 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.5-4B-Base, un transformer decoder-only de 4.539 millones de parametros. La model card no especifica detalles adicionales sobre el backbone (numero de capas, dimension oculta, mecanismo de atencion, uso de atencion lineal o hibrida, ni ventana de contexto), por lo que esos datos quedan como no disponibles. El ajuste es un fine-tune supervisado mas RL sobre la tarea de generacion de SQL para SQLite.
+El modelo parte de Qwen3.5-4B-Base, un transformer denso de aproximadamente 4,5 mil millones de parámetros. Sobre esta base se aplica un ajuste fino orientado a text-to-SQL mediante EliteReplay, una combinación de GRPO (Group Relative Policy Optimization) con reproducción supervisada desde un archivo de soluciones SQL verificadas. El peso de la reproducción supervisada es μ = 0,05. El entrenamiento utiliza 5.000 preguntas de BIRD; de ellas, 1.000 se emplean para la búsqueda en el archivo, que selecciona 1.500 ejemplos SQL verificados para la reproducción.
 
-El procedimiento de entrenamiento usa GRPO combinado con replay supervisado desde un archivo de elites, con un peso mu = 0.05. Los datos son 5.000 preguntas de BIRD; la busqueda en el archivo emplea 1.000 de esas preguntas para seleccionar 1.500 ejemplos SQL verificados que se reinyectan como replay supervisado. El entrenamiento se ejecuto en 4 GPU NVIDIA A100 de 80 GB, reservando dos para optimizacion de politica y dos para generacion de rollouts, con el stack veRL, Trinity-RFT y vLLM. El autor publica un fichero training_provenance.json con metadatos del checkpoint, un YAML de configuracion historica del schedule y una guia de entrenamiento en el repositorio de GitHub.
+El entrenamiento se ejecutó en 4 GPU NVIDIA A100 de 80 GB, con dos dedicadas a la optimización de la política y dos a la generación de rollouts, empleando veRL, Trinity-RFT y vLLM. La innovación principal es la preservación de diversidad de soluciones mediante búsqueda de calidad-diversidad, descrita en el artículo arXiv:2610.22290. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre la composición completa del dataset más allá de BIRD.
 
 ## Capacidades
 
-- Generacion de SQL para SQLite a partir de un esquema de base de datos, una pregunta en lenguaje natural y evidencia opcional.
-- Modo conversacional (tag conversational) y pipeline de text-generation en transformers.
-- Ejecucion con el modo de razonamiento (thinking) desactivado, tal y como indica el ejemplo de uso del autor.
-- Soporte multilingue: limitado a ingles, unico idioma declarado en la model card y en los tags.
-- Tool calling / function calling: no disponible (no se documenta).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
-- Capacidades de vision o audio: no disponible. El tag image-text-to-text aparece en la ficha de Hugging Face, probablemente heredado del modelo base, pero la model card no documenta ninguna capacidad multimodal del ajuste.
-- Capacidad especial: replay supervisado de soluciones diversas como parte del entrenamiento, con el objetivo declarado de mantener diversidad de soluciones SQL, no solo de maximizar la recompensa.
+- Generación de consultas SQL para SQLite a partir de esquema, pregunta y evidencia opcional.
+- Razonamiento guiado por el esquema de la base de datos para resolver consultas complejas.
+- Entrenamiento con RL (GRPO) orientado a mantener diversidad de soluciones correctas.
+- Soporte de conversación multi-turno según la etiqueta conversational del repositorio.
+- Capacidad image-text-to-text declarada en las etiquetas, aunque no se detalla su uso en la model card.
+- Uso con Transformers 5.8.0, con el modo thinking desactivado en el ejemplo de generación de SQL.
+- No se documenta soporte explícito de tool calling ni de function calling.
+- No se documentan capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Consultas analiticas sobre SQLite en produccion: dado el DDL de las tablas y una pregunta de negocio, el modelo emite la consulta SQL correspondiente, lo que permite exponer un buscador en lenguaje natural sobre bases de datos SQLite embebidas sin escribir SQL a mano.
-- Asistente de business intelligence para perfiles no tecnicos: un analista de marketing o finanzas formula la pregunta en ingles y recibe la consulta, que se ejecuta contra el data mart SQLite; la inclusion de "evidence" en el prompt permite incorporar reglas de negocio (por ejemplo, definiciones de metricas) para desambiguar.
-- Agente de analisis de datos multi-paso: encadenar el modelo con un ejecutor SQL y un formateador de resultados para responder preguntas que requieren inspeccionar el esquema, generar la consulta, ejecutarla y resumir el resultado; el modelo cubre el paso de traduccion lenguaje natural a SQL.
-- Generacion de consultas de validacion y QA de datos: producir consultas de comprobacion sobre tablas SQLite para tests de integridad (nulos, duplicados, rangos fuera de dominio) a partir de descripciones textuales de las reglas.
-- Benchmarking reproducible de RL post-entrenamiento: al ser Apache 2.0 y publicar configuracion, hardware y metadatos de provenance, sirve como baseline para comparar tecnicas de RL con replay supervisado frente a RL puro en text-to-SQL.
-- Educacion y formacion en SQL: uso como generador de ejemplos pregunta-consulta sobre un esquema didactico, con la salvedad de que el modelo esta afinado para SQLite y en ingles.
-- Refactorizacion de SQL legacy: traducir consultas escritas para otros dialectos a SQLite, o normalizar consultas generadas por distintos equipos, usando el esquema destino como contexto.
-- Generacion de datos sinteticos: crear pares (pregunta, SQL) para aumentar el corpus de entrenamiento de modelos mayores o para evaluar sistemas text-to-SQL, siempre que se validen las consultas generadas antes de su uso.
+- Generación de consultas SQL en asistentes de análisis de datos: el modelo recibe el esquema de una base SQLite y una pregunta en lenguaje natural, y devuelve la consulta SQL correspondiente, lo que permite integrarlo en herramientas de BI o notebooks interactivos.
+- Automatización de pipelines de datos: se puede usar para traducir peticiones de analistas a SQL ejecutable dentro de flujos ETL, reduciendo la intervención manual en consultas repetitivas.
+- Evaluación y benchmarking de text-to-SQL: al estar entrenado sobre BIRD y publicar evaluation.json con resultados de BIRD y Spider, sirve como referencia para comparar metodologías de post-entrenamiento.
+- Investigación en RL para generación de código: el modelo y su código asociado permiten reproducir experimentos de GRPO con reproducción supervisada y estudiar la diversidad de soluciones.
+- Soporte a agentes de bases de datos: puede integrarse como componente de generación de SQL en un agente que consulte esquemas, ejecute consultas y valide resultados, aunque el soporte de tool calling no está documentado.
+- Formación y prototipado: su tamaño de 4,5 mil millones de parámetros y licencia Apache 2.0 facilitan desplegarlo en entornos de investigación con una sola GPU A100 de 40 GB, según la verificación del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados guardados de las evaluaciones sobre BIRD y Spider estan en el fichero evaluation.json del repositorio, pero no reproduce ninguna cifra (execution accuracy, exact match ni comparativas) en el texto proporcionado. Tampoco se aportan datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un archivo evaluation.json con resultados guardados de BIRD y Spider, pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Peso de los parametros: 4.539.265.536 parametros equivalen a aproximadamente 9,1 GB en BF16/FP16, coherente con el tamano del repositorio (9,1 GB).
-- VRAM estimada para inferencia (estimaciones a partir del numero de parametros, no cifras oficiales del autor): unos 10-12 GB en BF16 contando pesos y cache KV para contextos moderados; en torno a 5-6 GB en cuantizacion de 8 bits; en torno a 3-4 GB en cuantizacion de 4 bits. El autor declara que el ejemplo se verifico en una unica GPU A100 de 40 GB.
-- GPU profesionales: entrenamiento validado en 4 x A100 80 GB; inferencia verificada en 1 x A100 40 GB. Tambien es adecuado en A100 80 GB, H100 y L40S.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con margen amplio; en RTX 4080, 4070 Ti Super o similares de 16 GB es viable en BF16 con contexto corto o en 8 bits con mas holgura; en RTX 3060 12 GB o 4060 Ti 16 GB conviene 8 o 4 bits. No se documentan las cuantizaciones, por lo que habria que generarlas.
-- Opciones de despliegue: transformers 5.8.0 segun el ejemplo del autor (example.py); vLLM, empleado en las rollouts de entrenamiento y compatible con el tag endpoints_compatible; TGI o llama.cpp/Ollama requeririan convertir los pesos a formatos adicionales, no publicados.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el autor verificó el ejemplo en una GPU A100 de 40 GB.
+- GPU recomendadas: A100 40 GB (verificada por el autor); el entrenamiento usó 4× A100 80 GB.
+- Cabe en GPU de consumo: no confirmado; con 4,5 mil millones de parámetros, una cuantización a 8 bits o 4 bits podría permitir su ejecución en GPUs consumer de 16-24 GB, pero no se documenta.
+- Opciones de despliegue: transformers 5.8.0 (verificado); vLLM se usó en el entrenamiento para rollouts; no se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Tarea | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EliteReplay-BIRD-4B | 4.539.265.536 | no disponible | Apache 2.0 | Text-to-SQL sobre SQLite | Publicado en Hugging Face, 0 descargas y 0 likes |
-| Qwen/Qwen3.5-4B-Base (modelo base) | no disponible en la informacion proporcionada | no disponible | no disponible en la informacion proporcionada | Modelo base generalista, sin ajuste a SQL | Publicado en Hugging Face |
-| Alternativas especializadas en text-to-SQL (por ejemplo, familias OmniSQL, Arctic-Text2SQL-R1 o XiYan-SQL) | no disponible | no disponible | no disponible | Text-to-SQL | Existen en el ecosistema, sin datos verificables en la informacion proporcionada |
+| EliteReplay-BIRD-4B | 4,54 B | no disponible | Text-to-SQL (SQLite) | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B-Base | ~4 B | no disponible | Generacion general | no disponible | Hugging Face |
+| Alternativas text-to-SQL de tamano similar | no disponible | no disponible | Text-to-SQL | no disponible | no disponible |
 
-No hay datos de rendimiento comparado en la informacion disponible: la model card no incluye cifras propias ni de terceros, y los resultados de busqueda web recibidos no contienen informacion relevante sobre este modelo (corresponden a conversores de unidades de volumen). Cualquier comparacion cuantitativa con alternativas de la misma categoria exigiria consultar evaluation.json en el repositorio y las fichas de los modelos competidores.
+No se dispone de datos de rendimiento comparativo con otros modelos text-to-SQL en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion de esquema: como todo modelo text-to-SQL, puede referenciar tablas o columnas inexistentes o inventar columnas plausibles; es obligatorio validar y ejecutar la consulta antes de usarla en produccion.
-- Dominio restringido: el ajuste se hizo con 5.000 preguntas de BIRD, un benchmark academico; cabe esperar degradacion en esquemas empresariales muy grandes o con nomenclatura atipica.
-- Dialecto limitado: la tarea declarada es SQLite. Las consultas pueden no ser portables a PostgreSQL, MySQL, BigQuery o Snowflake sin reescritura.
-- Idioma: solo ingles. Las preguntas en castellano no estan soportadas oficialmente, aunque el modelo base fuese multilingue.
-- Sin soporte documentado de tool calling ni de flujos agente; el uso con thinking desactivado es la unica configuracion verificada por el autor.
-- Discrepancia en los metadatos: el tag image-text-to-text sugiere un modelo multimodal, pero la model card describe exclusivamente text-to-SQL y no documenta ninguna capacidad de vision. Tratar esa capacidad como no disponible hasta verificarla.
-- Ausencia de validacion de la comunidad: 0 descargas y 0 likes; no hay evidencia externa de calidad ni de estabilidad en produccion.
-- Evaluacion no publicada en la informacion disponible: el autor remite a evaluation.json y a un paper cuyo enlace esta pendiente, por lo que no se puede confirmar el rendimiento real frente a BIRD y Spider.
-- Entorno de ejecucion especifico: el ejemplo se valida con transformers 5.8.0, una version concreta que puede no estar disponible en todos los entornos; conviene fijar versiones.
-- Licencia: el modelo se publica bajo Apache 2.0, lo que permite uso comercial, pero no se detallan en la informacion proporcionada los terminos aplicables al modelo base Qwen3.5-4B-Base ni si existen condiciones adicionales heredadas.
-- Coste de adaptacion: no hay pesos cuantizados publicados, por lo que desplegar en GPU de consumo exige generar las cuantizaciones y validar que no degradan la exactitud de ejecucion del SQL.
+- El modelo está especializado en SQLite y en el conjunto BIRD; su rendimiento fuera de ese dominio no está documentado.
+- Solo se declara soporte de inglés, lo que limita su uso con preguntas en otros idiomas.
+- Riesgo de alucinación en la generación de SQL: puede producir consultas sintácticamente válidas pero semánticamente incorrectas o referencias a columnas inexistentes.
+- No se documentan sesgos específicos, pero al entrenarse sobre BIRD puede heredar los sesgos de ese conjunto.
+- El modo thinking debe desactivarse según el ejemplo del autor; su comportamiento con thinking activado no está documentado.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantías sobre exactitud en producción.
+- El modelo tiene pocas descargas (35) y ningún like, lo que sugiere validación comunitaria limitada.
+- No se documentan restricciones de contexto ni límites de longitud de entrada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hananour/EliteReplay-BIRD-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Repositorio de codigo EliteReplay: https://github.com/skai-research/EliteReplay
-- Guia de entrenamiento: https://github.com/skai-research/EliteReplay/blob/main/docs/training.md
-- Configuracion de entrenamiento historica: https://github.com/skai-research/EliteReplay/blob/main/configs/historical/elitereplay_schedule.yaml
-- Metadatos de provenance del checkpoint: training_provenance.json (en el repositorio del modelo)
-- Resultados de evaluacion BIRD y Spider: evaluation.json (en el repositorio del modelo)
-- Ejemplo de uso: example.py (en el repositorio del modelo)
-- Paper "EliteReplay: Preserving Diverse Solutions in RL Post-Training via Quality-Diversity Search": enlace pendiente de publicacion segun la model card
-- Resultados de busqueda web: no relevantes para este modelo (corresponden a conversores de unidades de volumen)
+- Código: https://github.com/skai-research/EliteReplay
+- Artículo: https://arxiv.org/abs/2610.22290
+- Instrucciones de entrenamiento: https://github.com/skai-research/EliteReplay#train-with-elitereplay
+- Configuración de entrenamiento: https://github.com/skai-research/EliteReplay/blob/main/configs/historical/elitereplay_schedule.yaml
+- Ejemplo de uso: https://huggingface.co/hananour/EliteReplay-BIRD-4B/blob/main/example.py
+- Resultados de evaluación: https://huggingface.co/hananour/EliteReplay-BIRD-4B/blob/main/evaluation.json
+- Metadatos de checkpoint: https://huggingface.co/hananour/EliteReplay-BIRD-4B/blob/main/training_provenance.json

@@ -2,112 +2,101 @@
 
 ## Resumen
 
-K2-Horizon-3.7B-AWQ-FP8 es una version cuantizada del modelo K2-Horizon-3.7B, publicado por el usuario cyankiwi a partir del checkpoint original de IFM. Se trata del miembro denso mas pequeno de la familia K2-Horizon: un modelo decoder-only con un nucleo de 3,7B parametros y una ventana de contexto nativa de 512K tokens (524.288), mantenida desde las etapas de midtraining. La ficha que nos ocupa no es el modelo base, sino su conversion a precision FP8 mediante calibracion de tipo AWQ, empaquetada en formato compressed-tensors para su uso con transformers.
+K2-Horizon-3.7B es el miembro denso de menor tamano de la familia K2-Horizon, desarrollada por IFM. Se trata de un modelo decoder-only con 3.700 millones de parametros en su nucleo y una ventana de contexto nativa de 524.288 tokens (512K), caracteristica poco habitual en modelos de esta escala. La version aqui descrita es una cuantizacion AWQ-FP8 publicada por cyankiwi, un agente de inferencia especializado en empaquetar modelos abiertos para despliegue eficiente.
 
-El interes de esta publicacion radica en tres factores. Primero, el contexto extremo para un modelo de este tamano, poco habitual en la franja de 3-4B. Segundo, el caracter completamente abierto del proyecto base: se liberan datos de preentrenamiento, datos de midtraining, receta de entrenamiento, codigo y recursos de evaluacion. Tercero, la cuantizacion FP8 reduce el peso en disco a unos 6,34 GB y facilita el despliegue en GPUs de gama alta de consumo, a costa de una posible perdida de calidad que no se cuantifica en la informacion disponible.
+El modelo se presenta como una linea base solida para tareas agenticas, de codigo y razonamiento, evaluado con los mismos benchmarks que el resto de la familia. Su interes principal reside en la combinacion de contexto muy largo con un tamano reducido, lo que permite desplegarlo en hardware modesto sin renunciar a conversaciones multi-turno extensas o a la carga de documentos completos.
 
-La relevancia practica es doble: por un lado, sirve como linea base densa para tareas agenticas, de codigo y de razonamiento; por otro, al estar calibrado con un dataset orientado a STEM y flujos agenticos, esta pensado para cargas de trabajo tecnicas. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas.
+La publicacion incluye checkpoints intermedios, datos de preentrenamiento y midtraining, codigo de entrenamiento y recursos de evaluacion, lo que lo convierte en un candidato util tanto para produccion como para investigacion sobre dinamica de entrenamiento. La licencia Apache 2.0 facilita su adopcion comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia k2_horizon) |
-| Parametros totales | 5.058.255.360 segun safetensors (nucleo nominal de 3,7B; cifra del checkpoint cuantizado) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 524.288 tokens (512K) nativos desde el midtraining |
-| Tipos de cuantizacion | FP8 con calibracion tipo AWQ (formato compressed-tensors); el modelo base se distribuye sin cuantizar |
-| Idiomas soportados | La model card lista EN, ZH, HI, AR, RU, JA, KO, NL, FR, ES; las etiquetas de Hugging Face solo declaran EN |
+| Arquitectura | Transformer decoder-only denso (custom_code, clase k2_horizon) |
+| Parametros totales | 5.058.255.360 (pesos del checkpoint cuantizado); nucleo declarado de 3.7B |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 524.288 tokens (512K) nativo desde midtraining |
+| Tipos de cuantizacion | AWQ con pesos FP8 (compressed-tensors); version cuantizada del base IFM/K2-Horizon-3.7B |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), libreria transformers |
-| Tamano del repositorio | 6,4 GB |
-| Dataset de calibracion | cyankiwi/calibration (STEM y agentico) |
-| Version declarada | 26.05.01 |
+| Formato de pesos | safetensors (compressed-tensors), compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso de tipo k2_horizon, sin mezcla de expertos. El modelo base se entreno en varias fases: una etapa de preentrenamiento sobre IFM/K2-Horizon-Pretrain-Data y una etapa de midtraining sobre IFM/K2-Horizon-Midtrain-Data, en la que se establece la ventana de contexto nativa de 524.288 tokens. El autor del proyecto base publica checkpoints intermedios, lo que permite estudiar la evolucion de capacidades a lo largo del entrenamiento y no solo en el checkpoint final. No se detalla en la informacion disponible el numero total de tokens vistos, la composicion porcentual de los datasets ni si se aplicaron fases de RLHF, DPO u otro ajuste por preferencias.
+La arquitectura es un transformer decoder-only denso, sin mezcla de expertos, implementado con codigo personalizado (custom_code) bajo la clase k2_horizon. El contexto nativo de 524.288 tokens se establece a partir de las etapas de midtraining, lo que sugiere una extension progresiva de la ventana durante el entrenamiento en lugar de un ajuste posterior aislado.
 
-Sobre esa base, cyankiwi aplica una cuantizacion a FP8 con calibracion de tipo AWQ, empleando un conjunto de calibracion orientado a dominios STEM y agenticos (cyankiwi/calibration). El resultado se empaqueta con compressed-tensors, el formato que transformers y vLLM utilizan para pesos cuantizados. No se especifican en la informacion disponible los detalles de granularidad de la cuantizacion (por tensor, por canal o por grupo), ni si las activaciones tambien se cuantizan o solo los pesos.
+El entrenamiento se apoya en dos conjuntos de datos publicos: IFM/K2-Horizon-Pretrain-Data e IFM/K2-Horizon-Midtrain-Data. No se detalla en la informacion disponible el numero exacto de tokens, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. La model card si menciona que se liberan checkpoints intermedios junto con la receta y el codigo de entrenamiento, lo que permite reproducir y estudiar la evolucion de capacidades a lo largo del entrenamiento.
+
+La cuantizacion AWQ ha sido calibrada por cyankiwi con un dataset de tipo STEM y agentico (version 26.05.01), orientada a preservar el rendimiento en tareas de razonamiento y uso de herramientas, que son precisamente las mas sensibles a la perdida de precision.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con pipeline declarado de text-generation y etiqueta conversational.
-- Razonamiento y resolucion de problemas evaluados por el autor en benchmarks agenticos y de razonamiento, aunque los resultados numericos no se detallan en la informacion disponible.
-- Generacion de codigo y tareas de programacion, con evaluacion declarada en benchmarks de codigo.
-- Procesamiento de contextos muy largos (hasta 524.288 tokens) gracias a la ventana nativa del modelo base.
-- Capacidades multilingues segun la model card (EN, ZH, HI, AR, RU, JA, KO, NL, FR, ES), con ingles como idioma principal declarado en las etiquetas.
-- Soporte de tool calling y function calling: no se menciona explicitamente en la informacion disponible.
-- Modo de razonamiento explicito (thinking mode): no se menciona en la informacion disponible.
-- Vision o audio: no soportado; el modelo es exclusivamente de texto.
-- Publicacion de checkpoints intermedios del modelo base, util para investigacion sobre dinamica de entrenamiento.
+- Generacion de texto conversacional en ingles con soporte de conversaciones multi-turno.
+- Razonamiento y resolucion de problemas, evaluado en los mismos benchmarks agenticos y de razonamiento que el resto de la familia K2-Horizon.
+- Generacion de codigo, segun los benchmarks de coding reportados por el autor.
+- Contexto largo nativo de 512K tokens, adecuado para documentos extensos, repositorios completos o historiales de conversacion muy largos.
+- Capacidad agentica y de razonamiento multi-paso, alineada con la calibracion STEM/agentic de la cuantizacion.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Multilingue: limitado a ingles segun la model card.
+- Modo thinking explicito: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis de repositorios y documentacion tecnica extensa: gracias a los 524.288 tokens de contexto, el modelo puede ingerir bases de codigo completas o manuales largos en una sola pasada, sin fragmentacion, y responder preguntas transversales sobre ellos.
-- Asistente de desarrollo integrado en IDE: generacion y refactorizacion de codigo en un modelo de 3,7B cuantizado a FP8 que cabe en una GPU de consumo, con latencia adecuada para autocompletado por bloques.
-- Procesamiento de contratos y documentacion legal o cientifica: la ventana de contexto permite analizar expedientes completos y extraer clausulas o resultados sin perder el hilo entre secciones distantes.
-- Analisis de trazas de agentes y logs de sistema: al estar calibrado con datos agenticos, es adecuado para resumir y diagnosticar secuencias largas de llamadas a herramientas en pipelines de automatizacion.
-- Atencion al cliente automatizada: conversaciones multi-turno con historial extenso, donde el contexto largo evita truncar el hilo conversacional y mejora la coherencia.
-- Generacion aumentada por recuperacion (RAG) sobre corpus grandes: se pueden inyectar muchos fragmentos recuperados simultaneamente, reduciendo la necesidad de reranking agresivo.
-- Prototipado e investigacion en entornos academicos: al ser un modelo denso, pequeno y con licencia Apache 2.0, es viable para experimentos de ajuste fino y ablaciones sin presupuesto de GPU elevado.
-- Traduccion y resumen multilingue: la model card declara soporte para diez idiomas, lo que permite tareas de traduccion entre pares de lenguas cubiertos, con la salvedad de que el ingles es el idioma principal.
+- Analisis de repositorios completos: con 512K tokens de contexto, el modelo puede ingerir varios ficheros de codigo y responder preguntas transversales sobre dependencias, sin trocear el contenido ni perder referencias cruzadas.
+- Asistentes de documentacion tecnica: resumir y responder preguntas sobre manuales extensos o normativas completas en una sola pasada, aprovechando la ventana nativa y evitando estrategias de retrieval complejas.
+- Automatizacion de tareas agenticas: pipelines que encadenan varios pasos de razonamiento sobre el estado de una tarea, con la calibracion STEM/agentic de la cuantizacion como garantia de fidelidad en ese dominio.
+- Generacion de codigo en produccion: integracion en herramientas de desarrollo o CI/CD para autocompletado, generacion de tests y revision de parches, con un tamano de 6,34 GB que cabe en GPUs de consumo.
+- Procesamiento de historiales de soporte: resumir y clasificar conversaciones de atencion al cliente de gran longitud en un unico contexto, sin truncar turnos previos.
+- Investigacion sobre entrenamiento: al liberarse checkpoints intermedios, datos y receta, sirve para estudiar como emergen capacidades a lo largo del entrenamiento en modelos pequenos con contexto largo.
+- Despliegue en entornos con recursos limitados: al ser denso y cuantizado a FP8, permite servir inferencia en una sola GPU consumer para prototipos y entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-La model card incluye un grafico de resultados y una tabla comparativa, pero la informacion proporcionada se interrumpe antes de los valores numericos, por lo que no es posible reproducir cifras concretas. Si se conoce el conjunto de modelos de referencia empleado en la comparacion y su numero de parametros, que se recoge en la siguiente tabla.
+La model card incluye una tabla comparativa con Qwen3.5-4B, G9v3-3B, Granite 4.2-3B y Nemotron 3 Nano-4B, pero en la informacion proporcionada solo se ha podido recuperar la fila de numero de parametros (3.7B frente a 4B, 3B, 3B y 4B respectivamente). Los valores numericos de los benchmarks no estan disponibles en el material extraido.
 
-| Modelo | Parametros | Parametros activados |
-|---|---|---|
-| K2-Horizon-3.7B | 3,7B | 3,7B |
-| Qwen3.5-4B | 4B | no disponible |
-| G9v3-3B | 3B | no disponible |
-| Granite 4.2-3B | 3B | no disponible |
-| Nemotron 3 Nano-4B | 4B | no disponible |
-
-Los resultados numericos de MMLU, HumanEval, GSM8K u otros benchmarks no estan disponibles en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (FP8, 5,06B parametros): aproximadamente 5,1-6 GB solo para pesos, mas memoria para cache KV y overhead del runtime. Cifra orientativa, no confirmada en la informacion disponible.
-- VRAM estimada para el modelo base sin cuantizar en BF16: aproximadamente 10-11 GB para los pesos, mas cache KV.
-- Cache KV con contexto de 512K tokens: puede ser muy elevada y depende del numero de capas y cabezas de atencion, dato no disponible. Se recomienda cache KV cuantizada o atencion con ventana deslizante para contextos extremos.
-- GPU recomendadas para uso general: NVIDIA RTX 4090 (24 GB), RTX 3090 (24 GB), L40S o A100 40 GB.
-- GPU recomendadas para explotar el contexto completo de 512K: A100 80 GB, H100 80 GB o configuraciones multi-GPU, dado el coste de memoria del cache KV.
-- Compatibilidad con GPU de consumo: si, en modelos con 12-16 GB o mas de VRAM (RTX 4070 Ti Super, RTX 4080, RTX 4090) para contextos moderados.
-- Opciones de despliegue: transformers con compressed-tensors y vLLM son las vias naturales para este formato. llama.cpp y Ollama no son aplicables directamente, ya que requieren pesos en formato GGUF y este repositorio es FP8 compressed-tensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: el repositorio ocupa 6,34 GB en FP8, por lo que la inferencia requiere aproximadamente 7-8 GB de VRAM incluyendo cache KV para contextos moderados.
+- Contexto largo: a 512K tokens la cache KV crece de forma significativa; se recomienda planificar VRAM adicional o usar atencion con cache comprimida si el runtime lo soporta.
+- GPU recomendadas: RTX 4090, RTX 4080, L40S, A100 y H100. Cabe en GPUs consumer de gama alta con 12 GB o mas para contextos cortos.
+- Despliegue: transformers con soporte de compressed-tensors; vLLM y TGI si incorporan soporte para la arquitectura k2_horizon; llama.cpp y Ollama requeririan conversion a GGUF, no disponible en este repositorio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| K2-Horizon-3.7B-AWQ-FP8 | 5,06B en safetensors (nucleo nominal 3,7B) | 524.288 tokens | safetensors FP8 compressed-tensors | Apache 2.0 | Hugging Face |
-| Qwen3.5-4B | 4B | no disponible | no disponible | no disponible | referenciado en la model card |
-| G9v3-3B | 3B | no disponible | no disponible | no disponible | referenciado en la model card |
-| Granite 4.2-3B | 3B | no disponible | no disponible | no disponible | referenciado en la model card |
-| Nemotron 3 Nano-4B | 4B | no disponible | no disponible | no disponible | referenciado en la model card |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| K2-Horizon-3.7B (AWQ-FP8) | 3,7B nucleo / 5,06B en checkpoint | 512K | Apache 2.0 | Hugging Face (cyankiwi) |
+| Qwen3.5-4B | 4B | no disponible | no disponible | no disponible |
+| G9v3-3B | 3B | no disponible | no disponible | no disponible |
+| Granite 4.2-3B | 3B | no disponible | no disponible | no disponible |
+| Nemotron 3 Nano-4B | 4B | no disponible | no disponible | no disponible |
 
-Los datos de contexto, licencia y rendimiento de los modelos de referencia no aparecen en la informacion proporcionada; solo se dispone de los nombres y el numero de parametros declarados por el autor en su tabla comparativa.
+Los datos de contexto, licencia y disponibilidad de los modelos comparados no figuran en la informacion proporcionada; la comparativa se limita al numero de parametros reportado por el autor.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion FP8 introduce una perdida de precision respecto al checkpoint base en BF16 que no se cuantifica en la informacion disponible; conviene validar en la tarea objetivo antes de desplegar.
-- Las etiquetas de Hugging Face declaran unicamente ingles, mientras que la model card lista diez idiomas. Existe una discrepancia que sugiere que el rendimiento fuera del ingles puede ser desigual.
-- Riesgo de alucinacion inherente a los modelos de 3-4B, mas acusado en tareas de razonamiento complejo o conocimiento factual especializado.
-- La ventana de 512K tokens no garantiza atencion efectiva uniforme en todo el rango; es habitual que el rendimiento degrade en el centro del contexto.
-- El elevado coste de memoria del cache KV con contexto largo puede obligar a recortar la ventana en la practica, reduciendo la ventaja principal del modelo.
-- No se confirma en la informacion disponible el soporte de tool calling, function calling ni modos de razonamiento explicito, capacidades habituales en modelos contemporaneos de la misma franja.
-- La licencia Apache 2.0 del checkpoint cuantizado permite uso comercial, pero conviene verificar las condiciones del modelo base IFM/K2-Horizon-3.7B y de los datasets asociados.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria sobre su calidad o estabilidad.
-- La discrepancia entre el nombre comercial (3,7B) y el recuento de parametros en safetensors (5,06B) no se explica en la informacion disponible.
+- Idioma: el modelo solo declara soporte de ingles; el rendimiento en castellano no esta garantizado ni evaluado.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; al entrenarse con datos publicos, es probable que herede sesgos presentes en ellos.
+- Alucinacion: no se reportan metricas de factualidad; como cualquier modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en contextos muy largos donde la atencion se diluye.
+- Contexto: aunque la ventana es de 512K tokens, el rendimiento efectivo en el extremo superior no esta verificado en la informacion disponible.
+- Cuantizacion: la version AWQ-FP8 puede degradar ligeramente el rendimiento respecto al modelo base en tareas sensibles a la precision; se desconoce la magnitud de la perdida.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento originales.
+- Produccion: el uso de custom_code implica dependencia de la implementacion de k2_horizon en transformers; verificar compatibilidad con la version del runtime antes de desplegar.
+- Madurez: el repositorio tiene 42 descargas y 0 likes en el momento de la consulta, lo que indica adopcion temprana y poca validacion externa.
 
 ## Enlaces
 
-- Modelo cuantizado en Hugging Face: https://huggingface.co/cyankiwi/K2-Horizon-3.7B-AWQ-FP8
+- Modelo en Hugging Face: https://huggingface.co/cyankiwi/K2-Horizon-3.7B-AWQ-FP8
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-3.7B
 - Dataset de preentrenamiento: https://huggingface.co/datasets/IFM/K2-Horizon-Pretrain-Data
 - Dataset de midtraining: https://huggingface.co/datasets/IFM/K2-Horizon-Midtrain-Data
-- Dataset de calibracion de la cuantizacion: https://huggingface.co/datasets/cyankiwi/calibration
-- Contacto del autor: ton@cyan.kiwi
-- Paper, blog o repositorio adicionales: no disponibles en la informacion proporcionada.
+- Dataset de calibracion: https://huggingface.co/datasets/cyankiwi/calibration
+- Web de cyankiwi: https://cyan.kiwi/
+- Perfil de cyankiwi en Hugging Face: https://huggingface.co/cyankiwi
+- Perfil de cyankiwi en ModelScope: https://www.modelscope.ai/organization/cyankiwi
+- X: https://x.com/cyankiwi_ai
+- Reddit: https://www.reddit.com/r/cyankiwi/

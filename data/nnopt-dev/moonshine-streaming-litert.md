@@ -2,98 +2,97 @@
 
 ## Resumen
 
-moonshine-streaming-LiteRT es un port del modelo de reconocimiento automático del habla (ASR) en streaming [moonshine-ai/moonshine-streaming](https://huggingface.co/moonshine-ai/moonshine-streaming) de Moonshine AI, recompilado y verificado por nnopt.dev para ejecutarse íntegramente en la NPU Hexagon de un Samsung Galaxy S26+ (SoC Snapdragon 8 Elite Gen 5, SM8850). No es un modelo nuevo: es el mismo Moonshine v2 Streaming Medium convertido a LiteRT/TFLite y compilado AOT para el acelerador Qualcomm, con los pesos incluidos en el repositorio.
+moonshine-streaming-LiteRT es un port del modelo de reconocimiento automático del habla (ASR) en streaming moonshine-streaming de Moonshine AI, compilado y optimizado por nnopt-dev para ejecutarse en la NPU Hexagon del SoC Qualcomm Snapdragon 8 Elite Gen 5 (SM8850), concretamente en el Samsung Galaxy S26+. No es un modelo nuevo: los pesos son los de Moonshine v2 Streaming Medium, exportados a cuatro grafos LiteRT en formato `.tflite` y compilados ahead-of-time para la NPU HTP v81. El repositorio incluye además un runner de Android precompilado y el código de exportación.
 
-El problema que resuelve es el despliegue de ASR en streaming sobre hardware móvil con aceleración NPU real, algo que normalmente exige trabajo de ingeniería específico por dispositivo. El autor reporta una tasa de error de palabra (WER) del 0,0 % frente al código de referencia del modelo, un factor de tiempo real de 0,076 (unas 13 veces más rápido que tiempo real), latencia de 436 ms, 40,3 tokens/s de decodificación, 286 ms de carga y 623 MB de memoria pico, con el 100 % de los grafos ejecutándose en NPU.
+El interés del artefacto es de ingeniería de despliegue más que de modelado: demuestra que un ASR en streaming puede correr íntegramente en la NPU de un teléfono con un factor de tiempo real de 0,076, latencia de 436 ms por chunk, 40,3 tokens/s de decodificación y un pico de memoria de 623 MB, con una tasa de error de palabra del 0,0 % frente al código de referencia en precisión original. Todo el cómputo de los grafos va a la NPU; la CPU solo gestiona E/S de WAV, troceado, argmax y detokenización.
 
-Es relevante ahora porque demuestra un flujo de portado reproducible (job NN-466F3D) con verificación automatizada contra la implementación original, y porque publica los pesos ya compilados para un SoC concreto, lo que reduce la barrera para integrar dictado o transcripción en streaming en aplicaciones Android. La licencia es MIT, igual que el modelo base.
+Es relevante para quien necesite ASR local, de baja latencia y sin conexión en dispositivos Android de gama alta, y como referencia de cómo portar un modelo de audio a LiteRT con dispatch de Qualcomm QNN. La licencia es MIT, igual que el modelo base, aunque el runtime QNN se descarga aparte bajo licencia de Qualcomm.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Moonshine v2 Streaming Medium (encoder-decoder para ASR en streaming), exportado a LiteRT/TFLite con 4 grafos compilados AOT para SM8850 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio en streaming; ventana por chunks, no especificada) |
-| Tipos de cuantización | FP16 en la NPU (grafos exportados en FP32 y compilados AOT; caché KV cross/self con E/S en FP16) |
+| Arquitectura | no disponible (modelo base: Moonshine v2 Streaming Medium, ASR en streaming; exportado a 4 grafos LiteRT/TFLite) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (procesa audio por chunks en streaming) |
+| Tipos de cuantizacion | FP16 en la NPU (grafos exportados en FP32 y compilados AOT; caché KV cross/self en FP16) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (LiteRT en `vendor/litert/` es Apache 2.0; el runtime QNN de Qualcomm se obtiene aparte bajo su propia licencia) |
-| Formato de pesos | TFLite (`models/*.tflite`, 4 grafos) más `models/vocab.bin`; runtime LiteRT 2.3.1 con dispatch Qualcomm y QNN 2.50.0 |
+| Licencia | MIT (runtime QNN de Qualcomm bajo su propia licencia, descargado vía `fetch.sh`) |
+| Formato de pesos | `.tflite` (4 grafos) + `vocab.bin`; 1,27 GB en `models/`, 1,3 GB de repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Moonshine v2 Streaming Medium, un sistema ASR encoder-decoder diseñado para transcripción incremental por chunks de audio, orientado a baja latencia en dispositivos. El repositorio no documenta el entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO); esa información correspondería a la model card de moonshine-ai/moonshine-streaming, no a este port.
+El modelo subyacente es Moonshine v2 Streaming Medium de Moonshine AI, un sistema ASR diseñado para transcripción incremental por chunks. Este repositorio no aporta información sobre la arquitectura interna (número de capas, dimensión, mecanismo de atención) ni sobre el dataset de entrenamiento, el número de tokens o si hubo RLHF/DPO; esos datos corresponden a la model card original de `moonshine-ai/moonshine-streaming`, no incluida aquí.
 
-La innovación técnica de esta ficha está en el portado: los cuatro grafos del modelo se exportaron en FP32, se compilaron ahead-of-time para el Hexagon HTP v81 del SM8850 y se ejecutan en FP16 sobre la NPU, dejando en CPU solo las tareas de E/S de WAV, troceado en chunks, argmax y detokenización. El autor indica explícitamente que no se emplea decodificación especulativa. La verificación se realizó desplegando el artefacto en un dispositivo real y comparándolo con el código de referencia del modelo sobre entradas ocultas.
+La innovación técnica de este artefacto es el pipeline de despliegue: los pesos se exportan a cuatro grafos LiteRT en FP32, se compilan ahead-of-time para el Hexagon HTP v81 del SM8850 y se ejecutan con LiteRT 2.3.1 mediante el dispatch de Qualcomm y QNN 2.50.0. La caché KV (cross y self) se intercambia en FP16. El runner de Android está precompilado y el código de exportación vive en `src/`. No se emplea decodificación especulativa.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming: convierte audio en texto de forma incremental, adecuado para transcripción en vivo.
-- Ejecución íntegra en NPU (Hexagon HTP v81) para los cuatro grafos del modelo, con CPU reservada a pre y postprocesado.
-- Inferencia más rápida que tiempo real: factor de tiempo real de 0,076 y latencia de 436 ms según la verificación del autor.
-- Decodificación a 40,3 tokens/s y carga del modelo en 286 ms.
-- Entrada de audio WAV mediante el runner incluido (`run.sh --audio in.wav --out out.json`), con salida en JSON y métricas opcionales.
-- No se documentan tool calling, function calling, capacidades de agente, visión, audio de salida ni modo de razonamiento; es un modelo exclusivamente de voz a texto.
+- Reconocimiento automático del habla en streaming: entrada de audio (WAV), salida de texto incremental por chunks.
+- Ejecución completamente en la NPU Hexagon del dispositivo, con la CPU reservada para E/S, troceado, argmax y detokenización.
+- Inferencia más rápida que tiempo real: factor de tiempo real de 0,076.
+- Baja latencia por chunk: 436 ms, con 40,3 tokens/s de decodificación.
+- Carga rápida del modelo: 286 ms; pico de memoria de 623 MB.
+- Verificación contra el código de referencia del modelo con 0,0 % de WER en precisión original.
+- No se documentan tool calling, function calling, capacidades de agente, visión, audio de salida ni modo de razonamiento; es exclusivamente ASR.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones Android: el modelo se integra en una app nativa mediante el runner LiteRT y transcribe en streaming con 436 ms de latencia, suficiente para que el texto aparezca mientras el usuario habla.
-- Subtitulado en vivo de reuniones o clases en el propio teléfono: el factor de tiempo real de 0,076 deja margen para procesar audio continuo sin acumular retraso, sin enviar datos a la nube.
-- Asistentes de voz con requisitos de privacidad: al ejecutarse en la NPU local con 623 MB de memoria pico, el audio no sale del dispositivo, lo que encaja en entornos con requisitos de cumplimiento estrictos.
-- Transcripción de notas de voz en segundo plano: la carga de 286 ms permite inicializar el modelo bajo demanda sin penalizar la experiencia de usuario.
-- Prototipado e investigación en ASR on-device: sirve como referencia reproducible (job NN-466F3D, `REPRO.md`) para comparar WER y latencia de otros ports sobre el mismo SoC.
-- Integración en pipelines de evaluación de hardware: los scripts `fetch.sh`, `deploy.sh`, `build.sh` y `run.sh` permiten automatizar el despliegue vía adb y medir métricas por build en CI de dispositivos.
+- Transcripción en vivo en aplicaciones Android: el modelo procesa audio por chunks directamente en la NPU, lo que permite subtitulado o dictado continuo sin enviar audio a la nube y con 436 ms de latencia por segmento.
+- Asistentes de voz sin conexión: al ejecutarse íntegramente en el dispositivo y con un pico de 623 MB, encaja en flujos de dictado o comandos de voz que deben funcionar sin red y con privacidad estricta.
+- Notas de reuniones en el móvil: la transcripción incremental por streaming permite generar actas o resúmenes a medida que se habla, sin almacenar el audio en servidores externos.
+- Accesibilidad: subtitulado en tiempo real de conversaciones presenciales o contenido reproducido en el propio teléfono, aprovechando el factor de tiempo real de 0,076 para no competir por CPU con la interfaz.
+- Evaluación de hardware y benchmarking: sirve como referencia reproducible (vía `REPRO.md` y `report.html`) para medir el rendimiento de ASR en NPU Hexagon y comparar portes entre dispositivos Snapdragon.
+- Integración en pipelines de captura de campo: aplicaciones de inspección, entrevistas o registro de incidencias en las que se necesita transcribir in situ en un Galaxy S26+ sin infraestructura de servidores.
+- Base para portes a otros SoC: el código de exportación en `src/` y el runner permiten adaptar el mismo modelo a otras plataformas LiteRT o Qualcomm.
 
 ## Benchmarks y rendimiento
 
-Datos de la verificación publicada por el autor en un Galaxy S26+ real (no hay comparación con otros modelos en la información disponible):
+Resultados verificados por nnopt en un Samsung Galaxy S26+ real (Android 16, Snapdragon 8 Elite Gen 5, NPU Hexagon HTP v81):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| WER frente a referencia | 0,0 % (umbral máximo 2,0 %) |
+| WER frente a referencia | 0,0 % (umbral admisible: 2,0 %, precisión original) |
 | Verificación completa | superada |
+| Decodificación especulativa | no |
 | Factor de tiempo real (RTF) | 0,076 |
 | Latencia | 436 ms |
-| Velocidad de decodificación | 40,3 tokens/s |
+| Decodificación | 40,3 tokens/s |
 | Tiempo de carga | 286 ms |
 | Memoria pico | 623 MB |
-| Grafos en NPU | 4 de 4 (100 %) |
-| Decodificación especulativa | no |
+| Grafos | 4, NPU al 100 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, LibriSpeech, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo: teléfono con Snapdragon SM8850 (el autor cita Galaxy S26+, Android 16); los grafos están compilados AOT para ese SoC y no son portables a otras NPU sin recompilar.
-- Memoria: 623 MB pico durante la inferencia; se recomienda disponer de al menos 1,3 GB libres de almacenamiento para el artefacto completo.
-- Runtime: LiteRT 2.3.1 con dispatch Qualcomm y QNN 2.50.0; el runtime de Qualcomm se descarga desde Maven Central mediante `fetch.sh`.
-- Herramientas de host: `adb`, `curl` y `unzip`; el NDK se obtiene automáticamente al ejecutar `build.sh`.
-- No cabe en GPU de consumo convencional: no es un modelo para vLLM, llama.cpp, Ollama ni TGI, sino un artefacto TFLite para NPU móvil.
-- Latencia y throughput medidos: 436 ms de latencia, 40,3 tokens/s, RTF 0,076, carga de 286 ms.
+- Dispositivo objetivo: smartphone con Snapdragon SM8850 (Samsung Galaxy S26+ con Android 16); la compilación AOT está hecha específicamente para ese SoC y su NPU Hexagon HTP v81.
+- Almacenamiento: aproximadamente 1,3 GB libres para pesos, runner y librerías.
+- Memoria: pico de 623 MB durante la inferencia.
+- Runtime: LiteRT 2.3.1 con dispatch de Qualcomm y QNN 2.50.0 (este último se descarga desde Maven Central mediante `fetch.sh`).
+- Herramientas en el host: `adb`, `curl` y `unzip`; la recompilación del runner (`build.sh`) descarga el NDK automáticamente.
+- No se documenta soporte para GPU de escritorio, vLLM, llama.cpp, Ollama ni TGI; el despliegue es exclusivamente Android sobre NPU Qualcomm.
+- Latencia y throughput medidos: 436 ms por chunk y 40,3 tokens/s; tiempo de carga de 286 ms.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas con otros modelos ASR en streaming ni con ports alternativos para el mismo hardware.
-
-| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| moonshine-streaming-LiteRT (este) | ASR streaming, TFLite para NPU SM8850 | no disponible | MIT | Hugging Face, pesos incluidos |
-| moonshine-ai/moonshine-streaming | ASR streaming original | no disponible | MIT | Hugging Face |
-| Alternativas ASR on-device | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye datos de otros modelos ASR comparables (por ejemplo, Whisper o variantes de Moonshine en otras plataformas) con parámetros, contexto, rendimiento o licencia que permitan una comparación rigurosa. El único punto de referencia documentado es el propio modelo base `moonshine-ai/moonshine-streaming`, del que este repositorio es un port verificado con 0,0 % de WER frente a su código de referencia.
 
 ## Limitaciones y advertencias
 
-- Port específico de hardware: los grafos están compilados AOT para el Hexagon HTP v81 del SM8850; no funcionarán en otros SoC sin recompilación.
-- Solo entrada WAV mediante el runner incluido; no se documenta soporte de otros formatos de audio.
-- Idiomas soportados no disponibles en la información; conviene verificar el comportamiento multilingüe en la model card del modelo base antes de usarlo en producción.
-- Riesgo de alucinación y errores de transcripción inherente a cualquier ASR; el 0,0 % de WER es frente al código de referencia del modelo, no frente a transcripción humana.
-- No se documentan sesgos demográficos, acentos ni robustez ante ruido; son aspectos no evaluados en la verificación publicada.
-- La licencia MIT del modelo no cubre el runtime QNN de Qualcomm, sujeto a su propia licencia y descargado aparte.
-- Dependencia de versiones concretas (LiteRT 2.3.1, QNN 2.50.0) y de un proceso de despliegue vía adb; no es un paquete listo para publicar en Play Store sin trabajo adicional de empaquetado.
-- El repositorio tiene muy poca tracción (24 descargas, 0 likes) y un único job de verificación; trátese como artefacto experimental.
+- Específico de hardware: los cuatro grafos están compilados AOT para el SM8850 y su NPU Hexagon v81; no funcionarán en otros SoC sin recompilación.
+- Dependencia de un runtime propietario: QNN 2.50.0 se obtiene de Maven Central bajo licencia de Qualcomm, con las condiciones que ello implica para distribución.
+- Idiomas soportados no documentados en este repositorio; deben consultarse en la model card del modelo base.
+- No hay información sobre sesgos, tasas de alucinación o robustez ante ruido, acentos o audio de baja calidad; la verificación se limita a comparar con el código de referencia en precisión original.
+- El 0,0 % de WER es frente a la referencia del propio modelo, no frente a transcripciones humanas; no debe interpretarse como precisión absoluta.
+- Solo entrada WAV según los comandos documentados; no se detallan otros formatos ni captura de micrófono en tiempo real.
+- Licencia MIT para los pesos y el port, pero el uso comercial debe revisar también los términos del runtime QNN y del modelo base.
+- Repositorio con muy poca tracción (43 descargas, 0 likes) y creado recientemente; conviene validar el port en el dispositivo propio antes de usarlo en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nnopt-dev/moonshine-streaming-LiteRT
-- Carpeta del artefacto: https://huggingface.co/nnopt-dev/moonshine-streaming-LiteRT/tree/main/sm8850-npu-fp16
+- Carpeta del port: https://huggingface.co/nnopt-dev/moonshine-streaming-LiteRT/tree/main/sm8850-npu-fp16
 - Modelo base: https://huggingface.co/moonshine-ai/moonshine-streaming
-- nnopt.dev: https://nnopt.dev
+- nnopt: https://nnopt.dev

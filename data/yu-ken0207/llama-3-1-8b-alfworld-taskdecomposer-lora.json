@@ -5,7 +5,7 @@
   "author": "yu-ken0207",
   "url": "https://huggingface.co/yu-ken0207/Llama-3.1-8B-ALFWorld-TaskDecomposer-LoRA",
   "created_at": "2025-01-04T10:06:08.000Z",
-  "updated_at": "2026-12-08T00:31:16.000Z",
+  "updated_at": "2026-12-08T06:49:35.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 6,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

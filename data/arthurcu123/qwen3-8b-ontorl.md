@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Qwen3-8B-OntoRL es un adaptador LoRA desarrollado por ArthurCU123 sobre el modelo base Qwen/Qwen3-8B, entrenado mediante el marco OntoRL, un enfoque de aprendizaje por refuerzo adaptativo multi-capacidad. Su función es convertir una sección de un libro de texto en unidades de conocimiento tipadas por ontología y enlazadas en grafo, en una sola pasada. Cada unidad incluye una cita de página exacta y una cita literal verificable por un programa determinista, lo que resuelve el problema de la falta de trazabilidad y fidelidad de las bases de conocimiento construidas con LLM (frente a alternativas como GraphRAG de Microsoft, con la que se compara directamente).
+Qwen3-8B-OntoRL es un adaptador LoRA sobre el modelo base Qwen/Qwen3-8B, publicado por el usuario ArthurCU123 en Hugging Face. Su funcion no es la generacion de texto conversacional generica, sino la construccion de almacenes de conocimiento tipados por ontologia a partir de secciones de libros de texto: convierte un fragmento de texto en una secuencia de unidades de conocimiento enlazadas en grafo, cada una con una cita de pagina exacta y una cita textual verificable de forma determinista.
 
-La relevancia del modelo radica en el uso de recompensas verificables: en lugar de un modelo de recompensa neuronal, emplea comprobaciones deterministas SHACL y programáticas como señal de recompensa, con reasignación adaptativa de pesos hacia las capacidades con mayores carencias empíricas cada 10 pasos de optimización. En un libro de texto reservado estrictamente para evaluación (78 secciones), alcanza una puntuación global calibrada de 0,905, superando tanto al SFT (0,777) como al GRPO de peso fijo (0,874). El adaptador pesa unos 349 MB en bf16, se distribuye bajo licencia MIT y soporta chino e inglés.
+El adaptador se entrena con OntoRL, un marco de aprendizaje por refuerzo que emplea verificadores deterministas (comprobaciones SHACL y programaticas) como funcion de recompensa, en lugar de un modelo de recompensa neuronal o un juez LLM. Cada 10 pasos de optimizacion se reajustan los pesos de recompensa hacia las capacidades con mayor carencia empirica, lo que evita el colapso hacia almacenes dominados por un unico tipo de unidad.
+
+El modelo es relevante porque aborda un problema practico en la construccion de bases de conocimiento verificables: la trazabilidad. Frente a enfoques como GraphRAG, el adaptador produce unidades con una mediana de 56 caracteres de span de verificacion, lo que permite auditar cada afirmacion contra el texto fuente. El repositorio ocupa 0,4 GB y contiene unicamente los pesos del adaptador (unos 349 MB en bf16), no el modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen3-8B, transformer causal denso |
-| Parametros totales | no disponible (base: ~8B, Qwen3-8B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 40.960 tokens (ventana de entrenamiento); 32.768 en despliegue vLLM documentado |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en bf16) |
-| Idiomas soportados | chino (zh), ingles (en) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3-8B; r=32, alpha=64, dropout 0, todos los modulos lineales |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-8B tiene 8 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 40.960 tokens (ventana de entrenamiento); maximo de finalizacion 14.000 tokens |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en bf16; el modelo base admite las cuantizaciones habituales de Qwen3) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adapter_model.safetensors, ~349 MB) |
+| Formato de pesos | safetensors (adapter_model.safetensors, bf16, ~349 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-8B, un transformer causal denso de unos 8.000 millones de parametros, al que se le aplica un adaptador LoRA con rango r=32, alpha=64, dropout 0 y todos los modulos lineales como objetivos. El entrenamiento emplea Dr. GRPO con beta=0.0 y sin escalado por desviacion estandar de la recompensa, con tamano de grupo G=8, tasa de aprendizaje 2×10⁻⁵, 10 pasos de calentamiento y decaimiento coseno hasta 0,1×, durante 300 pasos (inicializados desde un checkpoint de calentamiento de 70 pasos con peso fijo). La inferencia de rollouts se realiza con 2 servidores vLLM en paralelo de datos, con muestreo T=0.7, top-p 0.8, top-k 20 y parada por bucle de repeticion. El hardware de entrenamiento fue 4× NVIDIA RTX 5880 Ada (48 GB) durante unas 42 horas.
+El adaptador se aplica sobre Qwen3-8B, un transformer denso de 8 mil millones de parametros. El entrenamiento usa LoRA con rango 32, alpha 64, dropout 0 y todos los modulos lineales como objetivos. La ventana de contexto durante el entrenamiento es de 40.960 tokens, con un maximo de 14.000 tokens de finalizacion. El muestreo de rollouts emplea temperatura 0,7, top-p 0,8, top-k 20 y parada por bucle de repeticion, servido con dos instancias de vLLM en paralelo de datos.
 
-La innovacion central es OntoRL: la recompensa es un verificador determinista de siete capacidades mapeado al intervalo [0, 1], sin modelo de recompensa neuronal ni jueces LLM en ningun punto del entrenamiento. Ademas, los pesos de recompensa se reasignan cada 10 pasos segun la formula w_k(t) = max(w_min, (1−Ā_k(t))^α / Σ_j (1−Ā_j(t))^α), con w_min=0.05, alpha=1.0 y una ventana de 64 rollouts. Esto evita el colapso estructural observado en el entrenamiento de peso fijo (87.4% de unidades tipo Fact y 1.84 tipos efectivos), preservando diversidad tipo-profesor (40.7% de tipo Principle y 5.16 tipos efectivos). No se ha publicado informacion sobre el numero de tokens del dataset de entrenamiento ni su composicion detallada (se describe como dataset custom).
+El algoritmo de RL es Dr. GRPO con beta=0,0 y sin escalado por desviacion estandar de recompensa, con tamano de grupo G=8, learning rate 2e-5, warmup de 10 pasos y decaimiento coseno hasta 0,1x, durante 300 pasos. La recompensa es un verificador determinista de siete capacidades mapeado al intervalo [0,1]; no se usa ningun modelo de recompensa neuronal ni juez LLM en el entrenamiento. Cada 10 pasos se recalculan los pesos de recompensa con una formula adaptativa (w_min=0,05, alpha=1,0, ventana de 64 rollouts) que prioriza las capacidades con menor rendimiento medio. El entrenamiento se inicializa desde un checkpoint de warm-up de 70 pasos con pesos fijos. Se ejecuto en 4 GPU NVIDIA RTX 5880 Ada (48 GB) durante aproximadamente 42 horas.
+
+La innovacion clave es el reajuste adaptativo de pesos: segun la model card, el entrenamiento con pesos fijos colapsa en un almacen dominado por el tipo `Fact` (87,4% y 1,84 tipos efectivos), mientras que el reajuste adaptativo preserva diversidad estructural similar a la de un profesor (40,7% `Principle`, 5,16 tipos efectivos).
 
 ## Capacidades
 
-- Generacion de unidades de conocimiento tipadas por ontologia: emite unidades de diez tipos permitidos, enlazadas en grafo, a partir de secciones de libros de texto.
-- Citacion verificable: cada unidad lleva cita de pagina exacta y cita literal (verbatim) comprovable por un verificador determinista (SHACL y comprobaciones programaticas).
-- Generacion en una sola pasada de hasta 14.000 tokens de completacion sin truncamientos (0 truncamientos reportados en el conjunto de evaluacion).
-- Salida estructurada validable: el 93.0% de las unidades emitidas son validas segun el verificador.
-- Soporte conversacional mediante chat template (heredado de Qwen3), con etiquetas think deshabilitadas para esta tarea y habilitables si se adapta a razonamiento.
-- Multilingue en chino e ingles (el prompt de compilacion VeriWiki usa marcadores de pagina en chino, lo que indica soporte primario de textos en ambos idiomas).
-- No se ha documentado soporte de tool calling, vision, audio ni capacidades agenticas multi-paso mas alla del flujo de compilacion VeriWiki.
+- Generacion de unidades de conocimiento tipadas por ontologia a partir de texto de libros de texto, con diez tipos de unidad permitidos.
+- Enlace en grafo de las unidades generadas, con indexado contra las unidades existentes del capitulo.
+- Citacion exacta de pagina y cita textual verificable de forma determinista contra la fuente.
+- Generacion en una sola pasada de secuencias largas (hasta 14.000 tokens de finalizacion).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad entrenada; el modo thinking se desactiva para esta tarea.
+- Capacidades multilingues limitadas a chino e ingles.
+- Verificabilidad determinista mediante el scorer del repositorio (siete capacidades, puntuacion global y por capacidad).
+- Capacidad especial: construccion de almacenes de conocimiento con diversidad estructural controlada mediante pesos de recompensa adaptativos.
 
 ## Casos de uso
 
-- Compilacion de wikis tecnicas verificables: dado un capitulo de libro de texto, el modelo genera una base de conocimiento grafo-tipeada con citas literales, integrable en el pipeline VeriWiki para construir repositorios educativos auditables.
-- Generacion aumentada por recuperacion (RAG) de alta fidelidad: los almacenes de conocimiento construidos alcanzan 85.3% de fidelidad con jueces duales y un intervalo de verificacion mediano de 56 caracteres, muy inferior al de GraphRAG, lo que reduce el coste de verificacion en pipelines RAG.
-- Indexacion de material academico en chino e ingles: universidades o plataformas educativas pueden convertir secciones de manuales en unidades estructuradas manteniendo trazabilidad pagina a pagina.
-- Auditoria y control de calidad de contenido: el verificador determinista incluido en el repositorio permite validar automaticamente cada unidad generada, util en procesos editoriales con requisitos de citacion estrictos.
-- Investigacion en RL con recompensas verificables: el marco OntoRL (Dr. GRPO con reasignacion adaptativa de pesos) sirve como referencia reproducible para estudiar entrenamiento sin modelos de recompensa neuronales en dominios estructurados.
-- Ciencia de materiales y educacion STEM: los tags del modelo indican aplicacion en materials-science y education, por ejemplo para estructurar temarios de asignaturas tecnicas en grafos consultables.
-- Procesamiento por lotes de documentos tecnicos: con vLLM y LoRA habilitado, puede desplegarse como servicio para compilar grandes volumenes de secciones de texto de forma paralela.
+- Construccion de bases de conocimiento verificables a partir de manuales tecnicos: el adaptador convierte cada seccion en unidades con cita de pagina y cita textual, lo que permite auditar cada afirmacion contra el documento original sin intervencion manual.
+- Generacion de material educativo estructurado: a partir de secciones de libros de texto en chino o ingles, produce principios, definiciones y hechos enlazados en grafo, adecuado para plataformas de aprendizaje que necesitan contenido trazable.
+- Documentacion cientifica en ciencia de materiales: el adaptador esta etiquetado para ese dominio y puede extraer relaciones tipadas de secciones tecnicas manteniendo la referencia exacta al pasaje fuente.
+- Alimentacion de pipelines RAG con conocimiento estructurado: las unidades enlazadas en grafo y con verificacion determinista sirven como capa de conocimiento previa a la recuperacion, reduciendo el span necesario para verificar cada respuesta.
+- Auditoria de contenido generado: el scorer del repositorio permite puntuar cada unidad emitida (global y por capacidad) y descartar automaticamente las que no superan el umbral de verificacion.
+- Construccion de ontologias de dominio: el modelo respeta diez tipos de unidad configurables mediante el prompt de sistema, lo que permite adaptar el esquema a un dominio concreto sin reentrenar.
+- Procesamiento por lotes de corpus documentales: con contexto de 40.960 tokens y finalizacion de hasta 14.000 tokens, puede procesar secciones extensas en una sola pasada, con despliegue multi-instancia via vLLM.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, sobre un libro de texto reservado estrictamente para evaluacion (78 secciones):
+Resultados sobre un libro de texto estrictamente reservado (78 secciones), segun la model card:
 
-| Metrica | Qwen3-8B-OntoRL | Qwen3-8B + SFT | GRPO peso fijo |
-|---|:---:|:---:|:---:|
-| Puntuacion global calibrada | 0.905 | 0.777 | 0.874 |
-| A3 grounding literal | 0.866 | 0.655 | 0.696 |
-| A7 cobertura calibrada | 0.885 | 0.749 | 0.771 |
-| Unidades validas | 93.0% | no disponible | no disponible |
-| Truncamientos | 0 | no disponible | no disponible |
+| Metrica | Qwen3-8B-OntoRL | Qwen3-8B + SFT | GRPO con pesos fijos |
+|---|---|---|---|
+| Puntuacion global calibrada | 0,905 | 0,777 | 0,874 |
+| A3 grounding textual | 0,866 | 0,660 | 0,696 |
+| A7 cobertura calibrada | 0,885 | 0,865 | 0,924 |
+| Unidades validas | 93,0% | 83,9% | 89,9% |
+| Truncamientos | 0 / 78 | 1 / 78 | 1 / 78 |
 
-Comparativa frente a Microsoft GraphRAG (ambos construidos con Qwen3-8B): fidelidad dual-judge de 85.3% frente a 27.3 puntos menos (58.0 puntos porcentuales de ventaja) y un intervalo de verificacion mediano de 56 caracteres, 46 veces mas corto. No se han publicado resultados de benchmarks genericos (MMLU, HumanEval, GSM8K) para este adaptador.
+Comparacion adicional reportada: a la misma escala de constructor Qwen3-8B, el almacen generado por este adaptador alcanza un 85,3% de fidelidad con doble juez y un span de verificacion mediano de 56 caracteres, lo que la model card describe como 46 veces mas corto y 58,0 puntos porcentuales mas fiel que Microsoft GraphRAG construido con Qwen3-8B.
 
 ## Requisitos de hardware
 
-- El adaptador pesa ~349 MB en bf16; el requisito dominante es el modelo base Qwen3-8B en bf16, que ocupa ~16 GB de VRAM.
-- VRAM estimada para inferencia: ~18-20 GB con el adaptador cargado y contexto de 32.768 tokens; mas margen para completaciones de hasta 14.000 tokens.
-- Cabe en una GPU consumer de gama alta: RTX 4090 (24 GB) o RTX 5880 Ada (48 GB) son suficientes; tambien A100 (40/80 GB) o H100 para despliegues con mayor concurrencia.
-- Despliegue documentado con vLLM usando `--enable-lora --max-lora-rank 32` y `--max-model-len 32768`; teoricamente compatible con PEFT/transformers, llama.cpp (requiriendo conversion del base a GGUF) y Ollama, aunque no documentado.
-- El propio entrenamiento se realizo en 4× RTX 5880 Ada (48 GB) en ~42 h, referencia util para quien quiera reproducir el entrenamiento a escala similar.
-- No se han publicado cifras de latencia ni throughput; al ser un modelo denso de 8B con vLLM, se esperan tasas tipicas de esa clase de hardware.
+- VRAM estimada para inferencia: el adaptador anade unos 349 MB en bf16 sobre el modelo base; el modelo base Qwen3-8B en bf16 requiere aproximadamente 16 GB, y en cuantizacion de 4 bits alrededor de 5-6 GB (estimacion general para un modelo de 8B, no confirmada en la informacion disponible).
+- GPU recomendadas: el entrenamiento se realizo en 4 x NVIDIA RTX 5880 Ada (48 GB). Para inferencia, una GPU con 16-24 GB es suficiente con el modelo base en bf16 o cuantizado.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas (por ejemplo RTX 4090) con el modelo base en bf16, o en tarjetas de 8 GB con cuantizacion de 4 bits.
+- Opciones de despliegue: vLLM con soporte LoRA (`--enable-lora --max-lora-rank 32 --lora-modules  --max-model-len 32768`), o transformers + PEFT cargando el adaptador sobre el modelo base. Otros motores no estan documentados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Recompensa | Licencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-8B-OntoRL | LoRA sobre Qwen3-8B | ~8B (base) | 40.960 | Verificador determinista (SHACL) | MIT |
-| Qwen3-8B + SFT (mismo estudio) | modelo completo ajustado | ~8B | 40.960 | no aplicable (SFT) | Apache 2.0 (base) |
-| GRPO peso fijo (mismo estudio) | LoRA sobre Qwen3-8B | ~8B | 40.960 | verificador, pesos fijos | no disponible |
-| Microsoft GraphRAG + Qwen3-8B | pipeline de extraccion | ~8B | 32.768 | no aplicable | no disponible |
-
-Qwen3-8B-OntoRL supera a las alternativas de su mismo estudio en puntuacion global (0.905 frente a 0.777 y 0.874) y en grounding literal (0.866 frente a 0.655 y 0.696), y frente a GraphRAG ofrece fidelidad muy superior con intervalos de verificacion 46 veces mas cortos.
+| Qwen3-8B-OntoRL | 8B (base) + LoRA r=32 | 40.960 tokens | Construccion de conocimiento ontologico con RL verificable | MIT | Hugging Face (45 descargas) |
+| Qwen3-8B + SFT | 8B | No disponible | Ajuste supervisado para la misma tarea | Segun Qwen3 | Referencia interna del paper |
+| GRPO con pesos fijos | 8B | No disponible | RL con recompensa verificable y pesos estaticos | No disponible | Referencia interna del paper |
+| Microsoft GraphRAG con Qwen3-8B | 8B | No disponible | Construccion de grafo de conocimiento via RAG | No disponible | Referencia comparativa en la model card |
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA especializado: requiere cargarlo sobre Qwen/Qwen3-8B con PEFT o vLLM con LoRA habilitado; no funciona como modelo independiente.
-- Esta orientado a un formato de entrada muy especifico (el prompt de compilacion VeriWiki con marcadores de pagina y el indice de unidades existentes); fuera de ese esquema su comportamiento no esta documentado y probablemente degrade.
-- El pensamiento extendido esta deshabilitado para esta tarea; habilitar etiquetas think solo tiene sentido si se adapta a un escenario de razonamiento, segun el propio autor.
-- No se han publicado evaluaciones de sesgo, riesgo de alucinacion fuera del dominio de libros de texto, ni benchmarks genericos; la fidelidad reportada aplica al verificador determinista del proyecto, no a uso conversacional libre.
-- Soporte linguistico limitado a chino e ingles segun la model card; no hay garantias para otros idiomas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la ficha, y la model card esta truncada en la seccion de uso previsto, por lo que conviene verificar el estado del proyecto en GitHub antes de uso en produccion.
-- Licencia MIT del adaptador, sin restricciones de uso comercial conocidas; la licencia del modelo base Qwen3-8B (Apache 2.0) aplica al modelo completo.
-- Contexto de entrenamiento de 40.960 tokens pero despliegue documentado a 32.768; completaciones de hasta 14.000 tokens requieren dimensionar bien la VRAM de KV cache.
+- El adaptador esta especializado en una unica tarea (construccion de unidades de conocimiento ontologico) y no debe usarse como modelo conversacional general.
+- Idiomas limitados a chino e ingles; no se reporta soporte para castellano.
+- Requiere el prompt de compilacion VeriWiki (`src/cwc/prompt_v2.py`) con el marcador `【第N页】` antes de cada parrafo y el indice de unidades existentes del capitulo; fuera de ese formato el rendimiento no esta garantizado.
+- El modo thinking debe desactivarse para esta tarea; activarlo solo si se adapta el modelo a un contexto de razonamiento.
+- Riesgo de alucinacion: aunque el diseno busca la verificabilidad determinista, la model card reporta un 93,0% de unidades validas, lo que implica que aproximadamente un 7% puede no pasar la verificacion y debe filtrarse con el scorer.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia MIT, lo que permite uso comercial, pero el modelo base Qwen3-8B tiene su propia licencia que debe respetarse adicionalmente.
+- El repositorio solo contiene los pesos del adaptador; es imprescindible descargar el modelo base Qwen/Qwen3-8B por separado.
+- Modelo con muy poca adopcion (45 descargas, 0 likes) y sin validacion independiente conocida; los benchmarks proceden unicamente de la model card del autor.
+- Los resultados de benchmarks se limitan a un unico libro de texto reservado de 78 secciones; la generalizacion a otros dominios no esta documentada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArthurCU123/Qwen3-8B-OntoRL
-- Repositorio de codigo VeriWiki (GitHub): https://github.com/ZhangZilong0618/VeriWiki
-- Prompt de compilacion VeriWiki: https://github.com/ZhangZilong0618/VeriWiki/blob/main/src/cwc/prompt_v2.py
-- Licencia del proyecto: https://github.com/ZhangZilong0618/VeriWiki/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/ArthurCU123/Qwen3-8B-OntoRL
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Publicacion de referencia en Information Sciences (Elsevier): https://www.sciencedirect.com/journal/information-sciences
+- Repositorio de codigo (VeriWiki): https://github.com/ZhangZilong0618/VeriWiki
+- Prompt de compilacion: https://github.com/ZhangZilong0618/VeriWiki/blob/main/src/cwc/prompt_v2.py
+- Licencia del repositorio: https://github.com/ZhangZilong0618/VeriWiki/blob/main/LICENSE
+- Revista (Information Sciences): https://www.sciencedirect.com/journal/information-sciences

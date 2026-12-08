@@ -2,87 +2,81 @@
 
 ## Resumen
 
-Cybermodels Fused v0.1 es un adaptador PEFT de rango 12 publicado por HyperionGrayAI sobre el modelo base Qwennifer Flash BF16 (referencia v0.1 del mismo autor). El adaptador fusiona los tres adaptadores de cabeza de salida de rango 4 de la familia v0.1 (Windows internals, mantenimiento de drivers Linux y defensa web orientada a navegador) en una sola actualización lineal, de modo que la suma de las tres actualizaciones entrenadas se preserva hasta el redondeo en coma flotante. No hubo entrenamiento adicional durante la fusión: los adaptadores originales se entrenaron con la herramienta GPUless sobre el base congelado y empaquetado.
+Cybermodels Fused v0.1 es un adaptador PEFT de rango 12 publicado por Hyperion Gray (HyperionGrayAI) que fusiona tres adaptadores especializados de salida de rango 4 en un único artefacto. Los tres adaptadores originales se entrenaron sobre el modelo base congelado Qwennifer Flash BF16 para cubrir tres dominios concretos: internals de Windows, mantenimiento de drivers de Linux y defensa web orientada a navegador. La fusión se realizó sumando las actualizaciones lineales de cada adaptador con peso 1, sin entrenamiento adicional, por lo que el resultado equivale a la suma de las tres actualizaciones salvo redondeo en coma flotante.
 
-El modelo resuelve un problema de consolidación: en lugar de cargar y conmutar tres adaptadores especializados en ciberseguridad, se despliega uno solo que cubre las tres áreas simultáneamente. Está etiquetado para generación de texto con recuperación aumentada (RAG): el repositorio incluye tres índices de referencia que aportan el material de apoyo en inferencia, y el adaptador actualiza 553 filas del vocabulario en `lm_head`.
+El modelo no es un modelo completo, sino un adaptador LoRA que debe cargarse sobre su base (HyperionGrayAI/qwennifer-flash-bf16). Su relevancia es doble: por un lado, demuestra una técnica de composición de adaptadores especializados sin reentrenamiento; por otro, está orientado a un nicho técnico muy concreto (seguridad de sistemas y web) con soporte de recuperación aumentada mediante índices de referencia. El repositorio tiene un tamaño de 0.0 GB, lo que es coherente con un adaptador de bajo rango.
 
-Es relevante por su enfoque poco habitual: adaptadores de bajo rango entrenados sin GPU sobre un base grande y fusionados por suma exacta de actualizaciones, con un paquete de reproducibilidad (dataset, script de fusión, hashes SHA-256 por componente y script de comparación). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0.0 GB, lo que sugiere que los pesos pueden no estar materializados en el snapshot indexado.
+La información pública disponible es limitada: no se especifican idiomas soportados, no hay datos de benchmarks en la model card y el número de descargas es bajo (41). La licencia del adaptador es Apache-2.0, aunque el software de recuperación incluido es GPLv3 y las notas de referencia tienen licencia CC BY 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA) de rango 12 sobre transformer decoder-only (Qwennifer Flash BF16) |
-| Parametros totales | No disponible (el adaptador actualiza 553 filas de `lm_head`; el base requiere 148.4 GiB en BF16) |
+| Arquitectura | Adaptador PEFT (LoRA) de rango 12 sobre transformer Qwennifer Flash BF16 |
+| Parametros totales | No disponible (adaptador de bajo rango; el base requiere 148.4 GiB en BF16) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el base de referencia se distribuye en BF16) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base en BF16) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 (adaptador y helper BF16); software de recuperación GPLv3; notas de referencia CC BY 4.0 |
 | Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 12 resultante de la fusión de tres adaptadores LoRA de rango 4, uno por dominio (Windows internals, mantenimiento de drivers Linux, defensa web en navegador). La fusión suma las tres actualizaciones lineales entrenadas con peso 1 cada una, por lo que el resultado equivale a la suma de las tres actualizaciones salvo error de redondeo en coma flotante. Los adaptadores originales se entrenaron con GPUless sobre el base Qwennifer Flash empaquetado y congelado; no se realizó entrenamiento adicional durante la fusión. La actualización de `lm_head` afecta a 553 filas del vocabulario.
+El adaptador es una actualización LoRA de rango 12 que resulta de fusionar tres adaptadores LoRA de rango 4 entrenados previamente sobre el modelo base congelado Qwennifer Flash BF16. La fusión consiste en la suma de las tres actualizaciones lineales con peso 1, equivalente a la suma de las matrices de bajo rango, sin entrenamiento adicional durante el merge. La actualización de `lm_head` afecta a 553 filas del vocabulario, lo que indica que parte del ajuste se aplicó sobre la cabeza de salida.
 
-El paquete de reproducibilidad es parte del diseño: el dataset `HyperionGrayAI/cybermodels-team` contiene ejemplos de entrenamiento y de validación junto con la definición original del consejo de modelos; `fuse.py` reconstruye el adaptador a partir de los miembros descargados y `fusion.json` registra versión y SHA-256 de cada componente. `compare.py` compara respuestas en BF16 plano frente a fusionado con las mismas passages de origen y decodificación greedy. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
+Los tres adaptadores originales se entrenaron con la herramienta GPUless sobre el base congelado. Cada uno cubría un dominio: internals de Windows, mantenimiento de drivers de Linux y defensa web orientada a navegador. La model card indica que los tres índices de referencia proporcionan el material de soporte en inferencia, lo que sugiere un flujo de recuperación aumentada (RAG) acoplado al adaptador. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto especializada en tres dominios de ciberseguridad: internals de Windows, mantenimiento de drivers en Linux y defensa web orientada a navegador.
-- Recuperación aumentada (RAG) con tres índices de referencia incluidos que aportan material de apoyo en inferencia; la recuperación se activa de forma independiente mediante `team_brief.py`.
-- Respuesta a preguntas técnicas sobre cabeceras HTTP y comportamiento de caché (el ejemplo de la model card usa `Cache-Control: no-cache`).
-- Integración programática mediante PEFT: `PeftModel.from_pretrained(base, "HyperionGrayAI/cybermodels-fused", revision="v0.1")`.
-- Ejecución en GPU por defecto o en RAM de host con `--device cpu`.
-- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Generación de texto especializada en tres dominios técnicos: internals de Windows, mantenimiento de drivers de Linux y defensa web en el navegador.
+- Soporte de recuperación aumentada mediante índices de referencia incluidos, activables de forma independiente con la herramienta `team_brief.py`.
+- Fusión de conocimiento de tres adaptadores en un único artefacto, lo que permite desplegar un solo adaptador en lugar de tres.
+- Integración con el ecosistema PEFT: carga mediante `PeftModel.from_pretrained`.
+- Capacidad de ejecución en CPU mediante el flag `--device cpu`, además de la residencia en GPU por defecto.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Consulta técnica sobre configuración de caché HTTP: el adaptador responde preguntas sobre semántica de `Cache-Control` apoyándose en los índices de referencia, útil para equipos de desarrollo web que necesitan verificar comportamiento de intermediarios y navegadores.
-- Asistencia en triaje de incidentes en Windows: análisis de artefactos y rutas de internals con recuperación de notas de referencia adaptadas, adecuado para analistas que necesitan contexto rápido sin salir del flujo de trabajo.
-- Mantenimiento de drivers en Linux: apoyo a la revisión de cambios en módulos y a la interpretación de errores de carga, con material de referencia indexado para contrastar.
-- Base para un asistente RAG interno de seguridad: el adaptador se conecta a los índices incluidos y se puede sustituir el corpus por documentación propia, manteniendo el formato de recuperación del repositorio.
-- Reproducción y auditoría de adaptadores LoRA: el dataset, `fuse.py` y `fusion.json` permiten reconstruir el adaptador y verificar hashes, útil para equipos que auditan artefactos de terceros antes de desplegarlos.
-- Evaluación comparativa de fusiones de adaptadores: `compare.py` registra la colocación en GPU y compara respuestas planas frente a fusionadas con decodificación greedy, lo que sirve como plantilla para medir el efecto de fusionar especializaciones.
-- Despliegue en entornos sin GPU para pruebas: la opción `--device cpu` permite ejecutar en RAM de host, adecuada para validación funcional aunque con latencia muy superior.
+- Asistencia en diagnóstico de internals de Windows: el adaptador puede responder consultas sobre comportamiento del sistema y caché del navegador (por ejemplo, si un navegador puede cachear una respuesta con `Cache-Control: no-cache`), apoyándose en los índices de referencia para citar el material fuente.
+- Mantenimiento de drivers de Linux: útil para consultas sobre compatibilidad, depuración y actualización de drivers en entornos de producción, con recuperación de documentación técnica asociada.
+- Defensa web orientada a navegador: análisis de cabeceras, políticas de caché y comportamiento del cliente para revisiones de seguridad en aplicaciones web.
+- Revisión de configuraciones de seguridad: el modelo puede contrastar políticas y cabeceras HTTP contra material de referencia, aunque requiere verificación manual de la redacción exacta.
+- Formación técnica interna: generación de explicaciones de conceptos de seguridad de sistemas y web para equipos de desarrollo, con material de soporte recuperable.
+- Prototipado de asistentes de nicho: al ser un adaptador ligero sobre un base grande, permite experimentar con especialización por dominio sin reentrenar el modelo completo.
+- Reproducción de experimentos de fusión de adaptadores: el repositorio incluye `fuse.py` y `fusion.json` para recrear el adaptador y verificar versiones y hashes SHA-256 de cada componente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los informes de benchmark se publican por separado y que `compare.py` permite generar comparaciones locales, pero no se incluyen cifras en el repositorio consultado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los informes de benchmark se publican por separado y enlaza a una comparación medida de modelo individual y consejo en `evaluation/fusion-v0.1/README.md`, pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- El base Qwennifer Flash BF16 requiere 148.4 GiB solo para los pesos, más memoria adicional para la generación; el adaptador añade una sobrecarga pequeña al ser LoRA de rango 12.
-- Residencia en GPU necesaria por defecto; con esa huella, se requieren varios aceleradores de gama alta (por ejemplo, múltiples A100/H100 de 80 GB) o un nodo con memoria agregada suficiente. No se dispone de una configuración mínima documentada.
-- Ejecución en CPU posible con `--device cpu`, limitada por la RAM de host disponible (por encima de 148.4 GiB para los pesos en BF16).
-- No cabe en GPUs de consumo (RTX 4090 de 24 GB, etc.) en BF16; no se documentan versiones cuantizadas del base ni del adaptador.
-- Opciones de despliegue: PyTorch con CUDA, Transformers, Accelerate y PEFT, tal como indica la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El adaptador en sí es de bajo rango y ocupa un espacio mínimo (el repositorio figura como 0.0 GB).
+- El modelo base Qwennifer Flash BF16 requiere 148.4 GiB solo para los pesos, más memoria adicional para la generación, según la model card.
+- Por el tamaño del base, la inferencia en GPU requiere hardware de clase A100/H100 con suficiente VRAM; no cabe en GPU de consumo convencionales.
+- Es posible ejecutar en RAM de host con `--device cpu`, a costa de latencia mucho mayor.
+- Opciones de despliegue: PyTorch con CUDA, Transformers, Accelerate y PEFT; carga del adaptador mediante `PeftModel.from_pretrained(base, "HyperionGrayAI/cybermodels-fused", revision="v0.1")`.
+- No se documentan latencia ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Cybermodels Fused v0.1 | Adaptador LoRA rango 12 sobre base de 148.4 GiB en BF16 | No disponible | Fusión de tres adaptadores de ciberseguridad + RAG | Apache-2.0 (adaptador), GPLv3 (recuperación) | Hugging Face, 0 descargas |
-| Qwennifer Flash BF16 (base) | No disponible (148.4 GiB en BF16) | No disponible | Modelo base congelado sin especialización | No disponible en la información consultada | Hugging Face |
-| Adaptadores individuales v0.1 (rango 4) | Rango 4 cada uno | No disponible | Especialización por dominio (Windows, Linux, web) | No disponible en la información consultada | Referenciados en el dataset `cybermodels-team` |
-
-No se dispone de información sobre modelos de terceros comparables en la documentación consultada; la comparativa se limita a los artefactos de la propia familia.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores LoRA especializados en seguridad de sistemas) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explícitamente de que el sistema puede afirmar hechos incorrectos sobre las fuentes y presentar paráfrasis como citas textuales; hay que verificar la redacción exacta contra los documentos enlazados.
-- El adaptador no se ha entrenado durante la fusión: hereda los sesgos y errores de los tres adaptadores originales, sin corrección posterior.
-- Idiomas soportados no documentados; no hay garantía de comportamiento en castellano ni en otros idiomas distintos del inglés de las referencias.
-- Longitud de contexto no documentada, lo que impide planificar despliegues con prompts largos o conversaciones multi-turno extensas.
-- La licencia del adaptador es Apache-2.0, pero el software de recuperación incluido es GPLv3 y las notas de referencia y el contenido adaptado de Windows son CC BY 4.0; un uso comercial debe respetar la combinación y las atribuciones de `sources/` y `NOTICE`.
-- El repositorio registra 0 descargas y 0 likes y un tamaño de 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles en el snapshot; conviene verificar la revisión `v0.1` antes de integrar.
-- El requisito de 148.4 GiB en BF16 para el base limita el despliegue a infraestructura de gama alta y encarece cualquier prueba en producción.
-- No hay benchmarks publicados en la información disponible, por lo que no es posible comparar su calidad frente a alternativas.
+- El sistema puede declarar incorrectamente hechos de las fuentes y presentar paráfrasis como citas textuales; la model card recomienda verificar la redacción exacta contra los documentos enlazados.
+- No se especifican los idiomas soportados, por lo que el comportamiento multilingüe es incierto.
+- No se documenta la longitud de contexto del base ni del adaptador.
+- Riesgo de alucinación en dominios técnicos donde el material de referencia no cubra la consulta.
+- La licencia del adaptador es Apache-2.0, pero el software de recuperación incluido es GPLv3, lo que puede afectar a la distribución combinada en productos comerciales; las notas de referencia son CC BY 4.0 y requieren atribución.
+- El adaptador depende de un modelo base concreto (Qwennifer Flash BF16); no es utilizable de forma autónoma.
+- El número de descargas (41) y la ausencia de likes sugieren poca validación comunitaria; conviene tratarlo como experimental (v0.1).
+- No hay benchmarks publicados en la información disponible, lo que impide evaluar su calidad frente a alternativas.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/HyperionGrayAI/cybermodels-fused
-- Modelo base: https://huggingface.co/HyperionGrayAI/qwennifer-flash-bf16
-- Revisión del base v0.1: https://huggingface.co/HyperionGrayAI/qwennifer-flash-bf16/tree/v0.1
+- Hugging Face del adaptador: https://huggingface.co/HyperionGrayAI/cybermodels-fused
+- Modelo base: https://huggingface.co/HyperionGrayAI/qwennifer-flash-bf16/tree/v0.1
 - Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team/tree/v0.1
+- Comparación de evaluación (referenciada en la model card): evaluation/fusion-v0.1/README.md

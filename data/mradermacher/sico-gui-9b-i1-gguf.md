@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Sico-GUI-9B-i1-GGUF es una cuantizacion en formato GGUF del modelo multimodal microsoft/Sico-GUI-9B, realizada por mradermacher. El modelo original es un vision-language model de aproximadamente 8.950 millones de parametros, disenado especificamente como agente de interfaz grafica (GUI agent) para entornos moviles Android y tareas de computer-use. Resuelve el problema de la automatizacion de interacciones con interfaces de usuario mediante comprension visual de capturas de pantalla y generacion de acciones sobre elementos de la UI.
+Sico-GUI-9B-i1-GGUF es la colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base microsoft/Sico-GUI-9B, un modelo vision-language de aproximadamente 8.950 millones de parámetros diseñado específicamente para actuar como agente de interfaz gráfica (GUI agent) en entornos de escritorio y móviles. El modelo original lo desarrolla Microsoft y está pensado para interpretar capturas de pantalla y emitir acciones sobre la interfaz (pulsaciones, deslizamientos, entradas de texto), lo que lo sitúa en la categoría de modelos "computer-use".
 
-La relevancia de esta ficha radica en que las cuantizaciones GGUF permiten ejecutar el modelo en hardware de consumo, algo critico para agentes GUI que a menudo necesitan inferencia local o de baja latencia. Esta version concreta emplea cuantizacion con imatrix (i1), lo que segun el autor mejora la calidad respecto a cuantizaciones estaticas del mismo tamano. Existe tambien un repositorio hermano con cuantizaciones estaticas.
+Esta variante concreta no aporta pesos nuevos: es una redistribución cuantizada con la técnica i1 (imatrix) del modelo original, orientada a ejecución local con llama.cpp y derivados. El repositorio incluye un abanico amplio de cuantizaciones que van desde IQ1_S (unos 3,0 GB) hasta Q6_K (unos 7,5 GB), lo que permite desplegar el modelo en hardware de consumo con distintas restricciones de VRAM y calidad.
 
-El modelo base esta etiquetado con licencia MIT y soporta unicamente el idioma ingles segun la metadata disponible. La cuantizacion esta publicada por mradermacher, no por Microsoft, por lo que las garantias de calidad y soporte recaen sobre el cuantizador.
+La relevancia actual reside en que los agentes de interfaz gráfica requieren modelos multimodales capaces de razonar sobre imágenes y texto con baja latencia, y esta colección facilita su prueba y despliegue en equipos locales sin depender de infraestructura en la nube. La licencia MIT del modelo base simplifica su adopción comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (detalles especificos no disponibles) |
-| Parametros totales | 8.953.803.264 (aprox. 8,95 B) |
+| Arquitectura | Vision-language transformer (arquitectura interna del modelo base no detallada en la informacion disponible) |
+| Parametros totales | 8.953.803.264 (~8,95 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K disponible en este repo; el autor lista Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (con archivo imatrix adicional) |
+| Formato de pesos | GGUF (cuantizaciones i1); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base microsoft/Sico-GUI-9B es un vision-language model orientado a tareas de agente GUI y computer-use, con capacidades multimodales que combinan comprension de imagenes (capturas de pantalla) con generacion de texto y acciones. La informacion disponible no detalla la arquitectura interna exacta (composicion del encoder visual, backbone de lenguaje, mecanismo de atencion) ni los datos de entrenamiento, numero de tokens, composicion del dataset o si se aplicaron tecnicas de RLHF/DPO. Tampoco se especifica si emplea decodificacion especulativa u otras innovaciones de inferencia.
+No se dispone de detalles sobre la arquitectura interna del modelo base en la informacion proporcionada. Por los tags del repositorio (multimodal, vision-language) y su funcion como GUI agent, se trata de un modelo que combina un codificador visual con un decodificador de lenguaje para procesar capturas de pantalla y generar acciones estructuradas sobre la interfaz. El numero de parametros (8,95 mil millones) corresponde al total reportado en safetensors.
 
-La contribucion tecnica de esta ficha concreta es la cuantizacion i1 con imatrix realizada por mradermacher. El flujo de cuantizacion incluye un archivo imatrix (0,1 GB) que permite generar cuantizaciones propias con mejor calidad. Segun el autor, las cuantizaciones IQ suelen ser preferibles a cuantizaciones no-IQ de tamano similar. Los archivos mmproj (necesarios para la parte visual) se alojan en el repositorio estatico hermano, no en este.
+Tampoco se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Esta variante i1 aplica cuantizacion con matrices de importancia (imatrix) generadas a partir de datos de calibracion, lo que en la practica mejora la fidelidad de las cuantizaciones de baja precision respecto a las cuantizaciones estaticas equivalentes. Los ficheros mmproj necesarios para la parte visual se alojan en el repositorio estatico del mismo autor.
 
 ## Capacidades
 
-- Comprension visual de capturas de pantalla de interfaces moviles Android.
-- Generacion de acciones de agente GUI (gui-agent, mobile-agent, computer-use).
-- Razonamiento multimodal vision-lenguaje para interpretar elementos de la UI.
-- Capacidades de agente para tareas de automatizacion de interacciones.
-- Generacion de texto conversacional (etiqueta conversational).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes multi-paso: implicito por su naturaleza de gui-agent, aunque no se detalla.
-- Capacidades multilingues: limitadas a ingles segun la metadata.
-- Modo thinking, audio: no disponible.
+- Interpretacion de capturas de pantalla y comprension de interfaces graficas (vision-language).
+- Generacion de acciones de agente sobre GUI: pulsaciones, deslizamientos, entradas de texto y navegacion.
+- Orientado a agentes de escritorio y de movil (tags gui-agent, mobile-agent, android, computer-use).
+- Razonamiento multimodal combinando imagen y texto en el bucle de decision del agente.
+- Conversacion multi-turno (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidades multilingues limitadas al ingles segun la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de aplicaciones Android: el modelo puede interpretar capturas de pantalla y generar acciones sobre elementos de la UI, permitiendo pruebas end-to-end sin scripts fragiles basados en coordenadas fijas.
-- Agentes de computer-use en escritorio: integrado en un pipeline de automatizacion, el modelo observa el estado de la pantalla y decide la siguiente accion, adecuado para tareas repetitivas de oficina.
-- Asistencia a usuarios moviles: un asistente que comprende la pantalla actual del telefono y guia o ejecuta pasos para completar tareas (configuracion, formularios, navegacion).
-- RPA (automatizacion robotica de procesos) con entrada visual: sustituye selectores DOM por comprension visual, util en aplicaciones sin API o con interfaces dinamicas.
-- Despliegue local en hardware de consumo: gracias a las cuantizaciones GGUF (desde ~4 GB en Q2_K), puede ejecutarse en portatiles o estaciones sin GPU de datacenter, util para privacidad de datos de pantalla.
-- Investigacion en agentes GUI: base para experimentar con politicas de accion, evaluacion de trayectorias y aprendizaje por refuerzo sobre entornos moviles.
-- Prototipado de automatizacion en entornos aislados: usar la cuantizacion Q4_K_M o Q5_K_M para equilibrar calidad y VRAM en pruebas de concepto.
+- Automatizacion de tareas en Android: el modelo puede procesar capturas de pantalla del dispositivo y emitir acciones de toque o deslizamiento para completar flujos repetitivos, como rellenar formularios o navegar menus de ajustes, gracias a su naturaleza de mobile-agent.
+- Pruebas de regresion de interfaces moviles: integrado en un pipeline de QA, el modelo interpreta la pantalla tras cada build y verifica que los elementos esperados estan presentes, reduciendo la necesidad de scripts de UI fragiles.
+- Asistencia a usuarios en escritorio: un agente basado en este modelo puede guiar o ejecutar pasos en aplicaciones de escritorio a partir de instrucciones en lenguaje natural y capturas de pantalla, util en soporte tecnico de primer nivel.
+- Extraccion de datos de pantallas: dado que comprende la disposicion visual, puede localizar y transcribir campos relevantes de una interfaz (importes, estados, etiquetas) para alimentar sistemas downstream.
+- Automatizacion de flujos RPA ligeros: en lugar de mantener selectores de UI, se puede desplegar el modelo cuantizado en Q4_K_M para que decida la siguiente accion en funcion de la imagen, con un coste de hardware contenido.
+- Prototipado local de agentes computer-use: las cuantizaciones pequenas (IQ2/IQ3) permiten experimentar en portatiles con GPU de gama media antes de escalar a despliegues mayores.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp, las capturas de pantalla no salen del equipo, lo que encaja en escenarios con datos sensibles.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la cuantizacion i1-Q2_K ocupa 4,0 GB en disco; el resto de cuantizaciones (Q4_K_M, Q5_K_M, Q6_K, etc.) no reportan tamano en la informacion disponible, pero por el tamano del modelo (8,95 B) se situarian aproximadamente entre 5 y 7 GB segun el tipo.
-- GPU recomendadas: no disponible de forma especifica; por el tamano, cabe en GPUs de consumo con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 4070) para cuantizaciones bajas y en 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090) para cuantizaciones altas.
-- Cabe en GPU de consumo: si, en funcion de la cuantizacion elegida.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; el repo declara libreria transformers y endpoints_compatible. Para la parte visual se requieren los archivos mmproj del repositorio estatico.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas el overhead de contexto y del proyector visual. Orientativo: IQ2_M ~3,8 GB, Q4_K_M ~5,8 GB, Q6_K ~7,5 GB.
+- GPU recomendadas: para cuantizaciones Q4/Q5, tarjetas con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070); para Q6_K, 12-16 GB; para despliegues de mayor throughput, A100 o H100.
+- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones Q4 y Q5 con 8 GB o mas de VRAM; las IQ2/IQ3 caben en tarjetas de 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; el tag endpoints_compatible sugiere integracion con APIs estilo OpenAI. Para la parte visual se requiere el fichero mmproj del repositorio estatico.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, el modelo pertenece a la categoria de vision-language agents de ~9 B orientados a GUI, donde alternativas habituales serian otros modelos de computer-use de tamano similar; sin embargo, no se aportan datos verificables para comparar parametros, contexto, rendimiento ni licencia.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada para establecer una comparativa rigurosa. Como referencia estructural, el modelo base microsoft/Sico-GUI-9B (safetensors, licencia MIT) es la alternativa directa sin cuantizar, y el repositorio estatico mradermacher/Sico-GUI-9B-GGUF ofrece cuantizaciones no imatrix del mismo modelo.
 
 | Modelo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|
-| Sico-GUI-9B (este, cuantizado) | 8,95 B | no disponible | MIT | GGUF |
-| Alternativas de la categoria | no disponible | no disponible | no disponible | no disponible |
+| Sico-GUI-9B-i1-GGUF (este) | ~8,95 B | no disponible | MIT | GGUF i1 |
+| microsoft/Sico-GUI-9B | ~8,95 B | no disponible | MIT | safetensors |
+| Sico-GUI-9B-GGUF (estatico) | ~8,95 B | no disponible | MIT | GGUF estatico |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la metadata; el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion en la interpretacion de capturas de pantalla y en la generacion de acciones, especialmente con UIs complejas o poco comunes.
-- La cuantizacion i1-Q2_K es de baja calidad (el propio autor sugiere que IQ3_XXS es probablemente mejor); para produccion conviene usar cuantizaciones mayores.
-- Los archivos mmproj necesarios para la parte visual estan en el repositorio estatico, no en este; un despliegue incompleto puede perder capacidades multimodales.
-- Licencia MIT permite uso comercial, pero el modelo base es de Microsoft y la cuantizacion es de un tercero; no hay garantias de soporte ni de calidad por parte del autor original.
-- No se dispone de informacion sobre sesgos, contexto maximo ni limitaciones especificas de produccion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- Modelo entrenado y etiquetado principalmente en ingles; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion en la interpretacion de pantallas: puede identificar elementos inexistentes o emitir acciones erroneas, lo que exige validacion y mecanismos de parada en produccion.
+- Las cuantizaciones de baja precision (IQ1, IQ2, Q2_K) degradan notablemente la calidad; el propio autor las marca como "for the desperate" o "very low quality".
+- La parte visual requiere ficheros mmproj separados alojados en el repositorio estatico; un despliegue sin ellos pierde la capacidad multimodal.
+- No se documentan sesgos especificos ni evaluaciones de seguridad en la informacion disponible.
+- Licencia MIT: permite uso comercial, pero conviene revisar los terminos del modelo base y de los datasets de entrenamiento originales.
+- Al ser un agente que actua sobre interfaces, un error puede provocar acciones destructivas (borrados, compras, envios); se recomienda sandbox y confirmacion humana en pasos criticos.
+- No se dispone de informacion sobre la longitud de contexto, lo que limita la planificacion de conversaciones o historiales largos.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/Sico-GUI-9B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Sico-GUI-9B-i1-GGUF
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-9B
-- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Sico-GUI-9B-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Sico-GUI-9B-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes del cuantizador: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Sico-GUI-9B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Sico-GUI-9B-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (README de referencia): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

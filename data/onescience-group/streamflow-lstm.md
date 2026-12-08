@@ -2,97 +2,92 @@
 
 ## Resumen
 
-Streamflow-LSTM es una reproducción de ingeniería del método de predicción de caudal fluvial basado en LSTM específicas por aforo propuesto por Hunt et al. (2022). El modelo toma los siete días previos de secuencias meteorológicas e hidrológicas cada seis horas (28 pasos temporales con 23 variables por paso) y genera 40 predicciones cada seis horas, equivalentes a diez días de horizonte, para diez aforos del oeste de Estados Unidos.
+Streamflow-LSTM es una reproduccion de ingenieria del metodo de prediccion de caudal fluvial mediante redes LSTM especificas por estacion de aforo propuesto por Hunt et al. (2022) en *Hydrology and Earth System Sciences*. El modelo, publicado por OneScience-Group, toma secuencias meteorologicas e hidrologicas de seis horas de los siete dias previos (28 pasos temporales con 23 variables cada uno) y genera 40 horizontes de prediccion de seis horas, equivalentes a diez dias, para diez estaciones del oeste de Estados Unidos.
 
-Lo desarrolla OneScience-Group como parte de su ecosistema de ciencia de la Tierra, partiendo del trabajo de investigadores de la University of Reading, el ECMWF, la Loughborough University y el UK Centre for Ecology and Hydrology. A diferencia de un modelo de lenguaje, se trata de una LSTM apilada entrenada por aforo, con aprendizaje temporal independiente para cada estación y agregación por ensemble.
+El modelo original fue desarrollado por investigadores de la Universidad de Reading, el ECMWF, la Universidad de Loughborough y el UK Centre for Ecology and Hydrology. La contribucion de este repositorio es una implementacion reproducible en PyTorch del flujo completo de entrenamiento, inferencia y evaluacion, con soporte para entrenamiento multi-GPU mediante `torchrun` y ejecucion en GPUs y aceleradores DCU.
 
-Su relevancia actual es metodológica: sirve para validar flujos de trabajo completos de generación de datos, entrenamiento, inferencia y evaluación hidrológica, y para comparar contra líneas base de persistencia y un proxy sintético de GloFAS. El repositorio no publica pesos oficiales preentrenados, por lo que el artefacto útil es el pipeline reproducible, no un checkpoint listo para producción.
+Es relevante porque la hidrologia operativa necesita modelos de prediccion a medio plazo que superen a las lineas base de persistencia y GloFAS, y porque el repositorio hace explicito un protocolo de datos (`10x28x23x40`) que facilita la validacion de ingenieria sin filtrar observaciones futuras en las entradas de prediccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM apilada específica por aforo (gauge-specific stacked LSTM), con ensemble de miembros por inicialización aleatoria |
-| Parametros totales | No disponible (depende de la configuración; en modo paper, 50 unidades ocultas) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 28 pasos temporales de 6 horas (7 días) con 23 variables por paso; formato de entrada `[B, 28, 23]` |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en (etiqueta declarada; el modelo procesa series numéricas, no texto) |
-| Licencia | apache-2.0 |
-| Formato de pesos | PyTorch (`result/checkpoints/streamflow_lstm.pt`) |
-| Framework | PyTorch |
-| Horizonte de prediccion | 40 pasos de 6 horas (10 días), salida en m³ s⁻¹ |
-| Numero de aforos | 10 (oeste de Estados Unidos) |
+| Arquitectura | LSTM apilada especifica por estacion (gauge-specific stacked LSTM) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 28 pasos temporales de 6 horas (7 dias) con 23 variables por paso |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (documentacion y codigo) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch checkpoint (`.pt`); no se distribuyen pesos oficiales |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una LSTM apilada entrenada de forma independiente para cada aforo, siguiendo el protocolo `10x28x23x40`: diez aforos, 28 pasos de entrada de seis horas, 23 variables por paso y 40 pasos de salida. La entrada combina observaciones de caudal y variables meteorológicas medias por cuenca; en el modo de inferencia, el caudal observado se congela tras el instante de emisión para evitar fuga de observaciones futuras. El entrenamiento usa MSE como función de pérdida, optimizador Adam con tasa de aprendizaje `0.001` y dropout de `0.1` para cada miembro del ensemble.
+La arquitectura es una LSTM apilada entrenada de forma independiente para cada una de las diez estaciones. La entrada tiene forma `[B, 28, 23]`: 28 pasos de seis horas que cubren los siete dias previos y 23 variables meteorologicas e hidrologicas por paso, promediadas por cuenca. La salida son 40 pasos de seis horas (diez dias) de caudal en `m3 s-1`. En modo paper se emplean 50 unidades ocultas, 100 miembros de conjunto por estacion con inicializaciones aleatorias y seleccion de los cinco mejores miembros segun NSE de validacion; en modo por defecto se seleccionan los dos mejores.
 
-El pipeline permite entrenamiento en una GPU con `scripts/train.py` o distribuido en ocho procesos con `torchrun`. En el modo por defecto se seleccionan los dos mejores miembros por NSE de validación y se promedian; el flag `--paper` restaura 50 unidades ocultas, 100 miembros por aforo y la selección de los cinco mejores. Todos los aforos y miembros se consolidan en un único checkpoint que almacena además las estadísticas de normalización y los valores de NSE de validación. Las fuentes de datos del artículo original son ERA5, IFS, GloFAS y USGS, aunque el repositorio distribuye datos sintéticos deterministas que solo validan la ingeniería y no reproducen la escala ni el rendimiento del paper.
+El entrenamiento usa error cuadratico medio (MSE), optimizador Adam con tasa de aprendizaje 0.001 y dropout de 0.1 por miembro. Los datos del paper combinan ERA5, IFS, GloFAS y USGS para las diez estaciones. El repositorio incluye datos sinteticos deterministas que conservan el protocolo `[B,28,23]` y los 40 horizontes, pero reducen el numero de muestras de entrenamiento, validacion y prediccion. El caudal observado se congela tras el instante de emision en las entradas de prediccion para evitar fuga de observaciones futuras. No se documenta el numero total de tokens ni un proceso de RLHF o DPO, ya que no es un modelo de lenguaje.
 
 ## Capacidades
 
-- Predicción de caudal específica por aforo: genera 40 series de seis horas (10 días) para cada uno de los diez aforos del oeste de Estados Unidos.
-- Aprendizaje temporal independiente por estación, sin compartir parámetros entre aforos.
-- Ensemble por inicialización aleatoria: hasta 100 miembros por aforo en modo paper, con selección por NSE de validación y promediado.
-- Evaluación integrada con métricas hidrológicas: KGE (con sus componentes de correlación, variabilidad y sesgo), NSE y RMSE a horizontes de 2, 5 y 8 días.
-- Comparación con líneas base de persistencia en el instante de emisión y con un proxy sintético de GloFAS.
-- Restricción de salidas a caudal no negativo mediante recorte.
-- Entrenamiento multi-GPU y multi-DCU con `torchrun` y consolidación en un único checkpoint.
-- Generación de datos sintéticos deterministas que preservan el protocolo `10x28x23x40`.
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni generación de texto.
+- Prediccion de caudal fluvial a diez dias con resolucion de seis horas para diez estaciones concretas del oeste de Estados Unidos.
+- Aprendizaje temporal independiente por estacion, lo que permite capturar regimenes hidrologicos locales.
+- Generacion de conjuntos (ensembles) mediante multiples inicializaciones aleatorias y seleccion por NSE de validacion.
+- Promediado de miembros para mejorar la robustez de la prediccion.
+- Evaluacion integrada con metricas KGE (incluyendo sus componentes de correlacion, variabilidad y sesgo), NSE y RMSE a horizontes de dos, cinco y ocho dias.
+- Comparacion con lineas base de persistencia en el instante de emision y con un proxy sintetico de GloFAS.
+- Entrenamiento distribuido multi-GPU y multi-nodo con `torchrun`, consolidando todos los miembros y estaciones en un unico checkpoint.
+- Inferencia que valida la version de formato y el orden de las diez estaciones antes de restaurar los miembros.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento explicito; no es un modelo generativo de proposito general.
 
 ## Casos de uso
 
-- Predicción operativa por aforo: el modelo produce 40 salidas cada seis horas para cada una de las diez estaciones, lo que permite emitir avisos hidrológicos a diez días con resolución intra-diaria en m³ s⁻¹.
-- Investigación en ensembles hidrológicos: el pipeline entrena múltiples miembros por inicialización y selecciona los mejores por NSE de validación, lo que facilita estudiar la dispersión del ensemble y el efecto del promediado en la robustez de la predicción.
-- Comparación metodológica con líneas base: al incorporar evaluación frente a persistencia y a un proxy de GloFAS, sirve para cuantificar la mejora atribuible a la LSTM en cada aforo y horizonte.
-- Validación de ingeniería sin datos propietarios: con `scripts/fake_data.py` se genera un conjunto sintético que mantiene las dimensiones y el orden de los diez aforos, permitiendo probar el flujo completo en CPU antes de escalar.
-- Despliegue en clústeres DCU: la instalación `onescience[earth-dcu]` con DTK 25.04.2 o superior permite entrenar el ensemble a escala del paper en hardware nacional, distribuyendo tareas de aforo-miembro con `torchrun`.
-- Docencia y reproducibilidad: el repositorio incluye puntos de entrada separados para generación de datos, entrenamiento, inferencia, evaluación y visualización, lo que lo hace adecuado como plantilla didáctica de un flujo AI4S completo.
-- Integración en plataformas OneCode o ModelScope: los scripts se pueden ejecutar de extremo a extremo en entornos gestionados para validar la conectividad y el formato del checkpoint antes de un entrenamiento a escala.
+- Prediccion operativa por estacion: generar 40 horizontes de seis horas para una de las diez estaciones cubiertas, usando las 28 observaciones previas de 23 variables; adecuado porque el modelo esta especializado en ese regimen hidrologico concreto.
+- Experimentos de conjuntos hidrologicos: lanzar 100 miembros por estacion, seleccionar los cinco mejores por NSE de validacion y promediar sus predicciones para reducir la varianza del pronostico.
+- Validacion de ingenieria local: ejecutar el flujo completo con datos sinteticos que respetan el protocolo `10x28x23x40` para verificar que la canalizacion de datos, el entrenamiento y la evaluacion funcionan antes de usar datos reales.
+- Integracion en pipelines de investigacion: usar los puntos de entrada de generacion de datos, entrenamiento, inferencia, evaluacion y visualizacion para reproducir el metodo de Hunt et al. y comparar con persistencia y GloFAS.
+- Entrenamiento a escala en cluster: distribuir tareas de estacion y miembro con `torchrun` en ocho procesos y consolidar un unico `streamflow_lstm.pt` para su despliegue posterior.
+- Evaluacion comparativa de modelos hidrologicos: calcular KGE, NSE y RMSE a dos, cinco y ocho dias y generar la figura comparativa `comparison.png` para informes tecnicos.
+- Verificacion en hardware no NVIDIA: ejecutar el flujo en aceleradores DCU con DTK 25.04.2 o superior, util en entornos de computacion cientifica con infraestructura heterogenea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los resultados obtenidos con los datos sintéticos del repositorio validan únicamente la ingeniería y no representan el rendimiento del artículo original. El paper referenciado (doi.org/10.5194/hess-26-5449-2022) contiene la evaluación científica, pero sus cifras no se reproducen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los datos sinteticos del repositorio validan unicamente la ingenieria y no representan el rendimiento del paper. No se proporcionan valores numericos de KGE, NSE ni RMSE para las diez estaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La model card solo indica que se recomienda GPU o DCU para el ensemble a escala del paper.
-- CPU: suficiente para validación de conectividad con la configuración de muestra pequeña por defecto.
-- GPU recomendadas: no se especifican modelos concretos; se indica compatibilidad con entornos GPU y DCU.
-- DCU: requiere DTK 25.04.2 o posterior, o la versión recomendada por OneScience para el clúster actual.
-- Encaje en GPU de consumo: no disponible. El tamaño del modelo (50 unidades ocultas en modo paper, hasta 100 miembros por aforo) sugiere que el cuello de botella es el número de miembros del ensemble más que el tamaño de una red individual, pero no se aportan cifras.
-- Opciones de despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), con instalación vía `pip install onescience[earth-gpu]` o `onescience[earth-dcu]`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Entorno: Python 3.11 con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12` en la variante GPU.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el modelo es una LSTM pequena (50 unidades ocultas en modo paper) y probablemente quepa en GPUs de consumo, pero no se documenta una cifra.
+- GPU recomendadas: se recomienda GPU o DCU para el conjunto a escala del paper; no se especifican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; por el tamano de la red es plausible, pero no hay datos oficiales.
+- CPU: valida para comprobaciones de conectividad con la configuracion de muestra pequena por defecto.
+- DCU: requiere DTK 25.04.2 o superior, o la version recomendada por OneScience para el cluster actual.
+- Opciones de despliegue: ejecucion directa con los scripts del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entradas | Horizonte | Licencia | Disponibilidad de pesos |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Streamflow-LSTM | LSTM apilada por aforo con ensemble | 28 pasos x 23 variables | 40 pasos (10 días) | apache-2.0 | Reproducción local; el paper no publica pesos cargables |
-| Persistencia (línea base del paper) | Método estadístico sin aprendizaje | Caudal en el instante de emisión | 40 pasos | No aplica | Incluido como referencia en la evaluación |
-| Proxy sintético de GloFAS (línea base del paper) | Referencia de reanálisis/pronóstico | No disponible | No disponible | No disponible | Proxy sintético en el repositorio |
+| Streamflow-LSTM (OneScience-Group) | LSTM apilada por estacion | no disponible | 28 pasos x 23 variables | Apache 2.0 | Repositorio con codigo; sin pesos oficiales |
+| Metodo original de Hunt et al. (2022) | LSTM por estacion | no disponible en la informacion | 7 dias previos, 40 horizontes | no disponible | Publicacion cientifica; sin pesos directamente cargables |
+| GloFAS (linea base) | Modelo hidrologico global | no aplica | no disponible | no disponible | Servicio operativo; usado como referencia sintetica en el repositorio |
+| Persistencia (linea base) | Pronostico naive | no aplica | no disponible | no aplica | Referencia en la evaluacion del repositorio |
 
-No se dispone de información sobre otros modelos de la misma categoría publicados en Hugging Face con los que comparar parámetros, contexto o rendimiento de forma detallada.
+No se dispone de datos numericos comparativos de rendimiento entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Reproducción de ingeniería, no oficial: el repositorio no incluye pesos preentrenados del paper. La carpeta `weight/` contiene únicamente una nota de estado, y ningún checkpoint local debe presentarse como oficial.
-- Datos sintéticos: los conjuntos distribuidos no representan las distribuciones reales, el entrenamiento a escala del paper ni su rendimiento. Los resultados obtenidos con ellos solo validan el flujo de trabajo.
-- Ámbito restringido a diez aforos concretos del oeste de Estados Unidos. El modelo no generaliza a otras cuencas sin reentrenamiento específico por aforo.
-- Riesgo de fuga de observaciones: el pipeline congela el caudal observado tras el instante de emisión; cualquier modificación de este comportamiento invalidaría la evaluación.
-- Recorte de salidas: las predicciones se truncan a valores no negativos, lo que puede enmascarar errores de sesgo en caudales muy bajos.
-- Etiqueta de idioma `en` declarada, aunque el modelo consume series numéricas y no procesa lenguaje natural.
-- Sin benchmarks publicados en la información disponible; no es posible comparar su rendimiento con alternativas sin acudir al paper original.
-- Dependencia de ecosistema: la instalación se realiza desde el índice `mirrors.onescience.ai`, lo que puede complicar la reproducibilidad en entornos ajenos a OneScience.
-- Sin soporte documentado para servidores de inferencia estándar (vLLM, TGI, Ollama), lo que limita su integración en pilas de despliegue convencionales.
-- Licencia apache-2.0: permite uso comercial y modificación, pero al no existir pesos oficiales, la licencia se aplica al código y a los artefactos generados localmente.
+- El repositorio no incluye pesos oficiales preentrenados; `weight/` solo contiene una nota de estado. Cualquier checkpoint local no debe presentarse como oficial.
+- Los datos incluidos son sinteticos y deterministas; validan la ingenieria, no el rendimiento cientifico del paper.
+- El modelo cubre unicamente diez estaciones del oeste de Estados Unidos; no generaliza a otras cuencas sin reentrenamiento.
+- La prediccion esta limitada a diez dias y a resolucion de seis horas; no ofrece horizontes mas largos ni resolucion subdiaria.
+- Riesgo de fuga de observaciones futuras si no se respeta el congelado del caudal observado tras el instante de emision; el repositorio lo implementa, pero debe verificarse en adaptaciones.
+- No hay informacion sobre sesgos, tasas de alucinacion (no aplica a un modelo de regresion) ni evaluacion multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero al ser una reproduccion de un metodo publicado conviene revisar los terminos de las fuentes de datos originales (ERA5, IFS, GloFAS, USGS).
+- No se documentan requisitos de VRAM, latencia ni throughput, lo que dificulta planificar despliegues en produccion.
+- La documentacion esta en ingles y el modelo no procesa lenguaje natural; el campo de idiomas se refiere a la documentacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/Streamflow-LSTM
-- Paper de referencia: https://doi.org/10.5194/hess-26-5449-2022
-- Plataforma OneCode de OneScience: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
-- Índice de paquetes de OneScience: http://mirrors.onescience.ai:3141/pypi/simple/
+- Hugging Face: https://huggingface.co/OneScience-Group/Streamflow-LSTM
+- Paper de referencia (Hunt et al., 2022, HESS): https://doi.org/10.5194/hess-26-5449-2022
+- OneCode (entorno de programacion AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

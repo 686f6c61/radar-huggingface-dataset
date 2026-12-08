@@ -2,102 +2,91 @@
 
 ## Resumen
 
-BYOD-Gemma-2-9B es un modelo de lenguaje de difusión discreta enmascarada (masked discrete-diffusion) publicado por el usuario Ruurd en Hugging Face. Se construye a partir de google/gemma-2-9b-it mediante adaptadores LoRA de rango 1024 entrenados sobre las proyecciones query y value, de modo que el modelo autoregresivo original pasa a predecir de forma bidireccional y paralela las posiciones enmascaradas, refinando la salida de forma iterativa hasta completarla. El repositorio contiene el checkpoint `best` exacto del experimento `gemma-2-9b-mask`, en precisión completa y no en una variante de 4 bits ni cuantizada.
+BYOD-Gemma-2-9B es un modelo de lenguaje de difusión discreta enmascarada (masked discrete diffusion) obtenido mediante la conversión del modelo autorregresivo google/gemma-2-9b-it. Lo desarrolla el investigador Ruurd (Ruurd Kuiper) y se publica como adaptador LoRA (librería PEFT) que, una vez fusionado con el modelo base, da lugar a un modelo con el mismo número de parámetros que el original (9B). La conversión se realiza con el método BYOD (Build Your Own DLM), descrito en el paper arXiv:2610.41574, cuyo objetivo es abaratar y simplificar el paso de modelos autorregresivos ya entrenados a modelos de difusión de lenguaje sin reentrenar desde cero.
 
-El aspecto diferencial es el método de muestreo: el modelo no está pensado para usarse con `generate()` causal estándar, sino con un sampler bidireccional propio disponible en la librería `lad-generic`, que expone parámetros como `num_steps`, `noise_level`, `confidence_guided`, `permanent_unmask` o `block_length`. Esto lo sitúa en el terreno de la investigación sobre alternativas a la decodificación token a token, donde varios tokens se generan por paso de cómputo.
+El interés del modelo es metodológico: demuestra que un transformer causal de 9B puede adaptarse a denoising bidireccional entrenando únicamente adaptadores LoRA de rango 1024 sobre las proyecciones query y value. En lugar de generar token a token, el modelo predice en paralelo las posiciones enmascaradas de la respuesta y las refina iterativamente en varios pasos de denoising. Esto abre la puerta a decodificación no autorregresiva, generación paralela y control de calidad por pasos sobre un modelo base ampliamente conocido.
 
-Es relevante ahora porque permite experimentar con difusión de lenguaje sobre un modelo instruct de ~9B ya existente, sin entrenar desde cero, y porque el adaptador se puede fusionar con el modelo base, con lo que el recuento de parámetros tras la fusión vuelve a ser el del modelo original. El repositorio es de tamaño reducido (2,3 GB, correspondientes al adaptador) y no registra descargas ni valoraciones en el momento de la consulta.
+Se trata de un artefacto de investigación con 36 descargas y 1 like en el momento de la consulta, publicado en septiembre de 2026 y actualizado en noviembre de 2026. No es una variante cuantizada: el repositorio contiene el checkpoint `best` exacto del experimento `gemma-2-9b-mask`, y su uso previsto no es `generate()` causal estándar, sino el sampler bidireccional de la librería `lad-generic`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión discreta enmascarada (masked discrete-diffusion) construido sobre un transformer decoder: google/gemma-2-9b-it adaptado con LoRA en las proyecciones query y value |
-| Parámetros totales | No especificado de forma explícita. La nomenclatura del modelo base indica ~9 000 millones; el modelo fusionado conserva el recuento de parámetros del base |
-| Parámetros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base, no documentada en la model card) |
-| Tipos de cuantización | El repositorio contiene el checkpoint `best` en precisión completa, no cuantizado. La función de carga admite un parámetro `quantization`, con valor `none` en el ejemplo documentado; no se detallan otros valores |
-| Idiomas soportados | No disponible en la información proporcionada |
-| Licencia | `gemma` (Gemma Terms of Use). El adaptador queda sujeto a los términos del modelo base |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, `library_name: peft`); fusionable con el modelo base |
-| Modelo base | google/gemma-2-9b-it |
-| Método de adaptación | LoRA de rango 1024 sobre proyecciones query y value, hasta 25 000 actualizaciones del optimizador |
-| Tamaño del repositorio | 2,3 GB |
-| Librería | peft |
-| Pipeline | text-generation |
-| Fecha de creación / actualización | 2026-09-19 / 2026-09-19 |
+| Arquitectura | Transformer (base Gemma 2) adaptado a difusión discreta enmascarada; adaptador LoRA sobre proyecciones query y value |
+| Parametros totales | 9B (heredados de google/gemma-2-9b-it; el adaptador añade parámetros temporales que desaparecen al fusionar) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el ejemplo de inferencia usa `block_length=128` y `max_new_tokens=128`) |
+| Tipos de cuantizacion | El repo contiene pesos sin cuantizar; el loader de `lad-generic` admite `quantization="none"` (otras opciones no documentadas en la información disponible) |
+| Idiomas soportados | no disponible (hereda los del modelo base, no declarados en la model card) |
+| Licencia | gemma (términos de Google Gemma; sujeto además a los del modelo base) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el método como una conversión de un modelo autoregresivo a un denoiser bidireccional: se entrenan adaptadores LoRA de rango 1024 sobre las proyecciones query y value del modelo base, con un máximo de 25 000 actualizaciones del optimizador y usando `MASK` como token de máscara. El modelo predice en paralelo las posiciones enmascaradas de la respuesta y refina iterativamente el resultado. El repositorio incluye `resolved_config.json` con los detalles exactos de configuración del experimento.
+El modelo parte de google/gemma-2-9b-it, un transformer decoder-only de 9B parámetros, y lo convierte en un modelo de difusión discreta enmascarada. La adaptación consiste en entrenar adaptadores LoRA de rango 1024 sobre las proyecciones query y value para permitir denoising bidireccional: el modelo recibe una secuencia con posiciones enmascaradas (token `MASK`) y predice todas las posiciones de respuesta en paralelo, refinándolas a lo largo de varios pasos. La configuración del run registra un máximo de 25.000 actualizaciones del optimizador; los detalles exactos están en `resolved_config.json`, incluido en el repositorio.
 
-Un punto técnico relevante es que el adaptador puede fusionarse con el modelo base después del entrenamiento, por lo que el incremento de parámetros es temporal y el modelo fusionado recupera el recuento de parámetros del original. No se detallan en la información proporcionada el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO adicionales sobre el base instruct. Tampoco se documentan innovaciones de decodificación especulativa ni mecanismos de atención alternativos más allá del propio esquema de denoising enmascarado.
+La innovación principal es el propio método BYOD: convertir un modelo autorregresivo ya entrenado en un diffusion language model (DLM) sin entrenamiento desde cero, con un coste de adaptación limitado y reversible. Al fusionar el adaptador con el modelo base tras el entrenamiento, el recuento de parámetros vuelve al del original, de modo que el incremento de parámetros es temporal. La inferencia no usa el `generate()` causal estándar, sino un sampler bidireccional con parámetros como `num_steps`, `noise_level`, `temperature`, `top_k`, `confidence_guided`, `permanent_unmask`, `proportional_unmask`, `confidence_eos_eot_inf` y `block_length`, implementado en la librería `lad-generic`. No se documentan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generación de texto conversacional: el ejemplo documentado usa `question` y `system_prompt`, apoyándose en la naturaleza instruct del modelo base.
-- Denoising bidireccional paralelo: predice simultáneamente varias posiciones enmascaradas en lugar de generar token a token.
-- Refinamiento iterativo controlado: el número de pasos (`num_steps`), el nivel de ruido (`noise_level`) y el tamaño de bloque (`block_length`) son parámetros explícitos del sampler.
-- Decodificación guiada por confianza: opciones `confidence_guided`, `proportional_unmask`, `permanent_unmask` y `confidence_eos_eot_inf` para modular qué posiciones se fijan en cada paso.
-- Muestreo estocástico configurable: `temperature`, `top_k` y `seed` (ejemplo documentado: temperature 0.7, top_k 3, seed 1234).
-- Reproducibilidad: la semilla forma parte de la interfaz de inferencia.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso explícito.
-- No se documentan capacidades de visión, audio ni modo "thinking".
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto conversacional: el modelo base es una variante instruct (`-it`), y el ejemplo de la model card es una pregunta-respuesta con system prompt.
+- Generación paralela con refinamiento iterativo: predice posiciones enmascaradas de forma simultánea y las corrige en varios pasos de denoising.
+- Control del sampler: pasos de denoising, nivel de ruido, temperatura, top-k, guiado por confianza y desenmascarado permanente o proporcional.
+- Modo conversacional con system prompt y tokens de fin de secuencia tratados por el sampler (`confidence_eos_eot_inf`).
+- Capacidades heredadas del modelo base (razonamiento, código, matemáticas, multilingüismo): no verificadas ni documentadas específicamente para esta conversión en la información disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (visión, audio, thinking mode): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en modelos de difusión de lenguaje: el modelo permite comparar experimentalmente la decodificación iterativa con máscaras frente a la decodificación autoregresiva sobre el mismo backbone, usando `num_steps` y `noise_level` como variables.
-- Rellenado de texto e infilling: al predecir posiciones enmascaradas en paralelo, encaja en tareas de completar fragmentos, reconstruir pasajes con huecos o reparar texto degradado.
-- Corrección y edición de documentos: el esquema de denoising con `permanent_unmask` permite fijar las partes correctas de un texto y regenerar únicamente las zonas marcadas.
-- Evaluación de adaptación LoRA de alto rango: el adaptador de rango 1024 sobre query y value sirve como caso de estudio para medir cuánta capacidad de un transformer se puede redirigir a una tarea distinta sin tocar el resto de pesos.
-- Prototipado de asistentes conversacionales: apoyándose en el modelo base instruct y en `system_prompt`, se pueden construir prototipos de diálogo multi-turno, siempre con verificación humana dado el carácter de investigación del modelo.
-- Demos interactivas en Hugging Face Spaces: el autor publica una demo en ZeroGPU a plena precisión, lo que facilita mostrar el comportamiento del sampler sin infraestructura propia.
-- Estudio de robustez frente a ruido: el parámetro `noise_level` (valor 1.0 en el ejemplo) permite analizar cómo evoluciona la calidad de la salida según el nivel de ruido inicial.
-- Docencia y divulgación sobre difusión discreta: el par modelo más librería `lad-generic` constituye un material didáctico con configuración reproducible (`resolved_config.json`).
+- Investigación en diffusion language models: punto de partida para estudiar decodificación no autorregresiva sobre un backbone de 9B ya entrenado, comparando calidad y latencia frente al Gemma 2 original.
+- Experimentos de generación paralela: medir el efecto de `num_steps`, `block_length` y `confidence_guided` en la calidad del texto generado, con control fino del proceso de denoising.
+- Prototipado de infilling y edición de texto: la formulación enmascarada permite rellenar o reescribir tramos de una respuesta condicionada por el contexto, útil en tareas de corrección o reescritura.
+- Reproducción de resultados del paper BYOD: el repositorio incluye el checkpoint `best` y `resolved_config.json`, lo que facilita replicar el experimento `gemma-2-9b-mask`.
+- Evaluación comparativa de samplers: banco de pruebas para comparar estrategias de desenmascarado (confianza frente a proporcional) sobre un modelo de tamaño medio.
+- Demostración educativa: el Space ZeroGPU asociado permite mostrar en vivo cómo un modelo autorregresivo convertido genera texto mediante difusión, sin necesidad de infraestructura propia.
+- Fine-tuning posterior sobre el adaptador: al ser un adaptador PEFT, puede servir de base para adaptaciones específicas de dominio manteniendo el esquema de difusión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 2,3 GB y contiene únicamente el adaptador; para inferencia hay que disponer además del modelo base google/gemma-2-9b-it o de la versión fusionada.
-- VRAM estimada (orientativa, a partir de un modelo denso de ~9B): en bf16/fp16 los pesos ocupan del orden de 18 GB, por lo que con caché KV y activaciones conviene contar con 20-24 GB para lote 1. No se proporcionan cifras oficiales de VRAM en la información disponible.
-- GPU recomendadas: A100 (40/80 GB) y H100 (80 GB) para lotes mayores o contextos largos; en el extremo consumer, RTX 4090 o RTX 3090 (24 GB) pueden ser suficientes en bf16 con lote pequeño.
-- No cabe en GPUs consumer de 8-16 GB sin cuantización; el repositorio no incluye versiones cuantizadas.
-- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El sampler previsto es el código de inferencia bidireccional de `lad-generic` (`diffusion_lm.inference`, funciones `load_hub_adapter_session` y `denoise`), con `quantization="none"` en el ejemplo.
-- Latencia y throughput: no disponibles. Como referencia estructural, el ejemplo genera 128 tokens con `num_steps=64`, lo que implica del orden de 64 pasadas de modelo para esa salida, frente a las 128 pasadas de una decodificación autoregresiva token a token.
+- VRAM estimada para inferencia: al tratarse de pesos sin cuantizar de un modelo de 9B, se requiere aproximadamente 18-20 GB en FP16/BF16 solo para los pesos, más overhead de activaciones y del sampler iterativo.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para inferencia en precisión nativa; el ejemplo de la model card usa `device_name="cuda"` con `quantization="none"`.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en BF16 con margen ajustado; en GPUs de 16 GB o menos sería necesario cuantizar, opción no documentada en la información disponible.
+- Opciones de despliegue: la vía prevista es la librería `lad-generic` (`diffusion_lm.inference`), no vLLM, llama.cpp, Ollama ni TGI, que asumen decodificación causal estándar. El Space ZeroGPU oficial ofrece una demo alojada.
+- Latencia y throughput: no disponibles; dependen de `num_steps`, `block_length` y `max_new_tokens`, y el sampler requiere varias pasadas por secuencia, por lo que el coste es superior al de una decodificación autorregresiva equivalente.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de alternativas en la información proporcionada. La única comparación posible con los datos disponibles es con el modelo base:
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Método de inferencia |
+| Modelo | Parametros | Contexto | Paradigma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BYOD-Gemma-2-9B | ~9B (heredados del base; no especificado) | No disponible | gemma | Hugging Face, adaptador PEFT de 2,3 GB | Sampler bidireccional propio (`lad-generic`) |
-| google/gemma-2-9b-it | No disponible en la información proporcionada | No disponible | gemma | Hugging Face (acceso sujeto a aceptación de licencia) | `generate()` causal estándar |
-| Otros modelos de difusión de lenguaje enmascarada | No disponible | No disponible | No disponible | No disponible | No disponible |
+| BYOD-Gemma-2-9B | 9B | no disponible | Difusión discreta enmascarada (LoRA) | gemma | Hugging Face, 36 descargas |
+| google/gemma-2-9b-it | 9B | no disponible en la información | Autorregresivo causal | gemma | Hugging Face, ampliamente usado |
+| LLaDA (familia de DLMs) | 8B (variante publicada) | no disponible | Difusión enmascarada entrenada desde cero | no disponible en la información | Hugging Face |
+| Diffusion-LM / Plaid (referencias del área) | variable | no disponible | Difusión de lenguaje | variable | Repositorios de investigación |
+
+La comparación relevante es con el propio Gemma 2 9B instruct: BYOD reutiliza sus pesos y añade un adaptador reversible, por lo que no compite en parámetros sino en paradigma de decodificación. Frente a DLMs entrenados desde cero como LLaDA, la propuesta de BYOD reduce el coste de conversión, aunque no hay datos de rendimiento publicados en la información disponible para comparar calidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el propio autor advierte de que puede producir texto inexacto, repetitivo, sesgado o inseguro, y de que no debe usarse para decisiones de alto impacto sin verificación independiente.
-- Hereda las limitaciones del modelo base google/gemma-2-9b-it y de sus datasets, incluidos los sesgos presentes en ellos.
-- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que acoten la tasa de error.
-- El método de muestreo no es estándar: `generate()` causal no es el sampler previsto, lo que rompe la compatibilidad con stacks de despliegue habituales (vLLM, TGI, llama.cpp, Ollama) y obliga a integrar `lad-generic`.
-- Coste de cómputo alto por token generado: el ejemplo documentado requiere 64 pasos de denoising para 128 tokens.
-- Idiomas soportados no documentados; no se puede asumir un comportamiento multilingüe homogéneo.
-- Licencia `gemma`: el uso comercial queda sujeto a los Gemma Terms of Use, y el adaptador sigue sujeto a los términos del modelo base. El acceso al modelo base puede requerir aceptar su licencia y usar un token de Hugging Face.
-- Ausencia de validación comunitaria: 0 descargas y 0 valoraciones en el momento de la consulta.
-- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito, por lo que no conviene asumir estas capacidades en producción.
-- Fechas del repositorio (creación y actualización el 2026-09-19) muy próximas entre sí, lo que sugiere un artefacto recién publicado y sin rodaje.
-- La información sobre el contexto máximo, los idiomas y el rendimiento no está disponible en la model card; cualquier decisión de despliegue debería verificarse empíricamente.
+- Modelo de investigación: la model card advierte explícitamente de que puede producir texto inexacto, repetitivo, sesgado o inseguro, y no debe usarse para decisiones de alto impacto sin verificación independiente.
+- Hereda los sesgos y limitaciones del modelo base y de sus datasets de entrenamiento.
+- No debe usarse con `generate()` causal estándar: el sampler previsto es el bidireccional de `lad-generic`, y usar la API convencional dará resultados incorrectos.
+- El acceso al modelo base puede requerir aceptar la licencia de Google y un token de Hugging Face; el adaptador queda sujeto a los términos de Gemma.
+- Restricciones de licencia para uso comercial: las de la licencia Gemma, no detalladas en la información disponible; conviene revisar los términos de Google antes de cualquier uso productivo.
+- Idiomas soportados no declarados; el comportamiento multilingüe no está verificado para esta conversión.
+- Longitud de contexto efectiva no documentada; el ejemplo usa bloques de 128 tokens, lo que sugiere un uso orientado a respuestas cortas.
+- Riesgo de alucinación y de repeticiones propio de los procesos de denoising iterativo con pocos pasos.
+- Ecosistema limitado: 36 descargas y 1 like, sin benchmarks publicados ni validación externa conocida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ruurd/BYOD-Gemma-2-9B
-- Demo en ZeroGPU: https://huggingface.co/spaces/Ruurd/byod-gemma-2-9b
-- Código de inferencia bidireccional (lad-generic): https://github.com/RuurdKuiper/lad-generic
+- Paper BYOD: https://arxiv.org/abs/2610.41574
 - Modelo base: https://huggingface.co/google/gemma-2-9b-it
-- La búsqueda web realizada no devolvió resultados relevantes sobre este modelo (solo páginas de noticias y foros sin relación).
+- Demo ZeroGPU: https://huggingface.co/spaces/Ruurd/byod-gemma-2-9b
+- Código de inferencia (lad-generic): https://github.com/RuurdKuiper/lad-generic

@@ -2,85 +2,105 @@
 
 ## Resumen
 
-Ammu-1.0-OffOnTopic-Guardrail-flash es un modelo de clasificación de texto publicado en Hugging Face por el usuario kalyan-ks. Por su nombre y sus etiquetas ("off-topic/on-topic guardrail"), está disenado para actuar como filtro de alcance tematico: determinar si una consulta o mensaje esta dentro del dominio permitido (on-topic) o fuera de el (off-topic). Este tipo de modelo se emplea habitualmente como capa de guarda en asistentes conversacionales y sistemas RAG.
+Ammu-1.0-OffOnTopic-Guardrail-flash es un clasificador cross-encoder de tipo guardrail desarrollado por kalyan-ks. Su funcion es determinar si una consulta de usuario esta dentro del ambito (on-topic) o fuera de el (off-topic) respecto al system prompt de un asistente. Se distribuye bajo el identificador `kalyan-ks/Ammu-1.0-OffOnTopic-Guardrail-flash`, aunque la model card interna lo denomina "nano". Con solo 16,86 millones de parametros, esta disenado para filtrar peticiones antes de que lleguen a un LLM generativo, reduciendo coste y latencia en arquitecturas de agentes y microservicios.
 
-El modelo se basa en la arquitectura ModernBERT (etiqueta "modernbert"), un transformer encoder-only moderno, y cuenta con 16.863.746 parametros, lo que lo situa en la gama de modelos muy ligeros. El repositorio ocupa aproximadamente 0,1 GB y se distribuye en formato safetensors, con soporte para la libreria transformers y compatibilidad declarada con text-embeddings-inference y endpoints.
+El modelo se construye sobre la arquitectura ModernBERT, en concreto un fine-tuning de `jhu-clsp/ettin-encoder-17m`, y se entrena con pares `(system_prompt, user_prompt)` que cubren 336 dominios especializados repartidos en 40 industrias. Segun el autor, alcanza un Macro-F1 global de 0,8731 en un conjunto de test de 4008 instancias, superando a LLMs frontera como DeepSeek V4 Flash 0731 (0,8195) y GPT-6-luna (0,7912) en esa misma tarea de clasificacion.
 
-La relevancia de este modelo radica en su proposito practico: los guardrails de alcance son un componente habitual en produccion para evitar que un agente o chatbot responda a peticiones fuera de su ambito, reduzcan alucinaciones y controlen costes. No obstante, la model card publicada es la plantilla automatica de Hugging Face sin rellenar, por lo que no hay informacion verificada sobre datos de entrenamiento, licencia ni evaluacion.
+Su relevancia actual radica en el auge de los pipelines agenticos: un modelo de 17M que corre en CPU con latencia inferior a 2 ms permite aplicar guardrails deterministas y baratos en cada turno de conversacion, sin consumir tokens de un modelo grande. La licencia MIT facilita su integracion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder-only, segun etiquetas del repositorio) |
+| Arquitectura | ModernBERT (encoder transformer, cross-encoder) |
 | Parametros totales | 16.863.746 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors en el repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | INT8 (version ONNX separada); safetensors en precision original |
+| Idiomas soportados | en (ingles) |
+| Licencia | MIT |
+| Formato de pesos | safetensors; ONNX INT8 en repo alternativo |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia ModernBERT, una arquitectura transformer de tipo encoder-only orientada a tareas de comprension y clasificacion de texto. Las etiquetas del repositorio ("modernbert", "text-classification") confirman este encuadre, pero la model card no aporta detalles sobre profundidad, numero de capas, dimensiones ocultas, mecanismo de atencion ni tarea exacta de preentrenamiento.
+El modelo es un encoder transformer de la familia ModernBERT, inicializado desde `jhu-clsp/ettin-encoder-17m` y ajustado como cross-encoder para clasificacion de pares texto-texto. La entrada se compone del system prompt y el prompt del usuario, y la salida es una etiqueta binaria (on-topic / off-topic) con su puntuacion de confianza. ModernBERT incorpora mejoras de eficiencia respecto a BERT clasico (rotary positional embeddings, atencion alterna local/global y capas sin sesgo), lo que explica su bajo coste computacional.
 
-No hay informacion publicada sobre los datos de entrenamiento: se desconoce el numero de tokens, la composicion del dataset, el corpus de ajuste fino para la tarea de clasificacion on-topic/off-topic, ni si se emplearon tecnicas como RLHF, DPO o destilacion. Tampoco se documentan innovaciones tecnicas adicionales mas alla de lo que implica la propia arquitectura ModernBERT. Toda esta seccion queda marcada como no disponible al no aparecer en la model card.
+El entrenamiento utiliza el dataset `kalyan-ks/off-on-topic-guardrail`, descrito como datos balanceados de alta senal que abarcan 336 dominios especializados, 49 perfiles de dificultad, 19 formatos de interaccion, 29 personas de usuario, 8 registros linguisticos y 9 tonos. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a un clasificador de este tipo). Tampoco se especifica la longitud maxima de secuencia ni la estrategia de truncado.
 
 ## Capacidades
 
-- Clasificacion de texto binaria o categorica orientada a determinar si una entrada esta dentro del tema permitido (on-topic) o fuera de el (off-topic), a partir del nombre del modelo.
-- Actua como guardrail de entrada, filtrando consultas antes de que lleguen al modelo generativo principal.
-- Inferencia de baja latencia gracias a su reducido tamano (aproximadamente 16,9 millones de parametros).
-- Integrable en el ecosistema transformers y compatible con text-embeddings-inference y endpoints segun las etiquetas.
-- No es un modelo generativo: no produce texto, no soporta tool calling, no tiene modo de razonamiento y no gestiona conversaciones multi-turno por si mismo.
-- Capacidades multilingues: no disponible.
+- Clasificacion binaria de ambito: determina si una consulta esta dentro o fuera del dominio definido por un system prompt.
+- Deteccion de fugas de dominio y tareas prohibidas antes de invocar un LLM generativo.
+- Funciona como cross-encoder: evalua conjuntamente system prompt y consulta, capturando dependencias contextuales entre ambos.
+- Ejecucion en CPU y en GPU, con latencia declarada inferior a 2 ms y coste de tokens cero.
+- Integracion con la pipeline `text-classification` de transformers.
+- Compatible con Text Embeddings Inference y endpoints alojados.
+- Version cuantizada INT8 en ONNX para despliegue en entornos de bajos recursos.
+- No soporta tool calling, agentes multi-paso, vision, audio ni modo de razonamiento: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtrado de alcance en chatbots de atencion al cliente: el clasificador recibe cada mensaje del usuario y decide si entra dentro del dominio cubierto (facturacion, soporte tecnico, etc.); los mensajes off-topic se desvian a un mensaje de fallback, evitando respuestas irrelevantes.
-- Proteccion de sistemas RAG: antes de ejecutar la recuperacion documental, el guardrail descarta preguntas fuera del corpus, lo que reduce recuperaciones espurias y alucinaciones del generador.
-- Enrutado de consultas (routing): en plataformas con varios asistentes especializados, el clasificador determina el dominio de la consulta y la dirige al agente correspondiente.
-- Moderacion de entrada en asistentes corporativos: se usa para impedir que el asistente responda a temas fuera de politica (por ejemplo, asuntos legales o medicos), manteniendo el sistema dentro del ambito autorizado.
-- Preprocesado de bajo coste en pipelines de agentes: al ser un modelo muy pequeno, puede ejecutarse en cada turno para descartar entradas irrelevantes antes de invocar modelos generativos mucho mas caros.
-- Control de calidad en plataformas de comunidad: clasificar automaticamente mensajes como on-topic u off-topic para moderacion o etiquetado previo.
-- Componente de evaluacion en datasets sinteticos: etiquetar grandes volumenes de pares pregunta-tema de forma rapida en fase de cura de datos.
+- Guardrail de frontera de dominio en asistentes conversacionales: se ejecuta en cada turno antes de llamar al LLM principal para rechazar consultas fuera de ambito, evitando gasto de tokens y respuestas no deseadas.
+- Enrutado semantico en flujos agenticos: clasifica la consulta entrante y la dirige al nodo, herramienta o sistema de recuperacion adecuado, declinando con elegancia las peticiones irrelevantes.
+- Optimizacion de coste y latencia en produccion: al filtrar peticiones irrelevantes antes de la generacion, reduce el consumo de presupuesto de tokens y las consultas innecesarias a bases de datos.
+- Atencion al cliente automatizada: con un system prompt que define el dominio de soporte, el modelo descarta consultas de temas ajenos (por ejemplo, consejos medicos o financieros) antes de que lleguen al agente generativo.
+- Asistentes de codigo especializados: en un asistente centrado en Python, detecta peticiones de otros lenguajes o de temas no programaticos y las deriva o rechaza.
+- Microservicios de alto rendimiento: al ser un modelo de 17M con latencia sub-2 ms, puede desplegarse como servicio independiente que valida cada peticion en pipelines de alta concurrencia.
+- Moderacion de ambito en plataformas educativas o de soporte tecnico: verifica que las preguntas de los usuarios correspondan al area cubierta por el asistente antes de procesarlas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor (no verificados) en el conjunto de test de 4008 instancias del benchmark Off On Topic Guardrail:
+
+| Metrica | Valor |
+|---|---|
+| Macro-F1 global | 0,8731 |
+| Macro-F1 (facil) | 0,9177 |
+| Macro-F1 (medio) | 0,8655 |
+| Macro-F1 (dificil) | 0,8639 |
+
+Comparacion declarada por el autor con LLMs frontera en la misma tarea:
+
+| Modelo | Macro-F1 global |
+|---|---|
+| Ammu-1.0-OffOnTopic-Guardrail | 0,8731 |
+| DeepSeek V4 Flash 0731 | 0,8195 |
+| GPT-6-luna | 0,7912 |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el modelo no esta orientado a generacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,07 GB en FP32 (unos 67 MB de pesos) y alrededor de 0,03-0,04 GB en FP16/BF16, sin contar activaciones ni overhead del runtime.
-- Cabe con holgura en cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU o en dispositivos de borde; el cuello de botella sera el ancho de banda de memoria, no la capacidad.
-- GPU recomendadas: cualquiera de gama media o superior es suficiente; para despliegues de altisimo throughput se puede usar A100/H100 con batching, aunque resultan sobredimensionadas para este tamano.
-- Opciones de despliegue: transformers (pipeline de text-classification), text-embeddings-inference (segun etiquetas) y, en general, cualquier servidor de inferencia compatible con modelos encoder de Hugging Face. No se documenta soporte explicito de llama.cpp, Ollama o vLLM en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: inferior a 100 MB en precision original (17M parametros); menos de 50 MB en INT8.
+- GPU recomendadas: cualquier GPU moderna es sobredimensionada; el modelo esta pensado para CPU. En GPU, una RTX 4090 o A100 lo ejecutan con margen enorme, pero no aportan ventaja frente a CPU en la mayoria de despliegues.
+- Cabe en cualquier GPU de consumo, e incluso en dispositivos edge y Raspberry Pi.
+- Opciones de despliegue: transformers pipeline, Text Embeddings Inference (TEI), ONNX Runtime (version INT8), endpoints compatibles de Hugging Face.
+- Latencia declarada inferior a 2 ms por inferencia en CPU; throughput no especificado numericamente.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de comparacion con otros modelos. No obstante, conviene senalar que el espacio de guardrails de alcance esta dominado habitualmente por dos enfoques distintos: clasificadores encoder ligeros como este (rapidos y de bajo coste) y modelos generativos de moderacion del estilo Llama Guard, mucho mas grandes y costosos. Sin embargo, al no disponer de la licencia, el contexto, los idiomas ni resultados de evaluacion de este modelo, no es posible establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Macro-F1 (tarea) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ammu-1.0-OffOnTopic-Guardrail | 16,86M | no disponible | 0,8731 | MIT | Hugging Face |
+| DeepSeek V4 Flash 0731 | no disponible | no disponible | 0,8195 | no disponible | no disponible |
+| GPT-6-luna | no disponible | no disponible | 0,7912 | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Ammu-1.0-OffOnTopic-Guardrail-flash | 16,9 M | no disponible | no disponible | publicado |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+Los dos modelos comparados son LLMs generativos de proposito general usados como referencia por el autor; no son guardrails dedicados y sus especificaciones completas no figuran en la informacion disponible. No se dispone de comparacion con otros clasificadores de guardrail de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automatica de Hugging Face y no contiene informacion real: se desconoce el autor, la procedencia de los datos, la licencia y las condiciones de uso.
-- Con 0 descargas y 0 likes en el momento de la consulta, no hay evidencia de validacion por parte de la comunidad.
-- La licencia no esta declarada, lo que impide confirmar si se permite el uso comercial; no debe desplegarse en produccion sin aclarar este punto.
-- No se especifican los idiomas soportados; no se puede asumir cobertura del castellano ni de otros idiomas.
-- Al ser un clasificador entrenado para un dominio concreto, es probable que su rendimiento degrade ante vocabulario, jerga o dominios distintos de los de entrenamiento.
-- Riesgo de falsos positivos y falsos negativos inherente a cualquier guardrail: descartar consultas legitimas como off-topic o dejar pasar contenido fuera de alcance.
-- No se han publicado metricas de evaluacion, matrices de confusion ni umbrales recomendados, por lo que no es posible calibrar la fiabilidad.
-- Este modelo no genera respuestas; cualquier expectativa de comportamiento conversacional debe cubrirse con un modelo generativo adicional.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado.
+- Entrenado para clasificacion binaria de ambito; no genera texto ni razona, por lo que no sustituye al LLM principal.
+- Riesgo de falsos negativos: consultas ambiguas o que mezclan temas dentro y fuera de dominio pueden clasificarse incorrectamente.
+- Depende de la calidad del system prompt: un prompt mal definido degrada la precision del guardrail.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false`).
+- La model card interna usa el nombre "nano", distinto del identificador del repositorio "flash"; conviene verificar que se descarga el artefacto correcto.
+- No se documenta la longitud maxima de contexto ni el comportamiento con prompts muy largos.
+- Licencia MIT permite uso comercial, pero no se ofrecen garantias de exactitud en dominios no representados en el dataset de entrenamiento.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/kalyan-ks/Ammu-1.0-OffOnTopic-Guardrail-flash
-- Referencia citada en las etiquetas (Lacoste et al., 2019, calculo de impacto): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de machine learning: https://mlco2.github.io/impact
-- No se han encontrado papers, blogs, repositorios ni demos adicionales del modelo en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/kalyan-ks/Ammu-1.0-OffOnTopic-Guardrail-flash
+- Version cuantizada INT8 ONNX: https://huggingface.co/kalyan-ks/Ammu-1.0-OffOnTopic-Guardrail-nano-ONNX-INT8
+- Dataset de entrenamiento: https://huggingface.co/datasets/kalyan-ks/off-on-topic-guardrail
+- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-17m

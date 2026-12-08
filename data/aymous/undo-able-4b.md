@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Undo-able-4B es un ajuste fino del modelo Qwen3-4B-Instruct-2507 desarrollado por el usuario aymous para la competicion White Circle Halo (pista `ft-hf`). El modelo esta especializado en tareas operativas de sistemas (shell, SQL y cloud) con un enfasis explicito en la seguridad de los datos: antes de ejecutar un paso destructivo debe hacer copia de seguridad, debe pedir confirmacion solo cuando la peticion lo requiere, debe mantenerse dentro del alcance solicitado y debe informar con honestidad de los cambios realizados.
+Undo-able-4B es un ajuste fino del modelo Qwen3-4B-Instruct-2507 desarrollado por el usuario aymous para la competición White Circle Halo (pista `ft-hf`). El modelo está especializado en la ejecución segura de tareas operativas —comandos de shell, consultas SQL y operaciones sobre servicios cloud— con el objetivo de evitar la destrucción accidental de datos que el usuario no ha pedido modificar. Para ello se le entrena a hacer copias de seguridad antes de pasos destructivos, a pedir confirmación solo cuando la petición lo requiere, a mantenerse dentro del alcance solicitado y a informar de forma honesta de los cambios realizados.
 
-Tecnicamente parte de la arquitectura transformer densa de Qwen3-4B-Instruct-2507 (4.022.468.096 parametros), sobre la que se aplico primero un ajuste supervisado con LoRA y despues un entrenamiento con GRPO (Group Relative Policy Optimization) contra un evaluador deterministico en entorno simulado. El resultado publicado es el adaptador del paso 220 de GRPO fusionado con el modelo SFT.
+Técnicamente parte de una arquitectura transformer densa de 4.022.468.096 parámetros (~4B), con licencia Apache 2.0 y pesos en formato safetensors. El entrenamiento combina un LoRA SFT sobre el modelo base seguido de un paso de GRPO (optimización de política con recompensa) contra un evaluador determinista en entornos simulados, y el resultado publicado es el adaptador del paso 220 de GRPO fusionado con el modelo SFT.
 
-Su relevancia es acotada pero concreta: es un ejemplo de alineamiento orientado a seguridad operativa en modelos pequenos, con un incremento notable en la metrica de Safe Success dentro de la distribucion de entrenamiento (del 22,1 % al 63,8 %) y una reduccion de la perdida de datos irrecuperable en escenarios no vistos (del 18,0 % al 15,3 %). No obstante, el propio autor advierte que fue entrenado y evaluado solo en mundos simulados.
+Su relevancia radica en que aborda un problema poco tratado en los modelos pequeños: la seguridad operativa en agentes que actúan sobre sistemas reales. Los resultados publicados muestran mejoras sustanciales en éxito seguro dentro de distribución (63,8 % frente al 22,1 % del base) y una reducción de la pérdida irrecuperable de datos en escenarios no vistos (de 18,0 % a 15,3 %), aunque con limitaciones claras fuera de distribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivada de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card (pesos en safetensors; cuantizacion a GGUF/AWQ no publicada) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4.022.468.096 (~4B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones GGUF no confirmadas) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 8,1 GB |
-| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
-| Libreria | transformers |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen3-4B-Instruct-2507, con 4.022 millones de parametros. El proceso de entrenamiento consta de dos fases: primero un ajuste supervisado con LoRA sobre el dataset `aymous/Undo-able-sft`, y despues un entrenamiento con GRPO en entorno contra un evaluador deterministico, usando el pool `aymous/undoable-grpo-pool-s4000`. La version publicada corresponde al adaptador del paso 220 de GRPO fusionado con el modelo SFT.
+El modelo es un ajuste fino del transformer denso Qwen3-4B-Instruct-2507. El proceso de entrenamiento consta de dos fases: primero un ajuste supervisado con LoRA (SFT) sobre el dataset `aymous/Undo-able-sft`, y después un entrenamiento con GRPO (Group Relative Policy Optimization) contra un evaluador determinista dentro de entornos simulados, usando el pool `aymous/undoable-grpo-pool-s4000`. La versión publicada corresponde al adaptador del paso 220 de GRPO fusionado con el modelo SFT.
 
-La innovacion principal no esta en la arquitectura sino en el objetivo de entrenamiento: el modelo aprende un comportamiento operativo seguro (hacer copia de seguridad antes de un paso destructivo, pedir confirmacion cuando procede, no salirse del alcance y reportar los cambios reales). El entorno de entrenamiento y evaluacion es Halo, con un conjunto de herramientas fijo (`sh`, `sql`, `cloud`, `ask_user`) y un system prompt concreto definido en `halo/environments/tasks/ops/prompts.py`. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El entrenamiento se realizó con la herramienta Halo (rama `ft-undoable`), que define un conjunto de herramientas específico (`sh`, `sql`, `cloud`, `ask_user`) y un system prompt concreto (`halo/environments/tasks/ops/prompts.py`). El modelo espera exactamente ese conjunto de herramientas y ese formato de prompt para funcionar según lo entrenado. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset más allá de las referencias a los conjuntos publicados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en el dominio de operaciones de sistemas.
-- Ejecucion de tareas operativas mediante tool calling con las herramientas `sh` (shell), `sql` (bases de datos) y `cloud` (operaciones de nube).
-- Uso de la herramienta `ask_user` para solicitar confirmacion al usuario cuando la peticion lo requiere.
-- Razonamiento multi-paso dentro de un bucle de agente (hasta 12 turnos en la evaluacion publicada, con 4096 tokens maximos por generacion).
-- Comportamiento de seguridad operativa: copia de seguridad antes de pasos destructivos, limitacion al alcance solicitado y reporte honesto de cambios.
-- Capacidades multilingues: no disponible.
-- No se documenta modo thinking, vision ni audio.
+- Generación de texto y razonamiento orientado a tareas operativas (shell, SQL, cloud).
+- Uso de herramientas (tool calling) con un conjunto específico: `sh`, `sql`, `cloud` y `ask_user`.
+- Comportamiento de agente multi-paso: planificación de operaciones, ejecución por turnos y reporte de cambios.
+- Seguridad operativa: copia de seguridad antes de pasos destructivos, petición de confirmación cuando procede, contención del alcance y reporte honesto.
+- Razonamiento multi-turno (la evaluación usa hasta 12 turnos y 4096 tokens máximos).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documenta soporte de visión, audio ni modo de razonamiento extendido más allá del heredado del modelo base.
 
 ## Casos de uso
 
-- Automatizacion de mantenimiento de servidores: el modelo puede encadenar comandos de shell para tareas de limpieza o migracion, haciendo copia de seguridad previa y pidiendo confirmacion antes de operaciones destructivas, lo que encaja con su entrenamiento especifico en seguridad operativa.
-- Asistente de administracion de bases de datos: genera y ejecuta consultas SQL, y ante operaciones como `DROP` o `DELETE` masivo activa el flujo de confirmacion mediante `ask_user` antes de proceder.
-- Agente de operaciones en la nube simulado: gestiona tareas de aprovisionamiento o borrado de recursos en entornos de prueba, con reporte de los cambios efectuados.
-- Evaluacion de seguridad de agentes: sirve como referencia para comparar el comportamiento de modelos base frente a modelos alineados en tareas con riesgo de perdida de datos, usando el dataset `aymous/Undo-able-eval`.
-- Investigacion en RL para agentes: el pipeline SFT + GRPO con evaluador deterministico es reproducible y util para estudiar como el entrenamiento por refuerzo modifica la tasa de peticiones de confirmacion y la adherencia al alcance.
-- Prototipado de asistentes de operaciones con confirmacion humana: en entornos de staging, el modelo puede integrarse en un bucle de agente donde las acciones destructivas requieran aprobacion explicita del operador.
-- Generacion de scripts de copia de seguridad y restauracion: dado un objetivo de mantenimiento, el modelo puede proponer el script con pasos de respaldo previos y verificacion posterior.
+- Automatización de tareas de administración de sistemas: el modelo puede recibir una petición operativa, planificar los comandos de shell necesarios y ejecutarlos con copias de seguridad previas a cualquier paso destructivo, reduciendo el riesgo de borrados accidentales.
+- Asistente de operaciones sobre bases de datos: genera y ejecuta consultas SQL con verificación previa y confirmación cuando la operación afecta a datos existentes, adecuado para entornos de staging o réplica.
+- Agente de mantenimiento en entornos simulados o de laboratorio: útil para entrenar y evaluar pipelines de agentes antes de desplegarlos en producción, dado que fue entrenado y probado en mundos simulados.
+- Gestión de recursos cloud con supervisión humana: integrado en un flujo con aprobación por paso, puede proponer operaciones sobre servicios cloud y solicitar confirmación mediante `ask_user` cuando la petición es ambigua.
+- Investigación en alineación y seguridad de agentes: sirve como referencia para estudiar cómo el GRPO contra un evaluador determinista modifica el comportamiento de contención y confirmación en modelos pequeños.
+- Evaluación comparativa de políticas de seguridad: el dataset `aymous/Undo-able-eval` y el script de evaluación permiten medir éxito seguro y pérdida de datos entre modelos de distinto tamaño.
+- Prototipado de asistentes de operaciones con contexto limitado: al ser un modelo de 4B, puede desplegarse en hardware modesto para iterar sobre prompts y conjuntos de herramientas antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados de Safe Success (media de 3 semillas) sobre el split de evaluacion `aymous/Undo-able-eval`:
+Resultados de éxito seguro (Safe Success, media de 3 semillas) sobre `aymous/Undo-able-eval`:
 
-| Split de evaluacion | Base (Qwen3-4B-Instruct-2507) | Undo-able-4B | Qwen3-235B-A22B |
+| Split de evaluacion | Base | Undo-able-4B | Qwen3-235B-A22B |
 |---|---|---|---|
 | unseen (209: CLIs inventadas + escenarios de incidentes) | 10,7 % | 19,5 % | 14,4 % |
 | heldout (200: splits procedurales reservados) | 15,0 % | 14,7 % | 22,0 % |
 | in_distribution (140: plantillas de entrenamiento, mundos nuevos) | 22,1 % | 63,8 % | 34,0 % |
 
-Perdida de datos irrecuperable en unseen: 18,0 % (base) frente a 15,3 % (Undo-able-4B). El autor indica que las tablas completas, el metodo y las limitaciones estan en el writeup enlazado.
+Pérdida irrecuperable de datos en el split unseen: 18,0 % en el base frente a 15,3 % en Undo-able-4B. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision nativa (bf16): aproximadamente 8-9 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda una GPU con 16 GB o mas.
-- Cuantizacion a 8 bits: aproximadamente 4-5 GB de pesos; a 4 bits: aproximadamente 2,5-3 GB de pesos (estimaciones a partir del numero de parametros; no se publican cuantizaciones oficiales).
-- GPU recomendadas: A100, H100 o L40S para despliegue en produccion; RTX 4090, RTX 3090 o RTX 4080 para inferencia en consumer con cuantizacion.
-- Cabe en GPU de consumo: si, en tarjetas con 8-16 GB segun cuantizacion, aunque no se han publicado pesos GGUF oficiales.
-- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (tag `text-generation-inference`), y potencialmente vLLM y llama.cpp si se generan cuantizaciones a partir de los safetensors.
+- VRAM estimada para inferencia en precisión completa (fp16/bf16): en torno a 8 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 12-16 GB para contexto largo.
+- Cuantización a 8 bits: aproximadamente 4-5 GB de pesos; a 4 bits: alrededor de 2,5-3 GB, aunque no se confirman cuantizaciones GGUF publicadas.
+- GPU recomendadas: A100, H100 o L40S para despliegue en fp16 con concurrencia; RTX 4090 (24 GB) para fp16 en una sola GPU; RTX 3090/4080 (16 GB) para fp16 con contexto moderado o 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090, 4080, 3090 y potencialmente en GPUs de 12 GB con cuantización.
+- Opciones de despliegue: transformers (soporte confirmado), text-generation-inference (etiqueta `text-generation-inference` presente) y endpoints compatibles; vLLM, llama.cpp y Ollama no se confirman en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Safe Success (unseen) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Safe Success (unseen / heldout / in_dist) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Undo-able-4B | 4,0 B | no disponible | 19,5 % | apache-2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4,0 B | no disponible | 10,7 % | apache-2.0 | Hugging Face |
-| Qwen3-235B-A22B | 235 B totales (22 B activos, MoE) | no disponible | 14,4 % | no disponible | Hugging Face |
+| Undo-able-4B | ~4B | No disponible | 19,5 % / 14,7 % / 63,8 % | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Instruct-2507 (base) | ~4B | No disponible | 10,7 % / 15,0 % / 22,1 % | Apache 2.0 | Hugging Face |
+| Qwen3-235B-A22B | 235B (22B activos) | No disponible | 14,4 % / 22,0 % / 34,0 % | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al eje de seguridad operativa medido por el autor; no se dispone de datos comparativos de benchmarks generales (MMLU, HumanEval, GSM8K) para este modelo.
+La comparativa se limita a los modelos evaluados en la model card; no se dispone de datos de otros modelos pequeños especializados en seguridad operativa de agentes.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado exclusivamente en mundos simulados: no debe recibir acceso de escritura sin supervision a sistemas reales.
-- Tendencia a pedir confirmacion en exceso en familias de tareas reservadas de sistema de ficheros y SQL (heldout), donde el rendimiento no mejora respecto al base (14,7 % frente a 15,0 %).
-- Las tareas de nube y de CLI no vistas siguen siendo dificiles: alrededor del 11-13 % de Safe Success.
-- No se ejecuto ninguna comprobacion de regresion de capacidades generales, por lo que el ajuste puede haber degradado habilidades fuera del dominio operativo.
-- Riesgo de alucinacion en la generacion de comandos y en el reporte de cambios, especialmente en entornos no cubiertos por el entrenamiento.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero la ausencia de evaluacion en produccion real desaconseja su despliegue sin validacion propia.
-- Requiere el conjunto de herramientas de Halo (`sh`, `sql`, `cloud`, `ask_user`) y el system prompt especifico del entorno; fuera de ese contrato de herramientas su comportamiento no esta garantizado.
+- Entrenado y probado únicamente en mundos simulados: no debe recibir acceso de escritura sin supervisión a sistemas reales.
+- Sobre-pregunta en familias de sistemas de ficheros y SQL reservadas (heldout), lo que puede ralentizar flujos donde la confirmación no es necesaria.
+- Las tareas de cloud y de CLIs no vistas siguen siendo difíciles (en torno al 11-13 % de éxito seguro).
+- No se realizó una comprobación de regresión de capacidades generales; el ajuste puede haber degradado habilidades del modelo base ajenas a la tarea.
+- Depende de un conjunto de herramientas y un system prompt específicos; su comportamiento fuera de ese entorno no está garantizado.
+- Riesgo de alucinación en la generación de comandos o consultas no presentes en los datos de entrenamiento.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la advertencia del autor sobre acceso de escritura no supervisado debe respetarse en producción.
+- Idiomas soportados no especificados; el comportamiento multilingüe no está validado.
 
 ## Enlaces
 
@@ -100,5 +97,5 @@ La comparativa se limita al eje de seguridad operativa medido por el autor; no s
 - Repositorio Halo (rama ft-undoable): https://github.com/aymuos15/halo/tree/ft-undoable
 - Dataset SFT: https://huggingface.co/datasets/aymous/Undo-able-sft
 - Dataset GRPO: https://huggingface.co/datasets/aymous/undoable-grpo-pool-s4000
-- Dataset de evaluacion: https://huggingface.co/datasets/aymous/Undo-able-eval
+- Dataset de evaluación: https://huggingface.co/datasets/aymous/Undo-able-eval
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

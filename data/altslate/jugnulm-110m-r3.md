@@ -2,95 +2,106 @@
 
 ## Resumen
 
-JugnuLM-110M-R3 es un modelo experimental de lenguaje desarrollado por altslate, perteneciente a la escalera de ablación de la fase 2 del proyecto JugnuLM. Este checkpoint representa el tercer escalón (Rung 3), cuyo único cambio respecto a su predecesor es la introducción de una mezcla ponderada de datos de entrenamiento: 55% de FineWeb-Edu, 35% de DCLM-baseline y 10% de FineMath-4plus. El objetivo del experimento es evaluar si una distribución de datos más diversa mejora el modelado del lenguaje a escala pequeña, manteniendo fijos arquitectura, optimizador, tokens y semilla.
+JugnuLM-110M-R3 es un modelo de lenguaje de tipo base, desarrollado por altslate (AltSlate Labs), que forma parte de una escalera de ablaciones de fase 2 sobre la familia JugnuLM. Concretamente, R3 parte del checkpoint R2 (que introduce value residuals y el optimizador Muon) y modifica un unico factor: los datos de entrenamiento, sustituyendo el uso exclusivo de FineWeb-Edu por una mezcla ponderada de tres fuentes (55% FineWeb-Edu, 35% DCLM-baseline y 10% FineMath-4plus). El objetivo declarado es aislar el efecto de la diversidad de datos sobre las curvas de validacion, manteniendo fijas arquitectura, optimizador, schedule, tokens, batch y semilla.
 
-El modelo emplea una arquitectura basada en Qwen3 pero con una innovación técnica denominada "value residuals", una vía de atención personalizada que requiere código remoto para cargarse correctamente. Cuenta con aproximadamente 110 millones de parámetros (109.737.302 exactos), 23 capas con 576 dimensiones ocultas, y fue entrenado desde cero sobre unos 8.400 millones de tokens. Es un modelo base, sin ajuste por instrucciones, diseñado para investigación en técnicas de arquitectura, mezcla de datos y análisis de scaling laws. Aunque no es el mejor en razonamiento científico (ARC-Easy), destaca por su fluidez gramatical y su baja perplexidad dentro de su familia.
+El modelo emplea una arquitectura tipo Qwen3 de 23 capas con dimension oculta de 576, atencion GQA con 9 cabezas de consulta y 3 de clave/valor, RoPE, SwiGLU, RMSNorm, QK-Norm y embeddings atados, e incorpora una ruta de atencion personalizada denominada value residuals que requiere cargar el modelo con `trust_remote_code`. Con 109.737.302 parametros reales y ~8.4B tokens de entrenamiento, se posiciona en el regimen sub-150M, donde el interes no esta en capacidades de produccion sino en entender que decisiones de arquitectura y datos mueven las metricas a esa escala.
+
+Su relevancia es fundamentalmente metodologica: la model card documenta un resultado negativo honesto (el blend mejora BLiMP y perplejidad pero degrada ARC-Easy en -2.48 puntos respecto a R2), lo que lo convierte en un artefacto util para investigadores que estudian mezclas de datos y compromisos entre fluidez y razonamiento en modelos diminutos. No esta pensado para uso en produccion ni para instrucciones; es un base model solo en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3 con value residuals (custom attention pathway) |
+| Arquitectura | Transformer decoder-only tipo Qwen3 con value residuals (ruta de atencion personalizada) |
 | Parametros totales | 109.737.302 |
-| Parametros activos | No aplica (arquitectura densa, no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via transformers, sin GGUF publicado) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (requiere `trust_remote_code=True` para cargar correctamente) |
+| Formato de pesos | safetensors (repo de 0.2 GB) |
+
+Otros datos tecnicos: 23 capas, dimension oculta 576, GQA 9/3, tokenizer SmolLM2 con vocabulario de 49.152, z-loss 1e-4, entrenamiento en bf16 con DDP sobre 4x RTX PRO 4500 Blackwell.
 
 ## Arquitectura y entrenamiento
 
-JugnuLM-110M-R3 usa una arquitectura de transformer estándar con varias características tomadas de Qwen3: 23 capas, 576 dimensiones ocultas, atención multi-consulta (GQA) con 9 cabezas de consulta y 3 cabezas clave/valor (9/3), posiciones rotatorias (RoPE), activación SwiGLU, normalización RMSNorm y QK-Norm. Además, emplea embeddings atados y un tokenizador SmolLM2 con 49.152 tokens de vocabulario. La innovación principal es la incorporación de "value residuals", un mecanismo de atención personalizado que se pierde si el modelo se carga como un Qwen3 estándar.
+La arquitectura replica la de R2: un transformer decoder-only con 23 capas de 576 dimensiones, atencion con grouped-query attention (9 cabezas de consulta, 3 de clave/valor), RoPE, activacion SwiGLU, RMSNorm, QK-Norm y embeddings atados. La innovacion principal es la ruta de value residuals, una modificacion del camino de atencion que anade una conexion residual sobre los valores; al ser codigo personalizado, debe cargarse con `trust_remote_code=True`, ya que una carga estandar como Qwen3 descarta silenciosamente dicha residual y subestima la calidad del modelo.
 
-El entrenamiento se realizó desde cero sobre aproximadamente 8.400 millones de tokens en una mezcla ponderada por secuencia: 55% FineWeb-Edu (muestra de 10B), 35% DCLM-baseline y 10% FineMath-4plus. La generación de secuencias se hizo mediante un muestreo aleatorio ponderado de fuentes, sin currículo por etapas. Como optimizador se usó Muon con tasa de aprendizaje máxima de 2e-2 combinado con AdamW (1.5e-3) en una programación de coseno compartida, con un tamaño de lote global de aproximadamente 0,5 millones de tokens y precisión bf16. El entrenamiento fue distribuido con DDP en 4 GPUs RTX PRO 4500 Blackwell. No se aplicaron técnicas de RLHF ni DPO: se trata de un modelo puramente base.
+El entrenamiento se realizo desde cero sobre aproximadamente 8.4B tokens de una mezcla ponderada por secuencia (55% FineWeb-Edu sample-10BT, 35% DCLM-baseline, 10% FineMath-4plus), muestreada de forma aleatoria ponderada en cada paso, no como curriculum por etapas. Se uso el optimizador Muon (pico 2e-2) combinado con AdamW (1.5e-3) sobre un schedule coseno compartido, batch global de ~0.5M tokens, bf16 y DDP en 4 GPU RTX PRO 4500 Blackwell. La validacion se mantuvo sobre un conjunto fijo reservado de FineWeb-Edu para permitir curvas comparables entre peldaños. No se menciona RLHF ni DPO; es un modelo base sin ajuste por instrucciones.
 
 ## Capacidades
 
-- Generación de texto en inglés con buena fluidez gramatical y baja perplexidad en su familia (WikiText-2 byte-ppl de 1.9092).
-- Razonamiento limitado: obtiene 53.62 de acierto en ARC-Easy, por debajo del R2 de su propia escalera.
-- Capacidad gramatical destacable: el mejor resultado de BLiMP de la familia, con 81.79.
-- Sin soporte de tool calling ni function calling, al ser un modelo base sin ajuste de instrucciones.
-- No dispone de capacidades de visión, audio ni multimodales.
-- Solo soporta inglés; no se contemplan otros idiomas.
-- Puede sufrir repeticiones ocasionales en la generación, como se menciona en la documentación del autor.
+- Generacion de texto en ingles con fluidez y gramatica destacadas dentro de la familia (mejor BLiMP de la escalera: 81.79).
+- Modelado de lenguaje general con la menor perplejidad de la familia (WikiText-2 byte-ppl de 1.9092).
+- Razonamiento matematico ligero, favorecido por el 10% de FineMath-4plus en la mezcla.
+- Razonamiento de sentido comun y ciencia basica limitado (ARC-Easy 53.62, por debajo de R1 y R2).
+- No soporta tool calling ni function calling de forma nativa (modelo base sin ajuste).
+- No soporta agentes ni razonamiento multi-paso estructurado.
+- Capacidades multilingues: solo ingles.
+- No dispone de modo thinking, vision ni audio.
+- Repeticion ocasional en generaciones largas (se recomienda `repetition_penalty` en torno a 1.3).
 
 ## Casos de uso
 
-- Investigación en ablaciones de arquitectura: ideal para estudiar cómo afecta la mezcla de datos en el comportamiento de un modelo con value residuals y optimizador Muon, permitiendo comparar con los rungs R0, R1 y R2 de la misma familia.
-- Evaluación de fluidez gramatical: el modelo es útil como referencia para probar métricas lingüísticas como BLiMP, dado que es el mejor checkpoint de su escalera en esta tarea.
-- Análisis de scalability laws a escala pequeña: permite estudiar la relación entre la distribución de los datos, la perplexidad y el rendimiento en tareas de razonamiento sencillo (ARC-Easy) con apenas 110M parámetros.
-- Base para fine-tuning específico: puede partirse de este modelo para ajustes posteriores en tareas concretas del inglés, siempre que se disponga de un conjunto de datos propio y se aplique el código personalizado.
-- Estudio del efecto de la distribución educativa en el razonamiento científico: el experimento demuestra que diluir el corpus educativo (FineWeb-Edu) reduce el rendimiento en ARC-Easy, lo que ofrece información sobre qué datos son relevantes para el razonamiento elemental.
-- Referencia para tests de perplexidad y modelado del lenguaje: sirve como línea base de baja complejidad para medir la calidad de nuevos datos de entrenamiento o técnicas de regularización.
+- Investigacion en mezclas de datos: R3 sirve como punto de comparacion controlado frente a R2 para medir el efecto de sustituir una fuente unica por un blend ponderado, manteniendo todo lo demas fijo.
+- Estudios de ablacion de arquitectura: al compartir arquitectura con R0, R1 y R2, permite aislar la contribucion de los value residuals y de Muon frente al cambio de datos.
+- Evaluacion de fluidez gramatical: su BLiMP de 81.79 lo hace util como checkpoint de referencia para tareas de aceptabilidad gramatical en ingles a escala diminuta.
+- Benchmarking de perplejidad: con la menor byte-ppl de la familia en WikiText-2, es adecuado para validar pipelines de evaluacion con `lm-evaluation-harness`.
+- Docencia y divulgacion: su tamano (0.2 GB, ~110M parametros) permite ejecutarlo y analizarlo en entornos academicos con recursos limitados.
+- Pruebas de infraestructura de carga personalizada: sirve para validar flujos que requieren `trust_remote_code` y verificar que la ruta de value residuals se carga correctamente.
+- Generacion de texto exploratoria en ingles: util para prototipos de continuacion de texto donde la fluidez importa mas que el razonamiento, siempre fuera de produccion.
 
 ## Benchmarks y rendimiento
 
-Se han publicado resultados de la escalera de ablación interna, evaluados con EleutherAI `lm-evaluation-harness`. La siguiente tabla compara los rungs R0 a R3, todos con el mismo tamaño de modelo:
+Resultados publicados en la model card, evaluados con EleutherAI `lm-evaluation-harness`:
 
-| Rung | BLiMP (↑) | ARC-Easy (↑) | WikiText-2 byte-ppl (↓) |
+| Peldaño (110M) | BLiMP ↑ | ARC-Easy ↑ | WikiText-2 byte-ppl ↓ |
 |---|---|---|---|
 | R0 — baseline | 81.25 | 52.48 | 1.95 |
 | R1 — + value residuals | 81.10 | 54.67 | 1.94 |
-| R2 — + Muon | 80.78 | **56.10** | 1.932 |
-| **R3 — + data blend** | **81.79** | 53.62 | **1.9092** |
+| R2 — + Muon | 80.78 | 56.10 | 1.932 |
+| R3 — + data blend | 81.79 | 53.62 | 1.9092 |
 
-R3 consigue la mejor puntuación en BLiMP y la mejor perplexidad de toda la familia, pero pierde un 2.48% en ARC-Easy respecto a R2. Como ARC-Easy es la métrica que condiciona el registro en el leaderboard del proyecto, R3 no se mantiene en la ladder a pesar de sus otras ventajas. No se han proporcionado datos de benchmarks externos como MMLU, HumanEval o GSM8K.
+R3 obtiene el mejor BLiMP y la mejor perplejidad de la escalera, pero cae -2.48 puntos en ARC-Easy respecto a R2 (56.10 a 53.62). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 220 MB en bf16 para los pesos (109.737.302 parámetros × 2 bytes), más overhead de activaciones; en total, menos de 1 GB.
-- GPU recomendada: cualquier tarjeta con al menos 2 GB de VRAM; una RTX 3060 o superior es más que suficiente.
-- Entra sin problema en cualquier GPU de consumo, y también puede ejecutarse en CPU.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI son compatibles en principio, pero se requiere soporte para `trust_remote_code` para cargar la lógica de value residuals; sin él, la calidad del modelo se degrada de forma silenciosa.
-- Latencia y throughput: no disponibles, no se han publicado mediciones.
+- VRAM estimada para inferencia: el checkpoint en safetensors ocupa 0.2 GB en bf16; en fp32 rondaria 0.44 GB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el entrenamiento se realizo en 4x RTX PRO 4500 Blackwell, pero la inferencia no requiere hardware de datacenter.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia no interactiva.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via soportada; no se han publicado pesos GGUF, por lo que llama.cpp y Ollama requeririan conversion previa y verificacion de la ruta de value residuals. vLLM y TGI no estan confirmados como compatibles con el codigo personalizado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparación más directa es con el resto de rungs de la propia familia JugnuLM de 110M, ya que comparten arquitectura, tamaño y objetivos de investigación:
-
-| Modelo | Parametros | Contexto | BLiMP | ARC-Easy | WikiText-2 byte-ppl | Licencia |
+| Modelo | Parametros | Contexto | BLiMP | ARC-Easy | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| JugnuLM-110M (R0, baseline) | 109.737.302 | No disponible | 81.25 | 52.48 | 1.95 | Apache 2.0 |
-| JugnuLM-110M-R1 (+ value residuals) | 109.737.302 | No disponible | 81.10 | 54.67 | 1.94 | Apache 2.0 |
-| JugnuLM-110M-R2 (+ Muon) | 109.737.302 | No disponible | 80.78 | 56.10 | 1.932 | Apache 2.0 |
-| JugnuLM-110M-R3 (+ data blend) | 109.737.302 | No disponible | 81.79 | 53.62 | 1.9092 | Apache 2.0 |
+| JugnuLM-110M-R3 | 109.7M | no disponible | 81.79 | 53.62 | Apache 2.0 | Hugging Face |
+| JugnuLM-110M-R2 | 109.7M (misma arquitectura) | no disponible | 80.78 | 56.10 | Apache 2.0 | Hugging Face |
+| JugnuLM-110M (R0) | 109.7M | no disponible | 81.25 | 52.48 | Apache 2.0 | Hugging Face |
 
-No se dispone de modelos externos comparables en la información proporcionada, ya que no hay datos públicos de benchmarks que permitan una comparación justa con otros modelos de tamaño similar.
+La comparacion mas directa es interna a la escalera JugnuLM, ya que todos los peldaños comparten arquitectura y regimen de entrenamiento. R3 se distingue por su mejor fluidez y perplejidad, mientras que R2 sigue siendo el checkpoint recomendado para tareas de razonamiento tipo ARC. No se dispone de datos de benchmarks frente a modelos externos de tamano similar (por ejemplo, variantes de SmolLM2 o Qwen2.5-0.5B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no hay soporte multilingüe.
-- Es un modelo base sin ajuste de instrucciones, por lo que no debe usarse directamente para tareas de asistencia, chat o seguimiento de instrucciones complejas.
-- Puede generar repeticiones ocasionales, especialmente en secuencias largas.
-- El rendimiento en razonamiento científico (ARC-Easy) es inferior al de su predecesor R2, lo que limita su uso en tareas que requieran razonamiento elemental.
-- La carga requiere `trust_remote_code=True`; si se omite, el modelo pierde silenciosamente la vía de value residuals y su calidad se reduce sustancialmente.
-- Al ser un modelo experimental de investigación, el autor lo señala explícitamente como "no para producción".
-- No se dispone de evaluaciones de robustez, sesgos o alucinaciones más allá de las tareas presentadas, por lo que cualquier uso en escenarios sensibles debe ir precedido de una validación exhaustiva.
+- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable y no debe usarse como asistente directo.
+- Solo ingles: no soporta otros idiomas.
+- Razonamiento cientifico debil: ARC-Easy cae a 53.62, por debajo de R1 y R2, lo que lo hace inadecuado para tareas que dependan de conocimiento cientifico basico.
+- Repeticion ocasional en generaciones largas; se recomienda aplicar penalizacion de repeticion.
+- Riesgo de alucinacion alto por su escala y por ser un modelo base entrenado con ~8.4B tokens.
+- Requiere `trust_remote_code=True`: cargarlo como Qwen3 estandar descarta la ruta de value residuals y produce resultados de calidad inferiores a los reportados.
+- No apto para produccion segun el propio autor.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de ajuste y las limitaciones tecnicas desaconsejan ese uso en la practica.
+- No se han publicado datos sobre sesgos especificos, contexto maximo ni comportamiento en dominios especializados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/JugnuLM-110M-R3
-- Rung anterior (mejor ARC): https://huggingface.co/altslate/JugnuLM-110M-R2
+- Peldaño anterior (mejor ARC): https://huggingface.co/altslate/JugnuLM-110M-R2
 - Baseline de la familia: https://huggingface.co/altslate/JugnuLM-110M
-- Código de entrenamiento y escalera de ablación: https://github.com/AltSlate-Labs/jugnu
+- Codigo de entrenamiento y escalera de ablaciones: https://github.com/AltSlate-Labs/jugnu
+- Paper (arXiv:2609.14715): https://arxiv.org/abs/2609.14715
+- Paper en HF Papers: https://huggingface.co/papers/2609.14715
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset DCLM-baseline: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0
+- Dataset FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath

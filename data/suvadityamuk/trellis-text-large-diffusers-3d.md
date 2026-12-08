@@ -2,100 +2,108 @@
 
 ## Resumen
 
-TRELLIS-text-large-diffusers-3d es una conversión del modelo de generación 3D texto-a-3D `microsoft/TRELLIS-text-large` al formato de la librería `diffusers` mediante el paquete `diffusers-3d`. Lo publica el usuario suvadityamuk y no está afiliado ni respaldado por Microsoft ni por OpenAI. Su función es permitir que el pipeline de TRELLIS se cargue y ejecute con la API estándar de `diffusers` (`AutoPipelineForTextTo3D`) sin depender del código original de Microsoft, manteniendo los valores de los pesos sin modificar.
+TRELLIS-text-large-diffusers-3d es una conversión del modelo microsoft/TRELLIS-text-large al formato de la librería diffusers-3d, un port comunitario de Diffusers para generación 3D. El modelo original, desarrollado por Microsoft Research, resuelve el problema de text-to-3D: generar activos 3D completos (mallas, gaussian splats y campos de radiancia) a partir de una descripción textual. Esta conversión, publicada por el usuario suvadityamuk, empaqueta los pesos originales sin modificar en un pipeline cargable con AutoPipelineForTextTo3D.
 
-El modelo genera representaciones 3D a partir de una descripción textual: campos de radiancia (Gaussian splats), mallas poligonales y exportaciones con materiales PBR. Internamente combina un acondicionador de texto basado en CLIP ViT-L/14 con dos modelos de flujo (flow matching) de tipo DiT que operan sobre latentes 3D: un Sparse Structure Flow Model que predice la estructura dispersa y un SLat Flow Model que predice el latente estructurado, seguidos de decodificadores específicos por formato de salida.
+La relevancia de esta ficha radica en que permite ejecutar TRELLIS-text-large en PyTorch puro (CPU o GPU) mediante una API unificada tipo Diffusers, sin depender del stack de renderizado original de Microsoft. El repositorio incluye los decodificadores compartidos con la variante de imagen para que el pipeline sea autocontenido. El tamaño del repo es de 3,9 GB y la licencia es MIT.
 
-Es relevante porque reduce la fricción de integración: cualquier proyecto que ya use `diffusers` puede incorporar generación 3D texto-a-3D con las mismas convenciones de carga, tipos de dato y gestión de componentes. El repositorio ocupa 3,4 GB en fp16, no registra descargas ni likes, y no incluye resultados de benchmarks publicados, por lo que se trata de una conversión de formato orientada a la interoperabilidad, no de un modelo reentrenado.
+Arquitectónicamente, TRELLIS combina un text encoder CLIP con dos modelos de flujo (flow matching) en espacio latente 3D estructurado (SLAT): uno para estructura dispersa y otro para el latente SLAT, seguidos de decodificadores especializados para gaussian splats, malla y campo de radiancia. No se dispone de datos sobre el número exacto de parámetros ni de la longitud de contexto textual en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Flow matching sobre latentes 3D con espinas DiT (Sparse Structure Flow Model y SLat Flow Model) mas decodificadores Swin de malla, gaussianas y campo de radiancia; acondicionador de texto CLIP ViT-L/14 |
-| Parametros totales | no disponible. Estimacion indirecta: 3,4 GB en fp16 equivalen a unos 1.700 millones de parametros sumando todos los componentes (cifra estimada a partir del tamano del repositorio, no confirmada por el autor) |
-| Parametros activos | no aplica: no es un modelo MoE |
-| Longitud de contexto | no disponible. El unico texto de entrada pasa por el text tower de `openai/clip-vit-large-patch14`, cuya ventana estandar es de 77 tokens |
-| Tipos de cuantizacion | pesos publicados en fp16. La pipeline admite carga en `bfloat16` o `float32` (`dtype=torch.bfloat16`). No se distribuyen GGUF, AWQ, GPTQ ni variantes int8/int4 |
-| Idiomas soportados | no disponible. El codificador de texto CLIP esta entrenado predominantemente en ingles, por lo que las instrucciones en otros idiomas no estan garantizadas |
-| Licencia | MIT. Pesos y arquitectura TRELLIS: Copyright (c) Microsoft Corporation. Pesos del encoder CLIP: MIT, Copyright (c) OpenAI |
-| Formato de pesos | safetensors, organizados en carpetas por componente segun la convencion de `diffusers` |
+| Arquitectura | Pipeline de flow matching en latente 3D estructurado (SLAT) con text encoder CLIP; DiT para estructura dispersa y para SLAT, más decodificadores Swin/conv3D |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada textual vía CLIP, 77 tokens máximo por limitación del tokenizer CLIP) |
+| Tipos de cuantización | no disponible (pesos en fp16 según nombres de ficheros; inferencia en bfloat16 recomendada) |
+| Idiomas soportados | no disponible (el prompt se procesa con CLIP ViT-L/14, predominantemente inglés) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe ningun entrenamiento propio: la conversión se realizó con la herramienta `diffusers-3d-convert-trellis` (versión `0.1.0.dev0`) sobre la revisión `442aa1e1afb9014e80681d3bf604e8d728a86ee7` de TRELLIS, y el autor indica explícitamente que los valores de los pesos no se han modificado respecto al modelo base. Por tanto, cualquier detalle de dataset, número de tokens o proceso de alineación (RLHF, DPO) corresponde al modelo original `microsoft/TRELLIS-text-large`, y no se detalla en la información proporcionada.
+El modelo sigue la arquitectura TRELLIS descrita en el paper "Structured 3D Latents for Scalable and Versatile 3D Generation" (arXiv:2412.01506). Consta de un text encoder CLIPTextModel (openai/clip-vit-large-patch14) que condiciona dos etapas de flow matching: un TrellisSparseStructureFlowModel (DiT de 16 capas, 8 bloques, fp16) que genera la estructura dispersa 3D, y un TrellisSLatFlowModel (DiT de 64 capas, 8 bloques con patch 2, fp16) que genera el latente SLAT. A continuación, decodificadores especializados convierten el SLAT en representaciones finales: gaussian splats (Swin de 8 bloques, 64 capas, 32 gaussianas), malla (Swin de 8 bloques, 256 canales) y campo de radiancia (Swin de 8 bloques, 16 canales).
 
-La arquitectura se organiza en siete componentes. El `conditioner` (`TrellisClipTextConditioner`) usa el text tower y el tokenizador de `openai/clip-vit-large-patch14` para convertir el prompt en embeddings. El `sparse_structure_flow_model` (`TrellisSparseStructureFlowModel`, checkpoint `ss_flow_txt_dit_L_16l8_fp16`) genera la estructura dispersa; su nomenclatura sugiere un DiT de escala L con 16 capas y parche 8, aunque esto es una lectura de los nombres de checkpoint y no está confirmado por el autor. El `slat_flow_model` (`TrellisSLatFlowModel`, `slat_flow_txt_dit_L_64l8p2_fp16`) produce el latente estructurado (SLat), presumiblemente con una espina de mayor profundidad. Los tres decodificadores de salida son `gaussian_decoder` (`slat_dec_gs_swin8_B_64l8gs32_fp16`), `mesh_decoder` (`slat_dec_mesh_swin8_B_64l8m256c_fp16`) y `radiance_field_decoder` (`slat_dec_rf_swin8_B_64l8r16_fp16`), todos con arquitectura Swin de escala B según su nomenclatura. El `sparse_structure_decoder` (`ss_dec_conv3d_16l8_fp16`) es convolucional 3D.
-
-Un detalle técnico relevante es que la versión de texto comparte los decodificadores con la versión de imagen de TRELLIS: los checkpoints `ss_dec_conv3d_16l8_fp16`, `slat_dec_gs_swin8_B_64l8gs32_fp16`, `slat_dec_mesh_swin8_B_64l8m256c_fp16` y `slat_dec_rf_swin8_B_64l8r16_fp16` proceden de `TRELLIS-image-large` y se incluyen en el repositorio para que este pueda cargarse de forma autónoma. Todo el cálculo se ejecuta en PyTorch puro, en CPU o GPU; el renderizado de gaussianas requiere el backend opcional `gsplat`, y el mallado y la exportación PBR de TRELLIS.2 requieren el runtime compilado de O-Voxel.
+Los decodificadores provienen de TRELLIS-image-large y se comparten con la variante de imagen; se incluyen en este repositorio para que el pipeline cargue de forma autónoma. La conversión se realizó con la herramienta diffusers-3d-convert-trellis (diffusers-3d 0.1.0.dev0) contra la revisión 442aa1e1afb9014e80681d3bf604e8d728a86ee7 de TRELLIS, y los valores de los pesos no se modificaron. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de activos 3D a partir de texto en tres formatos de salida: Gaussian splats (`formats=("gaussian", ...)`), malla poligonal y campo de radiancia.
-- Exportacion con materiales PBR mediante el runtime de O-Voxel (indicado para TRELLIS.2).
-- Acondicionamiento por prompt de texto y por prompt negativo, mediante `TextCondition(text=..., negative_text=...)`.
-- Muestreo configurable: los valores por defecto siguen el sampler de texto publicado, con guidance 7.5 sobre el intervalo 0,5-0,95.
-- Ejecucion en CPU o GPU en precision `bfloat16` o `float32`, sin kernels CUDA obligatorios salvo para renderizado y mallado.
-- Carga autonoma: todos los componentes necesarios estan dentro del repositorio, incluidos los decodificadores heredados de la version de imagen.
-- Sin soporte de tool calling ni function calling: no es un modelo de lenguaje y no expone API de herramientas.
-- Sin soporte de agentes ni razonamiento multi-paso: no hay bucle de decision ni planificacion.
-- Sin capacidades conversacionales, de codigo, matematicas, vision, audio ni thinking mode.
-- Sin capacidades multilingues garantizadas: el acondicionamiento depende del text tower de CLIP, orientado al ingles.
+- Generación de activos 3D a partir de texto: produce gaussian splats, mallas y campos de radiancia en una sola pasada.
+- Salida multimodal 3D: el pipeline puede devolver formatos "gaussian" y "mesh" simultáneamente.
+- Condicionamiento textual con prompts y prompts negativos mediante TextCondition(text=..., negative_text=...).
+- Control de guidance integrado: guidance 7.5 sobre el intervalo 0,5–0,95 por defecto, siguiendo el sampler de texto original.
+- Ejecución en CPU o GPU con PyTorch puro; el renderizado de gaussian splats requiere el backend opcional gsplat.
+- Soporte de malla con textura PBR para TRELLIS.2 mediante CuMesh (no aplicable a esta variante de texto).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de assets para videojuegos: a partir de una descripcion como "a wooden rocking chair" el pipeline devuelve malla y gaussianas, lo que permite validar siluetas y proporciones antes de encargar el modelado definitivo con artista.
-- Catalogos de comercio electronico con vista 3D interactiva: generar gaussianas por articulo y renderizarlas en el navegador para que el cliente inspeccione el producto desde cualquier angulo, en lugar de depender de fotografias fijas.
-- Previsualizacion de interiorismo y mobiliario: el modelo permite poblar una escena con variantes de un mismo objeto (por ejemplo, distintas sillas) cambiando el prompt, con la malla resultante importable en el motor de render del estudio.
-- Generacion de props para escenarios de realidad aumentada: la salida de malla es el formato que consumen los pipelines de AR moviles, y la licencia MIT permite distribuir los activos generados sin restricciones de uso comercial.
-- Investigacion en generacion 3D: al estar empaquetado como pipeline de `diffusers`, sirve como base reproducible para comparar estrategias de muestreo, guidance o prompting contra otros metodos, y para experimentar con el acondicionador de texto.
-- Creacion de datasets sinteticos 3D: generar grandes volumenes de objetos etiquetados por prompt y renderizarlos como campos de radiancia para alimentar modelos de vision 3D o de reconstruccion.
-- Integracion en herramientas de diseno grafico: al exponerse via `AutoPipelineForTextTo3D.from_pretrained`, un plugin de escritorio o web puede cargar el modelo una sola vez y ofrecer generacion de objetos dentro del propio editor.
-- Demostraciones y docencia: el requisito de instalacion es unicamente el fork de `diffusers` y `diffusers-3d`, y el pipeline funciona en CPU, lo que facilita montar cuadernos de ejemplo sin GPU dedicada.
+- Prototipado rápido de activos para videojuegos: generar una silla, una mesa u otros objetos a partir de un prompt y exportar la malla para importarla en Blender o Unity, aprovechando la salida "mesh" del pipeline.
+- Previsualización de producto en comercio electrónico: crear representaciones 3D de muebles o calzado desde descripciones textuales para vistas interactivas en web, usando gaussian splats para renderizado en tiempo real.
+- Generación de assets para realidad aumentada: producir mallas ligeras de objetos cotidianos que se puedan superponer en entornos reales mediante ARKit/ARCore.
+- Iteración conceptual en diseño industrial: generar variantes de un objeto cambiando el prompt y comparar mallas, con guidance ajustable para controlar la fidelidad al texto.
+- Creación de contenido para impresión 3D: obtener mallas cerradas de objetos simples a partir de texto y validarlas en un slicer antes de imprimir.
+- Investigación en generación 3D: usar el pipeline como baseline reproducible en experimentos de text-to-3D, al estar los pesos sin modificar y disponibles en safetensors.
+- Docencia y demos: desplegar el pipeline en un notebook o Space con GPU consumer para ilustrar flow matching en espacio latente 3D.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye métricas de calidad geométrica, CLIP score, FID, ni comparaciones cuantitativas con otros modelos texto-a-3D, y el modelo base tampoco se documenta con cifras en la información proporcionada. Tampoco se indican latencias ni throughput medidos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como dato oficial. Como referencia, los 3,4 GB de pesos en fp16 requieren al menos unos 4 GB solo para almacenar los parametros; sumando activaciones de los modelos de flujo (espinas DiT con decenas de capas) y buffers de decodificacion, una estimacion prudente es de 8 a 12 GB en `bfloat16` y de 16 GB o mas en `float32`.
-- GPU recomendadas por gama: NVIDIA A100 o H100 para lotes grandes o uso en servidor; RTX 4090, RTX 4080 y RTX 3090 para uso profesional en estacion de trabajo; RTX 4070 Ti, RTX 4060 Ti de 16 GB y RTX 3060 de 12 GB como minimo practico en consumo.
-- Compatibilidad con GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM en `bfloat16`. En GPUs de 8 GB o menos es probable que no quepa sin fragmentacion o descarga de modulos, y la informacion disponible no documenta ninguna estrategia de offload.
-- Ejecucion en CPU: soportada explicitamente por `diffusers-3d` ("runs every network in plain PyTorch on CPU or GPU"), con tiempos de generacion no especificados.
-- Opciones de despliegue: `diffusers` con el fork `suvadityamuk/diffusers` y el paquete `diffusers-3d`; backend `gsplat` opcional para renderizar gaussianas; runtime compilado de O-Voxel para mallado y exportacion PBR. No aplican vLLM, TGI, llama.cpp ni Ollama, al no ser un modelo de lenguaje ni distribuirse en GGUF.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repo pesa 3,9 GB en fp16, por lo que se estima un consumo de VRAM en el rango de 8–16 GB según resolución y formatos de salida solicitados (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponible; por el tamaño del pipeline, se espera que funcione en GPUs con al menos 16 GB de VRAM (RTX 4080/4090, A100, H100), aunque no hay datos oficiales.
+- Compatibilidad con GPU consumer: probable en RTX 3090/4090 y superiores; no confirmado para GPUs de 8 GB.
+- Opciones de despliegue: diffusers-3d (PyTorch puro), CPU o GPU; renderizado de gaussian splats con backend gsplat; malla PBR de TRELLIS.2 con CuMesh.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto de texto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| suvadityamuk/TRELLIS-text-large-diffusers-3d | Texto a 3D | no disponible (~1.700 M estimados por tamano del repo) | 77 tokens (CLIP ViT-L/14) | MIT | Hugging Face, requiere fork de `diffusers` y `diffusers-3d` |
-| microsoft/TRELLIS-text-large | Texto a 3D | no disponible en la informacion proporcionada | 77 tokens (CLIP ViT-L/14) | MIT | Hugging Face, requiere el codigo original de TRELLIS |
-| microsoft/TRELLIS-image-large | Imagen a 3D | no disponible en la informacion proporcionada | no aplica (entrada de imagen) | MIT | Hugging Face; sus decodificadores son los que reutiliza esta conversion |
-| Otros modelos texto-a-3D (Shap-E, Hunyuan3D-2 y similares) | Texto a 3D | no disponible | no disponible | no disponible | no disponibles en la informacion proporcionada |
+| TRELLIS-text-large-diffusers-3d | Text-to-3D (SLAT + flow matching) | no disponible | no disponible | MIT | Hugging Face (diffusers-3d) |
+| microsoft/TRELLIS-text-large | Text-to-3D (original) | no disponible | no disponible | MIT | Hugging Face |
+| microsoft/TRELLIS.2-4B | Text/image-to-3D (sucesor) | 4B | no disponible | no disponible | Hugging Face |
+| TRELLIS-image-large | Image-to-3D | no disponible | no disponible | MIT | Hugging Face |
 
-La diferencia comprobable entre las dos primeras filas es exclusivamente de empaquetado: los valores de los pesos son idénticos y la conversion anade la integracion con `diffusers`. La comparacion cuantitativa de rendimiento con alternativas de la misma categoria no puede realizarse con los datos disponibles.
+No se dispone de datos de rendimiento comparativo (benchmarks) en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad geometrica, fidelidad al prompt ni estabilidad de la malla, ni por parte del autor de la conversion ni en la informacion disponible.
-- Sin validacion comunitaria: el repositorio registra 0 descargas y 0 likes, por lo que no existen informes de terceros sobre su funcionamiento real.
-- Riesgo de alucinacion geometrica: como todo modelo generativo 3D, puede producir topologias incorrectas, geometria flotante, caras invertidas o mallas no estancas (no watertight) que fallen en pipelines de impresion 3D o de simulacion fisica.
-- Fidelidad limitada al prompt: el acondicionamiento pasa exclusivamente por CLIP ViT-L/14, un codificador de 77 tokens orientado al ingles, por lo que prompts largos, muy detallados o en otros idiomas pueden degradar el resultado.
-- Idiomas no declarados: la model card no especifica idiomas soportados y el encoder subyacente esta entrenado principalmente en ingles; no debe asumirse soporte multilingue.
-- Dependencia de codigo no estandar: la carga requiere instalar un fork de `diffusers` desde GitHub en lugar del paquete oficial de PyPI, lo que complica la reproducibilidad, la fijacion de versiones y el mantenimiento en produccion.
-- Dependencias opcionales con compilacion nativa: el renderizado de gaussianas necesita `gsplat` y el mallado o la exportacion PBR necesitan el runtime compilado de O-Voxel, lo que anade complejidad de instalacion y posibles problemas de compatibilidad de CUDA.
-- Precision fp16: los pesos se publican en fp16, lo que puede introducir inestabilidad numerica en algunas GPUs; la pipeline permite forzar `bfloat16` o `float32` a cambio de mas memoria.
-- Licencia MIT con atribucion: los pesos TRELLIS son Copyright (c) Microsoft Corporation y el encoder CLIP es Copyright (c) OpenAI; el uso comercial esta permitido, pero debe conservarse la atribucion correspondiente. El autor declara no estar afiliado ni respaldado por Microsoft ni por OpenAI.
-- Repositorio de un unico autor y sin mantenimiento declarado: no se documentan politicas de actualizacion, soporte ni versionado mas alla de la revision indicada.
+- Es una conversión comunitaria, no oficial de Microsoft; el autor declara no estar afiliado ni respaldado por Microsoft u OpenAI.
+- El pipeline está pensado para prompts en inglés por el uso de CLIP ViT-L/14; el rendimiento en otros idiomas no está documentado.
+- El tokenizer CLIP limita la longitud del prompt a 77 tokens, lo que restringe descripciones textuales largas.
+- Riesgo de alucinación geométrica: como todo modelo generativo 3D, puede producir mallas con topología incorrecta, agujeros o artefactos; se recomienda validación manual.
+- El renderizado de gaussian splats requiere el backend opcional gsplat; sin él, la salida gaussiana no es visualizable directamente.
+- La malla con textura PBR solo está soportada en TRELLIS.2 mediante CuMesh, no en esta variante de texto.
+- Licencia MIT permite uso comercial, pero se debe mantener la atribución a Microsoft (TRELLIS) y a OpenAI (CLIP).
+- Solo 44 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
+- No se documentan sesgos específicos, pero al estar entrenado con datos 3D de dominio público y sintéticos, puede reflejar sesgos de representación de objetos y estilos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/suvadityamuk/TRELLIS-text-large-diffusers-3d
 - Modelo base: https://huggingface.co/microsoft/TRELLIS-text-large
-- Fork de diffusers usado por la conversion: https://github.com/suvadityamuk/diffusers
-- Paquete diffusers-3d (subdirectorio del fork): https://github.com/suvadityamuk/diffusers/tree/main/packages/diffusers-3d
-- Codificador de texto: https://huggingface.co/openai/clip-vit-large-patch14
-
-Nota sobre la busqueda web: los resultados devueltos no contienen informacion relevante sobre este modelo (corresponden a paginas generales de YouTube), por lo que no se han podido incorporar papers, blogs ni demos adicionales.
+- Paper TRELLIS: https://huggingface.co/papers/2412.01506
+- Repositorio diffusers-3d: https://github.com/suvadityamuk/diffusers-3d
+- Sucesor TRELLIS.2-4B: https://huggingface.co/microsoft/TRELLIS.2-4B
+- Port diffusers-3d de TRELLIS.2: https://huggingface.co/suvadityamuk/TRELLIS.2-4B-diffusers-3d
+- Colección TRELLIS.2 everywhere: https://huggingface.co/collections/hugging-3d/trellis2-everywhere-6b062cf7d5ae3eca49def35b
+- Guía de fine-tuning 3D: https://huggingface.co/blog/3d-lora-finetuning
+- LoRA de calzado (GSO): https://huggingface.co/suvadityamuk/trellis-2-finetune-gso
+- Space de entrenamiento LoRA: https://huggingface.co/spaces/hugging-3d/3d-model-lora-trainer
+- Constructor de subconjuntos de datos: https://huggingface.co/spaces/hugging-3d/data-finetuning-subset-builder
+- Repositorio de fine-tuning: https://github.com/suvadityamuk/trellis2-finetuning
+- Dataset GSO footwear: https://huggingface.co/datasets/suvadityamuk/gso-footwear-trellis2-latents
+- Dataset GSO: https://huggingface.co/datasets/hugging-3d/gso-trellis2-latents
+- Dataset Smithsonian: https://huggingface.co/datasets/hugging-3d/smithsonian-trellis2-latents
+- Dataset NASA: https://huggingface.co/datasets/hugging-3d/nasa-trellis2-latents
+- Kernels CUDA: https://huggingface.co/kernels/suvadityamuk/trellis2-cuda
+- Space CUDA: https://huggingface.co/spaces/suvadityamuk/trellis2-cuda
+- Repositorio CUDA: https://github.com/suvadityamuk/trellis2-cuda
+- Kernels Metal: https://huggingface.co/kernels/suvadityamuk/trellis2-metal
+- Repositorio Metal: https://github.com/suvadityamuk/trellis2-metal
+- Kernels ROCm: https://huggingface.co/kernels/suvadityamuk/trellis2-rocm
+- Repositorio ROCm: https://github.com/suvadityamuk/trellis2-rocm

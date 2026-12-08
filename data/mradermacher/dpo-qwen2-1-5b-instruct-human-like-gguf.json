@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/DPO-Qwen2-1.5B-Instruct-Human-like-GGUF",
+  "slug": "mradermacher-dpo-qwen2-1-5b-instruct-human-like-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/DPO-Qwen2-1.5B-Instruct-Human-like-GGUF",
+  "created_at": "2025-01-01T07:02:33.000Z",
+  "updated_at": "2026-12-08T14:29:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:brayene/DPO-Qwen2-1.5B-Instruct-Human-like",
+    "base_model:quantized:brayene/DPO-Qwen2-1.5B-Instruct-Human-like",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 151,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 14206869888,
+  "storage_human": "14.2 GB",
+  "context_length": 32768,
+  "base_model": "brayene/DPO-Qwen2-1.5B-Instruct-Human-like",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

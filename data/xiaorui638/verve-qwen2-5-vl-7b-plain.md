@@ -2,45 +2,52 @@
 
 ## Resumen
 
-El modelo `VERVE-Qwen2.5-VL-7B-plain` es un ajuste fino (fine-tuning) de `Qwen/Qwen2.5-VL-7B-Instruct`, desarrollado por el usuario `xiaorui638` y publicado en Hugging Face bajo licencia Apache 2.0. Según la model card, mantiene la misma arquitectura, tokenizer, processor y chat template que el modelo base, por lo que su propósito es ofrecer una variante ajustada del modelo original sin cambios estructurales aparentes.
+VERVE-7B-plain es un ajuste fino del modelo multimodal Qwen2.5-VL-7B-Instruct, desarrollado en el marco del trabajo de investigacion VERVE (Verified Visual Search) por Rui Xiao, Yiran Huang, Stephan Alaniz y Zeynep Akata. El modelo aborda un problema concreto en busqueda visual: el sesgo de los modelos multimodales a asumir que un objeto objetivo siempre esta presente en la imagen, lo que provoca respuestas afirmativas erroneas y alucinaciones perceptivas. VERVE introduce consultas de busqueda visual negativas (sin objetivo) durante el entrenamiento para que el modelo aprenda a verificar la existencia del objeto antes de responder.
 
-El modelo pertenece a la familia Qwen2.5-VL, una arquitectura multimodal de 7B parámetros orientada a tareas de imagen-texto a texto. El tamaño total de parámetros es de 8.292.166.656, y el repositorio ocupa 16.6 GB. No se especifican en la información disponible los datos de entrenamiento, el objetivo del ajuste ni la longitud de contexto, lo que limita la evaluación de su comportamiento concreto. Su relevancia actual se deriva de la popularidad de la familia Qwen2.5-VL como base para sistemas de visión-lenguaje, aunque este checkpoint concreto carece de documentación adicional.
+El checkpoint conserva exactamente la misma arquitectura, tokenizador, procesador y plantilla de chat que el modelo base Qwen2.5-VL-7B-Instruct, con 8.292.166.656 parametros totales y pesos en safetensors. Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Es relevante para equipos que necesitan un modelo de busqueda visual con menor tasa de falsos positivos, especialmente en aplicaciones donde una deteccion inexistente tiene coste alto.
+
+La variante "plain" corresponde al modo de entrenamiento VERVE-Train sin tecnicas adicionales de mitigacion, segun la model card del autor. El repositorio tiene 44 descargas y ningun like en el momento de la consulta, lo que indica una adopcion todavia muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5-VL (fine-tuning de Qwen/Qwen2.5-VL-7B-Instruct) |
+| Arquitectura | Transformer multimodal (Qwen2.5-VL), vision-language |
 | Parametros totales | 8.292.166.656 |
-| Parametros activos | No aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos originales en safetensors) |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es idéntica a la del modelo base `Qwen/Qwen2.5-VL-7B-Instruct`, un modelo multimodal de tipo visión-lenguaje que combina un encoder visual con un decoder transformer. La model card confirma explícitamente que se conservan la arquitectura, el tokenizer, el processor y el chat template del modelo original. No se aporta información sobre el conjunto de datos de entrenamiento, el número de tokens, ni si se emplearon técnicas como RLHF o DPO. Tampoco se describen innovaciones técnicas diferenciadoras del modelo base. Por tanto, el único dato técnico destacable es que se trata de un ajuste fino completo sobre un checkpoint instruct ya existente, sin modificaciones estructurales conocidas.
+El modelo hereda la arquitectura de Qwen2.5-VL-7B-Instruct: un transformer multimodal con un codificador visual acoplado a un modelo de lenguaje, con soporte para entrada image-text-to-text y plantilla de chat conversacional. No se introducen cambios estructurales respecto al base; el ajuste fino modifica unicamente los pesos. El tokenizador, el procesador y la plantilla de chat son identicos a los del modelo original, lo que facilita la sustitucion directa en pipelines existentes.
+
+El entrenamiento utiliza VERVE-Train en modo "plain" sobre el checkpoint Qwen2.5-VL-7B-Instruct. La innovacion central es la incorporacion de consultas de busqueda visual negativas (sin objeto objetivo) en el conjunto de entrenamiento, de modo que el modelo aprende a verificar la presencia del objetivo en lugar de asumirla. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO adicionales. El paper asociado (arXiv 2612.00589) es la referencia para los detalles metodologicos completos.
 
 ## Capacidades
 
-- Procesamiento multimodal de entradas de imagen y texto, con salida de texto, según el pipeline `image-text-to-text` declarado en Hugging Face.
-- Conversación basada en instrucciones, heredando el chat template del modelo base `Qwen2.5-VL-7B-Instruct`.
-- Mantenimiento del tokenizer y processor originales, lo que facilita su integración en pipelines existentes de la familia Qwen.
-- No se documenta en la información disponible soporte explícito para tool calling, agentes o razonamiento multi-paso.
-- No se indican capacidades adicionales específicas del ajuste (modos de pensamiento, audio, etc.) en la model card.
+- Generacion de texto e interaccion conversacional multi-turno sobre imagenes.
+- Busqueda visual verificada: evalua si un objeto objetivo esta presente en la imagen antes de responder, incluyendo casos negativos (objeto ausente).
+- Respuesta a preguntas visuales (VQA) y descripcion de imagenes.
+- Razonamiento multimodal sobre contenido visual y textual combinado.
+- Soporte de plantilla de chat compatible con el ecosistema transformers y text-generation-inference.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidades de tool calling y function calling: no confirmadas en la informacion disponible; se heredarian del base Qwen2.5-VL-7B-Instruct, pero no se documentan en esta model card.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-No se publican casos de uso específicos por parte del autor. Los siguientes escenarios son potenciales y aplicables únicamente si el fine-tuning conserva las capacidades del modelo base; deben validarse antes de cualquier despliegue:
-
-- Descripción de imágenes para accesibilidad: generaría descripciones textuales de fotografías o ilustraciones, útil en aplicaciones de asistencia a personas con discapacidad visual.
-- Extracción de información de documentos: permitiría responder preguntas sobre imágenes de facturas, recibos o informes, para automatizar flujos de captura de datos.
-- Anotación automática de datasets: serviría para etiquetar imágenes de forma masiva, agilizando la preparación de conjuntos de datos para otros modelos.
-- Soporte técnico mediante capturas de pantalla: un asistente podría recibir una captura de error y explicar el problema o sugerir soluciones.
-- Educación interactiva: explicar diagramas, mapas o esquemas en tiempo real dentro de aplicaciones educativas.
-- Inspección visual en entornos industriales: describir defectos o anomalías detectados en imágenes de control de calidad, como paso previo a un sistema de decisión automática.
+- Verificacion de inventario visual: el modelo puede comprobar si un producto concreto aparece en una imagen de estanteria o almacen y responder negativamente cuando no esta, reduciendo falsos positivos en sistemas de control de stock.
+- Moderacion de contenido visual: deteccion de la presencia o ausencia de elementos prohibidos en imagenes enviadas por usuarios, con la ventaja de que el modelo ha sido entrenado para no asumir que el elemento siempre existe.
+- Busqueda visual en catalogos: dado un objetivo descrito en texto, determinar si aparece en una imagen de catalogo o ficha de producto, y descartar coincidencias inexistentes.
+- Asistencia en diagnostico por imagen: como capa de verificacion en pipelines donde se consulta si una determinada condicion visual esta presente, con menor riesgo de confirmacion erronea.
+- Automatizacion de inspeccion de calidad: comprobar si un defecto o componente especifico aparece en fotografias de linea de produccion, incluyendo la respuesta "no presente".
+- Sistemas de recuperacion aumentada por vision: integrar el modelo como verificador en pipelines RAG multimodales para confirmar que la imagen recuperada contiene realmente el objeto consultado.
+- Investigacion en alucinacion multimodal: servir como checkpoint de referencia para medir el trade-off percepcion-alucinacion en busqueda visual, tal como propone el paper VERVE.
 
 ## Benchmarks y rendimiento
 
@@ -48,34 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se proporcionan requisitos de hardware oficiales en la información disponible.
-- El modelo tiene 8.292 millones de parámetros; una inferencia en precisión completa (bfloat16 o float16) requeriría aproximadamente 16.6 GB de VRAM solo para los pesos, cifra coherente con el tamaño del repositorio, más un overhead adicional por activaciones y caché de KV.
-- Para una GPU doméstica, sería necesaria una cuantización a 4 bits o 8 bits; no obstante, el repositorio no incluye pesos cuantizados, por lo que habría que generarlos con herramientas como llamafile o unsloth.
-- Como referencia, una GPU con 24 GB de VRAM (RTX 3090, RTX 4090) es adecuada para inferencia en FP16, mientras que una A100 40GB o H100 80GB ofrecería mayor margen para lotes grandes.
-- No se indican opciones de despliegue específicas. Por sus características, el modelo podría integrarse con frameworks compatibles como vLLM, Transformers o llama.cpp (tras convertir los pesos), pero no hay documentación que lo confirme.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 16,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas.
+- VRAM estimada con cuantizacion de 8 bits: alrededor de 9-10 GB para pesos, aunque no se documentan cuantizaciones oficiales en la informacion disponible.
+- VRAM estimada con cuantizacion de 4 bits: alrededor de 5-6 GB para pesos, sujeta a la disponibilidad de versiones GGUF/AWQ no confirmadas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en produccion; RTX 4090 (24 GB) para inferencia en bf16 con margen ajustado.
+- Cabe en GPU de consumo: si, en RTX 4090 y GPUs con 24 GB o mas en bf16; en GPUs de 12-16 GB requeriria cuantizacion no documentada.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag presente), endpoints compatibles. vLLM, llama.cpp y Ollama no se confirman en la informacion disponible, aunque al mantener la arquitectura Qwen2.5-VL serian tecnicamente plausibles.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VERVE-Qwen2.5-VL-7B-plain | 8.292M | No disponible | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-VL-7B-Instruct | 8.292M | No disponible | Apache 2.0 | Hugging Face |
-| xiaorui638/FINER-Qwen2_5-VL-7B | No disponible | No disponible | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VERVE-7B-plain | 8,29 B | no disponible | Busqueda visual verificada (negativos) | Apache 2.0 | Hugging Face (44 descargas) |
+| Qwen2.5-VL-7B-Instruct | ~8,3 B | no disponible | VLM generalista instruct | Apache 2.0 | Hugging Face, ampliamente adoptado |
+| Alternativas de busqueda visual verificada | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con el modelo base es la más relevante: ambos comparten arquitectura, tamaño y licencia. La diferencia es que `VERVE-Qwen2.5-VL-7B-plain` es un checkpoint ajustado, mientras que el base es el modelo instruct original. No existen datos públicos de rendimiento que permitan comparar ambos más allá de su estructura. El segundo modelo del mismo autor, `FINER-Qwen2_5-VL-7B`, aparece en la búsqueda web pero sin especificaciones en la información disponible.
+La comparacion directa con otros modelos especializados en busqueda visual verificada no esta disponible en la informacion proporcionada. El referente inmediato es el modelo base Qwen2.5-VL-7B-Instruct, del que VERVE-7B-plain hereda arquitectura y tokenizador, diferenciandose unicamente por el ajuste fino con consultas negativas.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos ni estudios de equidad en la información disponible.
-- Al ser un fine-tuning de un modelo instruct, es probable que herede las limitaciones del modelo base, incluido el riesgo de alucinaciones en descripciones de imágenes o respuestas no verificadas.
-- La ausencia de documentación sobre el proceso de ajuste y los datos de entrenamiento impide evaluar su robustez en escenarios específicos.
-- La longitud de contexto no está especificada, lo que supone un riesgo al planificar aplicaciones con entradas largas (por ejemplo, documentos extensos o conversaciones prolongadas).
-- La licencia Apache 2.0 permite uso comercial, pero el responsable del despliegue debe validar el comportamiento del modelo en producción, especialmente en tareas de alto riesgo.
-- No se ofrece información sobre integraciones, herramientas de soporte ni mantenimiento del repositorio.
+- El checkpoint es una variante "plain" de VERVE-Train; segun la model card, no incorpora las tecnicas adicionales de mitigacion que podrian existir en otras variantes del framework.
+- Riesgo de alucinacion persistente: aunque el entrenamiento con negativos reduce el sesgo de asumir presencia, no lo elimina; en escenarios visuales ambiguos puede seguir produciendo falsos positivos.
+- Sesgos conocidos: no documentados en la informacion disponible; se heredarian los del modelo base Qwen2.5-VL-7B-Instruct.
+- Idiomas soportados no especificados; el rendimiento multilingue no esta garantizado mas alla del comportamiento del base.
+- Longitud de contexto no documentada en esta ficha; debe consultarse la del modelo base antes de disenar pipelines con contexto largo.
+- Adopcion muy baja (44 descargas, 0 likes) y fecha de creacion reciente en el momento de la consulta; no hay evidencia de uso en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de las condiciones del modelo base y de los datos de entrenamiento del paper.
+- No se documentan cuantizaciones oficiales ni formatos GGUF; el despliegue en hardware limitado requerira conversion propia.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/xiaorui638/VERVE-Qwen2.5-VL-7B-plain
+- Modelo en Hugging Face: https://huggingface.co/xiaorui638/VERVE-Qwen2.5-VL-7B-plain
+- Paper (arXiv 2612.00589): https://huggingface.co/papers/2612.00589
+- Pagina del proyecto: https://sean-xr.github.io/verve_project/
+- Codigo: https://github.com/ExplainableML/verve
+- Coleccion de checkpoints VERVE: https://huggingface.co/collections/xiaorui638/verve-models
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Otro modelo del autor: https://huggingface.co/xiaorui638/FINER-Qwen2_5-VL-7B

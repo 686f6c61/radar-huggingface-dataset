@@ -68,28 +68,28 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "3-Public-EN Mean (rate=0.50)",
-      "value": 0.5371
+      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
+      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
+      "metric": "3-Public-EN Mean incl. GSM8K (wrapped) @ rate=0.50",
+      "value": 0.709
     },
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "4-Public-Suite Mean (rate=0.50)",
-      "value": 0.5301
+      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
+      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
+      "metric": "4-Public-Suite Mean incl. GSM8K (wrapped) @ rate=0.50",
+      "value": 0.6608
     },
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "5-Suite Mean incl. Agent JSON (rate=0.50)",
-      "value": 0.6221
+      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
+      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
+      "metric": "5-Suite Mean incl. GSM8K (wrapped) & Agent JSON @ rate=0.50",
+      "value": 0.7287
     },
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "4-Public-Suite Mean (rate=0.65)",
-      "value": 0.6189
+      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
+      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
+      "metric": "4-Public-Suite Mean incl. GSM8K (wrapped) @ rate=0.65",
+      "value": 0.6922
     }
   ],
   "sources": [
@@ -104,9 +104,9 @@
       "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
     },
     {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Caractéristiques et origines du tamarillo Pour bien cultiver le tamarillo, il est essentiel de comprendre sa nature et son …"
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
@@ -114,9 +114,9 @@
       "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
     },
     {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
     }
   ]
 }

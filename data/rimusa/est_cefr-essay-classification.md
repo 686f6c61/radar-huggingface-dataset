@@ -2,91 +2,93 @@
 
 ## Resumen
 
-`rimusa/est_CEFR-essay-classification` es un modelo de clasificación de texto basado en la arquitectura BERT, con 124.444.420 parámetros totales, publicado en Hugging Face por el usuario `rimusa`. Por su nombre y pipeline (`text-classification`), está orientado a la clasificación de ensayos según los niveles del Marco Común Europeo de Referencia para las lenguas (CEFR), una tarea habitual en evaluación automática de lenguas y en plataformas educativas.
+El modelo `rimusa/est_CEFR-essay-classification` es un clasificador de texto basado en BERT, afinado a partir de `tartuNLP/EstBERT`, que asigna un nivel del Marco Común Europeo de Referencia (CEFR) a redacciones escritas en estonio por estudiantes de segunda lengua. Lo desarrolla el grupo Computational SLA de Språkbanken Text (Universidad de Gotemburgo) y lo publica en Hugging Face Ricardo Muñoz Sánchez. El modelo cubre únicamente cuatro niveles de la escala (A2, B1, B2 y C1), ya que los niveles A1 y C2 no cuentan con datos suficientes en el corpus de entrenamiento.
 
-El modelo se distribuye en formato safetensors con un tamaño de repositorio de 0,5 GB, lo que es coherente con un BERT-base (aproximadamente 110 millones de parámetros en el encoder más una cabeza de clasificación). La model card está generada automáticamente por la plataforma y no contiene información sustantiva sobre datos de entrenamiento, licencia, idiomas ni evaluación.
+Se trata de un modelo encoder de 124,4 millones de parámetros, con arquitectura transformer tipo BERT y cabeza de clasificación de secuencias. Su relevancia radica en que automatiza una tarea de evaluación lingüística que normalmente requiere anotadores humanos expertos, y lo hace sobre una lengua de bajos recursos como el estonio, a partir de la versión UniversalCEFR del corpus ELLE (`UniversalCEFR/elle_et`).
 
-La relevancia de este modelo es limitada en el momento de redactar esta ficha: cuenta con cero descargas y cero likes, la licencia no está declarada y no hay resultados de benchmarks publicados. Cualquier uso en producción requeriría una validación independiente previa, dado que no se puede verificar ni el procedimiento de entrenamiento ni el rendimiento real en la tarea declarada.
+El modelo está pensado para prototipos, demostraciones y herramientas de apoyo al aprendizaje de lenguas, no para evaluación oficial. El propio autor advierte que las predicciones son ilustrativas y que el rendimiento es bajo para contextos de alto impacto como decisiones migratorias, laborales o educativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder-only, según tag `bert`) |
+| Arquitectura | Transformer encoder tipo BERT con cabeza de clasificación de secuencias |
 | Parametros totales | 124.444.420 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (los BERT estándar admiten 512 tokens, pero no confirmado en la model card) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (limitada por el tokenizador de EstBERT; no especificada en la model card) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Idiomas soportados | estonio (et) |
+| Licencia | GPL-3.0 (según la model card; el campo de licencia del repo figura como no disponible) |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Tamano del repositorio | 0,5 GB |
-| Libreria | transformers |
-| Compatibilidad | text-embeddings-inference, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-El tag `bert` y el pipeline `text-classification` indican una arquitectura transformer encoder-only con una cabeza de clasificación sobre el token `[CLS]`, el esquema estándar para clasificación de secuencias. El recuento de parámetros (124,4 millones) es compatible con una variante BERT-base, aunque no se especifica si parte de un checkpoint preentrenado (por ejemplo, `bert-base-uncased` o `bert-base-multilingual-cased`) ni si se ha realizado un ajuste fino adicional.
+El modelo parte de `tartuNLP/EstBERT`, un encoder BERT preentrenado en estonio, al que se le añade una cabeza de clasificación para predecir una de las cuatro etiquetas CEFR (A2, B1, B2, C1). El proceso de afinado sigue la metodología descrita en el paper "NLP4CALL 2024" (enlace en la sección de enlaces) y emplea la versión UniversalCEFR del corpus ELLE en estonio.
 
-No hay información disponible sobre el conjunto de datos de entrenamiento, el número de tokens, la composición del corpus, el número de épocas, la tasa de aprendizaje ni si se aplicaron técnicas de regularización o aumentación de datos. La model card no documenta hiperparámetros, infraestructura de cómputo ni procedimiento de evaluación. Tampoco se indica si el modelo se entrenó desde cero o mediante fine-tuning de un checkpoint público.
+La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco habituales en un clasificador encoder). Tampoco se especifican los hiperparámetros de entrenamiento ni el preprocesado aplicado; la propia model card incluye marcadores TODO indicando que esas secciones están pendientes de completar.
 
 ## Capacidades
 
-- Clasificación de texto de secuencias de entrada en categorías (presumiblemente niveles CEFR: A1, A2, B1, B2, C1, C2, aunque la taxonomía exacta no está documentada).
-- Procesamiento de ensayos y textos redactados por aprendices de lengua, según el nombre del modelo.
-- Inferencia por lotes mediante la API de `transformers` (`pipeline("text-classification")`).
-- Compatible con Text Embeddings Inference (TEI) y con endpoints de Hugging Face, según los tags.
-- No se ha documentado soporte de tool calling, generación de texto, razonamiento multi-paso, visión, audio ni modo de pensamiento; son capacidades ajenas a un modelo encoder-only de clasificación.
+- Clasificación de redacciones en estonio en uno de cuatro niveles CEFR: A2, B1, B2 o C1.
+- Evaluación aproximada de la competencia escrita de aprendices de estonio como segunda lengua.
+- Inferencia rápida y ligera al tratarse de un encoder de 124 millones de parámetros.
+- Integración con la librería `transformers` mediante `pipeline("text-classification")`.
+- Compatibilidad con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints compatibles.
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un clasificador.
+- Capacidad multilingüe: no; está entrenado y orientado únicamente al estonio.
 
 ## Casos de uso
 
-- Evaluación automática de nivel de lengua en plataformas educativas: el modelo puede asignar un nivel CEFR estimado a un ensayo de un estudiante, sirviendo como señal preliminar para el profesorado o para sistemas de recomendación de material didáctico.
-- Triaje de redacciones en academias de idiomas: clasificación masiva de textos de alumnos para agruparlos por nivel estimado antes de la corrección humana, reduciendo el tiempo de revisión inicial.
-- Investigación en lingüística aplicada: análisis de corpus de aprendices para estudiar la distribución de niveles de competencia y detectar sesgos en la evaluación.
-- Generación de feedback formativo: combinado con un modelo generativo, la etiqueta CEFR puede condicionar la retroalimentación que se ofrece al estudiante (por ejemplo, sugerir estructuras propias del nivel siguiente).
-- Filtrado de contenido en repositorios educativos: clasificación de textos enviados por usuarios para enrutarlos al nivel adecuado dentro de un banco de ejercicios.
-- Prototipado rápido de pipelines de clasificación: al ser un BERT de tamaño moderado en safetensors, sirve como base para experimentos de fine-tuning sobre dominios educativos específicos.
-- Validación de exámenes de práctica: estimación automática del nivel de una redacción antes de la revisión por un examinador certificado, como capa de preevaluación.
+- Herramientas de autoaprendizaje para estudiantes de estonio: el modelo puede estimar el nivel CEFR de una redacción y ofrecer retroalimentación orientativa sobre el progreso del alumno entre niveles A2 y C1.
+- Prototipos de investigación en adquisición de segundas lenguas (SLA computacional): permite etiquetar grandes volúmenes de redacciones para análisis estadísticos sin anotación manual.
+- Filtrado y organización de corpus de aprendices: clasificar automáticamente textos por nivel para construir subconjuntos equilibrados en experimentos lingüísticos.
+- Demos educativas en plataformas de aprendizaje de lenguas: mostrar al usuario una estimación aproximada de su nivel de escritura como complemento lúdico o informativo.
+- Análisis de progresión longitudinal: aplicar el modelo a redacciones de un mismo estudiante a lo largo del tiempo para observar tendencias de mejora.
+- Preetiquetado asistido para anotadores humanos: reducir la carga de trabajo en proyectos de anotación CEFR, dejando la decisión final a revisores expertos.
+- Investigación sobre sesgos por lengua materna: el propio equipo indica que estudia el impacto de la L1 del autor en las predicciones, por lo que el modelo sirve como objeto de estudio en sí mismo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una sección de evaluación marcada como pendiente (TODO) y no proporciona métricas de precisión, F1 ni comparaciones numéricas con otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,5 GB (124,4 M de parámetros × 4 bytes). En FP16, alrededor de 0,25 GB. En INT8, en torno a 0,13 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060 o superior permite inferencia por lotes con holgura.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna (GTX 1650 en adelante) e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: `transformers` con `pipeline`, Text Embeddings Inference (TEI) según el tag, endpoints de Hugging Face, y exportación a ONNX para despliegue en CPU.
-- Latencia y throughput: no disponibles; al tratarse de un BERT-base, se espera un throughput alto (cientos o miles de secuencias por segundo en GPU moderna), pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: en torno a 0,5 GB para los pesos (124 millones de parámetros), más el overhead del runtime.
+- VRAM estimada en fp16: aproximadamente 0,25 GB para los pesos.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para volúmenes moderados.
+- GPU recomendadas para alto throughput: A100, H100 o L4 para procesamiento por lotes a gran escala.
+- Opciones de despliegue: `transformers` (pipeline de clasificación), Text Embeddings Inference (TEI), y servidores de inferencia compatibles con endpoints; también es viable exportarlo a ONNX para CPU.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `rimusa/est_CEFR-essay-classification` | 124,4 M | no disponible | Clasificación CEFR de ensayos | no disponible | Hugging Face (0 descargas) |
-| `bert-base-uncased` | 110 M | 512 tokens | Modelo base preentrenado | Apache 2.0 | Hugging Face (ampliamente usado) |
-| `bert-base-multilingual-cased` | 178 M | 512 tokens | Modelo base multilingüe | Apache 2.0 | Hugging Face (ampliamente usado) |
-| `roberta-base` | 125 M | 512 tokens | Modelo base preentrenado | MIT | Hugging Face (ampliamente usado) |
+| rimusa/est_CEFR-essay-classification | 124,4 M | no disponible | Clasificación CEFR en estonio | GPL-3.0 | Hugging Face |
+| tartuNLP/EstBERT | ~124 M (BERT base) | no disponible | Encoder de propósito general en estonio | no disponible | Hugging Face |
+| Modelos CEFR para otras lenguas (p. ej. suecos o ingleses del mismo grupo) | variable | variable | Clasificación CEFR | variable | no disponible en la información proporcionada |
 
-La comparación con los modelos base es relevante porque, sin información de entrenamiento, no se puede descartar que este checkpoint sea un fine-tuning de uno de ellos. Frente a los modelos base, la ventaja potencial es la especialización en la tarea CEFR; la desventaja es la ausencia de documentación, licencia y validación pública.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir permiso para uso comercial; es imprescindible contactar con el autor antes de integrarlo en un producto.
-- Model card generada automáticamente sin información sustantiva: no hay documentación de datos de entrenamiento, sesgos, evaluación ni uso previsto.
-- Cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea: sin métricas publicadas, no se conoce la fiabilidad de las etiquetas.
-- Idiomas soportados no declarados: si el checkpoint deriva de un BERT monolingüe inglés, su uso con textos en castellano u otras lenguas podría degradarse notablemente.
-- Contexto máximo no confirmado: si se trata de un BERT estándar, los textos superiores a 512 tokens requerirán truncamiento o segmentación.
-- Sesgos potenciales en la evaluación de nivel CEFR: los clasificadores de competencia lingüística pueden penalizar variedades dialectales o estilos no estándar; sin documentación de sesgos, este riesgo no puede evaluarse.
-- No apto para decisiones de certificación oficial sin supervisión humana: la clasificación automática de nivel debe tratarse como señal auxiliar, no como veredicto.
+- Solo cubre cuatro niveles (A2 a C1); no predice A1 ni C2 por falta de datos de entrenamiento.
+- El autor advierte explícitamente que las predicciones son ilustrativas y no deben usarse como evaluación oficial.
+- No apto para contextos de alto impacto: migración, decisiones laborales, admisión educativa o certificación lingüística.
+- Sesgos potenciales por tema y formato, derivados de la heterogeneidad del corpus de redacciones de aprendices.
+- Posible influencia de la lengua materna del autor en las predicciones; el equipo indica que está estudiando este efecto y actualizará la model card.
+- Licencia GPL-3.0: impone obligaciones de copyleft que pueden condicionar el uso comercial y la distribución de derivados; conviene revisar su compatibilidad con el producto.
+- La model card está incompleta: faltan detalles de entrenamiento, evaluación y datos, lo que dificulta la reproducibilidad.
+- Solo funciona en estonio; no es multilingüe.
+- Riesgo de alucinación no aplica en sentido estricto (es un clasificador), pero sí existe riesgo de clasificaciones erróneas o poco calibradas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rimusa/est_CEFR-essay-classification
-- Paper de referencia sobre impacto ambiental citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
-- Documentación de BERT en transformers: https://huggingface.co/docs/transformers/model_doc/bert
-- Documentación de Text Embeddings Inference: https://huggingface.co/docs/text-embeddings-inference
+- Modelo base EstBERT: https://huggingface.co/tartuNLP/EstBERT
+- Dataset UniversalCEFR ELLE estonio: https://huggingface.co/datasets/UniversalCEFR/elle_et
+- Paper de referencia (NLP4CALL 2024): https://aclanthology.org/2024.nlp4call-1.11/
+- Grupo Computational SLA, Språkbanken Text: https://spraakbanken.gu.se/en/projects/computational-sla
+- Språkbanken Text: https://spraakbanken.gu.se/en
+- Perfil del autor: https://huggingface.co/rimusa
+- Contacto: ricardo.munoz.sanchez@gu.se, elena.volodina@gu.se

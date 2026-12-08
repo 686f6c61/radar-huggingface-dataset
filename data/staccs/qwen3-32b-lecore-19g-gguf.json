@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/Qwen3-32B-lecore-19g-GGUF",
   "created_at": "2026-10-15T17:31:12.000Z",
-  "updated_at": "2026-12-06T21:03:30.000Z",
+  "updated_at": "2026-12-08T01:59:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1242,
+  "downloads_30d": 1280,
   "trending_score": 0,
   "parameters": 32762123264,
   "parameters_human": "32.76B",

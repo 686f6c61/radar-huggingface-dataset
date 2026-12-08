@@ -2,98 +2,108 @@
 
 ## Resumen
 
-LAR-9B-mxfp8-mlx es una conversión al formato MLX del modelo amazon/LAR-9B, realizada por el usuario nightmedia. Se trata de una cuantización de 8 bits en formato mxfp8 (microscaling floating point de 8 bits) pensada específicamente para ejecución eficiente en hardware Apple Silicon mediante la librería mlx-lm. El modelo base, LAR-9B, es un modelo multimodal de tipo image-text-to-text desarrollado por Amazon, con aproximadamente 8.950 millones de parámetros.
+LAR-9B-mxfp8-mlx es una conversión al formato MLX del modelo amazon/LAR-9B, realizada por el usuario nightmedia. Se trata de una cuantización de 8 bits en formato mxfp8 (microscaling floating point de 8 bits) pensada específicamente para ejecutarse sobre el framework MLX de Apple, lo que permite su despliegue en hardware de Apple Silicon (chips M-series) con un consumo de memoria contenido. El modelo base, amazon/LAR-9B, es un modelo multimodal de tipo image-text-to-text con arquitectura de la familia Qwen3.5, según la etiqueta `qwen3_5` del repositorio.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de casi 9.000 millones de parámetros en equipos Mac con memoria unificada, sin necesidad de GPUs dedicadas. Según los datos aportados por el autor, la cuantización mxfp8 ofrece una perplejidad de 4,365 y un consumo pico de memoria de 16,02 GB, con un throughput de 688 tokens por segundo, lo que lo hace viable en configuraciones de memoria unificada de 24 GB o superiores.
+El modelo cuenta con 8.953.803.264 parámetros totales (aproximadamente 8,95 mil millones) y se distribuye bajo licencia Apache 2.0. La conversión conserva la pipeline image-text-to-text del modelo original, por lo que mantiene capacidades de procesamiento conjunto de imagen y texto, además de las tareas puramente conversacionales y de generación de texto. El repositorio ocupa 9,2 GB, coherente con una cuantización de 8 bits de un modelo de casi 9B de parámetros.
 
-El modelo está licenciado bajo Apache 2.0, lo que facilita su uso comercial, y declara soporte únicamente para inglés. Al estar construido sobre amazon/LAR-9B, hereda las capacidades del modelo original, aunque esta conversión concreta no documenta en detalle el proceso de entrenamiento ni los datos utilizados más allá del dataset SWE-rebench citado en los metadatos.
+La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo multimodal de tamaño medio en equipos Apple sin GPU dedicada, con un rendimiento medido de 688 tokens por segundo y un pico de memoria de 16,02 GB según los datos aportados por el autor. No obstante, la información pública disponible sobre el modelo base es limitada, por lo que muchos campos técnicos se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia qwen3_5 segun tags |
-| Parametros totales | 8.953.803.264 (aprox. 8,95 mil millones) |
+| Arquitectura | Transformer multimodal (familia qwen3_5, segun tag del repositorio); detalles no disponibles |
+| Parametros totales | 8.953.803.264 (aprox. 8,95B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | mxfp8 (8 bits, microscaling floating point) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx, mlx-lm 0.32.2) |
+| Tipos de cuantizacion | mxfp8 (8 bits); el modelo base admite otras cuantizaciones no detalladas |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato MLX (libreria mlx-lm 0.32.2) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base amazon/LAR-9B no se detalla en la información proporcionada. Los tags de Hugging Face indican la familia qwen3_5, lo que sugiere una arquitectura derivada de la familia Qwen 3.5, y el pipeline image-text-to-text confirma que se trata de un modelo multimodal capaz de procesar imágenes y texto de forma conjunta. El modelo cuenta con aproximadamente 8,95 mil millones de parámetros totales.
+La información disponible indica que el modelo base amazon/LAR-9B pertenece a la familia arquitectónica qwen3_5, lo que sugiere un transformer con componentes multimodales para entrada image-text-to-text. No se detallan en la información proporcionada el número de capas, la dimensión oculta, el mecanismo de atención (si es atención completa, lineal o híbrida) ni la composición exacta del codificador visual. Tampoco se especifica si emplea mezcla de expertos; el recuento de parámetros totales coincide con un modelo denso de aproximadamente 9B.
 
-En cuanto al entrenamiento, la model card únicamente referencia el dataset nebius/SWE-rebench, lo que apunta a un posible ajuste orientado a tareas de ingeniería de software y resolución de problemas de código, aunque no se especifica el volumen de tokens, la composición completa del dataset ni si se aplicaron técnicas de RLHF o DPO. Esta conversión concreta no ha sido reentrenada: es una cuantización del modelo original realizada con mlx-lm versión 0.32.2, que transforma los pesos a formato MLX con cuantización mxfp8 de 8 bits.
+En cuanto al entrenamiento, la model card cita el dataset nebius/SWE-rebench, lo que apunta a un entrenamiento o ajuste orientado a tareas de ingeniería de software y resolución de problemas de código. No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de RLHF, DPO o ajuste por preferencias. La conversión a MLX se realizó con mlx-lm versión 0.32.2, y la cuantización mxfp8 es una técnica de microscaling que agrupa bloques de pesos y comparte un exponente por bloque, reduciendo el error de cuantización respecto a una cuantización int8 uniforme.
 
 ## Capacidades
 
-- Procesamiento multimodal image-text-to-text: acepta entradas de imagen y texto combinadas, según el pipeline declarado.
-- Generación de texto conversacional: soporta plantillas de chat mediante el chat_template del tokenizer.
-- Razonamiento y resolución de problemas: el modelo base está asociado al dataset SWE-rebench, orientado a tareas de ingeniería de software.
-- Capacidades multilingües: limitadas al inglés según los metadatos del modelo.
-- Ejecución optimizada en Apple Silicon mediante MLX: permite inferencia local en Macs con memoria unificada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno, con plantilla de chat compatible con `tokenizer.apply_chat_template`.
+- Procesamiento image-text-to-text: acepta entradas de imagen junto con texto, según la pipeline declarada.
+- Razonamiento y resolución de problemas de código, dado el uso del dataset SWE-rebench en el modelo base.
+- Capacidades multilingües limitadas al inglés según el campo `language: en`.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión avanzada o audio: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en Mac para prototipado multimodal: desarrolladores que trabajan en equipos Apple Silicon pueden cargar el modelo con mlx-lm y probar flujos image-text-to-text sin depender de servicios en la nube, gracias al formato MLX y al consumo de 16 GB de memoria pico.
-- Asistencia en tareas de ingeniería de software: dado el vínculo del modelo base con SWE-rebench, puede emplearse para generar parches, explicar código o resolver incidencias en repositorios, integrándose en herramientas de desarrollo locales.
-- Análisis de capturas de pantalla y diagramas: al aceptar entradas de imagen y texto, puede describir interfaces, extraer información de diagramas técnicos o transcribir contenido visual en flujos de documentación.
-- Chat conversacional en inglés con contexto de imágenes: útil para asistentes técnicos que necesitan interpretar figuras, gráficos o imágenes junto con preguntas textuales.
-- Evaluación comparativa de cuantizaciones: investigadores pueden usar esta versión mxfp8 como referencia para medir el impacto de la cuantización de 8 bits frente al modelo original en perplejidad (4,365) y throughput (688 tokens/s).
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse localmente, permite procesar datos sensibles (imágenes o texto) sin enviarlos a APIs externas, cumpliendo con requisitos de confidencialidad.
-- Experimentación con la librería MLX: sirve como caso de estudio para quienes desarrollan pipelines de conversión y cuantización con mlx-lm 0.32.2.
+- Asistente de código en local para desarrolladores con Mac: el modelo puede integrarse en editores o terminales mediante mlx-lm para autocompletar, explicar y refactorizar código, aprovechando el rendimiento de 688 tokens/s y el consumo de 16 GB de memoria en Apple Silicon.
+- Revisión de pull requests asistida: dado su entrenamiento sobre SWE-rebench, puede analizar diffs y sugerir correcciones en un flujo de integración continua ejecutado en un runner macOS con chip M-series.
+- Prototipado de aplicaciones multimodales: al ser image-text-to-text, permite construir demos que combinen capturas de pantalla con preguntas en lenguaje natural, por ejemplo para documentación técnica ilustrada.
+- Chatbot de soporte técnico en inglés: su ventana conversacional y plantilla de chat permiten gestionar diálogos multi-turno en inglés; la longitud exacta de contexto no está disponible, por lo que conviene validarla antes de producción.
+- Análisis de diagramas y esquemas de arquitectura: el modelo puede recibir una imagen de un diagrama y responder preguntas sobre sus componentes, útil en documentación de sistemas.
+- Inferencia privada en el dispositivo: al ejecutarse localmente con MLX, permite procesar código o capturas sensibles sin enviar datos a servicios en la nube, relevante para equipos con requisitos de confidencialidad.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de mxfp8 frente a otras cuantizaciones del mismo modelo base en tareas de razonamiento y código.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles provienen de la model card del autor y corresponden a la versión mxfp8:
+Los datos aportados por el autor en la model card son los siguientes (formato original, valores normalizados entre 0 y 1):
+
+| Benchmark | mxfp8 |
+|---|---|
+| ARC | 0,558 |
+| ARC/e | 0,711 |
+| BoolQ | 0,893 |
+| HSWAG | 0,689 |
+| OBKQA | 0,440 |
+| PIQA | 0,768 |
+| Wino | 0,681 |
+
+Métricas de eficiencia declaradas:
 
 | Metrica | Valor |
 |---|---|
-| Perplejidad (mxfp8) | 4,365 ± 0,029 |
+| Perplejidad | 4,365 ± 0,029 |
 | Memoria pico | 16,02 GB |
-| Throughput | 688 tokens/segundo |
-| ARC (resultados parciales) | 0,558 / 0,711 / 0,893 (formato ambiguo en la model card) |
+| Tokens por segundo | 688 |
 
-No se han publicado resultados completos de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ni comparaciones con el modelo base sin cuantizar.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ni comparaciones directas con otros modelos en esos conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: aproximadamente 16 GB de memoria pico según el autor, lo que en Apple Silicon se traduce en memoria unificada.
-- Hardware recomendado: equipos Apple Silicon (series M1, M2, M3, M4 y variantes Pro, Max y Ultra) con al menos 24 GB de memoria unificada para operar con margen.
-- ¿Cabe en GPU consumer? No aplica directamente: el formato MLX está diseñado para Apple Silicon. En GPUs NVIDIA no es el formato nativo.
-- Opciones de despliegue: mlx-lm (versión 0.32.2 o superior) es la vía documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: 688 tokens por segundo según la model card, medido presumiblemente en hardware Apple Silicon no especificado.
+- VRAM/memoria unificada estimada: 16,02 GB de pico según el autor, lo que exige un equipo Apple con al menos 24 GB de memoria unificada para dejar margen al sistema; 32 GB o más es recomendable.
+- GPU compatibles: chips Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max y Ultra). No está pensado para GPU NVIDIA o AMD, ya que el formato es MLX.
+- ¿Cabe en GPU de consumo? Sí, en equipos Apple con memoria unificada suficiente; no aplica a GPU de consumo tipo RTX 4090 por incompatibilidad de formato.
+- Opciones de despliegue: mlx-lm (versión 0.32.2 o superior) como vía principal; no se indica soporte para vLLM, llama.cpp, Ollama o TGI en esta conversión.
+- Latencia y throughput: 688 tokens/s medidos por el autor; la latencia por token no se detalla, pero a ese throughput el tiempo por token es de aproximadamente 1,45 ms en las condiciones de la medición.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos alternativos de la misma categoría. El modelo base amazon/LAR-9B sería el principal punto de referencia (mismos parámetros, sin cuantizar), pero no se han publicado sus métricas en la información disponible. Tampoco se detallan otros modelos multimodales de tamaño similar (como Qwen2.5-VL de 7B u 11B, o Llama 3.2 Vision de 11B) con datos verificables en este contexto.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| LAR-9B-mxfp8-mlx | 8,95B | no disponible | MLX mxfp8 | Apache 2.0 | Conversion para Apple Silicon |
+| amazon/LAR-9B | 8,95B | no disponible | safetensors | Apache 2.0 | Modelo base multimodal original |
+| Alternativas de ~9B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| LAR-9B-mxfp8-mlx | ~8,95B | no disponible | Apache 2.0 | MLX safetensors (mxfp8) |
-| amazon/LAR-9B (base) | ~8,95B | no disponible | Apache 2.0 | safetensors |
-| Alternativas multimodales | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información suficiente para comparar rendimiento con modelos de la misma categoría; se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo declara soporte únicamente para inglés, por lo que su rendimiento en castellano u otros idiomas no está garantizado.
-- Sesgos: no se documentan sesgos conocidos, pero al no haber información sobre los datos de entrenamiento completos, no pueden descartarse.
-- Alucinación: no se aportan datos sobre tasas de alucinación; como todo modelo generativo, existe riesgo, especialmente en tareas de razonamiento visual o código.
-- Contexto: se desconoce la longitud máxima de contexto soportada, lo que limita la planificación de casos de uso con documentos largos.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base amazon/LAR-9B por si hubiera restricciones adicionales no reflejadas en esta conversión.
-- Formato: al ser una cuantización MLX, no es portable a otros runtimes sin conversión; además, la cuantización de 8 bits puede degradar ligeramente la calidad frente al modelo original (perplejidad de 4,365 como referencia).
-- Madurez: el repositorio tiene muy pocas descargas (23) y ningún "like", lo que sugiere escasa validación por parte de la comunidad.
-- Datos incompletos: no se especifican detalles de arquitectura interna, contexto, tool calling ni benchmarks completos, lo que dificulta una evaluación exhaustiva para producción.
+- Idiomas: el modelo declara únicamente inglés; el rendimiento en castellano no está garantizado ni documentado.
+- Sesgos: no se documentan sesgos conocidos en la información proporcionada, pero al ser un modelo entrenado con datos web y de código es probable que herede sesgos de esas fuentes.
+- Alucinación: no hay evaluaciones publicadas sobre tasas de alucinación; en tareas de código conviene validar las sugerencias con tests automáticos.
+- Contexto: la longitud de contexto no está disponible, lo que impide garantizar conversaciones largas o análisis de repositorios extensos.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base amazon/LAR-9B y de los datasets empleados.
+- Formato: al ser una conversión MLX, no es portable a otros frameworks sin reconversión; el soporte de herramientas de terceros es limitado.
+- Madurez: el repositorio tiene 50 descargas y 0 likes, y fue creado en diciembre de 2026; es una conversión reciente y poco validada por la comunidad.
+- Precisión: la cuantización mxfp8 introduce una pérdida de precisión respecto al modelo en punto flotante completo; la perplejidad de 4,365 debe compararse con la del modelo base antes de usarla en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nightmedia/LAR-9B-mxfp8-mlx
+- Repositorio Hugging Face: https://huggingface.co/nightmedia/LAR-9B-mxfp8-mlx
 - Modelo base: https://huggingface.co/amazon/LAR-9B
-- Librería MLX: https://github.com/ml-explore/mlx
-- mlx-lm: https://github.com/ml-explore/mlx-lm
-- Dataset referenciado: https://huggingface.co/datasets/nebius/SWE-rebench
+- Dataset citado: https://huggingface.co/datasets/nebius/SWE-rebench
+- Librería MLX-LM: https://github.com/ml-explore/mlx-lm

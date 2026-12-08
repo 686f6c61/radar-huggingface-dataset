@@ -2,88 +2,99 @@
 
 ## Resumen
 
-SraVaani-1.0-CoreML es una conversión a Core ML del modelo de reconocimiento automático del habla SraVaani 1.0, desarrollado originalmente por ARTPARK-IISc para lenguas indias e inglés. Esta versión, publicada por el usuario spashii, reimplementa la red en PyTorch a partir de la exportación ONNX de los autores, mantiene los pesos sin cambios y la convierte a Core ML con precisión de 16 bits, de modo que el codificador se ejecuta en el Neural Engine de los Mac con Apple Silicon.
+SraVaani-1.0-CoreML es la conversión a Core ML del modelo de reconocimiento automático del habla (ASR) SraVaani 1.0, desarrollado por ARTPARK en el Indian Institute of Science (IISc) de Bengaluru. Esta versión, publicada por el usuario spashii, reempaqueta los pesos originales en formato Core ML para ejecutarse de forma nativa en Macs con Apple Silicon, delegando la mayor parte del cómputo del codificador a la Neural Engine. El modelo resuelve la transcripción de voz a texto en 14 idiomas de la India (entre ellos hindi, tamil, telugu, bengalés, maratí y sánscrito) más inglés, un ámbito tradicionalmente desatendido por los sistemas ASR comerciales.
 
-El modelo resuelve la transcripción de audio de hasta 30 segundos a 16 kHz en el dispositivo, sin depender de servicios en la nube, lo que resulta relevante para aplicaciones de dictado y grabación de llamadas con requisitos de privacidad. La arquitectura subyacente es un codificador FastConformer acoplado a un decodificador TDT (Token-and-Duration Transducer) con red conjunta, y el paquete incluye el tokenizador SentencePiece original de los autores.
+La arquitectura subyacente es FastConformer con decodificación TDT (Token-and-Duration Transducer), un esquema que predice simultáneamente el token y su duración, lo que permite saltos de frames y reduce la latencia frente a los transductores clásicos. El modelo base se entrenó sobre el corpus Vaani de ARTPARK-IISc y se describe en el artículo arXiv:2608.08235. Esta conversión no altera los pesos: reconstruye la red en PyTorch a partir del export ONNX del autor y la convierte con coremltools 9.0 a un ML Program en float16.
 
-El repositorio ocupa 0,9 GB y se distribuye con licencia MIT, la misma que el modelo base. Su interés actual radica en ofrecer una vía práctica para ejecutar ASR multilingüe de ámbito índico en hardware de consumo Apple, con el codificador descargado a la NPU y el decodificador en CPU.
+La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar ASR multilingüe indio en hardware de consumo Apple sin depender de la nube, con una licencia MIT permisiva y un tamaño de repositorio de 0,9 GB. Es una pieza de infraestructura para aplicaciones de dictado, subtitulado o transcripción de llamadas en entornos macOS.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer (codificador) + decodificador TDT con red conjunta |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 30 segundos de audio a 16 kHz por inferencia |
-| Tipos de cuantizacion | 16 bits (Core ML, precision del build) |
-| Idiomas soportados | lenguas indias e ingles (segun el modelo base; lista concreta no disponible) |
+| Arquitectura | FastConformer (codificador) + TDT (Token-and-Duration Transducer) con red de predicción LSTM y red conjunta |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventanas de audio de 16 s (1.600 frames mel) o 30 s (3.000 frames mel) |
+| Tipos de cuantización | float16 (ML Program de 16 bits, precisión publicada por el autor) |
+| Idiomas soportados | as, bn, en, gu, hi, kn, ml, mr, ne, or, pa, sa, sd, ta, te (14 idiomas indios + inglés) |
 | Licencia | MIT |
-| Formato de pesos | `.mlmodelc` (Core ML compilado), `tokenizer.model` (SentencePiece), `manifest.json` |
+| Formato de pesos | Core ML (`.mlmodelc` compilado): `SraVaaniEncoder.mlmodelc`, `SraVaaniDecoder.mlmodelc`; tokenizer SentencePiece (`tokenizer.model`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema ASR de tipo transducer: un codificador FastConformer procesa ventanas de audio de hasta 30 segundos a 16 kHz y un decodificador TDT, junto con una red conjunta, genera los tokens de transcripcion paso a paso. En esta build, el codificador se ejecuta casi por completo (aproximadamente el 99,6 % de su computo) en el Neural Engine de Apple, mientras que el decodificador y la red conjunta corren en CPU.
+El modelo sigue el paradigma FastConformer-TDT. El codificador FastConformer procesa 128 bandas log-mel calculadas cada 10 ms a partir de audio mono a 16 kHz (FFT de 512 puntos, ventanas Hann periódicas de 25 ms sin centrado, escala mel Slaney de librosa, logaritmo natural con suelo 2^-24 y normalización por clip a media cero y varianza unitaria). El codificador emite un frame de 640 valores cada 80 ms. El decodificador TDT combina una red de predicción LSTM con una red conjunta que produce 5.006 logits: 5.001 tokens (con el token 5000 como blank) más 5 duraciones de 0 a 4 frames, de modo que el modelo decide en cada paso tanto el símbolo como cuántos frames avanzar.
 
-La conversion no altera los pesos: la red se reconstruyo en PyTorch desde la exportacion ONNX de los autores y despues se convirtio a Core ML a 16 bits. El tokenizador es el modelo SentencePiece publicado por los autores. Los detalles de entrenamiento (volumen de datos, composicion del corpus, uso de RLHF o tecnicas de aumento) se describen en la model card original y en el articulo Pulikodan et al., "SraVaani 1.0: Scaling Inclusive Speech Recognition for Indic Languages" (arXiv:2608.08235), y no se reproducen en esta ficha.
+El entrenamiento original corresponde a ARTPARK-IISc sobre los corpus Vaani y Vaani-transcription-part, con resultados completos descritos en Pulikodan et al. (arXiv:2608.08235). Esta conversión no reentrena ni modifica pesos: reconstruye la red en PyTorch tomando cada peso del export ONNX del autor sin cambios y la convierte con coremltools 9.0 y PyTorch 2.7.0. Aproximadamente el 99,6 % del trabajo del codificador se ejecuta en la Neural Engine; el decodificador se configura en CPU. Los scripts y versiones exactas están en el directorio `conversion` del repositorio.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) para lenguas indias e ingles.
-- Procesamiento de segmentos de audio de hasta 30 segundos a 16 kHz por pasada.
-- Ejecucion local en Apple Silicon con aceleracion por Neural Engine en el codificador.
-- Tokenizacion SentencePiece compatible con el modelo original.
-- Verificacion de integridad de descarga mediante `manifest.json` con tamanos en bytes.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio mas alla de ASR: no disponible.
-- Modo thinking: no disponible.
+- Reconocimiento automático del habla (ASR) en 14 idiomas indios y en inglés: asamés, bengalí, guyaratí, hindi, canarés, malabar, maratí, nepalí, oriya, panyabí, sánscrito, sindhi, tamil y telugu.
+- Transcripción de audio mono a 16 kHz con ventanas de 16 s o 30 s mediante dos funciones que comparten pesos (`window16` y `window30`).
+- Decodificación TDT con predicción conjunta de token y duración, que permite avanzar varios frames por paso.
+- Ejecución local en Apple Silicon con aceleración por Neural Engine (codificador) y CPU (decodificador).
+- Integración con aplicaciones macOS mediante Core ML y Swift (macOS 15 o posterior).
+- No soporta tool calling, function calling, agentes, visión ni audio de entrada más allá de la transcripción; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Dictado en macOS: integracion en aplicaciones de escritorio para transcribir voz a texto en tiempo real o por lotes, aprovechando la ejecucion en el Neural Engine y la ausencia de envio de audio a servidores externos.
-- Grabacion y transcripcion de llamadas: el modelo base esta pensado para escenarios de call recording; esta build permite procesar las grabaciones localmente en el Mac del usuario, lo que simplifica el cumplimiento de privacidad.
-- Subtitulado offline de contenido en lenguas indias: transcripcion de clips de hasta 30 segundos para generar subtitulos sin conexion.
-- Herramientas de accesibilidad: conversion de voz a texto para usuarios con movilidad reducida en entornos Apple, con latencia baja al ejecutarse en el dispositivo.
-- Investigacion en ASR indico: punto de partida para experimentos de evaluacion y comparacion de modelos transducer en hardware Apple, sin necesidad de GPUs dedicadas.
-- Prototipado rapido de aplicaciones de voz: el paquete Core ML y el manifiesto de ficheros facilitan la integracion en proyectos Swift o Python sobre macOS con verificacion de integridad de los artefactos.
+- Dictado por voz en macOS: una aplicación de escritorio puede cargar los `.mlmodelc` y transcribir en tiempo real el audio del micrófono, usando `window16` para baja latencia y `window30` para segmentos más largos; el caso real es la app Dictate, que ya emplea esta build para once idiomas indios.
+- Transcripción de llamadas y reuniones: el modelo permite procesar grabaciones de llamadas en hindi, tamil o bengalí localmente, sin enviar audio a servidores, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Subtitulado de vídeo multilingüe: con ventanas de 30 s se pueden generar subtítulos para contenido en idiomas indios, ajustando el padding y el recuento real de frames mediante el parámetro `length`.
+- Accesibilidad: conversión de voz a texto para usuarios con discapacidad auditiva en lenguas indias, ejecutándose en el propio Mac sin conexión.
+- Investigación lingüística: transcripción de corpus orales en sánscrito, sindhi u oriya, idiomas con pocos recursos ASR, para su posterior análisis.
+- Aplicaciones de atención al cliente en la India: transcripción de interacciones telefónicas en varios idiomas para su clasificación y análisis, con la ventaja de la licencia MIT y la ejecución local.
+- Prototipado en dispositivos Apple: desarrolladores que necesitan un ASR indio sin GPU dedicada pueden desplegar esta build en un MacBook con Neural Engine y medir el rendimiento con las mismas muestras del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados medidos por el autor de la conversión en Apple Silicon con estos archivos Core ML, sobre 30 clips por idioma del conjunto de test FLEURS:
+
+| Idioma | Esta build | Export ONNX del autor (mismos clips) | Model card original (test completo) |
+|---|---|---|---|
+| Telugu | CER 10,2 / WER 26,3 | CER 10,3 | WER 23,1 |
+| Hindi | WER 15,5 | WER 14,4 | WER 10,9 |
+| Inglés | WER 18,8 | no medido | WER 14,8 en Vaani |
+
+El propio autor advierte que 30 clips es una muestra pequeña y que diferencias de uno o dos puntos deben interpretarse como ruido. Para el resto de idiomas remite a la model card original.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo esta pensado para ejecucion en Apple Silicon con memoria unificada. El repositorio ocupa 0,9 GB, por lo que se requiere al menos ese espacio en disco y memoria suficiente para cargar los `.mlmodelc`.
-- GPU recomendadas: no aplica en el sentido tradicional; requiere un Mac con Apple Silicon (Neural Engine para el codificador).
-- Cabe en GPU de consumo: si, en equipos Apple Silicon de gama consumer con Neural Engine; no se especifican modelos concretos de chip.
-- Opciones de despliegue: Core ML (formato nativo), con integracion en aplicaciones macOS; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato.
-- Latencia y throughput: no disponibles; la model card solo indica que aproximadamente el 99,6 % del computo del codificador se ejecuta en el Neural Engine.
+- Ejecución en Macs con Apple Silicon (Neural Engine) y macOS 15 o posterior; el codificador se configura con `.cpuAndNeuralEngine` y el decodificador con `.cpuOnly`.
+- Tamaño del repositorio: 0,9 GB, lo que da una idea del peso en disco de los `.mlmodelc` compilados en float16.
+- No requiere GPU dedicada; el cómputo principal recae en la Neural Engine (aproximadamente el 99,6 % del codificador).
+- No está pensado para CUDA ni para GPUs NVIDIA (A100, H100, RTX 4090); para esos entornos habría que usar el export ONNX o el modelo original de ARTPARK-IISc.
+- Opciones de despliegue: Core ML directamente en Swift, o a través de frameworks que lo envuelvan en macOS; no aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor solo reporta precisión, no tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Contexto/ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SraVaani-1.0-CoreML | no disponible | 30 s de audio | MIT | Core ML | Hugging Face |
-| SraVaani 1.0 (original) | no disponible | no disponible | MIT | ONNX (exportacion de los autores) | Hugging Face |
-| Alternativas ASR indicas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SraVaani-1.0-CoreML (esta ficha) | FastConformer + TDT, Core ML | 14 indios + inglés | 16 s / 30 s de audio | MIT | Hugging Face, macOS |
+| SraVaani 1.0 (original, ARTPARK-IISc) | FastConformer + TDT, ONNX | 14 indios + inglés | no disponible en esta información | MIT | Hugging Face |
+| Whisper (OpenAI) | Transformer encoder-decoder | multilingüe amplio, cobertura variable en lenguas indias | 30 s | MIT | múltiples formatos |
+| Modelos ASR indios comerciales (p. ej. proveedores cloud) | no disponible | variable | variable | propietaria | API en la nube |
 
-No se dispone de datos de rendimiento comparado con otros modelos ASR en la informacion proporcionada.
+La comparación con Whisper es pertinente por categoría (ASR multilingüe) y licencia permisiva, pero no se dispone de cifras comparativas en la información proporcionada; no se inventan datos.
 
 ## Limitaciones y advertencias
 
-- Solo procesa segmentos de audio de hasta 30 segundos a 16 kHz; audios mas largos requieren segmentacion previa.
-- La lista concreta de lenguas indias soportadas no se detalla en esta build; debe consultarse la model card original.
-- Riesgo de errores de transcripcion y alucinacion en audio con ruido, acentos no representados en el entrenamiento o solapamiento de hablantes; no se documentan tasas de error.
-- Sesgos: no se documentan sesgos especificos en la informacion disponible; al depender del corpus de entrenamiento original, pueden heredarse desequilibrios entre lenguas.
-- La licencia MIT permite uso comercial, pero se mantiene la atribucion a ARTPARK-IISc como titular del copyright.
-- Dependencia de hardware Apple Silicon: no es desplegable en GPUs NVIDIA ni en entornos sin Core ML.
-- El decodificador se ejecuta en CPU, lo que puede limitar el throughput en equipos con CPU mas lenta.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
+- La muestra de evaluación es de solo 30 clips por idioma; las diferencias de uno o dos puntos frente al export ONNX deben tratarse como ruido y no como mejora o degradación real.
+- El rendimiento en hindi e inglés es peor que el reportado en la model card original con el test completo (WER 15,5 frente a 10,9 en hindi; 18,8 frente a 14,8 en inglés), lo que sugiere que la conversión o la muestra reducida afectan a la precisión.
+- Solo funciona en macOS 15 o posterior con Apple Silicon; no es portable a Linux, Windows ni GPUs NVIDIA sin recurrir al modelo original.
+- Requiere preprocesado de audio muy específico (FFT de 512 puntos, ventanas Hann de 25 ms sin centrado, escala mel Slaney, normalización por clip); un preprocesado distinto degradará la transcripción.
+- Riesgo de alucinación y errores en audio con ruido, acentos no vistos o code-switching entre idiomas; no hay datos publicados sobre sesgos por dialecto o género.
+- La licencia MIT permite uso comercial, pero se debe citar el artículo arXiv:2608.08235 y respetar la atribución a ARTPARK-IISc.
+- El decodificador se ejecuta en CPU, lo que puede limitar el throughput en comparación con una implementación totalmente acelerada; no se publican cifras de latencia.
+- No es un modelo de lenguaje: no genera texto libre, no razona ni soporta agentes; cualquier expectativa en ese sentido es un error de uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/spashii/SraVaani-1.0-CoreML
-- Modelo base: https://huggingface.co/ARTPARK-IISc/SraVaani-1.0
-- Articulo: Pulikodan et al., "SraVaani 1.0: Scaling Inclusive Speech Recognition for Indic Languages", arXiv:2608.08235
-- Aplicacion que lo utiliza: https://dictate.tech
+- Repositorio Hugging Face: https://huggingface.co/spashii/SraVaani-1.0-CoreML
+- Modelo base original: https://huggingface.co/ARTPARK-IISc/SraVaani-1.0
+- Artículo: Pulikodan et al., "SraVaani 1.0: Scaling Inclusive Speech Recognition for Indic Languages", https://arxiv.org/abs/2608.08235
+- Scripts de conversión: https://huggingface.co/spashii/SraVaani-1.0-CoreML/tree/main/conversion
+- Aplicación que usa esta build: https://dictate.tech
+- Dataset Vaani: https://huggingface.co/datasets/ARTPARK-IISc/Vaani
+- Dataset Vaani-transcription-part: https://huggingface.co/datasets/ARTPARK-IISc/Vaani-transcription-part

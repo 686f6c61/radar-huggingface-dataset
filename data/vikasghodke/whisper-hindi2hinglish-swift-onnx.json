@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "vikasghodke/Whisper-Hindi2Hinglish-Swift-ONNX",
+  "slug": "vikasghodke-whisper-hindi2hinglish-swift-onnx",
+  "author": "vikasghodke",
+  "url": "https://huggingface.co/vikasghodke/Whisper-Hindi2Hinglish-Swift-ONNX",
+  "created_at": "2026-12-08T13:25:00.000Z",
+  "updated_at": "2026-12-08T13:25:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers.js",
+  "languages": [
+    "hi",
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "whisper",
+    "automatic-speech-recognition",
+    "hinglish",
+    "code-switching",
+    "hi",
+    "en",
+    "base_model:Oriserve/Whisper-Hindi2Hinglish-Swift",
+    "base_model:quantized:Oriserve/Whisper-Hindi2Hinglish-Swift",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 393381373,
+  "storage_human": "393 MB",
+  "context_length": null,
+  "base_model": "Oriserve/Whisper-Hindi2Hinglish-Swift",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

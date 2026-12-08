@@ -2,93 +2,97 @@
 
 ## Resumen
 
-DLA-60 Scene Tagging es un clasificador de imagenes especializado en etiquetar escenas de conduccion. Asigna a cada fotograma una unica etiqueta entre siete posibles: tunel, residencial, aparcamiento, indefinido, calle urbana, gasolinera y autopista. El modelo es un mirror del zoo de modelos de BDD100K publicado por SysCV (ETH Zurich), recuperado desde la Wayback Machine ante la caida del host original `dl.cv.ethz.ch`. Lo mantiene el usuario `dronefreak` en Hugging Face con un entorno fijado y un script de inferencia.
+DLA-60 Scene Tagging es un clasificador de imágenes especializado en etiquetado de escenas de conducción, desarrollado originalmente por el grupo SysCV de la ETH Zurich y espejado en Hugging Face por el usuario dronefreak. El modelo asigna a cada fotograma una de siete etiquetas de escena: túnel, residencial, aparcamiento, indefinida, calle urbana, gasolinera y autopista. Se trata de un clasificador DLA-60 (Deep Layer Aggregation, CVPR 2018) con una cabeza de clasificación lineal, entrenado sobre el split de entrenamiento de BDD100K (70.000 imágenes).
 
-Arquitectonicamente es una red DLA-60 (Deep Layer Aggregation, CVPR 2018) con una cabeza de clasificacion lineal, entrenada desde cero sobre el split de entrenamiento de BDD100K (70.000 imagenes) durante 60 epocas. Con 21,36 millones de parametros y un peso de repositorio de 0,2 GB, es un modelo muy ligero orientado a inferencia rapida en entornos de conduccion autonoma o analisis de video.
+El modelo resuelve un problema acotado pero relevante en pipelines de conducción autónoma y análisis de vídeo: la clasificación rápida del contexto de escena como señal auxiliar o de enrutamiento. Con 21,36 millones de parámetros y un peso de repositorio de unos 0,2 GB, está pensado para inferencia de bajas latencias, no para razonamiento multimodal. Su relevancia actual es principalmente práctica: el host original de SysCV (`dl.cv.ethz.ch`) está caído, y este espejo recupera los pesos desde la Wayback Machine (captura de 2025-01-29), los verifica contra los MD5 originales y los publica en safetensors con un entorno fijado y un script `infer.py` reproducible.
 
-Su relevancia es practica: sirve como modulo de contexto de escena dentro de pipelines de percepcion, permitiendo condicionar el comportamiento de otros modelos (deteccion, planificacion) segun el entorno. El checkpoint reproduce exactamente las predicciones publicadas por SysCV sobre las 10.000 imagenes de validacion, lo que lo convierte en una referencia fiable para experimentos reproducibles. La licencia BDD100K restringe el uso comercial.
+La entrada es una imagen RGB con el lado corto redimensionado a 256 píxeles y un recorte central de 224×224, normalizada con media y desviación estándar de ImageNet. El modelo no es generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso. Es un componente de visión por computador que se integra como paso de preprocesado o etiquetado dentro de sistemas mayores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DLA-60 (Deep Layer Aggregation) + ClsHead lineal |
+| Arquitectura | DLA-60 (Deep Layer Aggregation) con ClsHead lineal; clasificador de imágenes |
 | Parametros totales | 21.359.927 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagen, entrada 224x224) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision) |
-| Licencia | BDD100K (educativa, investigacion y sin animo de lucro; ver LICENSE.txt) |
-| Formato de pesos | safetensors, PyTorch (.pth) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224×224 tras recorte) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors de precisión completa; no se documentan variantes GGUF, INT8 ni FP16) |
+| Idiomas soportados | no disponible (no procesa texto; las etiquetas de clase están en inglés) |
+| Licencia | BDD100K (uso educativo, investigación y sin ánimo de lucro); código de config y backbone Apache-2.0 |
+| Formato de pesos | safetensors (`model.safetensors`), equivalente tensorial al `.pth` original; `config.json` y `original_config.py` incluidos |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una red DLA-60 como backbone, una arquitectura convolucional que agrega caracteristicas de forma jerarquica mediante bloques de agregacion iterativa y profunda. Sobre el backbone se aplica una cabeza de clasificacion lineal (ClsHead de mmcls) que produce un vector de siete puntuaciones, una por clase de escena. La entrada se normaliza con media y desviacion tipica de ImageNet, se redimensiona el lado corto a 256 pixeles (una imagen 1280x720 pasa a 455x256) y se recorta un centro de 224x224.
+La red es un DLA-60, una arquitectura convolucional de agregación profunda de capas presentada en CVPR 2018 (paper arXiv:1707.06484). Combina agregación jerárquica y semántica de bloques para mejorar la propagación de gradientes y la reutilización de características sin aumentar en exceso el coste computacional. Sobre el backbone se sitúa una cabeza de clasificación (`ClsHead`) con siete clases de escena. No se especifica en la información disponible ninguna inicialización de backbone desde pesos preentrenados: la config de SysCV no fija `init_cfg`, por lo que el entrenamiento parte presumiblemente de inicialización aleatoria.
 
-El entrenamiento usa el split de entrenamiento de BDD100K (70.000 imagenes) durante 60 epocas (esquema 5x) con SGD (lr 0.1, momentum 0.9, weight decay 0.0001), batch de 128 (4 GPU x 32 imagenes), decaimiento de learning rate en las epocas 30 y 45, y aumentacion con recortes aleatorios redimensionados a 224x224 y volteos horizontales. El config no define pesos preentrenados para el backbone, por lo que el entrenamiento es desde cero. No se documenta RLHF, DPO ni tecnicas de decodificacion especulativa, al tratarse de un clasificador discriminativo.
+El entrenamiento se realizó sobre las 70.000 imágenes del split de train de BDD100K durante 60 épocas (programa 5x), con SGD (learning rate 0,1, momentum 0,9, weight decay 0,0001), decaimiento de la tasa en las épocas 30 y 45, batch de 128 (4 GPUs × 32 imágenes) y aumento de datos consistente en recortes aleatorios redimensionados a 224×224 y volteos horizontales. No se documenta RLHF, DPO ni ajuste por preferencias, algo esperable en un clasificador supervisado. La innovación técnica destacable no está en el modelo en sí, sino en el proceso de espejado: recuperación de pesos desde la Wayback Machine, verificación por MD5 (`bc069bd4b898b2eca8df71208477630e`) contra el fichero original de SysCV, carga estricta en la config original y comprobación de que las predicciones coinciden con las de SysCV para las 10.000 imágenes de validación (diferencias de scores dentro de 3e-06 en GPU y 1e-06 en CPU).
 
 ## Capacidades
 
-- Clasificacion de escena de conduccion en siete categorias: tunel, residencial, aparcamiento, indefinido, calle urbana, gasolinera y autopista.
-- Etiquetado por fotograma en imagenes sueltas, carpetas de imagenes, archivos de video y camara web (via `infer.py`).
-- Salida de la etiqueta predicha y de todas las puntuaciones por clase en formato JSON (`--json`).
-- Procesamiento por lotes con limite configurable de fotogramas (`--max-frames`) para video.
-- Inferencia en GPU (CUDA 11.8) y en CPU, con entornos de dependencias fijados.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision generativa, audio ni capacidades multilingues.
+- Clasificación de escenas de conducción en siete categorías: túnel, residencial, aparcamiento, indefinida, calle urbana, gasolinera y autopista.
+- Procesamiento de imágenes individuales, carpetas de imágenes, ficheros de vídeo y webcam en directo mediante `infer.py`.
+- Salida de la etiqueta top-1 y de todas las puntuaciones por clase, exportables a JSON con `--json`.
+- Inferencia rápida: 0,005 s/imagen en una RTX 4070 SUPER (incluyendo decodificación JPEG) y 0,03 s/imagen en CPU con 8 hilos.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No dispone de modo thinking, visión general, audio ni capacidades multimodales más allá de la clasificación de imagen.
+- Capacidades multilingües: no aplica; las etiquetas de salida están en inglés y el modelo no procesa lenguaje natural.
 
 ## Casos de uso
 
-- Contexto de escena en pipelines de conduccion autonoma: el modelo etiqueta cada fotograma como urbano, autopista o tunel, lo que permite conmutar parametros de deteccion o planificacion segun el entorno (por ejemplo, umbrales distintos en autopista frente a calle urbana).
-- Analisis de video de flotas: procesar grabaciones de dashcam a 0,005 s por imagen en una RTX 4070 SUPER (0,03 s en 8 hilos de CPU) permite etiquetar horas de video en minutos y segmentar trayectos por tipo de escena.
-- Filtrado y curaduria de datasets: seleccionar automaticamente imagenes de una categoria concreta (por ejemplo, gasolineras o tuneles) para construir subconjuntos de entrenamiento o validacion de otros modelos.
-- Reproduccion de experimentos academicos: al coincidir exactamente con las predicciones publicadas por SysCV, sirve como baseline fiable en estudios que comparan tecnicas de tagging de escena.
-- Sistemas de alerta contextual: en aplicaciones de asistencia a la conduccion, la etiqueta de escena puede activar avisos o modos de visualizacion especificos (por ejemplo, modo nocturno o de aparcamiento) sin coste computacional apreciable.
-- Etiquetado en dispositivos con recursos limitados: con 21,4 millones de parametros y 0,2 GB de pesos, cabe en entornos de borde o CPU, lo que permite desplegarlo en vehiculos o unidades de captura sin GPU dedicada.
+- Etiquetado automático de datasets de conducción: el modelo puede procesar lotes de imágenes de BDD100K o de datasets propios para asignar etiquetas de escena de forma masiva, con 0,005 s/imagen en GPU, lo que permite anotar decenas de miles de fotogramas en minutos.
+- Enrutamiento de pipelines de percepción: usar la etiqueta de escena como señal para activar módulos especializados (por ejemplo, un detector de peatones distinto en calle urbana que en autopista) o para ponderar la confianza de otros modelos según el contexto.
+- Análisis de vídeo de flotas y dashcams: procesar ficheros de vídeo con `infer.py` para segmentar automáticamente un trayecto en tramos de túnel, autopista o zona residencial, útil en auditoría de rutas o análisis de siniestralidad.
+- Filtrado y curaduría de datasets: descartar o agrupar imágenes por escena antes de entrenar otros modelos, reduciendo el desbalanceo de clases en tareas posteriores de detección o segmentación.
+- Prototipado rápido en investigación: al ser un modelo pequeño (21,36 M de parámetros, 0,2 GB) con entorno fijado (torch 2.0.1, mmcv-full 1.7.2, mmcls 0.25.0, Python 3.10), sirve como baseline reproducible para comparar arquitecturas de clasificación de escenas.
+- Demostraciones y validación en tiempo real: con `python infer.py 0 --show` se puede ejecutar sobre webcam y visualizar la etiqueta de escena en directo, útil para demos de sistemas de asistencia a la conducción.
+- Verificación de espejos y reproducibilidad: el repositorio incluye predicciones y scores originales de SysCV, lo que permite usarlo como referencia para validar reimplementaciones o entornos de inferencia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (procedentes de los ficheros de puntuacion de SysCV), sobre BDD100K. Precision, recall y F1 son medias macro sobre las siete clases (incluida `undefined`):
+Resultados declarados por el autor del modelo (model-index y model card), medidos sobre BDD100K. Precisión, recall y F1 son medias macro sobre las siete clases, incluida `undefined`.
 
 | Split | Top-1 accuracy | Precision | Recall | F1 |
 |---|---|---|---|---|
-| val | 75,14 | 46,84 | 35,98 | 38,61 |
-| test | 74,80 | 45,85 | 36,44 | 39,30 |
+| val | 75,14 % | 46,84 % | 35,98 % | 38,61 % |
+| test | 74,80 % | 45,85 % | 36,44 % | 39,30 % |
 
-La reproduccion exacta se verifico sobre las 10.000 imagenes de validacion: la etiqueta coincide con las predicciones publicadas de SysCV en todas las imagenes y las puntuaciones por clase difieren como maximo en 3e-06 (GPU, CUDA 11.8, RTX 4070 SUPER). En CPU, sobre 20 imagenes de validacion, la diferencia maxima de puntuacion es de 1e-06. El MD5 de los pesos (`bc069bd4b898b2eca8df71208477630e`) coincide con el fichero de SysCV.
+El autor indica que la accuracy de validación está verificada contra las predicciones de SysCV para las 10.000 imágenes (misma etiqueta en todas, scores dentro de 3e-06). El valor de test se reporta tal cual desde los ficheros de score de SysCV. No se han publicado en la información disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K ni benchmarks de texto, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el modelo ocupa 0,2 GB en pesos, por lo que con un lote pequeno cabe holgadamente en cualquier GPU con 2 GB o mas.
-- GPU recomendadas: RTX 4070 SUPER (0,005 s/imagen incluyendo decodificacion JPEG, medida por el autor); cualquier GPU NVIDIA con CUDA 11.8 funciona. Para alto rendimiento, A100 o H100 no aportan ventaja significativa por el tamano del modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1060 en adelante) e incluso en CPU.
-- Opciones de despliegue: entorno Python fijado con torch 2.0.1, mmcv-full 1.7.2 y mmcls 0.25.0 (Python 3.10); script `infer.py` incluido para imagen, carpeta, video y webcam. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a un clasificador de vision).
-- Latencia y throughput: 0,005 s/imagen en RTX 4070 SUPER; 0,03 s/imagen en 8 hilos de CPU.
+- VRAM estimada: muy baja; con 21,36 M de parámetros en precisión completa, el peso ronda los 85 MB, por lo que la inferencia cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA 11.8 (el entorno fijado usa `requirements-cu118.txt`); el autor reporta 0,005 s/imagen en una RTX 4070 SUPER. Para lotes grandes, una A100 o H100 aporta margen de throughput, aunque el cuello de botella será la decodificación de imagen, no el modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, 4060, 4070, 4090, etc.) e incluso en iGPU si se usa el entorno CPU.
+- Opciones de despliegue: el repositorio está pensado para mmcls 0.25.0 con mmcv-full 1.7.2 y torch 2.0.1; se puede exportar a TorchScript u ONNX para servir con TensorRT o similar, aunque no se documentan estas rutas. No hay soporte nativo de vLLM, llama.cpp, Ollama ni TGI, que son herramientas para modelos de lenguaje.
+- Latencia y throughput: 0,005 s/imagen en RTX 4070 SUPER (incluye decodificación JPEG) y 0,03 s/imagen en CPU con 8 hilos, según el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de resultados de otros modelos de tagging de escena sobre BDD100K para establecer una comparacion cuantitativa. Como referencia estructural, el zoo de SysCV incluye otros clasificadores de tagging (deteccion, segmentacion y tagging) sobre BDD100K, pero no se detallan sus metricas en la informacion disponible.
+No se dispone en la información proporcionada de resultados de otros clasificadores de escena sobre BDD100K con los que comparar de forma rigurosa. Como referencia de la misma familia, el zoo de SysCV incluye variantes de tagging con distintos backbones y resoluciones (por ejemplo, configuraciones con backbone ResNet), pero no se aportan sus métricas en esta ficha.
 
-| Modelo | Parametros | Contexto/entrada | Top-1 (BDD100K val) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Top-1 val (BDD100K) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DLA-60 Scene Tagging (este) | 21,36 M | 224x224 | 75,14 | BDD100K (no comercial) | Hugging Face |
-| Otros modelos del zoo SysCV | no disponible | no disponible | no disponible | Apache-2.0 (codigo) | GitHub SysCV |
+| DLA-60 5x 224×224 (este modelo) | 21,36 M | 224×224 | 75,14 % | BDD100K (no comercial) | Hugging Face (espejo) |
+| Otras variantes del zoo SysCV | no disponible | no disponible | no disponible | Apache-2.0 / BDD100K | Repo GitHub de SysCV |
+| Clasificadores genéricos ImageNet | no disponible | 224×224 | no aplica (otro dominio) | variable | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia BDD100K: uso educativo, de investigacion y sin animo de lucro unicamente; el uso comercial esta restringido y requiere atencion a los terminos de `LICENSE.txt`.
-- El modelo predice una sola etiqueta de escena por imagen; no realiza deteccion de objetos, segmentacion ni ninguna otra tarea de percepcion.
-- Precision y recall macro bajos (46,84 y 35,98 en validacion) indican un desequilibrio notable entre clases; la clase `undefined` y las minoritarias (gasolineras, tuneles) probablemente concentran los errores.
-- Entrenado exclusivamente con BDD100K (escenas de conduccion, predominantemente entornos de EE. UU. y otros paises del dataset); puede generalizar mal a geografias, condiciones meteorologicas o tipos de via no representados.
-- No hay datos publicados sobre sesgos demograficos o geograficos especificos, ni evaluacion fuera del dominio de BDD100K.
-- El repositorio es un mirror no oficial recuperado de la Wayback Machine; aunque verificado contra los ficheros originales de SysCV, no cuenta con el respaldo directo de los autores originales.
-- El entorno de dependencias esta fijado a versiones antiguas (torch 2.0.1, mmcv-full 1.7.2, mmcls 0.25.0), lo que puede complicar la integracion en stacks modernos.
-- No se documentan tecnicas de calibracion de probabilidades; las puntuaciones por clase deben interpretarse con cautela.
+- Licencia restrictiva: los pesos heredan la licencia BDD100K, que permite uso educativo, de investigación y sin ánimo de lucro. El uso comercial requiere revisar los términos y probablemente negociar una licencia aparte con los titulares del dataset.
+- Rendimiento modesto en métricas macro: precision 46,84 %, recall 35,98 % y F1 38,61 % en validación indican un desbalanceo fuerte entre clases; la clase `undefined` y las minoritarias (gasolinera, túnel) probablemente concentran muchos errores. No debe usarse como única señal en sistemas críticos.
+- Dominio acotado: entrenado exclusivamente con BDD100K (escenas de conducción en entornos urbanos y de carretera); el rendimiento fuera de ese dominio (interiores, imágenes aéreas, condiciones meteorológicas extremas) no está documentado.
+- Riesgo de alucinación en sentido figurado: al ser un clasificador, siempre devuelve una de las siete etiquetas, incluso ante imágenes sin relación con la conducción, sin mecanismo de abstención más allá de la clase `undefined`.
+- Sesgos del dataset: BDD100K tiene una distribución geográfica y demográfica concreta (principalmente Estados Unidos), lo que puede trasladar sesgos de representación a las predicciones.
+- Sin contexto textual: no procesa lenguaje, por lo que no puede explicar sus predicciones ni interactuar en conversación.
+- Dependencia de un entorno antiguo: requiere torch 2.0.1, mmcv-full 1.7.2 y mmcls 0.25.0, versiones que pueden entrar en conflicto con stacks modernos; el repositorio mitiga esto con entornos fijados en `env/`.
+- Origen de los pesos: recuperados de la Wayback Machine; aunque el MD5 coincide con el original de SysCV, la cadena de custodia depende de esa captura y de la verificación documentada por el autor del espejo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-syscv-dla60-5x-224x224-scene
+- Repositorio de modelos de SysCV (tagging): https://github.com/SysCV/bdd100k-models/tree/main/tagging
+- Config original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/tagging/configs/scene/dla60_5x_224x224_scene_tag_bdd100k.py
+- Paper de Deep Layer Aggregation (CVPR 2018): https://arxiv.org/abs/1707.06484
+- Paper de BDD100K (CVPR 2020): https://arxiv.org/abs/1707.06484 (referencia de backbone); dataset BDD100K citado en la model card
 - Licencia: https://huggingface.co/dronefreak/bdd100k-syscv-dla60-5x-224x224-scene/blob/main/LICENSE.txt
-- Zoo de modelos SysCV (tagging): https://github.com/SysCV/bdd100k-models/tree/main/tagging
-- Config de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/tagging/configs/scene/dla60_5x_224x224_scene_tag_bdd100k.py
-- Paper de DLA (Deep Layer Aggregation, CVPR 2018): https://arxiv.org/abs/1707.06484
-- Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
+- Dataset en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K

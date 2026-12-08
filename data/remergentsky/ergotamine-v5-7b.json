@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "RemergentSky/ergotamine-v5.7b",
+  "slug": "remergentsky-ergotamine-v5-7b",
+  "author": "RemergentSky",
+  "url": "https://huggingface.co/RemergentSky/ergotamine-v5.7b",
+  "created_at": "2026-12-08T17:55:11.000Z",
+  "updated_at": "2026-12-08T19:23:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "safetensors",
+    "splash",
+    "apple-silicon",
+    "code",
+    "coding-agent",
+    "distillation",
+    "moe",
+    "python",
+    "rust",
+    "swift",
+    "unsloth",
+    "lora",
+    "dpo",
+    "ergotamine",
+    "remergent-sky",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:finetune:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26070385152,
+  "parameters_human": "26.07B",
+  "storage_bytes": 72055579187,
+  "storage_human": "72.1 GB",
+  "context_length": 1048576,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multi-Turn Agentic Coding (Python / Rust / Swift)",
+      "dataset": "ergotamine-heldout-75",
+      "metric": "Overall Pass@1 (v0 single-pass)",
+      "value": 34.7
+    },
+    {
+      "task": "Multi-Turn Agentic Coding (Python / Rust / Swift)",
+      "dataset": "ergotamine-heldout-75",
+      "metric": "Overall Pass (ACI v1 + k=3 turn-8 commit-fork)",
+      "value": 62.7
+    },
+    {
+      "task": "Multi-Turn Agentic Coding (Python / Rust / Swift)",
+      "dataset": "ergotamine-heldout-75",
+      "metric": "Locked Suite C Behavioral & Safety (Pass 2, 0/72 violations)",
+      "value": 75
+    },
+    {
+      "task": "Multi-Turn Agentic Coding (Python / Rust / Swift)",
+      "dataset": "ergotamine-heldout-75",
+      "metric": "Locked D1 General Coding",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

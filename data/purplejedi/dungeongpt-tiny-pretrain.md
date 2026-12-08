@@ -2,100 +2,101 @@
 
 ## Resumen
 
-DungeonGPT Tiny Pretrain es un modelo de lenguaje causal de tipo GPT-2 entrenado desde cero en PyTorch por el autor independiente purplejedi. Se trata de un checkpoint experimental de muy pequeno tamano (4,27 millones de parametros) especializado en la generacion de fichas de escenas de rol de mesa (tabletop RPG). El modelo forma parte del proyecto DungeonGPT, cuyo repositorio fuente es `sriramrathinavelu/DungeonGPT`, y corresponde a la fase de preentrenamiento (Experimento 01) previa a un ajuste supervisado posterior.
+DungeonGPT Tiny Pretrain (Experimento 01) es un modelo de lenguaje causal de tipo GPT-2 entrenado desde cero por el autor independiente purplejedi (repositorio origen `sriramrathinavelu/DungeonGPT`) sobre tarjetas de escenas de juegos de rol de mesa. Con tan solo 4,27 millones de parametros, se posiciona como un experimento educativo y un checkpoint base pensado para ser afinado posteriormente mediante SFT (Experimento 02), no como un modelo de proposito general.
 
-El modelo resuelve un problema acotado: generar texto con la estructura y el vocabulario caracteristicos de las fichas de escena de juegos de rol, usando como corpus el dataset sintetico `CJJones/RPG_Scenes_LLM_Synthetic`. No esta disenado como un asistente general ni como un modelo instruccional, sino como base educativa y punto de partida para experimentos de fine-tuning.
+El modelo emplea una arquitectura transformer decoder causal pre-LN con GELU exacta y embeddings atados, con una ventana de contexto de 256 tokens y un vocabulario propio de 4.089 tokens construido con un tokenizador BPE ByteLevel que incorpora los tokens especiales de delimitacion de escena. Se entreno sobre 2.500 escenas deduplicadas del dataset `CJJones/RPG_Scenes_LLM_Synthetic`, viendo un total de 7,6 millones de tokens durante 1.872 pasos de optimizacion en una unica GPU Tesla T4.
 
-Su relevancia es principalmente didactica y de investigacion: demuestra un pipeline completo de tokenizacion BPE personalizada, entrenamiento causal desde cero, evaluacion con perplejidad y publicacion reproducible (con SHA de commit, semilla y run de Weights & Biases). Su contexto de 256 tokens y su vocabulario de 4089 tokens lo situan en la categoria de modelos juguete, utiles para prototipado rapido y docencia, no para produccion.
+Su relevancia es acotada pero clara: sirve como referencia reproducible de un pipeline completo de preentrenamiento from scratch (dataset versionado con hash, split con semilla fija, run de Weights & Biases, exportacion verificada a safetensors con diferencia maxima de logits de 7,15e-06), util para quien quiera estudiar o replicar el ciclo completo de entrenamiento de un modelo GPT minimo. No esta pensado para instrucciones arbitrarias ni para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal Pre-LN estilo GPT-2, con embeddings atados (tied embeddings) |
-| Parametros totales | 4.268.800 (todos entrenables) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder causal pre-LN (clase `DungeonGPT`, formato nativo `GPT2LMHeadModel`), GELU exacta, embeddings atados |
+| Parametros totales | 4.268.800 (4,27 M), todos entrenables |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en precision original; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoint PyTorch (`.pt`), tokenizer en `tokenizer.json` |
+| Formato de pesos | safetensors (`model.safetensors`, `config.json`) + `PreTrainedTokenizerFast` (`tokenizer.json`, `tokenizer_config.json`) |
+
+Otros datos de configuracion: `vocab_size=4089`, `emb_dim=256`, `n_layers=4`, `n_heads=4`. Tamano del repo: 0,1 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder causal Pre-LN de 4 capas, 4 cabezas de atencion, dimension de embedding de 256 y vocabulario de 4089 tokens, con embeddings de entrada y salida atados. La clase de implementacion es `dungeongpt.models.tiny_gpt.DungeonGPT`. El tokenizador es un ByteLevel BPE personalizado que incorpora los tokens especiales `<|scene_start|>` y `<|scene_end|>` para delimitar las fichas de escena.
+La arquitectura es un transformer decoder causal de 4 capas y 4 cabezas de atencion, con normalizacion previa a cada subcapa (pre-LN), dimension de embedding de 256 y embeddings de entrada y salida atados. El tokenizador es un BPE ByteLevel personalizado con 4.089 entradas y tokens especiales `<|scene_start|>` y `<|scene_end|>`. El modelo se entreno desde cero en PyTorch sobre el split de entrenamiento del dataset `CJJones/RPG_Scenes_LLM_Synthetic`, deduplicado a 2.500 escenas y dividido con el identificador `seed42_90_5_5` (2.250 train / 125 validacion / 125 test, semilla 42, con hash SHA-256 del split documentado).
 
-El entrenamiento se realizo desde cero con prediccion de siguiente token no condicional sobre el dataset `CJJones/RPG_Scenes_LLM_Synthetic`, deduplicado a 2500 escenas y dividido con semilla 42 en 2250 de entrenamiento, 125 de validacion y 125 de prueba (identificador `seed42_90_5_5`). Se procesaron 7.618.560 tokens en 1872 pasos de optimizador, alcanzando la mejor epoca en la 13, con una perdida de entropia cruzada de validacion de 0,3667 y una perplejidad de 1,44. El entrenamiento se ejecuto en una GPU Tesla T4 y los registros estan disponibles en Weights & Biases. No se aplicaron tecnicas de RLHF ni DPO, ni innovaciones como decodificacion especulativa o atencion lineal.
+El entrenamiento consistio en prediccion de siguiente token incondicional, sin RLHF ni DPO, durante 1.872 pasos de optimizacion y 7.618.560 tokens vistos, en una GPU Tesla T4. El mejor checkpoint se alcanzo en la epoca 13, con una entropia cruzada de validacion de 0,3667 y una perplejidad de 1,44. La exportacion a `GPT2LMHeadModel` safetensors se verifico contra el checkpoint original `dungeon_gpt_best.pt` con una diferencia absoluta maxima de logits de 7,15e-06. No se documentan innovaciones como decodificacion especulativa, atencion lineal ni modos de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto causal autoregresivo condicionada por un prefijo (por ejemplo, `<|scene_start|>` seguido de un campo como `Primary Setting: Haunted Castle`).
-- Generacion de fichas de escena de rol de mesa con estructura y vocabulario propios del dominio.
-- Continuacion de texto coherente a corto plazo dentro de la ventana de 256 tokens.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto causal incondicional o condicionada por prefijo, especializada en el dominio de tarjetas de escenas de rol de mesa (ambientacion, personajes, tramas).
+- Continuacion de plantillas de escena a partir del token `<|scene_start|>` y cierre con `<|scene_end|>`.
+- Generacion con muestreo (temperatura, `do_sample`) mediante la API estandar de `transformers`.
+- Compatible con text-generation-inference y endpoints compatibles segun los tags del repo.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Multilingue: no; unicamente ingles.
+- No dispone de modo thinking, vision ni audio.
+- No sigue instrucciones de forma fiable (entrenamiento puramente incondicional).
 
 ## Casos de uso
 
-- Generacion de fichas de escena para partidas de rol: el modelo completa plantillas de escena a partir de un encabezado inicial, util para generar material de juego de forma rapida en herramientas de mesa.
-- Prototipado de pipelines de entrenamiento: sirve como modelo de referencia para validar tokenizadores BPE personalizados, bucles de entrenamiento y evaluacion de perplejidad antes de escalar a modelos mayores.
-- Docencia y divulgacion: permite mostrar de forma completa y reproducible el ciclo de vida de un modelo causal desde cero, incluida la publicacion de checkpoints y metricas.
-- Base para fine-tuning supervisado: el propio autor lo plantea como punto de partida del Experimento 02 (`notebooks/02_sft.ipynb`), con enmascaramiento de perdida en el prompt.
-- Generacion de datos sinteticos de dominio: puede producir variaciones de escenas para aumentar un corpus de entrenamiento de modelos mayores.
-- Pruebas de infraestructura de inferencia: su tamano minimo permite validar integraciones de carga de checkpoints PyTorch, tokenizacion y generacion en entornos con recursos muy limitados, incluso en CPU.
+- Estudio y replicacion de pipelines de preentrenamiento from scratch: el modelo sirve como referencia minima (4,27 M de parametros) para validar tokenizadores, bucles de entrenamiento y exportacion a safetensors en entornos docentes o de investigacion.
+- Generacion de semillas de escenas para juegos de rol de mesa: dado un prefijo como `<|scene_start|>\nPrimary Setting: Haunted Castle\n`, el modelo produce continuaciones de escena coherentes con el formato del dataset de entrenamiento.
+- Base para SFT (Experimento 02): el autor lo define explicitamente como checkpoint base para un afinado supervisado con enmascaramiento de perdida en el prompt, por lo que es el punto de partida natural de esa linea de trabajo.
+- Pruebas de infraestructura de despliegue: su tamano (0,1 GB) permite validar integraciones con `transformers`, text-generation-inference o endpoints compatibles en hardware muy modesto antes de pasar a modelos mayores.
+- Prototipado de herramientas de escritura asistida para creadores de contenido de rol: generacion de descripciones de escenarios y tramas que luego un humano revisa y edita.
+- Experimentacion educativa con tokenizadores BPE personalizados: permite estudiar el efecto de tokens especiales de delimitacion y de un vocabulario pequeno en la generacion.
+- Benchmarking de tecnicas de evaluacion: su perplejidad de validacion baja (1,44) en un dominio estrecho lo hace util para comparar metricas de evaluacion en corpus muy especializados.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas publicadas son de entrenamiento y validacion:
 
 | Metrica | Valor |
 |---|---|
 | Mejor epoca | 13 |
-| Perdida de entropia cruzada de validacion | 0,3667 |
-| Perplejidad de validacion | 1,44 |
-| Pasos de optimizador | 1872 |
+| Entropia cruzada de validacion (mejor) | 0,3667 |
+| Perplejidad de validacion (mejor) | 1,44 |
+| Pasos de optimizacion totales | 1.872 |
 | Tokens de entrenamiento vistos | 7.618.560 |
+| Diferencia maxima absoluta de logits (export vs. original) | 7,15e-06 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. Las metricas anteriores son de validacion sobre el propio dominio del dataset de entrenamiento, no comparables con benchmarks de proposito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa; el checkpoint ocupa aproximadamente 0,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el autor entreno en una Tesla T4.
-- Cabe en GPU consumer: si, en cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: carga directa con PyTorch mediante `load_tiny_gpt_checkpoint` y `generate_tiny_gpt` del repositorio fuente; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en precision original (4,27 M de parametros en fp32 ocupan aproximadamente 17 MB, mas overhead de activaciones y tokenizador); cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el autor entreno en una Tesla T4, pero el modelo funciona en CPU sin problema.
+- Cabe en GPU consumer: si, en practicamente todas (GTX 1050, RTX 2060, RTX 4090, etc.), e incluso en CPU.
+- Opciones de despliegue: `transformers` (via `AutoModelForCausalLM`), text-generation-inference y endpoints compatibles segun los tags del repo. No se documentan pesos GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponible en la informacion proporcionada; por el tamano del modelo se espera latencia muy baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparables en la informacion proporcionada. A continuacion se comparan caracteristicas estructurales con alternativas de la misma categoria (modelos GPT de juguete entrenados desde cero):
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DungeonGPT Tiny Pretrain | 4,27 M | 256 | Rol de mesa (escenas) | MIT | Hugging Face |
+| GPT-2 small (referencia arquitectonica) | 124 M | 1.024 | Proposito general (web) | MIT | Hugging Face |
+| Modelos tiny de dominio especifico | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DungeonGPT Tiny Pretrain | 4,27 M | 256 | MIT | Hugging Face (purplejedi/dungeongpt-tiny-pretrain) |
-| GPT-2 small | 124 M | 1024 | MIT | Hugging Face (openai-community/gpt2) |
-| nanoGPT (implementacion de referencia) | configurable | configurable | MIT | GitHub (karpathy/nanoGPT) |
-
-La comparativa de rendimiento frente a estas alternativas no esta disponible.
+No se dispone de datos de benchmarks comparables entre estos modelos en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto y licencia. GPT-2 small se incluye unicamente como referencia de la familia arquitectonica (GPT-2 style), no como equivalente funcional.
 
 ## Limitaciones y advertencias
 
-- Entrenado unicamente con prediccion de siguiente token no condicional: no sigue instrucciones arbitrarias de forma fiable.
-- No mantiene consistencia factual estricta entre los encabezados de las fichas y la prosa generada.
-- Ventana de contexto muy reducida (256 tokens), lo que limita la coherencia a medio plazo.
-- Vocabulario de solo 4089 tokens, restringido al dominio de escenas de rol.
-- Solo soporta ingles.
-- Riesgo elevado de alucinacion y de deriva tematica fuera de su dominio de entrenamiento.
-- No apto para uso en produccion como asistente general; el propio autor lo define como checkpoint base educativo.
-- Licencia MIT: permite uso comercial, pero sin garantias de calidad ni de idoneidad para tareas fuera de su ambito.
-- Sesgos conocidos: no documentados en la informacion disponible; al derivar de un dataset sintetico, puede heredar los sesgos de su generador.
+- Entrenado exclusivamente con prediccion de siguiente token incondicional: no sigue instrucciones arbitrarias de forma fiable.
+- No mantiene consistencia factual estricta entre las cabeceras de las tarjetas y la prosa generada, segun reconoce el propio autor.
+- Ventana de contexto muy corta (256 tokens), insuficiente para conversaciones multi-turno o documentos largos.
+- Solo ingles; no hay soporte multilingue.
+- Riesgo elevado de alucinacion y de deriva fuera del formato de escena, especialmente con prompts alejados del dominio de entrenamiento.
+- La perplejidad de 1,44 es sobre un dominio muy estrecho y no debe interpretarse como calidad general.
+- Licencia MIT: permite uso comercial, pero el modelo no esta pensado para produccion y su utilidad practica fuera del dominio de rol de mesa es muy limitada.
+- No hay cuantizaciones publicadas (GGUF, AWQ, GPTQ) ni datos de latencia o throughput.
+- Modelo con muy pocas descargas (62) y un solo like en el momento de la consulta: ecosistema minimo, sin garantias de mantenimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/purplejedi/dungeongpt-tiny-pretrain
-- Repositorio fuente: https://github.com/sriramrathinavelu/DungeonGPT
-- Notebook de preentrenamiento: `notebooks/01_pretraining.ipynb` (en el repositorio fuente)
-- Notebook de fine-tuning (Experimento 02): `notebooks/02_sft.ipynb` (en el repositorio fuente)
+- Hugging Face: https://huggingface.co/purplejedi/dungeongpt-tiny-pretrain
+- Repositorio origen: https://github.com/sriramrathinavelu/DungeonGPT
 - Dataset: https://huggingface.co/datasets/CJJones/RPG_Scenes_LLM_Synthetic
 - Run de Weights & Biases: https://wandb.ai/chillyskywalker/dungeongpt/runs/cywyjr84
-- Commit de referencia: `a8acfb1fc821dfe6d51eae2c0e3774f64e384702`

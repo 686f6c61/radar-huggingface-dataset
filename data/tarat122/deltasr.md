@@ -2,97 +2,89 @@
 
 ## Resumen
 
-DeltaSR es un modelo de superresolución de vídeo causal (online) con factor de escala x4, desarrollado por el autor independiente tarat122 (Tarun Tomar). Convierte flujos de vídeo de baja resolución de 180x320 píxeles en salida de 720x1280 píxeles, procesando cada fotograma a medida que llega, sin usar fotogramas futuros. Su rasgo diferencial es que el coste computacional se adapta a la actividad de la escena: las regiones estáticas reutilizan resultados previos y solo se recalculan las zonas que cambian.
+DeltaSR es un modelo de superresolución de vídeo causal (online) con factor de escala ×4, desarrollado por tarat122 (Tarun Tomar) y publicado en Hugging Face bajo licencia MIT. Su particularidad es que el coste computacional se adapta dinámicamente al contenido de la escena: en lugar de procesar todos los píxeles de cada fotograma con la misma carga de cómputo, utiliza neuronas de carga con umbrales aprendidos por canal y compuertas de teselas 4×4 que omiten regiones sin cambios. El modelo escala cada fotograma de 180×320 a 720×1280 en el momento en que llega, sin usar fotogramas futuros.
 
-El modelo emplea una arquitectura de redes neuronales de impulsos (spiking neural networks) con neuronas de carga enteras por canal y compuerta de teselas de 4x4, todo ello con cuantización consciente de 8 bits en pesos y 10 bits en activaciones desde el primer paso de entrenamiento. Con solo 1,8 millones de parámetros, está pensado para hardware event-driven o neuromórfico, aunque también funciona en GPU convencional con latencia en tiempo real determinista.
+La arquitectura se basa en redes neuronales de impulsos (spiking neural networks) con un estado recurrente que transporta características y la salida anterior entre fotogramas, de modo que el fondo estático reutiliza su último resultado. Con solo 1,8 millones de parámetros y cuantización de 8 bits en pesos y 10 bits en activaciones desde el primer paso de entrenamiento, está diseñado para inferencia en tiempo real determinista, incluido hardware neuromórfico o event-driven. Existe una variante, DeltaSR-C, ajustada para flujos H.264 que aprovecha los vectores de movimiento y otras señales ya presentes en el decodificador.
 
-Existen dos variantes: DeltaSR, el modelo base para vídeo limpio con flujo óptico SPyNet, y DeltaSR-C, un ajuste fino consciente del códec que aprovecha los vectores de movimiento y otras señales del decodificador H.264. Un único parámetro de alerta en tiempo de ejecución (tau, entre 1 y 8) permite intercambiar calidad por cómputo sin reentrenar. Es relevante para escenarios de cámara fija donde la mayor parte de la escena permanece inmóvil.
+El modelo es relevante ahora porque propone un enfoque de eficiencia radical para superresolución en directo: un único parámetro de alertness τ ∈ [1, 8] permite intercambiar calidad por cómputo en tiempo de ejecución sin reentrenar. Está orientado a cámaras fijas (videollamadas, webcams, timbres, vigilancia), donde la mayor parte de la escena permanece estática y el cómputo puede reducirse drásticamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de impulsos (spiking) con neuronas de carga enteras, recurrencia de estado y compuerta de teselas 4x4 |
+| Arquitectura | Red neuronal de impulsos (spiking) causal y recurrente con neuronas de carga por canal y compuertas de teselas 4×4 |
 | Parametros totales | 1,8 M |
-| Parametros activos | no disponible (no es MoE; el cómputo es dinámico por eventos) |
-| Longitud de contexto | no aplica (modelo de vídeo causal; ventana de entrenamiento de 15 fotogramas) |
-| Tipos de cuantizacion | Pesos de 8 bits y activaciones de 10 bits (cuantización consciente desde el primer paso) |
-| Idiomas soportados | no aplica (modelo de visión/vídeo) |
+| Parametros activos | no disponible (no es MoE; el cómputo es dinámico por impulsos) |
+| Longitud de contexto | no aplica (modelo de vídeo; estado recurrente sobre fotogramas t-1, t-2, t-4) |
+| Tipos de cuantizacion | Pesos de 8 bits y activaciones de 10 bits (cuantización consciente desde el primer paso de entrenamiento) |
+| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | checkpoints PyTorch (.pt): deltasr-130k.pt y deltasr-c-140k.pt |
-| Resolucion de entrada | 180x320 (RGB, 8 bits, normalizado [0,1]) |
-| Resolucion de salida | 720x1280 (x4) |
-| Factor de escala | x4 |
-| Parametro de alerta | tau en [1, 8], ajustable en tiempo de ejecución |
+| Formato de pesos | Checkpoints PyTorch (.pt): `deltasr-130k.pt` y `deltasr-c-140k.pt` |
 
 ## Arquitectura y entrenamiento
 
-DeltaSR es un modelo causal de superresolución de vídeo que mantiene un banco de características recurrente con los fotogramas t-1, t-2 y t-4, la salida previa mostrada, el fotograma de baja resolución anterior, los flujos almacenados por fotograma y los estados de las neuronas de carga por capa. Cada entrada de convolución es una neurona de carga entera que solo emite una actualización cuando su valor cambia por encima de un umbral aprendido por canal. Además, una compuerta de teselas de 4x4 omite las regiones que no han cambiado, de modo que el fondo estático reutiliza su último resultado. La variante DeltaSR-C incorpora los vectores de movimiento de cuarto de píxel (lista 0), la magnitud del residual, el mapa de validez de bloques inter/skip y un indicador binario de fotograma I que reinicia la memoria recurrente.
+DeltaSR es una red causal de superresolución de vídeo ×4 que procesa cada fotograma antes de leer el siguiente, sin contexto bidireccional. Mantiene un banco de características recurrente con los fotogramas t-1, t-2 y t-4, la salida anterior mostrada, el fotograma de baja resolución previo, los flujos almacenados y el estado de las neuronas de carga por capa. Cada entrada de convolución es una neurona de carga entera que solo emite una actualización cuando su valor cambia por encima de un umbral aprendido por canal; además, una compuerta de teselas 4×4 omite regiones que no han cambiado. El parámetro de alertness τ ∈ [1, 8] controla en tiempo de ejecución cuánto se activan esas neuronas, permitiendo ajustar la calidad frente al cómputo sin reentrenar.
 
-El entrenamiento de DeltaSR se realizó desde cero sobre el conjunto público REDS (NTIRE 2019), con ventanas de 15 fotogramas y recortes de baja resolución de 64x64. DeltaSR-C se ajustó finamente con una mezcla al 50% de REDS y el conjunto Microsoft VCD (31 clips de cabezas parlantes, licencia CDLA-Permissive-2.0), con todos los sujetos y habitaciones de los seis clips de webcam de test excluidos. Los modelos están entrenados para entradas con submuestreo bicúbico de MATLAB x4 y H.264 CRF 23. El flujo óptico SPyNet congelado proviene del checkpoint REDS4 de BasicVSR++. No se detalla en la información disponible si hubo RLHF o DPO, algo poco habitual en tareas de restauración de vídeo.
+El entrenamiento se realizó sobre el conjunto público REDS (NTIRE 2019), con los clips 240, 245, 250 y 255 reservados como dev (REDS4). DeltaSR se entrenó al 100 % sobre REDS; DeltaSR-C se ajustó con una mezcla del 50 % sobre REDS. Los modelos están entrenados para entradas con downsampling bicúbico de MATLAB ×4 y para H.264 con CRF 23. DeltaSR-C incorpora señales del decodificador H.264 (vectores de movimiento de cuarto de píxel, magnitud de residuo, mapa de validez de bloques inter/skip y flag de fotograma I) exportadas de un FFmpeg 7.1.3 parcheado; cuando no se dispone de ellas, recurre a flujo óptico SPyNet y refresco estático.
 
 ## Capacidades
 
-- Superresolución de vídeo causal x4 en tiempo real (180x320 a 720x1280) sin usar fotogramas futuros.
-- Cómputo dinámico guiado por la actividad de la escena: regiones estáticas no consumen multiplicaciones-suma.
-- Ajuste de alerta en tiempo de ejecución mediante tau (1 a 8) para intercambiar calidad por cómputo sin reentrenar.
-- Procesamiento de flujos H.264 comprimidos (DeltaSR-C) usando vectores de movimiento y residuales del decodificador.
-- Reutilización de estado recurrente entre fotogramas (banco de características de t-1, t-2, t-4).
-- Funcionamiento tanto en hardware event-driven/neuromórfico como en GPU estándar con latencia determinista.
-- Fallback limpio en DeltaSR-C: sin entradas de códec, usa SPyNet y refresco estático.
-- No soporta tool calling, agentes ni capacidades multilingües (no es un modelo de lenguaje).
+- Superresolución de vídeo causal ×4 en línea (180×320 → 720×1280) sin usar fotogramas futuros.
+- Cómputo dinámico guiado por la actividad de la escena: aproximadamente 5 G de multiply-adds por fotograma en escenas vacías, con incremento solo mientras hay movimiento.
+- Ajuste de calidad frente a cómputo en tiempo de ejecución mediante el parámetro τ (τ=1 máxima calidad; τ=4 o τ=6 menor cómputo de eventos).
+- Procesamiento de flujos H.264 comprimidos (DeltaSR-C) usando vectores de movimiento y priors del códec.
+- Reutilización de estado recurrente entre fotogramas para fondos estáticos.
+- Orientación a hardware event-driven o neuromórfico, además de GPU estándar con latencia determinista.
+- No soporta tool calling, agentes ni capacidades multilingües (es un modelo de visión).
 
 ## Casos de uso
 
-- Videollamadas y webcams de escritorio: el modelo reescala en tiempo real el flujo de una cámara fija, reutilizando el fondo estático para reducir el cómputo mientras el rostro del usuario se mueve, con latencia causal determinista.
-- Timbre inteligente y cámaras de seguridad: en una escena de puerta vacía el coste baja a unos 5 G de multiplicaciones-suma por fotograma y solo sube cuando un objeto o persona entra en cuadro, lo que encaja con presupuestos energéticos ajustados.
-- Despliegue en hardware neuromórfico: las neuronas de carga y la compuerta de teselas permiten que solo las neuronas activadas incurran en trabajo, aprovechando aceleradores event-driven.
-- Retransmisión de vídeo H.264 comprimido: DeltaSR-C reutiliza los vectores de movimiento del decodificador FFmpeg 7.1.3 parcheado para reescalar streams ya comprimidos sin decodificación adicional costosa.
-- Vigilancia de cámara fija con gran parte del encuadre inmóvil: la recurrencia y el refresco estático mantienen la calidad en el fondo mientras concentran el cómputo en las zonas cambiantes.
-- Investigación en eficiencia energética de redes de impulsos: el modelo sirve como banco de pruebas para medir cómo el cómputo sigue a la actividad de la escena con el parámetro tau.
-- Prototipado en GPU de consumo con latencia determinista: al tener 1,8 M de parámetros y pesos de 8 bits, es viable en GPUs modestas para experimentación en tiempo real.
+- Timbres y cámaras de seguridad con cámara fija: el modelo escala el vídeo en directo y su cómputo cae a unos 5 G de multiply-adds por fotograma cuando la escena está vacía, lo que permite ejecución continua en dispositivos de borde con presupuesto energético limitado.
+- Videollamadas y webcams de escritorio: al ser causal y de baja latencia, puede integrarse en el pipeline de captura para entregar 720×1280 en tiempo real sin usar fotogramas futuros.
+- Vigilancia con flujos H.264 ya comprimidos: DeltaSR-C aprovecha los vectores de movimiento del decodificador para mejorar la calidad sin un coste adicional de estimación de flujo.
+- Despliegue en hardware neuromórfico o event-driven: las neuronas de carga solo generan trabajo cuando emiten impulsos, lo que encaja con aceleradores que solo computan neuronas activas.
+- Prototipado e investigación en redes de impulsos: el repositorio incluye pipeline de entrenamiento y benchmarks, útil para estudiar sparsity y cómputo adaptativo en superresolución.
+- Sistemas empotrados con GPU de baja gama: con 1,8 M de parámetros y pesos de 8 bits, el modelo cabe holgadamente en memoria reducida y permite latencia determinista en tiempo real.
+- Mejora de señal en puertas automáticas o domótica con cámara fija: el refresco estático y el estado recurrente mantienen el fondo nítido mientras solo se recalcula lo que cambia.
 
 ## Benchmarks y rendimiento
 
-La información proporcionada menciona gráficas comparativas (frontier_h264.png y frontier_clean.png) frente a CDA-VSR y otros modelos en vivo, y un ejemplo de coste computacional de aproximadamente 5 G de multiplicaciones-suma por fotograma en una escena de puerta vacía. Sin embargo, no se incluyen cifras numéricas de PSNR, SSIM ni otros benchmarks en el texto disponible.
-
-No se han publicado resultados de benchmarks numéricos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia gráficas de frontera calidad-cómputo (frontier_h264.png y frontier_clean.png) frente a CDA-VSR y otros modelos live, pero no incluye cifras numéricas de PSNR, SSIM ni otras métricas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, dado que el modelo tiene 1,8 M de parámetros con pesos de 8 bits (del orden de pocos MB de pesos), más el estado recurrente y los buffers de fotogramas a 720x1280.
-- GPU recomendadas: cualquier GPU moderna con soporte PyTorch; el modelo es lo bastante pequeño para GPUs de consumo. Para tiempo real sostenido se recomienda una GPU de gama media o superior.
-- Cabe en GPU de consumo: sí, con holgura, al ser un modelo de 1,8 M de parámetros.
-- Opciones de despliegue: PyTorch nativo mediante el script scripts/upscale_video.py del repositorio; requiere un decodificador FFmpeg 7.1.3 parcheado para el modo códec de DeltaSR-C y el checkpoint SPyNet de BasicVSR++ para el flujo óptico.
-- Latencia y throughput: latencia causal determinista por diseño (cada fotograma se produce antes de leer el siguiente); el coste computacional es de aproximadamente 5 G de multiplicaciones-suma por fotograma en escenas vacías, creciendo con la actividad. No se proporcionan cifras de FPS en la información disponible.
-- Hardware event-driven/neuromórfico: objetivo declarado del modelo, aunque no se detallan plataformas concretas.
+- VRAM estimada para inferencia: muy baja; con 1,8 M de parámetros en 8 bits, el checkpoint ocupa del orden de megabytes y el estado recurrente es reducido, por lo que cabe en GPUs de gama baja e incluso en dispositivos de borde.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) sería suficiente, pero no se especifican modelos concretos.
+- Cabe en GPU consumer: sí, por el reducido número de parámetros y la cuantización de 8/10 bits.
+- Opciones de despliegue: el repositorio oficial usa PyTorch con scripts de inferencia (`scripts/upscale_video.py`); requiere SPyNet congelado del checkpoint BasicVSR++ REDS4 y, para el modo códec, un FFmpeg 7.1.3 parcheado. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput estimados: no disponible; la model card indica latencia determinista en tiempo real y cómputo de aproximadamente 5 G de multiply-adds por fotograma en escenas vacías, pero sin cifras de FPS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Contexto temporal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeltaSR | 1,8 M | Spiking causal x4, cómputo dinámico | Causal (t-1, t-2, t-4) | MIT | Hugging Face y GitHub |
-| DeltaSR-C | 1,8 M | Spiking causal x4, consciente de códec H.264 | Causal (t-1, t-2, t-4) | MIT | Hugging Face y GitHub |
-| CDA-VSR | no disponible | Modelo denso de dominio comprimido | no disponible | no disponible | no disponible |
-| BasicVSR++ (referencia SPyNet) | no disponible | Superresolución de vídeo bidireccional | No causal | no disponible | no disponible |
+| Modelo | Parametros | Contexto / enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeltaSR | 1,8 M | Causal ×4, cómputo dinámico por impulsos, τ ajustable | MIT | Hugging Face + GitHub |
+| DeltaSR-C | no disponible (fine-tune de DeltaSR) | Causal ×4 con priors H.264 | MIT | Hugging Face + GitHub |
+| CDA-VSR | no disponible | Modelo denso de dominio comprimido; mayor PSNR en vídeo de alto movimiento con bitrate ajustado según la model card | no disponible | no disponible |
+| BasicVSR++ | no disponible | Superresolución de vídeo bidireccional (no causal); se usa su SPyNet como flujo congelado | no disponible | no disponible |
 
-La información disponible cita CDA-VSR como referencia comparativa en vídeo H.264 comprimido, señalando que los modelos densos de dominio comprimido logran mayor PSNR en vídeo de alto movimiento con bitrate ajustado. No se ofrecen cifras de parámetros, contexto ni licencia de los modelos comparables.
+No se dispone de datos numéricos de parámetros, contexto ni rendimiento de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es causal y no aprovecha contexto bidireccional, por lo que en restauración offline con latencia no restringida otros modelos pueden superarlo.
-- En vídeo comprimido de alto movimiento y bitrate ajustado, los modelos densos de dominio comprimido (como CDA-VSR) alcanzan mayor PSNR.
-- No soporta entradas con submuestreo tipo blur-downsampled (BD) sin reentrenamiento; está entrenado para bicúbico de MATLAB x4 y H.264 CRF 23.
-- No debe usarse para identificación en entornos de seguridad crítica ni para mejora forense: la superresolución reconstruye detalle de alta frecuencia plausible y no recupera información de identidad ausente en la entrada de baja resolución.
-- Está optimizado para cámaras fijas con escena mayoritariamente estática; su ventaja de cómputo se diluye en escenas con movimiento denso.
-- La entrada debe ser de 180x320 píxeles; para otras resoluciones hay que redimensionar previamente (opción --make-lr).
-- El modo códec de DeltaSR-C requiere un decodificador FFmpeg 7.1.3 parcheado y acceso a los vectores de movimiento y residuales.
-- Riesgo de artefactos y alucinación de detalle en regiones de bajo contraste o movimiento rápido.
-- No se han publicado métricas numéricas de sesgo; al ser un modelo de restauración visual, los sesgos potenciales provendrían de los datos de entrenamiento (REDS y VCD).
-- Licencia MIT, que permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento (REDS y VCD) para usos derivados.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: la superresolución reconstruye detalle de alta frecuencia plausible y no puede recuperar información de identidad ausente en la entrada de baja resolución; no debe usarse para identificación en seguridad crítica ni para mejora forense.
+- Limitaciones de contexto o idioma: es un modelo de visión; no procesa texto ni tiene capacidades multilingües.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución; conviene revisar las licencias de los datasets de entrenamiento (REDS) y del checkpoint SPyNet de BasicVSR++ empleado.
+- Entradas fuera de alcance: no está entrenado para downsampling bicúbico de tipo blur-downsampled (BD) ni para vídeo portátil de alto movimiento con bitrates ajustados, donde modelos densos como CDA-VSR logran mayor PSNR.
+- No apto para restauración offline no causal: está diseñado para latencia baja y no usa contexto bidireccional del clip completo.
+- El modo códec requiere un FFmpeg parcheado y señales específicas del decodificador; sin ellas, DeltaSR-C recurre a SPyNet y refresco estático.
+- El rendimiento depende del ajuste de τ: valores altos reducen cómputo a costa de calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tarat122/deltasr
 - Repositorio GitHub (código, pipeline de entrenamiento y benchmarks): https://github.com/TarunTomar122/deltasr
-- Paper (PDF): https://github.com/TarunTomar122/deltasr/blob/main/docs/paper/main.pdf
+- Paper arXiv: https://arxiv.org/abs/2612.07397
+- PDF del paper: https://arxiv.org/pdf/2612.07397
+- Resumen de una página: https://taruntomar122.github.io/deltasr/

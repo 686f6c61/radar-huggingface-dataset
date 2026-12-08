@@ -5,7 +5,7 @@
   "author": "wmatejuk",
   "url": "https://huggingface.co/wmatejuk/midi-gpt-38M",
   "created_at": "2026-11-24T14:55:58.000Z",
-  "updated_at": "2026-11-27T07:59:12.000Z",
+  "updated_at": "2026-12-08T07:02:54.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 83,
+  "downloads_30d": 100,
   "trending_score": 0,
   "parameters": 38616064,
   "parameters_human": "38.6M",

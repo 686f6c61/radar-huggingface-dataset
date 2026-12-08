@@ -1,87 +1,86 @@
 # m-aamir2979/gemma-2-2b-bnb-4bit-fineTuned-tool-calling-adapter
 
 ## Resumen
+Este repositorio contiene un adaptador PEFT (QLoRA de 4 bits) sobre el modelo base google/gemma-2-2b-it, especializado en invocación estructurada de funciones y tool calling para flujos agénticos. Lo desarrolla el usuario m-aamir2979 y está pensado como un modelo de lenguaje pequeno (SLM) ligero, apto para despliegue en el borde o en entornos con recursos limitados, donde se necesita que el modelo emita JSON estructurado y seleccione herramientas de forma fiable.
 
-`m-aamir2979/gemma-2-2b-bnb-4bit-fineTuned-tool-calling-adapter` es un adaptador de ajuste fino (fine-tuning) derivado de `unsloth/gemma-2-2b-it-bnb-4bit`, la version cuantizada a 4 bits de Gemma 2 2B instruct de Google, publicada por el usuario m-aamir2979. El modelo esta orientado a la tarea de *tool calling* (llamada a funciones o herramientas) y se ha entrenado empleando Unsloth, una libreria que acelera el entrenamiento de modelos grandes con tecnicas de optimizacion de memoria y computo. El repositorio ocupa aproximadamente 0,1 GB, lo que sugiere que se trata de pesos de adaptador (LoRA) o de un checkpoint de bajo rango, no de un modelo completo.
+El problema que aborda es la baja tasa de éxito de los SLM en tareas de function calling: el modelo base acierta el flujo completo en solo el 17,94 % de los escenarios de prueba, mientras que el adaptador lo eleva al 27,70 %. Se entrenó sobre el dataset NousResearch/Hermes-Function-Calling-V1 con QLoRA de 4 bits y Unsloth, y la infraestructura de entrenamiento fueron GPUs serverless en Modal.
 
-El modelo base, Gemma 2 2B, es un transformer decoder-only de 2.000 millones de parametros desarrollado por Google DeepMind, con una ventana de contexto de 8.192 tokens y entrenado principalmente en ingles. La variante `-it` incorpora ajuste por instrucciones, y la version `bnb-4bit` ha sido cuantizada con bitsandbytes a 4 bits para reducir requisitos de memoria. Este adaptador añade una especializacion en la generacion estructurada de llamadas a herramientas, un caso de uso cada vez mas demandado en pipelines de agentes y automatizacion.
-
-La relevancia del modelo reside en su tamaño reducido y su licencia Apache 2.0, que facilita el despliegue en entornos con recursos limitados y su integracion en aplicaciones comerciales. No obstante, la informacion publicada es muy escasa: no se documentan datos de entrenamiento, hiperparametros, composicion del dataset ni resultados de evaluacion, lo que limita la confianza que un equipo de produccion puede depositar en el.
+Es relevante ahora porque los flujos agénticos exigen modelos que respeten esquemas JSON y secuencias de herramientas sin depender de modelos grandes; este adaptador demuestra una mejora medible (entre +8 y +13 puntos porcentuales en varias métricas) sobre el base de 2B parámetros, con un peso de repositorio de solo 0,2 GB y licencia Apache 2.0. El contexto y la arquitectura heredan las del base Gemma 2 2B, aunque la model card no los detalla explícitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2), adaptador de fine-tuning sobre base cuantizada |
-| Parametros totales | 2.000 millones (modelo base Gemma 2 2B); tamano del adaptador no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (heredada de Gemma 2 2B; no confirmada en el adaptador) |
-| Tipos de cuantizacion | Base en 4 bits (bitsandbytes); cuantizaciones adicionales del adaptador no disponibles |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Arquitectura | Transformer decoder-only (heredada del base Gemma 2 2B); adaptador PEFT/QLoRA |
+| Parametros totales | 2B en el modelo base; adaptador LoRA de tamano no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Gemma 2 2B) |
+| Tipos de cuantizacion | QLoRA 4-bit durante el entrenamiento; el adaptador se distribuye en safetensors; cuantizaciones de inferencia no especificadas |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA sobre google/gemma-2-2b-it, un transformer decoder-only de 2B parámetros. El ajuste se realizó con QLoRA de 4 bits usando Unsloth, lo que reduce el coste de memoria del entrenamiento y permite ajustar el modelo en GPUs de consumo o serverless (Modal). El dataset de entrenamiento es NousResearch/Hermes-Function-Calling-V1, orientado a invocación de funciones y salidas JSON estructuradas.
 
-El adaptador se construye sobre Gemma 2 2B, un transformer decoder-only con atencion multi-cabeza, normalizacion RMSNorm y activacion GeGLU, tal como define la familia Gemma 2 de Google. El modelo base emplea atencion con ventana deslizante alternada y atencion global, lo que le permite manejar contextos de hasta 8.192 tokens con un coste computacional contenido. La version `-it` ha sido ajustada con instrucciones y tecnicas de alineacion (RLHF/DPO) por parte de Google, aunque los detalles exactos no se recogen en la informacion disponible.
-
-El entrenamiento del adaptador se realizo con Unsloth, que segun la model card permite un entrenamiento "2x mas rapido" mediante kernels optimizados y gestion eficiente de memoria. No se especifica el dataset utilizado, el numero de pasos, la tasa de aprendizaje, el rango del adaptador ni si se emplearon tecnicas como DPO o RLHF adicionales. Tampoco se documenta la composicion de los datos de tool calling ni el formato de las llamadas a funciones. Esta ausencia de informacion impide evaluar la calidad y generalizacion del ajuste.
+La innovación principal no está en la arquitectura, sino en el procedimiento de ajuste y en la evaluación: se midió el rendimiento frente al base con un benchmark propio (model_func_results_evaluation.py) sobre 379 escenarios retenidos, cubriendo éxito estricto end-to-end, F1 de claves de argumentos, coincidencia exacta de valores, recall de invocación y coincidencia exacta de secuencia de herramientas. No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset más allá de su origen.
 
 ## Capacidades
-
-- Generacion de texto en ingles con capacidad de seguir instrucciones, heredada del modelo base Gemma 2 2B IT.
-- Tool calling / function calling: el adaptador esta especificamente entrenado para emitir llamadas a herramientas en un formato estructurado, aunque el esquema exacto no se documenta.
-- Razonamiento multi-paso basico, limitado por el tamano de 2B parametros y la ventana de 8.192 tokens.
-- Capacidades multilingues muy limitadas: la model card solo declara ingles.
-- No se documentan capacidades de vision, audio ni modos de pensamiento extendido (thinking mode).
-- No se confirma soporte de agentes complejos ni de planificacion autonoma mas alla del tool calling basico.
+- Generación de texto conversacional en inglés.
+- Invocación de funciones y tool calling con salida JSON estructurada.
+- Selección y ejecución de secuencias multi-herramienta.
+- Adherencia a esquemas JSON y a claves/valores de argumentos.
+- Flujos agénticos de varios pasos con menor sobrecarga de inferencia.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documentan capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
-
-- Automatizacion de agentes conversacionales: el adaptador puede integrarse en un bucle de agente que reciba la intencion del usuario y emita una llamada a una API externa (por ejemplo, consulta de clima o busqueda en base de datos), aprovechando su especializacion en tool calling y su bajo coste de inferencia.
-- Asistentes de soporte tecnico con acceso a herramientas: el modelo puede decidir cuando invocar una funcion de consulta de estado de pedido o de creacion de ticket, reduciendo la necesidad de un modelo mayor para tareas de enrutamiento.
-- Pipelines de extraccion de datos estructurados: dado un texto de entrada, el adaptador puede generar una llamada a funcion con parametros extraidos (por ejemplo, `get_user(email="...")`), util para integrar en sistemas ETL o de enriquecimiento.
-- Prototipado rapido en entornos con GPU consumer: al partir de una base de 2B en 4 bits, cabe en GPUs de 8-12 GB, lo que permite iterar sobre flujos de agente en estaciones de trabajo sin infraestructura dedicada.
-- Educacion e investigacion: sirve como ejemplo reproducible de fine-tuning con Unsloth para tool calling, utile en cursos o experimentos sobre adaptadores de bajo rango.
-- Despliegue en edge o entornos con latencia estricta: su tamano reducido permite inferencia local en dispositivos con recursos limitados, aunque la calidad del tool calling en produccion no esta validada.
+- Agentes de atención al cliente: el adaptador puede seleccionar herramientas de consulta (pedidos, facturas, estado de envío) y emitir JSON válido para orquestadores, gracias a su mejora en coincidencia exacta de secuencia de herramientas (44,33 % frente a 35,88 % del base).
+- Automatización de APIs internas: integrado en un pipeline que recibe la petición del usuario y genera la llamada de función con argumentos tipados, reduciendo el coste frente a modelos grandes en tareas repetitivas.
+- Despliegue en el borde o en dispositivos con poca VRAM: al ser un SLM de 2B con adaptador de 0,2 GB, cabe en GPUs de consumo y en entornos serverless.
+- Enrutamiento de herramientas en asistentes de código: el modelo decide qué función invocar (buscar en repositorio, ejecutar test, consultar documentación) y devuelve la estructura esperada por el orquestador.
+- Prototipado rápido de agentes: permite validar flujos agénticos con un modelo ligero antes de escalar a modelos mayores, usando la misma interfaz de chat template de Gemma.
+- Extracción estructurada de datos: generar JSON con campos y valores exactos a partir de texto libre en inglés, apoyándose en la mejora de coincidencia exacta de valores de argumentos (45,27 % frente a 33,07 %).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Base (gemma-2-2b-it) | Fine-tuned | Cambio absoluto |
+|---|---|---|---|
+| Éxito estricto end-to-end | 17,94 % | 27,70 % | +9,76 pp (+54,7 % rel.) |
+| F1 de claves de argumentos | 38,17 % | 51,13 % | +12,96 pp |
+| Coincidencia exacta de valores de argumentos | 33,07 % | 45,27 % | +12,20 pp |
+| Recall de invocación de herramientas | 50,26 % | 60,58 % | +10,32 pp |
+| Coincidencia exacta de secuencia de herramientas | 35,88 % | 44,33 % | +8,45 pp |
+
+Evaluación realizada sobre 379 escenarios retenidos con el script propio model_func_results_evaluation.py. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 2-3 GB para la base en 4 bits, mas el overhead del adaptador y del runtime (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues con mayor concurrencia.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM, gracias a la cuantizacion 4-bit del modelo base.
-- Opciones de despliegue: transformers con bitsandbytes, text-generation-inference (TGI), vLLM (previa conversion), llama.cpp/Ollama si se genera un GGUF del adaptador (no disponible en el repositorio).
-- Latencia y throughput: no disponibles; dependen del hardware y del backend.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un base de 2B, en bf16 requiere aproximadamente 5-6 GB y en 4 bits alrededor de 2-3 GB, aunque la model card no lo confirma.
+- GPU recomendadas: no especificadas; el entrenamiento se realizó en GPUs serverless de Modal.
+- Cabe en GPU de consumo: previsiblemente sí, en tarjetas con 6-8 GB o más, aunque no está confirmado en la información disponible.
+- Opciones de despliegue: Transformers con PEFT (el ejemplo de la model card usa AutoModelForCausalLM y AutoTokenizer con device_map="auto"); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| m-aamir2979/gemma-2-2b-bnb-4bit-fineTuned-tool-calling-adapter | 2B (base) | 8.192 | Apache 2.0 | Tool calling (adaptador) |
-| google/gemma-2-2b-it | 2B | 8.192 | Gemma Terms | Instrucciones generales |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache 2.0 | Instrucciones, tool calling nativo |
-| Llama-3.2-1B-Instruct | 1B | 128.000 | Llama 3.2 Community License | Instrucciones, tool calling |
+| Este adaptador (Gemma 2 2B tool calling) | 2B (base) + LoRA | no disponible | Apache 2.0 | Tool calling / JSON estructurado |
+| google/gemma-2-2b-it | 2B | no disponible | Gemma license | Chat general |
+| NousResearch/Hermes-Function-Calling-V1 (dataset) | no aplica | no aplica | no disponible | Dataset de function calling |
 
-La comparativa se basa en caracteristicas publicas de los modelos; no se dispone de datos de rendimiento del adaptador para contrastar calidad frente a estas alternativas.
+No se dispone de datos de benchmarks comparativos con otros adaptadores de tool calling de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion sobre el dataset de entrenamiento, hiperparametros y evaluacion, lo que impide validar la calidad del tool calling.
-- Riesgo elevado de alucinacion en la generacion de llamadas a funciones (parametros inventados, nombres de herramientas incorrectos), especialmente con solo 2B parametros.
-- Capacidad multilingue practicamente nula: la model card declara unicamente ingles.
-- Ventana de contexto de 8.192 tokens, inferior a la de alternativas como Qwen2.5 o Llama 3.2, lo que limita conversaciones largas o documentos extensos.
-- Al ser un adaptador sobre una base cuantizada en 4 bits, la perdida de precision puede afectar a la fiabilidad del formato estructurado.
-- Aunque la licencia declarada es Apache 2.0, el modelo base Gemma 2 esta sujeto a los terminos de uso de Google; conviene verificar la compatibilidad para uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
-- Fecha de creacion futura (2026-11-02) en los metadatos, lo que sugiere posible error de registro o cuenta automatizada; tratar con cautela.
+- El éxito estricto end-to-end es del 27,70 %, por lo que la mayoría de los escenarios complejos siguen fallando; no es adecuado para producción crítica sin validación y reintentos.
+- Solo soporta inglés según la model card.
+- No se documentan sesgos conocidos, pero al derivar de Gemma 2 hereda los del modelo base.
+- Riesgo de alucinación en nombres de herramientas, claves o valores de argumentos, mitigado parcialmente por el ajuste pero no eliminado.
+- La licencia del adaptador es Apache 2.0, pero el uso del modelo base Gemma 2 está sujeto a los términos de Google; conviene revisar ambas licencias para uso comercial.
+- El repositorio tiene solo 21 descargas y 0 likes, por lo que la validación comunitaria es muy limitada.
+- No se especifican cuantizaciones de inferencia ni formato GGUF; el despliegue requiere cargar el base más el adaptador PEFT.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/m-aamir2979/gemma-2-2b-bnb-4bit-fineTuned-tool-calling-adapter
-- Modelo base: https://huggingface.co/unsloth/gemma-2-2b-it-bnb-4bit
-- Unsloth: https://github.com/unslothai/unsloth
-- Gemma 2 (Google): https://huggingface.co/google/gemma-2-2b-it
+- Modelo base: https://huggingface.co/google/gemma-2-2b-it
+- Dataset: https://huggingface.co/datasets/NousResearch/Hermes-Function-Calling-V1

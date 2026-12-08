@@ -5,7 +5,7 @@
   "author": "vantbhp",
   "url": "https://huggingface.co/vantbhp/VME-1.0-GGUF",
   "created_at": "2026-12-07T12:18:33.000Z",
-  "updated_at": "2026-12-07T12:26:45.000Z",
+  "updated_at": "2026-12-07T17:12:50.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 556,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

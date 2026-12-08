@@ -54,5 +54,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Legal Corporate Governance Dashboard Template",
+      "url": "https://www.template.net/editable/412088/legal-corporate-governance-dashboard",
+      "snippet": "Enhance your corporate governance with our customizable Legal Corporate Governance Dashboard Template. Perfect for legal …Read more"
+    },
+    {
+      "title": "[DAO:56b5305] Development of Decentraland aggregator dashboard …",
+      "url": "https://forum.decentraland.org/t/dao-56b5305-development-of-decentraland-aggregator-dashboard-on-alphaday/22005",
+      "snippet": "Feb 23, 2024 · We should be able to build and deploy the above dashboard within 1-2 months so if this grant is approved we want to …Read more"
+    }
+  ]
 }

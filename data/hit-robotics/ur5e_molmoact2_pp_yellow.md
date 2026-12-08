@@ -2,49 +2,53 @@
 
 ## Resumen
 
-`ur5e_molmoact2_pp_yellow` es un modelo publicado por HIT-Robotics en Hugging Face, aparentemente orientado a control robótico sobre un brazo Universal Robots UR5e. El nombre sugiere una integración con la familia MolmoAct (políticas de acción para manipulación robótica derivadas de modelos visión-lenguaje-acción de Ai2), aunque la model card publicada no aporta ninguna descripción funcional, arquitectónica ni de entrenamiento más allá de la licencia Apache 2.0.
+MolmoAct2-YellowCube-BlueBin es un modelo visión-lenguaje-acción (VLA) especializado, resultado del ajuste fino del modelo base allenai/MolmoAct2 sobre el robot UR5e. Lo desarrolla HIT-Robotics y está diseñado para una única tarea de manipulación: localizar un bloque amarillo entre tres bloques de colores fijos y depositarlo en un contenedor azul. El checkpoint contiene tanto los pesos del VLM como los del experto en acciones continuas, junto con los metadatos de normalización del conjunto de posentrenamiento.
 
-El repositorio contiene pesos en formato safetensors con 5.591.928.368 parámetros totales (aproximadamente 5,6 mil millones) y un tamaño de 11,5 GB, lo que es coherente con pesos en precisión bf16/fp16 (unos 11,2 GB teóricos). No se especifican arquitectura, contexto, idiomas, datos de entrenamiento ni resultados de benchmarks.
+Con 5.591.928.368 parámetros (unos 5,6 mil millones) y un repositorio de 11,5 GB en formato safetensors, el modelo se distribuye bajo licencia Apache 2.0 y es compatible con la librería transformers y con endpoints. Su relevancia es acotada pero clara: sirve como política lista para evaluar en un entorno concreto de pick-and-place y como punto de partida para nuevos ajustes sobre otras morfologías de robot.
 
-La relevancia de este checkpoint es acotada: se trata de un modelo de política robótica específico para una plataforma concreta (UR5e) y, por el sufijo `yellow`, probablemente una variante de una tarea o entorno particular. Sin documentación adicional, su evaluación independiente resulta limitada y debe tratarse como un artefacto experimental de un laboratorio, no como un modelo de propósito general.
+No es un modelo de propósito general: la model card indica explícitamente que no incluye código de inferencia de política y que, para ejemplos ejecutables, deben usarse otros checkpoints ajustados de la familia (MolmoAct2-LIBERO, MolmoAct2-DROID, MolmoAct2-BimanualYAM o MolmoAct2-SO100_101).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente vision-lenguaje-accion derivada de MolmoAct; no confirmado por el autor) |
+| Arquitectura | Vision-language-action (VLA) basada en allenai/MolmoAct2; incluye VLM y experto en acciones continuas |
 | Parametros totales | 5.591.928.368 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada por el autor sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO o imitación conductual (behavior cloning). El nombre del repositorio apunta a una política de acción (`molmoact2`) acoplada a un robot UR5e, lo que en la práctica suele implicar un backbone visión-lenguaje con una cabeza de acción que emite comandos motores (posiciones articulares o del efector final), pero esto es una inferencia a partir del nombre y no un dato confirmado en la model card.
+El modelo parte de allenai/MolmoAct2, un modelo visión-lenguaje-acción multi-embodiment que genera acciones de robot a partir de observaciones visuales e instrucciones en lenguaje natural. El checkpoint de HIT-Robotics conserva los pesos del VLM y del experto en acciones continuas, y añade el archivo `norm_stats.json` con los metadatos de normalización correspondientes a la mezcla de posentrenamiento.
 
-Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal, cuantización nativa o estrategias de fusión multimodal. El tamaño de 5,6 B parámetros es compatible con un VLM de escala media, pero sin documentación no es posible verificar la composición exacta (visión encoder, language model, action head).
+El ajuste fino se ha realizado sobre un conjunto de datos propio de pick-and-place con un UR5e: tres bloques de colores distintos colocados en posiciones fijas en el espacio de trabajo del robot, con el objetivo de localizar el bloque amarillo y arrojarlo o depositarlo en un contenedor azul. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El dataset asociado está publicado como `HIT-Robotics/ur5e_pick_and_place_yellow_stone`.
+
+Como innovación destacable, la model card menciona la existencia de una salida intermedia interpretable (mapa de profundidad adaptativo) que puede usarse para monitorizar las acciones antes de ejecutarlas en hardware.
 
 ## Capacidades
 
-- No hay descripción oficial de capacidades en la model card.
-- Por el nombre y la plataforma (UR5e), se presume que el modelo genera acciones de control para un brazo robótico de 6 grados de libertad, pero no se especifica el tipo de acción (articulaciones, pose cartesiana, pinza).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se documenta modo de razonamiento (thinking), visión general, audio ni otras capacidades especiales.
-- El sufijo `pp` y `yellow` sugiere una variante de tarea o entorno concreto, sin más detalle disponible.
+- Generación de acciones de robot a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Percepción visual para localizar objetos por color (bloque amarillo) entre distractores.
+- Manipulación pick-and-place: agarre, transporte y depósito en un contenedor objetivo.
+- Salida de mapa de profundidad adaptativo como representación intermedia interpretable.
+- Entrada image-text-to-text (etiqueta `image-text-to-text` en el repositorio).
+- Compatibilidad con endpoints y con la librería transformers.
+- Punto de partida para nuevo ajuste fino sobre otras morfologías (contiene pesos del VLM y del experto en acciones más normalización).
+- No se documentan capacidades de tool calling, agentes multi-paso, thinking mode, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica con UR5e: el checkpoint puede emplearse como política preentrenada o punto de partida para experimentos de imitación en un banco de pruebas con ese brazo, siempre que se disponga del entorno y de las convenciones de observación/acción del autor.
-- Reproducción de experimentos de laboratorio: útil para grupos que ya trabajan con la familia MolmoAct y quieran comparar una variante específica sobre UR5e.
-- Fine-tuning sobre tareas específicas: al publicarse en safetensors y con licencia Apache 2.0, es viable ajustarlo con datos propios de demostraciones para una tarea concreta, aunque sin documentación del formato de entrada/salida el esfuerzo de integración es alto.
-- Evaluación comparativa de políticas VLA: puede servir como referencia en estudios que comparen políticas de acción derivadas de VLMs sobre el mismo robot.
-- Prototipado en simulación: si el autor empleó un simulador compatible (no indicado), podría integrarse en pipelines de evaluación en sim antes de transferir a hardware.
-- Docencia y divulgación: como ejemplo de checkpoint de política robótica de tamaño medio (5,6 B) que cabe en una GPU de gama alta, útil para demostraciones de VLA en cursos especializados.
+- Evaluación de políticas de manipulación en laboratorio: el checkpoint está pensado para ejecutarse y evaluarse en el entorno concreto de tres bloques y contenedor azul, lo que permite medir la tasa de éxito de la política sin reentrenar.
+- Base para ajuste fino en una nueva morfología: al incluir pesos del VLM y del experto en acciones junto con `norm_stats.json`, sirve como inicialización para posentrenar sobre otro robot o tarea.
+- Clasificación y selección de objetos por color: la tarea de localizar el bloque amarillo entre distractores es directamente reutilizable en escenarios de selección visual.
+- Automatización de pick-and-place en líneas de montaje sencillas: el modelo traduce una instrucción en lenguaje natural y una imagen en una secuencia de acciones continuas para el UR5e.
+- Monitorización con salidas interpretables: el mapa de profundidad adaptativo permite inspeccionar la percepción del modelo antes de ejecutar acciones en hardware real.
+- Docencia e investigación en VLA: el tamaño contenido (5,6 mil millones de parámetros) y la licencia Apache 2.0 facilitan su uso en entornos académicos para estudiar políticas visión-lenguaje-acción.
+- Referencia para pipelines de simulación a real: las comprobaciones de seguridad sugeridas (rollouts en simulación, límites de acción) encajan con flujos de validación previos al despliegue físico.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: en torno a 11-12 GB solo para pesos, más overhead de activaciones y del encoder visual; en la práctica, 16-24 GB de VRAM para inferencia cómoda.
-- Cuantización a 8 bits: aproximadamente 6 GB de pesos; a 4 bits: aproximadamente 3 GB, aunque no se publican versiones GGUF ni cuantizadas oficiales.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para inferencia en precisión completa; RTX 3090 (24 GB) también sería viable.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con 24 GB en bf16; en GPUs de 16 GB requeriría cuantización o descarga parcial.
-- Opciones de despliegue: no se documentan; al ser safetensors, sería necesario cargarlo con `transformers` o el código del autor (no publicado en la información disponible). No hay soporte conocido de vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles. En robótica, la latencia de la política es crítica (típicamente 10-30 Hz para control), pero no hay datos publicados.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa por tamaño (5,6 mil millones de parámetros), en FP16 se necesitarían del orden de 11-12 GB solo para pesos, más memoria para activaciones y el procesador visual; en cuantizaciones de 8 o 4 bits el requisito de pesos bajaría aproximadamente a la mitad o a un cuarto, respectivamente, aunque no se documentan cuantizaciones oficiales para este checkpoint.
+- GPU recomendadas: no disponibles. Por tamaño, cabría esperar viabilidad en GPUs de 24 GB o más (por ejemplo, RTX 4090, A100, H100), pero no hay datos publicados que lo confirmen.
+- ¿Cabe en GPU de consumo? No confirmado; el tamaño del repositorio (11,5 GB) sugiere que los pesos en el formato publicado ocupan más de lo que admiten muchas GPUs de consumo de gama media.
+- Opciones de despliegue: transformers y endpoints compatibles según las etiquetas del repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HIT-Robotics/ur5e_molmoact2_pp_yellow | 5,6 B | no disponible | Apache 2.0 | Hugging Face (0 descargas) | Sin documentación ni benchmarks |
-| MolmoAct (Ai2) | no disponible en esta ficha | no disponible | no disponible | no disponible | Familia de referencia por el nombre; sin datos verificados aquí |
-| OpenVLA | ~7 B | no disponible | no disponible | no disponible | Política VLA open source ampliamente usada; sin datos verificados aquí |
-| RT-2 / RT-X | no disponible | no disponible | no disponible | no disponible | Políticas VLA de Google DeepMind; sin datos verificados aquí |
+| HIT-Robotics/ur5e_molmoact2_pp_yellow | 5.591.928.368 | no disponible | Pick-and-place especializado (UR5e) | Apache 2.0 | Hugging Face |
+| allenai/MolmoAct2 (base) | no disponible | no disponible | VLA multi-embodiment general | no disponible | Hugging Face |
+| MolmoAct2-LIBERO | no disponible | no disponible | Política ajustada para LIBERO | no disponible | Hugging Face |
+| MolmoAct2-DROID | no disponible | no disponible | Política ajustada para DROID | no disponible | Hugging Face |
 
-No se dispone de información suficiente para una comparativa cuantitativa fiable; los modelos alternativos se citan solo como referencia de categoría.
+No se dispone de datos de rendimiento comparativo entre estos checkpoints en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card descriptiva, ni paper, ni instrucciones de uso, lo que dificulta la reproducibilidad y la integración.
-- Riesgo elevado de uso incorrecto: sin especificación del formato de observaciones y acciones, es fácil alimentar el modelo con entradas incompatibles.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos de ningún tipo.
-- Riesgo de alucinación y de acciones erráticas: en políticas robóticas, errores de la política pueden traducirse en movimientos peligrosos; se recomienda validación en simulación y límites de seguridad en hardware.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías; la responsabilidad de seguridad recae en el integrador.
-- Especificidad de plataforma: el checkpoint está asociado a un UR5e y a una configuración concreta (posiblemente un entorno `yellow`), por lo que su transferencia a otros robots o tareas no está garantizada.
-- Sin métricas de rendimiento publicadas: no se puede afirmar su calidad frente a alternativas.
-- Actividad del repositorio nula (0 descargas, 0 likes) y creado en 2026: tratar como artefacto reciente y sin validación comunitaria.
+- Especialización extrema: la política está entrenada para una tarea y un entorno concretos (tres bloques en posiciones fijas, bloque amarillo, contenedor azul); no se espera generalización fuera de esa configuración.
+- Sin código de inferencia incluido: la model card indica que no incluye código de política; para ejemplos ejecutables hay que recurrir a otros checkpoints de la familia.
+- Riesgo en hardware físico: el comportamiento puede variar entre morfologías, entornos y configuraciones de hardware; es obligatorio validar las salidas antes de ejecutar en un robot real.
+- Necesidad de comprobaciones de seguridad: se recomienda monitorizar mediante el mapa de profundidad adaptativo, rollouts en simulación y límites de acción (velocidad, espacio de trabajo, par, fuerza de contacto), además de usar parada de emergencia y supervisión humana.
+- Sesgos conocidos: no documentados.
+- Riesgo de alucinación: no evaluado en la información disponible; en un VLA, el equivalente sería generar acciones no válidas para la escena.
+- Idiomas: no disponibles; no se especifica si las instrucciones en lenguaje natural funcionan en castellano.
+- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad de validar la seguridad en producción recae en el usuario.
+- Contexto y cuantizaciones: sin datos publicados, lo que dificulta planificar el despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HIT-Robotics/ur5e_molmoact2_pp_yellow
-- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/HIT-Robotics/ur5e_molmoact2_pp_yellow
+- Repositorio de archivos: https://huggingface.co/HIT-Robotics/ur5e_molmoact2_pp_yellow/tree/main
+- Dataset asociado: https://huggingface.co/datasets/HIT-Robotics/ur5e_pick_and_place_yellow_stone/tree/main
+- Modelo base: https://huggingface.co/allenai/MolmoAct2

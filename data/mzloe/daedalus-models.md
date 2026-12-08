@@ -2,85 +2,104 @@
 
 ## Resumen
 
-Daedalus-models es un repositorio de artefactos de entrenamiento publicado por el usuario mzloe bajo licencia MIT, asociado al proyecto Daedalus (github.com/mzloe/daedalus). No se trata de un modelo de lenguaje, sino de una coleccion de pesos para generacion de imagenes organizada en dos etapas: checkpoints de un DDPM entrenado desde cero y adaptadores de estilo LoRA para SDXL 1.0. El repositorio ocupa 0,3 GB y esta etiquetado con diffusers, stable-diffusion-xl, lora y ddpm.
+Daedalus-models es un repositorio de pesos entrenados publicado por el usuario mzloe bajo licencia MIT, concebido como complemento del proyecto de codigo abierto mzloe/daedalus. No se trata de un modelo unico, sino de una coleccion heterogenea que agrupa dos familias de artefactos: por un lado, tres adaptadores LoRA de estilo (rango 16, solo UNet) para SDXL 1.0; por otro, checkpoints DDPM entrenados desde cero para generacion de imagenes de baja resolucion (32x32).
 
-La etapa 1 consiste en un U-Net de aproximadamente 3,9 millones de parametros con schedule coseno y 1000 pasos de difusion, entrenado desde cero sobre imagenes de 32x32 pixeles RGB (sprites), con checkpoints en las epocas 5, 15, 30 y 50. La etapa 2 son tres adaptadores LoRA de rango 16 aplicados unicamente al UNet de SDXL 1.0, cada uno con su propia frase de activacion para estilos concretos (Pokemon, splash art de League of Legends y anime cel shading).
+El objetivo del repositorio es permitir ejecutar el pipeline Daedalus sin necesidad de reentrenar en una sesion de Colab T4, descargando directamente los pesos ya entrenados. La relevancia es por tanto practica y educativa: sirve como material de referencia para experimentar con difusion (DDPM, DDIM, LoRA sobre SDXL) sin coste de computo de entrenamiento.
 
-Su relevancia es acotada: es material de investigacion y experimentacion sobre entrenamiento de difusion desde cero y sobre personalizacion de estilo con LoRA, no un modelo listo para produccion. No hay pipeline declarado, no hay model card con metricas ni evaluaciones, y el numero de descargas es cero en el momento de la consulta.
+El tamano del repositorio es de 0,7 GB y la libreria declarada es diffusers. Los adaptadores LoRA se aplican sobre stabilityai/stable-diffusion-xl-base-1.0 junto con el VAE madebyollin/sdxl-vae-fp16-fix, mientras que los DDPM son modelos pequenos (~3,9 M de parametros) entrenados sobre datos de 32x32 (sprites RGB y Fashion-MNIST en escala de grises).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DDPM (U-Net) en etapa 1; LoRA sobre UNet de SDXL 1.0 en etapa 2 |
-| Parametros totales | ~3,9 M en el U-Net de etapa 1; LoRA de rango 16 en etapa 2 (parametros totales no disponibles) |
+| Arquitectura | DDPM con U-Net 2D (~3,9 M parametros, base_channels=64) para los checkpoints from-scratch; LoRA rango 16 sobre UNet de SDXL 1.0 para los adaptadores |
+| Parametros totales | ~3,9 M en cada DDPM; los LoRA son adaptadores (rango 16), no modelos completos |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusion de imagenes) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (generacion de imagenes; prompts presumiblemente en ingles) |
+| Longitud de contexto | no aplica (modelo de difusion, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y .pt; se usan en fp16 en el ejemplo de diffusers) |
+| Idiomas soportados | no disponible (generacion de imagen; los prompts se asumen en ingles segun los ejemplos) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (checkpoints DDPM) y `.safetensors` (LoRA SDXL) |
+| Formato de pesos | safetensors (LoRA) y .pt (checkpoints DDPM) |
 
 ## Arquitectura y entrenamiento
 
-La etapa 1 es un DDPM entrenado desde cero con un U-Net de unos 3,9 millones de parametros, schedule coseno de ruido y 1000 timesteps, sobre un dataset de sprites pixel art de 32x32 RGB. Se publican checkpoints intermedios en las epocas 5, 15, 30 y 50, lo que permite estudiar la evolucion del aprendizaje y la calidad de muestreo a lo largo del entrenamiento. El tamano del dataset, el numero de pasos totales y la composicion exacta no estan disponibles en la informacion proporcionada.
+Los adaptadores de estilo son LoRA de rango 16 aplicados exclusivamente al UNet de SDXL 1.0. Cada uno se entrena sobre un dataset distinto: Pokemon illustration sobre diffusers/pokemon-gpt4-captions, splash art de campeones de League of Legends sobre Riot Data Dragon, y anime cel shading sobre lambdalabs/naruto-blip-captions. Cada adaptador lleva asociada una trigger word que Daedalus antepone automaticamente cuando la fuerza del adaptador es mayor que 0,0; sin ella, segun el autor, los pesos LoRA infrarrendimiento y las puntuaciones caen de forma acusada.
 
-La etapa 2 son adaptadores LoRA de rango 16 que se aplican exclusivamente al UNet de SDXL 1.0, dejando el text encoder sin modificar. Cada adaptador se activa con una frase disparadora concreta: `pokemon style illustration`, `league champion splash art` y `anime cel shading style`. No se documentan hiperparametros de entrenamiento (learning rate, batch size, numero de pasos, resolucion de las imagenes de entrenamiento) ni si hubo regularizacion o tecnicas adicionales como decodificacion especulativa (no aplicable en difusion).
+Los checkpoints DDPM se entrenaron desde pesos aleatorios con un U-Net 2D de unos 3,9 M de parametros (base_channels=64), schedule de ruido coseno y 1000 pasos de difusion. Hay dos variantes: sprites RGB de 32x32 (in_channels=3) y Fashion-MNIST en escala de grises de 32x32 (in_channels=1). El muestreo rapido con DDIM a 50 pasos tarda entre 3 y 10 segundos en CPU convencional. Todos los pesos se entrenaron en GPUs gratuitas de Colab T4 usando los notebooks del repositorio mzloe/daedalus. No se documenta el numero de tokens ni composicion detallada de los datasets de entrenamiento mas alla de las fuentes citadas.
 
 ## Capacidades
 
-- Generacion de imagenes de sprites pixel art de 32x32 RGB mediante el DDPM de etapa 1.
-- Aplicacion de estilos artisticos sobre SDXL 1.0 mediante los tres LoRA: ilustracion estilo Pokemon, splash art de campeones de League of Legends y anime con cel shading.
-- Composicion con el pipeline base de SDXL 1.0: los LoRA se cargan como adaptadores sobre el UNet y se activan mediante prompt.
-- Entrenamiento reproducible: los checkpoints intermedios permiten analizar curvas de aprendizaje del DDPM.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural.
-- No dispone de modo thinking, vision de entrada ni audio.
-- Capacidades multilingues: no disponibles; los prompts de activacion estan en ingles.
+- Generacion de imagenes de estilo Pokemon, splash art de League of Legends y anime cel shading mediante los adaptadores LoRA sobre SDXL 1.0.
+- Generacion de sprites pixelados RGB de 32x32 desde ruido, con checkpoints en distintas fases de convergencia (epocas 5, 15, 30 y 50).
+- Generacion de imagenes de moda en escala de grises de 32x32 (Fashion-MNIST) en cuatro checkpoints (epocas 5, 10, 20 y 30).
+- Muestreo rapido con DDIM (50 pasos) apto para CPU.
+- Aplicacion de trigger words automatica por Slot dentro del pipeline Daedalus.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles; los ejemplos usan prompts en ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigacion sobre difusion desde cero: usar los checkpoints `ddpm_pixel_sprites/epoch_{005,015,030,050}.pt` para estudiar como evoluciona la calidad de muestreo de un U-Net pequeno a lo largo de las epocas y validar schedules cosenos en datasets de baja resolucion.
-- Generacion de assets para prototipos de videojuegos: el DDPM de 32x32 permite producir sprites pixel art rapidos para maquetas o pruebas de concepto, con la ventaja de un modelo de menos de 4 M de parametros que se ejecuta en CPU.
-- Personalizacion de estilo en pipelines SDXL: cargar `pokemon_sdxl_lora.safetensors` en un flujo de SDXL 1.0 con la frase `pokemon style illustration` para generar ilustraciones coherentes con ese estilo sin reentrenar el modelo base.
-- Produccion de arte promocional: emplear `lol_splash_sdxl_lora.safetensors` con el trigger `league champion splash art` para generar composiciones de tipo splash art en flujos de concept art.
-- Filtrado y preprocesado de estilo anime: aplicar `anime_sdxl_lora.safetensors` con `anime cel shading style` para generar referencias visuales con sombreado plano en proyectos de animacion o ilustracion.
-- Docencia y experimentacion con LoRA: el rango 16 y la aplicacion solo al UNet convierten estos adaptadores en un ejemplo compacto para explicar como funciona la personalizacion de difusion y comparar el efecto de distintas frases de activacion.
+- Experimentacion educativa con difusion: usar los checkpoints DDPM de Fashion-MNIST para estudiar la evolucion del loss (de 0,04920 en la epoca 5 a 0,04221 en la epoca 30) y comprender el proceso de entrenamiento de un DDPM desde cero en CPU.
+- Generacion de sprites para prototipos de videojuegos: el checkpoint ddpm_pixel_sprites/epoch_050.pt produce sprites RGB de 32x32 convergidos, utiles como placeholders o assets de baja resolucion en demos.
+- Estilizado de ilustraciones con SDXL: cargar pokemon_sdxl_lora.safetensors con fuerza 0,8 y la trigger word "pokemon style illustration" para generar ilustraciones con estetica Pokemon en un pipeline de StableDiffusionXLPipeline.
+- Creacion de arte promocional de tematica gaming: el adaptador lol_splash_sdxl_lora.safetensors (fuerza 0,8, trigger "league champion splash art") permite generar composiciones tipo splash art de campeones para maquetas o fan art.
+- Filtrado y preprocesado de estilo anime: anime_sdxl_lora.safetensors (fuerza 0,75, trigger "anime cel shading style") sirve para generar referencias de cel shading en flujos de trabajo de animacion o ilustracion.
+- Reproducibilidad de experimentos: descargar los pesos con el comando hf download indicado permite replicar los resultados del proyecto Daedalus sin reentrenar, util para validar pipelines de investigacion.
+- Benchmarking de adaptadores LoRA: comparar el efecto de distintas fuerzas de LoRA (0,75 frente a 0,8) y la presencia o ausencia de trigger word sobre la calidad de salida, tal como sugiere el desglose A/B del repositorio principal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de rendimiento son las perdidas MSE de entrenamiento de los DDPM de Fashion-MNIST:
+
+| Checkpoint | Epoca | MSE de entrenamiento |
+|---|---|---|
+| ddpm_fashion_full/epoch_005.pt | 5 | 0,04920 |
+| ddpm_fashion_full/epoch_010.pt | 10 | 0,04617 |
+| ddpm_fashion_full/epoch_020.pt | 20 | 0,04395 |
+| ddpm_fashion_full/epoch_030.pt | 30 | 0,04221 |
+
+No se proporcionan metricas como FID, IS ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- Etapa 1 (DDPM de ~3,9 M de parametros): inferencia viable en CPU; VRAM despreciable (por debajo de 1 GB) y ejecucion en cualquier GPU consumer.
-- Etapa 2 (LoRA sobre SDXL 1.0): requiere cargar el modelo base SDXL 1.0, aproximadamente 6,9 GB en fp16 solo para el UNet, mas el VAE y el text encoder. VRAM estimada de 8 a 12 GB en fp16 con optimizaciones, y 16 GB o mas sin ellas.
-- GPU recomendadas: RTX 3060 12 GB o superior para SDXL con LoRA; A100 o H100 para generacion por lotes a gran escala. El DDPM de etapa 1 funciona en cualquier GPU o incluso en CPU.
-- Cabe en GPU consumer: si, tanto el DDPM (cualquier GPU) como los LoRA SDXL (RTX 3060 12 GB en adelante con fp16).
-- Opciones de despliegue: diffusers para los LoRA sobre SDXL 1.0; los checkpoints `.pt` del DDPM requieren cargarse con PyTorch directamente (no hay formato GGUF ni conversion documentada a llama.cpp u Ollama, que no aplican a difusion).
-- Latencia y throughput: no disponibles.
+- Los checkpoints DDPM (~3,9 M de parametros) se ejecutan en CPU: el muestreo DDIM a 50 pasos tarda entre 3 y 10 segundos en una CPU convencional.
+- Los adaptadores LoRA requieren cargar SDXL 1.0 completo, por lo que necesitan una GPU con VRAM suficiente para SDXL en fp16 (el ejemplo usa torch.float16 y .to("cuda")).
+- GPU recomendadas para los LoRA: cualquier GPU con VRAM suficiente para SDXL en fp16; el autor entreno en Colab T4, lo que indica que una T4 es suficiente para entrenamiento e inferencia de estos adaptadores.
+- Cabe en GPU de consumo: si, una T4 (16 GB) es suficiente segun la experiencia de entrenamiento documentada; no se detallan requisitos para GPUs de gama mas baja.
+- Opciones de despliegue: diffusers (StableDiffusionXLPipeline con load_lora_weights y fuse_lora) para los LoRA; PyTorch directo (.pt) para los DDPM.
+- Latencia y throughput: solo se documenta el rango de 3 a 10 segundos por muestra DDIM en CPU para los DDPM; no hay datos de latencia para los LoRA en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mzloe/daedalus-models | DDPM from-scratch + LoRA SDXL | ~3,9 M (DDPM) / rango 16 (LoRA) | no aplica | MIT | Hugging Face, 0 descargas |
-| stabilityai/stable-diffusion-xl-base-1.0 | Difusion latent (UNet + VAE + text encoder) | ~3,5 B (UNet) | no aplica | CreativeML Open RAIL++-M | Hugging Face, ampliamente adoptado |
-| runwayml/stable-diffusion-v1-5 | Difusion latent | ~860 M (UNet) | no aplica | CreativeML Open RAIL-M | Hugging Face, muy extendido |
+| mzloe/daedalus-models (LoRA) | Adaptador LoRA rango 16 sobre SDXL 1.0 | adaptador (no modelo completo) | no aplica | MIT | Hugging Face, 91 descargas |
+| mzloe/daedalus-models (DDPM) | DDPM from-scratch | ~3,9 M | no aplica | MIT | Hugging Face, 91 descargas |
+| stabilityai/stable-diffusion-xl-base-1.0 | Modelo base de difusion | no disponible en la informacion | no aplica | no disponible en la informacion | Hugging Face (modelo base referenciado) |
+| madebyollin/sdxl-vae-fp16-fix | VAE para SDXL | no disponible en la informacion | no aplica | no disponible en la informacion | Hugging Face (dependencia referenciada) |
 
-La comparacion con SDXL 1.0 es directa porque los LoRA de Daedalus se aplican sobre ese modelo base: el repositorio no sustituye a SDXL, lo complementa. Frente a SD 1.5, el DDPM de etapa 1 es ordenes de magnitud menor y esta limitado a 32x32, por lo que no es un competidor en calidad de imagen general.
+No se dispone de datos de rendimiento comparativo (FID, similitud de estilo, etc.) entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no procesa texto como entrada mas alla de los prompts de difusion ni genera respuestas.
-- El DDPM de etapa 1 solo genera imagenes de 32x32 RGB; su calidad y diversidad son limitadas por el tamano del modelo y del dataset, no documentado.
-- Los LoRA de estilo dependen de SDXL 1.0 y de sus propias limitaciones (sesgos del dataset de entrenamiento de SDXL, problemas con texto en imagenes, manos y composiciones complejas).
-- Riesgo de sobreajuste a los estilos concretos (Pokemon, League of Legends, anime): pueden reproducir sesgos estilisticos y elementos protegidos por derechos de terceros; la licencia MIT del repositorio no exime del cumplimiento de derechos de autor de las franquicias referenciadas.
-- No hay evaluaciones publicadas, ni FID, ni comparaciones cuantitativas: la calidad real de los adaptadores no esta verificada.
-- Cero descargas y un solo like en el momento de la consulta: no hay evidencia de uso en produccion ni comunidad que valide los artefactos.
-- No se documentan hiperparametros de entrenamiento ni composicion del dataset, lo que dificulta la reproducibilidad.
-- Uso comercial permitido por la licencia MIT del repositorio, pero sujeto a la licencia del modelo base SDXL 1.0 y a los derechos de las franquicias cuyos estilos se imitan.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento, por lo que no debe evaluarse con benchmarks tipo MMLU o HumanEval.
+- Los DDPM generan exclusivamente imagenes de 32x32 (RGB o escala de grises), con calidad limitada a esa resolucion y a los datasets de entrenamiento (sprites y Fashion-MNIST).
+- Los adaptadores LoRA dependen de las trigger words; sin ellas, el autor advierte que los pesos infrarrendimiento y las puntuaciones caen de forma acusada.
+- Los LoRA se entrenaron sobre datasets especificos (Pokemon, splash art de League of Legends, anime), lo que limita su generalizacion fuera de esos estilos.
+- Riesgo de sesgos y alucinacion visual: no documentado en la informacion disponible; los datasets de origen pueden introducir sesgos de estilo y contenido.
+- Restricciones de licencia: el repositorio declara MIT, pero el uso comercial de los LoRA puede estar condicionado por las licencias de SDXL 1.0 y de los datasets de entrenamiento, que no se detallan.
+- El repositorio tiene un unico like y 91 descargas, lo que sugiere una validacion comunitaria muy limitada; no hay evidencia de uso en produccion.
+- Las fechas de creacion y actualizacion indicadas (diciembre de 2026) resultan anomalas y deben verificarse antes de citarlas.
+- No se documentan idiomas soportados ni cuantizaciones disponibles; el uso en fp16 es el unico formato ejemplificado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mzloe/daedalus-models
-- Proyecto Daedalus en GitHub: https://github.com/mzloe/daedalus
+- Repositorio Hugging Face: https://huggingface.co/mzloe/daedalus-models
+- Repositorio GitHub del proyecto: https://github.com/mzloe/daedalus
+- Notebooks de entrenamiento: https://github.com/mzloe/daedalus/tree/main/notebooks
+- Modelo base SDXL 1.0: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- VAE fp16 fix: https://huggingface.co/madebyollin/sdxl-vae-fp16-fix
+- Dataset Pokemon con captions: https://huggingface.co/diffusers/pokemon-gpt4-captions
+- Dataset Naruto BLIP captions: https://huggingface.co/lambdalabs/naruto-blip-captions

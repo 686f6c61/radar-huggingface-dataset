@@ -50,6 +50,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Challenge",
+      "metric": "Accuracy (normalised, 0-shot)",
+      "value": 29.35
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Challenge",
+      "metric": "Accuracy (0-shot)",
+      "value": 26.96
+    }
+  ],
   "sources": []
 }

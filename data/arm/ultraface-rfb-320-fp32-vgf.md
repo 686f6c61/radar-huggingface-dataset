@@ -2,113 +2,106 @@
 
 ## Resumen
 
-UltraFace RFB-320 FP32 VGF es una conversión del detector de rostros UltraFace RFB-320 original de Linzaer al formato Vulkan Graph Format (VGF), empaquetada por Arm para su ejecución sobre el backend Scenario Runner con una implementación compatible de Vulkan ML. No se ha reentrenado ni cuantizado el modelo: conserva los pesos, activaciones, entradas y salidas en FP32 del artefacto ONNX original, y añade correcciones de grafo (softmax de clases y centrado de anclas) para que el host pueda decodificar los offsets SSD y aplicar NMS.
+UltraFace RFB-320 FP32 VGF es una conversión del detector facial UltraFace RFB-320 original de Linzaer al formato Vulkan Graph Format (VGF), publicada por Arm. No se trata de un modelo nuevo ni reentrenado: es el mismo artefacto ONNX en FP32, convertido mediante Torch-MLIR y TOSA para ejecutarse sobre Scenario Runner con una implementación de Vulkan ML, en lugar de ONNX Runtime. El objetivo es permitir a desarrolladores explorar la ejecución de modelos de visión en sistemas compatibles con Vulkan, especialmente en el entorno edge-linux de Arm.
 
-El modelo resuelve la detección de rostros en entornos de borde (edge), con una entrada fija de `[1, 3, 240, 320]` y un tamaño de solo 1,137 MiB. Su relevancia actual es acotada y experimental: sirve como referencia para desarrolladores que quieran explorar la ejecución de grafos VGF sobre Vulkan en sistemas compatibles, no como un modelo listo para producción. El paquete no incluye mediciones de latencia, throughput ni precisión de dataset para esta exportación concreta; las métricas publicadas en el repositorio de origen corresponden a los artefactos ONNX FP32 e INT8 sobre Raspberry Pi 5 y no son extrapolables a este VGF.
+El modelo resuelve detección de rostros en imágenes con una arquitectura SSD ligera basada en bloques RFB (Receptive Field Block), con una entrada fija de `[1, 3, 240, 320]` y un tamano de pesos de solo 1,137 MiB. Es relevante en el contexto de despliegue en dispositivos de borde con aceleración gráfica, donde el stack Vulkan ML de Arm busca ofrecer una alternativa a los runtimes de inferencia tradicionales.
 
-La ficha se basa únicamente en la información del repositorio y de la model card; cualquier dato no documentado se marca explícitamente como no disponible.
+La ficha describe un artefacto experimental: la precisión sobre datasets y el rendimiento en hardware no han sido medidos para esta exportación concreta, y el autor remite a las métricas del repositorio ONNX original. Cualquier uso en producción requiere reevaluación sobre datos propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red detectora de rostros tipo SSD ligera con módulo RFB (Receptive Field Block), exportada a grafo VGF; arquitectura de red neuronal convolucional |
-| Parametros totales | no disponible (el paquete no declara recuento de parametros; el tamaño del artefacto es de 1,137 MiB en FP32) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión, sin contexto textual) |
-| Tipos de cuantizacion | FP32 únicamente en este paquete; el repositorio de origen incluye además un artefacto INT8 que no se usó para esta conversión |
-| Idiomas soportados | no disponible (modelo de detección de rostros, independiente del idioma) |
+| Arquitectura | SSD con bloques RFB (Receptive Field Block), basada en UltraFace RFB-320 |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | FP32 únicamente en este export; el repositorio origen ofrece también un artefacto INT8 optimizado |
+| Idiomas soportados | no disponible (no aplica; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | VGF (`.vgf`) con pesos, activaciones, entradas y salidas en FP32; el origen es ONNX FP32 |
-
-Otros datos técnicos relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Forma de entrada | `[1, 3, 240, 320]` (NCHW) |
-| Backend de ejecución | Scenario Runner con implementación compatible de Vulkan ML o capa de emulación |
+| Formato de pesos | VGF (`.vgf`), FP32 |
+| Forma de entrada | `[1, 3, 240, 320]` |
+| Tamano del modelo | 1,137 MiB |
+| Backend de ejecución | Scenario Runner con Vulkan ML (o capa de emulación) |
 | Modelo base | ultraface-rfb-320 (Linzaer) |
-| Herramientas de conversión | model-converter 0.11.0, Torch-MLIR 20260401.769, ONNX 1.23.2 |
-| SHA-256 origen (ONNX) | `360f8c2d9c070f0a8d28b2bf6b3a3ec5ad69625618796f049908522e2275cd4a` |
-| SHA-256 VGF | `665e3f0ef67ea93a0b21c8acf3d33604ef4c3f82bd61860887beb35f5adba471` |
-| Python requerido | 3.12 |
 
 ## Arquitectura y entrenamiento
 
-UltraFace RFB-320 es un detector de rostros de una sola etapa basado en SSD con un módulo RFB que amplía el campo receptivo efectivo mediante convoluciones dilatadas multirama, lo que permite mantener un coste computacional bajo con una resolución de entrada reducida de 240x320 píxeles. El modelo original fue desarrollado por Linzaer y entrenado sobre datos de rostros; esta ficha no dispone de detalles sobre el número de tokens, la composición exacta del dataset ni el uso de RLHF o DPO, que no aplican a un detector visual de este tipo.
+El modelo subyacente es UltraFace RFB-320, un detector de rostros de tipo single-shot detector (SSD) con backbone ligero y bloques RFB que amplían el campo receptivo efectivo sin incrementar sustancialmente el coste computacional. La entrada es una imagen RGB de 240x320 píxeles y la salida son cajas delimitadoras con puntuaciones de clase, que el host decodifica aplicando los offsets SSD y supresión no máxima (NMS).
 
-La conversión realizada por Arm no modifica los pesos: parte del artefacto ONNX FP32 original en la revisión `dd894b3db6ac5ac2bcff20e5cab96b40a4402855` y lo transforma mediante la cadena Original FP32 ONNX → Torch-MLIR → TOSA → VGF. El grafo resultante incorpora el softmax de clases y las correcciones de centrado de anclas para que el host pueda decodificar los offsets SSD y aplicar NMS. El proveedor reporta comprobaciones de humo numéricas (foto/negro/foto) y una reconstrucción de conversión byte a byte idéntica fechada el 2026-10-21. No se aplicó cuantización ni reentrenamiento.
+Esta exportación no implica reentrenamiento ni cuantización: los pesos FP32 originales se mantienen intactos. La conversión sigue la ruta ONNX FP32 → Torch-MLIR → TOSA → VGF, realizada con model-converter 0.11.0, Torch-MLIR 20260401.769 y ONNX 1.23.2. El grafo VGF incorpora correcciones de softmax de clase y de centrado de anclas para que la decodificación SSD en el host sea correcta. El autor reporta una reconstrucción byte a byte idéntica de la conversión el 2026-10-21, con SHA-256 del origen `360f8c2d...75cd4a` y del VGF `665e3f0e...dba471`. No se dispone de información sobre el dataset de entrenamiento original en la documentación proporcionada.
 
 ## Capacidades
 
-- Detección de rostros en imágenes: el modelo localiza caras y devuelve cajas delimitadoras con puntuaciones de clase, con decodificación SSD y NMS realizadas en el host.
-- Entrada de imagen de resolución fija de 240x320 píxeles, adecuada para pipelines de visión en borde con requisitos de memoria muy bajos.
-- Ejecución sobre Vulkan ML mediante Scenario Runner, lo que permite desplegar el grafo en sistemas con soporte Vulkan o con la capa de emulación de Arm.
-- Preprocesado y postprocesado incluidos: el paquete incorpora `example.py` con preprocesado de imagen, ejecución del VGF, postprocesado de detecciones y visualización.
-- Contrato de tensores documentado en `config.yaml` (tensor de referencia, preprocesado y postprocesado).
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, capacidades de agente ni soporte multilingüe: es exclusivamente un detector de rostros.
+- Detección de rostros en imágenes RGB con resolución de entrada fija de 240x320.
+- Salida de cajas delimitadoras con puntuaciones de confianza, decodificadas en el host mediante offsets SSD y NMS.
+- Ejecución sobre Vulkan ML a través de Scenario Runner, orientada a sistemas edge-linux de Arm.
+- Inclusión de softmax de clase y corrección de centro de anclas dentro del grafo VGF.
+- Paquete autocontenido con ejemplo de preprocesado, ejecución, postprocesado y visualización (`example.py`), contrato de tensores (`config.yaml`) y metadatos de catálogo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un modelo de visión.
+- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la detección facial.
 
 ## Casos de uso
 
-- Detección de rostros en dispositivos de borde: el modelo se ejecutaría sobre un sistema Linux de borde con Vulkan ML para localizar caras en flujos de cámara, aprovechando su tamaño de 1,137 MiB y su entrada de baja resolución para minimizar el consumo de memoria.
-- Prototipado de pipelines VGF: sirve como referencia para validar la cadena de conversión ONNX → Torch-MLIR → TOSA → VGF y comprobar que Scenario Runner ejecuta correctamente un grafo con correcciones de softmax y anclas.
-- Evaluación de la capa de emulación Vulkan de Arm: permite verificar la instalación y configuración de la capa de emulación en Linux antes de portar modelos mayores, usando `example.py` como prueba de humo funcional.
-- Control de presencia o conteo de personas: integrado en un pipeline de visión que reciba fotogramas de una cámara IP, el detector puede alimentar lógica de conteo o activación de eventos, siempre que se revalide su precisión sobre los datos propios del despliegue.
-- Anonimización de imágenes: las cajas de rostro devueltas pueden usarse para aplicar desenfoque o pixelado previo a la publicación de imágenes, en un flujo por lotes o en tiempo real con hardware compatible con Vulkan.
-- Investigación comparativa de formatos: útil para comparar el comportamiento numérico del VGF FP32 frente al ONNX FP32 de origen mediante las comprobaciones de humo foto/negro/foto documentadas, sin asumir equivalencia de rendimiento.
+- Detección de rostros en dispositivos de borde con GPU compatible con Vulkan: el modelo puede integrarse en pipelines de captura y análisis en tiempo real en placas Arm con soporte Vulkan ML, aprovechando su tamano reducido de 1,137 MiB.
+- Preprocesado para sistemas de reconocimiento facial: las cajas detectadas sirven como etapa previa de recorte y alineación antes de un modelo de embeddings faciales, con la ventaja de que la decodificación SSD y NMS se ejecutan en el host de forma controlada.
+- Analítica de presencia en cámaras de bajo consumo: adecuado para contar o localizar rostros en fotogramas de 240x320, un compromiso razonable entre coste y precisión para despliegues masivos en edge.
+- Prototipado y evaluación de la cadena Vulkan ML de Arm: el paquete incluye ejemplo ejecutable, contrato de tensores y checksums, lo que facilita validar la integración de Scenario Runner en un proyecto antes de adoptar modelos mayores.
+- Automatización de recortes en galerías de imágenes: procesado por lotes de fotografías para generar miniaturas centradas en rostros, usando la salida de detecciones en JSON que acompaña al paquete.
+- Verificación de pipelines de conversión: útil como caso de referencia para equipos que necesiten reproducir la ruta ONNX → Torch-MLIR → TOSA → VGF con sus propios modelos, dado que el autor publica recetas Docker y resultados verificados.
+- Control de calidad en aplicaciones de videollamada: detección de rostro para encuadre automático o comprobación de presencia, siempre que el hardware destino disponga de un driver Vulkan ML compatible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta exportación VGF. La model card indica explícitamente que el rendimiento y la precisión de dataset no se han medido para este paquete, y que las mediciones del repositorio de origen (ONNX FP32 e INT8 sobre Raspberry Pi 5) no son mediciones de este VGF. Tampoco se declaran latencia, throughput, memoria ni speedup para esta exportación.
+No se han publicado resultados de benchmarks en la informacion disponible para esta exportación VGF. El autor indica explícitamente que no se han medido latencia, throughput, memoria ni aceleración para este artefacto, y que las mediciones del repositorio ONNX original (FP32 e INT8 sobre Raspberry Pi 5) no son aplicables como métricas de este export. Tampoco se reporta precisión sobre dataset: solo se realizaron comprobaciones numéricas de humo (foto/negro/foto) frente a la entrada ONNX FP32 original.
 
-| Area | Resultado declarado |
+| Metrica | Resultado |
 |---|---|
-| Formato | VGF (`.vgf`), FP32 |
-| Backend | Scenario Runner con Vulkan ML compatible o capa de emulación |
-| Forma de entrada | `[1, 3, 240, 320]` |
-| Tamaño del modelo | 1,137 MiB |
-| Rendimiento VGF / precisión de dataset | No medido para esta exportación |
-| Validación de origen | Comprobaciones de humo numéricas foto/negro/foto reportadas por el proveedor y reconstrucción byte a byte idéntica |
+| Precision sobre dataset | no medida para este export |
+| Latencia | no medida para este export |
+| Throughput | no medida para este export |
+| Uso de memoria | no medido para este export |
+| Aceleración frente a ONNX | no medida para este export |
+| Validacion numerica | smoke tests foto/negro/foto reportados por el proveedor |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el artefacto FP32 ocupa 1,137 MiB, por lo que el peso de los tensores es mínimo y el consumo adicional depende de las activaciones y del backend Vulkan.
-- GPU recomendadas: cualquier GPU con soporte de Vulkan ML compatible con Scenario Runner; la model card no enumera modelos concretos (A100, H100, RTX 4090 u otros) ni confirma compatibilidad con ellos.
-- GPU de consumo: no se confirma que quepa en tarjetas de consumo concretas; el tamaño reducido del artefacto lo hace plausible, pero no hay validación publicada.
-- Opciones de despliegue: Scenario Runner (API experimental `scenario_runner` o `scenario_runner_py` para compilaciones desde fuente) sobre Vulkan ML o la capa de emulación de Arm; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; la model card advierte que las mediciones sobre emulación Vulkan no establecerían el rendimiento en hardware objetivo.
+- VRAM estimada: no disponible; el modelo pesa 1,137 MiB en FP32 y la entrada es de 240x320, por lo que la huella debería ser muy reducida, pero no se han publicado mediciones.
+- GPU recomendadas: no disponible; el requisito real es un sistema con implementación compatible de Vulkan ML o la capa de emulación de Arm.
+- Compatibilidad con GPU de consumo: no confirmada; depende de que el driver Vulkan ML del sistema esté soportado por Scenario Runner.
+- Opciones de despliegue: Scenario Runner (`scenario_runner` o `scenario_runner_py`) sobre Vulkan ML; el paquete incluye `pyproject.toml`, `uv.lock` y `.python-version` (Python 3.12) para reproducir el entorno.
+- Latencia y throughput: no disponibles para este export; el autor advierte que las mediciones sobre emulación Vulkan no establecerían el rendimiento en hardware objetivo.
+- Reproducción de la conversión: recetas Docker incluidas (`sh conversion/convert.sh ultraface`), con código de conversión bajo Apache-2.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| UltraFace RFB-320 FP32 VGF (este) | no disponible; artefacto de 1,137 MiB | Imagen `[1, 3, 240, 320]` | No medido para este VGF | MIT | Hugging Face (Arm) |
-| UltraFace RFB-320 ONNX (origen, FP32 e INT8) | no disponible | Imagen, misma resolución | Métricas publicadas sobre Raspberry Pi 5 en el repositorio de origen | MIT | Hugging Face (Arm) |
-| Ultra-Light-Fast-Generic-Face-Detector-1MB (Linzaer) | no disponible | Imagen | Métricas del repositorio original | MIT | GitHub |
+| Modelo | Parametros | Entrada | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| UltraFace RFB-320 FP32 VGF (este) | no disponible (1,137 MiB en FP32) | 240x320 | no aplica | MIT | VGF | Hugging Face, experimental |
+| UltraFace RFB-320 ONNX (Arm) | mismo modelo base | 240x320 | no aplica | MIT | ONNX FP32 e INT8 | Hugging Face, con benchmarks en Raspberry Pi 5 |
+| UltraFace RFB-320 original (Linzaer) | mismo modelo base | 240x320 | no aplica | MIT | PyTorch/ONNX | GitHub |
+| Otros detectores faciales ligeros (p. ej. RetinaFace mobile, BlazeFace) | no disponible en la informacion proporcionada | variable | no aplica | variable | variable | no disponible |
 
-No se dispone de datos de benchmarks comparables entre estas variantes dentro de la información proporcionada; la comparación se limita a formato, licencia y disponibilidad.
+La comparación relevante es entre el export VGF y el ONNX del mismo modelo base: comparten pesos y licencia, pero difieren en backend de ejecución y en la disponibilidad de métricas publicadas, que solo existen para el ONNX.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la etiqueta `experimental` y el uso de una API de Scenario Runner en estado experimental implican que la interfaz puede cambiar sin garantías de estabilidad.
-- Sin métricas de rendimiento ni de precisión para este VGF: cualquier decisión de producción exige reevaluar el modelo sobre datos propios, tal como indica la model card.
-- Validación limitada: la validación reportada consiste en comprobaciones de humo numéricas foto/negro/foto y una reconstrucción byte a byte idéntica, no una evaluación sobre dataset.
-- Dependencia de Vulkan: requiere un driver Vulkan ML compatible o la capa de emulación de Arm correctamente instalada y configurada; instalar solo las dependencias Python no configura el driver ni las capas.
-- Sesgos: no documentados en la información disponible; al ser un detector de rostros entrenado con un dataset no descrito en esta ficha, puede presentar sesgos demográficos no caracterizados.
-- Riesgo de falsos positivos y negativos: no cuantificado para esta exportación; la decodificación SSD y el NMS se ejecutan en el host, por lo que los umbrales deben calibrarse.
-- Alcance funcional restringido: no es un modelo de lenguaje ni un modelo multimodal general; no admite texto, tool calling ni agentes.
-- Licencia MIT: permite uso comercial, pero se recomienda conservar la atribución y revisar la licencia del modelo base de Linzaer, también MIT.
-- Sin soporte documentado de cuantización en este paquete: solo se distribuye FP32; el artefacto INT8 del repositorio de origen no forma parte de esta conversión.
+- Modelo experimental: el autor lo etiqueta como experimental y orientado a exploración de VGF, no a producción sin validación previa.
+- Sin métricas de precisión sobre dataset para este export; solo hay smoke tests numéricos frente al ONNX FP32 original.
+- Sin mediciones de latencia, throughput ni memoria en hardware objetivo; las cifras del repositorio ONNX no son trasladables.
+- Dependencia de un driver Vulkan ML compatible o de la capa de emulación de Arm; la emulación no refleja el rendimiento real.
+- Resolución de entrada fija de 240x320: rostros pequenos o muy alejados pueden no detectarse; no admite entradas de mayor resolución sin cambios en el pipeline.
+- Posibles sesgos heredados del dataset de entrenamiento original de UltraFace, no documentados en la información disponible.
+- Riesgo de falsos positivos y negativos inherente a un detector SSD ligero; requiere ajuste de umbrales y NMS sobre datos propios.
+- Licencia MIT permite uso comercial, pero el código de conversión se distribuye bajo Apache-2.0 y el modelo conserva la licencia MIT del origen; conviene conservar la atribución.
+- No apto para tareas de lenguaje, razonamiento, agentes ni procesamiento multilingüe.
+- El paquete incluye una imagen de muestra de Getty Images con atribución; su uso fuera del paquete puede estar sujeto a condiciones adicionales.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Arm/ultraface-rfb-320-fp32-vgf
-- Repositorio de origen ONNX en Hugging Face: https://huggingface.co/Arm/ultraface-rfb-320-onnx-raspberry
-- Artefacto ONNX FP32 original: https://huggingface.co/Arm/ultraface-rfb-320-onnx-raspberry/blob/dd894b3db6ac5ac2bcff20e5cab96b40a4402855/ultraface-rfb-320_raspberry_onnx_original.onnx
-- Rendimiento del modelo de origen: https://huggingface.co/Arm/ultraface-rfb-320-onnx-raspberry/blob/dd894b3db6ac5ac2bcff20e5cab96b40a4402855/README.md#performance
-- Registros de benchmark del origen: https://huggingface.co/Arm/ultraface-rfb-320-onnx-raspberry/tree/dd894b3db6ac5ac2bcff20e5cab96b40a4402855/benchmarks
-- Precisión del modelo de origen: https://huggingface.co/Arm/ultraface-rfb-320-onnx-raspberry/blob/dd894b3db6ac5ac2bcff20e5cab96b40a4402855/README.md#accuracy
+- Repositorio origen ONNX de Arm: https://huggingface.co/Arm/ultraface-rfb-320-onnx-raspberry
 - Modelo original de Linzaer: https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB
 - Licencia del modelo original: https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB/blob/master/LICENSE
-- Instalación de la capa de emulación Vulkan de Arm: https://arm.github.io/ai-ml-sdk-for-vulkan/installing.html
-- Documentación de Scenario Runner Python: https://arm.github.io/ai-ml-sdk-for-vulkan/scenario-runner/docs/in/python_api.html
+- Documentación de instalación del SDK de Arm para Vulkan: https://arm.github.io/ai-ml-sdk-for-vulkan/installing.html
+- Benchmarks del repositorio ONNX: https://huggingface.co/Arm/ultraface-rfb-320-onnx-raspberry/tree/dd894b3db6ac5ac2bcff20e5cab96b40a4402855/benchmarks

@@ -49,5 +49,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Learn Japanese for Free · JLPT N5–N1 Practice | Nihongo to Japan",
+      "url": "https://www.nihongotojapan.com/en",
+      "snippet": "Most popular 90 days US$9.99 365 days US$29.99 One-time payment, never renews automatically Become a Top Fan See the …Read more"
+    },
+    {
+      "title": "Japanese language - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Japanese_language",
+      "snippet": "Japanese language ... Japanese (日本語, Nihongo, Nippon-; [ɲihoŋɡo, ɲippoŋ-] ⓘ [2][3][4]) is the principal language of the Japonic …Read more"
+    },
+    {
+      "title": "NIHONGO eな - Portal for Learning Japanese",
+      "url": "https://nihongo-e-na.com/eng/",
+      "snippet": "This site introduces sites and ideas that we thought would be useful for learning Japanese on the internet."
+    }
+  ]
 }

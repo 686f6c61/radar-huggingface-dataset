@@ -2,134 +2,129 @@
 
 ## Resumen
 
-Freesia-300M es un modelo de embeddings de frases (sentence-embeddings) bilingüe japonés-inglés desarrollado por yasutoshi-lab. Convierte frases y documentos en vectores de 768 dimensiones destinados a tareas de recuperación de información (retrieval), similitud semántica (STS) y clasificación. El modelo tiene 291.823.184 parámetros (aproximadamente 292M) y una longitud máxima de entrada de 2.048 tokens, lo que lo sitúa en la categoría de modelos de embeddings de ~300M con soporte para contexto medio-largo.
+Freesia-300M es un modelo de embeddings de frases (sentence embeddings) bilingüe japonés-inglés desarrollado por yasutoshi-lab. Convierte frases y documentos en vectores densos de 768 dimensiones destinados a tareas de recuperación de información, similitud semántica y clasificación. El modelo tiene 291.823.184 parámetros reales (unos 292M según la model card) y una longitud máxima de entrada de 2.048 tokens.
 
-Su relevancia radica en la incorporación de dos mecanismos arquitectónicos propios: el Bloom gate, que aprende por cabeza de atención (336 en total) cuánto debe mirar hacia tokens posteriores, y el Petal Pooling, que agrega la salida de la última capa mediante 8 consultas aprendidas con cross-attention. El entrenamiento se realizó exclusivamente con datos abiertos (Wikipedia y FineWeb en japonés e inglés) más conjuntos sintéticos generados con LLM, en tres fases: preentrenamiento (~6B tokens), aprendizaje contrastivo débilmente supervisado y aprendizaje contrastivo supervisado.
+La relevancia del modelo no reside en su rendimiento —el propio autor advierte explícitamente que «la calidad como modelo de embeddings no es alta»— sino en su carácter de experimento arquitectónico abierto. Introduce dos innovaciones propias: Bloom gate, una compuerta por cabeza de atención que aprende cuánto debe mirar cada cabeza hacia tokens posteriores, y Petal Pooling, un mecanismo de agregación basado en 8 vectores de consulta entrenados que aplican cross-attention sobre la salida de la última capa.
 
-El propio autor advierte en la model card que se trata de un modelo con fines de investigación y que su rendimiento como modelo de embeddings «no es alto». Los benchmarks publicados lo confirman: queda por debajo de alternativas como ruri-v3-310m, embeddinggemma-300m o granite-embedding-311m en la mayoría de las tareas evaluadas, tanto en JMTEB-lite como en MTEB. Su interés es, por tanto, más arquitectónico y experimental que de producción.
+Se entrenó exclusivamente con datos de código abierto (Wikipedia y FineWeb) y datos sintéticos derivados de ellos, en tres fases: preentrenamiento (~6B tokens), aprendizaje contrastivo débilmente supervisado y aprendizaje contrastivo supervisado. La licencia es Apache 2.0 y los pesos están en safetensors en fp32. Es un modelo de investigación, no un componente listo para producción de alta exigencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only adaptado a embeddings (28 capas), con Bloom gate por cabeza de atención y Petal Pooling |
+| Arquitectura | Transformer encoder con Bloom gate en atención y Petal Pooling |
 | Parametros totales | 291.823.184 (~292M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (RoPE con θ=10.000, extendido con YaRN) |
-| Tipos de cuantizacion | No disponible (pesos publicados en fp32) |
-| Idiomas soportados | Japonés (ja), inglés (en) |
+| Longitud de contexto | 2.048 tokens (RoPE con YaRN) |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | Japonés (ja) e inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`model.safetensors`, fp32, ~1,17 GB) |
 
-Otras especificaciones: dimensión oculta 768, dimensión intermedia FFN 3.072, 12 cabezas de atención con dimensión de cabeza 64, q_norm y k_norm, activación SiLU (SwiGLU), vocabulario de 32.768 tokens con BPE byte-level, embeddings de 768 dimensiones con normalización L2. Tamaño del repositorio: 1,2 GB.
+Otros datos técnicos: 28 capas, dimensión oculta 768, dimensión intermedia FFN 3.072, 12 cabezas de atención con dimensión de cabeza 64, q_norm y k_norm, activación SiLU (SwiGLU), vocabulario de 32.768 tokens con BPE a nivel de byte, embeddings de 768 dimensiones con normalización L2.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 28 capas con atención multi-cabeza estándar (12 cabezas, dimensión 64) que incorpora normalización de consultas y claves (q_norm, k_norm) y activación SwiGLU. La innovación principal es el Bloom gate: cada una de las 336 cabezas de atención (28 capas × 12 cabezas) dispone de un logit aprendido que modula la atención hacia tokens posteriores mediante un factor g = 0,1 + 0,9 × sigmoid(bloom_logit), sumado como log(g) a las puntuaciones de atención sobre tokens futuros. Tras el entrenamiento, los valores de g oscilan entre 0,11 y 0,98 con media 0,39, de modo que algunas cabezas operan principalmente de forma causal y otras adoptan comportamiento bidireccional. Esto permite cierto grado de atención hacia adelante sin renunciar a la estructura decoder-only.
+La arquitectura es un transformer encoder de 28 capas con atención multi-cabeza estándar en lo esencial, pero con dos modificaciones. La primera, Bloom gate, añade a cada una de las 336 cabezas (12 cabezas × 28 capas) una compuerta escalar g que controla cuánto puede atender esa cabeza a tokens posteriores: se suma log(g) a las puntuaciones de atención sobre tokens futuros, con g = 0,1 + 0,9 × sigmoid(bloom_logit), de modo que g queda acotada entre 0,1 y 1. Tras el entrenamiento, los valores de g se distribuyen entre 0,11 y 0,98 con media 0,39, lo que indica que algunas cabezas operan en régimen casi causal y otras en régimen bidireccional. La segunda, Petal Pooling, sustituye el mean pooling clásico: 8 vectores de consulta entrenados aplican cross-attention sobre la salida de la última capa, y la media de ese resultado se suma al mean pooling convencional antes de normalizar.
 
-Para obtener el embedding final se emplea Petal Pooling: 8 vectores de consulta aprendidos aplican cross-attention sobre la salida de la última capa, y el promedio de ese resultado se suma al mean pooling de la salida de la última capa, normalizándose después con L2. El entrenamiento consta de tres etapas: preentrenamiento con aproximadamente 6B tokens de Wikipedia y FineWeb en japonés e inglés; aprendizaje contrastivo débilmente supervisado con pares consulta-documento sintéticos generados por LLM a partir de los documentos de preentrenamiento; y aprendizaje contrastivo supervisado con tripletas consulta-positivo-negativo y pares de clasificación temática, también sintéticos. No se menciona el uso de RLHF ni DPO.
+El entrenamiento se estructuró en tres etapas. El preentrenamiento usó aproximadamente 6.000 millones de tokens de Wikipedia y FineWeb en japonés e inglés (dataset `freesia-pt`). Después se aplicó aprendizaje contrastivo débilmente supervisado sobre pares consulta-documento sintéticos generados con un LLM a partir de los documentos de `freesia-pt` (`freesia-weak-cl`), y finalmente aprendizaje contrastivo supervisado con tripletas consulta-positivo-negativo y pares de clasificación temática (`freesia-supervised-cl`). El tokenizador se entrenó sobre el mismo corpus mixto de Wikipedia y FineWeb. No se documenta uso de RLHF ni DPO; el ajuste es puramente contrastivo.
 
 ## Capacidades
 
-- Generación de embeddings de frases y documentos de 768 dimensiones con normalización L2, aptos para búsqueda semántica y similitud.
-- Recuperación de información (retrieval) bilingüe japonés-inglés mediante instrucciones de tarea (`ja-retrieval`, `en-retrieval`).
-- Similitud semántica de frases (STS) con instrucciones `ja-sts` y `en-sts`.
-- Clasificación de texto por temática con instrucciones `ja-classification` y `en-classification`.
-- Soporte de instrucciones de tarea mediante chat template: el prefijo de instrucción se incluye en la atención pero se excluye del pooling.
-- Manejo de entradas de hasta 2.048 tokens con truncado configurable.
-- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio; es exclusivamente un modelo de extracción de características.
+- Generación de embeddings de frases y documentos en 768 dimensiones, normalizados L2.
+- Recuperación de información (retrieval) bilingüe japonés-inglés, con nombres de tarea dedicados: `ja-retrieval` y `en-retrieval`.
+- Similitud semántica de frases (STS) con tareas `ja-sts` y `en-sts`.
+- Clasificación de texto por temas con tareas `ja-classification` y `en-classification`.
+- Soporte de instrucciones por tarea mediante chat template: el prefijo de instrucción se incluye en la atención pero se excluye del pooling.
+- Manejo de documentos largos de hasta 2.048 tokens, con truncado por la derecha y sustitución del token EOS perdido por el último token.
+- No genera texto, no razona de forma autoregresiva, no soporta tool calling ni agentes y no tiene capacidades multimodales: es exclusivamente un modelo de extracción de características.
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus japoneses: indexar documentos y consultar con `task="ja-retrieval"` para recuperar pasajes relevantes; adecuado para bases documentales de hasta 2.048 tokens por fragmento, aunque con menor calidad que alternativas como ruri-v3-310m.
-- Búsqueda semántica en corpus ingleses: mismo flujo con `task="en-retrieval"`, útil en prototipos y experimentos académicos donde la licencia Apache 2.0 y el tamaño reducido facilitan el despliegue.
-- Detección de duplicados y near-duplicates: comparar embeddings de documentos con similitud coseno para deduplicar corpus bilingües antes de entrenar otros modelos.
-- Clasificación temática zero-shot por similitud: generar embeddings de etiquetas y de textos con `ja-classification` o `en-classification` y asignar la etiqueta más próxima, sin entrenamiento adicional.
-- Agrupamiento (clustering) de documentos: agrupar noticias, artículos o tickets de soporte por temática usando los embeddings normalizados y algoritmos como k-means.
-- Investigación sobre arquitecturas de embeddings: el Bloom gate y el Petal Pooling son mecanismos reproducibles y documentados, útiles para estudiar atención bidireccional en modelos decoder-only y estrategias de pooling aprendidas.
-- Servido de embeddings vía API compatible con OpenAI: el repositorio incluye un Dockerfile basado en vLLM (v0.34.0) con un plugin (`vllm_freesia/`) que expone `/v1/embeddings`, facilitando su integración en pipelines existentes.
+- Búsqueda semántica en corpus japoneses: indexar documentos con el modelo sin tarea especificada y consultar con `ja-retrieval`; adecuado para bases documentales de hasta 2.048 tokens por fragmento, aunque con nDCG@10 medio de 0,543 en JMTEB-lite conviene reservarlo a prototipos.
+- Búsqueda semántica en corpus ingleses: mismo flujo con `en-retrieval`; el rendimiento medio en MTEB es de 0,563, suficiente para experimentación y sistemas internos de baja exigencia.
+- Deduplicación y agrupación de documentos: usar `ja-sts` o `en-sts` para calcular similitud entre pares de textos y agrupar por umbral, aprovechando la correlación Spearman de 0,768 en japonés y 0,696 en inglés.
+- Clasificación temática de tickets o artículos: generar embeddings con `ja-classification` o `en-classification` y entrenar un clasificador lineal ligero encima; el modelo actúa como extractor de características congelado.
+- Recuperación aumentada (RAG) en prototipos bilingües: integrar el endpoint compatible con la API de embeddings de vLLM incluido en el repositorio para alimentar un almacén vectorial, aceptando que la calidad de recuperación está por debajo de alternativas como ruri-v3-310m.
+- Investigación sobre mecanismos de atención: el código y los pesos permiten estudiar la distribución aprendida de las compuertas Bloom (media 0,39, rango 0,11-0,98) y evaluar el efecto de Petal Pooling frente a mean pooling en tareas controladas.
+- Evaluación comparativa de embeddings en japonés: usar los resultados publicados en JMTEB-lite y MTEB como línea base reproducible para experimentos académicos con datos exclusivamente abiertos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Métricas: nDCG@10 para retrieval y correlación de Spearman para STS. Entradas de hasta 512 tokens en las tareas cortas.
+Resultados publicados por el autor. Los valores de recuperación son nDCG@10 y los de STS, correlación de Spearman. Se comparan con modelos de ~300M que admiten 2.048 tokens o más.
 
-Japonés (JMTEB-lite):
+**Japonés (JMTEB-lite)**
 
 | Tarea | Tipo | Freesia-300M | ruri-v3-310m | gemma-300m | granite-311m-r2 | arctic-m-v2.0 | gte-base |
 |---|---|---:|---:|---:|---:|---:|---:|
-| JAQKET | Retrieval | 0,418 | 0,739 | 0,654 | 0,473 | 0,452 | 0,437 |
-| Mr.TyDi | Retrieval | 0,389 | 0,620 | 0,568 | 0,578 | 0,561 | 0,613 |
-| JaGovFaqs-22k | Retrieval | 0,630 | 0,772 | 0,722 | 0,714 | 0,643 | 0,622 |
-| MIRACL | Retrieval | 0,484 | 0,708 | 0,665 | 0,641 | 0,599 | 0,659 |
-| JaCWIR | Retrieval | 0,794 | 0,841 | 0,853 | 0,808 | 0,818 | 0,785 |
+| JAQKET | Recuperación | 0,418 | 0,739 | 0,654 | 0,473 | 0,452 | 0,437 |
+| Mr.TyDi | Recuperación | 0,389 | 0,620 | 0,568 | 0,578 | 0,561 | 0,613 |
+| JaGovFaqs-22k | Recuperación | 0,630 | 0,772 | 0,722 | 0,714 | 0,643 | 0,622 |
+| MIRACL | Recuperación | 0,484 | 0,708 | 0,665 | 0,641 | 0,599 | 0,659 |
+| JaCWIR | Recuperación | 0,794 | 0,841 | 0,853 | 0,808 | 0,818 | 0,785 |
 | JSTS | STS | 0,742 | 0,836 | 0,849 | 0,775 | 0,726 | 0,806 |
 | JSICK | STS | 0,794 | 0,780 | 0,771 | 0,801 | 0,807 | 0,800 |
-| Media retrieval | | 0,543 | 0,736 | 0,692 | 0,643 | 0,615 | 0,623 |
+| Media recuperación | | 0,543 | 0,736 | 0,692 | 0,643 | 0,615 | 0,623 |
 | Media STS | | 0,768 | 0,808 | 0,810 | 0,788 | 0,767 | 0,803 |
-| Media total | | 0,607 | 0,757 | 0,726 | 0,684 | 0,658 | 0,675 |
+| Media global | | 0,607 | 0,757 | 0,726 | 0,684 | 0,658 | 0,675 |
 
-Inglés (MTEB):
+**Inglés (MTEB)**
 
 | Tarea | Tipo | Freesia-300M | ruri-v3-310m | gemma-300m | granite-311m-r2 | arctic-m-v2.0 | gte-base |
 |---|---|---:|---:|---:|---:|---:|---:|
-| SciFact | Retrieval | 0,579 | 0,624 | 0,784 | 0,704 | 0,718 | 0,730 |
-| TREC-COVID | Retrieval | 0,573 | 0,675 | 0,763 | 0,692 | 0,804 | 0,571 |
-| SCIDOCS | Retrieval | 0,139 | 0,163 | 0,195 | 0,218 | 0,204 | 0,182 |
+| SciFact | Recuperación | 0,579 | 0,624 | 0,784 | 0,704 | 0,718 | 0,730 |
+| TREC-COVID | Recuperación | 0,573 | 0,675 | 0,763 | 0,692 | 0,804 | 0,571 |
+| SCIDOCS | Recuperación | 0,139 | 0,163 | 0,195 | 0,218 | 0,204 | 0,182 |
 | SICK-R | STS | 0,638 | 0,793 | 0,813 | 0,707 | 0,713 | 0,793 |
 | STS13 | STS | 0,713 | 0,842 | 0,858 | 0,824 | 0,774 | 0,855 |
 | STS15 | STS | 0,737 | 0,862 | 0,879 | 0,860 | 0,818 | 0,889 |
-| Media retrieval | | 0,430 | 0,488 | 0,580 | 0,538 | 0,575 | 0,494 |
+| Media recuperación | | 0,430 | 0,488 | 0,580 | 0,538 | 0,575 | 0,494 |
 | Media STS | | 0,696 | 0,832 | 0,850 | 0,797 | 0,768 | 0,846 |
-| Media total | | 0,563 | 0,660 | 0,715 | 0,668 | 0,672 | 0,670 |
+| Media global | | 0,563 | 0,660 | 0,715 | 0,668 | 0,672 | 0,670 |
 
-Japonés, recuperación de documentos largos (JMTEB-lite), entradas de 512 tokens:
+**Recuperación de documentos largos en japonés (JMTEB-lite)**
 
-| Tarea | Freesia-300M | ruri-v3-310m | gemma-300m | granite-311m-r2 | arctic-m-v2.0 | gte-base |
-|---|---:|---:|---:|---:|---:|---:|
-| MLDR | 0,304 | 0,358 | 0,340 | 0,291 | 0,282 | 0,315 |
-| NLP Journal (resumen→introducción) | 0,861 | 0,944 | 0,888 | 0,910 | 0,870 | 0,875 |
-
-Los resultados con entradas de 2.048 tokens no están completos en la información disponible.
+| Longitud máx. | Tarea | Freesia-300M | ruri-v3-310m | gemma-300m | granite-311m-r2 | arctic-m-v2.0 | gte-base |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 512 | MLDR | 0,304 | 0,358 | 0,340 | 0,291 | 0,282 | 0,315 |
+| 512 | NLP Journal (resumen→introducción) | 0,861 | 0,944 | 0,888 | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- Inferencia en fp32: los pesos ocupan aproximadamente 1,17 GB; con activaciones y overhead de runtime, se estima un consumo de VRAM de entre 2 y 3 GB, aunque no se publican cifras oficiales.
-- Cabe holgadamente en GPU de consumo: cualquier GPU con 4 GB o más de VRAM (RTX 3050, RTX 4060, RTX 3060, RTX 4090) puede ejecutar el modelo.
-- GPU de datacenter (A100, H100, L40S) no son necesarias para inferencia; solo tendrían sentido para indexar grandes corpus en paralelo.
-- Despliegue recomendado por el autor: Docker basado en vLLM v0.34.0 con el plugin `vllm_freesia/`, que sirve `/v1/embeddings` y calcula el Bloom gate mediante PyTorch SDPA (el kernel de atención estándar de vLLM no lo soporta).
-- Alternativas de despliegue (llama.cpp, Ollama, TGI): no disponibles de forma nativa, ya que requieren soporte para el Bloom gate y el Petal Pooling.
+- VRAM para inferencia: los pesos en fp32 ocupan ~1,17 GB; en fp16 serían ~0,58 GB. Con activaciones y overhead del servidor, cabe holgadamente en 2-4 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. Una RTX 3060, RTX 4060 o superior es suficiente; para lotes grandes, A100 o H100 no aportan ventaja significativa por el reducido tamaño del modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna (GTX 1660 6 GB en adelante).
+- Despliegue: el repositorio incluye un Dockerfile basado en vLLM v0.34.0 y un plugin `vllm_freesia/` que expone un endpoint `/v1/embeddings` compatible con la API de OpenAI. El plugin calcula la atención con SDPA de PyTorch porque el Bloom gate no se puede expresar con los kernels de atención estándar de vLLM. No se documentan soportes para llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | JMTEB-lite (total) | MTEB (total) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
+| Modelo | Parámetros | Contexto | JMTEB-lite (global) | MTEB (global) | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
 | Freesia-300M | ~292M | 2.048 | 0,607 | 0,563 | Apache 2.0 | Hugging Face |
-| ruri-v3-310m | ~310M | ≥2.048 | 0,757 | 0,660 | No disponible en la información | Hugging Face |
-| embeddinggemma-300m | ~300M | ≥2.048 | 0,726 | 0,715 | No disponible en la información | Hugging Face |
-| granite-embedding-311m-multilingual-r2 | ~311M | ≥2.048 | 0,684 | 0,668 | No disponible en la información | Hugging Face |
-| snowflake-arctic-embed-m-v2.0 | ~300M (categoría) | ≥2.048 | 0,658 | 0,672 | No disponible en la información | Hugging Face |
-| gte-multilingual-base | ~300M (categoría) | ≥2.048 | 0,675 | 0,670 | No disponible en la información | Hugging Face |
+| ruri-v3-310m | ~310M | ≥2.048 | 0,757 | 0,660 | No disponible en la información | Hugging Face (`cl-nagoya/ruri-v3-310m`) |
+| embeddinggemma-300m | ~300M | ≥2.048 | 0,726 | 0,715 | No disponible en la información | Hugging Face (`google/embeddinggemma-300m`) |
+| granite-embedding-311m-multilingual-r2 | ~311M | ≥2.048 | 0,684 | 0,668 | No disponible en la información | Hugging Face (`ibm-granite/granite-embedding-311m-multilingual-r2`) |
 
-Freesia-300M es el menos competitivo del grupo en ambas medias globales. Destaca únicamente en JSICK (0,794, por delante de ruri-v3-310m y embeddinggemma-300m) y queda cerca en JaCWIR y NLP Journal. En retrieval japonés la brecha es notable (0,543 frente a 0,736 de ruri-v3-310m).
+Freesia-300M queda por debajo de las tres alternativas en la media global de ambos benchmarks, con una diferencia de entre 0,08 y 0,15 puntos en japonés y de entre 0,10 y 0,15 en inglés. Su ventaja es la licencia Apache 2.0 explícita y la transparencia total sobre datos y arquitectura; sus alternativas directas no publican licencia en la información disponible, por lo que conviene verificarla antes de un uso comercial.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que es un modelo de investigación entrenado solo con datos abiertos y que su rendimiento como modelo de embeddings «no es alto».
-- Rendimiento inferior a alternativas del mismo tamaño en la práctica totalidad de benchmarks publicados; no recomendable para producción sin evaluación previa en el dominio objetivo.
-- Sesgos potenciales derivados de Wikipedia y FineWeb (sesgo de cobertura, sobrerrepresentación de ciertos temas y registros), no cuantificados en la información disponible.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí puede producir similitudes espurias en dominios alejados de los datos de entrenamiento.
-- Los datos de entrenamiento contrastivo son sintéticos y generados por LLM, lo que puede introducir artefactos o sesgos del modelo generador.
-- Contexto limitado a 2.048 tokens; entradas más largas se truncan por la derecha, con sustitución del último token por EOS en el plugin de vLLM.
-- Solo soporta japonés e inglés; el rendimiento en otros idiomas no está evaluado.
-- El uso correcto exige pasar las entradas en formato `messages` con `chat_template_kwargs.task`; usar el campo `input` directamente altera los embeddings porque omite la instrucción y el token EOS final.
-- El Bloom gate no es compatible con los kernels de atención estándar de vLLM, lo que limita las opciones de despliegue y optimización.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías de calidad para producción.
+- El propio autor declara que el rendimiento como modelo de embeddings «no es alto» y que se trata de un modelo de investigación entrenado solo con datos abiertos.
+- Rendimiento notablemente inferior a alternativas del mismo tamaño: 0,607 frente a 0,757 de ruri-v3-310m en la media global de JMTEB-lite.
+- Ventana de contexto limitada a 2.048 tokens; los textos más largos se truncan por la derecha y el plugin sustituye el EOS perdido por el último token, lo que puede degradar la representación de documentos largos.
+- Solo japonés e inglés; no se documenta soporte para otras lenguas, incluido el castellano.
+- El uso correcto exige pasar las entradas en formato `messages` con el chat template aplicado; si se envía texto plano en el campo `input`, el prefijo de instrucción y el EOS no se añaden y el embedding cambia.
+- Las tareas de consulta deben declararse con el nombre correcto (`ja-retrieval`, `en-retrieval`, `ja-sts`, `en-sts`, `ja-classification`, `en-classification`); los documentos no llevan tarea.
+- El Bloom gate impide usar los kernels de atención estándar de vLLM, lo que limita el despliegue al plugin incluido y a PyTorch SDPA.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de recuperaciones irrelevantes por la baja calidad del espacio de embeddings.
+- Sesgos conocidos: no documentados en la información proporcionada; al entrenarse solo con Wikipedia y FineWeb, es previsible un sesgo hacia registros enciclopédicos y web.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías de rendimiento en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yasutoshi-lab/Freesia-300M
-- Dataset del tokenizer: https://huggingface.co/datasets/yasutoshi-lab/freesia-tokenizer-pt
+- Dataset del tokenizador: https://huggingface.co/datasets/yasutoshi-lab/freesia-tokenizer-pt
 - Dataset de preentrenamiento: https://huggingface.co/datasets/yasutoshi-lab/freesia-pt
 - Dataset de aprendizaje contrastivo débil: https://huggingface.co/datasets/yasutoshi-lab/freesia-weak-cl
 - Dataset de aprendizaje contrastivo supervisado: https://huggingface.co/datasets/yasutoshi-lab/freesia-supervised-cl

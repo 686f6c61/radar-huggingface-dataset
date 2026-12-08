@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Jurema-7B-LGPD-ONNX-genai-int4-S1S2 es una conversión a ONNX Runtime GenAI con cuantización INT4 del modelo base Jurema-br/Jurema-7B, publicada por el usuario eduardoworrel. El modelo está especializado en clasificación de texto y, por los tags y el nombre, orientado a tareas relacionadas con políticas de privacidad y cumplimiento de la LGPD (Lei Geral de Proteção de Dados, la normativa brasileña de protección de datos), con etiquetas que sugieren un esquema de clasificación S1/S2. El pipeline declarado en Hugging Face es text-classification, no generación de texto.
+Jurema-7B-LGPD-ONNX-genai-int4-S1S2 es una distribucion cuantizada y empaquetada para inferencia local del modelo base Jurema-br/Jurema-7B, publicada por el usuario eduardoworrel. El modelo se presenta como una adaptacion orientada a clasificacion de texto en el ambito de la privacidad de datos y la LGPD (Lei Geral de Protecao de Dados, la normativa brasilena de proteccion de datos), con una arquitectura de "doble sistema" (system-1 / system-2) y una cabeza de decision tipada (decision-head) que produce salidas estructuradas.
 
-La relevancia de esta ficha es doble: por un lado, ilustra el flujo de despliegue de un modelo de 7B en formato ONNX INT4 pensado para ejecución en WebGPU y entornos ligeros mediante onnxruntime-genai; por otro, documenta un caso de especialización vertical (clasificación de textos legales o de privacidad en portugués e inglés). La información pública disponible es muy limitada y la mayoría de los detalles técnicos no están confirmados en la model card, por lo que se indican como no disponibles.
+Tecnicamente combina dos piezas: por un lado, los pesos del modelo base de 7B parametros convertidos a formato ONNX y cuantizados a int4 para ejecutarse con onnxruntime-genai, con soporte de aceleracion WebGPU; por otro, un envoltorio de inferencia (la libreria s1s2) que anade un mecanismo de razonamiento dual inspirado en los sistemas cognitivos rapido y lento, orientado a emitir decisiones tipadas en lugar de texto libre.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos. El tamaño del repositorio es de 4,8 GB, coherente con una cuantización INT4 de un modelo de aproximadamente 7 000 millones de parámetros más los artefactos de tokenizer y configuración de ONNX Runtime GenAI.
+Su relevancia es doble: demuestra un flujo completo de despliegue de un LLM de 7B en el navegador o en el borde mediante ONNX Runtime y WebGPU, y lo aplica a un dominio concreto y regulado como es el cumplimiento de la LGPD. La informacion publica disponible es escasa: no hay model card detallada, no se publican resultados de benchmarks y el acceso al repositorio esta restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Jurema-br/Jurema-7B; detalles no disponibles) |
-| Parametros totales | ~7B (por el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (modelo base Jurema-7B) con envoltorio de decision dual system-1/system-2; exportado a ONNX |
+| Parametros totales | 7B (heredados del modelo base Jurema-br/Jurema-7B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (formato ONNX Runtime GenAI) |
+| Tipos de cuantizacion | int4 (unica variante publicada en este repo) |
 | Idiomas soportados | portugues (pt), ingles (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (onnxruntime-genai), cuantizado a INT4 |
+| Licencia | cc-by-4.0 (modelo derivado); la licencia del modelo base debe verificarse por separado |
+| Formato de pesos | ONNX (runtime onnxruntime-genai) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del checkpoint Jurema-br/Jurema-7B a ONNX Runtime GenAI con cuantización INT4. La arquitectura subyacente corresponde al modelo base, presumiblemente un transformer decoder-only de ~7B parámetros, pero la model card de esta conversión no documenta la arquitectura interna, el número de capas, la dimensión oculta ni la ventana de contexto. Tampoco se especifican los datos de entrenamiento, el número de tokens vistos, la composición del corpus ni si hubo etapas de ajuste fino supervisado, RLHF o DPO.
+El modelo parte de Jurema-br/Jurema-7B, un transformer decoder-only de 7B parametros, del que este repositorio ofrece una conversion a ONNX cuantizada a int4 para su ejecucion con onnxruntime-genai. Sobre esa base, el paquete anade una capa de inferencia denominada s1s2 que implementa un esquema de "doble sistema": un modo rapido (system-1) para clasificacion directa y un modo lento (system-2) para razonamiento mas elaborado, con una cabeza de decision que emite etiquetas tipadas en lugar de texto generativo libre. Esta orientacion esta pensada para tareas de clasificacion de texto y decisiones estructuradas en el contexto de la LGPD.
 
-La innovación técnica principal de esta publicación es el propio pipeline de despliegue: el uso de onnxruntime-genai con cuantización INT4 y soporte de WebGPU permite ejecutar el modelo en navegador o en hardware con aceleración gráfica sin necesidad de CUDA, reduciendo el peso del artefacto a 4,8 GB. El sufijo S1S2 en el nombre sugiere un esquema de clasificación en dos niveles o dos etapas, pero no se detalla en la información proporcionada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base fue sometido a RLHF, DPO u otras fases de alineamiento. Tampoco se detalla la innovacion tecnica del envoltorio s1s2 mas alla de los tags del repositorio (dual-system, typed-decisions, decision-head). El soporte de WebGPU y el formato ONNX int4 son los elementos tecnicos mas relevantes para el despliegue.
 
 ## Capacidades
 
-- Clasificación de texto (pipeline declarado en Hugging Face: text-classification).
-- Especialización probable en textos de privacidad y cumplimiento de la LGPD, según los tags privacy-policy y lgpd.
-- Esquema de etiquetas S1/S2 sugerido por el nombre del modelo (no documentado).
-- Soporte bilingüe portugués-inglés.
-- Ejecución mediante ONNX Runtime GenAI con backend WebGPU.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- No se documentan capacidades de generación de código ni matemáticas; el pipeline declarado es de clasificación, no de generación.
+- Generacion de texto conversacional (pipeline text-generation) en portugues e ingles.
+- Clasificacion de texto orientada a dominio: evaluacion de cumplimiento y privacidad en el marco de la LGPD.
+- Razonamiento dual: modo system-1 (respuesta rapida) y system-2 (razonamiento extendido) segun la tarea.
+- Decisiones tipadas mediante una cabeza de decision, que devuelve etiquetas estructuradas en lugar de texto libre.
+- Inferencia local en navegador o borde mediante ONNX Runtime y WebGPU.
+- Capacidades de tool calling, agentes multi-paso, vision o audio: no disponible en la informacion publicada.
 
 ## Casos de uso
 
-- Clasificación de cláusulas de privacidad: el modelo puede etiquetar fragmentos de políticas de privacidad o contratos según el esquema S1/S2, ayudando a equipos de cumplimiento a triar documentos en portugués e inglés antes de la revisión humana.
-- Triaje de solicitudes de titulares de datos: en un flujo de atención al ciudadano bajo LGPD, el modelo puede clasificar comunicaciones entrantes para enrutarlas al equipo adecuado.
-- Moderación y etiquetado de contenido sensible: uso como clasificador auxiliar en pipelines de revisión de textos que puedan contener datos personales.
-- Despliegue en navegador o en el borde: gracias al formato ONNX INT4 con WebGPU, puede integrarse en aplicaciones web que necesiten clasificar texto localmente sin enviar datos a un servidor, lo que es coherente con un caso de uso de privacidad.
-- Análisis documental en estudios jurídicos: clasificación por lotes de contratos y avisos legales en portugués e inglés para organización de archivos.
-- Prototipado rápido de clasificadores verticales: al ser una conversión ONNX lista para onnxruntime-genai, sirve como base para experimentar con clasificación de textos legales en entornos con recursos limitados.
-- Evaluación de pipelines de cuantización: caso de estudio para medir la pérdida de calidad de un 7B al pasar a INT4 en tareas de clasificación.
+- Clasificacion de documentos de privacidad: el modelo puede etiquetar politicas de privacidad y avisos legales segun categorias relevantes para la LGPD, usando la cabeza de decision tipada para obtener salidas consistentes.
+- Triaje de solicitudes de titulares de datos: en un flujo de atencion al ciudadano, el modo system-1 clasifica rapidamente la solicitud (acceso, rectificacion, eliminacion) y el modo system-2 se reserva para casos ambiguos.
+- Revision de contratos y clausulas: deteccion de clausulas que puedan incumplir requisitos de proteccion de datos, con salida estructurada apta para su integracion en un sistema de gestion documental.
+- Despliegue en el navegador para entornos sensibles: al ejecutarse con ONNX Runtime y WebGPU, permite procesar texto en el propio dispositivo del usuario sin enviar datos a un servidor, lo que encaja con requisitos de minimizacion de datos.
+- Filtrado previo en pipelines de moderacion o compliance: clasificacion rapida de grandes volumenes de texto antes de escalar a revision humana o a un modelo mayor.
+- Prototipado de asistentes legales en portugues: generacion de borradores y respuestas conversacionales sobre obligaciones de la LGPD, con la ventaja de ejecucion local.
+- Integracion en aplicaciones de escritorio o moviles: el formato ONNX int4 reduce el peso del modelo y facilita su empaquetado en clientes ligeros.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 4,8 GB en INT4, por lo que se necesita al menos ese espacio en memoria o VRAM; se recomienda un margen adicional para el runtime y el contexto.
-- GPU recomendadas: no disponibles de forma específica; el tag webgpu indica compatibilidad con aceleración gráfica vía WebGPU, lo que incluye GPUs de consumo modernas con soporte de navegador.
-- GPU de consumo: por el tamaño INT4, es plausible que quepa en GPUs de consumo con 6-8 GB de VRAM, aunque no se confirma en la información disponible.
-- Opciones de despliegue: onnxruntime-genai (librería declarada), con backend WebGPU; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: al estar cuantizado a int4, el peso de los pesos ronda los 3,5-4 GB; el repositorio ocupa 4,8 GB en total. La VRAM necesaria para inferencia depende del runtime y del contexto, pero deberia situarse en el entorno de 5-6 GB con contexto moderado.
+- GPU recomendadas: cualquier GPU con soporte WebGPU para el modo navegador; en servidor, GPUs con al menos 8 GB de VRAM. No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Cabe en GPU de consumo: previsiblemente si, en tarjetas con 8 GB o mas de VRAM, dado el tamano int4; no confirmado por el autor.
+- Opciones de despliegue: onnxruntime-genai con backend WebGPU; otros runtimes (vLLM, llama.cpp, Ollama, TGI) no estan soportados por este paquete al no distribuirse en GGUF ni en safetensors.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Jurema-7B-LGPD-ONNX-genai-int4-S1S2 | ~7B (no confirmado) | no disponible | ONNX INT4 | CC-BY-4.0 | Clasificacion, bilingue pt/en, acceso gated |
-| Jurema-br/Jurema-7B (base) | ~7B | no disponible | safetensors (presumible) | no disponible | Modelo original del que deriva esta conversion |
-| Otros clasificadores legales pt/en | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativas publicadas en la informacion proporcionada |
+| Jurema-7B-LGPD-ONNX-genai-int4-S1S2 | 7B | no disponible | ONNX int4 | cc-by-4.0 | Enfoque LGPD, doble sistema, WebGPU |
+| Jurema-br/Jurema-7B (base) | 7B | no disponible | safetensors | verificar en el repo base | Modelo original sin cuantizar |
+| Otros 7B en ONNX int4 | 7B | variable | ONNX int4 | variable | Alternativas genericas de despliegue en navegador; sin enfoque LGPD |
+
+No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, contexto, datos de entrenamiento ni evaluación; la ficha se basa en metadatos y en el nombre del modelo.
-- El pipeline declarado es text-classification; no debe asumirse capacidad de generación de texto conversacional.
-- Riesgo de alucinación y de clasificación errónea en textos legales ambiguos; requiere validación humana en contextos de cumplimiento normativo.
-- Sesgos desconocidos: no se documenta ningún análisis de sesgo.
-- Cobertura lingüística limitada a portugués e inglés; el rendimiento en otros idiomas no está garantizado.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene verificar las condiciones del modelo base Jurema-br/Jurema-7B, cuya licencia no se detalla en la información disponible.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la automatización de descargas en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria.
-- El tag arxiv:2611.15302 hace referencia a un identificador de arXiv no verificable en la información proporcionada; no se debe citar como fuente sin comprobación.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar.
+- Sesgos conocidos: no documentados; al derivar de un modelo base entrenado principalmente en portugues e ingles, puede presentar sesgos linguisticos y culturales propios de esos datos.
+- Riesgo de alucinacion: presente como en cualquier LLM; la cabeza de decision tipada mitiga parcialmente el problema en tareas de clasificacion, pero no lo elimina.
+- Limitaciones de contexto e idioma: solo portugues e ingles; la longitud de contexto no esta documentada.
+- Licencia: el modelo derivado es cc-by-4.0, pero es imprescindible verificar la licencia del modelo base Jurema-br/Jurema-7B antes de un uso comercial.
+- Caveat de produccion: la cuantizacion int4 puede degradar la precision en tareas de clasificacion fina; conviene validar con un conjunto de evaluacion propio. El soporte de WebGPU depende del navegador y del dispositivo del usuario.
+- Documentacion escasa: no hay model card detallada ni resultados de evaluacion publicados, lo que dificulta estimar su calidad real.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eduardoworrel/Jurema-7B-LGPD-ONNX-genai-int4-S1S2
+- Hugging Face: https://huggingface.co/eduardoworrel/Jurema-7B-LGPD-ONNX-genai-int4-S1S2
 - Modelo base: https://huggingface.co/Jurema-br/Jurema-7B
-- ONNX Runtime GenAI: https://github.com/microsoft/onnxruntime-genai
-- WebGPU: https://www.w3.org/TR/webgpu/
-- Referencia arXiv citada en los tags (no verificada): https://arxiv.org/abs/2611.15302
+- Paper de referencia (segun tag arxiv): arxiv:2611.15302 (no verificable en la informacion disponible)
+- ONNX Runtime GenAI: no disponible en la informacion proporcionada
+- Repositorio de la libreria s1s2: no disponible en la informacion proporcionada

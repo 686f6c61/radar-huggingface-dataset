@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Faal1/twi-stt-wav2vec2 es un modelo de reconocimiento automatico del habla (ASR) basado en la arquitectura Wav2Vec2 con cabecera CTC, publicado por el usuario Faal1 en Hugging Face. Su objetivo es transcribir audio en twi (akan), una lengua hablada principalmente en Ghana, para la que existen muy pocos recursos de ASR de codigo abierto. El modelo cuenta con 964.692.130 parametros y un tamano de repositorio de 3,9 GB, con pesos en formato safetensors y compatibilidad con la libreria transformers.
+Faal1/twi-stt-wav2vec2 es un modelo de reconocimiento automatico del habla (ASR) para twi (akan), una lengua hablada principalmente en Ghana. Lo desarrolla el usuario Faal1 y se publica en Hugging Face bajo la libreria transformers con arquitectura Wav2Vec2 y cabecera CTC. El modelo resuelve la transcripcion de audio a texto en una lengua de bajos recursos, un caso donde la mayoria de sistemas ASR comerciales no ofrecen cobertura.
 
-La relevancia del modelo es doble: por un lado, cubre una lengua de bajos recursos y, por otro, lo hace con una arquitectura estandar (Wav2Vec2ForCTC) que se integra directamente en el ecosistema transformers. Sin embargo, su alcance es muy limitado: segun la model card, fue entrenado con clips cortos de un unico hablante, restringidos a palabras sueltas y a la frase "me tɔ <palabra>", y su vocabulario esta acotado a las palabras vistas en entrenamiento.
+El modelo cuenta con aproximadamente 964 millones de parametros en formato safetensors y un repositorio de 3,9 GB. Segun la model card, se entreno sobre clips cortos de un unico hablante, incluyendo palabras sueltas y frases breves del tipo "me tɔ <word>". Esta restriccion del corpus de entrenamiento condiciona fuertemente su comportamiento en produccion.
 
-Se trata, por tanto, de un modelo experimental o de demostracion mas que de un sistema listo para produccion. No se han publicado resultados de benchmarks, no consta licencia explicita y el numero de descargas y likes es cero en el momento de la consulta, lo que sugiere un uso muy incipiente.
+Su relevancia actual es la de un recurso experimental para la comunidad de lenguas africanas: aporta una base Wav2Vec2 CTC funcional para twi, aunque con un alcance muy limitado por el dominio de entrenamiento. No hay informacion publicada sobre licencia ni sobre resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
@@ -14,37 +14,40 @@ Se trata, por tanto, de un modelo experimental o de demostracion mas que de un s
 |---|---|
 | Arquitectura | Wav2Vec2 con cabecera CTC (Wav2Vec2ForCTC) |
 | Parametros totales | 964.692.130 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (clips de audio de menos de ~5 segundos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | twi (akan, codigo `tw`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana tipica de Wav2Vec2 de unos 10-25 s segun implementacion) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion generica via transformers/bitsandbytes, no documentada por el autor) |
+| Idiomas soportados | twi (akan, Ghana) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Frecuencia de muestreo de entrada | 16 kHz, mono |
+| Tamano del repositorio | 3,9 GB |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Wav2Vec2, un codificador convolucional seguido de un transformer que procesa representaciones latentes del audio, con una cabeza de clasificacion CTC para producir secuencias de tokens a partir de las activaciones. La entrada esperada es audio mono a 16 kHz. El modelo se carga mediante `Wav2Vec2ForCTC` y `Wav2Vec2Processor`, y el pipeline declarado es `automatic-speech-recognition`.
+El modelo emplea la arquitectura Wav2Vec2, un encoder convolucional seguido de un transformer que procesa representaciones latentes del audio, con una cabeza de clasificacion CTC para producir secuencias de tokens. Es el diseno estandar para ASR self-supervised fine-tuned, y en este caso se ha ajustado para el vocabulario del twi.
 
-Segun la model card, el entrenamiento se realizo sobre clips cortos de un unico hablante, compuestos por palabras sueltas y por la construccion "me tɔ <palabra>". No se especifican el numero de horas de audio, la composicion exacta del dataset, el uso de RLHF/DPO (no aplicable en ASR) ni innovaciones tecnicas adicionales. La model card indica que los clips de entrenamiento tenian el silencio recortado y estaban limitados en pico a aproximadamente 0,7, y recomienda replicar ese preprocesado en inferencia.
+Segun la model card, el entrenamiento se realizo sobre clips cortos de un unico hablante, generalmente por debajo de los cinco segundos, incluyendo palabras individuales y frases breves. No se especifican el numero de horas de audio, la composicion del dataset, ni si hubo etapas de preentrenamiento self-supervised sobre corpus multilingue. Tampoco se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La innovacion tecnica es limitada: se trata de un fine-tuning estandar de Wav2Vec2 para una lengua de bajos recursos.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en twi para clips cortos (por debajo de ~5 segundos).
-- Transcripcion de palabras sueltas incluidas en el vocabulario de entrenamiento.
-- Reconocimiento de la construccion "me tɔ <palabra>".
-- Salida CTC decodificada de forma greedy (`argmax` sobre los logits).
-- Integracion nativa con transformers y con el pipeline de ASR.
-- No se documenta soporte de tool calling, agentes, vision, audio adicional ni modo de razonamiento.
-- Capacidad multilingue limitada al twi; no se declaran otros idiomas.
+- Reconocimiento automatico del habla en twi a partir de audio mono a 16 kHz.
+- Transcripcion de palabras sueltas y frases breves (tipicamente menos de cinco segundos).
+- Salida mediante decodificacion CTC (argmax sobre logits), sin decodificador de lenguaje externo documentado.
+- Procesamiento de audio con preprocesado recomendado por el autor: recorte de silencios (trim) y normalizacion de pico a 0,7.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades multimodales mas alla del audio de entrada.
+- No se documenta modo thinking ni capacidades especiales adicionales.
 
 ## Casos de uso
 
-- Prototipado de ASR para twi: sirve como punto de partida para experimentar con reconocimiento de voz en una lengua de bajos recursos, cargandolo con `Wav2Vec2ForCTC` y evaluando su comportamiento sobre clips propios.
-- Investigacion en lenguas de bajos recursos: util como baseline o referencia inicial en estudios comparativos de ASR para akan/twi, dado lo escaso de los recursos disponibles.
-- Demostraciones y pruebas de concepto: permite montar una demo sencilla que transcriba palabras aisladas o la frase "me tɔ <palabra>" en un entorno controlado.
-- Fine-tuning posterior: al estar en formato transformers y safetensors, puede servir de inicializacion para reentrenar con un corpus mas amplio y multi-hablante.
-- Evaluacion de preprocesado de audio: su sensibilidad al recorte de silencio y a la normalizacion de pico permite usarlo para validar pipelines de preprocesado (librosa, recorte, escalado).
-- Docencia y experimentacion con CTC: adecuado para ilustrar el funcionamiento de una cabeza CTC sobre Wav2Vec2 en un caso real y acotado.
+- Transcripcion de palabras y frases aisladas en twi: util para construir un lexico o validar pronunciacion en herramientas de aprendizaje de la lengua, dado que el modelo se entreno explicitamente con clips cortos y palabras sueltas.
+- Prototipos de dictado de vocabulario basico: integrable en una app de ensenanza de twi para reconocer terminos concretos pronunciados por el usuario, siempre que el hablante y el ruido se parezcan a las condiciones de entrenamiento.
+- Investigacion en ASR de bajos recursos: sirve como punto de partida (baseline) para fine-tuning adicional con corpus mas amplios y multi-hablante, gracias a su formato estandar transformers.
+- Etiquetado asistido de corpus de audio corto: puede pre-anotar clips breves en twi para revision humana, acelerando la creacion de datasets mayores.
+- Pruebas de concepto en entornos educativos o de investigacion linguistica: permite demostrar un pipeline ASR completo (librosa, transformers, decodificacion CTC) sobre una lengua africana con recursos escasos.
+- Evaluacion comparativa de arquitecturas ASR: util como referencia Wav2Vec2 CTC frente a otros enfoques (Whisper fine-tuned, modelos multilingues) en tareas de twi, aunque con la cautela de su dominio restringido.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~965 M de parametros, en precision fp32 el modelo ocupa aproximadamente 3,9 GB; en fp16 alrededor de 1,9 GB. Estas cifras son estimaciones a partir del numero de parametros, no datos publicados.
-- GPU recomendadas: cualquier GPU con al menos ~4 GB de VRAM para fp32 o ~2 GB para fp16; una RTX 3060, RTX 4090, A100 o H100 son mas que suficientes para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas de VRAM.
-- Opciones de despliegue: transformers (referencia), y en principio cualquier runtime compatible con Wav2Vec2; no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp32): en torno a 3,8-4 GB solo para pesos, mas overhead de activaciones; aproximadamente 4-5 GB en total.
+- En fp16/bf16: alrededor de 2 GB para pesos, con un total estimado de 2,5-3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp32; una RTX 3060, RTX 4060, RTX 4090, A100 o H100 son mas que suficientes. El modelo es pequeno para estandares actuales.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas (GTX 1650 4 GB en adelante), y en CPU con latencia mayor.
+- Opciones de despliegue: transformers (PyTorch) de forma nativa; exportacion a ONNX para inferencia optimizada; integracion en servidores con FastAPI o Gradio; no se documenta soporte especifico para vLLM, TGI o llama.cpp (este ultimo no aplica a Wav2Vec2).
+- Latencia y throughput: no disponibles en la informacion proporcionada; para clips de menos de cinco segundos se espera inferencia en decenas o pocos cientos de milisegundos en GPU moderna, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Faal1/twi-stt-wav2vec2 | 964.692.130 | clips < ~5 s | twi | no disponible | Hugging Face |
-| Wav2Vec2 base (facebook/wav2vec2-base-960h) | ~95 M | audio variable | ingles | Apache 2.0 (segun el modelo original) | Hugging Face |
-| XLS-R (facebook/wav2vec2-xls-r-*) | 300 M - 2 B | audio variable | multilingue | no disponible en esta ficha | Hugging Face |
+| Faal1/twi-stt-wav2vec2 | 964,7 M | audio 16 kHz, clips cortos | twi | no disponible | Hugging Face, 45 descargas |
+| Wav2Vec2 base multilingual (ej. facebook/wav2vec2-large-xlsr-53) | ~317 M (base) / ~1,2 B (large) | audio 16 kHz | multilingue (incluye cobertura parcial de lenguas africanas) | Apache 2.0 (segun modelo base) | Hugging Face, ampliamente usado |
+| Whisper (small/medium) | 244 M / 769 M | audio 16 kHz, ventanas de 30 s | multilingue (twi no cubierto oficialmente) | MIT (segun OpenAI) | Hugging Face, OpenAI |
 
-No se dispone de datos de rendimiento comparativos para este modelo; la comparativa se limita a parametros, idioma y disponibilidad.
+La comparativa es orientativa: no hay datos de rendimiento publicados para el modelo de twi, y los modelos multilingues genericos no garantizan cobertura de twi. La ventaja del modelo de Faal1 es su especializacion linguistica; su desventaja, el dominio de entrenamiento muy restringido (un hablante, clips cortos).
 
 ## Limitaciones y advertencias
 
-- Entrenado con un unico hablante: la precision caera notablemente con otras voces.
-- Solo clips cortos (por debajo de ~5 segundos); el audio largo no esta soportado de forma fiable.
-- Vocabulario cerrado a las palabras vistas en entrenamiento; palabras fuera de ese conjunto no se reconoceran correctamente.
-- Sensible al ruido: la model card advierte de que las salas ruidosas degradan mucho la precision.
-- Requiere replicar el preprocesado de entrenamiento (recorte de silencio con `top_db=40` y normalizacion de pico a ~0,7) para obtener resultados comparables.
-- Riesgo de alucinacion y de transcripciones incorrectas fuera del dominio de entrenamiento.
-- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de usarlo en produccion.
-- Sin benchmarks publicados ni validacion externa; descargas y likes nulos en el momento de la consulta.
-- No apto como sistema de produccion sin un reentrenamiento o fine-tuning con datos representativos.
+- Entrenado con un unico hablante: la precision puede degradarse notablemente con otras voces, acentos o caracteristicas de genero y edad distintas.
+- Entrenado con clips cortos (por debajo de aproximadamente cinco segundos): no es fiable para grabaciones largas ni para habla continua.
+- Sensibilidad al ruido de fondo y a vocabulario no visto durante el entrenamiento.
+- Requiere audio mono remuestreado a 16 kHz y, segun el autor, recorte de silencios y normalizacion de pico; ignorar este preprocesado puede empeorar los resultados.
+- Riesgo de alucinacion y de transcripciones incorrectas fuera de la distribucion de entrenamiento; no debe usarse en produccion sin validacion humana.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribucion; conviene contactar con el autor antes de integrarlo en productos.
+- Sin benchmarks publicados: no es posible cuantificar su calidad frente a alternativas.
+- Cobertura limitada a twi; no soporta otras lenguas de Ghana ni cambio de idioma.
+- Modelo con muy poca adopcion (45 descargas, 0 likes): no hay evidencia de comunidad, mantenimiento ni validacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Faal1/twi-stt-wav2vec2
+- Hugging Face: https://huggingface.co/Faal1/twi-stt-wav2vec2
 - Documentacion de Wav2Vec2 en transformers: https://huggingface.co/docs/transformers/model_doc/wav2vec2
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- Documentacion de Wav2Vec2ForCTC: https://huggingface.co/docs/transformers/model_doc/wav2vec2#transformers.Wav2Vec2ForCTC
+- Paper original de Wav2Vec2 (Facebook AI): https://arxiv.org/abs/2006.11477
+- Libreria librosa (preprocesado de audio): https://librosa.org

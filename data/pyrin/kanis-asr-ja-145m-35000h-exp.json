@@ -1,0 +1,155 @@
+{
+  "schema": 2,
+  "id": "PyRin/kanis-asr-ja-145m-35000h-exp",
+  "slug": "pyrin-kanis-asr-ja-145m-35000h-exp",
+  "author": "PyRin",
+  "url": "https://huggingface.co/PyRin/kanis-asr-ja-145m-35000h-exp",
+  "created_at": "2026-12-08T13:16:10.000Z",
+  "updated_at": "2026-12-08T18:23:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "pytorch",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "kanis_asr_unet_rope_conformer_hybrid_rnnt_ctc",
+    "automatic-speech-recognition",
+    "speech",
+    "japanese",
+    "streaming-asr",
+    "rnnt",
+    "ctc",
+    "hybrid-rnnt-ctc",
+    "fastconformer",
+    "unet",
+    "rope",
+    "gqa",
+    "rglru",
+    "dcconv",
+    "from-scratch",
+    "experimental",
+    "ja",
+    "dataset:reazon-research/reazonspeech",
+    "dataset:google/fleurs",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 140741860,
+  "parameters_human": "140.7M",
+  "storage_bytes": 289652802,
+  "storage_human": "290 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JSUT)",
+      "metric": "CER Strict (Pass-2 Self Hybrid beam=16, no LM)",
+      "value": 11.86
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JSUT)",
+      "metric": "CER Flex (Pass-2 Self Hybrid beam=16, no LM)",
+      "value": 8.24
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JSUT)",
+      "metric": "CER Kana (Pass-2 Self Hybrid beam=16, no LM)",
+      "value": 4.4
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JSUT)",
+      "metric": "CER Strict (Pass-2 Self Hybrid beam=8, no LM)",
+      "value": 12.14
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JSUT)",
+      "metric": "CER Kana (Pass-2 Self Hybrid beam=8, no LM)",
+      "value": 4.65
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JVNV)",
+      "metric": "CER Strict (Pass-2 Self Hybrid beam=16, no LM)",
+      "value": 13.32
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JVNV)",
+      "metric": "CER Flex (Pass-2 Self Hybrid beam=16, no LM)",
+      "value": 8.53
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JVNV)",
+      "metric": "CER Kana (Pass-2 Self Hybrid beam=16, no LM)",
+      "value": 5.19
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JVNV)",
+      "metric": "CER Strict (Pass-2 Self Hybrid beam=8, no LM)",
+      "value": 13.66
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (JVNV)",
+      "metric": "CER Kana (Pass-2 Self Hybrid beam=8, no LM)",
+      "value": 5.54
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (FLEURS ja_jp)",
+      "metric": "CER Strict (Pass-2 Self Hybrid beam=16, no LM)",
+      "value": 11.07
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (FLEURS ja_jp)",
+      "metric": "CER Flex (Pass-2 Self Hybrid beam=16, no LM)",
+      "value": 10.17
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (FLEURS ja_jp)",
+      "metric": "CER Kana (Pass-2 Self Hybrid beam=16, no LM)",
+      "value": 6.91
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (FLEURS ja_jp)",
+      "metric": "CER Strict (Pass-2 Self Hybrid beam=8, no LM)",
+      "value": 11.19
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "asr-ja-bench v1.1 (FLEURS ja_jp)",
+      "metric": "CER Kana (Pass-2 Self Hybrid beam=8, no LM)",
+      "value": 6.81
+    }
+  ],
+  "sources": []
+}

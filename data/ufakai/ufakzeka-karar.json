@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 42,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 182494466,
   "parameters_human": "182.5M",
@@ -172,31 +172,5 @@
       "value": 0.479
     }
   ],
-  "sources": [
-    {
-      "title": "ufakai/ufakzeka-1 · Hugging Face",
-      "url": "https://huggingface.co/ufakai/ufakzeka-1",
-      "snippet": "ufakzeka-1 is a 151M parameter (182M with embeddings) Turkish language model trained from scratch by ufak AI on 13.5B tokens of openly licensed text, then instruction tuned for chat. It is the first model of the ufakzeka family and a proof of the full pipeline: data filtering, tokenizer, pretraining, post-training, evaluation and release, all for under $300 of compute and API spend."
-    },
-    {
-      "title": "ufakai/ufakzeka-1-base · Hugging Face",
-      "url": "https://huggingface.co/ufakai/ufakzeka-1-base",
-      "snippet": "ufakzeka-1 is a 151M parameter (182M with embeddings) Turkish language model trained from scratch by ufak AI on 13.5B tokens of openly licensed text. This is the base checkpoint: a plain Qwen3ForCausalLM with a 4,096 token context and no custom code, meant for continued pretraining, fine tuning and research. For chat use ufakai/ufakzeka-1."
-    },
-    {
-      "title": "GitHub - ufakai/ufakzeka: ufakzeka-1: a 151M parameter Turkish language ...",
-      "url": "https://github.com/ufakai/ufakzeka",
-      "snippet": "Small Turkish language models trained from scratch on openly licensed data, by ufak AI. The first model is ufakzeka-1, 151M parameters, pretrained on 13.5B tokens and fine-tuned for chat, for under $300 all in. It is a research model with measured limits, not an assistant. Read the model card before using it; the limits come first there."
-    },
-    {
-      "title": "ufak AI - GitHub",
-      "url": "https://github.com/ufakai",
-      "snippet": "Popular repositories ufakzeka Public ufakzeka-1: a 151M parameter Turkish language model trained from scratch by ufak AI Python 4"
-    },
-    {
-      "title": "ufakzeka-1 · ufakzeka",
-      "url": "https://ufakzeka.com/",
-      "snippet": "ufak AI&#x27;dan Türkçe dil modeli ufakzeka-1 Sıfırdan eğitilmiş, 151M parametreli Türkçe dil modeli. Ağırlıkları ve eğitim tarifi açık; Apache-2.0 lisanslı."
-    }
-  ]
+  "sources": []
 }

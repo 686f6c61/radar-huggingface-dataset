@@ -2,84 +2,92 @@
 
 ## Resumen
 
-Amoeba-2B es un modelo de lenguaje publicado en Hugging Face por el usuario leexamp bajo licencia Apache 2.0. Por el nombre se infiere que se trata de un modelo de aproximadamente 2.000 millones de parametros, una escala pensada para inferencia eficiente en hardware de consumo y despliegues con requisitos moderados de VRAM. El repositorio se creo el 25 de noviembre de 2026 y no registra descargas ni interacciones en el momento de redactar esta ficha.
+Amoeba-2B es un modelo de lenguaje de 2.516.756.480 parametros (aproximadamente 2,5 mil millones) desarrollado por el usuario leexamp y publicado en Hugging Face bajo licencia Apache-2.0. Forma parte de la denominada "Amoeba release" y esta construido sobre una arquitectura de tipo Llama, segun los tags del repositorio y la libreria transformers declarada. Su rasgo diferencial no es tanto el modelo base como el mecanismo asociado de decodificacion especulativa (Amoeba-DA) que el autor presenta junto a los pesos.
 
-La model card publicada es practicamente vacia: unicamente contiene la declaracion de licencia Apache 2.0, sin descripcion de arquitectura, datos de entrenamiento, tokenizador, idiomas soportados ni resultados de evaluacion. Tampoco se declara un pipeline o tarea concreta en los metadatos de Hugging Face, lo que impide confirmar si el modelo esta orientado a generacion de texto, embeddings u otra finalidad.
+El modelo se orienta a generacion de texto en entornos con recursos limitados, y su interes actual reside en la combinacion de un tamano pequeno (repo de 5,1 GB, pesos en safetensors) con una tecnica de aceleracion de inferencia que, segun la model card, alcanza un speedup de 2,015x (de 26,6 a 53,6 tokens por segundo) manteniendo la calidad downstream: 91,14% a 93,67% en una evaluacion de 79 preguntas y respuestas sin regresiones registradas. El autor es explicito en que la concordancia de tokens es de 0,734, por lo que reivindica preservacion de capacidad, no losslessness bit-exacta.
 
-Por tanto, esta ficha se limita a documentar los datos verificables del repositorio y a marcar explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria descargar los pesos y realizar una bateria de pruebas propia, dado que no existe documentacion tecnica de referencia.
+La relevancia practica es doble: por un lado ofrece un checkpoint pequeno y permisivo para despliegue en hardware modesto; por otro, documenta un estudio empirico completo (incluidos resultados negativos) en el repositorio de GitHub, lo que lo convierte en material util para quienes investigan decodificacion especulativa en modelos pequenos. No se dispone de informacion sobre composicion del dataset, numero de tokens de entrenamiento ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~2B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer tipo Llama (tag `llama`), con soporte de decodificacion especulativa Amoeba-DA |
+| Parametros totales | 2.516.756.480 (2,5 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, una arquitectura MoE, un modelo hibrido con componentes SSM o cualquier otra variante. Tampoco se documenta el tokenizador, el vocabulario, la funcion de activacion, el esquema de atencion ni el uso de tecnicas como RoPE, GQA o decodificacion especulativa.
+La model card identifica el modelo como parte de la familia Amoeba con base 2B y lo etiqueta como `llama`, lo que sugiere una arquitectura transformer decoder-only con los componentes habituales de esa familia (atención multi-cabeza, RoPE, capas feed-forward). El tag `speculative-decoding` y la referencia a Amoeba-DA indican que el release incluye un mecanismo de decodificacion especulativa orientado a acelerar la generacion, con un modelo borrador o cabezal asociado que propone tokens verificados por el modelo principal. El autor reporta una concordancia de tokens de 0,734 en el modelo de 2B.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, el uso de tecnicas de alineacion como RLHF, DPO o SFT, ni sobre procesos de filtrado o deduplicacion de datos. El autor no referencia papers, blogs tecnicos ni repositorios de entrenamiento asociados al modelo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni detalles sobre inicializacion o destilacion. La model card menciona explicitamente que el corpus "CCI3 dirty" no se utilizo en el entrenamiento liberado, lo que constituye una nota de procedencia pero no permite reconstruir la mezcla de datos. La innovacion tecnica destacable es el propio esquema Amoeba-DA, cuyo estudio empirico (incluyendo resultados negativos) se remite al paper alojado en el repositorio de GitHub.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por el autor; no hay documentacion que lo acredite.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; los metadatos de idioma no estan declarados.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto autoregresiva en ingles y otros idiomas no especificados (no se documenta la cobertura linguistica).
+- Aceleracion mediante decodificacion especulativa Amoeba-DA, con speedup declarado de 2,015x (26,6 a 53,6 tok/s).
+- Preservacion de capacidad downstream en tareas de pregunta-respuesta: 91,14% a 93,67% sobre 79 preguntas, sin regresiones.
+- Compatibilidad con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
+- No se documenta una ventana de contexto concreta ni capacidades multilingues verificadas.
 
 ## Casos de uso
 
-- Evaluacion interna de modelos pequenos: dado su presunto tamano de ~2B, podria emplearse como banco de pruebas para pipelines de inferencia en entornos con recursos limitados, siempre que se validen primero sus capacidades reales.
-- Prototipado de aplicaciones de texto: si el modelo resulta funcional, permitiria construir demos rapidas de generacion de texto en local antes de migrar a modelos mayores.
-- Experimentacion academica: util como objeto de estudio para analizar el comportamiento de modelos de escala reducida publicados sin documentacion tecnica.
-- Fine-tuning supervisado: la licencia Apache 2.0 facilita adaptar los pesos a dominios concretos, aunque se desconoce la calidad de la base.
-- Despliegue en hardware de consumo: si los pesos estan en un formato estandar, un modelo de ~2B podria caber en GPUs de gama media con cuantizacion, aunque no se confirma el formato disponible.
-- Comparativas de referencia: puede servir como linea base en estudios que comparen modelos de nueva publicacion frente a alternativas establecidas.
-
-En todos los casos, la ausencia de documentacion obliga a realizar una evaluacion empirica previa antes de considerar cualquier uso real.
+- Generacion de texto en produccion con latencia ajustada: el speedup de 2,015x reportado permite servir respuestas a mayor throughput en el mismo hardware, lo que resulta adecuado para APIs de texto con presupuesto de computo limitado.
+- Despliegue en hardware de consumo: con 2,5 B de parametros y pesos safetensors de 5,1 GB, el modelo puede ejecutarse en GPUs consumer de gama alta (por ejemplo, RTX 4090) y en configuraciones con cuantizacion una vez generados los pesos correspondientes.
+- Investigacion en decodificacion especulativa: el release incluye el estudio empirico de Amoeba-DA, por lo que sirve como banco de pruebas reproducible para medir speedups y concordancia de tokens en modelos pequenos.
+- Prototipado rapido de asistentes conversacionales: un checkpoint Apache-2.0 de este tamano permite iterar sobre prompts y flujos de dialogo sin costes de licencia ni infraestructura dedicada.
+- Evaluacion comparativa de tecnicas de aceleracion: al publicar resultados negativos y metricas de concordancia (0,734), el modelo facilita replicar experimentos frente a baselines no especulativos.
+- Fine-tuning ligero y adaptacion de dominio: el tamano y la licencia permisiva hacen viable el ajuste supervisado o LoRA sobre datasets propios en una sola GPU, aunque no se documentan recetas oficiales.
+- Educacion y demos: su huella de 5,1 GB permite incluirlo en entornos docentes o demos locales donde modelos de mayor tamano no caben.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado |
+|---|---|
+| Speedup Amoeba-DA | 2,015x (26,6 a 53,6 tok/s) |
+| Evaluacion QA (79 preguntas) | 91,14% a 93,67% |
+| Regresiones registradas | 0 |
+| Concordancia de tokens (2B) | 0,734 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; para un modelo de ~2B en FP16 se situaria en torno a 4-5 GB, y en cuantizacion de 4 bits en torno a 1,5-2 GB, pero son estimaciones teoricas no confirmadas por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria del formato de pesos publicado, que no se especifica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se indica si los pesos estan en safetensors, GGUF u otro formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 5-6 GB solo para pesos, mas overhead de activaciones y cache KV (no documentado).
+- VRAM estimada con cuantizacion de 8 bits: en torno a 3 GB; con 4 bits, en torno a 1,5-2 GB (estimaciones teoricas, no verificadas por el autor).
+- GPU recomendadas: A100 o H100 para serving de alta concurrencia; RTX 4090, RTX 3090 o similares para uso individual.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 8 GB o mas en fp16 y en tarjetas con 4-6 GB si se cuantiza.
+- Opciones de despliegue: transformers, text-generation-inference (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp u Ollama no se mencionan en la informacion disponible.
+- Latencia y throughput: 26,6 tok/s en modo base y 53,6 tok/s con Amoeba-DA, segun la model card (hardware de referencia no especificado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
-|---|---|---|---|---|---|
-| Amoeba-2B | no disponible (~2B por el nombre) | no disponible | Apache 2.0 | Practicamente inexistente | Repositorio en HF sin descargas |
-| Alternativas de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Amoeba-2B | 2,5 B | no disponible | Apache-2.0 | Decodificacion especulativa Amoeba-DA, speedup 2,015x |
+| Alternativas de ~2-3 B | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con modelos de la misma categoria. La falta de especificaciones publicadas del modelo impide contrastar parametros, contexto, rendimiento o formatos frente a alternativas consolidadas.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion, lo que impide validar su comportamiento.
-- Riesgo elevado de alucinacion y comportamientos impredecibles: sin datos de alineacion ni evaluaciones, no se puede garantizar la calidad de las respuestas.
-- Sesgos desconocidos: al no documentarse la composicion del corpus de entrenamiento, no es posible identificar sesgos de genero, etnicos, culturales o linguisticos.
-- Idiomas no declarados: se desconoce si el modelo soporta castellano u otros idiomas distintos del ingles.
-- Sin garantias de produccion: no hay evidencia de estabilidad, seguridad ni robustez suficiente para desplegarlo en entornos productivos.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles reclamaciones derivadas de sus salidas.
-- Repositorio sin actividad: cero descargas y cero likes en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
-- Formato de pesos no confirmado: no se puede asegurar la compatibilidad con frameworks de inferencia habituales sin inspeccionar los archivos del repositorio.
+- La concordancia de tokens de 0,734 implica que la salida con Amoeba-DA no es identica a la del modelo base; el autor reivindica preservacion de capacidad, no losslessness bit-exacta.
+- No se documentan sesgos conocidos, pero al no especificarse la composicion del dataset ni los idiomas, no es posible evaluar sesgos linguisticos o culturales.
+- Riesgo de alucinacion inherente a modelos de 2,5 B, sin datos de evaluacion de factualidad.
+- Longitud de contexto no disponible: no se puede garantizar el comportamiento en conversaciones largas o documentos extensos.
+- Idiomas soportados no disponibles; el uso en castellano no esta verificado.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni documenta procedencia completa de los datos de entrenamiento (solo indica que no uso el corpus CCI3 dirty).
+- El modelo tiene 45 descargas y 0 likes en el momento de la ficha, por lo que la validacion comunitaria es practicamente inexistente.
+- No se documentan recetas de cuantizacion oficiales; las estimaciones de VRAM son teoricas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/leexamp/Amoeba-2B
+- Hugging Face: https://huggingface.co/leexamp/Amoeba-2B
+- Repositorio GitHub del release Amoeba: https://github.com/leexamp/Amoeba
+- Paper (referenciado en el repositorio GitHub, no se proporciona URL directa): no disponible

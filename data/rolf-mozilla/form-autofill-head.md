@@ -2,84 +2,78 @@
 
 ## Resumen
 
-`form-autofill-head` es una cabeza de clasificación (fusion head) en fp32 diseñada para complementar al codificador TinyBERT `rolf-mozilla/form-autofill-embed` dentro del sistema de autocompletado de formularios de Firefox. No es un modelo de lenguaje autónomo: recibe representaciones ya calculadas por el encoder y las proyecta sobre 66 clases de tipos de campo de formulario (nombre, correo, teléfono, dirección, etc.).
+`rolf-mozilla/form-autofill-head` es la cabeza de clasificación (fusion head) del sistema de autocompletado de formularios que Mozilla integra en Firefox. No es un modelo de lenguaje generativo, sino un clasificador ligero que recibe embeddings ya fusionados y produce logits sobre 66 clases correspondientes a campos de formulario. Se distribuye como un único fichero ONNX de 3,05 MB pensado para ejecutarse en el navegador mediante transformers.js.
 
-Técnicamente es una red feed-forward muy pequeña: una capa lineal que reduce el vector concatenado de 1560 dimensiones a 312, una activación GELU con aproximación erf y una segunda capa lineal que produce 66 logits. El vector de entrada de 1560 dimensiones se construye concatenando cinco representaciones de 312 dimensiones cada una: el embedding del campo actual, el del campo anterior, el del siguiente y las diferencias `e_cur - e_prev` y `e_cur - e_next`. Esta concatenación aporta contexto local de vecindad al clasificador.
+El modelo está diseñado para emparejarse con el codificador `rolf-mozilla/form-autofill-embed` en la misma revisión: el codificador genera cinco vectores por muestra (contexto actual, anterior y siguiente, más dos diferencias) que se concatenan en un tensor de 1920 dimensiones; esta cabeza los proyecta a 66 logits que indican qué tipo de campo es cada input del formulario (nombre, correo, teléfono, dirección, etc.).
 
-El modelo está publicado en formato ONNX, lo que sugiere un despliegue orientado a inferencia en navegador o en servicios ligeros. Es relevante para quien quiera reproducir o extender el pipeline de autofill de Firefox, aunque la información pública es muy escasa: no hay model card extendida, ni licencia declarada, ni idiomas especificados más allá de la mención a que es un modelo en inglés.
+Su relevancia es práctica: permite clasificar campos de formulario localmente, sin enviar datos a un servidor, con un coste computacional mínimo y verificado numéricamente frente a la implementación de referencia en safetensors. La licencia Apache 2.0 facilita su reutilización e integración en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red feed-forward (Linear 1560→312, GELU erf, Linear 312→66) sobre embeddings de TinyBERT |
-| Parametros totales | no disponible (estimación: ~508.000 en las dos capas lineales, sin contar sesgos) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende del encoder `form-autofill-embed`; la cabeza procesa un vector fijo de 1560 dimensiones) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | inglés (según la model card) |
-| Licencia | no disponible |
-| Formato de pesos | ONNX |
+| Arquitectura | Red feed-forward de dos capas: Linear(1920→384) → GELU → Linear(384→66) |
+| Parametros totales | No disponible (pesos en ONNX de 3,05 MB; estimación aproximada de ~762.000 parámetros por cálculo 1920×384 + 384×66) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del codificador asociado; la cabeza opera sobre un vector fijo de 1920 dimensiones) |
+| Tipos de cuantizacion | No disponible (el modelo se publica en fp32) |
+| Idiomas soportados | No disponible (la model card indica "worldwide", sin listado explícito) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (single-file, fp32) |
 
 ## Arquitectura y entrenamiento
 
-La cabeza es una MLP de dos capas sin normalización ni dropout declarados: `Linear(1560, 312)` seguida de `GELU(erf)` y `Linear(312, 66)`. La entrada `fused` de 1560 dimensiones se obtiene concatenando cinco vectores de 312 dimensiones derivados del encoder TinyBERT: embedding del campo actual (`e_cur`), del campo previo (`e_prev`), del campo siguiente (`e_next`) y las diferencias `e_cur - e_prev` y `e_cur - e_next`. Esta construcción incorpora información de contexto secuencial del formulario sin necesidad de un modelo de secuencia adicional.
+La cabeza es una red neuronal de dos capas totalmente conectadas: una proyección de 1920 a 384 dimensiones, una activación GELU y una proyección final de 384 a 66 clases. El vector de entrada de 1920 dimensiones se construye concatenando cinco componentes de 384 dimensiones cada uno: el embedding del campo actual (`e_cur`), el del campo anterior (`e_prev`), el del siguiente (`e_next`), y las diferencias `e_cur−e_prev` y `e_cur−e_next`. Esta construcción permite al clasificador incorporar información de contexto posicional dentro del formulario.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de las muestras, ni sobre si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO. Tampoco se documenta la función de pérdida ni el esquema de validación. La única información técnica disponible es la topología de la red y el contrato de entrada/salida descrito en la model card.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si se aplicaron técnicas de ajuste como RLHF o DPO. La model card solo indica que el modelo se ha verificado numéricamente frente a la cabeza de referencia en safetensors: la diferencia máxima de logits es de 8,1e-6 y no hay discrepancias de argmax sobre 2.560 muestras, lo que garantiza equivalencia funcional con la implementación original.
 
 ## Capacidades
 
-- Clasificación de campos de formulario en 66 categorías predefinidas (el mapeo `id2label` está en el `config.json` del repositorio).
-- Aprovechamiento de contexto local: incorpora los campos anterior y siguiente mediante concatenación y diferencias de embeddings.
-- Inferencia en formato ONNX, adecuada para ejecución en entornos con runtime ONNX (incluido el navegador mediante ONNX Runtime Web, aunque esto no se confirma en la model card).
-- Integración con el encoder `rolf-mozilla/form-autofill-embed`; no funciona de forma autónoma sin él.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
-- Modelo monolingüe en inglés según la model card.
+- Clasificación de campos de formulario en 66 clases (tipos de campo como nombre, correo, teléfono, dirección, etc.).
+- Extracción de características (`feature-extraction`) sobre el vector fusionado de entrada.
+- Clasificación de texto (`text-classification`) según el pipeline declarado.
+- Ejecución en navegador mediante transformers.js y ONNX Runtime Web.
+- Inferencia local sin conexión, apta para entornos con requisitos de privacidad.
+- Integración con el codificador `form-autofill-embed` para el pipeline completo de autocompletado.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Autocompletado de formularios web en Firefox: la cabeza clasifica cada campo visible y permite al navegador sugerir el dato adecuado del perfil del usuario (nombre, correo, dirección). Es el caso de uso original para el que se diseñó.
-- Integración en extensiones de navegador: cualquier extensión que necesite identificar tipos de campo puede reutilizar el par encoder-cabeza siempre que respete el contrato de entrada de 1560 dimensiones.
-- Pipelines de extracción de datos en formularios HTML: clasificar campos de formularios scrapeados para mapearlos a un esquema canónico antes de poblar bases de datos.
-- Testing automatizado de formularios: un runner de tests puede usar la clasificación para verificar que los campos están correctamente etiquetados y que los selectores apuntan al tipo esperado.
-- Preprocesado para RPA (automatización robótica de procesos): identificar campos en portales legacy antes de rellenarlos con datos de un sistema corporativo.
-- Investigación sobre clasificación de campos con contexto secuencial: la construcción `e_cur - e_prev` y `e_cur - e_next` es un patrón reutilizable para experimentos con modelos pequeños y latencia baja.
+- Autocompletado de formularios en Firefox: la cabeza clasifica cada campo de un formulario web para que el navegador sugiera el dato correcto del usuario (nombre, correo, dirección) sin salir del dispositivo.
+- Extensiones de navegador con relleno de formularios: integrada vía transformers.js, permite a desarrolladores de extensiones ofrecer autocompletado local con un modelo de 3 MB y sin dependencias de servidor.
+- Procesamiento por lotes de formularios en backend: al ser un ONNX pequeño, puede ejecutarse en CPU para clasificar campos de formularios capturados o analizados fuera del navegador.
+- Investigación en clasificación de campos web: sirve como cabeza de referencia para experimentos sobre representaciones contextuales de campos de formulario.
+- Aplicaciones de accesibilidad: ayuda a identificar la semántica de campos en formularios mal etiquetados, mejorando la experiencia con lectores de pantalla.
+- Pipelines de extracción de datos estructurados: combinada con el codificador, permite mapear campos de formularios a esquemas de datos de contacto o dirección.
+- Despliegue en entornos con restricciones de privacidad: al no requerir envío de datos a la nube, encaja en contextos regulados donde el contenido de los formularios no puede salir del cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo documenta la verificación de equivalencia numérica con la implementación de referencia: diferencia máxima de logits de 8,1e-6 y cero discrepancias de argmax sobre 2.560 muestras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 10 MB en fp32 para la cabeza (dos matrices de 1560×312 y 312×66); el consumo real vendrá dominado por el encoder TinyBERT asociado, del orden de decenas de MB.
-- GPU recomendadas: no requiere GPU; la cabeza está pensada para ejecutarse en CPU, incluido el entorno del navegador.
-- Cabe en cualquier GPU consumer e incluso en dispositivos móviles; también es viable en CPU sin aceleración.
-- Opciones de despliegue: ONNX Runtime (nativo o Web), y cualquier runtime compatible con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño de la red, se espera latencia de microsegundos a milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM estimada: inferior a 50 MB en fp32 (3,05 MB de pesos ONNX más buffers de activación para lotes pequeños).
+- GPU recomendadas: no requiere GPU; está pensado para ejecución en CPU o en el navegador.
+- Cabe en cualquier GPU consumer e incluso en dispositivos móviles; también funciona en CPU sin aceleración.
+- Opciones de despliegue: transformers.js (navegador), ONNX Runtime (CPU/GPU), y cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera una latencia de milisegundos por muestra en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| rolf-mozilla/form-autofill-head | Cabeza de clasificación sobre embeddings | ~0,5 M (estimado) | no aplica (vector fijo 1560) | no disponible | ONNX |
-| rolf-mozilla/form-autofill-embed | Encoder TinyBERT | no disponible | no disponible | no disponible | no disponible |
-| Alternativas genéricas de clasificación de campos (p. ej. modelos BERT fine-tuned para NER de formularios) | Transformer completo | 100 M+ | 512 típico | variable | safetensors/ONNX |
-
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas; los datos de rendimiento, licencia y contexto de los modelos comparables no están publicados en la información disponible.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (cabezas de clasificación de campos de formulario empaquetadas para navegador).
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no es un modelo de propósito general; solo clasifica campos de formulario y depende del encoder `form-autofill-embed` para producir la entrada.
-- Idioma: la model card indica inglés; el rendimiento en formularios en castellano u otros idiomas no está documentado.
-- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor; el repositorio no incluye un archivo de licencia visible en la información proporcionada.
-- Sesgos: al entrenarse presumiblemente con formularios web, puede heredar sesgos de los esquemas de campos predominantes (por ejemplo, convenciones de nombres y direcciones anglosajonas).
-- Riesgo de alucinación: bajo en el sentido generativo, pero puede producir clasificaciones erróneas en campos ambiguos o mal etiquetados.
-- Madurez: 31 descargas y 1 like en el momento de la consulta; no hay evidencia de uso en producción fuera del ecosistema Firefox.
-- Compatibilidad: el contrato de entrada exige exactamente 1560 dimensiones; cualquier cambio en el encoder invalida la cabeza.
-- No hay información sobre calibración, umbrales de confianza ni métricas de error por clase.
+- Depende obligatoriamente del codificador `rolf-mozilla/form-autofill-embed` en la revisión correspondiente; no funciona de forma autónoma.
+- Requiere que la entrada sea un vector fusionado de 1920 dimensiones con el formato exacto especificado; cualquier desviación invalida la clasificación.
+- No se documentan sesgos conocidos ni el dataset de entrenamiento, lo que dificulta evaluar su comportamiento en dominios o idiomas no representados.
+- Riesgo de clasificación errónea en formularios con estructuras atípicas, campos sin etiqueta o contextos alejados de la distribución de entrenamiento.
+- No es un modelo generativo: no produce texto, no razona y no admite instrucciones en lenguaje natural.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia y las condiciones del codificador asociado antes de desplegar el pipeline completo.
+- El modelo se publica en fp32; no se documentan versiones cuantizadas, lo que limita optimizaciones adicionales de tamaño.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rolf-mozilla/form-autofill-head
-- Encoder asociado: https://huggingface.co/rolf-mozilla/form-autofill-embed
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/rolf-mozilla/form-autofill-head
+- Codificador asociado: https://huggingface.co/rolf-mozilla/form-autofill-embed

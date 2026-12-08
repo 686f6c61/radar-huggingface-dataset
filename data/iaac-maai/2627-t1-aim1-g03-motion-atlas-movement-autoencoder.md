@@ -2,54 +2,55 @@
 
 ## Resumen
 
-Motion Atlas es un conjunto de dos autoencoders desarrollados por el Grupo 3 del programa IAAC MAAI (Master in Advanced Architecture) para el hackathon AI Methods I y el proyecto Motion Atlas. El objetivo es reconstruir el movimiento de trabajadores de la construccion a partir de sensores inerciales portables (IMU) o de keypoints de pose extraidos de video, y utilizar el error de reconstruccion como puntuacion de anomalia. La premisa es que las actividades normales se reconstruyen con bajo error y las anomalias (movimientos atipicos o de riesgo) con error alto.
+Motion Atlas Movement Autoencoder es un conjunto de dos autocodificadores (autoencoders) desarrollados por el grupo 03 del programa MaAI del IAAC (Institute for Advanced Architecture of Catalonia) para el hackathon "Motion Atlas" del curso 2026-2027, asignatura AI Methods I. El modelo resuelve un problema de deteccion de anomalias no supervisada sobre series temporales de movimiento de trabajadores de la construccion: reconstruye ventanas de datos de sensores inerciales (IMU) o de keypoints de pose 2D extraidos de video, y utiliza el error de reconstruccion como puntuacion de anomalia. Se distribuye en formato ONNX con licencia MIT y un tamano de repositorio de 0,1 GB.
 
-El repositorio contiene dos modelos independientes: un autoencoder convolucional 1D para ventanas de 200 pasos temporales y 18 canales IMU, y un autoencoder denso para ventanas de 48 fotogramas y 34 coordenadas de pose. Ambos se distribuyen en formato ONNX con sus ficheros de configuracion y escalado, lo que facilita su integracion en servicios de inferencia ligeros. Los modelos se entrenaron exclusivamente con actividades normales (aprendizaje no supervisado) y se evaluaron contra actividades de comparacion etiquetadas como anomalas.
+El repositorio contiene dos modelos independientes: un autocodificador convolucional 1D con latente de 32 dimensiones para senales IMU (ventanas de 200 pasos temporales x 18 canales, es decir, 2 segundos a 100 Hz) y un autocodificador denso con latente de 16 dimensiones para keypoints de pose (48 fotogramas x 34 coordenadas, 423.792 parametros). Ambos se entrenaron exclusivamente con actividades consideradas normales y se evaluan contra actividades anomalas reservadas para test.
 
-Es relevante por su enfoque practico: demuestra un pipeline completo de deteccion de anomalias en series temporales de sensores corporales con resultados medibles (ROC AUC 0.839 en IMU y 0.784 en keypoints) y con una licencia permisiva MIT. No obstante, los propios autores advierten que el error de reconstruccion no constituye una medida validada de esfuerzo fisico ni de riesgo de lesion.
+La relevancia del proyecto es doble: por un lado, demuestra un flujo completo de deteccion de anomalias no supervisada en dominios con escasez de etiquetas (ergonomia y seguridad laboral); por otro, la propia model card advierte explicitamente de que el error de reconstruccion no constituye una medida validada de esfuerzo fisico ni de riesgo de lesion, lo que lo convierte en un ejemplo util de comunicacion rigurosa de limitaciones en modelos de investigacion aplicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder Conv1D (IMU) y autoencoder denso (keypoint) |
-| Parametros totales | 423.792 (modelo keypoint); no disponible (modelo IMU) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de 200 pasos x 18 canales (IMU) y 48 fotogramas x 34 coordenadas (keypoint) |
-| Tipos de cuantizacion | no disponible (se distribuye en float32 ONNX) |
-| Idiomas soportados | en (etiquetas y documentacion) |
+| Arquitectura | Autocodificador convolucional 1D (IMU, latente 32) y autocodificador denso (keypoints, latente 16) |
+| Parametros totales | 423.792 (modelo de keypoints); no disponible para el modelo IMU |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana fija de 200 pasos temporales (IMU) o 48 fotogramas (keypoints) |
+| Tipos de cuantizacion | No disponible (pesos ONNX en float32) |
+| Idiomas soportados | Ingles (documentacion y metadatos); el modelo no procesa texto |
 | Licencia | MIT |
-| Formato de pesos | ONNX (model.onnx) con config.json y scaler.npz |
+| Formato de pesos | ONNX (model.onnx), con config.json y scaler.npz asociados por carpeta |
 
 ## Arquitectura y entrenamiento
 
-El modelo IMU es un autoencoder convolucional 1D con dimension latente de 32. Recibe ventanas float32 de forma (batch, 200, 18), equivalentes a dos segundos a 100 Hz, con los ejes de acelerometro y giroscopio de los sensores de pantalon, espalda y mano en el orden exacto definido en `imu/config.json`. El preprocesado aplica z-score por canal con media y desviacion de `imu/scaler.npz` fuera del grafo ONNX. La entrada se denomina `sensor_window` y la salida `reconstruction`. Se entreno solo con actividades normales (tareas 13, 14 y 15) y se probo con actividades anomalas (tareas 7, 8, 11 y 12), con particion por trabajadores: 1-9 entrenamiento, 10-11 validacion y 12-13 test (1.566 / 175 / 406 ventanas). El umbral de anomalia es 1,6177, el percentil 95 del error de validacion normal.
+El modelo IMU es un autocodificador convolucional 1D con espacio latente de 32 dimensiones. Recibe tensores float32 de forma (batch, 200, 18), correspondientes a 2 segundos de datos a 100 Hz de los ejes de acelerometro y giroscopio de sensores situados en pantalon, espalda y mano, en el orden exacto indicado en `imu/config.json`. El preprocesado aplica z-score por canal con media y desviacion tipica de `imu/scaler.npz`, fuera del grafo ONNX. La entrada ONNX se denomina `sensor_window` y la salida `reconstruction`, con la misma forma que la entrada. El entrenamiento utilizo unicamente actividades normales (tareas 13, 14 y 15), con particion por trabajadores: 1-9 para entrenamiento (1.566 ventanas), 10-11 para validacion (175 ventanas) y 12-13 para test (406 ventanas). Las actividades anomalas de test fueron las tareas 7, 8, 11 y 12. El umbral de anomalia se fijo en 1,6177, el percentil 95 de los errores de validacion sobre datos normales.
 
-El modelo keypoint es un autoencoder denso que aplana ventanas de 48 fotogramas x 34 coordenadas (17 articulaciones) en 1.632 valores, los proyecta mediante 128 unidades ocultas a un embedding de 16 valores y los reconstruye a traves de otras 128 unidades ocultas. Tiene 423.792 parametros. Se entreno con los participantes 1-9 (validacion 10-11, test 12-13) usando las tareas 13, 14 y 15 como referencia y las tareas 7, 8, 11 y 12 como clase de comparacion. El umbral de marcado es el percentil 90 del MSE de ventana en validacion (0,6588). No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa; es aprendizaje no supervisado puro basado en error de reconstruccion.
+El modelo de keypoints es un autocodificador denso que aplana cada ventana de 48 fotogramas x 34 coordenadas (17 articulaciones) en 1.632 valores, los proyecta mediante 128 unidades ocultas a un embedding de 16 valores y reconstruye la ventana original a traves de otra capa de 128 unidades. La particion sigue el mismo esquema por participantes (1-9 entrenamiento, 10-11 validacion, 12-13 test) y las actividades de referencia fueron las tareas 13, 14 y 15, mientras que las tareas 7, 8, 11 y 12 formaron la clase de comparacion positiva. El umbral de marcado se establecio en 0,6588, el percentil 90 del error MSE de ventana en validacion. No se documenta el uso de RLHF, DPO ni tecnicas de refinamiento posteriores; el entrenamiento es puramente no supervisado por reconstruccion.
 
 ## Capacidades
 
-- Reconstruccion de ventanas temporales de movimiento a partir de senales IMU (18 canales, 200 pasos) y de keypoints de pose 2D (34 coordenadas, 48 fotogramas).
-- Deteccion de anomalias no supervisada mediante error cuadratico medio de reconstruccion, con umbrales calibrados sobre validacion.
-- Extraccion de embeddings latentes compactos (32 dimensiones en IMU, 16 en keypoint) utiles para clustering o visualizacion.
-- Inferencia ligera en formato ONNX, compatible con ONNX Runtime y despliegue en servidor.
-- Integracion con la API de Motion Atlas para analisis de CSV de sensores y de pose extraida de video.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling ni agentes multi-paso.
-- Capacidad multilingue limitada a etiquetas en ingles; no es un modelo de lenguaje.
+- Reconstruccion de ventanas de senales IMU de 18 canales (acelerometro y giroscopio en tres ubicaciones corporales) a partir de 2 segundos de datos a 100 Hz.
+- Reconstruccion de ventanas de pose 2D de 48 fotogramas con 17 articulaciones (34 coordenadas) procedentes de video.
+- Deteccion de anomalias no supervisada mediante error cuadratico medio de reconstruccion, con umbrales calibrados sobre validacion (percentil 95 en IMU, percentil 90 en keypoints).
+- Puntuacion continua de desviacion respecto a patrones de movimiento normales, util para ranking de ventanas.
+- Exportacion ONNX lista para inferencia en servidor, con ficheros de escalado separados por carpeta.
+- Capacidades multilingues: no aplica; el modelo no procesa lenguaje natural.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo de pensamiento, vision, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Monitorizacion ergonomica en obra: analizar ventanas de 2 segundos de IMU de trabajadores y marcar aquellas cuyo error de reconstruccion supera 1,6177 para revision manual por parte de un prevencionista.
-- Analisis de video de seguridad laboral: extraer keypoints de pose con un estimador externo, agruparlos en ventanas de 48 fotogramas y usar el autoencoder denso para identificar secuencias de movimiento atipicas.
-- Control de calidad de datos de sensores: detectar ventanas corruptas o fuera de distribucion en pipelines de captura IMU usando el error de reconstruccion como filtro previo al etiquetado.
-- Investigacion en reconocimiento de actividades: emplear los embeddings latentes de 16 o 32 dimensiones como caracteristicas compactas para clasificadores posteriores o estudios de clustering de tareas.
-- Prototipado rapido en entornos con recursos limitados: desplegar el ONNX en CPU o en dispositivos edge gracias al reducido tamano del repositorio (0,1 GB) y al bajo numero de parametros del modelo keypoint.
-- Educacion y demostraciones: servir como ejemplo reproducible de pipeline no supervisado de deteccion de anomalias en series temporales con particion por sujeto y umbrales calibrados.
-- Preprocesado para sistemas de alerta temprana: combinar la puntuacion de anomalia con reglas de negocio para priorizar revisiones de fragmentos de video o de registros de sensores.
+- Monitorizacion ergonomica en obra: el modelo IMU puntua ventanas de 2 segundos de sensores vestibles y marca aquellas cuyo error de reconstruccion supera 1,6177, lo que permite priorizar revisiones de ergonomos sobre segmentos de movimiento atipicos sin necesidad de etiquetas.
+- Analisis de video de seguridad laboral: el modelo de keypoints procesa ventanas de 48 fotogramas de pose 2D extraidas de grabaciones y genera una puntuacion de desviacion por ventana, util para seleccionar clips que revisar manualmente.
+- Preprocesado para anotacion activa: dado que el detector es de alta precision (0,934 en IMU), las ventanas marcadas pueden enviarse a etiquetado humano con alta probabilidad de contener eventos relevantes, reduciendo el coste de anotacion.
+- Investigacion en deteccion de anomalias con pocas etiquetas: el par de modelos sirve como linea base reproducible (particiones por sujeto, umbrales por percentil) para comparar nuevas arquitecturas en dominios de sensores vestibles y pose.
+- Integracion en pipelines de analisis de CSV de sensores: la API Motion Atlas del proyecto usa el modelo IMU para analisis de ficheros CSV, lo que permite incorporarlo a herramientas de escritorio o servicios web que procesen registros de obra.
+- Docencia y prototipado rapido: al ser ONNX de 0,1 GB y licencia MIT, el modelo se puede desplegar en entornos docentes con ONNX Runtime para ilustrar flujos completos de autoencoder, escalado y evaluacion por umbral.
+- Auditoria de calidad de datos de captura de movimiento: errores de reconstruccion elevados pueden indicar tambien fallos de sensor o calibracion, por lo que el score sirve como filtro de calidad previo a otros analisis.
 
 ## Benchmarks y rendimiento
 
-Modelo IMU (test sobre trabajadores 12-13, 406 ventanas):
+Resultados del modelo IMU en trabajadores reservados para test:
 
 | Metrica | Valor |
 |---|---:|
@@ -58,58 +59,53 @@ Modelo IMU (test sobre trabajadores 12-13, 406 ventanas):
 | Recall | 0,366 |
 | F1-score | 0,526 |
 
-El detector es preciso pero omite muchas anomalias: 147 de 232 ventanas anomalas de test no se marcan.
+El detector IMU no marco 147 de las 232 ventanas anomalas de test. Resultados del modelo de keypoints:
 
-Modelo keypoint (test sobre participantes 12-13, 396 ventanas):
+| Particion | Metrica | Valor |
+|---|---|---:|
+| Entrenamiento, actividades de referencia | MSE de reconstruccion en epoca 39 | 0,1039 |
+| Validacion, actividades de referencia | MSE de reconstruccion en epoca 39 | 0,2079 |
+| Validacion, actividades de referencia | Umbral de marcado (percentil 90) | 0,6588 |
+| Test, todas las ventanas | MSE medio de reconstruccion | 0,4320 |
+| Test, todas las ventanas | ROC AUC entre umbrales | 0,784 |
+| Test, en el umbral de validacion | Precision para actividades de comparacion | 0,846 |
+| Test, en el umbral de validacion | Recall para actividades de comparacion | 0,419 |
 
-| Split / metrica | Valor |
-|---|---:|
-| Train, actividades de referencia, MSE en epoca 39 | 0,1039 |
-| Validacion, actividades de referencia, MSE en epoca 39 | 0,2079 |
-| Validacion, umbral (percentil 90 del MSE) | 0,6588 |
-| Test, todas las ventanas, MSE medio | 0,4320 |
-| Test, ROC AUC entre umbrales | 0,784 |
-| Test, en umbral de validacion, precision (comparacion) | 0,846 |
-| Test, en umbral de validacion, recall (comparacion) | 0,419 |
-
-Matriz de confusion en test (396 ventanas): 129 verdaderos negativos, 19 falsos positivos, 144 falsos negativos y 104 verdaderos positivos. De 123 ventanas marcadas, 104 corresponden a actividades de comparacion; se marcan 104 de 248 ventanas de comparacion y se omiten 144.
+Matriz de confusion en test (396 ventanas): 129 verdaderos negativos, 19 falsos positivos, 144 falsos negativos y 104 verdaderos positivos. De las 123 ventanas marcadas, 104 correspondian a actividades de comparacion. La evaluacion cubre solo dos participantes reservados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en ambos modelos; el keypoint tiene 423.792 parametros y el IMU es igualmente compacto, por lo que caben en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se requiere GPU dedicada; funciona en CPU con ONNX Runtime. Cualquier GPU con soporte CUDA (GTX 1650, RTX 3060, RTX 4090, A100, H100) acelera la inferencia pero no es necesaria.
-- Cabe en GPU consumer: si, en todas las gamas, incluidas integradas, dado el reducido tamano.
-- Opciones de despliegue: ONNX Runtime (CPU/CUDA), servidores compatibles con ONNX, integracion en la API de Motion Atlas; no se distribuyen pesos GGUF ni se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM estimada: inferior a 1 GB en ambos modelos; el repositorio completo ocupa 0,1 GB y los pesos son de tamano reducido (423.792 parametros en el modelo de keypoints).
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime, incluidas GTX 1050, RTX 3050, RTX 4090, A100 o H100; el modelo no requiere aceleracion dedicada.
+- Cabe en GPU de consumo y tambien en CPU; la inferencia por lotes pequenos es viable en portatiles sin GPU.
+- Opciones de despliegue: ONNX Runtime (Python, C++, JavaScript), servidores de inferencia compatibles con ONNX, o integracion directa en la API Motion Atlas del proyecto.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en CPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa publicada con otros autoencoders de deteccion de anomalias en la informacion proporcionada. Como referencia cualitativa, la model card menciona dos baselines internos comparados en las curvas ROC de test, pero no se detallan sus especificaciones ni resultados numericos.
+| Modelo | Parametros | Contexto / ventana | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Motion Atlas IMU (este repositorio) | No disponible | 200 x 18 (2 s a 100 Hz) | Autocodificador Conv1D, deteccion de anomalias | MIT | Hugging Face, ONNX |
+| Motion Atlas keypoints (este repositorio) | 423.792 | 48 x 34 | Autocodificador denso, deteccion de anomalias | MIT | Hugging Face, ONNX |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto / ventana | ROC AUC test | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Motion Atlas IMU (Conv1D-32) | no disponible | 200 x 18 | 0,839 | MIT | Hugging Face (ONNX) |
-| Motion Atlas keypoint (denso) | 423.792 | 48 x 34 | 0,784 | MIT | Hugging Face (ONNX) |
-| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El error de reconstruccion no es una medida validada de esfuerzo fisico ni de riesgo de lesion; los propios autores lo advierten explicitamente.
-- Recall bajo: 0,366 en IMU y 0,419 en keypoint, lo que implica que se pierden la mayoria de anomalias reales en produccion.
-- Evaluacion limitada: solo dos sujetos en test (trabajadores 12-13 o participantes 12-13), lo que reduce la generalizacion a otras poblaciones y condiciones.
-- Los ficheros de la raiz del repositorio no forman un conjunto funcional: `model.onnx` es una copia del modelo keypoint, mientras que `config.json` y `scaler.npz` pertenecen a un baseline IMU denso anterior. Debe usarse siempre el conjunto completo de `imu/` o de `keypoint/`.
-- Mezclar ficheros de carpetas distintas produce formas o escalados incorrectos; el preprocesado z-score debe aplicarse fuera del grafo ONNX con el `scaler.npz` correspondiente.
-- Sesgos conocidos: no documentados, pero el entrenamiento con pocos sujetos y tareas concretas puede introducir sesgo hacia esos patrones de movimiento.
-- Riesgo de alucinacion: no aplica al no ser un modelo generativo; el riesgo equivalente es el falso negativo o falso positivo en la deteccion.
-- Limitaciones de idioma: etiquetas y documentacion solo en ingles; no procesa texto.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, sin restricciones adicionales documentadas.
-- En produccion conviene calibrar el umbral sobre datos propios y combinar la puntuacion con revision humana, dado el bajo recall.
+- El error de reconstruccion no es una medida validada de esfuerzo fisico ni de riesgo de lesion; la model card lo advierte de forma explicita.
+- El recall es bajo en ambos modelos: 0,366 en IMU y 0,419 en keypoints, por lo que se pierden muchas anomalias reales (147 de 232 ventanas anomalas en IMU; 144 de 248 en keypoints).
+- La evaluacion se realizo con muy pocos sujetos reservados (dos trabajadores en IMU, dos participantes en keypoints), lo que limita la generalizacion a otras poblaciones, tareas y condiciones de captura.
+- Los ficheros de la raiz del repositorio no forman un conjunto funcional: `model.onnx` es una copia del modelo de keypoints mientras que `config.json` y `scaler.npz` pertenecen a una linea base IMU densa anterior; mezclar ficheros de carpetas distintas produce formas o escalados incorrectos.
+- El modelo solo procesa datos numericos de sensores o pose; no admite texto, audio ni imagenes en bruto, y no tiene capacidades de razonamiento, tool calling ni agentes.
+- La licencia MIT permite uso comercial, pero no se ofrecen garantias de idoneidad para aplicaciones de seguridad laboral; cualquier despliegue en produccion requeriria validacion adicional con datos propios y supervision experta.
+- Riesgo de falsos positivos por cambios de sensor, calibracion o colocacion de los dispositivos, que alteran la distribucion de entrada respecto al escalado original.
+- La documentacion y los metadatos estan en ingles; no hay version en castellano ni soporte multilingue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iaac-maai/2627-t1-aim1-g03-motion-atlas-movement-autoencoder
-- Carpeta IMU: https://huggingface.co/iaac-maai/2627-t1-aim1-g03-motion-atlas-movement-autoencoder/tree/main/imu
-- Carpeta keypoint: https://huggingface.co/iaac-maai/2627-t1-aim1-g03-motion-atlas-movement-autoencoder/tree/main/keypoint
-- ONNX keypoint (commit 5cd945c): https://huggingface.co/iaac-maai/2627-t1-aim1-g03-motion-atlas-movement-autoencoder/blob/5cd945c7423785d8de38b26e1b7fbd0d04e78b91/keypoint/model.onnx
-- Notebook keypoint ejecutado: https://github.com/iaac-maai/2627-t1-aim1-g03-hackathon-motion-atlas/blob/main/01_autoencoder/keypoint_anomaly.ipynb
-- Repositorio del hackathon: https://github.com/iaac-maai/2627-t1-aim1-g03-hackathon-motion-atlas
+- Carpeta del modelo IMU: https://huggingface.co/iaac-maai/2627-t1-aim1-g03-motion-atlas-movement-autoencoder/tree/main/imu
+- Repositorio del hackathon en GitHub: https://github.com/iaac-maai/2627-t1-aim1-g03-hackathon-motion-atlas
+- Notebook de evaluacion de keypoints: https://github.com/iaac-maai/2627-t1-aim1-g03-hackathon-motion-atlas/blob/main/01_autoencoder/keypoint_anomaly.ipynb
+- ONNX del modelo de keypoints: https://huggingface.co/iaac-maai/2627-t1-aim1-g03-motion-atlas-movement-autoencoder/blob/5cd945c7423785d8de38b26e1b7fbd0d04e78b91/keypoint/model.onnx

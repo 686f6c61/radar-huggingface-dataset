@@ -2,82 +2,100 @@
 
 ## Resumen
 
-Lyric Voice v1 KN es un modelo de síntesis de voz (text-to-speech) desarrollado por 10X-Technologies, especializado en el idioma kannada (kn). Se trata de un ajuste fino (fine-tune) del modelo base kyutai/pocket-tts, orientado a inferencia en dispositivo (on-device), lo que lo hace adecuado para aplicaciones donde la latencia y la privacidad son críticas y no se puede depender de servicios en la nube.
+Lyric Voice — Kannada es un modelo de síntesis de voz (text-to-speech) monolingüe desarrollado por 10X Technologies, un equipo de dos personas, y publicado bajo la Lyric Community License. El modelo lee texto en cannárida (kannada) con una voz femenina fija denominada "Ahana" y genera audio a 24 kHz. Está construido sobre Kyutai Pocket TTS, un transformer causal que produce la señal de audio fotograma a fotograma (ventanas de 80 ms) mediante una cabeza de muestreo por flujo y el códec Mimi.
 
-Con 336 millones de parámetros y un peso de repositorio de 1,3 GB, el modelo se distribuye en formato safetensors y está pensado para generar voz natural en kannada a partir de texto. Su enfoque on-device lo diferencia de soluciones TTS más pesadas que requieren infraestructura GPU dedicada, y lo posiciona como una opción para aplicaciones móviles, sistemas embebidos o asistentes locales en dicho idioma.
+El modelo totaliza 336,1 millones de parámetros: 316,0 M entrenados (302,1 M del backbone de 24 capas, 9,8 M de la cabeza de flujo y 4,1 M del embedding de texto) más 20,1 M del códec Mimi incluido sin modificar. Se ha afinado a partir del Pocket TTS inglés de 24 capas, sustituyendo el tokenizador original por uno SentencePiece unigram de 4.000 tokens entrenado específicamente para cannárida.
 
-El acceso al modelo está restringido (gated) en Hugging Face: es necesario aceptar las condiciones de la licencia comunitaria de Lyric antes de poder descargarlo. Esta licencia, denominada lyric-community-license, condiciona el uso comercial y la redistribución, por lo que conviene revisarla en detalle antes de integrarlo en producción.
+Su relevancia radica en que está diseñado para ejecutarse en dispositivo (on-device), incluso en CPU, con un peso de aproximadamente 1,3 GB, y en que ofrece una de las pocas alternativas abiertas de TTS neuronal para una lengua india con más de 40 millones de hablantes. La model card indica que el modelo se ha entrenado con menos pasos que las versiones del mismo producto para otros idiomas (telugu, hindi, tamil y malabar), lo que conviene tener en cuenta al evaluar su calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tune de kyutai/pocket-tts) |
-| Parametros totales | 336.068.290 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | kannada (kn) |
-| Licencia | lyric-community-license |
+| Arquitectura | Kyutai Pocket TTS: transformer causal con cabeza de muestreo por flujo y códec Mimi |
+| Parametros totales | 336.068.290 (316,0 M entrenados + 20,1 M del códec Mimi) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos safetensors; el modelo se ejecuta en CPU sin cuantización declarada) |
+| Idiomas soportados | Kannada (kn) únicamente |
+| Licencia | Lyric Community License (licencia propia con restricciones por ingresos y uso) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Se sabe que es un ajuste fino del modelo kyutai/pocket-tts, un sistema TTS orientado a ejecución en dispositivo, y que el resultado se distribuye en safetensors con 336 millones de parámetros. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO.
+El modelo sigue la arquitectura de Kyutai Pocket TTS: un transformer causal que genera la señal de voz de forma autorregresiva, un fotograma de 80 ms cada vez, y que emplea una cabeza de muestreo por flujo (flow sampling head) para producir las representaciones latentes del audio. Estas se decodifican con el códec neuronal Mimi (20,1 M de parámetros), que opera a 24 kHz. El backbone consta de 24 capas con anchura 1024 y 16 cabezas de atención (302,1 M de parámetros). El texto se tokeniza con un SentencePiece unigram de 4.000 tokens entrenado por 10X Technologies para cannárida, y se proyecta mediante un embedding de 4,1 M de parámetros.
 
-Tampoco se detallan innovaciones técnicas concretas como decodificación especulativa, atención lineal o mecanismos híbridos. La información disponible se limita a la ficha de Hugging Face, que no incluye una model card con detalles de entrenamiento.
+El entrenamiento consistió en un fine-tuning completo del Pocket TTS inglés sobre aproximadamente 1.028 horas de voz sintética en cannárida, generada con Maya 2 Native (Maya Research) en la voz "Ahana". El ajuste se realizó en 2 GPU NVIDIA A100 de 40 GB. No se documentan en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, ni la composición detallada del corpus más allá de su origen sintético. La model card señala que este modelo se entrenó con menos pasos que las versiones para otros idiomas, lo que se refleja en sus limitaciones de prosodia y pronunciación.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en kannada a partir de texto de entrada.
-- Generación de audio orientada a inferencia en dispositivo (on-device), sin dependencia de servicios en la nube.
-- Especialización monolingüe en kannada (código kn).
-- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multimodales adicionales (visión, audio de entrada, etc.).
-- No se documenta un modo de razonamiento (thinking mode) ni control de estilo de voz más allá de lo que permita el modelo base.
+- Síntesis de voz a partir de texto en cannárida, con salida de audio a 24 kHz.
+- Voz única predefinida ("Ahana"), incluida como prompt en `voices/ahana.wav`.
+- Ejecución en CPU: no requiere GPU para inferencia, aunque la primera carga implica leer unos 1,3 GB de pesos.
+- Lectura de texto escrito exclusivamente en escritura cannárida; las palabras inglesas se aceptan si se transcriben en dicho alfabeto.
+- Lectura de números únicamente si se escriben como palabras (los dígitos no están soportados).
+- Estilo de lectura en voz alta (prosodia de locución), no conversacional.
+- No soporta clonación de voz: el modelo ignora otros prompts de hablante.
+- No soporta tool calling, function calling, razonamiento multi-paso ni otras capacidades de agente; es un modelo puramente de TTS.
+- No dispone de modo de razonamiento, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz locales en kannada: el modelo puede integrarse en aplicaciones móviles o de escritorio para leer texto en voz alta sin conexión, aprovechando su orientación on-device y su tamaño contenido (336 M de parámetros).
-- Lectura de noticias y artículos: convertir contenido textual en audio en kannada para usuarios con discapacidad visual o para consumo en movilidad, con latencia baja al ejecutarse localmente.
-- Sistemas de navegación y avisos por voz: generar indicaciones habladas en kannada dentro de aplicaciones de mapas o transporte, donde la privacidad y la ausencia de red son requisitos.
-- Accesibilidad en aplicaciones educativas: narrar lecciones o materiales didácticos en kannada para estudiantes, con la ventaja de no enviar datos a servidores externos.
-- Integración en dispositivos embebidos: altavoces inteligentes o terminales de información pública que necesiten síntesis de voz en kannada con recursos de cómputo limitados.
-- Prototipado de interfaces conversacionales: servir como componente TTS en pipelines de voz (ASR + LLM + TTS) para demos y pruebas de concepto en kannada, dado su tamaño manejable y su formato safetensors.
+- Lectura de contenidos en cannárida para aplicaciones móviles sin conexión: el modelo cabe en 1,3 GB y se ejecuta en CPU, por lo que puede integrarse en apps Android o iOS para leer noticias, artículos o textos de interfaz sin depender de la nube.
+- Accesibilidad para personas con discapacidad visual: conversión de texto cannárida a voz en lectores de pantalla y dispositivos de asistencia, con latencia aceptable en hardware de gama baja.
+- Audiolibros y narración de documentos: la prosodia de lectura en voz alta encaja con la narración de textos largos, siempre que se segmenten las frases con comas para evitar la pérdida de palabras.
+- Aprendizaje de cannárida: reproducción de vocabulario, frases y ejercicios para estudiantes, con la salvedad de que la licencia limita el uso en instituciones educativas a investigación y pilotos de hasta 90 días y 100 usuarios sin licencia comercial.
+- Sistemas de anuncios y avisos locales: generación de avisos hablados en cannárida para transporte público, comercios o administraciones locales que operen en Karnataka.
+- Prototipado de asistentes de voz en cannárida: uso como componente TTS en pipelines de investigación de diálogo, con la salvedad de que el modelo no procesa audio de entrada ni mantiene conversación.
+- Generación de material de formación y demostraciones: creación de clips de audio para pruebas de usabilidad o maquetas de producto antes de contratar un servicio de voz comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (MOS, WER, SIM) ni comparaciones numéricas con otros sistemas de TTS. Solo se menciona cualitativamente que la versión compacta Lyric Lite "iguala o supera" la precisión de Lyric Voice en sus pruebas internas, sin cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 336 M de parámetros, una estimación orientativa en FP16 sería de aproximadamente 0,7 GB de pesos, y en cuantizaciones de 8 bits o 4 bits podría reducirse aún más, aunque no se confirman formatos de cuantización soportados.
-- GPU recomendadas: no disponible; por tamaño, cabría esperar ejecución en GPU consumer modestas, pero no hay datos oficiales.
-- ¿Cabe en GPU consumer? Por el número de parámetros es plausible, pero no se dispone de confirmación oficial ni de requisitos publicados.
-- Opciones de despliegue: no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI; al ser un modelo TTS, el despliegue dependería del runtime del modelo base kyutai/pocket-tts.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no requiere GPU; el modelo está pensado para ejecutarse en CPU. En GPU, el peso de 1,3 GB en safetensors permite inferencia con muy poca memoria, aunque no se documenta el consumo exacto.
+- GPU recomendadas: no disponibles; el flujo de referencia de la model card usa CPU.
+- Cabe en GPU de consumo: sí, cualquier GPU con al menos unos 2 GB de memoria libre podría alojar los pesos, aunque no se ha validado oficialmente.
+- Opciones de despliegue: script `inference.py` incluido en el repositorio, que depende de la librería Pocket TTS instalada desde GitHub; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles para Lyric Voice. La model card indica que la variante Lyric Lite corre 3,2 veces más rápido que el tiempo real en un smartphone Android de gama baja, pero no ofrece cifras equivalentes para este modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se indica "no disponible".
+| Modelo | Parámetros | Idioma | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lyric Voice — Kannada (10X Technologies) | 336,1 M | Kannada | No disponible | Lyric Community License | Hugging Face |
+| Lyric Lite — Kannada (10X Technologies) | No disponible (418 MB) | Kannada | No disponible | Lyric Community License (presumiblemente) | Hugging Face |
+| Kyutai Pocket TTS (modelo base) | No disponible | Inglés | No disponible | No disponible en la información | Hugging Face |
+| Lyric Voice — Telugu / Hindi / Tamil / Malayalam (10X Technologies) | No disponible | Telugu, hindi, tamil, malabar | No disponible | Lyric Community License | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Lyric Voice v1 KN | 336 M | no disponible | lyric-community-license | gated en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a parámetros, idioma y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo soporta kannada (kn); no se debe esperar calidad en otros idiomas.
-- Acceso restringido: requiere aceptar las condiciones en Hugging Face antes de la descarga, lo que puede limitar la automatización de pipelines.
-- Licencia lyric-community-license: es una licencia "other" que puede imponer restricciones al uso comercial y a la redistribución; es imprescindible revisar sus términos antes de integrarlo en productos.
-- Riesgo de alucinación y errores de pronunciación: como todo sistema TTS, puede generar prosodia incorrecta o pronunciaciones erróneas en palabras poco frecuentes, nombres propios o términos técnicos.
-- Sesgos: no se documentan sesgos conocidos, pero al ser un ajuste fino sobre un modelo base, podría heredar sesgos acústicos o de estilo del corpus de entrenamiento, no especificado.
-- Falta de documentación técnica: no hay model card con detalles de entrenamiento, cuantización o evaluación, lo que dificulta la validación en producción.
-- Sin benchmarks publicados: no es posible comparar su calidad objetiva frente a otras soluciones TTS en kannada.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un modelo reciente y sin validación comunitaria extensa.
+- Una sola voz: no se soporta clonación de voz y el modelo ignora prompts de otros hablantes.
+- No acepta dígitos ni texto en alfabeto latino; los números deben escribirse como palabras y el inglés debe transcribirse en escritura cannárida.
+- Las frases largas sin comas pueden perder palabras; es necesario segmentar en pausas naturales.
+- Se observan ocasionalmente un primer sonido suave, palabras mal pronunciadas o palabras repetidas en pasajes largos.
+- El modelo se entrenó con menos pasos que las versiones para otros idiomas, lo que puede afectar a la calidad global.
+- La prosodia es de lectura en voz alta, no conversacional; no es adecuada para diálogos naturales.
+- Riesgo de alucinación y de síntesis de voz realista: la model card prohíbe su uso para suplantar a personas reales sin consentimiento, engañar o defraudar.
+- La licencia es restrictiva: uso comercial gratuito solo por debajo de 1 millón de dólares de ingresos anuales; las instituciones educativas y empresas de edtech solo pueden usarla para investigación y pilotos de hasta 90 días y 100 usuarios; se requiere licencia comercial para ofrecer el modelo como servicio, API o modelo alojado, y para trabajos a clientes por encima de ese umbral.
+- Prohibida la destilación y el uso del modelo o sus salidas para entrenar otros modelos.
+- Obligación de atribución: los productos deben mostrar "Powered by Lyric by 10X Technologies".
+- El texto completo de la licencia es el legalmente vinculante; el resumen de la model card no lo es.
+- El entrenamiento se realizó sobre voz sintética, lo que puede introducir artefactos o sesgos propios del generador Maya 2 Native.
+- No se documentan sesgos demográficos ni de género más allá de la voz única femenina.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/10X-Technologies/lyric-voice-v1-kn
-- Modelo base: https://huggingface.co/kyutai/pocket-tts
+- Modelo en Hugging Face: https://huggingface.co/10X-Technologies/lyric-voice-v1-kn
+- Lyric Lite — Kannada: https://huggingface.co/10X-Technologies/lyric-lite-tts-kn
+- Lyric Voice — Telugu: https://huggingface.co/10X-Technologies/lyric-voice-tts-te
+- Lyric Voice — Hindi: https://huggingface.co/10X-Technologies/lyric-voice-tts-hi
+- Lyric Voice — Tamil: https://huggingface.co/10X-Technologies/lyric-voice-tts-ta
+- Lyric Voice — Malayalam: https://huggingface.co/10X-Technologies/lyric-voice-tts-ml
+- Muestras de voz (dataset): https://huggingface.co/datasets/10X-Technologies/lyric-voice-samples
+- Contacto para licencia comercial: manibhavan@10xtechnologies.tech
+- Modelo base Kyutai Pocket TTS: https://huggingface.co/kyutai/pocket-tts (referencia citada en la model card; no verificado en la información disponible)

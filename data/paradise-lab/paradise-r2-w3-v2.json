@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "paradise-lab/paradise-r2-w3-v2",
+  "slug": "paradise-lab-paradise-r2-w3-v2",
+  "author": "paradise-lab",
+  "url": "https://huggingface.co/paradise-lab/paradise-r2-w3-v2",
+  "created_at": "2026-12-08T14:14:29.000Z",
+  "updated_at": "2026-12-08T14:18:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gemma4",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 31273088876,
+  "parameters_human": "31.27B",
+  "storage_bytes": 62583982530,
+  "storage_human": "62.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Paradise - Série TV 2025 - AlloCiné",
+      "url": "https://www.allocine.fr/series/ficheserie_gen_cserie=36027.html",
+      "snippet": "Découvrez la série TV Paradise de Dan Fogelman avec Sterling K. Brown (Xavier Collins), Julianne Nicholson (Sinatra/Samantha)."
+    },
+    {
+      "title": "Regarder Paradise | Épisodes complets - Disney+",
+      "url": "https://www.disneyplus.com/fr-fr/browse/entity-2b4b8988-50c9-4097-bf93-bc34a99a5b4f?msockid=2301c3227e0e63e32a11db0b7fd062f6",
+      "snippet": "La série « Paradise » se déroule dans une communauté paisible habitée par les puissants de ce monde. Mais sa tranquillité vole en …"
+    },
+    {
+      "title": "Paradise (2025 TV series) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Paradise_(2025_TV_series)",
+      "snippet": "Paradise is an American post-apocalyptic political thriller television series created by Dan Fogelman and starring Sterling K. Brown, …"
+    },
+    {
+      "title": "Paradise (série télévisée) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Paradise_(s%C3%A9rie_t%C3%A9l%C3%A9vis%C3%A9e)",
+      "snippet": "Paradise est une série télévisée américaine de thriller politique créée par Dan Fogelman et diffusée depuis le 26 janvier 2025 sur …"
+    },
+    {
+      "title": "Alloparadise - Jeux vidéo et cartes prépayées avec forfait et CB",
+      "url": "https://alloparadise.fr/",
+      "snippet": "Achetez vos cartes Playstation, Xbox, Steam, Google Play, Apple, etc. par Allopass Allo Paradise vous propose une boutique …"
+    }
+  ]
+}

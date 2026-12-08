@@ -2,84 +2,85 @@
 
 ## Resumen
 
-El modelo Vishva007/Qwen3.5-2B-W4A16-AutoRound-LLM-Compressor es una versión cuantizada del modelo Qwen/Qwen3.5-2B, desarrollada por Vishva007 (Vishva R). Utiliza el método AutoRound de Intel, basado en descenso por gradiente de signo, para reducir los pesos a 4 bits manteniendo las activaciones en 16 bits (W4A16). El objetivo es ofrecer una versión del modelo con una reducción de memoria de aproximadamente el 50 % respecto al modelo base en FP16, lo que permite su despliegue en GPUs de consumo y de gama media.
+Vishva007/Qwen3.5-2B-W4A16-AutoRound-LLM-Compressor es una version cuantizada del modelo base Qwen/Qwen3.5-2B, publicada por el usuario Vishva007 (con referencia interna a OpenTensorLab). Se trata de una compresion W4A16 (pesos en 4 bits, activaciones en FP16) generada con AutoRound, el metodo de cuantizacion de Intel basado en descenso de gradiente con signo, orientado a retener precision en entornos de produccion. El modelo conserva la licencia Apache 2.0 del original y pesa 2,7 GB en el repositorio, frente a los aproximadamente 4,4 GB que ocuparian los pesos en FP16.
 
-El modelo incorpora soporte para Multi-Token Prediction (MTP), lo que habilita la decodificación especulativa en backends compatibles como vLLM, mejorando el rendimiento de inferencia. Con 2.213.241.664 parámetros y un tamaño de repositorio de 2,7 GB, esta cuantización se ha calibrado con 512 muestras y 1000 iteraciones, buscando mantener la calidad del modelo original con una degradación mínima.
+El interes de esta publicacion es doble. Por un lado, reduce aproximadamente un 50 % la memoria necesaria para inferencia, lo que permite desplegar un modelo de 2.213.241.664 parametros en GPUs de gama media y consumer. Por otro, mantiene habilitado el soporte de Multi-Token Prediction (MTP) del modelo base, lo que abre la puerta a decodificacion especulativa en backends compatibles como vLLM, con la posibilidad de aumentar el throughput sin reentrenar nada.
 
-La relevancia de este modelo radica en su capacidad para ejecutar un LLM de 2B parámetros en hardware limitado, manteniendo la compatibilidad con el ecosistema de Hugging Face y backends de inferencia como vLLM, SGLang y AutoGPTQ.
+La ficha se centra en lo que la model card documenta explicitamente: configuracion de cuantizacion, compatibilidad de backends y el flag de MTP. Los detalles de arquitectura, contexto, idiomas y capacidades del modelo base no estan incluidos en la informacion proporcionada y se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B); detalles no disponibles |
 | Parametros totales | 2.213.241.664 |
-| Parametros activos | no aplicable (modelo denso) |
-| Longitud de contexto | no disponible (calibración con secuencias de 4096 tokens) |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), group size 32, simétrico |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W4A16 (pesos INT4, activaciones FP16); grupo de 32, simetrica, 1000 iteraciones, 512 muestras de calibracion, longitud de secuencia 4096 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Formato de pesos | safetensors (formato AutoRound compatible con GPTQ; backend compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización W4A16 del Qwen3.5-2B, un modelo de tipo transformer denso. La cuantización se realizó con AutoRound, el método de Intel basado en descenso por gradiente de signo que optimiza los valores de redondeo y los rangos de clipping durante el proceso. Se utilizaron 1000 iteraciones con 512 muestras de calibración y una longitud de secuencia de 4096 tokens, con cuantización simétrica y group size de 32. El proceso incluyó torch compile para optimizar el rendimiento.
+El modelo es una cuantizacion del checkpoint Qwen/Qwen3.5-2B, por lo que la arquitectura subyacente corresponde al transformer del modelo base, cuyos detalles (numero de capas, dimension oculta, atencion, tokenizer) no se recogen en la informacion disponible. La intervencion realizada es exclusivamente de compresion: no se documenta ningun ajuste fino posterior ni cambio estructural.
 
-El modelo mantiene el soporte de Multi-Token Prediction (MTP) del modelo base, lo que permite decodificación especulativa en backends compatibles. No se dispone de información detallada sobre el entrenamiento original del modelo base (datos, número de tokens, técnicas de alineación como RLHF o DPO) en la información proporcionada.
+La cuantizacion se aplica con AutoRound en configuracion W4A16, con tamanos de grupo de 32 y esquema simetrico. El proceso usa 1000 iteraciones de optimizacion y 512 muestras de calibracion con secuencias de 4096 tokens, ademas de torch.compile activado. La model card indica que el modelo conserva el soporte de Multi-Token Prediction (MTP) del base, lo que permite decodificacion especulativa en vLLM mediante `--speculative_config '{"method":"mtp","num_speculative_tokens":3}'`, con `num_speculative_tokens=1` como valor estable por defecto. No se detallan datos de entrenamiento (numero de tokens, composicion del corpus, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del modelo base Qwen3.5-2B.
-- Generación de código: soporte heredado del modelo base.
-- Tool calling / function calling: soporte heredado del modelo base (no confirmado explícitamente en la documentación proporcionada).
-- Decodificación especulativa: soporte MTP con `num_speculative_tokens` configurable (1 por defecto, hasta 3 recomendado).
-- Compatibilidad con backends de inferencia: vLLM, SGLang, AutoGPTQ y transformers.
-- Multilingüismo: no disponible en la información proporcionada.
+- Generacion de texto: capacidad heredada del modelo base Qwen3.5-2B; el alcance concreto (razonamiento, codigo, matematicas) no esta documentado en la informacion disponible.
+- Decodificacion especulativa mediante MTP: soportada en backends compatibles, con configuracion de tokens especulativos ajustable.
+- Compatibilidad con tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPUs de consumo: con una reducción de memoria de aproximadamente el 50 % frente a FP16, el modelo puede ejecutarse en GPUs con 4-6 GB de VRAM, como RTX 3060 o RTX 4060, para aplicaciones de chat y generación de texto.
-- Inferencia de baja latencia en entornos edge: el tamaño reducido y el soporte MTP permiten respuestas rápidas en dispositivos con recursos limitados.
-- Servicio de modelos en producción con vLLM: la compatibilidad con compressed-tensors y AutoRound permite integrar el modelo en pipelines de vLLM con decodificación especulativa activada mediante `--speculative_config '{"method":"mtp","num_speculative_tokens":3}'`.
-- Prototipado rápido de aplicaciones LLM: al ser un modelo pequeño y cuantizado, es adecuado para experimentar con agentes, RAG y otras aplicaciones sin necesidad de infraestructura costosa.
-- Evaluación de técnicas de cuantización: el modelo sirve como referencia para comparar el impacto de AutoRound frente a otros métodos de cuantización en la familia Qwen3.5.
-- Fine-tuning posterior a la cuantización: aunque no se documenta explícitamente, el formato compressed-tensors permite ajustes adicionales con herramientas del ecosistema.
+- Despliegue en GPU consumer: con 2,7 GB de pesos en disco y aproximadamente la mitad de memoria que el modelo FP16, el checkpoint cabe en GPUs de 8 GB o menos, lo que permite ejecutar un modelo de 2,2 mil millones de parametros en estaciones de trabajo sin aceleradores de datacenter.
+- Servicio de inferencia de alta concurrencia: al reducir el footprint de pesos, vLLM o SGLang pueden asignar mas memoria a la cache KV y atender mas peticiones simultaneas en la misma GPU, lo que resulta adecuado para endpoints de generacion de texto con trafico moderado.
+- Aceleracion con decodificacion especulativa: activando MTP en vLLM se puede aumentar el throughput en tareas de generacion larga, util en pipelines de resumen o generacion de documentacion donde la latencia por token es critica.
+- Prototipado y evaluacion de modelos: el tamano reducido y la licencia Apache 2.0 facilitan probar el modelo en local antes de comprometerse con un despliegue mayor, sin coste de licencia.
+- Fine-tuning ligero sobre la version cuantizada: la compatibilidad con AutoGPTQ y el formato GPTQ permiten integrar el checkpoint en flujos de ajuste con LoRA sobre infraestructura modesta, aunque la cuantizacion limita la precision del ajuste.
+- Entornos con restricciones de memoria o edge: el formato W4A16 con grupo de 32 equilibra tamano y fidelidad, lo que lo hace apto para dispositivos con VRAM limitada donde un checkpoint FP16 no cabria.
+- Integracion en CI/CD para pruebas de regresion: un checkpoint de 2,7 GB se descarga y arranca rapidamente en runners con GPU, lo que permite incluir pruebas de inferencia en pipelines automatizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,2-3 GB para inferencia en W4A16 (2.213.241.664 parámetros × 0,5 bytes por peso en 4 bits, más overhead de activaciones y caché KV).
-- GPUs compatibles: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4070, etc.). También compatible con GPUs de datacenter como A10, A100 o H100.
-- Opciones de despliegue: vLLM (con soporte MTP), SGLang, AutoGPTQ, transformers.
-- Latencia y throughput: no disponible en la información proporcionada. El soporte MTP puede mejorar el throughput en vLLM.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB solo para pesos en W4A16, mas overhead de activaciones y cache KV; el modelo base en FP16 requeriria del orden de 4,5 GB solo en pesos.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; para servicio con concurrencia, A100, H100 o L40S permiten reservar mas memoria a cache KV.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070) y en GPUs integradas con memoria unificada suficiente.
+- Opciones de despliegue: vLLM y SGLang (soporte de pesos AutoRound en formato GPTQ y de MTP), AutoGPTQ, y transformers para carga directa. No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; la model card solo indica que MTP con `num_speculative_tokens=1` es el valor estable por defecto y que valores superiores pueden mejorar el throughput segun el hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Contexto | Licencia |
-|---|---|---|---|---|
-| Qwen/Qwen3.5-2B (base) | 2.213.241.664 | FP16 | no disponible | Apache 2.0 |
-| Vishva007/Qwen3.5-2B-W4A16-AutoRound | 2.213.241.664 | W4A16 (AutoRound) | no disponible | Apache 2.0 |
-| Vishva007/Qwen3.8-2B-Distill-W4A16-AutoRound | no disponible | W4A16 (AutoRound) | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vishva007/Qwen3.5-2B-W4A16-AutoRound-LLM-Compressor | 2.213.241.664 | no disponible | W4A16, grupo 32 | Apache 2.0 | Hugging Face, 48 descargas |
+| Qwen/Qwen3.5-2B (base) | 2,2 mil millones (aproximado) | no disponible | FP16/BF16 | Apache 2.0 (segun el checkpoint derivado) | Hugging Face, modelo oficial |
+| Otras cuantizaciones del mismo base (GPTQ, AWQ) | 2,2 mil millones (aproximado) | no disponible | 4 bits | Apache 2.0 | no disponible en la informacion proporcionada |
 
-La comparativa se limita a los modelos de los que se dispone información. El modelo cuantizado mantiene los mismos parámetros que el base, con una reducción de memoria de aproximadamente el 50 %. No se dispone de datos de rendimiento comparativos.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización W4A16 puede introducir una degradación leve en la precisión respecto al modelo base FP16, aunque la configuración de alta calidad (1000 iteraciones, 512 muestras) busca minimizarla.
-- No se dispone de información sobre sesgos del modelo ni sobre su comportamiento en dominios específicos.
-- La longitud de contexto efectiva no está documentada; la calibración se realizó con secuencias de 4096 tokens, pero el límite real depende del modelo base.
-- El soporte de idiomas no está documentado; se recomienda verificar la página del modelo base Qwen/Qwen3.5-2B.
-- El modelo tiene solo 13 descargas y 0 likes en el momento de la consulta, lo que indica una adopción limitada y poca validación por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base.
+- Perdida de precision por cuantizacion: aunque AutoRound con 1000 iteraciones y 512 muestras busca minimizar la degradacion, un esquema W4A16 introduce error respecto al modelo FP16, especialmente en tareas de razonamiento numerico o generacion de codigo sensible.
+- Compatibilidad de backend restringida: la model card solo garantiza funcionamiento en transformers, vLLM, SGLang y AutoGPTQ; otros runtimes (llama.cpp, Ollama, TGI) no estan documentados y pueden no cargar el formato.
+- MTP no universal: la decodificacion especulativa depende de que el backend soporte la configuracion `mtp`; en backends sin ese soporte el flag se ignora o falla.
+- Sesgos y alucinaciones: no se documentan en la informacion disponible; al heredarse del modelo base, los sesgos de este se mantienen y la cuantizacion puede amplificar errores en dominios poco representados en la calibracion.
+- Idiomas y contexto: sin datos publicados, no se puede garantizar cobertura multilingue ni una ventana de contexto concreta para produccion.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-2B y de los pesos derivados antes de redistribuir.
+- Repositorio de terceros: el checkpoint lo publica un usuario individual (Vishva007), no el equipo de Qwen; no hay garantia de mantenimiento, soporte ni auditoria independiente de la cuantizacion.
+- Contenido promocional en la model card: incluye enlaces de afiliado a RunPod y plantillas de despliegue ajenas al modelo; no deben interpretarse como requisitos tecnicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vishva007/Qwen3.5-2B-W4A16-AutoRound-LLM-Compressor
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Perfil del autor: https://huggingface.co/Vishva007
-- Repositorio de AutoRound: https://github.com/intel/auto-round
-- Documentación de LLM Compressor para Qwen3.5: https://docs.vllm.ai/projects/llm-compressor/en/latest/key-models/qwen3.5/
-- Ejemplo de cuantización W4A16 con AutoRound: https://github.com/vllm-project/llm-compressor/blob/main/examples/autoround/quantization_w4a16/README.md
+- AutoRound (Intel): https://github.com/intel/auto-round

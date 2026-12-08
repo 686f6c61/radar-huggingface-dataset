@@ -2,121 +2,109 @@
 
 ## Resumen
 
-NetraV4 es un modelo de vision-lenguaje (VLM) especializado en dominio medico, desarrollado por el usuario dipankar500 y publicado en Hugging Face. Se construye como un fine-tuning de Qwen3-VL-4B-Instruct (Apache-2.0), al que se le aplica un adaptador PiSSA de rango 64 entrenado mediante aprendizaje por refuerzo con una politica multi-recompensa, y posteriormente se fusionan los pesos del adaptador en el modelo base en BF16. El resultado es un modelo de aproximadamente 4.440 millones de parametros (4.437.815.808 segun los safetensors) capaz de razonar paso a paso antes de responder preguntas sobre imagenes medicas.
+NetraV4 es un modelo vision-language de 4.437.815.808 parametros (aproximadamente 4,4B) especializado en el dominio medico, desarrollado por el usuario dipankar500 y publicado en Hugging Face bajo licencia Apache-2.0. Se construye como un fine-tuning de Qwen/Qwen3-VL-4B-Instruct, al que se anade ajuste de dominio medico y entrenamiento con aprendizaje por refuerzo sobre tareas de razonamiento clinico. El modelo procesa imagenes medicas (radiologia, patologia, fotografias clinicas y figuras de publicaciones) junto con texto, y esta disenado para responder preguntas visuales de tipo medico y cuestiones de estilo examen.
 
-El modelo aborda el problema del razonamiento visual medico: responde a preguntas de tipo VQA sobre radiologia, patologia, fotografias clinicas y figuras de articulos cientificos, y tambien a preguntas de examen medico basadas en texto. Su relevancia actual radica en que, segun los datos publicados por el autor, supera a modelos abiertos de hasta 15B parametros (HealthGPT-14B, Lingshu-7B, MedGemma-4B) en la mayoria de benchmarks medicos visuales, y en algunos casos supera cifras publicadas de GPT-4.1 y Claude Sonnet 4. El modelo esta pensado exclusivamente para investigacion y no es un dispositivo medico.
+La propuesta diferencial es el razonamiento explicito paso a paso antes de emitir la respuesta: el modelo genera su cadena de razonamiento dentro de etiquetas think y entrega la conclusion final dentro de etiquetas answer. Segun la model card, supera a modelos abiertos publicados de menos de 15B parametros en la mayoria de benchmarks reportados, incluidos HealthGPT-14B (3,5 veces mas grande), Lingshu-7B y MedGemma-4B, y en algunos conjuntos supera cifras publicadas de GPT-4.1 y Claude Sonnet 4.
 
-La arquitectura subyacente es la de Qwen3-VL-4B-Instruct (transformer multimodal con encoder visual y LLM), con licencia Apache-2.0, pesos en safetensors y soporte unicamente en ingles. El contexto maximo no esta especificado en la informacion disponible.
+Es relevante ahora porque demuestra que un modelo de apenas 4,4B, derivado de una base generalista Apache-2.0, puede alcanzar competitividad en VQA medica y razonamiento tipo examen mediante RL sobre datos medicos publicos, con un coste de despliegue muy inferior al de los modelos frontera. No obstante, el propio autor lo declara explicitamente como modelo de investigacion y no como dispositivo medico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal vision-lenguaje (base: Qwen3-VL-4B-Instruct) |
-| Parametros totales | 4.437.815.808 (~4,4B) |
+| Arquitectura | Transformer vision-language (derivada de Qwen3-VL-4B-Instruct) |
+| Parametros totales | 4.437.815.808 (aproximadamente 4,4B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; safetensors) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; compatible con vLLM) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-NetraV4 parte de Qwen3-VL-4B-Instruct, un modelo transformer multimodal que combina un encoder visual con un modelo de lenguaje. Sobre esta base, el autor entrena un adaptador PiSSA de rango 64 con un objetivo de optimizacion de politica multi-recompensa (aprendizaje por refuerzo). Las recompensas combinan la correccion de la respuesta frente a referencias verificadas y la calidad de los pasos de razonamiento, evaluada por modelos profesores independientes. Tras el entrenamiento, el adaptador se fusiona en los pesos base en BF16, de modo que el modelo final se distribuye como pesos completos en safetensors.
+NetraV4 parte de Qwen3-VL-4B-Instruct, un transformer multimodal que combina un encoder visual con un decodificador de lenguaje. Sobre esa base se aplica un ajuste de dominio medico y un entrenamiento con aprendizaje por refuerzo orientado a tareas de razonamiento medico, segun indica la model card. El modelo conserva el pipeline image-text-to-text de la familia original y se carga mediante AutoModelForImageTextToText y AutoProcessor de transformers.
 
-Los datos de entrenamiento provienen de datasets publicos de VQA medica y razonamiento medico. Segun la model card, los splits de test oficiales de todos los benchmarks reportados se mantuvieron fuera del entrenamiento y se comprobo la superposicion de texto e imagen entre las preguntas de benchmark y los datos de entrenamiento. Una innovacion destacable es el formato de razonamiento explicito: el modelo genera su cadena de pensamiento dentro de etiquetas `<think>...</think>` y la respuesta final dentro de `<answer>...</answer>`, lo que facilita la inspeccion del razonamiento y la extraccion automatica de respuestas.
+Los datos de entrenamiento provienen de conjuntos publicos de VQA medica y de razonamiento medico. El autor afirma que los splits oficiales de test de todos los benchmarks reportados se mantuvieron fuera del entrenamiento y que se comprobo la ausencia de solapamiento de texto e imagen entre las preguntas de evaluacion y los datos de entrenamiento. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni los detalles del algoritmo de RL empleado (por ejemplo, tipo de reward model o variante de PPO/DPO). La innovacion principal declarada es el formato de razonamiento estructurado con etiquetas think y answer, que separa la cadena de razonamiento de la respuesta final y permite evaluar la respuesta de forma aislada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento paso a paso en dominio medico, con separacion explicita entre razonamiento (`<think>`) y respuesta (`<answer>`).
-- Comprension de imagenes medicas: radiologia, patologia, fotografias clinicas y figuras de articulos cientificos.
-- VQA medica: respuesta a preguntas visuales abiertas y cerradas (si/no) sobre imagenes clinicas.
-- Razonamiento tipo examen medico sobre texto: MedQA, MedMCQA, PubMedQA, MMLU-Med y MedXpertQA-Text.
-- Capacidades multimodales heredadas de Qwen3-VL-4B-Instruct (procesamiento conjunto de imagen y texto).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible como funcionalidad declarada; el modelo implementa razonamiento interno paso a paso.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales: modo de razonamiento explicito con etiquetas `<think>`/`<answer>`; no se declara vision de video, audio ni thinking mode adicional.
+- Generacion de texto y razonamiento paso a paso antes de responder, con separacion explicita entre razonamiento y respuesta final.
+- Comprension de imagenes medicas: radiologia, patologia, fotografias clinicas y figuras de articulos.
+- Respuesta a preguntas visuales de tipo medico (VQA medica) en formato abierto y de opcion multiple.
+- Razonamiento tipo examen medico, incluyendo preguntas de opcion multiple con formato A/B/C/D.
+- Procesamiento conjunto de imagen y texto en conversaciones de un solo turno y multi-turno mediante plantilla de chat.
+- Capacidades multilingues limitadas al ingles segun la metadata del modelo.
+- Compatibilidad con vLLM ademas de transformers para despliegue en produccion.
+- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes multi-paso, audio ni modo thinking nativo mas alla del formato de etiquetas descrito.
 
 ## Casos de uso
 
-- Investigacion en VQA medica: evaluar y comparar modelos de vision-lenguaje sobre benchmarks como VQA-RAD, SLAKE o PMC-VQA, usando el formato de respuesta con etiquetas para extraer respuestas de forma automatizada.
-- Analisis exploratorio de imagenes radiologicas en entornos de investigacion: el modelo puede responder preguntas como "¿hay evidencia de derrame pleural?" sobre una radiografia de torax, con razonamiento intermedio inspeccionable por el investigador.
-- Procesamiento de figuras de literatura cientifica: extraer informacion de figuras e imagenes en articulos de PMC para tareas de indexacion o resumen asistido, aprovechando su rendimiento en PMC-VQA.
-- Formacion y evaluacion de residentes: generar explicaciones paso a paso para preguntas de examen medico (MedQA, MedMCQA) como material de estudio, siempre con revision por un profesional cualificado.
-- Prototipos de asistentes de triaje documental: clasificar y responder preguntas sobre fotografias clinicas en pipelines de investigacion, con el razonamiento registrado para auditoria.
-- Benchmarking de modelos medicos: usar NetraV4 como linea base de 4B parametros en estudios comparativos frente a modelos mayores (HealthGPT-14B, Lingshu-7B, MedGemma-4B) gracias a su licencia Apache-2.0 y pesos abiertos.
-- Fine-tuning posterior: al estar publicado en safetensors y con licencia permisiva, puede servir como punto de partida para adaptaciones a subdominios medicos concretos.
+- Investigacion en VQA medica: el modelo sirve como linea base reproducible de 4,4B para experimentos academicos sobre razonamiento visual en dominios clinicos, con licencia Apache-2.0 que facilita la comparacion publica.
+- Asistencia a la lectura de imagenes radiologicas en entornos de investigacion: dado un estudio y una pregunta cerrada ("hay derrame pleural?"), el modelo genera razonamiento y una respuesta estructurada que un investigador puede auditar.
+- Soporte a la formacion medica: generacion de explicaciones razonadas para preguntas de estilo examen (MedQA, MedMCQA) con el razonamiento visible, util para materiales docentes revisados por profesionales.
+- Extraccion de informacion de figuras de publicaciones: interpretacion de graficos y tablas de articulos biomedicos para tareas de resumen o indexacion, aprovechando la entrada image-text-to-text.
+- Prototipado de asistentes clinicos de bajo coste: al caber en una GPU consumer, permite iterar rapidamente sobre prompts y flujos de razonamiento antes de escalar a modelos mayores.
+- Evaluacion comparativa de modelos medicos: su formato de respuesta con etiquetas answer facilita el calculo automatico de metricas de exactitud y recall de tokens en pipelines de evaluacion.
+- Filtrado y triaje de imagenes clinicas en investigacion retrospectiva: clasificacion preliminar de estudios con preguntas cerradas, siempre con revision humana obligatoria.
 
 ## Benchmarks y rendimiento
 
-Resultados de exactitud (%) reportados por el autor. NetraV4 evaluado con decodificacion greedy, hasta 4.096 tokens nuevos y su propio formato de prompt; las columnas de otros modelos son resultados publicados con sus propios ajustes, por lo que la comparacion es indicativa y no un head-to-head con identico setup.
+Resultados de exactitud (%) reportados en la model card. NetraV4 se evaluo con decodificacion greedy, hasta 4096 tokens nuevos y su propio formato de prompt; las columnas de otros modelos son resultados publicados con sus propios ajustes, por lo que la comparacion es indicativa y no un head-to-head con identico setup.
 
-### Vision medica
+| Benchmark | NetraV4 (4B) | GPT-4.1 | Claude Sonnet 4 | GPT-5 | Lingshu-7B | MedGemma-4B | HealthGPT-14B |
+|---|---|---|---|---|---|---|---|
+| MedXpertQA-MM | 26,5 | 45,2 | 43,3 | 71,2 | 26,7 | 22,3 | 24,7 |
+| GMAI-MMBench | 54,0 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| VQA-RAD (closed) | 74,3 | 65,0 | 67,6 | 70,9 | 67,9 | 72,5 | 65,0 |
+| SLAKE (closed) | 76,2 | 72,2 | 70,6 | no disponible | 83,1 | 76,4 | 66,1 |
+| PMC-VQA | 57,9 | 55,2 | 54,4 | no disponible | 56,3 | 49,9 | 56,4 |
+| MMMU-Med | 64,1 | 75,2 | 74,6 | no disponible | 54,0 | 43,7 | 49,6 |
+| MedQA (4 opciones) | 76,8 | 89,1 | 92,1 | 95,8 | 63,3 | 64,4 | 66,2 |
+| MedMCQA | 63,5 | 77,7 | 79,3 | no disponible | 55,9 | 55,7 | 63,4 |
+| PubMedQA | 77,6 | 75,6 | 78,6 | no disponible | 76,6 | 73,4 | 68,0 |
+| MMLU-Med | 83,8 | 89,6 | 91,3 | 96,1 | 74,5 | 70,0 | 80,2 |
+| MedXpertQA-Text | 17,3 | 30,9 | 33,6 | 55,9 | 16,5 | 14,2 | 11,3 |
 
-| Benchmark | NetraV4 (4B) | Modelos frontier (publicado) | Modelos abiertos (publicado) |
-|---|---|---|---|
-| MedXpertQA-MM | 26,5 | GPT-5 71,2 · GPT-4.1 45,2 · Claude Sonnet 4 43,3 | Lingshu-7B 26,7 · HealthGPT-14B 24,7 · MedGemma-4B 22,3 · Qwen2.5-VL-7B 22,3 |
-| GMAI-MMBench 1 | 54,0 | GPT-4o 54,0 | no disponible |
-| VQA-RAD (cerradas) 2 | 74,3 | GPT-5 70,9 · Claude Sonnet 4 67,6 · GPT-4.1 65,0 | MedGemma-4B 72,5 · Lingshu-7B 67,9 · HuatuoGPT-V-7B 67,0 · HealthGPT-14B 65,0 |
-| SLAKE (cerradas) 2 | 76,2 | GPT-4.1 72,2 · Claude Sonnet 4 70,6 | Lingshu-7B 83,1 · MedGemma-4B 76,4 · HealthGPT-14B 66,1 |
-| PMC-VQA | 57,9 | GPT-4.1 55,2 · Claude Sonnet 4 54,4 | HealthGPT-14B 56,4 · Lingshu-7B 56,3 · MedGemma-4B 49,9 |
-| MMMU-Med | 64,1 | GPT-4.1 75,2 · Claude Sonnet 4 74,6 | InternVL3-8B 59,2 · Lingshu-7B 54,0 · HealthGPT-14B 49,6 · MedGemma-4B 43,7 |
-| VQA-RAD (abiertas) 3 | 39,2 | no disponible | no disponible |
-| SLAKE (abiertas) 3 | 51,4 | no disponible | no disponible |
-
-### Texto medico
-
-| Benchmark | NetraV4 (4B) | Modelos frontier (publicado) | Modelos abiertos (publicado) |
-|---|---|---|---|
-| MedQA (4 opciones) | 76,8 | Gemini 3 Pro 96,0 · GPT-5 95,8 · Claude Sonnet 4 92,1 · GPT-4.1 89,1 | MedGemma-27B 87,7 · HealthGPT-14B 66,2 · MedGemma-4B 64,4 · Lingshu-7B 63,3 |
-| MedMCQA | 63,5 | Claude Sonnet 4 79,3 · GPT-4.1 77,7 | HealthGPT-14B 63,4 · Lingshu-7B 55,9 · MedGemma-4B 55,7 |
-| PubMedQA | 77,6 | Claude Sonnet 4 78,6 · GPT-4.1 75,6 | Lingshu-7B 76,6 · MedGemma-4B 73,4 · HealthGPT-14B 68,0 |
-| MMLU-Med | 83,8 | GPT-5 96,1 · Claude Sonnet 4 91,3 · GPT-4.1 89,6 | HealthGPT-14B 80,2 · Lingshu-7B 74,5 · MedGemma-4B 70,0 |
-| MedXpertQA-Text | 17,3 | GPT-5 55,9 · Claude Sonnet 4 33,6 · GPT-4.1 30,9 | Lingshu-7B 16,5 · MedGemma-4B 14,2 · HealthGPT-14B 11,3 |
-
-1 GMAI-MMBench: NetraV4 sobre el split de validacion (las respuestas de test no son publicas); la cifra de GPT-4o es sobre el split de test.
-2 Solo preguntas cerradas (si/no). Las cifras publicadas de VQA-RAD/SLAKE del informe de Lingshu combinan preguntas cerradas y abiertas.
-3 Preguntas abiertas: recall medio de tokens de la respuesta de referencia dentro de la etiqueta `<answer>`; no comparable con cifras de exactitud publicadas.
+Notas de la model card: GMAI-MMBench se midio en el split de validacion (las respuestas de test no son publicas) frente a la cifra publicada de GPT-4o en test (54,0). Las cifras de VQA-RAD y SLAKE (closed) corresponden solo a preguntas de si/no, mientras que las cifras publicadas de Lingshu combinan preguntas cerradas y abiertas. En preguntas abiertas (VQA-RAD open 39,2; SLAKE open 51,4) la metrica es recall medio de tokens de la respuesta de referencia dentro de la etiqueta answer, no comparable con exactitud publicada. Fuentes de los resultados publicados: Wang et al. 2025 (arXiv:2508.08224) para GPT-5; leaderboard MedQA de Vals AI para Gemini 3 Pro; informe tecnico de Lingshu (arXiv:2506.07044); informe tecnico de MedGemma (arXiv:2507.05201); GMAI-MMBench (NeurIPS 2024) para GPT-4o.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con ~4,4B parametros, en BF16 los pesos ocupan aproximadamente 8,9 GB (tamano del repo), a los que se suma la memoria del encoder visual, activaciones y cache KV; en cuantizaciones de 8 bits o 4 bits el peso se reduce aproximadamente a la mitad o a un cuarto, pero no se publican ficheros cuantizados.
-- GPU recomendadas: no especificadas por el autor. Por tamano, una GPU con 16-24 GB de VRAM (por ejemplo RTX 4090 o A10G) deberia acomodar el modelo en BF16; GPU de datacenter como A100 o H100 permiten mayor paralelismo y throughput.
-- Cabe en GPU consumer: si, previsiblemente en GPUs consumer de gama alta con 16 GB o mas en BF16, y en GPUs de 8-12 GB si se cuantiza, aunque no se distribuyen pesos cuantizados oficiales.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `AutoProcessor` (metodo documentado en la model card). Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas en la informacion disponible.
-- Latencia y throughput estimados: no disponibles. La model card indica decodificacion greedy con hasta 4.096 tokens nuevos, lo que implica generaciones relativamente largas por el razonamiento explicito.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 9 GB solo para pesos (4,44B parametros), mas overhead de activaciones y cache KV; en la practica se recomienda disponer de 12-16 GB para secuencias cortas y de 24 GB o mas para contextos largos y generacion de hasta 4096 tokens nuevos.
+- Cuantizacion: la informacion disponible no detalla variantes GGUF ni AWQ/GPTQ publicadas; el repositorio solo contiene safetensors. Una cuantizacion a 8 bits reduciria los pesos a unos 4,5 GB y a 4 bits a unos 2,5 GB, aunque dichas conversiones no estan verificadas en la informacion proporcionada.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 sin cuantizar. En GPUs consumer de 16 GB (RTX 4080, RTX 4070 Ti Super) es probable que quepa con secuencias moderadas; en 8-12 GB seria necesario cuantizar.
+- Despliegue: transformers (AutoModelForImageTextToText + AutoProcessor) y vLLM, ambos mencionados por el autor. No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. El modelo genera hasta 4096 tokens nuevos por respuesta, lo que implica una latencia notable en modo razonamiento largo, especialmente en GPUs consumer.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave (publicado) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NetraV4 | ~4,4B | no disponible | MedQA 76,8 · VQA-RAD (cerradas) 74,3 · PMC-VQA 57,9 | Apache-2.0 | Hugging Face (transformers) |
-| MedGemma-4B | 4B (aproximado, no confirmado en la informacion) | no disponible | MedQA 64,4 · VQA-RAD (cerradas) 72,5 · PMC-VQA 49,9 | no disponible en la informacion | publicado (informe tecnico arXiv:2507.05201) |
-| Lingshu-7B | 7B (aproximado, no confirmado) | no disponible | MedQA 63,3 · VQA-RAD (cerradas) 67,9 · SLAKE (cerradas) 83,1 | no disponible en la informacion | publicado (informe tecnico arXiv:2506.07044) |
-| HealthGPT-14B | 14B (aproximado, no confirmado) | no disponible | MedQA 66,2 · VQA-RAD (cerradas) 65,0 · PMC-VQA 56,4 | no disponible en la informacion | publicado |
+| Modelo | Parametros | Contexto | MedQA | VQA-RAD (closed) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NetraV4 | 4,4B | no disponible | 76,8 | 74,3 | Apache-2.0 | Hugging Face (dipankar500/NetraV4) |
+| MedGemma-4B | 4B (aprox.) | no disponible | 64,4 | 72,5 | no disponible en la informacion | Hugging Face (Google) |
+| Lingshu-7B | 7B | no disponible | 63,3 | 67,9 | no disponible en la informacion | Hugging Face |
+| HealthGPT-14B | 14B | no disponible | 66,2 | 65,0 | no disponible en la informacion | Hugging Face |
 
-Nota: los datos de parametros y licencia de los modelos comparables no estan confirmados en la informacion proporcionada; las cifras de rendimiento son las publicadas en sus respectivos informes, no medidas bajo el mismo setup que NetraV4.
+NetraV4 es el mas pequeno de los cuatro y obtiene el mejor MedQA y VQA-RAD (closed) de la tabla segun las cifras publicadas recogidas en su model card, aunque pierde frente a Lingshu-7B en SLAKE (closed) y frente a HealthGPT-14B en MMLU-Med. La comparacion debe tomarse con cautela porque los resultados de los competidores provienen de sus propios informes con prompts y ajustes distintos.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico: el autor advierte explicitamente que es un modelo de investigacion, que sus respuestas pueden ser erroneas y que no debe usarse para diagnostico, tratamiento ni ninguna decision clinica sin revision por un profesional cualificado.
-- Rendimiento bajo en razonamiento experto: MedXpertQA-MM (26,5) y MedXpertQA-Text (17,3) quedan muy por debajo de GPT-5 (71,2 y 55,9) y de Claude Sonnet 4 (43,3 y 33,6); el propio autor reconoce que los modelos frontier siguen muy por delante en razonamiento de nivel experto.
-- Riesgo de alucinacion: inherente a los modelos generativos; en dominio clinico el impacto de una respuesta incorrecta es alto, por lo que requiere supervision humana.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; el entrenamiento se limita a datasets publicos de VQA y razonamiento medico, con posible sesgo de composicion de dichos datasets.
-- Limitacion de idioma: solo ingles declarado; no se garantiza rendimiento en castellano ni en otros idiomas.
-- Contexto maximo no documentado: no se especifica la ventana de contexto, lo que dificulta planificar casos de uso con entradas largas (por ejemplo, series de imagenes o informes extensos).
-- Las comparaciones de benchmarks no son head-to-head: las cifras de otros modelos son publicadas con sus propios prompts y ajustes, y algunas metricas (respuestas abiertas de VQA-RAD/SLAKE) usan recall de tokens y no son comparables con exactitud.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la advertencia medica del autor limita de facto el uso clinico responsable; la responsabilidad regulatoria recae sobre quien despliega el modelo.
-- Comunidad y validacion: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, y no se han publicado resultados de benchmarks independientes; la validacion es unicamente la reportada por el autor.
+- No es un dispositivo medico: el autor lo declara modelo de investigacion y prohibe su uso para diagnostico, tratamiento o cualquier decision clinica sin revision de un profesional cualificado.
+- Razonamiento clinico de nivel experto muy por debajo de los modelos frontera: 26,5 en MedXpertQA-MM y 17,3 en MedXpertQA-Text frente a 71,2 y 55,9 de GPT-5.
+- Riesgo de alucinacion en contenido medico, agravado por el modo de razonamiento largo, que puede producir cadenas plausibles pero incorrectas.
+- Idiomas: solo ingles segun la metadata; no se garantiza rendimiento en castellano ni en otros idiomas.
+- Longitud de contexto no documentada; el autor menciona que algunas respuestas requieren razonamiento largo, lo que puede agotar el limite de 4096 tokens nuevos y truncar la respuesta.
+- Sesgos: no se documentan analisis de sesgo demografico, de equipamiento ni de poblacion en la informacion disponible; los datasets medicos publicos suelen estar sesgados hacia poblaciones y modalidades concretas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la base Qwen3-VL-4B-Instruct arrastra sus propias condiciones; conviene verificar la licencia de la base antes de un despliegue comercial.
+- Modelo con muy poca traccion (22 descargas, 0 likes en el momento de la consulta) y sin validacion independiente; los benchmarks son autoevaluados por el autor.
+- Las comparaciones con modelos frontera usan cifras publicadas con setups distintos, por lo que no constituyen una evaluacion controlada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dipankar500/NetraV4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Paper GPT-5 en razonamiento medico multimodal: arXiv:2508.08224 (Wang et al. 2025, *Capabilities of GPT-5 on Multimodal Medical Reasoning*)
-- Informe tecnico Lingshu: arXiv:2506.07044
-- Informe tecnico MedGemma: arXiv:2507.05201
+- Paper GPT-5 en razonamiento medico multimodal (Wang et al. 2025): https://arxiv.org/abs/2508.08224
+- Informe tecnico de Lingshu: https://arxiv.org/abs/2506.07044
+- Informe tecnico de MedGemma: https://arxiv.org/abs/2507.05201
 - GMAI-MMBench (NeurIPS 2024): no disponible enlace directo en la informacion proporcionada
-- Leaderboard MedQA de Vals AI (Gemini 3 Pro): no disponible enlace directo en la informacion proporcionada
+- Leaderboard MedQA de Vals AI: no disponible enlace directo en la informacion proporcionada

@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Hawkeye-4B es un modelo vision-lenguaje especializado en reconocimiento de texto degradado: texto borroso, de baja resolución o capturado a distancia, como el que registra una cámara de gafas inteligentes o un teléfono móvil en condiciones reales. Lo desarrolla byron123t (Tang y Shin, Universidad de Michigan) y parte de Qwen/Qwen3-VL-4B-Instruct, sobre el que se aplica un ajuste fino supervisado seguido de un entrenamiento con GRPO. El resultado es un modelo de 4.437.815.808 parámetros (aproximadamente 4,4 mil millones) publicado bajo licencia Apache-2.0.
+Hawkeye-4B es un modelo de visión-lenguaje especializado en reconocimiento de texto en escena (scene text recognition) sobre imágenes degradadas: texto borroso, de baja resolución o capturado a distancia, típico de cámaras de teléfono y gafas inteligentes. Lo desarrolla byron123t (Universidad de Michigan, según el paper asociado) y parte de Qwen/Qwen3-VL-4B-Instruct, sobre el que se aplica un ajuste fino supervisado seguido de un refinamiento con GRPO. El resultado es un modelo de 4.437.815.808 parámetros (4,4 mil millones) con licencia Apache-2.0.
 
-El problema que aborda es concreto y medible: los modelos de OCR generalistas fallan de forma sistemática cuando el texto es ilegible por desenfoque, tamaño reducido en píxeles o distancia. Hawkeye-4B se entrena sobre BSTRB (Blurry Scene Text Recognition Benchmark), un conjunto de 6.734 fotogramas de vídeo procedentes de 1.133 vídeos, y consigue mejoras de hasta 10,1 puntos porcentuales en F1 de bag-of-words sobre el modelo base en el split de test de vídeo, además de reducir a la mitad los bucles de repetición en texto de menos de 20 píxeles.
+El problema que resuelve es concreto y medible: los modelos VLM generalistas tienden a entrar en bucles de repetición y a fallar cuando el texto ocupa pocos píxeles. Hawkeye-4B reduce esos bucles del 14,3% al 7,2% en texto de vídeo de 20 píxeles o menos, y mejora el F1 de bag-of-words en el benchmark BSTRB de 0,627 a 0,728 (+10,1 puntos porcentuales) frente a su modelo base.
 
-Su relevancia actual radica en que demuestra que un modelo de 4B ajustado con datos específicos y RL con recompensa de F1 puede competir con modelos API de escala muy superior en esta tarea: en BSTRB vídeo alcanza un BoW F1 de 0,728, solo por detrás de Hawkeye 8B entre 24 modelos evaluados, y por delante de Qwen3-VL-235B (0,726), Kimi K2.6 (0,723) y GPT-6 Astra (0,709).
+Es relevante ahora porque demuestra que un modelo de 4B parámetros, desplegable en hardware de consumo, puede igualar a APIs de varios cientos de miles de millones de parámetros en lectura de texto degradado sobre el conjunto de test completo, y superarlas en los casos más extremos de baja resolución. Se distribuye en formato safetensors para transformers (>= 4.57) y con un paquete de inferencia propio (`hawkeye`) que reproduce el protocolo exacto del paper.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (Qwen3-VL: encoder ViT + proyector + LLM decoder) |
+| Arquitectura | Transformer vision-lenguaje (Qwen3-VL), encoder visual + LLM con proyector |
 | Parametros totales | 4.437.815.808 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el README usa bfloat16) |
-| Idiomas soportados | en (ingles; el entrenamiento se centra en envases, carteles, libros y pantallas en ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo ocupa 8,9 GB) |
+| Idiomas soportados | en (ingles; el entrenamiento esta dominado por texto latino) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers, clase Qwen3VLForConditionalGeneration) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-Hawkeye-4B hereda la arquitectura Qwen3-VL en su variante Instruct de 4B: un encoder visual tipo ViT que procesa la imagen, un proyector que mapea las representaciones visuales al espacio del modelo de lenguaje y un decoder autorregresivo que genera la transcripción. El pipeline es image-text-to-text y el modelo se carga con `Qwen3VLForConditionalGeneration` de transformers (version >= 4.57). El procesador limita la imagen a 1.003.520 píxeles tras el preprocesado.
+La arquitectura es la de Qwen3-VL-4B-Instruct: un encoder visual acoplado mediante un proyector a un modelo de lenguaje. El autor no modifica la topologia, sino que ajusta los pesos. El pipeline de entrenamiento tiene dos fases. Primero, un SFT sobre 6.734 fotogramas de vídeo de entrenamiento de BSTRB (procedentes de 1.133 vídeos), con el encoder visual descongelado, learning rate de 1e-6 para LLM y ViT y 1e-5 para el proyector, y las entradas reescaladas ×3. Después, un refinamiento con GRPO usando LoRA (rango 64, alpha 128, sobre las proyecciones q/k/v/o, learning rate pico de 2e-5) durante 300 pasos, con una recompensa igual al F1 de bag-of-words contra la transcripción de referencia. El adaptador LoRA se fusiona en los pesos publicados.
 
-El entrenamiento consta de dos fases. Primero, un SFT sobre los fotogramas de vídeo de entrenamiento de BSTRB (6.734 fotogramas de 1.133 vídeos; el split público omite 30 por privacidad), con el encoder visual descongelado, learning rate de 1e-6 para LLM y ViT y 1e-5 para el proyector, y entradas reescaladas ×3. Después, un GRPO con LoRA (rango 64, alpha 128, sobre q/k/v/o; learning rate pico de 2e-5) durante 300 pasos, usando como recompensa el F1 de bag-of-words frente a la transcripción de entrenamiento; el adaptador LoRA se fusiona en los pesos publicados.
-
-Una innovación destacable es el protocolo de inferencia: la imagen se reescala ×3 con interpolación bicúbica antes de pasarla al procesador, se usa un system prompt de motor OCR estricto (sin preámbulos, preservando saltos de línea, sin corregir ortografía) y decodificación greedy con hasta 4.096 tokens nuevos. Para reproducir exactamente las cifras del paper, la evaluación re-codifica cada imagen como JPEG (calidad 92, lado mayor máximo 2.048 px) antes del reescalado ×3.
+La innovación técnica no está en la arquitectura sino en el protocolo de inferencia y en el dato: el modelo espera la imagen reescalada ×3 con interpolación bicúbica (el procesador la limita después a 1.003.520 píxeles), una instrucción de OCR estricta como system prompt que prohíbe preámbulos y descripciones, y decodificación greedy con hasta 4.096 tokens nuevos. Para reproducir exactamente las cifras del paper, la evaluación recodifica además cada imagen como JPEG (calidad 92, lado mayor máximo de 2.048 px) antes del reescalado. El dataset BSTRB (Blurry Scene Text Recognition Benchmark) es la aportación de datos que hace posible el ajuste.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre texto degradado: borroso, de baja resolución, a distancia o en capturas de gafas inteligentes.
-- Transcripción de texto en escena (scene text recognition): carteles, envases, etiquetas, pantallas y libros.
-- Lectura de texto muy pequeño (caracteres de hasta 7 píxeles en tablas Snellen).
-- Salida en formato de transcripción pura, respetando saltos de línea por línea visual, sin Markdown ni comillas.
-- Generación de texto y respuesta conversacional derivada del modelo base Qwen3-VL-4B-Instruct.
-- Capacidades vision-lenguaje generales heredadas del base (descripción de imágenes, respuesta a preguntas visuales), aunque el ajuste fino está orientado a OCR.
-- Soporte multilingüe limitado: el modelo está entrenado principalmente en inglés; los alfabetos no latinos son raros en los datos de entrenamiento.
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido (thinking mode) en la informacion disponible.
+- Transcripción de texto en imágenes (OCR) con salida literal, preservando saltos de línea y sin corrección ortográfica ni expansión de abreviaturas.
+- Lectura de texto borroso, de baja resolución o capturado a distancia, incluido texto de menos de 7 píxeles de altura en cartas de Snellen.
+- Reconocimiento de texto en escena (scene text recognition) sobre fotogramas de vídeo y fotografías.
+- Manejo de imágenes de gafas inteligentes y cámaras de teléfono en condiciones de uso cotidiano.
+- Conversación multimodal multi-turno, heredada del modelo base Qwen3-VL-4B-Instruct.
+- Capacidades generales del modelo base (razonamiento visual, descripción de imágenes), aunque el ajuste está orientado a OCR.
+- Tool calling y capacidades de agente: no documentadas específicamente para este fine-tune; disponibles en la medida en que lo estén en Qwen3-VL-4B-Instruct.
+- Modo thinking: no documentado en la información proporcionada.
+- Multilingüe: limitado; el modelo está entrenado para inglés y texto latino, con scripts no latinos raros en los datos.
 
 ## Casos de uso
 
-- Gafas inteligentes y wearables: el modelo lee texto que el usuario tiene delante (carteles, menús, etiquetas) aunque la cámara lo capture borroso o a distancia; el README reporta una mejora de +14,7 pp en BoW F1 y +16,6 pp en F1 alineado en capturas de gafas inteligentes fuera de distribución.
-- Digitalización de envases y etiquetas de producto: transcripción de ingredientes, valores nutricionales e instrucciones en fotos de móvil, con el protocolo de reescalado ×3 que mitiga la baja resolución.
-- Accesibilidad para personas con baja visión: lectura en voz alta de texto pequeño o desenfocado capturado con la cámara del teléfono, incluyendo tablas Snellen y letra pequeña.
-- Automatización de inventario y logística: lectura de etiquetas y códigos textuales en almacenes donde las cámaras fijas capturan texto a distancia y con movimiento.
-- Procesamiento de documentos fotografiados: extracción de texto de libros, pantallas y documentos impresos capturados en condiciones no controladas, manteniendo la estructura de líneas.
-- Preprocesado OCR en pipelines de datos: generación de transcripciones para conjuntos de imágenes de escena antes de tareas posteriores de indexación o búsqueda.
-- Asistencia en movilidad: lectura de señales y rótulos en tiempo real desde un dispositivo portátil, con decodificación greedy que mantiene la latencia baja para un modelo de 4B.
+- Accesibilidad con gafas inteligentes: el modelo transcribe en tiempo real carteles, menús y etiquetas que el usuario tiene delante, incluso a distancia y con movimiento, aprovechando su entrenamiento específico sobre capturas de gafas inteligentes (mejora de +14,7 pp de F1 BoW en datos fuera de distribución).
+- Lectura de etiquetas de producto y envases: nutrición, ingredientes, instrucciones de uso y caducidades en fotos de móvil con poca luz o desenfoque, el dominio dominante del entrenamiento.
+- Digitalización de documentos fotografiados con el móvil: digitalización de recibos, carteles y páginas de libro donde el texto aparece pequeño o inclinado, con salida línea a línea lista para posprocesar.
+- Extracción de texto de fotogramas de vídeo: subtítulos, rótulos y texto en pantalla en archivos audiovisuales, donde el modelo reduce los bucles de repetición que degradan la salida de los VLM generalistas.
+- Pipelines de moderación y auditoría de contenido: lectura automática de texto incrustado en imágenes subidas por usuarios (anuncios, memes, capturas) para clasificación posterior.
+- Asistencia a personas con baja visión: transcripción a voz del texto de carteles y pantallas, con la ventaja de ejecutarse en local sin enviar imágenes a una API externa.
+- Procesamiento por lotes en entornos con requisitos de privacidad: al ser Apache-2.0 y de 4B parámetros, puede desplegarse en infraestructura propia para digitalizar archivos de imágenes sin salida a terceros.
 
 ## Benchmarks y rendimiento
 
-Resultados del split de test retenido de BSTRB (1.331 fotogramas de vídeo de 224 vídeos, 241 fotos, etiquetas verificadas por humanos), con diferencias emparejadas frente al modelo base en los mismos elementos, IC bootstrap del 95% agrupados por vídeo y corrección de Holm.
+Resultados del split de test reservado de BSTRB (1.331 fotogramas de 224 vídeos, 241 fotos, etiquetas verificadas por humanos), diferencias pareadas contra el modelo base con intervalos de confianza bootstrap del 95% agrupados por vídeo y corrección de Holm.
 
-| Benchmark | Hawkeye-4B vs. Qwen3-VL-4B base |
-|---|---|
-| BSTRB vídeo, BoW F1 | 0,627 → 0,728 (+10,1 pp; IC 95% [+8,7; +11,6]) |
-| BSTRB fotos, BoW F1 | +6,0 pp [+3,2; +8,6] |
-| 10 benchmarks OCR generales, BoW F1 | 4 de 10 mejores, 6 sin cambio significativo, 0 peores (HierText +12,9; COCO-Text +5,8; MapText +4,7; RIMES +1,8 pp) |
-| Capturas de gafas inteligentes (37 objetos, fuera de distribución) | BoW F1 +14,7 pp; F1 alineado +16,6 pp; inclusión de palabras +6,4 pp (no significativo) |
-| Tablas Snellen, texto <= 7 px (precisión de carácter) | +7,2 pp [+4,5; +9,9] |
-| Bucles de repetición, texto de vídeo <= 20 px | 14,3% → 7,2% |
+| Benchmark | Modelo base | Hawkeye-4B | Diferencia |
+|---|---|---|---|
+| BSTRB video, F1 BoW | 0,627 | 0,728 | +10,1 pp [+8,7, +11,6] |
+| BSTRB fotos, F1 BoW | no disponible | no disponible | +6,0 pp [+3,2, +8,6] |
+| 10 benchmarks OCR generales, F1 BoW | no disponible | no disponible | 4 mejores, 6 sin cambio, 0 peores (HierText +12,9; COCO-Text +5,8; MapText +4,7; RIMES +1,8 pp) |
+| Capturas de gafas inteligentes (37 objetos, fuera de distribución) | no disponible | no disponible | +14,7 pp F1 BoW; +16,6 pp F1 alineado |
+| Cartas de Snellen, texto ≤ 7 px (accuracy por carácter) | no disponible | no disponible | +7,2 pp [+4,5, +9,9] |
+| Bucles de repetición, texto de vídeo ≤ 20 px | 14,3% | 7,2% | −7,1 pp |
 
-Comparativa frente a modelos API en BSTRB vídeo (BoW F1): Hawkeye-4B obtiene 0,728, segundo de 24 modelos solo por detrás de Hawkeye 8B; por delante de Qwen3-VL-235B (0,726), Kimi K2.6 (0,723) y GPT-6 Astra (0,709). En BSTRB fotos, los modelos API de mayor tamano siguen por delante.
+Frente a las APIs más potentes, según el autor: Hawkeye 8B (variante mayor) queda a la par en el test completo (F1 BoW 0,730 frente a 0,731 de Qwen3-VL-235B, 0,719 de GPT-6 Astra y 0,718 de Kimi K2.6, sin significación estadística) y por delante de forma significativa en fotogramas con texto de 20 px o menos (+3,7 a +6,0 pp). En las fotos piloto, excluidas del entrenamiento, las APIs grandes siguen por delante (0,655 frente a 0,773 de GPT-6 Astra). No se publican resultados de MMLU, HumanEval ni GSM8K para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 9 GB solo para pesos (4,44B parámetros × 2 bytes), más overhead de activaciones y del encoder visual; en la practica se recomienda reservar 12-16 GB.
-- En cuantizacion de 8 bits: alrededor de 4,5 GB de pesos; en 4 bits: alrededor de 2,5 GB (estimaciones teoricas; no se han publicado cuantizaciones oficiales).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia en bfloat16 sin problema.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 (16 GB) y tarjetas con 12 GB o mas en bfloat16; en 8 GB seria necesario cuantizar.
-- Opciones de despliegue: transformers (>= 4.57) con `Qwen3VLForConditionalGeneration`, el paquete `hawkeye` (protocolo exacto del paper), y servidores compatibles con endpoints (el repo incluye la etiqueta endpoints_compatible). No se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM para inferencia en bfloat16: aproximadamente 8,9 GB de pesos, más overhead de activaciones y del encoder visual; en la práctica unos 10-12 GB con imágenes de resolución completa.
+- Cuantización: no se documentan versiones GGUF ni AWQ/GPTQ publicadas; habría que generarlas a partir de los safetensors.
+- GPU recomendadas: A100 o H100 para throughput alto en lote; RTX 4090 (24 GB) para inferencia cómoda en bf16; RTX 3090 (24 GB) igualmente viable.
+- GPU de consumo: cabe en tarjetas de 16 GB con margen ajustado en bf16 y en tarjetas de 12 GB si se cuantiza a 8 bits, aunque esta última ruta no está validada por el autor.
+- Despliegue: transformers >= 4.57 con `Qwen3VLForConditionalGeneration`, o el paquete `hawkeye` (`pip install "hawkeye[infer] @ git+https://github.com/byron123t/hawkeye"`), que aplica el protocolo exacto del paper. No se documenta soporte explícito para vLLM, TGI, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada. La decodificación es greedy con hasta 4.096 tokens nuevos, lo que acota la latencia por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BSTRB vídeo BoW F1 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 BoW en BSTRB test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hawkeye-4B | 4,44B | no disponible | 0,728 | Apache-2.0 | Hugging Face (transformers) |
-| Qwen3-VL-4B-Instruct (base) | 4B | no disponible | 0,627 | Apache-2.0 | Hugging Face |
-| Qwen3-VL-235B | 235B (no disponible si MoE) | no disponible | 0,726 | no disponible | API / Hugging Face |
-| Kimi K2.6 | no disponible | no disponible | 0,723 | no disponible | API |
-| GPT-6 Astra | no disponible | no disponible | 0,709 | propietaria | API |
+| Hawkeye-4B | 4,4B | no disponible | 0,728 (vídeo) | Apache-2.0 | Pesos abiertos en HF |
+| Qwen3-VL-4B-Instruct (base) | 4,4B | no disponible | 0,627 (vídeo) | Apache-2.0 | Pesos abiertos en HF |
+| Qwen3-VL-235B | 235B | no disponible | 0,731 | no disponible | API / pesos según variante |
+| GPT-6 Astra | no disponible | no disponible | 0,719 | propietaria | Solo API |
+| Kimi K2.6 | no disponible | no disponible | 0,718 | propietaria | Solo API |
 
-Hawkeye-4B iguala o supera en BSTRB vídeo a modelos API de escala muy superior con un coste de inferencia mucho menor, aunque en BSTRB fotos los modelos API grandes mantienen ventaja.
+La comparación relevante es doble: frente a su base, Hawkeye-4B gana 10,1 puntos de F1 en vídeo sin degradar ninguno de los 10 benchmarks OCR generales; frente a las APIs de referencia, un modelo de 4B iguala el rendimiento agregado y supera en texto de muy baja resolución, a costa de quedarse atrás en fotos fuera de distribución.
 
 ## Limitaciones y advertencias
 
-- Entrenado para envases, carteles, libros y pantallas en ingles; los alfabetos no latinos son raros en los datos de entrenamiento, por lo que el rendimiento en otros idiomas no está garantizado.
-- Las etiquetas de entrenamiento son transcripciones de GPT-5; solo val y test tienen etiquetas verificadas por humanos, lo que introduce posible sesgo del profesor.
+- Entrenado para envases de consumo, carteles, libros y pantallas en inglés; los scripts no latinos son raros en los datos y el rendimiento fuera de ese dominio no está garantizado.
+- Las etiquetas de entrenamiento son transcripciones de GPT-5, no verificadas por humanos (solo val/test lo están), lo que puede introducir sesgos sistemáticos del profesor.
 - La mejora en precisión proviene sobre todo de reducir bucles de repetición; en salidas que no entran en bucle, la proporción de palabras ausentes en la referencia es similar a la del modelo base.
-- Su fallo más común es detenerse antes de tiempo en texto denso, dejando parte de la transcripción incompleta.
-- En texto muy pequeño o ilegible puede producir completaciones plausibles pero incorrectas (por ejemplo, valores nutricionales); no debe usarse sin verificación en contextos donde los errores importan (medicación, textos legales).
-- Licencia Apache-2.0 para los pesos, pero el dataset BSTRB usado en el entrenamiento tiene su propia licencia CC BY-NC 4.0 con acceso restringido (gated), lo que puede condicionar la reproducibilidad del entrenamiento.
-- Riesgo de alucinación inherente a los modelos vision-lenguaje, agravado en imágenes con poco texto legible.
-- No se documentan sesgos específicos más allá de la limitación de dominio e idioma.
+- El fallo más común es detenerse antes de tiempo en texto denso, dejando parte de la transcripción sin generar.
+- En texto muy pequeño o ilegible puede producir completados plausibles pero falsos (por ejemplo, valores nutricionales); no debe usarse sin verificación en dominios donde un error tiene consecuencias (medicación, textos legales).
+- Licencia Apache-2.0, igual que el modelo base, lo que permite uso comercial; conviene revisar igualmente los términos de Qwen3-VL-4B-Instruct por si el modelo base añade condiciones adicionales.
+- El modelo está ajustado para una tarea estrecha; para descripción de imágenes, VQA general o razonamiento visual conviene usar el modelo base sin ajustar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/byron123t/Hawkeye-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
 - Dataset BSTRB: https://huggingface.co/datasets/byron123t/BSTRB
+- Paper: https://arxiv.org/abs/2610.41254
 - Código: https://github.com/byron123t/hawkeye
 - Página del proyecto: https://byron123t.github.io/hawkeye/
-- Paper: Hawkeye4B: Reading Illegible Text with Vision Language Models (Tang and Shin, University of Michigan); no se ha proporcionado el enlace directo al PDF.

@@ -2,79 +2,94 @@
 
 ## Resumen
 
-AnadilAdygheTTS es un adaptador LoRA de código abierto para síntesis de voz (text-to-speech) en adigué (adyghe o cherkess occidental, ISO 639-3: `ady`), desarrollado por Anadilorg. El modelo se basa en el sistema de TTS de código abierto VoxCPM2 de OpenBMB y se ha ajustado mediante Low-Rank Adaptation (LoRA) sobre un conjunto de datos de 54.004 segmentos de voz de un único locutor, lo que lo convierte en el modelo más grande y entrenado de la familia "Anadil" de adaptadores TTS para lenguas en peligro de extinción, que también incluye variantes para laz y zazaki.
+AnadilAdygheTTS es un adaptador LoRA de síntesis de voz (text-to-speech) para el adygueo o circasiano occidental (ISO 639-3: `ady`), una lengua clasificada como vulnerable por la UNESCO. Lo desarrolla Anadilorg sobre el modelo base openbmb/VoxCPM2, un sistema TTS de la familia VoxCPM, y se distribuye con licencia MIT. El adaptador añade al modelo base la capacidad de pronunciar adygueo con una única voz de referencia identificada como `spk_tmp_001`.
 
-El modelo es relevante porque aborda un problema poco atendido: la preservación de lenguas minoritarias mediante herramientas digitales. La UNESCO clasifica el adigué como lengua "vulnerable" en su Atlas de 2009, y entre la comunidad circasiana de Turquía la fluidez por debajo de los 50 años ha caído hasta aproximadamente el 5%. Este adaptador, de unos 69 MB y aproximadamente 18,1 millones de parámetros, se distribuye bajo licencia MIT y permite generar voz sintética en adigué a partir de texto, tanto en cirílico como en alfabeto latino, con una frecuencia de muestreo de salida de 48 kHz.
+El modelo se ha entrenado sobre 54.004 segmentos de audio de un solo hablante, lo que lo convierte, según el autor, en el adaptador más grande y entrenado de la familia "Anadil" de TTS para lenguas en peligro, junto con variantes para laz y zazaki. La relevancia es doble: por un lado cubre una lengua con escasa presencia en herramientas digitales; por otro, demuestra una receta de bajo coste (LoRA sobre un TTS multilingüe) para lenguas de bajos recursos.
+
+El adaptador ocupa unos 69 MB (384 tensores, aproximadamente 18,1 millones de parámetros en F32) y se aplica sobre las capas LM y DiT del modelo base. La entrada de texto se realiza en alfabeto cirílico adygueo y admite una etiqueta de hablante e idioma en el prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre VoxCPM2 (modelo base de TTS con LM y capas DiT) |
-| Parametros totales | ~18,1 millones (adaptador LoRA, F32); parametros del modelo base no disponibles |
+| Arquitectura | Adaptador LoRA (r=32, α=32) sobre VoxCPM2 (TTS con capas LM y DiT) |
+| Parametros totales | No disponible para el modelo base; adaptador: ~18,1 M parámetros (384 tensores, F32) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F32 (adaptador); el modelo base VoxCPM2 soporta bfloat16 |
-| Idiomas soportados | Adigué (`ady`), turco (`tr`) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en F32; el modelo base admite bfloat16 en GPU) |
+| Idiomas soportados | Adygueo (`ady`) y turco (`tr`) según metadatos; el uso previsto es adygueo |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador LoRA: `lora_weights.safetensors`) |
+| Formato de pesos | safetensors (`lora_weights.safetensors`) más `lora_config.json`; modelo base descargado aparte |
+| Frecuencia de muestreo | 16 kHz de entrada / 48 kHz de salida |
+| Tamano del repositorio | ~0,1 GB (adaptador); ~4,7 GB con el modelo base |
+| Libreria | voxcpm |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA aplicado sobre VoxCPM2, un sistema de síntesis de voz de OpenBMB que combina un modelo de lenguaje con capas de arquitectura DiT (Diffusion Transformer). El adaptador se aplica con rango r=32 y alpha α=32 sobre las capas de LM y DiT del modelo base. El entrenamiento se realizó sobre 54.004 segmentos de voz de un único locutor (`spk_tmp_001`) durante 5.000 pasos, lo que constituye el conjunto de datos más grande de la familia Anadil. El adaptador resultante contiene 384 tensores y ocupa aproximadamente 69 MB en precisión F32.
+El modelo es un adaptador LoRA de rango 32 y alpha 32 aplicado sobre openbmb/VoxCPM2, un sistema TTS que combina capas de tipo LM (modelo de lenguaje) y DiT (Diffusion Transformer) para generar audio. El adaptador modifica ambas familias de capas, de modo que el modelo base conserva su conocimiento acústico general y el LoRA especializa la fonética y la prosodia hacia el adygueo.
 
-El modelo base VoxCPM2 procesa audio de entrada a 16 kHz y genera audio de salida a 48 kHz. La inferencia se realiza mediante generación iterativa con pasos de difusión (el código de ejemplo usa 10 pasos) y un valor de clasifier-free guidance (cfg) de 2.0. El texto de entrada debe formatearse con la etiqueta `[speaker:spk_tmp_001 language:ady]` antes del texto a sintetizar.
+El entrenamiento se realizó durante 5.000 pasos sobre 54.004 segmentos de un único hablante (`spk_tmp_001`). No se documentan en la información disponible el número de tokens, la composición exacta del corpus, ni si hubo etapas de RLHF o DPO; tampoco se detalla el proceso de alineación texto-audio ni el preprocesado del cirílico adygueo. La innovación principal es la receta de adaptación de bajo rango sobre un TTS preentrenado para una lengua de bajos recursos, con un adaptador de apenas 69 MB que se carga de forma independiente al modelo base.
 
 ## Capacidades
 
-- Síntesis de voz en adigué (cherkess occidental) a partir de texto, con salida de audio a 48 kHz.
-- Soporte de entrada en texto con etiqueta de locutor e idioma: `[speaker:spk_tmp_001 language:ady]`.
-- Generación de voz con un único locutor de referencia (`spk_tmp_001`).
-- Compatible con el ecosistema VoxCPM: el adaptador se carga sobre el modelo base `openbmb/VoxCPM2`.
-- Soporte de inferencia en GPU CUDA, Apple Silicon (MPS) y CPU, aunque con rendimiento reducido en estos dos últimos.
-- Incluye scripts de inferencia, demo con interfaz Gradio y pruebas de humo (smoke tests) para verificar la integridad de los pesos.
-- Capacidad de síntesis en turco (`tr`) además de adigué, aunque el modelo está especializado en adigué.
+- Síntesis de voz en adygueo a partir de texto en cirílico, con salida a 48 kHz.
+- Voz única de referencia (`spk_tmp_001`), controlada mediante la etiqueta `[speaker:spk_tmp_001 language:ady]` en el prompt.
+- Generación condicionada por parámetros de inferencia: `inference_timesteps` (por defecto 10) y `cfg_value` (por defecto 2,0).
+- Soporte de inferencia en CUDA, Apple Silicon (MPS) y CPU.
+- Interfaz Gradio local mediante `demo.py` y script de línea de comandos `inference.py`.
+- Prueba de humo (`test_smoke.py`) para verificar integridad de pesos y generación real.
+- No se documentan capacidades de clonación de voz, multihablante, emoción explícita, tool calling ni razonamiento multi-paso; es un modelo exclusivamente TTS.
 
 ## Casos de uso
 
-- Preservación lingüística: generar material de audio en adigué para archivos digitales, documentación y proyectos de revitalización de lenguas en peligro de extinción.
-- Aplicaciones educativas: crear materiales de aprendizaje de adigué con audio sintético, como ejercicios de pronunciación, vocabulario y frases para estudiantes de la lengua.
-- Audioguías y contenido cultural: producir narraciones en adigué para museos, exposiciones o contenido digital dirigido a la comunidad circasiana de Turquía y la diáspora.
-- Asistentes de voz y aplicaciones de accesibilidad: integrar el modelo en asistentes o aplicaciones que necesiten leer texto en adigué en voz alta, como lectores de pantalla o aplicaciones de mensajería.
-- Investigación lingüística: generar estímulos auditivos controlados en adigué para estudios de fonética, percepción del habla o sociolingüística.
-- Creación de contenido para medios: producir locuciones en adigué para podcasts, vídeos o radio comunitaria sin necesidad de un locutor humano nativo.
-- Desarrollo de herramientas de traducción y aprendizaje automático: servir como componente de salida de voz en sistemas de traducción automática que incluyan el adigué.
+- Preservación y revitalización lingüística: generar audiolibros y materiales didácticos en adygueo para comunidades circasianas, aprovechando que el modelo cubre una lengua con pocos recursos digitales.
+- Señalización y avisos públicos en turco y adygueo: producir locuciones para transporte, museos o eventos culturales donde se requiere una voz consistente en adygueo.
+- Contenido educativo para escuelas de la diáspora: narrar cuentos y lecciones en adygueo con una voz uniforme, facilitando la comprensión oral a estudiantes que no tienen hablantes nativos cerca.
+- Accesibilidad: convertir texto adygueo en audio para personas con discapacidad visual o dificultades lectoras, dado que el cirílico adygueo tiene poca cobertura en lectores de pantalla comerciales.
+- Investigación en TTS de bajos recursos: servir como referencia reproducible de fine-tuning LoRA sobre VoxCPM2 para comparar recetas en otras lenguas en peligro.
+- Producción de audio para medios comunitarios: doblar o locutar breves piezas informativas en adygueo con una latencia y requisitos de hardware moderados (aproximadamente 9 GB en float32).
+- Integración en aplicaciones de aprendizaje de idiomas: generar ejercicios de escucha con pronunciación controlada y repetible a partir de listas de vocabulario en cirílico adygueo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo card no incluye métricas objetivas como MOS (Mean Opinion Score), WER (Word Error Rate) o comparaciones cuantitativas con otros sistemas de TTS. La evaluación se presenta únicamente mediante ejemplos de audio comparativos entre el habla original y la síntesis generada, disponibles en el repositorio del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye comparaciones cualitativas de audio original frente a audio sintetizado para cinco frases, pero no métricas objetivas como MOS, WER ni similitud de hablante.
 
 ## Requisitos de hardware
 
-- Disco: aproximadamente 4,7 GB para el modelo base VoxCPM2 más el adaptador LoRA.
-- RAM/VRAM: alrededor de 9 GB para inferencia en float32; menos si se usa bfloat16 en GPU CUDA.
-- GPU recomendada: cualquier GPU CUDA con al menos 10 GB de VRAM (por ejemplo, RTX 3080/3090, RTX 4080/4090, A100). También funciona en Apple Silicon con al menos 24 GB de memoria unificada, aunque con menor rendimiento.
-- Opciones de despliegue: el modelo se usa a través de la librería `voxcpm` de Python, con scripts de inferencia incluidos (`inference.py`), una demo Gradio local (`demo.py`) y pruebas de humo (`test_smoke.py`). No se menciona soporte para vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje de texto.
-- Latencia y throughput: no disponibles en la documentación proporcionada. La inferencia depende del número de pasos de difusión (10 en el ejemplo) y del hardware utilizado.
+- Disco: aproximadamente 4,7 GB (modelo base VoxCPM2 más adaptador LoRA); el repositorio del adaptador ocupa unos 0,1 GB.
+- VRAM/RAM: aproximadamente 9 GB para inferencia en float32; menos en GPU CUDA con bfloat16.
+- GPU recomendadas: no se especifican modelos concretos; se indica que se recomienda una GPU CUDA y que Apple Silicon con al menos 24 GB de memoria unificada es compatible, aunque más lento.
+- GPU de consumo: no se confirma compatibilidad con tarjetas de 8 GB; con bfloat16 y el modelo base descargado, una RTX 3060 de 12 GB o superior es el escenario más plausible, pero no está verificado en la documentación.
+- Despliegue: librería `voxcpm` con `VoxCPM.from_pretrained`, script `inference.py`, interfaz Gradio local (`demo.py`) y prueba de humo `test_smoke.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; los parámetros `inference_timesteps=10` y `cfg_value=2.0` permiten ajustar calidad frente a velocidad, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada modelos TTS comparables para adigué u otras lenguas caucásicas noroccidentales. El modelo comparte la familia "Anadil" con adaptadores para laz y zazaki, pero no se dispone de datos de rendimiento comparativos entre ellos. Como referencia de arquitectura, el modelo base VoxCPM2 es un sistema TTS de código abierto que soporta múltiples idiomas, pero la comparación directa con otros sistemas de síntesis de voz para lenguas minoritarias no es posible con los datos disponibles.
+| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AnadilAdygheTTS | LoRA sobre VoxCPM2 | ~18,1 M (adaptador) | No disponible | ady, tr | MIT | Hugging Face |
+| openbmb/VoxCPM2 | TTS base | No disponible | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| Adaptadores hermanos "Anadil" (laz, zazaki) | LoRA sobre VoxCPM2 | No disponible | No disponible | laz, zza | No disponible en la informacion | Mencionados por el autor, sin enlace |
+| TTS multilingües comerciales (p. ej. motores en la nube) | Propietario | No disponible | No disponible | Amplio, sin garantía para ady | Propietaria | API comercial |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los adaptadores hermanos que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado con un único locutor (`spk_tmp_001`), por lo que la voz sintetizada es siempre la misma y no permite transferencia de timbre a otros locutores.
-- El conjunto de entrenamiento, aunque es el mayor de la familia Anadil, es limitado en comparación con los datasets de TTS para lenguas mayoritarias, lo que puede afectar a la naturalidad y precisión en textos poco frecuentes o con vocabulario especializado.
-- No se han publicado métricas objetivas de calidad de voz (MOS, WER), por lo que la evaluación subjetiva es la única referencia disponible.
-- El modelo requiere el modelo base VoxCPM2 (~4,7 GB) además del adaptador, lo que implica un requisito de almacenamiento y memoria considerable.
-- La inferencia en CPU o Apple Silicon es posible pero lenta; se recomienda GPU CUDA para un uso práctico.
-- No se ha creado un Hugging Face Space público para probar el modelo en línea; la demo solo está disponible para ejecución local.
-- El modelo se distribuye bajo licencia MIT, lo que permite uso comercial, pero el usuario debe verificar que el modelo base VoxCPM2 también cumple con sus requisitos de licencia para el uso previsto.
-- No se proporcionan datos sobre posibles sesgos o alucinaciones en la síntesis, aunque al ser un sistema de TTS el riesgo principal es la pronunciación incorrecta de palabras fuera del vocabulario de entrenamiento.
+- Una sola voz: no hay control de hablante más allá de `spk_tmp_001`; no se documenta clonación ni variación de estilo.
+- Corpus de un único hablante y 54.004 segmentos: puede reproducir sesgos prosódicos y fonéticos del locutor original.
+- Riesgo de pronunciación incorrecta en palabras fuera del dominio de entrenamiento, préstamos y nombres propios; no se han publicado métricas de error.
+- Cobertura limitada a adygueo y, según metadatos, turco; no es un TTS multilingüe general.
+- Requiere el modelo base VoxCPM2 además del adaptador; la licencia del modelo base debe verificarse por separado antes de un uso comercial, aunque el adaptador es MIT.
+- La model card está redactada en turco y las muestras de audio se sirven desde el repositorio; la reproducibilidad depende de la versión de la librería `voxcpm`.
+- No se documentan evaluaciones de robustez ante texto con números, abreviaturas o mezcla de cirílico y latino.
+- El proyecto no ofrece un Space alojado; el despliegue corre a cargo del usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Anadilorg/AnadilAdygheTTS
-- Perfil de Anadilorg en Hugging Face: https://huggingface.co/Anadilorg
 - Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
-- Referencia académica mencionada en los tags: arxiv:2106.09685 (no se ha verificado el contenido en la busqueda web)
+- Muestras de audio originales y sintetizadas: https://huggingface.co/Anadilorg/AnadilAdygheTTS/tree/main/sample
+- Pesos del adaptador: https://huggingface.co/Anadilorg/AnadilAdygheTTS/resolve/main/lora_weights.safetensors
+- Configuración LoRA: https://huggingface.co/Anadilorg/AnadilAdygheTTS/resolve/main/lora_config.json
+- Paper de LoRA (referenciado en los tags, arXiv:2106.09685): https://arxiv.org/abs/2106.09685

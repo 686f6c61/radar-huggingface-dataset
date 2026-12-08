@@ -2,87 +2,79 @@
 
 ## Resumen
 
-El modelo heabsy/Qwen4-35B-A3B-Uncensored-GGUF es una cuantización en formato GGUF de la variante "uncensored/abliterated" del modelo Qwen4-35B-A3B, publicada por el usuario heabsy en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con capacidades multimodales (pipeline image-text-to-text), orientado a razonamiento, tool calling y contexto largo, y distribuido bajo una licencia personalizada denominada heabsy-model-license con acceso restringido que requiere aceptar condiciones en la plataforma.
+heabsy/Qwen4-35B-A3B-Uncensored-GGUF es una cuantización en formato GGUF de un modelo derivado de la familia Qwen4, publicada por el usuario heabsy. Se trata de una variante "uncensored" (abliterated) del modelo base heabsy/Qwen4-35B-A3B-Uncensored, es decir, un ajuste que elimina las capas de rechazo y moderación del modelo original. El repositorio incluye pesos cuantizados para su uso con llama.cpp y herramientas compatibles, junto con ficheros imatrix para cuantizaciones optimizadas.
 
-El modelo parte de un checkpoint base denominado heabsy/Qwen4-35B-A3B-Uncensored, que a su vez parece derivar de la familia Qwen4 de Alibaba, aunque la información disponible no confirma oficialmente esa relación ni los detalles del proceso de alineación original. La variante "abliterated" implica que se han eliminado o atenuado los mecanismos de rechazo del modelo original, lo que cambia sustancialmente su comportamiento en materia de seguridad y hace imprescindible una evaluación propia antes de cualquier uso en producción.
+El modelo se presenta como una arquitectura Mixture-of-Experts (MoE) con capacidades multimodales (pipeline image-text-to-text), razonamiento, tool calling y contexto largo. El nombre sugiere 35 mil millones de parámetros, aunque los datos reales de safetensors del repositorio indican 56.376.690.560 parámetros totales, una discrepancia que conviene tener en cuenta. El acceso está restringido (gated) y requiere aceptar las condiciones de la licencia heabsy-model-license.
 
-La relevancia de esta ficha radica en que combina varias características poco habituales en un mismo artefacto: cuantización GGUF para llama.cpp, arquitectura MoE con aproximadamente 35B de parámetros activos según el nombre, soporte multimodal y etiquetas que declaran razonamiento y tool calling. No obstante, se trata de una publicación con cero descargas y un único like en el momento de la consulta, sin documentación técnica publicada más allá de los metadatos de Hugging Face.
+La relevancia de esta ficha es limitada por la escasez de documentación técnica verificable: no se dispone de model card detallada, resultados de benchmarks ni especificaciones oficiales de entrenamiento. Los datos que se ofrecen a continuación proceden de los metadatos del repositorio y deben tratarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, según tags del repositorio; detalles no disponibles |
-| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base); el nombre comercial indica "35B-A3B" |
-| Parametros activos | Aproximadamente 3B según la nomenclatura "A3B"; no confirmado en documentación |
-| Longitud de contexto | No disponible (el tag "long-context" sugiere ventana extendida, sin cifra publicada) |
-| Tipos de cuantizacion | GGUF con cuantizaciones generadas mediante imatrix; niveles concretos no disponibles |
-| Idiomas soportados | Inglés (en) y multilingüe (multilingual) según metadatos |
-| Licencia | heabsy-model-license (licencia personalizada, acceso restringido) |
+| Arquitectura | Mixture-of-Experts (MoE) segun tags; detalles no disponibles |
+| Parametros totales | 56.376.690.560 (dato real de safetensors); el nombre indica 35B-A3B |
+| Parametros activos | 3B segun el sufijo "A3B" del nombre; no confirmado en documentacion |
+| Longitud de contexto | no disponible (el tag "long-context" sugiere ventana extendida, sin cifra) |
+| Tipos de cuantizacion | GGUF (multiples niveles, con ficheros imatrix); niveles concretos no disponibles |
+| Idiomas soportados | en, multilingual |
+| Licencia | heabsy-model-license (acceso restringido, gated) |
 | Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de un modelo MoE con arquitectura transformer, según las etiquetas del repositorio (moe, reasoning, tool-calling, long-context, image-text-to-text). El nombre "Qwen4-35B-A3B" sugiere una arquitectura con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token, si bien el recuento real de safetensors del checkpoint base asciende a 56.376.690.560 parámetros, una discrepancia que no puede resolverse con los datos proporcionados. El pipeline declarado es image-text-to-text, lo que implica que el modelo incorpora un codificador visual y es capaz de procesar imágenes junto con texto.
+Los metadatos indican una arquitectura MoE, coherente con el sufijo "A3B" (aproximadamente 3B de parámetros activos por token sobre un total nominal de 35B). No obstante, el recuento real de safetensors eleva el total a 56.376.690.560 parámetros, lo que contradice el nombre del modelo y sugiere que o bien el nombre es orientativo, o bien el recuento incluye componentes adicionales (por ejemplo, torre visual en un modelo multimodal). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas específicas como decodificación especulativa o atención lineal. La variante "abliterated/uncensored" indica que se ha aplicado alguna técnica de modificación de pesos para reducir los rechazos del modelo original, pero el procedimiento concreto no está documentado en la información accesible. Las cuantizaciones GGUF se han generado con imatrix, una técnica de cuantización con matrices de importancia que mejora la calidad en niveles bajos de bits.
+El calificativo "uncensored"/"abliterated" indica que se ha aplicado una técnica de eliminación de direcciones de rechazo en el espacio de activaciones, un procedimiento que modifica los pesos para suprimir comportamientos de negativa. No hay documentación pública sobre el método exacto, el grado de abliteración ni las evaluaciones de degradación asociadas. Tampoco se detalla la innovación técnica concreta más allá de las capacidades declaradas en los tags (reasoning, tool-calling, long-context, multimodal).
 
 ## Capacidades
 
-- Generación de texto y razonamiento: las etiquetas declaran capacidades de reasoning, aunque no se especifica si existe un modo de pensamiento explícito con etiquetas think.
-- Tool calling / function calling: soportado según los metadatos del repositorio.
-- Procesamiento multimodal de imagen y texto: pipeline image-text-to-text, con codificador visual integrado.
-- Contexto largo: el tag long-context indica soporte para ventanas extendidas, aunque la cifra exacta no está publicada.
-- Capacidades multilingües: declaradas como "multilingual" junto con inglés.
-- Modo "uncensored": comportamiento sin los rechazos habituales del modelo base, orientado a usos sin filtros de contenido.
-- Ejecución local mediante llama.cpp gracias al formato GGUF.
+- Generación de texto conversacional y multiturno.
+- Razonamiento (tag "reasoning"); el modelo base podría emplear etiquetas think, aunque no se confirma en la información disponible.
+- Tool calling / function calling (tag "tool-calling").
+- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que implica capacidades de visión.
+- Contexto largo (tag "long-context"), sin cifra concreta publicada.
+- Multilingüe, con inglés como idioma principal declarado.
+- Variante sin censura (abliterated): menor tendencia a rechazar peticiones.
 
 ## Casos de uso
 
-- Asistente conversacional local sin filtros: el modelo puede desplegarse con llama.cpp u Ollama en hardware de gama alta para conversaciones multi-turno donde se requiera ausencia de rechazos temáticos, gracias a su formato GGUF y su ventana de contexto extendida.
-- Análisis de documentos con imágenes: al ser un modelo image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados combinándolos con instrucciones textuales en un mismo prompt.
-- Automatización de agentes con tool calling: las etiquetas declaran soporte de function calling, lo que permite integrarlo en pipelines de agentes que invocan APIs externas, aunque requiere validación empírica previa por la falta de benchmarks.
-- Procesamiento de corpus largos: el tag long-context sugiere utilidad para resumir o consultar documentos extensos, siempre que se confirme la ventana real disponible en la práctica.
-- Investigación sobre alineación y seguridad: al ser una variante abliterated, resulta útil para estudiar el comportamiento de modelos sin mecanismos de rechazo y comparar con el modelo original.
-- Generación de código y razonamiento técnico: las etiquetas reasoning y tool-calling permiten plantear su uso en tareas de programación asistida, aunque sin datos de HumanEval ni similares la idoneidad es una hipótesis.
-- Experimentación multimodal en local: para desarrolladores que quieran probar un MoE multimodal cuantizado en GGUF sin depender de servicios en la nube.
+- Investigación sobre alineación y seguridad: el carácter abliterated permite estudiar el comportamiento del modelo ante peticiones que un modelo alineado rechazaría, en entornos controlados de laboratorio.
+- Evaluación de robustez de filtros: sirve como modelo adversario para probar sistemas de moderación y guardrails en pipelines de producción.
+- Generación de código asistida: el soporte de tool calling permite integrarlo en asistentes de IDE o pipelines de CI/CD que invocan herramientas externas, siempre que se valide la salida.
+- Procesamiento de documentos con imagen y texto: al ser multimodal, puede extraer información de capturas, diagramas o PDFs renderizados combinados con instrucciones textuales.
+- Conversaciones de contexto largo: el tag long-context lo hace apto para resumir o razonar sobre documentos extensos, sujeto a verificar la ventana real.
+- Despliegue local con llama.cpp: los GGUF con imatrix permiten ejecución en hardware de consumo o servidores sin GPU de datacenter, útil para prototipado y pruebas offline.
+- Experimentación multilingüe: para tareas en inglés y otros idiomas, con cautela sobre la calidad fuera del inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 56.376 millones de parámetros totales, una cuantización Q4_K_M ocuparía aproximadamente 32-35 GB, Q5_K_M en torno a 38-40 GB y Q8_0 cerca de 60 GB; los cálculos son estimaciones a partir del recuento de parámetros, no datos publicados.
-- GPU recomendadas: para cuantizaciones de 4-5 bits, una RTX 4090 (24 GB) no es suficiente para cargar el modelo completo en VRAM; se requiere una A100 80 GB, H100 80 GB o configuraciones multi-GPU (2x RTX 3090/4090 con 48 GB combinados podrían alojar Q4).
-- Cabe en GPU consumer: solo en configuraciones multi-GPU o mediante offloading parcial a RAM del sistema con llama.cpp; una única GPU consumer de 24 GB no basta para el modelo completo.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; vLLM y TGI no son la vía natural para este artefacto, aunque podrían usarse con el checkpoint base en safetensors.
+- VRAM estimada: no disponible con precisión. Con ~56B parámetros totales, una cuantización Q4 requeriría del orden de 30-35 GB, y Q8 en torno a 60 GB; al ser MoE con ~3B activos, la velocidad de inferencia sería comparativamente alta para su tamaño.
+- GPU recomendadas: no confirmadas; por tamaño, cabría esperar A100 40/80 GB, H100 o configuraciones multi-GPU para cuantizaciones altas.
+- GPU de consumo: posible en RTX 4090 (24 GB) solo con cuantizaciones bajas y offload parcial a RAM/CPU; no confirmado.
+- Despliegue: llama.cpp (formato nativo), y potencialmente Ollama u otros frontends compatibles con GGUF; vLLM y TGI no se confirman para este repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| heabsy/Qwen4-35B-A3B-Uncensored-GGUF | 56,4B totales (≈3B activos según nombre) | No disponible | heabsy-model-license (restringida) | GGUF | Gated en HF |
-| Modelo base heabsy/Qwen4-35B-A3B-Uncensored | 56,4B totales | No disponible | No disponible | safetensors | HF |
-| Familia Qwen original (referencia) | Variable | Variable | Generalmente Apache 2.0 en variantes abiertas | safetensors, GGUF | Pública |
-
-No se dispone de información suficiente para comparar rendimiento con alternativas concretas; los datos de benchmarks del modelo y de sus competidores directos no están publicados en la información disponible.
+No disponible. No se dispone de datos verificables de modelos comparables de la misma familia o categoría en la información proporcionada, ni de resultados que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia personalizada: heabsy-model-license no es una licencia estándar reconocida; es imprescindible revisar sus términos antes de cualquier uso comercial, y su compatibilidad con la licencia del modelo original Qwen no está documentada.
-- Variante uncensored/abliterated: la eliminación de mecanismos de rechazo incrementa el riesgo de generar contenido dañino, ilegal o inexacto sin advertencia; no es apta para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo de alucinación: sin benchmarks publicados ni documentación de entrenamiento, no puede estimarse su fiabilidad en tareas factuales.
-- Idiomas: los metadatos solo garantizan inglés y "multilingual" sin detalle; el rendimiento en castellano no está verificado.
-- Contexto: la ventana real no está publicada; el tag long-context no aporta una cifra verificable.
-- Madurez: cero descargas y un solo like en el momento de la consulta, sin issues ni discusiones públicas; se trata de una publicación sin validación comunitaria.
-- Discrepancia de parámetros: el nombre comercial (35B) no coincide con el recuento real de safetensors (56,4B), lo que obliga a verificar el tamaño efectivo antes de planificar el despliegue.
-- Sin benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones multimodales que permitan comparar con alternativas.
+- La variante "uncensored"/"abliterated" elimina barreras de rechazo, lo que incrementa el riesgo de generar contenido dañino, sesgado o inapropiado; no es apta para aplicaciones de cara al público sin guardrails externos.
+- Riesgo elevado de alucinación: no hay evaluaciones publicadas que cuantifiquen su fiabilidad.
+- Discrepancia entre el nombre (35B) y el recuento real de parámetros (56,4B); conviene verificar el tamaño efectivo antes de planificar despliegues.
+- Documentación técnica muy escasa: sin model card detallada, sin datos de entrenamiento ni benchmarks; difícil de justificar en producción.
+- Acceso restringido (gated): requiere aceptar la licencia heabsy-model-license, cuyos términos de uso comercial no están claramente detallados en la información disponible.
+- Idiomas: el inglés es el principal; el rendimiento multilingüe no está verificado.
+- Repositorio de gran tamaño (712,8 GB) con múltiples cuantizaciones; descarga y almacenamiento costosos.
+- Fecha de creación futura en los metadatos (2026-12-05), lo que sugiere posible inconsistencia en los datos del repositorio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/heabsy/Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/heabsy/Qwen4-35B-A3B-Uncensored
-- Perfil del autor: https://huggingface.co/heabsy

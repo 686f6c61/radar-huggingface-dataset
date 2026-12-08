@@ -1,0 +1,153 @@
+{
+  "schema": 2,
+  "id": "Synapsr/troer-mini-v0.2",
+  "slug": "synapsr-troer-mini-v0-2",
+  "author": "Synapsr",
+  "url": "https://huggingface.co/Synapsr/troer-mini-v0.2",
+  "created_at": "2026-12-06T18:24:58.000Z",
+  "updated_at": "2026-12-08T13:51:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "br",
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "m2m_100",
+    "text2text-generation",
+    "breton",
+    "br",
+    "gallo",
+    "gwenedeg",
+    "vannetais",
+    "peurunvan",
+    "translation",
+    "machine-translation",
+    "troer",
+    "synapsr",
+    "m2m100",
+    "seq2seq",
+    "mit",
+    "cpu",
+    "cpo",
+    "celtic",
+    "fr",
+    "base_model:facebook/m2m100_418M",
+    "base_model:finetune:facebook/m2m100_418M",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 42,
+  "trending_score": 0,
+  "parameters": 483906560,
+  "parameters_human": "483.9M",
+  "storage_bytes": 975784098,
+  "storage_human": "976 MB",
+  "context_length": null,
+  "base_model": "lgrobol/m2m100_418M_br_fr, facebook/m2m100_418M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "chrF++ (Overall, 6 tracks, 48 items)",
+      "value": 48.44
+    },
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "BLEU (Overall, 6 tracks, 48 items)",
+      "value": 30.28
+    },
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "Symbolic Grammar Fidelity",
+      "value": 95.95
+    },
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "chrF++ (Breton-Only, 40 items)",
+      "value": 52.46
+    },
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "chrF++ (Peurunvan (Standard))",
+      "value": 66.07
+    },
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "chrF++ (Mutations & Syntax)",
+      "value": 47.95
+    },
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "chrF++ (Oral Radio / KLT)",
+      "value": 51.99
+    },
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "chrF++ (Vannetais (Gwenedeg))",
+      "value": 33.04
+    },
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "chrF++ (Terminology & Toponyms)",
+      "value": 58.24
+    },
+    {
+      "task": "Breton & Gallo Machine Translation (br/gwenedeg/gallo <-> fr)",
+      "dataset": "BrezhBench v1 Audited Multi-Dialect Suite (48 items, 6 tracks, zero leakage)",
+      "metric": "chrF++ (Gallo (Haute-Bretagne))",
+      "value": 26.52
+    },
+    {
+      "task": "Breton <-> French Machine Translation (BOUQuET)",
+      "dataset": "Meta/Mozilla BOUQuET (bre_Latn <-> fra_Latn, test-200, 8 domains, 0% train overlap)",
+      "metric": "BOUQuET chrF++ (Overall 200)",
+      "value": 34.8
+    },
+    {
+      "task": "Breton <-> French Machine Translation (BOUQuET)",
+      "dataset": "Meta/Mozilla BOUQuET (bre_Latn <-> fra_Latn, test-200, 8 domains, 0% train overlap)",
+      "metric": "BOUQuET BLEU (Overall 200)",
+      "value": 13.49
+    },
+    {
+      "task": "Breton <-> French Machine Translation (BOUQuET)",
+      "dataset": "Meta/Mozilla BOUQuET (bre_Latn <-> fra_Latn, test-200, 8 domains, 0% train overlap)",
+      "metric": "BOUQuET chrF++ (BR -> FR)",
+      "value": 42.17
+    },
+    {
+      "task": "Breton <-> French Machine Translation (BOUQuET)",
+      "dataset": "Meta/Mozilla BOUQuET (bre_Latn <-> fra_Latn, test-200, 8 domains, 0% train overlap)",
+      "metric": "BOUQuET chrF++ (FR -> BR)",
+      "value": 26.79
+    }
+  ],
+  "sources": []
+}

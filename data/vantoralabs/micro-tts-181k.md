@@ -2,107 +2,99 @@
 
 ## Resumen
 
-MicroTTS 181K es un sistema completo de texto a voz (TTS) en inglés publicado por VantoraLabs en Hugging Face, con tan solo 181.189 parámetros repartidos en tres redes convolucionales diminutas (duration, acoustic y decoder) más un front-end de grafema a fonema (G2P) basado en diccionario. El modelo genera audio mono a 24 kHz y está diseñado para ejecutarse en CPU en tiempo real, sin GPU y sin dependencias pesadas: el G2P funciona solo con NumPy y no requiere espeak, torch ni acceso a red.
+Vocetta 181K es un sistema completo de síntesis de voz (text-to-speech) en inglés desarrollado por VantoraLabs que, con tan solo 181.189 parámetros, es capaz de generar audio inteligible a 24 kHz en tiempo real sobre CPU. Se compone de tres redes neuronales minúsculas (un predictor de duraciones, un modelo acústico y un decodificador de mel a forma de onda) más un front-end de grafema-a-fonema basado en diccionario. El modelo se distribuye con licencia MIT tanto para pesos como para el runtime.
 
-La relevancia del modelo está en su relación tamaño/prestaciones: con menos de 0,2 millones de parámetros logra un WER de 0,007 sobre un conjunto de evaluación con plantillas (119 de 128 frases exactas) y una velocidad de aproximadamente 97x tiempo real en CPU (RTF 0,010). Se entrenó por destilación desde un profesor TTS mayor, del que los tres estudiantes aprenden a reproducir representaciones intermedias (duraciones por fonema y espectrograma mel de 100 bandas).
+La relevancia de este modelo radica en su extrema eficiencia: demuestra que es posible construir un pipeline TTS funcional mediante destilación de un profesor más grande (Kokoro-82M) sin sacrificar inteligibilidad en dominios acotados. Con un WER de 0.007 sobre un conjunto de evaluación con plantillas y una velocidad de aproximadamente 135 veces tiempo real en CPU, se posiciona como una opción viable para despliegues en dispositivos de bajos recursos, sistemas embebidos o aplicaciones donde el coste computacional es crítico.
 
-La naturalidad, sin embargo, es baja según las propias métricas del autor: SCOREQ 1,03, UTMOS 1,33 y DNSMOS-OVRL 2,57 sobre un conjunto diverso de 24 frases. Es, por tanto, un modelo orientado a inteligibilidad y eficiencia extrema más que a calidad expresiva. La licencia es MIT para runtime y pesos, y Apache-2.0 para los datos G2P incluidos.
+No obstante, el propio autor marca esta versión como obsoleta y recomienda migrar a Vocetta2-147k, que según la model card mejora 0.45 puntos de SCOREQ con 34.000 parámetros menos. La naturalidad del modelo es limitada (SCOREQ 1.03, UTMOS 1.33, DNSMOS-OVRL 2.57), lo que lo aleja de sistemas TTS neuronales de gran escala en términos de prosodia y expresividad, pero lo mantiene competitivo en escenarios donde prima la inteligibilidad y el coste.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cascada de tres redes convolucionales 1D (duration, acoustic y decoder ConvNeXt1D) más front-end G2P de diccionario con fallback neuronal |
-| Parametros totales | 181.189 (duration 13.864 + acoustic 65.299 + decoder 102.026) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica: procesa una frase por inferencia) |
+| Arquitectura | Pipeline de tres redes convolucionales 1D (predictor de duraciones, modelo acústico, decodificador ConvNeXt1D) + G2P basado en diccionario con fallback neuronal |
+| Parametros totales | 181.189 (duración 13.864 + acústico 65.299 + decodificador 102.026) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa secuencias de fonemas por utterance, sin ventana declarada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (único idioma declarado; diccionarios G2P de inglés) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT (runtime y pesos); datos G2P incluidos bajo Apache-2.0 |
-| Formato de pesos | PyTorch (.pt): duration.pt, acoustic.pt, decoder.pt; datos G2P en NumPy |
-| Frecuencia de muestreo | 24 kHz mono |
-| Representacion intermedia | Espectrograma mel de 100 bandas (n_fft 1024, hop 256) |
-| Vocabulario fonetico | 62 simbolos IPA congelados, con `<bos>` y `<eos>` |
-| Pipeline declarado | text-to-speech |
-| Tamano del repositorio | 0,0 GB |
-| Fecha de publicacion | 2026-09-13 |
+| Formato de pesos | safetensors (repositorio PyTorch); ficheros .pt individuales por etapa (duration.pt, acoustic.pt, decoder.pt) |
 
 ## Arquitectura y entrenamiento
 
-El sistema convierte texto en audio en cuatro etapas. Primero, un front-end G2P de tipo diccionario primero: cada palabra se busca en diccionarios de pronunciación incluidos (gold y silver) y, si no aparece, se resuelve con un pequeño modelo neuronal de respaldo; la salida es una cadena de fonemas IPA mapeada al vocabulario de 62 símbolos. Después, el estudiante de duración (3 capas convolucionales 1D con bloques residuales, características aprendidas de posición, longitud de secuencia y duración) predice cuántos frames mel ocupa cada fonema, con la log-duración exponenciada, redondeada y limitada a un mínimo de un frame por fonema. El estudiante acústico (el mayor de los tres) embebe los ids de fonemas, los refina con convoluciones de contexto, los expande a la rejilla de frames repitiendo cada fonema sus frames predichos y proyecta a 100 bandas mel. Por último, el decoder ConvNeXt1D (depthwise conv, LayerNorm, dos capas pointwise con GELU entre ellas y residual) mapea el mel a un espectro complejo de 513 bins que la iSTFT convierte en audio; la cabeza de magnitud es exponencial con el bin 0 y el de Nyquist anulados, y un filtro de bloqueo de continua elimina el offset restante. El decoder es *noise-fed*: recibe 4 canales de ruido proyectados que se suman al embedding del mel, aunque en inferencia el propio autor indica que el mejor resultado se obtiene con ruido cero.
+El sistema se organiza en cuatro etapas secuenciales. Primero, un front-end G2P basado en diccionario (con diccionarios gold y silver incluidos) convierte texto en fonemas IPA mapeados a un vocabulario congelado de 62 símbolos; las palabras no encontradas pasan por un pequeño modelo neuronal de respaldo. Todo el G2P funciona solo con NumPy, sin espeak ni acceso a red. Después, un predictor de duraciones de 3 capas convolucionales 1D con bloques residuales estima cuántos frames de mel ocupa cada fonema, usando log-duraciones exponenciadas y redondeadas con un mínimo de un frame por fonema. El modelo acústico, el mayor de los tres, embebe los ids de fonemas, los refina con convoluciones de contexto, los expande a la rejilla de frames repitiendo cada fonema según su duración predicha y aplica una segunda pila de convoluciones para proyectar a 100 bandas mel. Finalmente, el decodificador ConvNeXt1D (convolución depthwise, LayerNorm, dos capas pointwise con GELU y residual) transforma el mel en un espectro complejo de 513 bins que la iSTFT convierte en audio; la cabeza de magnitud es exponencial con el bin 0 y el de Nyquist anulados, y un filtro DC-blocking elimina el offset restante. El decodificador recibe una entrada de ruido de 4 canales, aunque en inferencia el mejor resultado se obtiene con ruido cero.
 
-El entrenamiento es íntegramente por destilación desde un profesor TTS mayor (el script `train/build_pack.py` usa Kokoro-82M): se renderiza un corpus de texto (miles de frases de estilo hablado y variado) y se almacenan ids de fonemas, audio, duraciones por fonema y mel del profesor, un `.npz` por línea. El estudiante de duración se entrena con smooth-L1 sobre log-duración más un término de longitud total (peso 0,35), AdamW con learning rate 2e-3, unas 4.000 iteraciones con batch 32 (~10 minutos); el autor señala que hidden size 20 es el punto óptimo y que los tamaños 14, 18 y 22 dieron peor habla extremo a extremo. El estudiante acústico usa L1 más convergencia espectral y, desde la iteración 1000, un crítico PatchGAN sobre el mel (hinge loss, peso 0,1) para evitar el mel excesivamente suavizado; el learning rate de 2e-3 se describe como el ajuste más crítico (a tasas menores el modelo infraajusta de forma no evidente en la loss). El decoder no se entrena desde cero: se inicializa recortando los primeros N canales del decoder de un vocoder neuronal preentrenado (`train/init_decoder.py` recorta Vocos: backbone de 512 dimensiones, 4 bloques ConvNeXt, pw 1536), se recupera con L1 de onda más pérdida espectral multiresolución y loudness matching (unas 20.000 iteraciones, batch 4, solo mels del profesor) y después se continúa con mezcla 50/50 de mels del profesor y del estudiante acústico (otras ~20.000 iteraciones), etapa descrita como determinante para la transferencia. No se documenta uso de RLHF ni DPO.
+El entrenamiento es íntegramente por destilación desde un profesor TTS mayor (Kokoro-82M en el script de referencia). La etapa 0 genera un pack de datos con ids de fonemas, audio del profesor, duraciones por fonema y mel spectrograms (100 bandas, n_fft 1024, hop 256), un `.npz` por línea. El estudiante de duraciones se entrena con smooth-L1 sobre log-duraciones más un término de longitud total (peso 0.35), learning rate 2e-3 con AdamW, unas 4.000 iteraciones a batch 32 (~10 minutos). El estudiante acústico usa L1 más convergencia espectral, con un crítico PatchGAN opcional sobre el mel (hinge loss, weight 0.1 desde el paso 1000) para evitar el sobresuavizado temporal; learning rate 2e-3, unas 50.000 iteraciones a batch 8. El decodificador no se entrena desde cero: se inicializa recortando los primeros N canales del decodificador de un vocoder preentrenado (Vocos: backbone de 512 dimensiones, 4 bloques ConvNeXt, pw 1536) y se recupera con fine-tuning sobre mels del profesor usando L1 de forma de onda, pérdida espectral multirresolución y loudness matching (~20.000 iteraciones a batch 4).
 
 ## Capacidades
 
-- Síntesis de voz en inglés a partir de texto, con salida mono a 24 kHz.
-- Conversión grafema-fonema mediante diccionario de pronunciación más fallback neuronal, sin espeak ni acceso a red.
-- Predicción explícita de duraciones por fonema, lo que permite controlar la temporización a nivel de fonema.
-- Inferencia en CPU en tiempo real (~97x tiempo real, RTF 0,010) y en GPU antigua de gama baja (~85x, RTF 0,010).
-- Generación de variación mediante entrada de ruido de 4 canales en el decoder, aunque el autor recomienda ruido cero en inferencia por calidad.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documentan capacidades multilingües: solo inglés.
-- No se documentan modos especiales (pensamiento, visión, audio de entrada, clonación de voz, control de emoción o de hablante).
+- Síntesis de voz en inglés a 24 kHz mono a partir de texto, con pipeline completo texto → fonemas → duraciones → mel → forma de onda.
+- Generación de audio en tiempo real sobre CPU, con un factor de velocidad de aproximadamente 135x tiempo real.
+- Front-end G2P autónomo basado en diccionario con fallback neuronal, sin dependencias de espeak ni acceso a red.
+- Inteligibilidad alta en dominios acotados: WER 0.007 sobre el conjunto de evaluación con plantillas (119 de 128 frases exactas).
+- Orientación a lectura de texto tipo audiolibro (tag "audiobook") y frases de estilo hablado.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- No dispone de modo thinking ni etiquetas think.
+- Capacidad multilingüe limitada al inglés; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Lectura de notificaciones y avisos en aplicaciones de escritorio o servidores sin GPU: el modelo cabe en CPU y sintetiza a ~97x tiempo real, por lo que puede generar avisos cortos bajo demanda sin coste de acelerador.
-- Accesibilidad para personas con discapacidad visual: lectura de pantalla o de documentos en inglés con un componente de menos de 0,2 M de parámetros, integrable en aplicaciones ligeras donde un TTS de cientos de millones de parámetros sería inviable.
-- Sistemas embebidos e IoT: asistentes de voz locales en dispositivos con CPU modesta (por ejemplo, placas tipo Raspberry Pi), ya que los pesos ocupan del orden de 0,7 MB en fp32 y el front-end G2P solo depende de NumPy.
-- Prompts de voz para telefonía e IVR: mensajes fijos y plantillas en inglés donde prima la inteligibilidad (WER 0,007 en el conjunto con plantillas) y la latencia baja (RTF 0,010) sobre la naturalidad.
-- Pre-generación por lotes de audio para documentación técnica, informes o resúmenes en inglés: la velocidad en CPU permite renderizar grandes volúmenes de texto en minutos sin ocupar GPU.
-- Pruebas automatizadas en CI/CD: generar audio de referencia en cada build para verificar pipelines de audio, ya que la inferencia es rápida y determinista (ruido cero) y no requiere hardware especial.
-- Investigación en destilación de modelos diminutos: la receta completa (pack de profesor, estudiante de duración, estudiante acústico, inicialización del decoder desde un vocoder y mezcla z-mix) está descrita paso a paso y es reproducible en minutos por etapa.
-- Audiolibros o narración de contenido técnico en inglés donde el objetivo sea comprensión, no expresividad, y se quiera evitar coste de API por carácter.
+- Lectura de audiolibros y contenido largo en inglés: el modelo está etiquetado explícitamente para audiolibros y puede procesar texto por utterances, generando audio a 24 kHz con una velocidad de ~135x tiempo real en CPU, lo que permite renderizar horas de texto en minutos sin GPU.
+- Sistemas embebidos y dispositivos de bajos recursos: con 181.189 parámetros y ejecución en CPU, cabe en entornos con memoria y cómputo muy limitados, como routers, Raspberry Pi o microcontroladores de gama alta, donde un TTS neuronal convencional no sería viable.
+- Asistentes de voz offline en aplicaciones de escritorio: al no requerir acceso a red ni espeak, el pipeline completo puede empaquetarse en una aplicación local que sintetice respuestas sin conexión.
+- Generación de avisos y notificaciones pregrabadas dinámicamente: para mensajes con plantilla (confirmaciones, recordatorios, alertas) donde la inteligibilidad es prioritaria y la naturalidad no es crítica, el WER de 0.007 en el conjunto con plantillas lo hace adecuado.
+- Pruebas de concepto y prototipado de pipelines TTS: al ser un sistema completo y minúsculo, sirve como referencia educativa para estudiar destilación de TTS, diseño de decodificadores mel-a-onda y front-ends G2P sin grandes recursos de entrenamiento.
+- Síntesis de voz en aplicaciones de accesibilidad con hardware modesto: lectura de texto en pantalla para usuarios con discapacidad visual en equipos sin GPU, donde el coste energético y la latencia importan.
+- Generación de datasets de audio sintético a gran escala: la velocidad en CPU permite producir corpus de voz etiquetados para entrenar otros modelos o para aumentación de datos en dominios con vocabulario controlado.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor | Conjunto de evaluacion |
 |---|---|---|
-| WER | 0,007 (119/128 frases exactas) | Conjunto de evaluación con plantillas |
-| SCOREQ | 1,03 | Conjunto diverso de 24 frases |
-| UTMOS | 1,33 | Conjunto diverso de 24 frases |
-| DNSMOS-OVRL | 2,57 | Conjunto diverso de 24 frases |
-| Velocidad en CPU | ~97x tiempo real (RTF 0,010) | No especificado |
-| Velocidad en GPU | ~85x tiempo real en una GPU económica de 2014 | No especificado |
+| WER | 0.007 (119/128 frases exactas) | Conjunto con plantillas (templated eval set) |
+| SCOREQ | 1.03 | Conjunto diverso de 24 frases |
+| UTMOS | 1.33 | Conjunto diverso de 24 frases |
+| DNSMOS-OVRL | 2.57 | Conjunto diverso de 24 frases |
+| Velocidad CPU | ~135x tiempo real | Inferencia en CPU |
+| Velocidad GPU | ~85x tiempo real (RTF 0.0074) | GPU económica de 2014 |
 
-No se han publicado resultados de benchmarks estándar de la industria (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni cifras comparativas frente a otros sistemas TTS más allá de las métricas propias del autor. Las cifras de naturalidad (SCOREQ 1,03, UTMOS 1,33, DNSMOS-OVRL 2,57) proceden de un conjunto de solo 24 frases y el WER de un conjunto con plantillas, por lo que no deben extrapolarse a texto libre.
+No se han publicado resultados comparativos frente a otros modelos TTS en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos suman 181.189 parámetros, aproximadamente 0,72 MB en fp32 y 0,36 MB en fp16; la memoria real está dominada por los búferes intermedios (mel de 100 bandas, espectro de 513 bins y audio a 24 kHz). No se publican cifras de VRAM medidas.
-- GPU recomendadas: no se especifican; el autor reporta ~85x tiempo real en una GPU económica de 2014 (RTF 0,010), por lo que cualquier GPU moderna es más que suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer e incluso sin GPU, ya que el rendimiento declarado de ~97x tiempo real es sobre CPU.
-- Despliegue: runtime PyTorch (campo `library_name: pytorch`) con los checkpoints duration.pt, acoustic.pt y decoder.pt. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo TTS.
-- Latencia y throughput: RTF 0,010 implica del orden de 10 ms de cómputo por segundo de audio generado, con un máximo aproximado de 97 segundos de audio por segundo de CPU.
-- Dependencias de despliegue: el front-end G2P requiere únicamente NumPy; no necesita espeak, torch ni acceso a red.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 dado el tamaño del modelo (181.189 parámetros, menos de 1 MB de pesos en FP32); el repositorio ocupa 0.0 GB.
+- GPU recomendadas: no requiere GPU; funciona en CPU en tiempo real. En GPU, una tarjeta económica de 2014 ya alcanza ~85x tiempo real.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, GTX 1050, etc.) y también en CPU sin aceleración.
+- Opciones de despliegue: PyTorch nativo (librería declarada: pytorch); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no aplican a un modelo TTS convolucional de este tamaño.
+- Latencia y throughput: ~135x tiempo real en CPU y ~85x en GPU económica de 2014 (RTF 0.0074); el autor no proporciona cifras de latencia por utterance.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| MicroTTS 181K | 181.189 | no aplica (una frase por inferencia) | WER 0,007 en conjunto con plantillas; UTMOS 1,33; ~97x tiempo real en CPU | MIT (pesos y runtime); G2P Apache-2.0 | Hugging Face, 0 descargas, 0 likes |
-| Kokoro-82M | 82 millones (según el nombre citado en la model card) | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
-| Vocos (decoder de vocoder) | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Vocetta 181K | 181.189 | no disponible | inglés | MIT | Pipeline completo TTS en CPU, destilado de Kokoro-82M; versión marcada como obsoleta por el autor |
+| Vocetta2-147k | 147.000 (aprox., según model card) | no disponible | inglés | no disponible en la informacion proporcionada | Sucesor recomendado por el autor; +0.45 SCOREQ con 34k parámetros menos |
+| Kokoro-82M | 82 millones | no disponible | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Profesor usado en la destilación según los scripts de entrenamiento |
 
-El único punto de comparación documentado es Kokoro-82M, usado como profesor en la destilación y por tanto con un número de parámetros aproximadamente 450 veces mayor; la model card no incluye cifras de rendimiento del profesor. Vocos aparece solo como fuente de inicialización del decoder (backbone de 512 dimensiones, 4 bloques ConvNeXt, pw 1536). No se dispone de datos de otros TTS pequeños comparables en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: los diccionarios G2P y el vocabulario fonético están limitados al inglés; no se declara soporte de otros idiomas.
-- Naturalidad baja: las métricas declaradas (SCOREQ 1,03, UTMOS 1,33, DNSMOS-OVRL 2,57) indican voz claramente sintética, adecuada para inteligibilidad pero no para aplicaciones que exijan realismo.
-- Evaluación limitada: el WER de 0,007 se midió sobre un conjunto con plantillas (119/128 frases exactas) y la naturalidad sobre solo 24 frases diversas; no hay evaluación sobre texto libre, dominios abiertos ni voz conversacional.
-- Riesgo de errores en palabras fuera de diccionario: el G2P depende de diccionarios incluidos y de un modelo de respaldo para las palabras no encontradas, lo que puede producir pronunciaciones incorrectas en nombres propios, siglas, términos técnicos o neologismos.
-- Sin control de hablante ni de estilo documentado: no se describe selección de voz, clonación, emoción ni control prosódico más allá de las duraciones por fonema; la única fuente de variación declarada es la entrada de ruido del decoder, y el propio autor recomienda ruido cero en inferencia.
-- Dependencia de la etapa de mezcla z-mix: un decoder entrenado solo con mels del profesor es frágil ante la salida más suave del estudiante acústico, lo que condiciona la reproducibilidad si se reentrena el pipeline.
-- Sensibilidad a hiperparámetros: el autor indica que el learning rate de 2e-3 en el estudiante acústico y un hidden size de 20 en el de duración son críticos, y que desviaciones producen audio defectuoso sin que la loss lo refleje.
-- Licencia permisiva pero con atribución parcial: los pesos y el runtime son MIT, mientras que los datos G2P incluidos son Apache-2.0, por lo que su redistribución debe mantener las condiciones correspondientes.
-- Adopción nula verificable: el repositorio figura con 0 descargas, 0 likes y 0,0 GB de tamaño, y la model card está truncada en su última sección, por lo que no hay validación independiente de los resultados declarados.
-- Sin datos sobre sesgos: no se documenta composición demográfica del corpus de entrenamiento ni análisis de sesgos acústicos o de acento; al derivarse de un corpus destilado de otro TTS, hereda los sesgos de pronunciación de ese profesor.
+- Versión obsoleta: el propio autor recomienda usar Vocetta2-147k, que mejora la naturalidad (SCOREQ) con menos parámetros.
+- Naturalidad limitada: SCOREQ 1.03, UTMOS 1.33 y DNSMOS-OVRL 2.57 sobre 24 frases diversas indican prosodia y expresividad lejos de sistemas TTS de gran escala.
+- Inteligibilidad medida en un conjunto con plantillas; el WER en texto libre, dominios abiertos o vocabulario no visto puede ser sustancialmente peor.
+- Solo inglés: no se declaran otros idiomas ni capacidades multilingües.
+- Riesgo de alucinación acústica: al ser un modelo generativo destilado, puede producir artefactos, ruido o pronunciaciones incorrectas en palabras fuera de los diccionarios G2P.
+- Dependencia de diccionarios G2P: las palabras no cubiertas pasan por un fallback neuronal pequeño, lo que puede degradar la pronunciación en nombres propios, tecnicismos y neologismos.
+- El decodificador está inicializado desde un vocoder preentrenado (Vocos) y ajustado; puede heredar sesgos o artefactos de ese modelo base.
+- En inferencia, el ruido cero es la mejor opción según el autor; usar la entrada de ruido puede empeorar la calidad.
+- Licencia MIT para pesos y runtime, pero los datos G2P incluidos son Apache-2.0; verificar el cumplimiento de ambas licencias en uso comercial.
+- Sin datos publicados sobre sesgos demográficos, acentos o variedades del inglés; se desconoce su comportamiento fuera del inglés estándar.
+- No apto para clonación de voz ni control de estilo: no se documentan capacidades de voice cloning, emoción ni prosodia controlable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VantoraLabs/micro-tts-181k
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes sobre este modelo; las consultas devolvieron únicamente páginas de un medio de prensa italiano sin relación con el modelo.
-- Referencias citadas dentro de la model card, sin URL proporcionada: Kokoro-82M (profesor TTS usado en `train/build_pack.py`) y Vocos (vocoder del que se recorta el decoder en `train/init_decoder.py`).
-- Scripts internos mencionados en la model card, sin enlace directo disponible: `train/build_pack.py`, `train/init_decoder.py` y muestras de audio en `samples/`.
+- Sucesor recomendado: https://huggingface.co/VantoraLabs/Vocetta2-147k
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

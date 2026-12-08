@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "saostad/buzzasr-english-onnx",
+  "slug": "saostad-buzzasr-english-onnx",
+  "author": "saostad",
+  "url": "https://huggingface.co/saostad/buzzasr-english-onnx",
+  "created_at": "2026-12-08T17:52:53.000Z",
+  "updated_at": "2026-12-08T17:52:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "whisper",
+    "int8",
+    "dictate",
+    "automatic-speech-recognition",
+    "en",
+    "arxiv:2609.09554",
+    "base_model:BuzzASR/english",
+    "base_model:finetune:BuzzASR/english",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "BuzzASR/english",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "vcruz305",
   "url": "https://huggingface.co/vcruz305/Qwen4-35B-A3B-SAGE-REXL3-3.27bpw",
   "created_at": "2026-12-05T01:10:09.000Z",
-  "updated_at": "2026-12-05T03:58:46.000Z",
+  "updated_at": "2026-12-08T08:14:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": 8674191856,
   "parameters_human": "8.67B",

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Temmp1e/so101_smolVLA · Hugging Face",
-      "url": "https://huggingface.co/Temmp1e/so101_smolVLA",
-      "snippet": "Temmp1e/Grab_pen ... SmolVLA: A Vision-Language-Action Model for Affordable and Efficient Robotics"
-    },
-    {
-      "title": "JulianRHuggingFace/so101_smolvla_model · Hugging Face",
-      "url": "https://huggingface.co/JulianRHuggingFace/so101_smolvla_model",
-      "snippet": "Model Card for smolvla SmolVLA is a compact, efficient vision-language-action model that achieves competitive performance at reduced computational costs and can be deployed on consumer-grade hardware. This policy has been trained and pushed to the Hub using LeRobot. See the full documentation at LeRobot Docs."
-    },
-    {
-      "title": "GitHub - RajatDandekar/SmolVLA_MRL2Bootcamp",
-      "url": "https://github.com/RajatDandekar/SmolVLA_MRL2Bootcamp",
-      "snippet": "SmolVLA on SO-101: Pick-and-Place with Vision-Language-Action Models A complete pipeline for teaching a SO-101 robot arm to pick up a box and place it in the correct colored bowl using SmolVLA (Vision-Language-Action model) with natural language instructions."
-    },
-    {
-      "title": "GitHub - v1t3ls0n/so101-physical-ai-lab: End-to-end robot learning on ...",
-      "url": "https://github.com/v1t3ls0n/so101-physical-ai-lab",
-      "snippet": "Author Guy Vitelson — AI research, robotics, embedded. The full repository and the datasets are available on request. End-to-end robot learning on real SO-101 arms: teleop data, ACT/SmolVLA fine-tunes, closed-loop eval on a Jetson, Isaac Sim sim-to-real. Public write-up; full code on request."
-    },
-    {
-      "title": "Train an SO-101 Robot From Sim-to-Real With NVIDIA Isaac",
-      "url": "https://docs.nvidia.com/learning/physical-ai/sim-to-real-so-101/latest/index.html",
-      "snippet": "You&#x27;ll train and deploy a vision-language-action (VLA) model to perform unstructured pick-and-place of centrifuge vials into a rack using an SO-101 robot arm - first in sim, where we can iterate quickly and validate behavior, then in reality."
-    }
-  ]
+  "sources": []
 }

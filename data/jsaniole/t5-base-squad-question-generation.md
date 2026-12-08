@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`Jsaniole/t5-base-squad-question-generation` es un ajuste fino del modelo T5-base (arquitectura encoder-decoder de Google Research) publicado en Hugging Face por el usuario Jsaniole. Por el identificador y las etiquetas del repositorio, el modelo esta orientado a la generacion de preguntas a partir de pasajes de contexto, presumiblemente entrenado sobre el dataset SQuAD. El repositorio contiene pesos en formato safetensors con 222.903.552 parametros, lo que corresponde a la configuracion estandar de T5-base (aproximadamente 220 millones de parametros en el checkpoint original).
+T5-base-squad-question-generation es un modelo de generacion de preguntas de respuesta corta desarrollado por Jsaniole como parte de su proyecto de fin de grado en Ciencias de la Computacion en la Covenant University. Se trata de un fine-tuning de google-t5/t5-base sobre el split de entrenamiento de SQuAD v1.1, cuyo objetivo es generar preguntas tipo test a partir de un pasaje de texto. El caso de uso original es una aplicacion web que convierte apuntes de clase en cuestionarios de autoevaluacion.
 
-Se trata de un modelo text2text-generation de proposito especifico, no de un modelo de lenguaje generalista. Su utilidad potencial esta en tareas de aumentacion de datos, generacion automatica de items de evaluacion, construccion de datasets de question answering y sistemas de estudio asistido. La model card publicada esta generada automaticamente y no aporta informacion sobre datos de entrenamiento, hiperparametros, licencia ni idiomas, lo que limita seriamente la evaluacion de su calidad y sus condiciones de uso.
+El modelo emplea la arquitectura encoder-decoder estandar de T5, con 222,9 millones de parametros y un contexto de entrada de 512 tokens. A diferencia de los modelos de question answering, que reciben pregunta y contexto, este modelo recibe unicamente el pasaje y genera una pregunta cuya respuesta se encuentra en el propio texto. Es relevante para flujos de generacion automatica de material educativo y evaluacion, aunque su alcance es limitado: dominio ingles, estilo SQuAD y un unico checkpoint entrenado durante una epoca.
 
-El modelo tiene cero descargas y cero likes en el momento de la consulta, y no dispone de pipeline declarado ni de resultados de evaluacion publicados. Cualquier uso en produccion deberia ir precedido de una validacion empirica propia sobre el dominio objetivo.
+El proyecto tiene un caracter marcadamente academico y experimental, con solo 42 descargas y ningun "like" en el momento de redactar esta ficha. No obstante, su licencia Apache 2.0 y su tamano contenido lo hacen accesible para prototipos y para integraciones en pipelines de generacion de contenido educativo.
 
 ## Especificaciones tecnicas
 
@@ -15,75 +15,92 @@ El modelo tiene cero descargas y cero likes en el momento de la consulta, y no d
 | Arquitectura | Transformer encoder-decoder (T5) |
 | Parametros totales | 222.903.552 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Longitud de contexto | 512 tokens (truncado en entrada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers, no documentada por el autor) |
+| Idiomas soportados | Ingles (segun model card) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | google-t5/t5-base |
+| Dataset de entrenamiento | rajpurkar/squad (SQuAD v1.1) |
+| Tamano del repositorio | 0,9 GB |
+| Libreria | transformers |
+| Fecha de creacion | 2026-11-23 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es T5 (Text-to-Text Transfer Transformer), un transformer encoder-decoder denso que formula todas las tareas como generacion de texto condicionada por una entrada. El checkpoint base T5-base emplea atencion multi-cabeza clasica, normalizacion RMSNorm sin bias en las capas y embeddings relativos posicionales; el tamano de 222,9 millones de parametros coincide con esa configuracion. El modelo esta registrado en transformers como `text2text-generation` y es compatible con text-generation-inference.
+El modelo es un T5-base estandar, es decir, un transformer encoder-decoder con atencion completa y mecanismo de relative position bias, sin innovaciones arquitectonicas adicionales. El fine-tuning se realizo sobre 20.000 pares pasaje-pregunta extraidos del split de entrenamiento de SQuAD v1.1, filtrando pasajes de al menos 500 caracteres y preguntas de al menos 20 caracteres.
 
-No hay informacion disponible sobre el procedimiento de ajuste fino: numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, hiperparametros, precision de entrenamiento ni infraestructura de computo. El nombre del repositorio sugiere un ajuste sobre SQuAD, probablemente reformulando pares pregunta-respuesta en formato texto-a-texto, pero esto no esta confirmado en la model card. La model card del autor es la plantilla autogenerada de Hugging Face, sin contenido tecnico cumplimentado.
+El entrenamiento consistio en una unica epoca (2.500 pasos) con batch size 8, learning rate 4e-5, weight decay 0.01 y precision fp16 sobre una GPU Colab T4. Se conservo el checkpoint con mejor ROUGE-1 en validacion. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El autor indica que el modelo no recibe la respuesta objetivo, por lo que aprende a formular preguntas plausibles sobre cualquier hecho del pasaje en lugar de apuntar a un span concreto.
 
 ## Capacidades
 
-- Generacion de texto condicionada por entrada en formato text2text, presumiblemente orientada a producir preguntas a partir de pasajes.
-- Generacion de preguntas sobre contexto (funcion inferida del nombre del modelo, no documentada).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No se documentan modos especiales (thinking mode, vision, audio).
+- Generacion de preguntas factuales de respuesta corta en ingles a partir de un pasaje de texto.
+- Formulacion de preguntas sobre hechos unicos presentes en el pasaje, siguiendo el estilo de SQuAD.
+- Generacion de multiples preguntas distintas mediante muestreo (do_sample, top_p=0.95, num_return_sequences).
+- Funcionamiento con beam search (num_beams=4) para preguntas mas deterministas.
+- Requiere el prefijo "generate question: " al inicio de cada entrada.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue no documentada; la model card limita el uso al ingles.
 
 ## Casos de uso
 
-- Aumentacion de datasets de question answering: generar preguntas candidatas a partir de pasajes de SQuAD u otros corpus para ampliar el conjunto de entrenamiento, con revision humana posterior para filtrar items triviales o mal formulados.
-- Generacion automatica de items de evaluacion: producir preguntas de comprension lectora sobre material didactico para bancos de pruebas internos, dado el tamano reducido del modelo y su coste de inferencia bajo.
-- Construccion de datasets sinteticos para retrieval: crear pares pregunta-pasaje que alimenten indices de busqueda semantica o entrenamiento de rerankers.
-- Preprocesado en pipelines de RAG: formular preguntas de clarificacion o reescrituras interrogativas a partir de fragmentos recuperados, como paso intermedio antes de un modelo generativo mayor.
-- Herramientas de estudio asistido: generar preguntas de autoevaluacion sobre apuntes o articulos, con validacion del usuario final.
-- Investigacion sobre sesgos en generacion de preguntas: al ser un modelo pequeno y abierto, sirve como linea base para estudiar que tipos de preguntas produce un T5-base ajustado sobre SQuAD.
+- Generacion automatica de cuestionarios educativos: a partir de apuntes o articulos, el modelo produce preguntas de respuesta corta para autoevaluacion, que es el escenario original del proyecto.
+- Plataformas de e-learning: integracion en un pipeline que recibe el temario en texto y devuelve preguntas para bancos de ejercicios, con revision humana posterior.
+- Generacion de datasets sinteticos de QA: uso del modelo para crear pares pregunta-respuesta que alimenten el entrenamiento de otros modelos de question answering.
+- Evaluacion de comprension lectora: creacion de pruebas de lectura en ingles donde el alumno debe responder a preguntas generadas sobre un texto dado.
+- Prototipado rapido en investigacion educativa: su tamano (222,9 M de parametros) y licencia Apache 2.0 permiten desplegarlo en entornos academicos sin coste de licencia.
+- Aplicaciones de repaso espaciado: generacion de tarjetas de memoria (flashcards) a partir de material de estudio en ingles, con filtrado manual de preguntas mal formadas.
+- Herramientas de anotacion asistida: propuesta de preguntas candidatas para que un anotador humano las valide, reduciendo el tiempo de creacion de conjuntos de datos de QA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion del autor sobre 1.000 preguntas de 24 articulos del split de validacion de SQuAD no vistos en entrenamiento (F1, escala 0-100):
+
+| Metrica | Puntuacion |
+|---|---|
+| ROUGE-1 | 27,65 |
+| ROUGE-2 | 9,57 |
+| ROUGE-L | 24,68 |
+
+El autor senala que cada pregunta generada se compara con una unica referencia humana y que el modelo no recibe la respuesta objetivo, lo que explica las puntuaciones moderadas. No se han publicado resultados de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: en torno a 0,9 GB solo para pesos, con overhead adicional de activaciones y cache.
-- VRAM estimada en FP16/BF16: aproximadamente 0,45 GB para pesos.
-- Cabe en cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.), y tambien en CPU para cargas moderadas.
-- GPU recomendadas para alto throughput: A100, H100 o L4 para servir lotes grandes; RTX 4090 para desarrollo y pruebas.
-- Opciones de despliegue: transformers con `text2text-generation`, text-generation-inference (segun las etiquetas del repo), y conversion a ONNX o GGUF mediante herramientas de la comunidad (no verificada para este checkpoint).
-- Latencia y throughput: no disponibles; al tratarse de un modelo de 222,9 millones de parametros, se espera latencia de decenas de milisegundos por peticion en GPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,5 GB para los pesos, mas memoria para activaciones y cache; en la practica cabe en GPUs con 2 GB o mas.
+- VRAM estimada en fp32: aproximadamente 0,9 GB para los pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090), T4, A100 o H100; el modelo se entreno en una T4 de Colab.
+- Cabe sobradamente en GPU consumer, incluidas GPUs de gama baja y portatiles.
+- Opciones de despliegue: transformers (AutoModelForSeq2SeqLM), vLLM, TGI y llama.cpp (previa conversion a GGUF, no documentada por el autor); Ollama requeriria conversion a formato GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, la inferencia en GPU consumer deberia ser de decenas de milisegundos por secuencia, aunque no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jsaniole/t5-base-squad-question-generation | 222,9 M | no disponible | Generacion de preguntas | no disponible | Hugging Face |
-| google/t5-base | 220 M aprox. | 512 tokens (configuracion original) | Text2text general | Apache 2.0 | Hugging Face |
-| valhalla/t5-base-qg-hl | 220 M aprox. | 512 tokens (configuracion original) | Generacion de preguntas con highlights | Apache 2.0 (heredada de T5) | Hugging Face |
-| mrm8488/t5-base-finetuned-question-generation-ap | 220 M aprox. | 512 tokens (configuracion original) | Generacion de preguntas sobre SQuAD | Apache 2.0 (heredada de T5) | Hugging Face |
+| Jsaniole/t5-base-squad-question-generation | 222,9 M | 512 | Generacion de preguntas (SQuAD) | Apache 2.0 | Hugging Face, 42 descargas |
+| google-t5/t5-base | 222,9 M | 512 | Modelo base multiuso | Apache 2.0 | Hugging Face, ampliamente usado |
+| google/flan-t5-base | 222,9 M | 512 | Instrucciones y QA | Apache 2.0 | Hugging Face, ampliamente usado |
+| valhalla/t5-base-qg-hl | 222,9 M | 512 | Generacion de preguntas con respuesta resaltada | Apache 2.0 | Hugging Face, mas descargas |
 
-La comparativa se apoya en la arquitectura base T5 y en ajustes conocidos de generacion de preguntas; los datos de contexto y licencia de las alternativas provienen de sus configuraciones publicas habituales, no de una verificacion en esta consulta.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, contexto, tarea y licencia.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta datos de entrenamiento, metricas ni procedencia del dataset, por lo que no es posible evaluar la calidad del ajuste sin pruebas propias.
-- Licencia no declarada: no se puede asumir uso comercial permitido; la licencia del T5 original (Apache 2.0) no garantiza automaticamente la del checkpoint derivado si el autor no la explicita.
-- Riesgo de alucinacion: al generar preguntas a partir de contexto, puede producir interrogantes que no se responden con el pasaje o que introducen entidades no presentes.
-- Idiomas no declarados: probablemente entrenado solo en ingles si el dataset es SQuAD, pero esto no esta confirmado.
-- Longitud de contexto no documentada; T5-base original admite 512 tokens, pero el ajuste podria haber modificado la configuracion.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion externa.
-- Sin pipeline declarado ni demo: la integracion requiere cargar manualmente el tokenizer y el modelo.
-- Para produccion, se recomienda comparar contra `valhalla/t5-base-qg-hl` o `mrm8488/t5-base-finetuned-question-generation-ap`, que tienen documentacion y licencia mas claras.
+- El estilo de las preguntas esta sesgado hacia SQuAD: preguntas factuales sobre un unico hecho en textos de estilo Wikipedia en ingles.
+- Las preguntas generadas por muestreo pueden repetirse, presentar errores gramaticales o preguntar sobre informacion ausente en el pasaje; el autor recomienda revision humana antes de su uso.
+- Las entradas de mas de 512 tokens se truncan, lo que puede eliminar informacion relevante en pasajes largos.
+- El modelo no recibe la respuesta objetivo, por lo que puede formular preguntas sobre hechos distintos al que el usuario espera.
+- Solo se documenta soporte de ingles; no hay evaluacion multilingue.
+- Riesgo de alucinacion: puede generar preguntas cuya respuesta no aparece en el pasaje.
+- Entrenado con una sola epoca y 20.000 pares, lo que limita la robustez frente a dominios distintos de SQuAD.
+- Licencia Apache 2.0, que permite uso comercial, pero sin garantias del autor; el modelo se publico como proyecto academico.
+- El repositorio de GitHub enlazado en la model card contiene un marcador de posicion ("<your-username>"), por lo que el enlace al codigo no es funcional tal como aparece.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Jsaniole/t5-base-squad-question-generation
-- Paper T5 (Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer): https://arxiv.org/abs/1910.09700
-- Dataset SQuAD: https://rajpurkar.github.io/SQuAD-explorer/
-- Referencia de generacion de preguntas con T5 (valhalla/t5-base-qg-hl): https://huggingface.co/valhalla/t5-base-qg-hl
-- Referencia de generacion de preguntas sobre SQuAD (mrm8488): https://huggingface.co/mrm8488/t5-base-finetuned-question-generation-ap
+- Modelo en Hugging Face: https://huggingface.co/Jsaniole/t5-base-squad-question-generation
+- Modelo base: https://huggingface.co/google-t5/t5-base
+- Dataset SQuAD v1.1: https://huggingface.co/datasets/rajpurkar/squad
+- Repositorio de codigo y aplicacion web (enlace con marcador de posicion en la model card): https://github.com/<your-username>/short-answer-question-generator

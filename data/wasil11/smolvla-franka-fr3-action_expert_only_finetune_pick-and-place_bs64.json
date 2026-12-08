@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": 450046176,
   "parameters_human": "450.0M",
@@ -44,5 +44,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Expert en solutions de nettoyage professionnelles - Paredes",
+      "url": "https://www.paredes.fr/mousse-lavante-2-en-1-paredes-algena-kids-foam-ecolabel-bidon-de-5l-zid389543",
+      "snippet": "Commandez votre Mousse lavante 2 en 1 Paredes Algena Kids Foam Ecolabel bidon de 5L chez PAREDES, le partenaire hygiène …"
+    },
+    {
+      "title": "Garnier Ambre Solaire enfants sensitive expert + FPS50+ (50 ml)",
+      "url": "https://www.idealo.fr/prix/201376548/garnier-ambre-solaire-enfants-sensitive-expert-fps50-50-ml.html?msockid=21598126ac056a2525fe990fad716be6",
+      "snippet": "Une barrière invisible, même les jours de baignade. Garnier Ambre Solaire enfants sensitive expert + FPS50+ (50 ml) Résistant à …"
+    }
+  ]
 }

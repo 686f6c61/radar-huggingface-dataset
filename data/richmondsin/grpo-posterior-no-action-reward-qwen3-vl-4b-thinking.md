@@ -2,88 +2,94 @@
 
 ## Resumen
 
-`grpo-posterior-no-action-reward-qwen3-vl-4b-thinking` es un ajuste fino del modelo multimodal Qwen3-VL-4B-Thinking, publicado por el usuario richmondsin en Hugging Face. Se trata de un modelo de imagen-texto a texto (image-text-to-text) obtenido al fusionar un adaptador LoRA entrenado con GRPO (Group Relative Policy Optimization) sobre el modelo base de Alibaba Qwen. El resultado es un checkpoint completo en safetensors de 4.437.815.808 parametros (aproximadamente 4,44 mil millones), con un repositorio de 8,9 GB en precision bf16.
+grpo-posterior-no-action-reward-qwen3-vl-4b-thinking es un modelo multimodal de tipo image-text-to-text obtenido al fusionar (merge) un adaptador LoRA sobre el modelo base Qwen/Qwen3-VL-4B-Thinking, desarrollado por Qwen (Alibaba). El autor de la ficha y del ajuste es richmondsin, en el marco de un trabajo de investigacion sobre aprendizaje por refuerzo con creencias verificables (RLVB) publicado en arXiv:2611.32884 por Richmond Sin Jing Xuan, Peilin Feng, Wenbin Wang y Soujanya Poria.
 
-El interes tecnico del modelo reside en su procedimiento de entrenamiento, documentado de forma inusualmente detallada en la model card: se trata de un ablation de RLVB (reinforcement learning con verificacion de creencias) en el que se elimina la recompensa de accion (`act_score 0`, `accept_rule 0`, `accept_only 0`, `em_more 0`) y se conserva unicamente la senal de creencia (`line_score`, con `line_wide` y `line_target 0.1`). El adaptador LoRA tiene rango 16 y alpha 32, y se fusiono con la regla `W <- W + (lora_alpha / r) * B @ A` (escala 2.0) en fp32 y almacenamiento en bf16. Se fusionaron 252 modulos; el resto de tensores son identicos byte a byte al modelo base.
+El modelo es un ablation especifico de ese estudio: se entrena con GRPO una linea de creencia (belief line) que incluye una puntuacion de creencia, pero se anula la recompensa por accion (act_score 0, accept_rule 0, accept_only 0, em_more 0). El objetivo del trabajo es estudiar si los agentes "perezosos" responden en contra de sus propias creencias y como el refuerzo sobre creencias verificables les ensena a actuar segun lo que creen.
 
-Es relevante ahora porque documenta un experimento reproducible de RL sobre un VLM pequeno con modo thinking, una linea de investigacion activa para mejorar el razonamiento visual sin depender de recompensas de accion explicitas. No obstante, el modelo tiene cero descargas y cero likes en el momento de la consulta, carece de licencia declarada y no publica resultados de benchmarks, por lo que debe tratarse como un artefacto de investigacion mas que como un modelo listo para produccion.
+Se trata de un modelo de 4.437.815.808 parametros (aproximadamente 4,4 mil millones), con pesos en safetensors y bf16, disenado para razonamiento multimodal con modo thinking. Su relevancia es fundamentalmente de investigacion: permite reproducir y analizar el comportamiento de un agente entrenado con GRPO cuando se elimina la senal de recompensa por accion, manteniendo la senal sobre la creencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL), vision-lenguaje con modo thinking; no se detalla la configuracion interna en la informacion disponible |
-| Parametros totales | 4.437.815.808 (4,44 B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (Qwen3-VL), vision-lenguaje, con modo thinking |
+| Parametros totales | 4.437.815.808 (aproximadamente 4,4 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-VL-4B-Thinking) |
+| Tipos de cuantizacion | no disponible oficialmente; al ser safetensors bf16 es cuantizable a GGUF/AWQ/GPTQ con herramientas externas |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (bf16) |
+| Tamano del repo | 8,9 GB |
+| Modelo base | Qwen/Qwen3-VL-4B-Thinking |
+| Tipo de ajuste | LoRA fusionado (r 16, alpha 32, escala 2.0, 252 modulos) |
+| Metodo de entrenamiento | GRPO con creencias verificables (RLVB), ablation sin recompensa por accion |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-4B-Thinking, un transformer multimodal de la familia Qwen3-VL que procesa imagenes y texto y genera respuestas de texto con un modo de razonamiento explicito (thinking). Sobre esa base se entreno un adaptador LoRA de rango 16 y alpha 32 mediante GRPO, un algoritmo de optimizacion de politica con recompensas relativas dentro de un grupo de muestras. La innovacion documentada es el esquema de recompensa: el ablation elimina por completo la recompensa de accion y conserva solo la senal de creencia, con parametros `line_score` (decision basada en `line_wide` con `line_target 0.1`), `phase 25`, `phase_set 200`, `set_keep 0` y `update 50`.
+El modelo hereda la arquitectura de Qwen3-VL-4B-Thinking: un transformer multimodal que procesa imagenes y texto conjuntamente y que incorpora un modo de razonamiento explicito (thinking) antes de emitir la respuesta. Sobre esa base se aplica un adaptador LoRA de rango 16 y alpha 32, entrenado con GRPO (Group Relative Policy Optimization) dentro del marco RLVB del paper citado.
 
-La fusion se realizo con la regla estandar de LoRA (`W + (alpha/r) * B @ A`, escala 2.0) calculada en fp32 y almacenada en bf16, afectando a 252 modulos. El autor verifico la fusion en `MERGE-REPORT.json`: tres modulos aleatorios dentro del redondeo bf16 esperado, 461 tensores identicos byte a byte al base y un total de bytes de tensores igual al del modelo original (8.875.631.616 bytes). Los ficheros no ponderados (config, tokenizer, chat template, processor y generation config) son los del modelo base sin cambios. No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas adicionales de RLHF o DPO mas alla del GRPO descrito.
+El detalle del entrenamiento es el de un ablation controlado: se mantiene la linea de creencia con su puntuacion (line_score decision, line_wide, line_target 0.1) y se anulan todas las senales de recompensa por accion (act_score 0, accept_rule 0, accept_only 0, em_more 0), con phase 25, phase_set 200, set_keep 0 y update 50. La fusion se realiza con la regla W <- W + (lora_alpha / r) * B @ A, es decir, escala 2.0, calculada en fp32 y almacenada en bf16. Se fusionaron 252 modulos; el resto de tensores son identicos byte a byte al modelo base (8875631616 bytes totales), y los ficheros de configuracion, tokenizer, chat template, processor y generation config son los del base sin cambios. El autor advierte que, al estar fusionado en bf16, las salidas pueden diferir ligeramente respecto a base + adaptador en tiempo de ejecucion.
 
 ## Capacidades
 
-- Generacion de texto e imagen-texto a texto: el pipeline declarado es `image-text-to-text`, por lo que acepta imagenes junto con prompts de texto.
-- Razonamiento con modo thinking: hereda el modo de razonamiento explicito de Qwen3-VL-4B-Thinking.
-- Comprension visual: descripcion de imagenes, respuesta a preguntas sobre contenido visual y tareas derivadas del modelo base.
-- Capacidades de codigo y matematicas: no verificadas de forma especifica para este ajuste; se heredan del modelo base en la medida en que el entrenamiento GRPO no las degrade.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: no documentadas en la informacion disponible.
-- Capacidad especial: el entrenamiento se centra en la senal de creencia (posterior learning) sin recompensa de accion, un esquema experimental de RL para calibracion del razonamiento.
+- Generacion de texto y razonamiento multimodal: procesa pares imagen-texto y produce respuestas razonadas.
+- Modo thinking: hereda el razonamiento explicito del base Qwen3-VL-4B-Thinking, con etiquetas think en la salida.
+- Comprension de imagenes: descripcion, respuesta a preguntas visuales y razonamiento sobre contenido grafico.
+- Razonamiento de tipo agente: el ajuste RLVB esta orientado a que el modelo actue de forma coherente con sus propias creencias en tareas de agente.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (dependen del base).
+- Tool calling / function calling: no confirmado en la informacion proporcionada; probable herencia del base, sin verificar.
+- Capacidades especiales: ablation de investigacion sobre recompensa por creencia frente a recompensa por accion.
 
 ## Casos de uso
 
-- Investigacion en RL para VLMs: reproducir y comparar el ablation GRPO sin recompensa de accion frente al modelo base Qwen3-VL-4B-Thinking, usando el checkpoint fusionado como referencia de pesos.
-- Analisis de calibracion de creencias: evaluar si la senal de creencia (`line_score`) mejora la coherencia entre el razonamiento intermedio y la respuesta final en tareas de pregunta visual.
-- Experimentos de vision-lenguaje en laboratorio: servir el modelo con transformers para tareas de image-text-to-text en entornos controlados donde la licencia no sea un impedimento.
-- Comparacion de tecnicas de fusion LoRA: el `MERGE-REPORT.json` y la regla de fusion documentada permiten auditar la equivalencia entre base + adaptador y el checkpoint fusionado.
-- Prototipado de asistentes visuales: construir demos de descripcion de imagenes o VQA con un modelo de 4,44 B que cabe en GPUs de consumo en bf16 o cuantizado, sujeto a validacion previa.
-- Docencia y formacion: ilustrar un pipeline completo de GRPO con LoRA sobre un VLM pequeno, con artefactos de verificacion reproducibles.
+- Investigacion en aprendizaje por refuerzo: reproducir el ablation sin recompensa por accion y comparar el comportamiento del agente frente a variantes con recompensa por accion, usando el modelo como checkpoint de referencia.
+- Analisis de coherencia creencia-accion: estudiar en que casos el modelo responde en contra de la creencia que el mismo ha expresado, que es el fenomeno central del paper.
+- Evaluacion de agentes multimodales: emplear el modelo en entornos con observaciones visuales para medir si la politica aprendida actua conforme a la creencia inferida.
+- Experimentos de vision-lenguaje en laboratorio: tareas de VQA y razonamiento visual donde se quiera un modelo de 4,4 B con modo thinking y bajo coste de inferencia.
+- Base para nuevos ajustes LoRA: al ser un merge limpio sobre Qwen3-VL-4B-Thinking, sirve como punto de partida para experimentos posteriores de fine-tuning.
+- Docencia y divulgacion: ejemplo didactico de como se fusiona un adaptador LoRA y de como se disena un ablation de recompensas en GRPO.
+- Generacion de datos sinteticos multimodales: producir trazas de razonamiento sobre imagenes para posteriores etapas de entrenamiento o evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes para este checkpoint; el paper asociado (arXiv:2611.32884) esta referenciado pero sus resultados no se detallan en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, los 4,44 B parametros ocupan aproximadamente 8,9 GB solo en pesos; con cache KV y overhead de activaciones conviene reservar 12-16 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 24 GB para bf16; GPUs de 16 GB pueden ser suficientes con cuantizacion, aunque no se documentan pesos cuantizados.
-- Cabe en GPU de consumo: si, en RTX 4090 24 GB en bf16; en GPUs de 16 GB requeriria cuantizacion no publicada por el autor.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan documentados para este checkpoint y su compatibilidad no esta verificada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en bf16: en torno a 9 GB solo para pesos (4,4 B parametros a 2 bytes), mas overhead de activaciones y cache KV; en la practica, 12-16 GB para inferencia comoda.
+- Cuantizacion a 8 bits: aproximadamente 5-6 GB de pesos; a 4 bits, aproximadamente 3-4 GB.
+- GPU recomendadas: A100 40/80 GB, H100 para despliegues de produccion o lotes grandes; L40S y A10G como opciones intermedias.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 y en RTX 3090/4080 (16 GB) con cuantizacion; en GPUs de 8 GB solo con cuantizacion agresiva a 4 bits.
+- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI para servido; llama.cpp/Ollama si se generan pesos GGUF a partir del safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
 |---|---|---|---|---|---|
-| grpo-posterior-no-action-reward-qwen3-vl-4b-thinking | 4,44 B | no disponible | no disponible | Hugging Face (0 descargas) | Ajuste GRPO con LoRA fusionado sobre Qwen3-VL-4B-Thinking |
-| Qwen/Qwen3-VL-4B-Thinking | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face (modelo base oficial) | Modelo base multimodal con modo thinking |
-| Alternativas de 4 B multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| grpo-posterior-no-action-reward-qwen3-vl-4b-thinking | 4,4 B | no disponible | imagen-texto | no disponible | Ablation RLVB sin recompensa por accion |
+| Qwen/Qwen3-VL-4B-Thinking (base) | 4,4 B | no disponible | imagen-texto | no disponible en esta ficha | Modelo base sin ajuste; referencia directa |
+| Qwen2.5-VL-3B / 7B | 3 B / 7 B | no disponible | imagen-texto | Apache 2.0 (segun version publica) | Alternativas de la misma familia para VLM de tamano pequeno |
+| LLaVA-OneVision-7B | 7 B | no disponible | imagen-texto | Apache 2.0 (segun version publica) | VLM abierto de referencia en tareas visuales |
+
+La comparacion cuantitativa de rendimiento no esta disponible: no hay benchmarks publicados para este checkpoint en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar el uso comercial ni las condiciones de redistribucion; debe contactarse con el autor antes de cualquier uso en produccion.
-- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad ni de pruebas independientes.
-- Sin benchmarks publicados: se desconoce si el ajuste GRPO mejora, mantiene o degrada las capacidades del modelo base.
-- Ablation sin recompensa de accion: el entrenamiento elimina la senal de accion (`act_score 0`, `accept_rule 0`), lo que puede afectar al comportamiento en tareas que requieren decisiones explicitas o tool calling.
-- Diferencias por redondeo bf16: el autor advierte que las salidas pueden diferir ligeramente respecto a base + adaptador en tiempo de ejecucion.
-- Riesgo de alucinacion: inherente a los modelos generativos multimodales; no hay evaluacion especifica para este checkpoint.
-- Idiomas y sesgos: no documentados; se heredan los del modelo base sin analisis adicional.
-- Contexto maximo no documentado: no se puede planificar el uso en conversaciones largas sin verificar la configuracion del modelo base.
-- Madurez: creado y actualizado el 24 de noviembre de 2026 en un intervalo de tres minutos, lo que sugiere un artefacto de investigacion sin ciclo de mantenimiento.
+- Es un modelo de investigacion derivado de un ablation: no esta pensado como modelo de produccion y su comportamiento puede ser menos estable que el del base.
+- Licencia no disponible: no se puede confirmar el uso comercial; hay que verificar la licencia del base Qwen3-VL-4B-Thinking antes de cualquier despliegue.
+- Idiomas soportados no documentados en esta ficha; dependen del base y no se han verificado.
+- Riesgo de alucinacion inherente a los modelos de 4,4 B con modo thinking, especialmente en tareas visuales complejas.
+- La fusion en bf16 puede introducir diferencias numericas respecto a base + adaptador en tiempo de ejecucion, segun advierte el propio autor.
+- El entrenamiento esta orientado a coherencia creencia-accion; no se ha validado su utilidad fuera de ese marco experimental.
+- Sesgos conocidos: no documentados en la informacion proporcionada; se heredan los del corpus de entrenamiento del base.
+- Longitud de contexto no confirmada en esta ficha; conviene consultar la model card del base para planificar cargas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/richmondsin/grpo-posterior-no-action-reward-qwen3-vl-4b-thinking
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Thinking
-- README del modelo base incluido en el repo: `README.base.md`
-- Informe de verificacion de fusion: `MERGE-REPORT.json` (incluido en el repositorio)
-- Paper de GRPO: no disponible en la informacion proporcionada
-- Blog o demo del autor: no disponible en la informacion proporcionada
+- Paper (arXiv): https://arxiv.org/abs/2611.32884
+- Pagina del proyecto RLVB: https://declare-lab.github.io/RLVB/

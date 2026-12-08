@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "odecide-models/decider-2b",
-  "renamed_at": "2026-12-01T14:38:52.749Z",
+  "renamed_to": "pewen-models/decider-2b",
+  "renamed_at": "2026-12-08T13:47:32.111Z",
   "benchmarks": [],
   "sources": []
 }

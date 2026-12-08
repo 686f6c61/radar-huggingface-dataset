@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Filing a Health Information Privacy Complaint | HHS.gov",
-      "url": "https://www.hhs.gov/hipaa/filing-a-complaint/index.html",
-      "snippet": "Feb 13, 2026 · Anyone can file a complaint if they believe there has been a violation of the HIPAA Rules or Part 2. Learn what you'll …"
-    },
-    {
-      "title": "Who’s eligible for Medicaid? - HHS.gov",
-      "url": "https://www.hhs.gov/answers/medicare-and-medicaid/who-is-eligible-for-medicaid/index.html",
-      "snippet": "Dec 8, 2022 · You may qualify for free or low-cost health care through Medicaid based on your income and family size. Eligibility rules …"
-    },
-    {
-      "title": "Can health care providers engage in confidential conversations with ...",
-      "url": "https://www.hhs.gov/hipaa/for-professionals/faq/can-health-care-providers-have-confidential-conversations/index.html",
-      "snippet": "Dec 28, 2022 · Can health care providers engage in confidential conversations with other providers or with patients, even if there is a …"
-    },
-    {
-      "title": "Working at HHS - HHS.gov",
-      "url": "https://www.hhs.gov/about/working-at-hhs/index.html",
-      "snippet": "Jul 23, 2026 · The U.S. Department of Health and Human Services (HHS) and its divisions provide opportunities for a wide range of …"
-    },
-    {
-      "title": "ADR Training - HHS.gov",
-      "url": "https://www.hhs.gov/about/agencies/dab/adr-services/training/index.html",
-      "snippet": "Feb 24, 2026 · The ADR Division provides training for HHS offices and employees seeking to develop or enhance their skills in …"
-    }
-  ]
+  "sources": []
 }

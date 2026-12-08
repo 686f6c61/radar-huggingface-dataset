@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,15 +47,21 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Column count (3-21) and slot positions of a straightened Studio abacus",
-      "dataset": "Studio abacus renders, held-back test set (seed 59003), full view, corners from abacus-frame-finder",
-      "metric": "Count right (confident)",
-      "value": 98.6
+      "task": "Abacus kind and column count (Studio 3-21, soroban 9-27 rods) of a straightened abacus",
+      "dataset": "Drawn choice sets, Studio abacus and soroban, corners from abacus-frame-finder (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "metric": "Studio abacus, count right (development)",
+      "value": 98.1
     },
     {
-      "task": "Column count (3-21) and slot positions of a straightened Studio abacus",
-      "dataset": "Studio abacus renders, held-back test set (seed 59003), full view, corners from abacus-frame-finder",
-      "metric": "Wrong and confident",
+      "task": "Abacus kind and column count (Studio 3-21, soroban 9-27 rods) of a straightened abacus",
+      "dataset": "Drawn choice sets, Studio abacus and soroban, corners from abacus-frame-finder (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "metric": "Soroban, sure and right on found frames (development)",
+      "value": 93.8
+    },
+    {
+      "task": "Abacus kind and column count (Studio 3-21, soroban 9-27 rods) of a straightened abacus",
+      "dataset": "Drawn choice sets, Studio abacus and soroban, corners from abacus-frame-finder (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "metric": "Sure and wrong, either kind (development)",
       "value": 0
     }
   ],

@@ -2,101 +2,89 @@
 
 ## Resumen
 
-MarbleNet VAD v2 es un detector de actividad de voz (VAD) a nivel de trama, desarrollado originalmente por NVIDIA dentro de la familia NeMo y exportado al formato GGUF de loom.cpp por el usuario loom-ai-org bajo el identificador loom-ai-org/marblenet-vad-v2-loom. No es un modelo generativo ni un modelo de lenguaje: recibe audio mono a 16 kHz y devuelve, para cada trama de 20 ms, una probabilidad de que esa trama contenga habla. El problema que resuelve es acotar con precision donde hay voz en una senal de audio, algo que consumen directamente los frontales de ASR, los grabadores, los sistemas de diarizacion y las tuberias de limpieza de datos de audio.
+MarbleNet VAD v2 Loom es la exportación al formato GGUF del detector de actividad de voz (VAD) a nivel de trama `nvidia/frame_vad_multilingual_marblenet_v2.0`, desarrollado originalmente por NVIDIA dentro de la familia NeMo. El modelo resuelve un problema muy concreto: dada una señal de audio mono a 16 kHz, devuelve una probabilidad de habla para cada trama de 20 ms, lo que permite segmentar audio en zonas con y sin voz. Su tamaño es extremadamente reducido (111.501 parámetros según safetensors; la model card original cita 91,5K), lo que lo hace apto para ejecución en tiempo real y en entornos con recursos limitados.
 
-El modelo base es nvidia/frame_vad_multilingual_marblenet_v2.0 y la exportacion no modifica los pesos, solo los reempaqueta en un unico fichero GGUF autodescriptivo que incluye sus propias topologias de grafo y el driver de inferencia. Su relevancia practica esta en el tamano: con cientos de miles de parametros y un unico fichero, se puede ejecutar en CPU o en hardware muy modesto con un coste de memoria inferior al megabyte en coma flotante de 16 bits, lo que lo hace apto para integracion en dispositivos de borde y en servidores con alta concurrencia.
+La relevancia de esta ficha no está en el modelo en sí, sino en el empaquetado: loom.cpp exporta el modelo como un único GGUF autodescriptivo que incluye las topologías del grafo, el tokenizador (si lo hubiera) y el script controlador, de modo que la inferencia no depende del framework original de NeMo. La librería `loom-py-rt` expone tanto una API de alto nivel (`speech2class.infer` y `speech2class.stream`) como acceso directo al driver embebido.
 
-La version 2.0 es multilingue y declara soporte para ingles, espanol, frances, aleman, ruso y chino. La distribucion se realiza bajo la NVIDIA Open Model License Agreement, heredada del modelo base, y el runtime de referencia es loom-py-rt del proyecto loom.cpp. No se han publicado resultados de benchmarks en la informacion disponible.
+Es un modelo multilingüe (inglés, español, francés, alemán, ruso y chino) distribuido bajo la NVIDIA Open Model License Agreement. No es un modelo generativo: no produce texto ni razonamiento, sino una curva de probabilidad por trama que el consumidor debe umbralizar y suavizar según su caso de uso (front-end de ASR, grabadora, diarización).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MarbleNet: red convolucional 1D con convoluciones separables en tiempo y canal, orientada a clasificacion de audio a nivel de trama (el detalle exacto de capas no esta disponible en la informacion proporcionada) |
-| Parametros totales | 374.157 segun los metadatos de safetensors del repositorio; la model card del autor cita 91,5K parametros para el modelo original. Existe discrepancia entre ambas cifras y no se puede resolver con la informacion disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica en el sentido de contexto textual. La granularidad de salida es una trama de 20 ms de audio, una fila por trama, empezando en 0 s |
-| Tipos de cuantizacion | No disponible. El repositorio publica un unico fichero marblenet-vad-v2.gguf sin variantes cuantizadas declaradas |
+| Arquitectura | Red neuronal frame-level para clasificación de audio (MarbleNet, familia NeMo); topología concreta no detallada en la información disponible |
+| Parametros totales | 111.501 (safetensors); la model card original cita 91,5K |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; procesa audio en tramas de 20 ms, sin ventana de contexto declarada |
+| Tipos de cuantizacion | No disponible (el repo distribuye un único GGUF sin variantes declaradas) |
 | Idiomas soportados | en, es, fr, de, ru, zh |
-| Licencia | Other (NVIDIA Open Model License Agreement, heredada del modelo base) |
-| Formato de pesos | GGUF (fichero marblenet-vad-v2.gguf, formato propio de loom.cpp) |
+| Licencia | Other (NVIDIA Open Model License Agreement) |
+| Formato de pesos | GGUF (`marblenet-vad-v2.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia MarbleNet, una arquitectura de clasificacion de audio disenada para operar a nivel de trama con convoluciones separables en tiempo y canal, lo que reduce de forma agresiva el numero de parametros y operaciones frente a una convolucion 2D convencional. El resultado es un detector que trabaja sobre ventanas de 20 ms de audio mono muestreado a 16 kHz y emite una probabilidad independiente por ventana en lugar de una decision binaria. La model card lo describe como "family 13: audio in, a speech probability for every 20 ms frame out", una convencion de nomenclatura del runtime loom.cpp que agrupa los modelos por par de modalidades de entrada y salida.
+El modelo base es `nvidia/frame_vad_multilingual_marblenet_v2.0`, un detector de actividad de voz a nivel de trama de la familia MarbleNet de NVIDIA NeMo. La salida es una probabilidad de habla por cada trama de 20 ms, empezando en el instante 0 s; `result.times` proporciona el inicio de cada fila. La entrada debe ser audio mono a 16 kHz. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste fino con RLHF o DPO.
 
-No se dispone de informacion sobre el volumen de horas de audio empleado en el entrenamiento, la composicion del dataset, el reparto por idioma ni si hubo etapas de ajuste fino, RLHF o DPO. Al tratarse de un clasificador de audio y no de un modelo generativo, estas tecnicas no serian de aplicacion directa. La innovacion tecnica relevante de este repositorio concreto no esta en el modelo sino en el empaquetado: la exportacion mediante loom-exporter produce un unico GGUF autodescriptivo que transporta sus topologias de grafo y el script de driver embebido, de modo que el consumidor no necesita codigo especifico del modelo para ejecutarlo. Los pesos son identicos a los del modelo original de NVIDIA.
+La innovación relevante de esta distribución es el empaquetado: `loom-exporter` genera un GGUF autodescriptivo que transporta el grafo, el tokenizador y el driver de inferencia, y `loom.cpp` ejecuta ese grafo sin depender de NeMo. Los pesos son los originales sin modificar; solo cambia el contenedor. La API de alto nivel aplica el windowing, el muestreo y el ensamblado necesarios, mientras que `model.infer(...)` pasa los argumentos directamente al driver embebido, cuya cabecera documenta cada parámetro aceptado.
 
 ## Capacidades
 
-- Deteccion de actividad de voz a nivel de trama con granularidad de 20 ms sobre audio mono a 16 kHz.
-- Salida probabilistica por trama: expone una curva de probabilidad de habla en lugar de una etiqueta binaria, con etiquetas non_speech y speech.
-- Recuperacion de la linea temporal de cada trama mediante result.times, lo que permite reconstruir segmentos de habla aplicando un umbral propio.
-- Multilingue: declara soporte para ingles, espanol, frances, aleman, ruso y chino.
-- Inferencia de audio completo en una sola llamada mediante la API de alto nivel model.speech2class.infer(audio).
-- Acceso al driver embebido a traves de model.infer(...) y consulta de su codigo con model.driver_source, que documenta todos los argumentos aceptados.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje.
-- No soporta agentes ni razonamiento multi-paso.
-- No realiza generacion de texto, transcripcion (ASR), traduccion, diarizacion ni identificacion de hablante.
-- No procesa vision ni audio multimodal: la entrada es exclusivamente forma de onda de audio.
+- Detección de actividad de voz a nivel de trama: una probabilidad de habla por cada 20 ms de audio.
+- Clasificación binaria por trama con etiquetas `non_speech` y `speech`.
+- Inferencia sobre un clip completo en una sola llamada (`speech2class.infer`).
+- Inferencia en streaming (`speech2class.stream`), con `push` por fragmentos y `finish` para cerrar; las filas de todos los `push` concatenados equivalen al resultado de una llamada única.
+- Soporte multilingüe declarado para seis idiomas: inglés, español, francés, alemán, ruso y chino.
+- Acceso al driver embebido para ajustar parámetros no expuestos por la API de alto nivel.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Front-end de ASR: colocar el detector antes de un sistema de reconocimiento de voz permite recortar los tramos sin habla y reducir el numero de tramas que el modelo acustico debe procesar. Su granularidad de 20 ms encaja con la segmentacion tipica de los sistemas de reconocimiento y el coste computacional anadido es minimo.
-- Recorte automatico de grabaciones: el resultado probabilistico por trama permite construir segmentos de inicio y fin de habla con un umbral de 0,5, tal y como muestra el ejemplo de la model card. Es util para limpiar automaticamente grabaciones de reuniones, entrevistas o notas de voz antes de almacenarlas o transcribirlas.
-- Control de grabacion por voz (voice activity triggered recording): un grabador o una aplicacion de notas puede activar y desactivar la captura segun la curva de probabilidad, ahorrando almacenamiento y bateria en dispositivos moviles o grabadoras dedicadas.
-- Preprocesado de corpus de audio para entrenamiento: filtrar horas de audio multilingue para descartar fragmentos sin voz o con silencio prolongado antes de alimentar un pipeline de ASR o de sintesis de voz. El soporte declarado de seis idiomas reduce la necesidad de mantener varios filtros especificos por lengua.
-- Diarizacion y segmentacion previa: los sistemas de diarizacion necesitan saber donde hay voz antes de asignar turnos a hablantes. Este detector aporta esa primera capa y deja abierta la politica de suavizado de onset y offset, que cada consumidor configura de forma distinta.
-- Supresion de silencio en VoIP o telefonia: integrado en el cliente o en el servidor, permite dejar de transmitir paquetes cuando no hay habla, reduciendo ancho de banda. El tamano del modelo hace viable ejecutarlo en el propio dispositivo sin depender de la nube.
-- Deteccion de presencia de voz en dispositivos de borde: por su huella de memoria inferior al megabyte en fp16 y la ausencia de requisitos de GPU, puede ejecutarse en microcontroladores con capacidad suficiente, en Raspberry Pi o en navegador a traves de WASM si el runtime lo permite.
-- Etiquetado de grandes volumenes de audio en paralelo: al ser un modelo tan pequeno, se pueden instanciar muchas copias por GPU o por nucleo de CPU, lo que permite procesar lotes masivos de audio en pipelines offline de anotacion.
+- Front-end de ASR: el modelo entrega la curva de probabilidad de habla que un sistema de reconocimiento de voz usa para recortar silencios antes de la transcripción, reduciendo coste computacional y falsos positivos en audio con ruido de fondo.
+- Grabación activada por voz: integrado en una aplicación de captura, permite iniciar y detener la grabación cuando la probabilidad de habla supera un umbral configurado, con el suavizado de onset y offset que defina el producto.
+- Diarización y segmentación de reuniones: al producir marcas temporales por trama, alimenta pipelines que separan turnos de habla y asignan segmentos a hablantes en grabaciones multilingües.
+- Filtrado de audio en llamadas y VoIP: en streaming, con `push` por fragmentos de audio, permite silenciar tramos sin voz en tiempo real con latencia de una trama.
+- Transcripción por lotes de archivos largos: la llamada única sobre el clip completo devuelve todas las filas de 20 ms, adecuada para procesar archivos de horas en un job por lotes.
+- Preprocesado en dispositivos con recursos limitados: con unos 111K parámetros, el modelo cabe en memoria muy reducida y puede ejecutarse en el borde o en contenedores pequeños sin GPU dedicada.
+- Detección multilingüe en centros de contacto: al cubrir seis idiomas, un mismo componente de VAD sirve para grabaciones en inglés, español, francés, alemán, ruso y chino sin cambiar de modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio exportado no incluye metricas de precision, recall, AUC, tasa de falsos positivos ni comparaciones con otros detectores de actividad de voz, y los resultados de busqueda web obtenidos no contienen informacion tecnica relacionada con este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente despreciable. Con 374.157 parametros, los pesos ocupan aproximadamente 1,5 MB en fp32 y 0,75 MB en fp16, a los que hay que sumar el buffer de la forma de onda y las activaciones intermedias, tambien de orden muy reducido.
-- GPU recomendadas: no requiere GPU. Cualquier GPU, incluida una integrada, es mas que suficiente; no tiene sentido reservar una A100 o una H100 para este modelo salvo como parte de un servidor que ya las tenga y las comparta con otras cargas.
-- Compatibilidad con GPU de consumo: si, en cualquier GPU de consumo. El modelo cabe tambien en CPU y probablemente en plataformas embebidas, aunque no se han publicado requisitos minimos oficiales.
-- Opciones de despliegue: el runtime de referencia es loom.cpp con el binding de Python loom-py-rt (pip install -U "loom-py-rt[hub]"), cargando el modelo con loom.Model.from_pretrained. El GGUF es el formato propio de loom.cpp y no se declara compatible con llama.cpp, Ollama, vLLM ni TGI, que estan orientados a modelos de lenguaje y a sus propios esquemas de GGUF.
-- Latencia y throughput estimados: no disponible. No se han publicado mediciones de latencia por trama, de factor de tiempo real ni de tramas procesadas por segundo.
-- Nota sobre el repositorio: el tamano declarado del repositorio es de 0,0 GB, coherente con un fichero de pesos de menos de un megabyte.
+- VRAM estimada para inferencia: no disponible con cifras oficiales; con 111.501 parámetros, el peso en precisión completa ronda los 0,4 MB, por lo que la huella de memoria es despreciable frente a la del audio de entrada.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU moderna es sobredimensionada para este modelo.
+- Cabe en GPU de consumo: sí, con margen amplio en cualquier GPU de consumo actual; también es viable en CPU.
+- Opciones de despliegue: `loom-py-rt` (PyPI, extra `[hub]`, versión >= 1.0.0) sobre el motor `loom.cpp`; el GGUF se carga con `loom.Model.from_pretrained`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el modelo procesa tramas de 20 ms y el modo streaming devuelve cada fila en cuanto su audio está disponible, pero no se publican cifras de latencia ni de tramas por segundo.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de rendimiento que permitan una comparacion cuantitativa. La tabla siguiente recoge unicamente los aspectos verificables y marca como no disponible todo aquello que no se puede confirmar.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| marblenet-vad-v2-loom | 111.501 | No aplica (tramas de 20 ms) | 6 | NVIDIA Open Model License | GGUF |
+| nvidia/frame_vad_multilingual_marblenet_v2.0 | 91,5K (según model card) | No aplica | 6 | NVIDIA Open Model License | Pesos NeMo |
+| Otros VAD de la familia MarbleNet | No disponible | No aplica | No disponible | No disponible | No disponible |
 
-| Modelo | Tipo | Parametros | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| loom-ai-org/marblenet-vad-v2-loom | VAD a nivel de trama, CNN 1D | 374.157 (metadatos safetensors) | en, es, fr, de, ru, zh | NVIDIA Open Model License | GGUF de loom.cpp | Exportacion sin modificacion del modelo base |
-| nvidia/frame_vad_multilingual_marblenet_v2.0 | VAD a nivel de trama, CNN 1D | No disponible en la informacion proporcionada | en, es, fr, de, ru, zh | NVIDIA Open Model License | No disponible | Modelo base del anterior; mismos pesos |
-| Silero VAD | VAD | No disponible en la informacion proporcionada | No disponible | MIT (segun documentacion publica del proyecto) | No disponible | Alternativa ampliamente usada en produccion; no se dispone de datos comparativos en esta busqueda |
-| WebRTC VAD | VAD por reglas y estadisticos | No aplica (no es una red neuronal) | No disponible | BSD-3 (segun documentacion publica del proyecto) | No disponible | Referencia clasica de baja latencia; el comportamiento difiere del de un detector neuronal |
-
-No se dispone de comparaciones de precision, latencia o consumo entre estas opciones dentro de la informacion consultada.
+La comparación se limita al modelo base del que se exporta, ya que la información proporcionada no identifica alternativas de otros autores con datos verificables. No se dispone de cifras de rendimiento comparadas.
 
 ## Limitaciones y advertencias
 
-- La salida es una probabilidad por trama, no una decision. El umbral (la model card propone 0,5 como ejemplo) y el suavizado temporal quedan enteramente en manos del consumidor, y cada aplicacion necesita un comportamiento distinto de onset y offset.
-- El audio debe ser mono a 16 kHz. No se documenta comportamiento para otras frecuencias de muestreo, audio estereo ni remuestreo automatico; habra que remuestrear y mezclar canales aguas arriba.
-- La granularidad es fija: una fila por cada 20 ms de entrada. No se puede pedir una resolucion temporal distinta al modelo.
-- No se han publicado benchmarks ni evaluaciones de precision en la informacion disponible, por lo que no hay evidencia publica sobre tasas de falsos positivos y falsos negativos en condiciones reales.
-- Riesgo de sesgo no documentado: no se especifica la distribucion del dataset de entrenamiento por idioma, acento, genero, edad ni dominio acustico, por lo que el rendimiento puede degradarse en variedades poco representadas.
-- El riesgo de alucinacion, en el sentido generativo, no aplica, pero si existe el riesgo analogo de clasificar como habla tramas que contienen ruido, musica o habla de fondo, algo especialmente relevante para frontales de ASR.
-- El modelo no identifica hablantes, no transcribe y no distingue voz humana de voz sintetica o reproducida. No debe usarse para tareas para las que no fue disenado.
-- Licencia other: se hereda la NVIDIA Open Model License Agreement. Es imprescindible leer el texto completo de la licencia antes de distribuir el modelo o integrarlo en un producto comercial, ya que impone condiciones especificas que no se detallan en el repositorio.
-- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad ni historial de uso en produccion.
-- Discrepancia en el recuento de parametros entre los metadatos del repositorio (374.157) y la model card (91,5K). Conviene verificar el dato con la herramienta de inspeccion del propio runtime antes de dimensionar infraestructura o emitir afirmaciones de rendimiento.
-- El formato GGUF es el de loom.cpp, no el estandar de llama.cpp. No es probable que funcione con herramientas del ecosistema llama.cpp, Ollama o vLLM sin conversion adicional, y no se documenta ninguna ruta de conversion.
+- La salida es una probabilidad por trama, no una decisión: el umbral (0,5 es solo el ejemplo de la model card) y el suavizado quedan a cargo del consumidor, y cada aplicación (ASR, grabadora, diarizador) requiere un comportamiento de onset y offset distinto.
+- Una fila por cada 20 ms de entrada; el audio debe ser mono a 16 kHz. Otras frecuencias de muestreo o canales múltiples requieren remuestreo y mezcla previos.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la detección de habla, especialmente con ruido, música o habla solapada; no se documentan tasas de error.
+- Sesgos conocidos: no se documentan en la información disponible; al ser multilingüe, el rendimiento puede variar entre los seis idiomas declarados.
+- Licencia: NVIDIA Open Model License Agreement, heredada del modelo base. Es una licencia "other" que debe leerse antes de distribuir el modelo en un producto; no se detallan aquí sus restricciones de uso comercial.
+- El repo tiene un tamaño de 0,0 GB y 45 descargas, con nula tracción comunitaria; no hay evidencia de validación externa del export.
+- La topología exacta de la red y las variantes de cuantización no están documentadas; el GGUF distribuido es único.
+- Dependencia del ecosistema loom (`loom-py-rt` >= 1.0.0 y `loom.cpp`); no hay soporte declarado en otros runtimes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-ai-org/marblenet-vad-v2-loom
-- Modelo base: https://huggingface.co/nvidia/frame_vad_multilingual_marblenet_v2.0
-- Runtime loom.cpp: https://github.com/loom-ai-org/loom.cpp
-- Binding de Python loom-py: https://github.com/loom-ai-org/loom-py
-- Exportador loom-exporter: https://github.com/loom-ai-org/loom-exporter
-- Licencia NVIDIA Open Model License Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license
-- Resultados de busqueda web: no se ha encontrado ningun enlace relevante al modelo. Los resultados devueltos corresponden a productos sin relacion tecnica con este repositorio (un servicio de grabacion de pantalla y una marca de ropa con el mismo nombre).
+- [Modelo en Hugging Face](https://huggingface.co/loom-ai-org/marblenet-vad-v2-loom)
+- [Modelo base: nvidia/frame_vad_multilingual_marblenet_v2.0](https://huggingface.co/nvidia/frame_vad_multilingual_marblenet_v2.0)
+- [Repositorio loom.cpp](https://github.com/loom-ai-org/loom.cpp)
+- [Repositorio loom-exporter](https://github.com/loom-ai-org/loom-exporter)
+- [Repositorio loom-py](https://github.com/loom-ai-org/loom-py)
+- [NVIDIA Open Model License Agreement](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license)

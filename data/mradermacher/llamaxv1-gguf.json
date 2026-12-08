@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/LlamaXV1-GGUF",
+  "slug": "mradermacher-llamaxv1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/LlamaXV1-GGUF",
+  "created_at": "2025-03-14T14:26:50.000Z",
+  "updated_at": "2026-12-08T18:05:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:parrottygg/LlamaXV1",
+    "base_model:quantized:parrottygg/LlamaXV1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 33,
+  "trending_score": 0,
+  "parameters": 6884659200,
+  "parameters_human": "6.88B",
+  "storage_bytes": 63463303040,
+  "storage_human": "63.5 GB",
+  "context_length": 4096,
+  "base_model": "parrottygg/LlamaXV1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

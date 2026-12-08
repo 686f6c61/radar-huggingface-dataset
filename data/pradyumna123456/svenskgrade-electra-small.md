@@ -2,97 +2,97 @@
 
 ## Resumen
 
-SvenskGrade-electra-small es un modelo de clasificación de texto en sueco especializado en puntuar la aceptabilidad gramatical de una frase. Lo desarrolla el usuario de Hugging Face pradyumna123456 como adaptación downstream original del discriminador público `KBLab/electra-small-swedish-cased-discriminator`, desarrollado por KBLab (Biblioteca Nacional de Suecia). El modelo devuelve un único logit que, tras aplicar sigmoid, se interpreta como una puntuación de gramaticalidad en el intervalo [0,1].
+SvenskGrade-electra-small es un clasificador de regresión de una sola logit destinado a puntuar la gramaticalidad de texto en sueco. Lo publica el usuario pradyumna123456 y se construye mediante ajuste fino del discriminador KBLab/electra-small-swedish-cased-discriminator, un modelo ELECTRA pequeño preentrenado en sueco por KBLab. El modelo resuelve un problema concreto: asignar una puntuación continua de corrección gramatical a oraciones o fragmentos, útil para filtrar corpus, priorizar revisiones o alimentar herramientas de corrección gramatical (GEC).
 
-Se trata de un ELECTRA pequeño con 16.083.841 parámetros totales (unos 16 millones), entrenado sobre el dataset DaLAJ-GED-SuperLim 2.0 de la Universidad de Gotemburgo, con anotaciones binarias de corrección gramatical transformadas en objetivos continuos (0,95/0,35). El modelo congela los seis bloques inferiores y los embeddings, y entrena los bloques superiores y una nueva cabeza de clasificación, lo que reduce el coste de ajuste fino.
+Arquitectura ELECTRA (encoder transformer con objetivo de detección de tokens reemplazados) con 16.083.841 parámetros totales, cabecera de clasificación de una sola unidad y salida transformada mediante sigmoide. El contexto efectivo no está documentado como longitud máxima explícita; la model card advierte de que el pipeline genérico de Hugging Face trunca el texto y que la política completa de ventanas para textos largos solo está implementada en el predictor del repositorio del autor.
 
-Su relevancia radica en que ofrece una alternativa muy ligera (repo de 0,1 GB) para tareas de evaluación gramatical automática en sueco, con métricas de validación publicadas (ROC-AUC de 0,881 en validación DaLAJ) y un rendimiento de 555 muestras por minuto en CPU FP32 con cuatro hilos de PyTorch. Está pensado para investigación y no para evaluación consecuente de estudiantes.
+Es relevante por su tamaño reducido (0,2 GB de repositorio), su licencia MIT sobre el artefacto y su rendimiento medido en DaLAJ: Spearman 0,716 y ROC-AUC 0,914 en el test de DaLAJ (N=4228), con pesos ONNX FP32 con paridad verificada frente al checkpoint de Hugging Face y un throughput de 8336 frases por minuto en CPU según la organización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ELECTRA (transformer encoder, discriminador) |
+| Arquitectura | ELECTRA (encoder transformer, objetivo de token replacement detection) con cabecera de clasificación de una logit |
 | Parametros totales | 16.083.841 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (soporta ventanas solapadas mediante `predict.py`) |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors en FP32) |
+| Longitud de contexto | no disponible (la model card no declara longitud máxima; el predictor del repositorio implementa ventanas para texto largo) |
+| Tipos de cuantizacion | FP32 (ONNX con paridad verificada); no se documentan otras cuantizaciones |
 | Idiomas soportados | sueco (sv) |
-| Licencia | MIT (modelo y código); datos derivados CC BY 4.0 |
-| Formato de pesos | safetensors |
+| Licencia | MIT (artefacto y código propio; datos derivados CC BY 4.0; se mantiene atribución a KBLab en NOTICE.md) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ELECTRA small de tipo discriminador, con seis bloques inferiores y la capa de embeddings congelados durante el ajuste fino. Sobre la representación del token de clasificación se añade una nueva cabeza que emite un único logit de regresión. La salida se transforma con sigmoid para obtener una puntuación en [0,1]. Para pasajes largos, el repositorio incluye un `predict.py` que aplica ventanas solapadas y agregación fija (media y mínimo); el texto vacío se puntúa explícitamente con cero.
+El modelo parte del discriminador ELECTRA small en sueco de KBLab y se ajusta como clasificador de regresión con una única logit, a la que se aplica sigmoide. La selección del checkpoint se hizo sobre la validación de DaLAJ: candidato `full-unfrozen` (0 capas congeladas), época 3, con peso de ranking 0,1 y semilla 2026. El conjunto de entrenamiento consta de 38.301 filas, de las cuales 4.222 son sintéticas; las ediciones sintéticas etiquetadas se usan solo en entrenamiento y los grupos relacionados se aíslan en los splits. Las etiquetas binarias se mapean a objetivos heurísticos de 0,95 y 0,35.
 
-El entrenamiento usa 16.000 ejemplos deterministas seleccionados por grupo completo de un pool de 38.278 filas del dataset `pradyumna123456/svenskgrade-dalaj`, derivado de DaLAJ-GED-SuperLim 2.0. Los objetivos originales binarios se mapean a 0,95 y 0,35. Se eliminan etiquetas normalizadas contradictorias y se aíslan variantes de un mismo grupo entre splits. La configuración es: semilla 2026, AdamW con tasa 3e-5, tres épocas, lotes de 24 ejemplos, recorte de gradiente 1,0, calentamiento del 10% con decaimiento coseno, y función de pérdida BCE con una pérdida de ranking de peso 0,1. La selección de checkpoint se hizo por ROC-AUC de validación (época 3). Los datos de test del organizador no se usaron ni para entrenamiento ni para selección.
+Los datos proceden de DaLAJ-GED-SuperLim 2.0 (Elena Volodina y Yousuf Ali Mohammed, Språkbanken Text, Universidad de Gotemburgo, CC BY 4.0). La model card indica que se corrigió la regla de corrupción modal y se reentrenó el modelo. No se documenta uso de RLHF ni DPO. Se incluyen pesos ONNX FP32 con paridad verificada frente al checkpoint de PyTorch; el predictor usa ONNX en CPU y PyTorch en hardware CUDA soportado.
 
 ## Capacidades
 
-- Puntuación de aceptabilidad gramatical en sueco: devuelve un valor continuo en [0,1] que aproxima la gramaticalidad de una frase.
-- Clasificación de texto de una sola etiqueta (regresión sobre un logit).
-- Manejo de pasajes largos mediante ventanas solapadas con agregación media/mínimo a través de `predict.py`.
-- Detección de errores gramaticales sintéticos y de construcciones agramaticales en textos de aprendices.
-- Inferencia en CPU: el harness del organizador reportó 13,0 segundos y 555 muestras por minuto en el test público de 120 ejemplos, incluyendo carga del modelo.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al sueco; no se documenta soporte para otros idiomas.
+- Puntuación de gramaticalidad en sueco: devuelve una logit continua (sigmoide aplicable) por entrada.
+- Clasificación de texto con pipeline `text-classification`.
+- Procesamiento de texto largo mediante ventanas en el predictor del repositorio (no en el pipeline truncado genérico).
+- Inferencia en CPU con ONNX (8336 frases/minuto según la organización, incluyendo carga).
+- Inferencia en GPU CUDA mediante PyTorch (sin cifra de velocidad declarada).
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe: limitada al sueco.
 
 ## Casos de uso
 
-- Corrección gramatical automática en sueco: el modelo puntúa frases de aprendices y permite priorizar las que requieren revisión humana, gracias a su ROC-AUC de 0,881 en validación DaLAJ.
-- Filtrado de corpus: se puede usar para descartar oraciones con baja puntuación de gramaticalidad en pipelines de limpieza de datos suecos, con un coste computacional mínimo (16 M de parámetros, 0,1 GB).
-- Evaluación de sistemas de generación de texto en sueco: sirve como métrica auxiliar para medir la fluidez gramatical de salidas de modelos generativos, aplicando ventanas solapadas a pasajes largos.
-- Herramientas de escritura asistida: integrado en un editor, puntúa cada frase y resalta las de baja aceptabilidad para revisión, con inferencia en CPU a 555 muestras/minuto.
-- Investigación en adquisición de segundas lenguas: permite analizar patrones de error gramatical en textos de aprendices, aunque el autor advierte que no es apto para evaluación consecuente.
-- Detección de errores sintéticos en datos de entrenamiento: el modelo se entrenó con ediciones sintéticas identificadas, por lo que puede emplearse para marcar ediciones sospechosas en corpus aumentados.
-- Clasificación por lotes en entornos sin GPU: al caber en CPU con cuatro hilos de PyTorch, es viable para procesar grandes volúmenes de texto sueco en servidores sin acelerador.
+- Filtrado de corpus suecos: puntuar oraciones de un corpus web o de subtítulos para descartar fragmentos con baja gramaticalidad antes de usarlos en entrenamiento o análisis, aprovechando el throughput en CPU.
+- Priorización en revisión humana de textos de estudiantes: ordenar oraciones por puntuación para que los revisores atiendan primero las de menor valor, con la advertencia de que no sirve para evaluación con consecuencias.
+- Preprocesado para sistemas de corrección gramatical (GEC): usar la puntuación como señal auxiliar para decidir qué segmentos requieren corrección o reranking de candidatos.
+- Control de calidad en pipelines de traducción o generación en sueco: detectar salidas degradadas comparando la puntuación de la hipótesis frente a la referencia.
+- Investigación en lingüística de corpus: medir la distribución de gramaticalidad en distintos registros o dominios suecos con un modelo pequeño y desplegable en CPU.
+- Evaluación de la calidad de datos sintéticos: puntuar texto generado en sueco para filtrar muestras antes de incorporarlas a un dataset.
+- Despliegue ligero en entornos sin GPU: servir el modelo con ONNX Runtime en CPU para tareas de clasificación por lotes.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Muestras | Spearman | ROC-AUC |
-|---|---:|---:|---:|
-| Léxico / validación DaLAJ | 4.536 | 0,550 | 0,818 |
-| ELECTRA / validación DaLAJ | 4.536 | 0,660 | 0,881 |
-| ELECTRA / test DaLAJ limpio | 4.228 | 0,649 | 0,875 |
-| ELECTRA / test público del organizador | 120 | 0,741 | 0,905 |
+| Evaluacion | N | Spearman | ROC-AUC |
+|---|---|---|---|
+| Lexico / validacion | 4536 | 0,547 | 0,816 |
+| Seleccionado / validacion | 4536 | 0,724 | 0,918 |
+| Seleccionado / test DaLAJ | 4228 | 0,716 | 0,914 |
+| Seleccionado / test publico de la tarea | 120 | 0,751 | 0,924 |
 
-El harness sin cambios del organizador reportó 13,0 segundos y 555 muestras/minuto en el test público de 120 ejemplos, incluyendo la carga del modelo, sobre CPU FP32 con cuatro hilos de PyTorch (Intel64 Family 6 Model 186 Stepping 3, Windows 10). El autor advierte que el rendimiento en el test público no garantiza el rendimiento en el test privado.
+La model card advierte de que los resultados del test público ya se conocían de la v1 y que esta revisión es un diagnóstico posterior a la selección, no un test ciego nuevo. Solo la validación de DaLAJ seleccionó el checkpoint; el rendimiento en test privado es desconocido. No se publican comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo es de 16 M de parámetros y el repo pesa 0,1 GB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; cualquier GPU con al menos unos pocos cientos de MB de memoria es suficiente. El autor midió rendimiento en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: transformers (PyTorch) con `AutoModelForSequenceClassification`; el repositorio incluye `predict.py` para ventanas solapadas. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 13,0 segundos y 555 muestras/minuto en CPU FP32 con cuatro hilos de PyTorch, incluyendo carga del modelo (test público de 120 ejemplos). No hay datos de throughput en GPU.
+- VRAM estimada: inferior a 1 GB en FP32 para inferencia (16 millones de parámetros); no se documenta cifra oficial.
+- GPU recomendadas: cualquier GPU CUDA soportada por PyTorch; el modelo es lo bastante pequeño para ejecutarse en GPU de gama baja.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con soporte CUDA; también funciona en CPU.
+- Opciones de despliegue: ONNX Runtime (CPU, recomendado por el autor), PyTorch con Transformers, y el predictor del repositorio para ventanas de texto largo.
+- Latencia y throughput: 8336 frases/minuto en CPU según la organización, incluyendo carga, en el hardware del artículo. No se declara cifra de velocidad en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SvenskGrade-electra-small | 16,1 M | no disponible | Puntuación de gramaticalidad en sueco | MIT | Hugging Face |
-| KBLab/electra-small-swedish-cased-discriminator | no disponible | no disponible | Modelo base ELECTRA sueco (discriminador) | no disponible | Hugging Face |
-| Modelos de la familia DaLAJ-GED-SuperLim | no disponible | no disponible | Corrección gramatical en sueco | CC BY 4.0 (datos) | Språkbanken Text |
+| SvenskGrade-electra-small | 16,1 M | no disponible | Spearman 0,716 / ROC-AUC 0,914 en DaLAJ test | MIT (artefacto), CC BY 4.0 (datos) | Hugging Face, ONNX incluido |
+| KBLab/electra-small-swedish-cased-discriminator | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros correctores GEC en sueco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Los objetivos son heurísticas derivadas de juicios binarios, no valoraciones humanas calibradas; las puntuaciones no deben interpretarse como calificaciones calibradas.
-- Vocabulario inusual, dominio o registro, errores de ortografía y puntuación, y construcciones válidas poco frecuentes pueden confundirse con errores gramaticales.
-- Los errores sintéticos del entrenamiento pueden ser ruidosos.
-- El aislamiento por grupos no garantiza la ausencia de solapamiento semántico entre splits.
-- Solo se evaluó una semilla de entrenamiento.
-- Los pasajes largos pueden presentar errores entre ventanas que la agregación fija media/mínimo no captura.
-- El modelo está destinado a investigación, no a evaluación consecuente de estudiantes.
-- El rendimiento en el test público no establece el rendimiento en el test privado.
-- La licencia MIT cubre el artefacto ajustado y el código del proyecto, sin eliminar las atribuciones upstream; los datos derivados son CC BY 4.0. Los autores originales no respaldan el modelo.
-- No se documentan sesgos específicos más allá de los derivados de los datos de entrenamiento.
+- Algunas oraciones deficientes reciben puntuaciones altas; la model card atribuye el problema a ruido de anotación, señales de dominio o registro, frases válidas poco frecuentes, ruido en etiquetas sintéticas, una única semilla de entrenamiento y errores entre ventanas.
+- La puntuación no es un porcentaje calibrado de corrección gramatical.
+- El pipeline genérico de Hugging Face trunca el texto; la política de ventanas solo está en el predictor del repositorio.
+- El rendimiento en test privado es desconocido y los resultados del test público son un diagnóstico posterior a la selección.
+- No debe usarse para evaluación de estudiantes con consecuencias.
+- Solo cubre sueco; no hay soporte multilingüe.
+- Licencia MIT sobre el artefacto y el código propio, con obligación de mantener la atribución a KBLab y la procedencia en NOTICE.md; los datos derivados quedan bajo CC BY 4.0.
+- Los autores originales de los datos no respaldan este trabajo.
+- No se documentan sesgos específicos más allá de las señales de dominio y registro mencionadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pradyumna123456/svenskgrade-electra-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/pradyumna123456/svenskgrade-dalaj
 - Modelo base: https://huggingface.co/KBLab/electra-small-swedish-cased-discriminator
-- Repositorio de código, reproducción e instrucciones: https://github.com/TNSPRADYUMNA/svenskgrade
-- DOI del dataset original DaLAJ-GED-SuperLim 2.0: https://doi.org/10.23695/kxvz-tx42
+- Código, reproducción y artículo: https://github.com/TNSPRADYUMNA/svenskgrade
+- Ablaciones y experimentos: https://github.com/TNSPRADYUMNA/svenskgrade/blob/main/EXPERIMENTS.md
+- Dataset DaLAJ-GED-SuperLim 2.0: https://doi.org/10.23695/kxvz-tx42
+- Dataset de entrenamiento: https://huggingface.co/datasets/pradyumna123456/svenskgrade-dalaj

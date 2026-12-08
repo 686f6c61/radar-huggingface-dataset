@@ -60,32 +60,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "dronefreak/clearview-derain-unet · Hugging Face",
-      "url": "https://huggingface.co/dronefreak/clearview-derain-unet",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "task": "Image Deraining",
+      "dataset": "Rain100L",
+      "metric": "PSNR (dB)",
+      "value": 29.79
     },
     {
-      "title": "GitHub - dronefreak/clearview: Fast and practical image deraining with ...",
-      "url": "https://github.com/dronefreak/clearview",
-      "snippet": "Fast and practical image deraining with PyTorch. Removes rain streaks using UNet. 30.9 PSNR on Rain1400. Live demo on HuggingFace. - dronefreak/clearview"
+      "task": "Image Deraining",
+      "dataset": "Rain100L",
+      "metric": "SSIM",
+      "value": 0.906
     },
     {
-      "title": "dronefreak/clearview-derain-unet at main - Hugging Face",
-      "url": "https://huggingface.co/dronefreak/clearview-derain-unet/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "task": "Image Deraining",
+      "dataset": "SPA-Data",
+      "metric": "PSNR (dB)",
+      "value": 37.07
     },
     {
-      "title": "clearview/clearview/models at main · dronefreak/clearview · GitHub",
-      "url": "https://github.com/dronefreak/clearview/tree/main/clearview/models",
-      "snippet": "Fast and practical image deraining with PyTorch. Removes rain streaks using UNet. 30.9 PSNR on Rain1400. Live demo on HuggingFace. - clearview/clearview/models at main · dronefreak/clearview"
+      "task": "Image Deraining",
+      "dataset": "SPA-Data",
+      "metric": "SSIM",
+      "value": 0.973
     },
     {
-      "title": "ResNet50 - PyTorch",
-      "url": "https://pytorch.org/hub/nvidia_deeplearningexamples_resnet50/",
-      "snippet": "The ResNet50 v1.5 model is a modified version of the original ResNet50 v1 model. The difference between v1 and v1.5 is that, in the bottleneck blocks which requires downsampling, v1 has stride = 2 in the first 1×1 convolution, whereas v1.5 has stride = 2 in the 3×3 convolution."
+      "task": "Image Deraining",
+      "dataset": "RealRain-1k-H",
+      "metric": "PSNR (dB)",
+      "value": 34.94
+    },
+    {
+      "task": "Image Deraining",
+      "dataset": "RealRain-1k-H",
+      "metric": "SSIM",
+      "value": 0.97
     }
-  ]
+  ],
+  "sources": []
 }

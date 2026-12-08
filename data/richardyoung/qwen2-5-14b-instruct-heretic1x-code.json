@@ -55,5 +55,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "The Selection Rule Can Reverse LLM Abliteration Tool Comparisons:A ...",
+      "url": "http://go/v1/AW3Bv0LOVc7caxf_UAF5Gv5CnFMmkmJl-YA2oYwLgmTnr8uMFcrl2xNuiJMx86bJbWqjiQfhANb9cQXbGBeFK3y3_ZA10V1y85EttySwC7ZC_PLMc8VpqPmGOwFIFouKVtOud2bVgx3TyRc-7s-y3n46jX-SiRdUy4T4TGbbi5LqdaAK3KZ_7IVAf5rs7iDIa26fCA",
+      "snippet": "All base models of the main design are Qwen2.5 instruction-tuned checkpoints [45, 46] in two lines, general (Qwen2.5-7B, -14B and -32B-Instruct) and coder (Qwen2.5-Coder-7B, -14B and…"
+    }
+  ]
 }

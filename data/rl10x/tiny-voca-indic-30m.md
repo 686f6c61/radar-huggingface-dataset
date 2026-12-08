@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Tiny Voca Indic 30M es un modelo de síntesis de voz (text-to-speech) multilingüe desarrollado por RL10x, orientado a 14 lenguas de la India. Con 29,5 millones de parámetros, es un modelo deliberadamente pequeño cuyo objetivo es ejecutarse en CPU sin necesidad de GPU, manteniendo una calidad de voz inteligible y estilos expresivos. Emplea una arquitectura de transformer pequeño que predice timing, tono (pitch) y espectro, junto con un renderizador armónico-más-ruido por bin que genera la forma de onda directamente, sin vocoder neuronal separado.
+Tiny Voca Indic 30M es un modelo de síntesis de voz (text-to-speech) multilingüe desarrollado por RL10x, diseñado específicamente para 14 lenguas de la India. Con 29,5 millones de parámetros, es un modelo extremadamente compacto que prioriza la eficiencia sobre la calidad máxima, hasta el punto de que puede ejecutarse en CPU a aproximadamente 20 veces la velocidad de tiempo real según el motor C++ incluido por el autor. Es el hermano multilingüe de Tiny Voca Hindi 5M, del mismo desarrollador.
 
-El modelo forma parte de la familia Tiny Voca, siendo el hermano multilingüe de Tiny Voca Hindi 5M y Tiny Voca Hindi 9.7M. Su principal innovación es un conjunto compartido de fonemas para las 14 lenguas, con un identificador de idioma asociado a cada fonema, lo que permite cambiar de idioma sin cambiar de arquitectura ni de motor de inferencia. Incluye además la capacidad de leer palabras en inglés escritas en alfabeto latino dentro de una frase, usando pronunciación inglesa con la misma voz.
+El modelo cubre hindi, bengalí, urdu, odia, tamil, kannada, telugu, malayo, sánscrito, sindhi, manipuri, punyabí, maratí y guyaratí, con una voz femenina por idioma y ocho estilos de habla (neutral, conversacional, alegre, triste, enfadado, asustado, sorprendido y asqueado). Además, procesa números, fechas y cantidades monetarias convirtiéndolos a palabras antes de la síntesis, y lee las palabras en inglés intercaladas en una frase con pronunciación inglesa.
 
-Es relevante para escenarios de despliegue en entornos con recursos limitados (dispositivos embebidos, portátiles, servidores sin GPU) donde se necesite cobertura de lenguas indias con latencia muy baja. El motor C++ incluido reporta una velocidad de síntesis aproximadamente 20 veces superior al tiempo real en un portátil con CPU Intel i5-13450HX. La licencia CC-BY-4.0 permite uso comercial con atribución.
+Su relevancia actual radica en la combinación de tres factores: cobertura lingüística amplia para el subcontinente indio, un tamaño que permite despliegue en hardware muy modesto (incluso sin GPU) y una licencia CC-BY-4.0 que facilita su adopción comercial con atribución. Está publicado en formato GGUF de 8 bits, lo que refuerza su orientación a inferencia ligera.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer pequeño (predicción de timing, pitch y espectro) + renderizador armónico-más-ruido por bin |
-| Parámetros totales | 29.481.259 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 8 bits (GGUF); otros no disponibles |
-| Idiomas soportados | hi, bn, ur, or, ta, kn, te, ml, sa, sd, mni, pa, mr, gu (14 lenguas indias) |
+| Arquitectura | no disponible (modelo TTS; no se detalla la topología interna en la información proporcionada) |
+| Parámetros totales | 29.481.259 (29,5 M) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF de 8 bits (única cuantización mencionada) |
+| Idiomas soportados | hi, bn, ur, or, ta, kn, te, ml, sa, sd, mni, pa, mr, gu (14 lenguas indias); lectura de palabras en inglés dentro de frases |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (librería gguf); tamaño del repositorio 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño de la familia Tiny Voca: un transformer de pequeño tamaño predice tres componentes acústicos (timing o duración de fonemas, pitch y espectro), y un renderizador armónico-más-ruido por bin sintetiza la forma de onda directamente a 24 kHz. No hay vocoder neuronal separado, lo que reduce drásticamente el coste computacional y el tamaño del modelo. La novedad respecto a los modelos Hindi previos es un conjunto fonético unificado para las 14 lenguas, con una etiqueta de idioma por fonema, lo que permite una sola red compartida en lugar de 14 modelos independientes.
+La información disponible no detalla la arquitectura interna del modelo (no se especifica si es un transformer, un modelo acústico basado en difusión, un vocoder neuronal o una combinación). Lo que sí se indica es que se distribuye como GGUF de 8 bits y que el autor incluye un motor de inferencia en C++ optimizado para CPU, con el que se generan las muestras publicadas en la model card. El modelo está entrenado sobre el dataset ai4bharat/Rasa, un corpus de habla india multilingüe.
 
-Los datos de entrenamiento provienen del dataset ai4bharat/Rasa, con una voz femenina por idioma. El volumen de audio de entrenamiento varía entre 16,8 h (guyaratí) y 25,4 h (bengalí), sumando aproximadamente 292 h en total. La fonemización se realiza con distintas fuentes según la lengua: reglas propias del hindi, eSpeak NG, Epitran, o reglas del hindi tras transliteración (para guyaratí y manipurí). No se especifica en la información disponible si hubo RLHF, DPO u otras etapas de alineación. El modelo soporta ocho estilos de habla: neutral, conversacional, happy, sad, anger, fear, surprise y disgust.
+No se han publicado en la información proporcionada datos sobre el número de tokens o horas de audio de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá del pipeline de normalización de texto (conversión de números, fechas y moneda a palabras) y del motor C++ de inferencia en CPU.
 
 ## Capacidades
 
-- Síntesis de voz en 14 lenguas indias: hindi, bengalí, urdu, odia, tamil, kannada, telugu, malayú, sánscrito, sindhi, manipurí, panyabí, maratí y guyaratí.
-- Una voz femenina por idioma (voz y lengua están ligadas en este modelo).
-- Ocho estilos de habla: neutral, conversacional, happy, sad, anger, fear, surprise y disgust.
-- Normalización de números, fechas, horas y moneda a palabras antes de la síntesis.
-- Pronunciación de palabras inglesas en alfabeto latino dentro de una frase, con pronunciación inglesa y la misma voz.
-- Salida de audio a 24 kHz.
-- Inferencia en CPU con motor C++ incluido.
-- No soporta tool calling, function calling ni razonamiento multi-paso (es un modelo TTS, no un LLM).
-- No dispone de modo thinking, visión ni audio de entrada.
+- Síntesis de voz en 14 lenguas indias con una voz femenina por idioma.
+- Ocho estilos de habla controlables: neutral, conversacional, alegre, triste, enfadado, asustado, sorprendido y asqueado.
+- Normalización de texto: convierte números, fechas, horas y cantidades monetarias (por ejemplo, ₹24.999) a palabras antes de sintetizar.
+- Pronunciación de palabras en inglés insertadas en frases en lenguas indias.
+- Generación de audio de duración variable: las muestras publicadas van de 4,3 s a 67,8 s de audio.
+- Inferencia en CPU con el motor C++ incluido, sin necesidad de GPU.
+- No se documentan capacidades de clonación de voz, control de prosodia fino por fonema, tool calling ni razonamiento multi-paso (no aplica a un modelo TTS).
 
 ## Casos de uso
 
-- Asistentes de voz para lenguas indias en dispositivos sin GPU: el modelo cabe en CPU y sintetiza a ~20x tiempo real, adecuado para altavoces inteligentes, terminales de punto de venta o quioscos en regiones con hardware limitado.
-- Lectura de notificaciones y alertas en aplicaciones móviles: con 29,5M de parámetros y formato GGUF de 8 bits, puede integrarse en apps Android o iOS que necesiten TTS offline en varias lenguas indias sin descargar modelos de cientos de MB.
-- Accesibilidad para personas con discapacidad visual: lectura de pantalla en 14 lenguas con normalización de números, fechas y moneda, lo que evita errores de pronunciación en contenido financiero o de agenda.
-- Audiolibros y contenido educativo de bajo coste: la ventana de contexto no está documentada, pero los ejemplos de la model card incluyen pasajes de 37,6 s de audio generados en 1,13 s, lo que permite narrar párrafos largos con latencia baja.
-- Atención al cliente automatizada en lenguas regionales: el estilo conversacional y los estilos emocionales permiten respuestas habladas con entonación adecuada en sistemas IVR o chatbots de voz.
-- Localización de contenido multimedia: doblaje de vídeos o podcasts a las 14 lenguas con una sola infraestructura, usando el estilo neutral o conversacional según el registro.
-- Sistemas de megafonía y anuncios públicos en estaciones o aeropuertos: la velocidad de síntesis en CPU permite generar anuncios en tiempo real sin depender de servicios en la nube.
+- Lectura de noticias y boletines en lenguas regionales: el modelo puede sintetizar pasajes largos (se documentan muestras de hasta 67,8 s de audio generadas en 1,86 s) con normalización automática de cifras y fechas, adecuado para portales de noticias que publican en varias lenguas indias.
+- Atención al cliente por voz en centros de contacto: con 14 idiomas y estilos conversacionales, permite generar respuestas habladas en la lengua del usuario sin depender de servicios cloud, lo que reduce costes y latencia en despliegues on-premise.
+- Accesibilidad para personas con discapacidad visual: al ejecutarse en CPU a unas 20 veces tiempo real, puede integrarse en lectores de pantalla de bajo consumo o en dispositivos sin GPU para leer contenido en hindi, tamil, bengalí u otras lenguas.
+- Sistemas de megafonía y anuncios automatizados: en estaciones, aeropuertos o comercios, la generación rápida en CPU permite anuncios dinámicos en la lengua local con conversión de horarios y precios a palabras.
+- Audiolibros y contenido educativo: la disponibilidad de ocho estilos permite narrar material didáctico con entonación neutra o expresiva según el contexto, y el tamaño reducido (0,3 GB de repositorio) facilita su empaquetado en aplicaciones móviles o dispositivos embebidos.
+- Localización de vídeos y pódcasts: el soporte de 14 lenguas y la lectura de términos en inglés intercalados simplifican el doblaje de contenido técnico que mezcla inglés e idiomas locales.
+- Prototipado rápido de interfaces de voz: al ser un GGUF de 8 bits con motor C++ y licencia CC-BY-4.0, un equipo puede validar un producto de voz multilingüe en horas sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de velocidad de inferencia: 570 s de audio generados en 21,1 s con el GGUF de 8 bits en un Intel i5-13450HX con 12 hilos, lo que equivale a aproximadamente 27x tiempo real en ese hardware (el autor indica ~20x en términos generales). Los ejemplos individuales muestran latencias de 0,12 a 0,32 s para clips de 4,6 a 11,7 s, y de 1,13 s para un pasaje de 37,6 s.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Los únicos datos de rendimiento proporcionados son tiempos de generación medidos con el motor C++ en CPU de portátil y el GGUF de 8 bits, según las muestras de la model card:
+
+| Muestra | Duración del audio | Tiempo de generación | Factor tiempo real aproximado |
+|---|---|---|---|
+| Hindi neutral (7,8 s) | 7,8 s | 0,20 s | ~39x |
+| Hindi conversacional (5,4 s) | 5,4 s | 0,14 s | ~39x |
+| Hindi enfadado (4,8 s) | 4,8 s | 0,12 s | ~40x |
+| Hindi neutral, pasaje largo (37,6 s) | 37,6 s | 1,13 s | ~33x |
+| Hindi neutral, pasaje largo (67,8 s) | 67,8 s | 1,86 s | ~36x |
+
+El autor afirma una velocidad de aproximadamente 20 veces tiempo real; las muestras individuales superan ese valor, lo que sugiere que la cifra de 20x es una estimación conservadora para uso sostenido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para inferencia en CPU; el modelo en GGUF de 8 bits ocupa aproximadamente 0,3 GB en disco.
-- GPU recomendadas: no son necesarias; el modelo está diseñado para CPU. No se documentan requisitos de GPU.
-- Cabe en cualquier CPU moderna: el autor lo ejecuta en un Intel i5-13450HX con 12 hilos.
-- Opciones de despliegue: motor C++ incluido en el repositorio; el formato GGUF es compatible con llama.cpp en principio, aunque la arquitectura TTS personalizada puede requerir el motor específico del autor.
-- Latencia y throughput: ~20-27x tiempo real en CPU de portátil; clips cortos en 0,12-0,32 s.
+- VRAM estimada para inferencia: no aplica en el motor C++ incluido, que funciona en CPU; el repositorio completo ocupa 0,3 GB, por lo que la memoria necesaria es del orden de cientos de megabytes.
+- GPU recomendadas: no se especifican; el modelo está diseñado para CPU. Cualquier GPU con soporte de GGUF podría ejecutarlo, pero no hay datos de rendimiento en GPU.
+- Cabe en GPU de consumo: sí, con enorme margen, dado su tamaño de 29,5 M de parámetros, aunque el caso de uso previsto es CPU.
+- Opciones de despliegue: motor C++ incluido por el autor; al estar en formato GGUF, es compatible con el ecosistema llama.cpp/Ollama para el formato, si bien la información no confirma soporte específico de estos runners para la tarea TTS.
+- Latencia y throughput: según las muestras, entre 0,11 s y 1,86 s por clip en CPU de portátil, con factores de tiempo real de aproximadamente 33x a 40x.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Idiomas | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| Tiny Voca Indic 30M | 29,5M | 14 indias | No disponible | CC-BY-4.0 | GGUF | CPU, 8 estilos, 24 kHz |
-| Tiny Voca Hindi 9.7M | 9,7M | 1 (hindi) | No disponible | No disponible en la información | No disponible | Mismo diseño, solo hindi |
-| Tiny Voca Hindi 5M | 5M | 1 (hindi) | No disponible | No disponible en la información | No disponible | Mismo diseño, solo hindi |
+| Tiny Voca Indic 30M | 29,5 M | 14 lenguas indias | no disponible | CC-BY-4.0 | GGUF | Voz femenina, 8 estilos, motor C++ CPU |
+| Tiny Voca Hindi 5M (mismo autor) | 5 M | hindi | no disponible | no disponible en la información | no disponible | Hermano monolingüe, menor tamaño |
+| Alternativas TTS multilingües de gran escala | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS (por ejemplo, Coqui TTS, Piper o VITS) en la información proporcionada.
+No se dispone de información sobre modelos comparables de la misma categoría (TTS indio de tamaño reducido) en los datos proporcionados; la comparativa queda limitada al hermano monolingüe del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Una sola voz por idioma: no hay selección de hablante ni clonación de voz; voz y lengua están acopladas.
-- El modelo está entrenado únicamente con voces femeninas de Rasa, lo que puede introducir sesgo de género en la percepción del asistente.
-- El volumen de audio de entrenamiento es reducido (16,8-25,4 h por lengua), lo que puede limitar la naturalidad y cobertura prosódica en dominios específicos.
-- Riesgo de errores de pronunciación en palabras fuera del vocabulario o en textos con mezcla de escrituras no contempladas.
-- No se documenta la longitud máxima de texto de entrada; los ejemplos más largos son de 37,6 s de audio, por lo que textos muy extensos pueden requerir segmentación.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero exige citar al autor y la licencia; conviene revisar los términos del dataset Rasa para usos derivados.
-- El motor de inferencia es C++ propietario del autor; la integración en pipelines Python no está documentada en la información disponible.
-- No hay datos publicados sobre alucinaciones, sesgos demográficos o robustez ante texto ruidoso; se recomienda evaluación propia antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- Una sola voz femenina por idioma: no hay voces masculinas ni variedad de hablantes, lo que limita aplicaciones que requieran diversidad vocal.
+- Calidad esperable de un modelo de 29,5 M de parámetros: la model card no publica métricas objetivas (MOS, WER) que permitan evaluar la naturalidad frente a modelos mayores.
+- Sin datos sobre sesgos: no se documenta el equilibrio de acentos, dialectos o registros dentro de cada lengua; el dataset ai4bharat/Rasa puede no representar toda la variación dialectal.
+- Riesgo de errores en la normalización de texto: aunque el modelo convierte números, fechas y moneda a palabras, no se especifica la cobertura de formatos ni su robustez ante entradas ambiguas.
+- Cobertura de contexto no documentada: se desconoce la longitud máxima de texto que el modelo puede sintetizar de una vez; las muestras más largas alcanzan 67,8 s de audio.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero exige acreditar al autor y no impone restricciones adicionales; conviene revisar los términos del dataset ai4bharat/Rasa para usos derivados.
+- Despliegue: el motor de referencia es C++ y está orientado a CPU; no se confirma compatibilidad con runners TTS estándar del ecosistema GGUF, lo que puede requerir integración a medida.
+- Idiomas: aunque cubre 14 lenguas, no se detalla la calidad relativa entre ellas; lenguas con menos recursos como mni o sa podrían presentar peor rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RL10x/tiny-voca-indic-30m
-- Tiny Voca Hindi 5M: https://huggingface.co/RL10x/tiny-voca-hindi-5m
-- Tiny Voca Hindi 9.7M: https://huggingface.co/RL10x/tiny-voca-hindi
-- Dataset Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
-- Ejemplos de audio: https://huggingface.co/RL10x/tiny-voca-indic-30m/resolve/main/samples/style_neutral.wav (y demás archivos en la carpeta samples del repositorio)
+- Modelo en Hugging Face: https://huggingface.co/RL10x/tiny-voca-indic-30m
+- Modelo hermano monolingüe (Tiny Voca Hindi 5M): https://huggingface.co/RL10x/tiny-voca-hindi-5m
+- Dataset de entrenamiento (ai4bharat/Rasa): https://huggingface.co/datasets/ai4bharat/Rasa
+- Muestras de audio: disponibles en el repositorio del modelo bajo la ruta `samples/` (por ejemplo, https://huggingface.co/RL10x/tiny-voca-indic-30m/resolve/main/samples/style_neutral.wav)

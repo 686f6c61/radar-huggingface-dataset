@@ -2,116 +2,121 @@
 
 ## Resumen
 
-Orbit (MMLA-Orbit-1B) es el primer modelo publicado por MMLA-ORG: un modelo de lenguaje de clase 1B que combina un backbone Transformer con un sistema de estado de politica adaptativa y memoria autoritativa versionada. A diferencia de un LLM convencional, Orbit incorpora tres mecanismos diferenciados: LARC, que mantiene estado numerico local al problema; memoria autoritativa, que conserva registros con version y ambito; y RTMA, que gestiona que registros se retienen y se leen durante cada tarea. Ademas, incluye un controlador RSI (recursive self-improvement) capaz de proponer, evaluar e instalar reglas sucesoras de gestion de memoria.
+MMLA-Orbit-1B es un modelo de 1B parámetros desarrollado por MMLA-ORG que implementa la primera versión pública de la arquitectura MMLA (Memory-Modulated Learned Architecture), un diseño que separa explícitamente la memoria autoritativa del modelo (M) del estado de política que gobierna cómo actúa (Φ). El modelo combina tres componentes: PDSA (separación de estado de política y memoria con lecturas y escrituras acotadas), LARC/RTT (inicialización residual entrenada de rango 4 con actualizaciones de feedback local) y RTMA/MMLA-RSI (gestión ejecutable de memoria con sucesión de reglas). Está pensado para investigación en auto-mejora recursiva y agentes con memoria persistente.
 
-El problema que aborda no es la generacion de texto general, sino la ejecucion de tareas con adaptacion explicita de memoria y politica, algo relevante para investigacion en agentes con memoria persistente y auto-mejora controlada. El modelo es agnostico al mixer de secuencia, aunque este checkpoint emplea un mixer basado en Transformer. Esta publicado bajo licencia AGPL-3.0 y requiere un runtime propio (no es compatible con el pipeline estandar de Transformers).
+El modelo usa un mixer basado en Transformer con los componentes MMLA entrenados, y se distribuye con código personalizado (`custom-code`) que requiere un runtime específico (MMLA-RSI) para funcionar. No es un modelo de chat convencional: su interfaz principal son tareas con observaciones y feedback real, con un adaptador por defecto para entornos tipo ALFWorld. Su relevancia actual radica en que es el primer checkpoint publicado de esta línea de investigación, con tres informes técnicos asociados (arXiv 2606.28876, 2609.40063, 2610.20294).
 
-Su relevancia actual es principalmente experimental: los benchmarks convencionales publicados lo sitúan por debajo de modelos comparables como Qwen2.5-1.5B-Instruct, de modo que su interes se centra en los mecanismos de memoria y RSI mas que en el rendimiento de lenguaje puro.
+El modelo tiene 1.125.728.389 parámetros reales según los pesos en safetensors, un repositorio de 2,3 GB, licencia AGPL-3.0 y solo soporte declarado para inglés. Sus resultados en benchmarks convencionales son modestos frente a modelos de tamaño similar, y su rendimiento agéntico está limitado a entornos concretos (41,79% en ALFWorld, 0% en BFCL).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con estado de politica (Φ) y memoria autoritativa (M); MMLA/PDSA, LARC/RTT, RTMA/RSI |
-| Parametros totales | no disponible (clase 1B segun el nombre) |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (evaluacion en FP32) |
-| Idiomas soportados | ingles |
+| Arquitectura | Transformer con mixer MMLA (PDSA + LARC/RTT + RTMA), componentes entrenados |
+| Parámetros totales | 1.125.728.389 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en FP32 para evaluación; no se documentan GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors con código personalizado (`custom-code`) |
 
 ## Arquitectura y entrenamiento
 
-Orbit se compone de un backbone compartido con tres roles internos: un lector de tareas, un proponente aprendido y su rol original de comparacion; todos forman parte de un unico modelo. Sobre el backbone, el framework MMLA separa el estado de politica (Φ) de la memoria autoritativa (M), con interfaces explicitas de lectura, escritura y accion conjunta. LARC implementa inicializacion residual entrenada y actualizaciones con retroalimentacion real sobre factores privados, con recuperacion de estado guardado. RTMA gestiona la retencion y lectura de registros de memoria durante la tarea, y su controlador RSI puede proponer, evaluar e instalar reglas sucesoras de gestion de memoria de forma condicional.
+MMLA separa dos entidades: la memoria autoritativa M (información que el modelo retiene) y el estado de política Φ (estado que gobierna cómo actúa). PDSA define lecturas explícitas de memoria, escrituras acotadas e interfaces de acción conjunta. LARC/RTT aporta una inicialización residual entrenada de rango 4 con actualizaciones de feedback locales y reset a la inicialización guardada. RTMA/MMLA-RSI retiene experiencia en M y busca reglas ejecutables de gestión de memoria, con posibilidad de que un sucesor admitido independientemente asuma el rol de gestor. El modelo soporta entrada de frame completo y stream causal, segmentación CSBC y acciones numéricas y de memoria combinadas.
 
-No se ha publicado informacion sobre el dataset de entrenamiento, el numero de tokens ni el uso de tecnicas como RLHF o DPO. En los experimentos de memoria publicados, Φ se mantiene fijo para ejercitar RTMA y el controlador recursivo de forma independiente de la adaptacion numerica. En la ejecucion de referencia de 40 propuestas, el controlador RSI instalo una unica regla sucesora constante que escribe NULL, sin nuevas confirmaciones de memoria de propuestas tras su instalacion. La calibracion predictiva Q/J queda restringida a su lector cualificado.
+La arquitectura es agnóstica al mixer; Orbit usa un mixer Transformer. El paquete incluye el lector de tareas, el proposer entrenado, el proposer original de control, un lector de cualificación independiente y una lectura compartida de memoria de entrada. El despliegue por defecto mantiene Φ fijo y usa M. Las interfaces numéricas RTT y conjuntas están disponibles, pero las cabezas predictivas Q/J requieren cualificación para su lector y tarea reales. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO. El autor advierte explícitamente que el soporte arquitectónico es independiente de la evidencia de mejoras de rendimiento o de auto-mejora recursiva exitosa.
 
 ## Capacidades
 
-- Modelado de lenguaje en ingles con protocolo de completado por verosimilitud (zero-shot, sin plantilla de chat ni ejemplos few-shot)
-- Estado de politica adaptativa con interfaces explicitas de lectura, escritura y accion conjunta (MMLA/PDSA)
-- Memoria autoritativa versionada y con ambito, con recuperacion de estado guardado (LARC/RTT)
-- Gestion aprendida de memoria de tarea (RTMA): seleccion de registros retenidos y leidos durante la ejecucion
-- Auto-mejora recursiva controlada (RSI): propuesta, evaluacion, admision independiente e instalacion condicional de reglas sucesoras de gestion de memoria
-- Tres modos de ejecucion: frames completos, streaming causal con segmentacion determinista CSBC, y acciones numericas/memoria combinadas
-- No incluye capacidades de vision, audio, tool calling estandar ni agentes multi-step convencionales; el soporte de agentes se limita al bucle RSI con un task host propio
+- Generación de texto y evaluación de likelihood en benchmarks convencionales (ARC, HellaSwag, WinoGrande, MMLU).
+- Memoria autoritativa M con lecturas explícitas y escrituras acotadas, persistente entre pasos de tarea.
+- Estado de política Φ entrenado con inicialización residual de rango 4 (LARC/RTT) y actualizaciones de feedback local con reset.
+- Gestión ejecutable de memoria mediante RTMA, con búsqueda de reglas y sucesión de gestor por un sucesor admitido independientemente.
+- Entrada de frame completo y stream causal, con segmentación CSBC.
+- Acciones numéricas y de memoria combinadas (interfaces conjuntas).
+- Adaptador de tareas por defecto para observaciones tipo ALFWorld; otros entornos requieren un adaptador apropiado.
+- No se documenta soporte de tool calling/function calling convencional, agentes multi-paso genéricos, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigacion en memoria persistente para agentes: el sistema de memoria autoritativa versionada permite experimentar con que registros se retienen y leen durante una tarea, con admision independiente de candidatos
-- Estudio de auto-mejora recursiva segura: el controlador RSI con evaluacion y instalacion condicional de reglas sirve como banco de pruebas para pipelines de self-improvement con controles explicitos
-- Experimentacion con adaptacion en inferencia: LARC permite actualizar factores privados con retroalimentacion real durante la tarea, util para investigacion en online learning
-- Prototipado de streaming causal: el modo stream con segmentacion determinista CSBC permite evaluar procesamiento incremental de secuencias
-- Comparacion de politicas de gestion de memoria: los benchmarks con memorias de 8 slots y grupos de admision sellados ofrecen un protocolo reproducible para comparar gestores de memoria
-- Verificacion de sistemas con estado: los registros de verificacion de transiciones de estado y save/restore son utiles como referencia para testing de modelos con estado mutable
+- Investigación en memoria autoritativa: usar M con lecturas y escrituras acotadas para estudiar cómo un modelo retiene y recupera información entre pasos de una tarea, aprovechando la separación explícita entre memoria y estado de política.
+- Experimentos de auto-mejora recursiva: emplear RTMA/MMLA-RSI para buscar reglas ejecutables de gestión de memoria y evaluar la sucesión de gestor con el runtime MMLA-RSI, con protocolos de propuesta, evaluación y sucesión acotados.
+- Evaluación de agentes en entornos tipo ALFWorld: el adaptador por defecto permite ejecutar tareas de manipulación de objetos con observaciones textuales y feedback real del entorno; el modelo logra 56/134 en el panel de regresión visto.
+- Estudio de inicialización de política: usar LARC/RTT para comparar el efecto de la inicialización residual entrenada de rango 4 frente a políticas sin ella, con reset a la inicialización guardada entre episodios.
+- Investigación en interfaces de acción conjunta: probar las interfaces numéricas RTT y conjuntas en tareas donde la acción incluye tanto componentes numéricos como operaciones de memoria.
+- Análisis de cualificación de cabezas predictivas: evaluar las cabezas Q/J con el lector de cualificación independiente incluido antes de usarlas en una tarea concreta.
+- Reproducción de benchmarks de regresión: ejecutar los paneles ARC-E/ARC-C/HellaSwag/WinoGrande/MMLU con M vacía, Φ fijo y sin plantilla de chat para comparar con los resultados publicados.
 
 ## Benchmarks y rendimiento
 
-Benchmarks convencionales (precision en %, protocolo zero-shot de verosimilitud por completado, FP32):
+Benchmarks de lenguaje convencional (precisión porcentual, ejecución FP32, M vacía, Φ fijo, sin plantilla de chat):
 
-| Model | ARC-E | ARC-C | HellaSwag | WinoGrande | MMLU |
+| Modelo | ARC-E | ARC-C | HellaSwag | WinoGrande | MMLU |
 |---|---:|---:|---:|---:|---:|
-| **Orbit (esta version)** | 62.08 | 36.18 | 47.44 | 55.17 | 52.06 |
-| MiniCPM5-1B-SFT | 61.11 | 35.75 | 47.77 | 56.12 | 53.01 |
-| MiniCPM5-1B (RL/OPD) | 60.44 | 36.01 | 47.69 | 56.27 | 52.91 |
-| Qwen2.5-1.5B-Instruct | 75.93 | 46.50 | 68.33 | 62.83 | 60.13 |
-| SmolLM2-1.7B-Instruct | 62.92 | 43.86 | 71.77 | 68.35 | 48.40 |
+| Orbit-1B | 62,08 | 36,18 | 47,44 | 55,17 | 52,06 |
+| MiniCPM5-1B-SFT | 61,11 | 35,75 | 47,77 | 56,12 | 53,01 |
+| MiniCPM5-1B (RL/OPD) | 60,44 | 36,01 | 47,69 | 56,27 | 52,91 |
+| Qwen2.5-1.5B-Instruct | 75,93 | 46,50 | 68,33 | 62,83 | 60,13 |
+| SmolLM2-1.7B-Instruct | 62,92 | 43,86 | 71,77 | 68,35 | 48,40 |
 
-Poblaciones completas: 2.376 / 1.172 / 10.042 / 1.267 / 14.042 ejemplos. ARC y HellaSwag usan verosimilitud normalizada por caracteres; WinoGrande, verosimilitud de sufijo comun; MMLU, micro precision sobre 57 materias. Sin plantilla de chat ni adaptacion online.
+Evaluación agéntica (Φ fijo, M de ocho ranuras, gestor RTMA desplegado):
 
-Benchmarks con memoria asistida (32 ejemplos de soporte por dominio, memoria de 8 slots, pesos y Φ fijos):
+| Modelo | ALFWorld éxito | BFCL éxito | ScienceWorld media | ScienceWorld éxito |
+|---|---:|---:|---:|---:|
+| Orbit-1B (M + RTMA) | 41,79% (56/134) | 0,00% (0/200) | -28,28 | 1/90 |
+| MiniCPM5-1B-SFT | 0,00% (0/134) | 1,50% (3/200) | -16,50 | 0/90 |
+| MiniCPM5-1B | 0,00% (0/134) | 2,00% (4/200) | -8,28 | 0/90 |
+| Qwen2.5-1.5B-Instruct | 0,00% (0/134) | 0,50% (1/200) | -25,36 | 1/90 |
+| SmolLM2-1.7B-Instruct | 0,00% (0/134) | 0,00% (0/200) | 1,92 | 0/90 |
+| LFM2.5-1.2B-Instruct | 0,00% (0/134) | 1,50% (3/200) | 2,92 | 1/90 |
+| SmolLM3-3B | 0,00% (0/134) | 3,50% (7/200) | -22,06 | 2/90 |
+| Qwen3.5-4B | 3,73% (5/134) | 46,50% (93/200) | -9,31 | 3/90 |
+| Qwen3.5-9B | 24,63% (33/134) | 60,50% (121/200) | -24,30 | 8/90 |
 
-| Politica de memoria | ARC-E | ARC-C | HellaSwag | WinoGrande | MMLU |
-|---|---:|---:|---:|---:|---:|
-| Memoria vacia (mismo contexto) | 62.08 | 36.18 | 47.44 | 55.17 | 52.06 |
-| Gestor inicial · 0 propuestas | 52.40 | 29.01 | 38.09 | 52.72 | 29.73 |
-| Gestor de cobertura fija | 53.54 | 29.69 | 37.12 | 54.85 | 29.05 |
-| RSI · 10 propuestas | 62.08 | 36.18 | 47.44 | 55.17 | 52.06 |
-| RSI · 20 propuestas | 62.08 | 36.18 | 47.44 | 55.17 | 52.06 |
-| RSI · 40 propuestas | 62.08 | 36.18 | 47.44 | 55.17 | 52.06 |
-
-Cabe destacar que los checkpoints de RSI a 10, 20 y 40 propuestas reutilizan la misma regla sucesora constante instalada (`c2`), con memorias de tarea vacias, por lo que sus puntuaciones identicas se deben a reutilizacion de evidencia y no a mejoras acumulativas.
+Los paneles de ALFWorld (134 tareas vistas), BFCL (200 casos multi_turn_base) y ScienceWorld (30 clases con tres variaciones) se han reutilizado durante el diagnóstico; el autor no reclama generalización a datos no vistos ni ventaja solo arquitectónica. Los resultados de BFCL de Orbit son 0/200 y los fallos de herramientas y ciencia permanecen visibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; dado el tamano del repositorio (2,3 GB) y la ejecucion de referencia en FP32, un modelo de clase 1B en FP32 requiere aproximadamente 4-5 GB de VRAM, aunque no se ha publicado una cifra oficial
-- GPU recomendadas: no disponible; el ejemplo de carga usa `device="cuda"`, por lo que cualquier GPU moderna con suficiente VRAM deberia ser valida
-- Consumer GPU: no hay datos oficiales, pero por tamano de pesos deberia funcionar en GPUs de gama media como una RTX 3060 o superior
-- Despliegue: requiere el runtime propio `mmla_orbit` en Python 3.11 (instalacion via `requirements.txt` del repositorio); no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que usa un loader MMLA personalizado en lugar del pipeline estandar de Transformers
-- Latencia y throughput: no disponibles
-- Requisito operativo: el repositorio debe descargarse en un directorio local normal, no en un snapshot enlazado simbolicamente de la cache del Hub
+- Pesos en safetensors de 2,3 GB en total; inferencia de referencia en FP32 sobre los pesos guardados.
+- VRAM estimada: no disponible de forma explícita; por tamaño de pesos, un checkpoint de 1,1B en FP32 ronda los 4,5 GB solo en pesos, más memoria del runtime MMLA y del estado de tarea (M de ocho ranuras, Φ).
+- GPU recomendadas: no disponibles en la información proporcionada; el quick start usa `device="cuda"` sin especificar modelo de GPU.
+- Cabe en GPU de consumo: probable por tamaño de pesos, pero no confirmado por el autor; requiere el runtime `mmla_orbit` y sus dependencias fijadas en `requirements.txt`.
+- Opciones de despliegue: runtime propio MMLA-RSI (`load_orbit`, `load_manager`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Model | Parametros | ARC-E | ARC-C | HellaSwag | WinoGrande | MMLU | Licencia |
-|---|---|---:|---:|---:|---:|---:|---|
-| MMLA-Orbit-1B | no disponible (clase 1B) | 62.08 | 36.18 | 47.44 | 55.17 | 52.06 | AGPL-3.0 |
-| Qwen2.5-1.5B-Instruct | 1,5B | 75,93 | 46,50 | 68,33 | 62,83 | 60,13 | Apache 2.0 |
-| SmolLM2-1.7B-Instruct | 1,7B | 62,92 | 43,86 | 71,77 | 68,35 | 48,40 | Apache 2.0 |
-| MiniCPM5-1B-SFT | 1B | 61,11 | 35,75 | 47,77 | 56,12 | 53,01 | no disponible |
+| Modelo | Parámetros | Contexto | MMLU | ALFWorld | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MMLA-Orbit-1B | 1,13B | No disponible | 52,06 | 41,79% | AGPL-3.0 | Hugging Face, código personalizado |
+| MiniCPM5-1B-SFT | ~1B | No disponible | 53,01 | 0,00% | No disponible | No disponible |
+| Qwen2.5-1.5B-Instruct | 1,5B | No disponible | 60,13 | 0,00% | No disponible | No disponible |
+| SmolLM2-1.7B-Instruct | 1,7B | No disponible | 48,40 | 0,00% | No disponible | No disponible |
 
-Orbit queda por detras de Qwen2.5-1.5B-Instruct en todos los benchmarks y en general por detras de SmolLM2-1.7B-Instruct, salvo en MMLU. Su diferenciador no es el rendimiento de lenguaje, sino los mecanismos de memoria y RSI, ausentes en los modelos comparados. Ademas, su licencia AGPL-3.0 es mas restrictiva que las Apache 2.0 de las alternativas.
+Orbit-1B es el único de la comparativa con memoria autoritativa explícita y gestor RTMA, lo que explica su ventaja en ALFWorld frente a modelos de tamaño similar sin ese componente. En benchmarks de lenguaje convencional queda por debajo de Qwen2.5-1.5B-Instruct y en línea con MiniCPM5-1B-SFT. En BFCL, Qwen3.5-4B y Qwen3.5-9B superan ampliamente a Orbit (46,50% y 60,50% frente a 0%).
 
 ## Limitaciones y advertencias
 
-- Rendimiento de lenguaje por debajo de alternativas de tamano similar o superior: no es adecuado como LLM de proposito general
-- El controlador RSI en la ejecucion de referencia instalo una regla sucesora constante que escribe NULL y no realizo nuevas confirmaciones de memoria; la auto-mejora recursiva efectiva esta limitada en esta version
-- La calibracion predictiva Q/J solo es valida para su lector cualificado, lo que restringe su uso generalizado
-- Solo soporta ingles; no hay informacion sobre capacidades multilingues
-- Licencia AGPL-3.0: el uso en productos derivados puede obligar a liberar el codigo fuente; revisar compatibilidad antes de uso comercial
-- Requiere runtime propio y Python 3.11; no funciona con el ecosistema estandar de Transformers, lo que complica la integracion en pipelines existentes
-- El repositorio debe descargarse fuera de la cache enlazada del Hub; la carga desde snapshots con symlinks no esta soportada
-- Riesgo de alucinacion y sesgos: no se ha publicado ninguna evaluacion al respecto
-- Contexto maximo, cuantizaciones disponibles y requisitos exactos de VRAM: no disponibles
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el código y posibles obras derivadas; revisar compatibilidad antes de uso comercial o en productos propietarios.
+- Solo inglés declarado; no hay soporte multilingüe documentado.
+- Requiere código personalizado y un runtime específico (MMLA-RSI); no es un modelo plug-and-play en stacks estándar de inferencia.
+- El adaptador de tareas por defecto es para observaciones tipo ALFWorld; otros entornos necesitan un adaptador apropiado.
+- BFCL 0/200 y ScienceWorld con éxito 1/90: los fallos en uso de herramientas y tareas científicas son explícitos y persistentes.
+- Los paneles de evaluación son de regresión y se han reutilizado durante el diagnóstico; no hay reclamación de generalización a datos no vistos.
+- La comparación de ALFWorld no está emparejada por prompt: los resultados externos usan una instrucción revisada distinta de la del paquete.
+- Las cabezas predictivas Q/J requieren cualificación para su lector y tarea reales antes de usarse.
+- El autor advierte que el soporte arquitectónico no implica evidencia de mejoras de rendimiento ni de auto-mejora recursiva exitosa.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Longitud de contexto no especificada: limita la planificación de despliegues con conversaciones o documentos largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MMLA-ORG/MMLA-Orbit-1B
-- Runtime y codigo fuente: https://github.com/MMLA-org/MMLA-RSI
-- Guia de arquitectura: https://github.com/MMLA-org/MMLA-RSI/blob/main/docs/orbit/ARCHITECTURE.md
-- Guia de uso: https://github.com/MMLA-org/MMLA-RSI/blob/main/docs/orbit/USAGE.md
-- Guia del runtime RSI: https://github.com/MMLA-org/MMLA-RSI/blob/main/docs/orbit/RSI_RUNTIME.md
-- Paper MMLA: https://arxiv.org/abs/2606.28876v4
-- Paper LARC: https://arxiv.org/abs/2609.40063
-- Paper MMLA-RSI: https://arxiv.org/abs/2610.20294v1
+- Hugging Face: https://huggingface.co/MMLA-ORG/MMLA-Orbit-1B
+- Runtime MMLA-RSI: https://github.com/MMLA-org/MMLA-RSI
+- Informe MMLA: https://arxiv.org/abs/2606.28876v4
+- Informe LARC: https://arxiv.org/abs/2609.40063
+- Informe MMLA-RSI: https://arxiv.org/abs/2610.20294v1
+- Documentación de uso: https://github.com/MMLA-org/MMLA-RSI/blob/main/docs/orbit/USAGE.md
+- Interfaz RSI: https://github.com/MMLA-org/MMLA-RSI/blob/main/docs/orbit/RSI_RUNTIME.md
+- Resultados de benchmarks: results/benchmarks.json (dentro del repositorio)

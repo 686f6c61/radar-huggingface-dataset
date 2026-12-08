@@ -2,122 +2,116 @@
 
 ## Resumen
 
-t0-beta-q4_0-webgpu es una version cuantizada a Q4_0 del modelo de forecasting de series temporales theforecastingcompany/t0-beta, empaquetada por idle-intelligence para ejecucion integra en el navegador mediante WASM y WebGPU. Se trata de un transformer de parches de aproximadamente 256 millones de parametros (255.614.293 exactos), con 24 bloques, dimension de embedding 1024 y una cabeza de decodificacion de cuantiles que produce 21 niveles de cuantiles sobre un horizonte de 32 pasos, ampliable mediante rollout autoregresivo.
+t0-beta-q4_0-webgpu es una versión cuantizada en Q4_0 del modelo fundacional de series temporales t0-beta, desarrollado originalmente por The Forecasting Company y portado de forma independiente por idle-intelligence. El modelo resuelve el problema de la previsión probabilística multi-horizonte de series temporales directamente en el navegador, sin necesidad de servidor, mediante un motor Rust/WASM con kernels WGSL sobre WebGPU y el backend ndarray de Burn en CPU. Con 255.614.293 parámetros (~256M), es la variante más pequeña y rápida de t0-beta en esta release.
 
-El problema que resuelve es la prediccion probabilistica multi-horizonte de series temporales sin necesidad de infraestructura de servidor: los pesos se descargan una vez (149,5 MB), el navegador los cachea y la inferencia se ejecuta en la GPU del cliente a traves de WebGPU. Esto habilita escenarios de analitica y previsualizacion de forecasting donde los datos de la serie nunca salen del dispositivo del usuario.
+La relevancia de esta ficha radica en su enfoque de despliegue: un transformer de parches de 24 bloques con atención temporal y de grupo, embed de 1024 y un decodificador de cuantiles de 32 pasos que emite 21 niveles de cuantil, todo empaquetado en un GGUF de 149,5 MB (0,14x los pesos F32). El contexto de entrada es de 512 puntos de serie y el horizonte nativo de 32 pasos, con rollout autorregresivo para horizontes mayores.
 
-Su relevancia es doble. Por un lado, demuestra un pipeline de cuantizacion GGUF Q4_0 con dequantizacion en GPU dentro del matmul WGSL y computo en F32, exportado por el packer propio de t0-web. Por otro, el propio autor advierte de que este nivel de cuantizacion no es apto para produccion: la deriva de punto en el peor caso es del 14,58 % frente a la referencia F32, peor que la tarjeta INT8 oficial (9,39 %) y que el Q4_0 de t0-alpha (8,4 %), y recomienda Q8_0 salvo que el tamano del fichero sea la restriccion critica. El repositorio no tiene descargas ni likes registrados y es un port independiente no afiliado a The Forecasting Company.
+El autor advierte explícitamente de que esta cuantización pierde más precisión que la Q4_0 de t0-alpha: la deriva de punto en el peor caso es del 14,6% frente a la referencia F32, por encima del umbral del 10% de la model card INT8 oficial de t0-beta. La recomendación del propio autor es usar Q8_0 salvo que el tamaño de fichero sea la restricción vinculante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de parches (patch transformer) con atencion temporal y atencion de grupo; 24 bloques, embed_dim 1024 |
-| Parametros totales | 255.614.293 (~256 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 (segun el ejemplo de uso de la model card y la configuracion de la medicion de latencia) |
-| Tipos de cuantizacion | Q4_0 con bloques GGUF de 32 valores y escala fp16 en attention.wQKV.weight, attention.wO.weight, mlp.0.weight y mlp.2.weight de cada capa; normas, embeddings, sesgos y cabeza de cuantiles en f16. Existe tambien una variante Q8_0 de este mismo checkpoint |
-| Idiomas soportados | no disponible (modelo no linguistico; la entrada es una serie temporal numerica) |
-| Licencia | Apache-2.0 (la misma que el modelo original) |
-| Formato de pesos | GGUF (t0-beta-q4_0.gguf, 149,5 MB) mas config.json (<1 KB) |
-| Niveles de cuantiles | 21 |
-| Horizonte de decodificacion | 32 pasos nativos, ampliable por rollout autoregresivo |
-| Modelo base | theforecastingcompany/t0-beta |
-| Pipeline | time-series-forecasting |
-| Tamano del repositorio | 0,1 GB |
+| Arquitectura | Transformer de parches con atención temporal y de grupo (24 bloques, embed 1024) |
+| Parametros totales | 255.614.293 (~256M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 puntos de serie (ventana de entrada); horizonte nativo de 32 pasos |
+| Tipos de cuantizacion | Q4_0 (bloques GGUF de 32 valores, escala fp16); normas, embeddings, sesgos y cabeza de cuantiles en f16 |
+| Idiomas soportados | No disponible (modelo de series temporales, no lingüístico) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (`t0-beta-q4_0.gguf`, 149,5 MB) + `config.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de parches disenado especificamente para series temporales, no un transformer de lenguaje adaptado. La serie de entrada se trocea en parches de 32 valores que se proyectan a vectores de 96 elementos; esos vectores atraviesan 24 bloques transformer con atencion temporal y atencion de grupo y una dimension de embedding de 1024. La salida pasa por un decodificador de cuantiles de 32 pasos que emite 21 niveles de cuantiles, lo que permite obtener intervalos de prediccion y no solo una estimacion puntual. Para horizontes superiores a 32 pasos se aplica un rollout autoregresivo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el regimen de ajuste (RLHF, DPO u otro) ni el esquema de atencion de grupo en detalle: esos datos no estan disponibles en la informacion proporcionada.
+El modelo base es un transformer de parches para series temporales: la serie de entrada se divide en parches de 32 puntos (vectores de 96 dimensiones cada uno), que pasan por 24 bloques transformer con atención temporal y de grupo y un embedding de 1024 dimensiones. La salida la produce un decodificador de cuantiles de 32 pasos que emite 21 niveles de cuantil, lo que permite previsión probabilística; para horizontes superiores a 32 pasos se emplea rollout autorregresivo. La cuantización Q4_0 afecta únicamente a `attention.wQKV.weight`, `attention.wO.weight`, `mlp.0.weight` y `mlp.2.weight` de cada capa; el resto de tensores se mantiene en f16. Los pesos se exportaron desde los safetensors F32 con el empaquetador propio de t0-web, en disposición compatible con ggml, y se desquantizan en la GPU dentro del matmul WGSL con cómputo en F32.
 
-La innovacion tecnica relevante esta en el empaquetado, no en el entrenamiento. La cuantizacion es solo de pesos, usando bloques GGUF Q4_0 estandar en un layout compatible con ggml, y la dequantizacion se realiza en la propia GPU dentro del matmul escrito en WGSL, con computo en F32. Los pesos se exportan desde los safetensors F32 originales mediante el packer de t0-web, y la ruta F32 reproduce la referencia de PyTorch con un error maximo absoluto de 3,2e-6, lo que da una cota de fidelidad del proceso de exportacion antes de aplicar la cuantizacion. El consumo de los pesos corre a cargo de t0-web, un motor de forecasting en Rust compilado a WASM y WebGPU construido con Burn.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. El modelo se cita en el artículo arXiv:2609.24559, "$t_0$: A Time-Series Foundation Model for Forecasting with Context", de Meyer et al. (2026). La ruta F32 del port coincide con la referencia de PyTorch con un error máximo absoluto de 3,2e-6.
 
 ## Capacidades
 
-- Forecasting probabilistico multi-horizonte de series temporales: devuelve 21 niveles de cuantiles por paso, lo que permite construir intervalos de prediccion ademas del valor central.
-- Prediccion a 32 pasos nativos y horizontes mayores mediante rollout autoregresivo sobre las propias predicciones.
-- Inferencia completamente local en el navegador mediante WASM y WebGPU, sin servidor ni llamadas de red despues de la primera descarga de pesos.
-- Cacheo de los pesos por parte del navegador tras la carga inicial de aproximadamente 150 MB.
-- Ejecucion por lotes: la medicion de latencia incluye un modo batch-24 que reduce el coste por senal de 145,3 ms a 54,5 ms.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso en el sentido de los modelos de lenguaje.
-- No genera texto, no procesa vision ni audio y no tiene capacidades multilingues.
-- El alcance exacto en cuanto a series univariantes frente a multivariantes no se detalla en la model card; la presencia de atencion de grupo apunta a un tratamiento conjunto de conjuntos de series relacionadas, pero no se especifica en la informacion disponible.
+- Previsión probabilística multi-horizonte de series temporales con 21 niveles de cuantil por paso.
+- Previsión con contexto: acepta una ventana de 512 puntos de historia para condicionar la predicción.
+- Rollout autorregresivo para horizontes superiores a los 32 pasos nativos.
+- Inferencia íntegra en el navegador mediante WASM + WebGPU, sin servidor.
+- Ejecución en CPU vía WebAssembly cuando WebGPU no está disponible.
+- API JavaScript sencilla (`t0wasm.initBackend()`, `T0Wasm.load()`, `model.forecast(context, 32)`).
+- Caché de pesos en el navegador tras la primera descarga de 149,5 MB.
+- No dispone de tool calling, capacidades de agente, visión, audio ni multilingüismo: es un modelo especializado en series temporales.
 
 ## Casos de uso
 
-- Analitica embebida en el navegador: una herramienta de BI puede cargar el GGUF una vez y proyectar la tendencia de una metrica directamente en el cliente, sin enviar la serie a un backend, lo que simplifica el cumplimiento de requisitos de privacidad.
-- Previsualizacion de forecasting en paneles de producto: para graficos de demanda, trafico o ingresos donde el usuario necesita una proyeccion inmediata mientras manipula filtros, el coste de 145,3 ms por senal en modo individual y 54,5 ms en batch-24 es compatible con una interfaz interactiva.
-- Planificacion de capacidad en hojas de calculo o cuadros de mando web: el modelo permite estimar intervalos de ocupacion, stock o consumo energetico con sus cuantiles, de modo que el usuario vea un rango y no solo un numero.
-- Aplicaciones de campo sin conectividad estable: al ejecutarse integramente en el dispositivo una vez descargados y cacheados los pesos, el forecasting sigue funcionando en escenarios con red intermitente, algo habitual en inspeccion de planta o logistica.
-- Mantenimiento predictivo en dashboards de operaciones: la lectura de sensores se puede proyectar en el navegador para detectar derivas antes de que se conviertan en fallos, siempre que se acepte la perdida de precision de Q4_0 o se migre a Q8_0.
-- Prototipado e investigacion de metodos de cuantizacion: el repositorio sirve como caso de estudio reproducible de un pipeline GGUF Q4_0 con dequantizacion dentro del matmul WGSL, util para comparar deriva numerica entre niveles de cuantizacion.
-- Demos educativas de forecasting probabilistico: el ejemplo de la model card (contexto de 512 valores y horizonte de 32) se puede reproducir en una pagina web con unas pocas lineas de JavaScript, lo que facilita material docente sin infraestructura.
+- Paneles de previsión en el navegador: una aplicación web puede cargar el GGUF y generar previsiones probabilísticas de demanda o tráfico directamente en el cliente, sin backend de inferencia ni coste de servidor.
+- Herramientas de análisis para analistas no técnicos: integrado en una web interna, permite subir una serie histórica y obtener bandas de cuantiles al instante, con la privacidad de que los datos no salen del navegador.
+- Previsión de métricas operativas en tiempo real: con 512 puntos de contexto y horizontes de 32 pasos, encaja en la monitorización de latencia, errores o carga de sistemas, donde el rollout autorregresivo cubre ventanas más largas.
+- Prototipado rápido de productos de forecasting: el formato GGUF y la API WASM permiten validar una idea de producto en horas, sin montar infraestructura de GPU.
+- Educación y demos interactivas: el demo público permite experimentar con previsión probabilística sin instalación, útil para formación y divulgación.
+- Aplicaciones offline o de borde: al ejecutarse en el navegador con pesos cacheados, funciona en escenarios con conectividad intermitente una vez descargado el modelo.
+- Previsión de series financieras o de sensores en entornos con restricciones de privacidad, donde enviar los datos a un servidor no es aceptable.
 
 ## Benchmarks y rendimiento
 
-Deriva frente a la referencia F32 propia del autor y frente a la tarjeta INT8 oficial publicada de t0-beta:
+Deriva frente a la referencia F32 propia y frente a la model card INT8 oficial de t0-beta:
 
-| Cuantizacion | Deriva media, peor caso (%) | Deriva de punto, peor caso (%) |
+| Cuantización | Deriva media peor % | Deriva de punto peor % |
 |---|---|---|
-| Este Q4_0 | 2,55 | 14,58 |
-| Tarjeta INT8 oficial publicada de t0-beta | 0,23 | 9,39 |
+| Esta Q4_0 | 2,55 | 14,58 |
+| INT8 oficial (publicada antes del 2026-10-18, generador de casos distinto) | 0,23 | 9,39 |
 
-GIFT-Eval, subconjunto de 8 configuraciones con protocolo oficial (decuantizado de vuelta a f32 en la arquitectura de referencia):
+GIFT-Eval, subconjunto de 8 configuraciones con protocolo oficial (desquantizado a f32 en la arquitectura de referencia):
 
-| Metrica | f32 (pesos originales) | Este Q4_0 |
+| Métrica | f32 (pesos originales) | Esta Q4_0 |
 |---|---|---|
-| CRPS agregado, 8 configuraciones | 0,0749 | 0,0752 |
-| MASE agregado, 8 configuraciones | 1,0522 | 1,0552 |
+| CRPS agregado (8 configuraciones) | 0,0749 | 0,0752 |
+| MASE agregado (8 configuraciones) | 1,0522 | 1,0552 |
 
-Los valores de referencia publicados para las 97 configuraciones completas de GIFT-Eval son CRPS 0,4738 y MASE 0,6865, pero no son comparables con el subconjunto de 8 configuraciones y no existe una ejecucion completa de 97 configuraciones para este checkpoint en ningun nivel de cuantizacion.
+El subconjunto de 8 configuraciones no es comparable con las cifras publicadas de 97 configuraciones (CRPS 0,4738 / MASE 0,6865); no existe una ejecución completa de 97 configuraciones para este checkpoint.
 
-Latencia medida en Metal nativo (no en navegador), con contexto 512 y horizonte 32, usando t0-fast sobre wgpu:
+Latencia (solo Metal nativo, sin medición en navegador):
 
-| Cuantizacion | Modo individual (ms/senal) | Modo batch-24 (ms/senal) |
+| Cuantización | Individual (ms/señal) | Lote de 24 (ms/señal) |
 |---|---|---|
-| Este Q4_0 | 145,3 | 54,5 |
+| Esta Q4_0 | 145,3 | 54,5 |
 
-No existe una medicion en Chromium sin interfaz grafica para t0-beta, por lo que estas cifras no deben interpretarse como latencia de navegador.
+Medido con `t0-fast` sobre `wgpu`/Apple Metal, contexto 512 y horizonte 32. No existe ejecución en Chromium headless para t0-beta.
 
 ## Requisitos de hardware
 
-- Tamano de pesos: 149,5 MB en disco para el fichero GGUF Q4_0. Estimacion de memoria en tiempo de ejecucion: entre 200 y 350 MB, sumando pesos, tensores f16 no cuantizados (normas, embeddings, sesgos y cabeza de cuantiles) y buffers de activacion; esta cifra es una estimacion derivada del tamano del fichero, no un dato publicado.
-- Navegador: Chrome 113 o superior, o Edge 113 o superior. WebGPU es obligatorio. El uso requiere HTTPS. No se documenta soporte para Firefox ni Safari.
-- GPU: no se especifica una GPU concreta. Las pruebas de latencia del autor se hicieron sobre Apple Metal; cualquier GPU integrada o dedicada con soporte WebGPU estable deberia poder ejecutar el modelo, dado el reducido tamano de pesos.
-- Descarga inicial: aproximadamente 150 MB la primera vez; posteriormente los pesos quedan en la cache del navegador.
-- Opciones de despliegue: el unico consumidor documentado es t0-web (Rust, WASM y WebGPU, construido con Burn). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI; el layout es compatible con ggml, pero eso no implica que estos motores puedan ejecutar el modelo, ya que la cabeza de cuantiles y el pipeline de forecasting son especificos.
-- Latencia y throughput: 145,3 ms por senal en modo individual y 54,5 ms por senal en batch-24, medidos en Metal nativo con contexto 512 y horizonte 32.
+- Descarga inicial de 149,5 MB; posteriormente los pesos quedan cacheados por el navegador.
+- WebGPU disponible en Chrome o Edge 113 o superior, sobre HTTPS; en su defecto, ejecución en CPU vía WebAssembly.
+- Al ser una inferencia en navegador, no requiere VRAM dedicada en el sentido tradicional: consume memoria del proceso del navegador, con la GPU del sistema cuando WebGPU está activo.
+- GPU de escritorio o portátil con soporte WebGPU para el mejor rendimiento; el autor solo ha medido latencia en Apple Metal nativo (145,3 ms/señal individual, 54,5 ms/señal en lote de 24).
+- No se dispone de mediciones de latencia en navegador ni de requisitos de VRAM específicos en la información proporcionada.
+- Despliegue mediante el motor t0-web (Rust/WASM) y su API JavaScript; no se documentan opciones con vLLM, llama.cpp, Ollama ni TGI, dado que el modelo no es de lenguaje.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Deriva de punto, peor caso | Tamano de pesos | Licencia |
+| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| t0-beta Q4_0 (este repositorio) | ~256 M | Q4_0 | 14,58 % | 149,5 MB | Apache-2.0 |
-| t0-beta INT8 oficial | ~256 M | INT8 | 9,39 % | no disponible | Apache-2.0 |
-| t0-beta F32 original | ~256 M | F32 | referencia | no disponible | Apache-2.0 |
-| t0-alpha Q4_0 | no disponible | Q4_0 | 8,4 % | no disponible | no disponible |
+| t0-beta-q4_0-webgpu (esta ficha) | ~256M | 512 puntos, horizonte 32 | GGUF Q4_0, WASM + WebGPU | Apache-2.0 | Deriva de punto peor 14,58% frente a F32 |
+| t0-beta F32 (original) | ~256M | 512 puntos, horizonte 32 | Safetensors, PyTorch | Apache-2.0 | Referencia de precisión; CRPS 0,0749 en el subconjunto de 8 configuraciones |
+| t0-beta Q8_0 | ~256M | 512 puntos, horizonte 32 | GGUF Q8_0 | Apache-2.0 | Recomendada por el autor de esta ficha frente a Q4_0 salvo restricción de tamaño |
+| t0-alpha Q4_0 | No disponible | No disponible | GGUF Q4_0 | No disponible | Deriva de punto peor 8,4%, mejor que esta Q4_0 |
 
-La comparacion se limita a variantes del mismo linaje, porque la informacion proporcionada no incluye modelos comparables de otros autores. La model card atribuye la mayor deriva de t0-beta Q4_0 frente a t0-alpha Q4_0 al mayor ancho de embedding (1024 frente a 512): los bloques por canal de Q8_0 promedian el error sobre mas valores, pero la granularidad fija de 32 valores por bloque de Q4_0 no escala igual con esa anchura. El contexto declarado del original t0-beta y de t0-alpha no se detalla en la informacion disponible.
+No se dispone de datos de otros modelos fundacionales de series temporales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Deriva de punto en el peor caso del 14,58 % frente a la referencia F32, superior a la de la tarjeta INT8 oficial (9,39 %) y a la del Q4_0 de t0-alpha (8,4 %). El propio autor indica que esta deriva es mas laxa de lo que deberia ser para uso en produccion y recomienda Q8_0 salvo que el tamano del fichero sea la restriccion determinante.
-- No existe una ejecucion completa de las 97 configuraciones de GIFT-Eval para este checkpoint en ningun nivel de cuantizacion; los unicos datos disponibles son el subconjunto de 8 configuraciones y la tabla de deriva.
-- Las cifras de latencia proceden de Metal nativo, no de un navegador, y no deben extrapolarse directamente a una aplicacion web.
-- Requiere WebGPU, disponible en Chrome y Edge 113 o superior y bajo HTTPS. No se documenta funcionamiento en Firefox ni Safari.
-- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si existe riesgo de predicciones erroneas sin senal de incertidumbre suficiente, especialmente con la deriva acumulada del rollout autoregresivo en horizontes largos.
-- Sesgos: no hay informacion sobre la composicion del dataset de entrenamiento de t0-beta, por lo que no se puede evaluar el sesgo hacia determinados dominios, frecuencias de muestreo o regimenes estacionales.
-- Limitaciones de contexto e idioma: la ventana de contexto es de 512 valores y el modelo no procesa texto ni lenguaje natural, de modo que no hay soporte multilingue que evaluar.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero este repositorio es un port independiente no afiliado ni respaldado por The Forecasting Company, y los valores de forecast pueden diferir de la implementacion original en PyTorch por efecto de la cuantizacion.
-- Validacion comunitaria nula: el repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia externa de funcionamiento en produccion.
+- Pérdida de precisión superior a la de t0-alpha Q4_0: deriva de punto peor del 14,58% frente al 8,4% de aquella, y por encima del umbral del 10% de la model card INT8 oficial de t0-beta.
+- El propio autor recomienda Q8_0 para este checkpoint salvo que el tamaño de fichero sea la restricción vinculante.
+- Solo existe evaluación en el subconjunto de 8 configuraciones de GIFT-Eval; no hay ejecución completa de 97 configuraciones, por lo que las cifras no son comparables con los números publicados del modelo base.
+- Las latencias publicadas se midieron únicamente en Metal nativo; no hay mediciones en navegador, que es el entorno de despliegue previsto.
+- Los valores de previsión pueden diferir ligeramente de la implementación original en PyTorch debido a la cuantización.
+- Es un port independiente de idle-intelligence, no afiliado ni respaldado por The Forecasting Company.
+- Modelo especializado en series temporales: no soporta lenguaje natural, tool calling, agentes, visión ni audio.
+- No se dispone de información sobre sesgos del modelo base en la documentación proporcionada.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar los ficheros LICENSE y NOTICE del repositorio por las obligaciones de atribución del trabajo derivado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/idle-intelligence/t0-beta-q4_0-webgpu
 - Modelo base: https://huggingface.co/theforecastingcompany/t0-beta
 - Demo en navegador: https://idle-intelligence.github.io/t0-web/web/
-- Motor de forecasting t0-web: https://github.com/idle-intelligence/t0-web
-- Framework Burn: https://burn.dev
+- Motor t0-web (GitHub): https://github.com/idle-intelligence/t0-web
+- Burn (framework Rust): https://burn.dev
+- Artículo arXiv: https://arxiv.org/abs/2609.24559
 - The Forecasting Company: https://theforecastingcompany.com/
-- No se han encontrado enlaces relevantes adicionales en la busqueda web realizada; los resultados devueltos corresponden al entorno de desarrollo IDLE de Python 3.14 y no guardan relacion con este modelo.

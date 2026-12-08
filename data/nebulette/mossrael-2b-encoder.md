@@ -2,50 +2,51 @@
 
 ## Resumen
 
-mossrael-2b-encoder es un adaptador de proyección de características publicado por el usuario nebulette sobre el modelo base OpenMOSS-Team/MOSS-Image-Base. No se trata de un modelo de lenguaje generativo al uso, sino de un componente de codificación de texto orientado a la generación de imágenes: toma el encoder Qwen3.5-2B y lo adapta para producir representaciones de prompts artísticos con un vocabulario muy específico de estilos, técnicas y etiquetas de booru. La librería declarada es diffusers y el repositorio ocupa 3,8 GB con pesos en safetensors.
+mossrael-2b-encoder es un adaptador de proyección de características publicado por el usuario nebulette sobre el modelo base OpenMOSS-Team/MOSS-Image-Base. No se trata de un modelo de lenguaje generativo al uso, sino de un componente de codificación de prompts orientado a la generación de imágenes con estilos de artista, construido a partir de un backbone Qwen 2B (etiquetado como qwen3_5 en los tags). El repositorio ocupa 3,8 GB y contiene 1.907.009.344 parámetros en formato safetensors, lo que corresponde esencialmente al tamaño del encoder subyacente más la proyección.
 
-El modelo se presenta como la cuarta iteración de la familia Moss:RAEL, un fine-tune que añade soporte para layouts en JSON (sin campo de texto), 400 géneros y técnicas artísticas, y referencias de autor en formatos como "style of name" o "art by @name". Mantiene compatibilidad hacia atrás con MOSSad y está pensado para integrarse en flujos de trabajo de generación de imagen donde el control fino del prompt (ponderación, bigramas, nombres propios) es crítico.
+El modelo se presenta como la cuarta iteración de la familia Moqs, continuación directa del finetune Moss:RAEL, e incorpora soporte de layouts en JSON (sin campo de texto), un catálogo de 400 géneros y técnicas artísticas, y nombres de referencia en formatos como "style of name" o "art by @name". Declara compatibilidad hacia atrás con MOSSad y está pensado para traducir descripciones en lenguaje natural y etiquetas tipo booru a representaciones de estilo utilizables por el pipeline de imagen.
 
-Su relevancia es acotada pero clara: cubre el nicho de la codificación de prompts artísticos estructurados para pipelines basados en MOSS-Image, con licencia Apache 2.0 y un tamaño (1.907.009.344 parámetros) que permite desplegarlo en hardware de consumo. El idioma declarado es únicamente inglés.
+Es relevante en el nicho de la generación de imágenes con control fino de estilo: permite ponderación de prompts mejorada, etiquetas de una sola palabra, bigramas de Danbooru e inglés, y referencias @name tanto en listas separadas por comas como en lenguaje natural. La licencia Apache 2.0 facilita su integración, aunque el idioma declarado es únicamente inglés y la documentación pública es muy escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (encoder basado en Qwen3.5-2B), adaptador de proyección de características sobre MOSS-Image-Base |
+| Arquitectura | Encoder basado en Qwen 2B (tag qwen3_5) con proyección de características para MOSS-Image |
 | Parametros totales | 1.907.009.344 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador sobre OpenMOSS-Team/MOSS-Image-Base con relación declarada `adapter`, construido a partir del encoder Qwen3.5-2B (aproximadamente 1,9 mil millones de parámetros). La función declarada es la proyección de características (`feature-projection`) para condicionar la generación de imagen, no la generación de texto libre. La model card no detalla la topología exacta del adaptador, el número de capas congeladas ni la dimensión de la proyección.
+La información disponible indica que se trata de un adaptador (base_model_relation: adapter) que proyecta características de un encoder Qwen 2B hacia el espacio del modelo MOSS-Image. El backbone es, por tanto, un transformer de la familia Qwen, y la innovación principal reside en la capa de proyección de características (feature-projection) que alinea las representaciones textuales con las necesidades del pipeline de difusión. No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset.
 
-En cuanto a datos, la model card enumera las fuentes de entrenamiento: colores y verbos comunes, cientos de nombres, `danbooru_tags_classified`, `danbooru_tag_taxonomy`, `danbooru2026_moe`, `danbooru_wiki_2606`, 40.000 muestras de gelbooru (cada una con una etiqueta de booru nueva y no explorada), `openart_painterly_foundations`, `pexels_portrait`, `saber` (referencia 2610.22602), `sdxl_artists`, `spright_coco` y `z_image_ethnicity`. No se indica el número total de tokens, la composición porcentual ni si hubo RLHF o DPO. Las mejoras declaradas respecto a la versión anterior incluyen ponderación de prompt mejorada, soporte de etiquetas de una sola palabra, nombres de personajes en mayúsculas o minúsculas, bigramas de Danbooru y de inglés, y etiquetas `@name` tanto en contexto separado por comas como en lenguaje natural.
+Los datos de origen citados en la model card incluyen colores y verbos comunes, cientos de nombres de artistas, taxonomías y etiquetas de Danbooru (danbooru_tags_classified, danbooru_tag_taxonomy, danbooru2026_moe, danbooru_wiki_2606), 40.000 muestras de Gelbooru con etiquetas nuevas, openart_painterly_foundations, pexels_portrait, el conjunto saber (arXiv 2610.22602), sdxl_artists, spright_coco y z_image_ethnicity. No se especifica si hubo RLHF, DPO ni otras fases de alineamiento.
 
 ## Capacidades
 
-- Codificación de prompts artísticos estructurados para condicionar la generación de imagen en pipelines MOSS-Image.
-- Soporte de layouts en JSON sin campo de texto, útil para definir composición y pose de forma programática.
-- Vocabulario de 400 géneros y técnicas artísticas.
-- Referencias de autor en formatos "style of name" y "art by @name".
-- Ponderación de prompt mejorada respecto a versiones anteriores.
-- Reconocimiento de etiquetas de una sola palabra, nombres de personajes y bigramas de Danbooru e inglés.
+- Codificación de prompts de estilo artístico: traduce descripciones y etiquetas a representaciones de estilo para el pipeline MOSS-Image.
+- Soporte de layouts en JSON sin campo de texto, útil para definir composición y pose de forma estructurada.
+- Catálogo de 400 géneros y técnicas artísticas reconocidas.
+- Referencias de artista en formatos "style of name" y "art by @name", tanto en listas separadas por comas como en lenguaje natural.
+- Ponderación de prompts mejorada respecto a versiones anteriores.
+- Manejo de etiquetas de una sola palabra, nombres de personajes comunes (en mayúsculas o minúsculas), bigramas de Danbooru y bigramas en inglés.
 - Compatibilidad hacia atrás con MOSSad.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking.
+- No se documentan capacidades de tool calling, agentes, visión ni audio; el modelo es un encoder, no un generador de texto conversacional.
 
 ## Casos de uso
 
-- Generación de imagen con control de estilo: el encoder traduce prompts con referencias a artistas y técnicas ("art by @nombre", "style of nombre") a representaciones que el modelo de imagen interpreta, lo que permite fijar una estética concreta en producción.
-- Composicion guiada por layout: usando el editor de layouts de mossimage.org se define la pose y la estructura de la escena en JSON, y el encoder la convierte en condicionamiento sin necesidad de describir la composición en texto.
-- Exploracion de taxonomias de booru: con 400 géneros y soporte de bigramas de Danbooru, sirve para prototipar pipelines que mapean etiquetas de comunidades de arte a imágenes generadas.
-- Herramientas de autoria asistida: integrado en una interfaz donde el usuario escribe nombres de personajes o etiquetas sueltas, el encoder normaliza y pondera el prompt antes de pasarlo al modelo de imagen.
-- Investigacion sobre condicionamiento de texto en difusion: al ser un adaptador pequeño y con licencia permisiva, es un punto de partida para estudiar proyección de características y comparar con otros encoders.
-- Fines educativos y de demostracion: su tamano (3,8 GB de repo, menos de 2.000 millones de parámetros) permite ejecutarlo en una GPU de consumo para experimentar con generación de imagen condicionada por estilo.
+- Generación de ilustración con estilo de artista concreto: el encoder traduce referencias del tipo "art by @nombre" a la representación que consume MOSS-Image, permitiendo reproducir estilos de forma consistente.
+- Control de composición mediante layouts JSON: integrado con el editor de layouts de mossimage.org, se pueden fijar poses y distribución de elementos antes de la generación.
+- Etiquetado automático de datasets de ilustración: su conocimiento de taxonomías Danbooru y Gelbooru permite normalizar etiquetas de estilo en corpus de imágenes.
+- Herramientas de creación para artistas: un front-end podría aceptar descripciones en lenguaje natural con bigramas y ponderaciones y delegar en este encoder la traducción al pipeline de difusión.
+- Experimentación en investigación sobre control de estilo: al ser un adaptador Apache 2.0 sobre un backbone Qwen 2B, sirve como punto de partida para estudiar proyecciones de características en modelos de imagen.
+- Prototipado de generadores de fan-art: el soporte de nombres de personajes y etiquetas booru lo hace adecuado para pipelines orientados a comunidades de ilustración.
+- Migración desde versiones previas: proyectos que ya usan MOSSad pueden actualizar manteniendo compatibilidad y ganando soporte de layouts JSON y ponderación mejorada.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud, un modelo de 1,9 mil millones de parámetros en fp16 requiere aproximadamente 3,8 GB solo para los pesos, más activaciones y el modelo de imagen asociado.
-- GPU recomendadas: no disponible. Por tamano, cabría en GPUs de consumo con 8-12 GB de VRAM para el encoder en precisión reducida, aunque el pipeline completo de MOSS-Image exige más memoria.
-- Cabe en GPU de consumo: probablemente sí para el encoder aislado; no confirmado para el pipeline completo.
-- Opciones de despliegue: la librería declarada es diffusers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son motores orientados a modelos de lenguaje, no a este adaptador).
+- VRAM estimada para inferencia: el checkpoint ocupa 3,8 GB en safetensors; en FP16 serían aproximadamente 3,8 GB solo para los pesos, más el modelo base MOSS-Image que debe cargarse en paralelo.
+- GPU recomendadas: no disponible en la documentación; por tamaño, una GPU con 16 GB o más (RTX 4080/4090, A100, H100) es un punto de partida razonable para el conjunto encoder más pipeline de imagen.
+- Cabe en GPU de consumo: previsiblemente sí para el encoder aislado en GPUs de 8-12 GB, aunque el pipeline completo de difusión requiere más memoria; no confirmado por el autor.
+- Opciones de despliegue: librería diffusers (declarada); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un encoder de este tipo.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| nebulette/mossrael-2b-encoder | 1.907.009.344 | no disponible | apache-2.0 | Adaptador de proyección sobre MOSS-Image-Base, especializado en prompts artísticos |
-| OpenMOSS-Team/MOSS-Image-Base | no disponible | no disponible | no disponible en la informacion proporcionada | Modelo base sobre el que se construye el adaptador |
-| Qwen3.5-2B | ~2B (según referencia de la model card) | no disponible | no disponible en la informacion proporcionada | Encoder subyacente del que parte el adaptador |
+| nebulette/mossrael-2b-encoder | 1.907 M | no disponible | Apache 2.0 | Encoder de estilo para MOSS-Image |
+| OpenMOSS-Team/MOSS-Image-Base | no disponible | no disponible | no disponible | Modelo base de imagen sobre el que se aplica el adaptador |
+| Qwen/Qwen3.5-2B | ~2.000 M | no disponible | no disponible | Backbone de lenguaje del encoder |
 
-No se dispone de datos de rendimiento ni de otros adaptadores comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés; los prompts en castellano u otros idiomas pueden degradar la calidad del condicionamiento.
-- Es un adaptador especializado en estilos artísticos y etiquetas de booru; no es un modelo de propósito general y no debe usarse para tareas de lenguaje, razonamiento o código.
-- Riesgo de sesgo: los datasets de booru y de retratos pueden arrastrar sesgos de representación demográfica y de género; la fuente `z_image_ethnicity` sugiere que el autor intentó cubrir diversidad, pero no se documenta metodología de mitigación.
-- Riesgo de alucinación en la interpretación de etiquetas: nombres de artistas o personajes poco frecuentes pueden mapearse a estilos incorrectos.
-- No se documentan límites de contexto ni comportamiento con prompts muy largos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-11-04); no hay evidencia de validación por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base MOSS-Image-Base y los datasets de terceros (Danbooru, Gelbooru) pueden tener sus propias restricciones que el usuario debe verificar por separado.
-- No hay información sobre cuantizaciones oficiales ni sobre el impacto de reducir precisión en la calidad del condicionamiento.
+- Solo soporta inglés; los prompts en otros idiomas pueden degradar la calidad de la codificación.
+- Documentación muy escasa: no hay información sobre contexto máximo, cuantizaciones soportadas ni benchmarks, lo que dificulta evaluar su robustez en producción.
+- Es un adaptador dependiente de MOSS-Image y de Qwen 2B; no funciona de forma autónoma y hereda las limitaciones de ambos.
+- Riesgo de sesgo derivado de los datasets de origen (Danbooru, Gelbooru, pexels_portrait, z_image_ethnicity), que pueden sobrerrepresentar ciertos estilos, demografías y convenciones de la comunidad booru.
+- Riesgo de alucinación de estilos o artistas: puede generar representaciones plausibles pero incorrectas para nombres poco frecuentes.
+- Aunque la licencia es Apache 2.0, conviene verificar las licencias del modelo base y de los datasets de entrenamiento antes de un uso comercial.
+- El repositorio tiene un número muy bajo de descargas (26) y likes (1), señal de escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nebulette/mossrael-2b-encoder
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Encoder de referencia: https://huggingface.co/Qwen/Qwen3.5-2B
 - Finetune previo Moss:RAEL: https://huggingface.co/sselpah/MossRAEL
-- Dataset de conteo de imágenes: https://huggingface.co/sselpah/MossRAEL/blob/main/dataset_image_counts.json
+- Backbone Qwen 2B: https://huggingface.co/Qwen/Qwen3.5-2B
 - Editor de layouts: https://mossimage.org/layout/
-- Paper de referencia citado (saber): 2610.22602 (identificador arXiv tal como aparece en la model card; no verificado)
+- Dataset de conteo de imágenes de Moss:RAEL: https://huggingface.co/sselpah/MossRAEL/blob/main/dataset_image_counts.json

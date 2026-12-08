@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W4A16-AutoRound-FP8PLE es una cuantizacion de 4 bits del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario independiente TSUKINOKAN-STUDIO. Se trata de un modelo de mezcla de expertos (MoE) con capacidades de vision y lenguaje, disenado para generacion de texto, razonamiento, codigo y comprension de imagenes, con una ventana de contexto nativa de 1.048.576 tokens.
+Qwen4-35B-A3B-W4A16-AutoRound-FP8PLE es una cuantizacion de 4 bits del modelo multimodal Qwen4-35B-A3B, desarrollada por TSUKINOKAN-STUDIO sobre el modelo base de Qwen. Se trata de una variante Mixture-of-Experts (MoE) con vision y lenguaje, cuantizada mediante AutoRound 0.17.0 en formato W4A16 (pesos INT4, activaciones en BF16) con `group_size=128` y simetria, tras 200 rondas de optimizacion (cuatro veces mas que el estandar de 50 pasos). El resultado son aproximadamente 20,09 GiB de pesos en GPU, lo que permite servir el modelo en una unica GPU de 96 GB con espacio para una cache KV de 71,34 GiB (unos 3,28 millones de tokens).
 
-La publicacion aplica AutoRound 0.17.0 con calibracion de 200 iteraciones por bloque en formato W4A16 (INT4 simetrico, group_size=128), manteniendo en BF16 los modulos sensibles: capas visuales, embeddings, lm_head, routers, expertos compartidos y la cabeza MTP de decodificacion especulativa. La tabla de lookup N-gram de aproximadamente 20 GB se almacena en FP8 y se descarga a RAM de CPU en vLLM, dejando los pesos en GPU en unos 20,09 GiB.
+La innovacion principal es la combinacion de cuantizacion agresiva de los expertos con preservacion selectiva en BF16 de las capas sensibles: las 495 capas de vision y las 797 tensores `mtp.*` se mantienen sin cuantizar, al igual que `embed_tokens`, `lm_head`, routers y expertos compartidos. Ademas, la tabla FP8 PLE (`ngram_embedding`) de unos 20 GB se descarga automaticamente a RAM de CPU fijada (pinned) mediante vLLM, liberando VRAM. El modelo soporta contexto de 1M de tokens, decodificacion especulativa MTP y un parser de razonamiento especifico (`qwen4`).
 
-El resultado es un modelo que cabe en una unica GPU de 96 GB con margen amplio para cache KV, y que segun el autor alcanza 277,6 tok/s en decodificacion mono-stream y 1.541,7 tok/s con concurrencia 8 usando decodificacion especulativa MTP. Es relevante para quienes necesitan desplegar un modelo multimodal de contexto largo en hardware de una sola GPU sin renunciar a capacidades de razonamiento.
+Es relevante ahora porque demuestra que es posible reducir un MoE multimodal de ~27.000 millones de parametros totales a un footprint de inferencia inferior a 21 GiB sin degradar capacidades clave (vision, MTP, routers), manteniendo throughput de 1.541 tok/s en concurrencia 8 y verificacion NIAH al 100% en 33K y 100K tokens. La licencia Apache 2.0 facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (vision-lenguaje), con MTP y PLE (engram) |
-| Parametros totales | 26.942.564.755 (~26,9 B; el nombre comercial indica 35B-A3B) |
-| Parametros activos | no disponible (el nombre sugiere ~3B activos, sin confirmar en la informacion) |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | W4A16 (INT4 simetrico, group_size=128, auto-gptq); capas sensibles en BF16; tabla PLE en FP8 |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal vision-language, transformer con capas MTP; tag `qwen4_moe` |
+| Parametros totales | 26.942.564.755 (~26,9 B, segun safetensors) |
+| Parametros activos | no disponible (el nombre "A3B" sugiere ~3 B activos, no confirmado en la informacion) |
+| Longitud de contexto | 1M tokens (1.000.000+ segun tag `1m-context`; `--max-model-len 262144` en el quickstart) |
+| Tipos de cuantizacion | W4A16 INT4 (AutoRound, `group_size=128`, `sym=True`), FP8 PLE (`float8_e4m3fn`), BF16 para capas sensibles |
 | Idiomas soportados | en, zh, ja, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 43,6 GB) |
+| Formato de pesos | safetensors (vLLM, AutoRound/GPTQ-Marlin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidad multimodal (image-text-to-text). Incorpora modulos destacables: atencion lineal con `linear_attn.conv1d` e `in_proj_ba`, expertos compartidos (`mlp.shared_expert`), puertas de enrutamiento (`mlp.gate`), conexiones hipergrafo (`hyper_connection`), una tabla de embeddings N-gram tipo engram (`ple.kv_proj`, `ngram_embedding`) y una cabeza MTP (multi-token prediction) para decodificacion especulativa.
+El modelo base Qwen4-35B-A3B es un Mixture-of-Experts multimodal con torre de vision, disenado para tareas de image-text-to-text. Esta version cuantizada emplea AutoRound 0.17.0 con configuracion W4A16 (pesos INT4, activaciones BF16), `group_size=128`, simetria y calibracion de 128 muestras x 2048 tokens: 96 de `UltraChat-200k` y 32 de `OpenCodeInstruct`. Se ejecutaron 200 rondas de optimizacion (frente a las 50 habituales), lo que segun el autor produce una cuantizacion mas estable en capas sensibles.
 
-Esta version cuantizada fue calibrada con Intel AutoRound 0.17.0 durante 200 pasos de optimizacion por bloque sobre 128 muestras de 2048 tokens, combinando UltraChat-200k (96 muestras) y OpenCodeInstruct (32 muestras). Se preservaron en BF16 495 modulos sensibles (vision, embeddings, lm_head, atencion lineal, routers, expertos compartidos, hyper_connection y proyecciones PLE) y los 797 tensores `mtp.*`. La tabla `ngram_embedding` de ~20 GB se almacena en FP8 y se descarga a RAM de CPU fijada (pinned) cuando se sirve con vLLM.
+La estrategia de preservacion es selectiva: 495 capas sensibles y de vision, `embed_tokens`, `lm_head`, routers, expertos compartidos y los 797 tensores `mtp.*` se mantienen en BF16 al 100%. La tabla de embeddings PLE (`ngram_embedding`) se almacena en FP8 (`float8_e4m3fn`) y se descarga a RAM de CPU fijada (`weight_device=cpu, pinned=True`) via `--engram-config '{"cpu_offload": true}'`. El modelo incluye soporte de decodificacion especulativa MTP (Multi-Token Prediction) con `num_speculative_tokens=2` y un parser de razonamiento `qwen4`. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre el uso de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles, chino, japones y otros idiomas.
-- Razonamiento matematico y resolucion de problemas (verificado por el autor con comprobacion doble).
-- Generacion de codigo, incluido codigo Python ejecutable.
-- Comprension de imagenes (pipeline image-text-to-text, capas visuales preservadas en BF16).
-- Contexto largo nativo de 1M tokens, con recuperacion verificada en Needle-in-a-Haystack a 33K y 100K.
-- Decodificacion especulativa mediante cabeza MTP en BF16 (aceptacion del 80,5% en posicion 0).
-- Modo de razonamiento con parser `qwen4` en vLLM.
-- Capacidades multilingues segun la model card.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y razonamiento multi-paso (tag `reasoning`, parser `qwen4`).
+- Generacion de codigo (tag `coding`, calibracion con `OpenCodeInstruct`).
+- Vision y comprension de imagenes (pipeline `image-text-to-text`, torre de vision en BF16).
+- Soporte de contexto largo de hasta 1M tokens, con verificacion NIAH al 100% en 33K y 100K.
+- Decodificacion especulativa MTP integrada (hasta 303,3 tok/s en pico).
+- Capacidades multilingues: ingles, chino, japones y multilingue general.
+- Compatibilidad con vLLM y transformers; soporte de tool calling no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso no confirmado explicitamente en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: el modelo puede procesar contratos, informes o expedientes de hasta 1M tokens en una sola pasada, aprovechando la ventana nativa y la cache KV de 71,34 GiB libre en una GPU de 96 GB.
-- Asistencia de codigo en produccion: la calibracion incluye OpenCodeInstruct y el autor verifica generacion de codigo Python ejecutable; puede integrarse en entornos de desarrollo con vLLM como backend.
-- Razonamiento matematico asistido: util para tutoria, verificacion de calculos y resolucion de problemas paso a paso, con el modo de razonamiento activado mediante el parser qwen4.
-- Procesamiento de imagenes con preguntas: al conservar las capas visuales en BF16, sirve para tareas de image-text-to-text como descripcion, extraccion de datos de capturas o analisis de diagramas.
-- Atencion al cliente multilingue: soporta conversaciones multi-turno en ingles, chino y japones, con contexto largo para mantener historial de cliente sin truncar.
-- Busqueda y recuperacion sobre corpus grandes: la verificacion Needle-in-a-Haystack a 100K tokens con recall del 100% lo hace adecuado para preguntas sobre bases documentales extensas.
-- Despliegue en una sola GPU: con ~20 GiB de pesos en GPU, es viable en entornos con una RTX PRO 6000 Blackwell de 96 GB, reduciendo costes frente a configuraciones multi-GPU.
+- Analisis de documentos largos con imagenes: gracias a su contexto de 1M tokens y su torre de vision, puede procesar informes escaneados, manuales tecnicos o expedientes completos en una sola pasada, respondiendo preguntas sobre el contenido textual y visual.
+- Asistencia de codigo en produccion: calibrado con `OpenCodeInstruct` y con soporte de decodificacion especulativa, es adecuado para autocompletado y generacion de codigo en IDE o pipelines de CI/CD, con throughput de 1.541 tok/s en concurrencia 8.
+- Atencion al cliente automatizada: el contexto largo permite mantener conversaciones multi-turno con historial extenso y adjuntar capturas o documentos, reduciendo la perdida de contexto.
+- Razonamiento sobre bases de conocimiento extensas (RAG a gran escala): con 3,28 millones de tokens de capacidad KV en una GPU de 96 GB, puede indexar y consultar corpus muy grandes sin fragmentacion.
+- Procesamiento de documentacion multilingue (en/zh/ja): util para empresas con operaciones en Asia Oriental que necesitan extraccion y resumen de informacion en varios idiomas.
+- Despliegue en infraestructura de una sola GPU: el offload del PLE a RAM de CPU permite servir un MoE multimodal de ~27 B en una RTX PRO 6000 Blackwell de 96 GB, reduciendo costes frente a configuraciones multi-GPU.
+- Evaluacion e investigacion de cuantizacion: sirve como referencia para estudiar el impacto de W4A16 con preservacion selectiva en BF16 sobre capacidades multimodales y de razonamiento.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos en una NVIDIA RTX PRO 6000 Blackwell (96 GB) con vLLM:
+Datos de rendimiento en vivo reportados por el autor (RTX PRO 6000 Blackwell 96 GB, vLLM):
 
-| Modo | TTFT | Decodificacion mono-stream | Decodificacion con concurrencia 8 |
-|---|---|---|---|
-| Estandar (cpu_offload, contexto 1M) | 43 ms | 224,2 tok/s | 1.151,4 tok/s (1.353,8 tok/s total) |
-| Con MTP BF16 (num_speculative_tokens=2) | 25 ms | 277,6 tok/s (pico 303,3) | 1.541,7 tok/s (+33,9%) |
-
-| Verificacion | Resultado | Detalle |
+| Metrica | Standard (1M ctx) | + BF16 MTP (2 tokens) |
 |---|---|---|
-| Contexto nativo 1M | PASS | Cache KV para 3.286.325 tokens (3,13x concurrencia a 1M) |
-| Needle-in-a-Haystack 33K / 100K | PASS (100%) | 33.487 tokens en 1,61 s; 100.303 tokens en 4,44 s |
-| Matematicas, codigo y chat multilingue | PASS | Verificacion doble del autor |
-| Offload de PLE a CPU | Verificado | Confirmado en logs de vLLM |
+| TTFT | 43 ms | 25 ms |
+| Throughput single | 224,2 tok/s | 277,6 tok/s (pico 303,3) |
+| Throughput 8-conc | 1.151,4 tok/s | 1.541,7 tok/s (+33,9%) |
+| Aceptacion Pos-0 | no disponible | 80,5% |
+| NIAH 33K / 100K | 100% PASS | no disponible |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~20,09 GiB de pesos en GPU en modo estandar; ~21,81 GiB con MTP activado.
-- RAM de host recomendada: al menos 48 GB libres (la tabla PLE de ~20 GB se descarga a RAM fijada).
-- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell de 96 GB (unica configuracion verificada por el autor); con esa GPU quedan 71,34 GiB libres para cache KV.
-- Cabe en GPU de consumo: no disponible en la informacion; el requisito de 96 GB y la dependencia de vLLM nightly lo alejan de GPUs consumer convencionales.
-- Opciones de despliegue: vLLM >= 0.35.0rc1 nightly con soporte Qwen4, AutoRound (inc) y PLE; SGLang no soporta aun la arquitectura Qwen4ExpForConditionalGeneration segun el autor.
-- Latencia y throughput: TTFT de 25-43 ms; 224-277 tok/s mono-stream; hasta 1.541,7 tok/s con concurrencia 8 y MTP.
-- Nota de compatibilidad: con driver CUDA 13.0 / R580 y wheel con PTX 9.2, el autor indica emparejar con cuda-compat-13-2.
+- VRAM estimada: ~20,09 GiB de pesos en GPU; con 96 GB totales quedan 71,34 GiB para cache KV (3,28M tokens de capacidad).
+- RAM de CPU: se recomienda >= 48 GB libres para el offload del PLE (~20 GB en pinned RAM).
+- GPU recomendadas: RTX PRO 6000 Blackwell 96 GB (verificado); GPUs SM89+ (Ada Lovelace, Hopper, Blackwell) con vLLM/SGLang oficiales.
+- GPUs antiguas (SM89, Ampere/Turing): SGLang upstream tiene problemas de compatibilidad; el autor ofrece un build de compatibilidad en `https://tsukinokan-sglang.tsukinokan.com/`.
+- Configuracion multi-GPU: `TP=4` puro produce salida corrupta; usar `TP=4 + EP=4` (recomendado) o `TP=1 + PP=4`.
+- Despliegue: vLLM (principal), SGLang, transformers; no se menciona soporte de llama.cpp/Ollama.
+- Latencia y throughput: 25-43 ms TTFT y 224-1.541 tok/s segun configuracion (ver tabla anterior).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-W4A16-AutoRound-FP8PLE (esta version) | ~26,9 B (safetensors) | 1M | Si | Apache 2.0 | Hugging Face, vLLM |
-| Qwen/Qwen4-35B-A3B (base) | ~35B-A3B (segun nombre) | 1M (segun esta version) | Si | Apache 2.0 | Hugging Face |
-| Alternativas de 4 bits de la misma familia | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-W4A16-AutoRound-FP8PLE (este) | ~26,9 B totales | 1M | W4A16 INT4 + FP8 PLE | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | ~26,9 B totales | 1M (segun base) | BF16 | Apache 2.0 | Hugging Face |
+| Alternativas de otros MoE multimodales de ~30 B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada; la comparacion con el modelo base se limita a la cuantizacion y al footprint.
 
 ## Limitaciones y advertencias
 
-- Modelo cuantizado a 4 bits: aunque las capas sensibles se mantienen en BF16, puede haber degradacion frente al modelo base en tareas exigentes no cubiertas por la calibracion.
-- La calibracion se hizo sobre UltraChat-200k y OpenCodeInstruct; el rendimiento en dominios muy distintos (legal, medico, cientifico) no esta verificado.
-- Riesgo de alucinacion inherente a los modelos generativos, no cuantificado en la informacion.
-- Dependencia de vLLM nightly (>= 0.35.0rc1) y de soporte especifico para Qwen4, AutoRound y PLE; SGLang no es compatible actualmente.
-- Requiere GPU de 96 GB para el contexto completo de 1M; el offload de PLE a CPU anade dependencia de RAM de host (>= 48 GB libres).
-- Idiomas verificados: en, zh, ja; el resto de idiomas multilingues no esta detallado.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base enlazada por el autor.
-- Publicacion de un usuario independiente con 32 descargas y 1 like; no es una version oficial de Alibaba Qwen.
-- Los benchmarks presentados son mediciones del autor en hardware concreto y no han sido replicados de forma independiente.
+- Alucinacion: como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de vision o razonamiento con contexto muy largo.
+- Sesgos: no se documentan sesgos especificos; el modelo base hereda los de sus datos de entrenamiento (no disponibles).
+- Contexto: aunque soporta 1M tokens, el quickstart limita `--max-model-len` a 262144; ampliar requiere mas VRAM para KV cache.
+- Compatibilidad: `TP=4` sin EP produce salida corrupta en vLLM y SGLang; requiere configuracion cuidadosa.
+- GPUs antiguas: SGLang upstream no soporta bien GPUs por debajo de SM89; se necesita build de compatibilidad.
+- Offload del PLE: requiere `--engram-config '{"cpu_offload": true}'` y suficiente RAM de host (>= 48 GB recomendado); sin ello el modelo no cabe en 96 GB.
+- Licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base y de los datos de calibracion.
+- Idiomas: solo en, zh, ja y multilingue; el rendimiento en castellano no esta verificado.
+- Tool calling y soporte de agentes no confirmados explicitamente; verificar antes de usarlos en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TSUKINOKAN-STUDIO/Qwen4-35B-A3B-W4A16-AutoRound-FP8PLE
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Blog tecnico (ingles): https://blog.tsukinokan.com/posts/019b1000-0000-7000-8000-7177656e3435/
+- Blog tecnico (espanol): https://blog.tsukinokan.com/es/posts/019b1000-0000-7000-8000-7177656e3435/
+- Blog tecnico (chino simplificado): https://blog.tsukinokan.com/zh-CN/posts/019b1000-0000-7000-8000-7177656e3435/
+- Build de compatibilidad SGLang: https://tsukinokan-sglang.tsukinokan.com/
+- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE

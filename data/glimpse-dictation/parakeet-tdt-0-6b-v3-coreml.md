@@ -2,95 +2,88 @@
 
 ## Resumen
 
-Parakeet-TDT-0.6B-V3-coreml es un paquete de artefactos para reconocimiento automático de voz (ASR) publicado por Glimpse-Dictation, pensado para ejecutar la transcripción de Parakeet TDT 0.6B V3 de NVIDIA sobre Apple Silicon. No es un modelo entrenado desde cero: es una exportación derivada del GGUF Q8_0 de Handy, en la que el encoder se convierte a Core ML compilado (.mlmodelc) y el decodificador se extrae a un GGUF ligero con los pesos del predictor, la red conjunta, el tokenizador y los metadatos. El conjunto ocupa 1,11 GB de descarga: 19,48 MB para el decodificador GGUF y 1,09 GB para el ZIP del encoder Core ML.
+Parakeet TDT 0.6B V3 (Core ML) es una conversión del modelo de reconocimiento automático del habla (ASR) Parakeet TDT 0.6B V3 de NVIDIA, publicada por Glimpse-Dictation para su uso en la aplicación de dictado Glimpse. El repositorio no contiene un modelo nuevo: empaqueta el mismo checkpoint en dos formatos optimizados para despliegue local, un GGUF completo Q8_0 para CPU/GPU y un paquete específico para Apple Silicon que separa el encoder (Core ML, int8) del decoder (GGUF Q8_0).
 
-El interés de esta ficha está en que combina dos formatos y dos rutas de ejecución en un mismo paquete: el encoder se ejecuta con Core ML en FP16 permitiendo CPU y Neural Engine (GPU excluida), mientras que el decodificador corre en CPU. Los safetensors del repositorio declaran 18.123.398 parámetros, cifra que corresponde únicamente al decodificador; el modelo base se denomina 0.6B. La exportación soporta TDT V3 en modo offline y no incorpora streaming, sesgo de palabras personalizadas ni diarización de hablantes.
+La relevancia práctica está en el despliegue: permite ejecutar ASR de calidad en el propio dispositivo, sin enviar audio a un servidor, con un encoder de 529 MB que aprovecha la Neural Engine y un decoder de 19,5 MB que corre en CPU. Es la vía que usa Glimpse para dictado en Mac y Windows.
 
-Es relevante ahora porque permite dictado y transcripción en dispositivo dentro del ecosistema Apple sin enviar audio a la nube, pero conviene ser explícito: el repositorio contiene piezas para una aplicación, no ejecutables autónomos, y la integración como dependencia de aplicación está en desarrollo. Con 0 descargas y 0 likes en el momento de la consulta, no hay validación comunitaria ni cifras de precisión publicadas.
+El modelo base es un transformer con arquitectura TDT (Token-and-Duration Transducer) de NVIDIA, orientado a transcripción offline. Esta conversión no añade streaming, sesgo de vocabulario personalizado ni diarización de hablantes, y no reclama equivalencia de precisión con la versión ggml en FP16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transductor TDT (Token-and-Duration Transducer): encoder exportado a Core ML mas decodificador formado por predictor y red conjunta. Modelo base NVIDIA Parakeet TDT 0.6B V3 |
-| Parametros totales | 18.123.398 en los safetensors del repositorio, cifra que corresponde solo al decodificador (predictor y red conjunta). El modelo base se denomina 0.6B y el encoder Core ML ocupa 1,09 GB en FP16, equivalente aproximado a 545 millones de parametros. El desglose exacto por componente no esta disponible |
-| Parametros activos | No aplica: no es un modelo de mezcla de expertos (MoE) |
-| Longitud de contexto | El encoder acepta 128 bandas mel y hasta 1501 fotogramas por llamada, con mascara de longitud. El runtime divide las grabaciones largas en fragmentos. No se especifica el equivalente en segundos ni un contexto en tokens |
-| Tipos de cuantizacion | Decodificador: Q8_0 (GGUF). Encoder: FP16 (Core ML). No se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible. La model card no enumera idiomas y solo aclara que no se reclama equivalencia de precision multilingue frente a la version ggml |
+| Arquitectura | TDT (Token-and-Duration Transducer) de NVIDIA; encoder Core ML + predictor/joint en GGUF |
+| Parametros totales | 18.123.398 (según safetensors del repo); el modelo base se denomina 0.6B |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | encoder: hasta 1501 frames de 128 bins mel (aprox. 15 s por función; funciones de 15 s, 10,24 s y 5,12 s en la build v3) |
+| Tipos de cuantizacion | Q8_0 (GGUF completo y decoder); int8 en el encoder Core ML; computación FP16 en Core ML |
+| Idiomas soportados | no disponible en esta ficha (la model card remite a NVIDIA para el detalle) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | GGUF (decodificador, `parakeet-tdt-0.6b-v3-Q8_0-decoder.gguf`) y Core ML compilado `.mlmodelc` empaquetado en ZIP (encoder) |
-| Tamano de descarga | 19,48 MB (decodificador) + 1,09 GB (ZIP del encoder) = 1,11 GB |
-| Runtime requerido | Apple Silicon. Adaptador Core ML de transcribe.cpp con soporte de GGUF solo decodificador. No son ejecutables de transcripcion autonomos |
+| Formato de pesos | GGUF (completo y decoder-only), Core ML `.mlmodelc` (ZIP), safetensors en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transductor TDT, un esquema de ASR que predice de forma conjunta tokens y duraciones, lo que permite emitir varios tokens por fotograma y reduce el numero de pasos de decodificacion. En este repositorio la topologia se reparte entre dos artefactos: el encoder, convertido a Core ML mediante `scripts/convert-parakeet-gguf-to-coreml.py` de transcribe.cpp, y el decodificador, extraido con `scripts/extract-parakeet-decoder.py`, que preserva los pesos de predictor y red conjunta, el tokenizador y los metadatos, y marca `stt.parakeet.decoder_only=true`. Ambas piezas derivan de `parakeet-tdt-0.6b-v3-Q8_0.gguf` de Handy. No se detalla en la informacion disponible la topologia interna exacta del encoder ni el numero de capas.
+El modelo base es un transducer TDT de NVIDIA: un encoder acústico que procesa espectrogramas mel (128 bins) y un decoder compuesto por predictor y red conjunta que emite tokens junto con predicciones de duración, lo que permite saltos de tiempo variables y reduce el coste de decodificación frente a transducers clásicos. Esta publicación no reentrena nada: convierte el checkpoint original con las herramientas de transcribe.cpp (`convert-parakeet-gguf-to-coreml.py` y `extract-parakeet-decoder.py`) y preserva los pesos de predictor y red conjunta, marcando `stt.parakeet.decoder_only=true`.
 
-Aqui no hay entrenamiento ni ajuste: es un proceso de conversion y cuantizacion. Por tanto, no se documentan volumen de tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO. La innovacion tecnica destacable es la division del grafo en un encoder compilado para Core ML (calculo FP16 con CPU y Neural Engine permitidos y GPU excluida, con mascara de longitud) y un decodificador GGUF que corre en CPU. Core ML puede recurrir a operaciones de CPU, de modo que no hay garantia de ejecucion exclusiva en Neural Engine. El paquete incluye hashes SHA-256 del GGUF original, del GGUF solo decodificador y del ZIP del encoder para verificar la procedencia.
+La separación encoder/decoder es la innovación de despliegue: el encoder se exporta a Core ML con cuantización int8, cómputo FP16, CPU y Neural Engine habilitados y GPU excluida, mientras el decoder corre en CPU. El GGUF completo es una copia sin modificar de handy-computer/parakeet-tdt-0.6b-v3-gguf (commit `d8d8c32c`). No hay datos en esta ficha sobre número de tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO; la model card remite a la ficha de NVIDIA.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en modo offline con el esquema TDT V3. La exportacion no soporta Unified ni Nemotron en streaming.
-- Ejecucion del encoder sobre CPU y Neural Engine mediante Core ML, con FP16 como precision de calculo.
-- Ejecucion del decodificador (predictor y red conjunta) en CPU a partir del GGUF Q8_0.
-- Troceado automatico de grabaciones largas: el runtime divide el audio en fragmentos que caben en la capacidad del encoder (128 bandas mel, hasta 1501 fotogramas).
-- Uso del modelo base completo en CPU o GPU mediante el GGUF Q8_0 de Handy, que conserva el mecanismo de reserva normal de ggml.
-- Capacidades que NO estan presentes: no hay tool calling ni function calling, no hay comportamiento de agente ni razonamiento multi-paso, no hay vision, audio de entrada mas alla del propio ASR, ni modo de pensamiento.
-- No hay sesgo de palabras personalizadas, ni streaming, ni diarizacion de hablantes.
-- Idiomas soportados y capacidades multilingues: no disponible en la informacion proporcionada.
+- Transcripción de voz a texto offline (ASR) con el pipeline `automatic-speech-recognition`.
+- Ejecución en Apple Silicon con reparto encoder (Neural Engine/CPU) y decoder (CPU); en el resto de plataformas, GGUF completo con fallback CPU/GPU normal.
+- Procesamiento de audio en fragmentos: la app divide grabaciones largas en trozos dentro de la capacidad del encoder (1501 frames).
+- Multilingüismo: el modelo base V3 lo declara, pero esta ficha no aporta la lista de idiomas ni garantiza equivalencia de precisión con la versión ggml.
+- No soporta streaming, ni sesgo de palabras personalizadas, ni diarización de hablantes.
+- No soporta las variantes Unified ni Nemotron en streaming: solo TDT V3 offline.
 
 ## Casos de uso
 
-- Dictado en local sobre macOS: el paquete encaja en una aplicacion de dictado nativa (el propio proyecto Glimpse lo usa) que convierte voz a texto sin salir del equipo, aprovechando el Neural Engine para el encoder y la CPU para el decodificador.
-- Notas de voz y reuniones con requisitos de privacidad: al no requerir servicios en la nube, es apto para despachos profesionales, sanidad o entornos corporativos donde el audio no puede salir del dispositivo. El runtime trocea la grabacion para ajustarse al limite de fotogramas del encoder.
-- Subtitulado de clips cortos: para material audiovisual de duracion reducida, el flujo completo cabe en memoria (en torno a 1,5-2 GB) y puede ejecutarse en un Mac portatil sin GPU dedicada.
-- Automatizacion de flujos internos en Mac: transcripcion por lotes de archivos de audio dentro de scripts de escritorio, con la ventaja de que no hay coste por minuto ni dependencia de red.
-- Aplicaciones Apple Silicon con presupuesto de bateria ajustado: al delegar el encoder en el Neural Engine y mantener el decodificador en CPU con un GGUF de 19,48 MB, el consumo y la huella de memoria son contenidos frente a alternativas basadas en GPU.
-- Integracion en una aplicacion propia mediante el adaptador de transcribe.cpp: un desarrollador puede invocar la sesion Core ML pasando el directorio `.mlmodelc` y dejar que la capa de aplicacion detecte el companero junto al archivo `-decoder.gguf`.
-- Escenarios en Windows o Mac sin requisitos de Neural Engine: para esos casos el autor recomienda el GGUF Q8_0 completo de Handy, que mantiene la ruta CPU/GPU.
+- Dictado en escritorio: integrado en Glimpse para Mac y Windows, transcribe la voz del usuario en local sin enviar audio a la nube, lo que encaja en entornos con requisitos de privacidad.
+- Transcripción de reuniones y notas de voz: se trocea el audio en ventanas de hasta 15 s y se encadenan las salidas; el coste de decoder es bajo (19,5 MB en Apple Silicon).
+- Subtitulado de grabaciones cortas: la función de 10,24 s o 5,12 s del encoder permite lotes pequeños con menor latencia por fragmento.
+- Aplicaciones macOS nativas: el paquete Core ML se integra directamente en apps Swift con Core ML y Neural Engine, sin dependencias de Python.
+- Procesamiento por lotes en servidores sin GPU: el GGUF completo Q8_0 (740 MB) funciona en CPU para pipelines de transcripción masiva de bajo coste.
+- Herramientas de accesibilidad: dictado continuo en el dispositivo para usuarios con movilidad reducida, con el modelo residente en memoria y sin cuota de API.
+- Preprocesado de datasets de audio: transcripción automática de corpus para etiquetado previo a entrenamiento de otros modelos, ejecutable en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No se proporcionan cifras de WER, latencia, throughput ni comparaciones numericas con otros sistemas. La model card advierte ademas que la salida en FP16 puede diferir de la de ggml y que no se reclama equivalencia de precision multilingue entre ambas rutas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye WER, latencia ni throughput, y advierte que la salida FP16 puede diferir de ggml sin reclamar equivalencia de precisión.
 
 ## Requisitos de hardware
 
-- Plataforma: Apple Silicon obligatorio para el encoder Core ML. La model card indica explicitamente que el paquete Core ML requiere Apple Silicon.
-- Memoria: el encoder ocupa 1,09 GB de disco en FP16 y el decodificador unos 19,48 MB, lo que situa la huella de trabajo en torno a 1,5-2 GB de memoria unificada. Cabe en cualquier Mac Apple Silicon con 8 GB o mas.
-- GPU: no se utiliza. La configuracion de Core ML permite CPU y Neural Engine y excluye la GPU.
-- CPU: el decodificador (predictor y red conjunta) se ejecuta en CPU.
-- Aceleradores recomendados: Neural Engine de la familia M de Apple. No se mencionan A100, H100 ni RTX 4090, y no tiene sentido plantearlos para esta exportacion.
-- Despliegue: adaptador Core ML de transcribe.cpp con soporte de GGUF solo decodificador, mas la capa de aplicacion (Glimpse-Speech detecta el encoder companero junto al archivo `-decoder.gguf`). Para CPU o GPU en Windows o Mac, el autor remite al GGUF Q8_0 completo de Handy.
-- Latencia y throughput: no disponible en la informacion proporcionada.
-- Restriccion operativa: en llamadas nativas solo decodificador, superar la capacidad del encoder devuelve un error; no existe un encoder ggml embebido al que recurrir.
+- Apple Silicon (macOS 15 o posterior): decoder GGUF de 19,5 MB + encoder int8 de 529 MB; se recomienda al menos 8 GB de RAM unificada. En macOS 14 solo está disponible la build de encoder con una función de 15 s (524 MB).
+- Otras plataformas: GGUF completo Q8_0 de 740 MB; cabe en cualquier equipo con 2-4 GB de RAM libre, incluidos portátiles modestos.
+- GPU: no se requiere. El encoder Core ML excluye la GPU explícitamente; el GGUF completo admite fallback CPU/GPU estándar de ggml.
+- Consumer GPU: irrelevante para la ruta Apple; en la ruta GGUF cualquier GPU compatible con ggml sirve, aunque el modelo está pensado para CPU.
+- Despliegue: Core ML (encoder) + runtime GGUF compatible (decoder) en Apple; llama.cpp/transcribe.cpp para el GGUF completo; integración nativa vía Glimpse-Speech.
+- Latencia y throughput: no disponibles. La ventana de 15 s por función del encoder acota la latencia por fragmento, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Plataforma | Licencia | Notas |
+| Modelo | Parametros | Contexto / ventana | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Glimpse-Dictation/Parakeet-TDT-0.6B-V3-coreml | 18,1 millones en el decodificador; encoder de 1,09 GB en FP16 | GGUF Q8_0 + Core ML `.mlmodelc` | Solo Apple Silicon (CPU y Neural Engine) | CC BY 4.0 | Exportacion derivada, sin encoder ggml de reserva, integracion en desarrollo, soporte solo offline TDT V3 |
-| handy-computer/parakeet-tdt-0.6b-v3-gguf | No disponible | GGUF Q8_0 completo | CPU/GPU en Windows y Mac mediante ggml | No disponible en la informacion | Ruta recomendada por el autor para transcripcion en CPU/GPU; conserva el mecanismo de reserva de ggml |
-| nvidia/parakeet-tdt-0.6b-v3 | 0,6 B (denominacion del modelo) | No disponible | No disponible | CC BY 4.0 | Modelo original de NVIDIA del que derivan los dos anteriores; la model card no detalla su stack de ejecucion |
+| Parakeet TDT 0.6B V3 Core ML (este) | 18,1 M (repo); base 0.6B | 1501 frames (~15 s) | GGUF + Core ML | CC BY 4.0 | Optimizado para Apple Silicon, offline |
+| nvidia/parakeet-tdt-0.6b-v3 | 0.6B | no disponible | NeMo / safetensors | CC BY 4.0 | Checkpoint original, requiere NeMo |
+| handy-computer/parakeet-tdt-0.6b-v3-gguf | 0.6B | no disponible | GGUF | CC BY 4.0 | Conversión para transcribe.cpp; origen del GGUF de este repo |
+| Whisper (p. ej. large-v3) | ~1.55B | 30 s por ventana | múltiples | MIT | Referencia ASR multilingüe; no comparable en tamaño ni en ruta Apple |
 
 ## Limitaciones y advertencias
 
-- No es un ejecutable autonomo: son artefactos para una aplicacion que debe integrarlos mediante el adaptador Core ML de transcribe.cpp. El autor indica que la integracion como dependencia de aplicacion esta en desarrollo.
-- Dependencia de plataforma: el encoder Core ML exige Apple Silicon. No hay ruta funcional para Intel ni para Windows con esta exportacion.
-- Sin respaldo de encoder ggml: en llamadas nativas solo decodificador, superar los 1501 fotogramas devuelve un error en lugar de degradar a otra ruta.
-- Diferencias de precision: la salida en FP16 puede diferir de la de ggml y no se reclama equivalencia de precision multilingue entre ambas.
-- Funcionalidad recortada: sin streaming, sin diarizacion de hablantes y sin sesgo de palabras personalizadas. Solo cubre TDT V3 offline, no Unified ni Nemotron.
-- Idiomas y sesgos: no se documentan idiomas soportados, composicion de datos ni sesgos conocidos. Cualquier afirmacion al respecto seria especulativa con la informacion disponible.
-- Riesgo de alucinacion inherente al ASR: ante audio con ruido, musica, silencios largos o solapamiento de voces, el decodificador puede generar texto no presente en la señal. No se aportan cifras de WER que permitan acotar este riesgo.
-- Licencia: CC BY 4.0 permite uso comercial con atribucion, pero conviene revisar los terminos del modelo base de NVIDIA y de los artefactos derivados antes de desplegar en produccion.
-- Validacion externa nula: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no hay benchmarks publicados que permitan comparar su rendimiento real.
+- No es una release oficial de NVIDIA; cualquier incidencia debe contrastarse con la ficha del modelo base.
+- Solo TDT V3 offline: sin streaming, sin sesgo de palabras personalizadas y sin diarización.
+- Llamadas nativas al decoder-only que excedan la capacidad del encoder devuelven error; no hay encoder ggml embebido de respaldo. La app debe trocear el audio.
+- El encoder Core ML permite CPU además de Neural Engine: no hay garantía de ejecución exclusiva en la Neural Engine.
+- La salida FP16 puede diferir de ggml; no se reclama equivalencia de precisión, tampoco multilingüe.
+- Riesgo de alucinación y errores en audio con ruido, acentos o solapamiento de hablantes: no se documentan evaluaciones al respecto.
+- Sesgos: no disponibles en esta ficha; deben consultarse en la model card de NVIDIA.
+- Licencia CC BY 4.0: permite uso comercial con atribución a NVIDIA; hay que conservar el aviso de licencia y el NOTICE del repositorio.
+- El dato de 18,1 M de parámetros en safetensors no coincide con la denominación 0.6B del modelo base; conviene verificar el contenido real del repo antes de dimensionar despliegues.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Glimpse-Dictation/Parakeet-TDT-0.6B-V3-coreml
-- Modelo base NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- GGUF Q8_0 completo de Handy, recomendado para CPU/GPU en Windows y Mac: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
-- Repositorio transcribe.cpp y sus scripts `convert-parakeet-gguf-to-coreml.py` y `extract-parakeet-decoder.py`: URL no disponible en la informacion proporcionada
-- Proyecto Glimpse, Glimpse-Speech y Glimpse-Dictation: URL no disponible en la informacion proporcionada
+- Repositorio: https://huggingface.co/Glimpse-Dictation/Parakeet-TDT-0.6B-V3-coreml
+- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- GGUF de origen: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
+- Aplicación Glimpse: https://tryglimpse.cc
+- Código fuente: https://github.com/glimpse-hq/Glimpse

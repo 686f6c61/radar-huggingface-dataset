@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "QuechuaTok: Morphological Boundary Accuracy as a Necessary Metric ...",
+      "url": "http://go/v1/Ae2IJi-QJi0iaxgcJAHv_fZoFVK7SyliVCnkHcR9gvXh0Wu89dNXuUBq219pZ6BoxlMatLrijXqr2O5wyDdoOVFD6oaa-D_gWjoXpxjHhqsmerVMso7d9zmG_FIuTuXJ1DQicJHTysU9T4MbfcskNyhtJ3nhJyUXfpP88RsW3hZ5jLE5BYz72PEZMnl95zUZ1xgB",
+      "snippet": "We further validate this finding extrinsically: on a Spanish→Quechua (Chanka) neural machine translation task, a model trained with PRPE outperforms an iden-tical BPE-trained model by +68.7…"
+    }
+  ]
 }
