@@ -193,7 +193,7 @@ df = pd.read_json(url, lines=True)
   metadatos GGUF. Si el hub no los calcula, van a `null`.
 - **Métricas.** Un pase diario, hacia las 02:00 UTC, lee likes y descargas de
   cada modelo. Los que tienen uso real (50 descargas o más, 2 likes o más, o
-  creados en los últimos 21 días) se leen a diario; el resto, más o menos una
+  creados en los últimos 10 días) se leen a diario; el resto, más o menos una
   vez por semana. Por eso el número de puntos por modelo varía (la mediana y el
   máximo están en la tabla de cifras).
 - **Retirados.** Un modelo se marca como retirado cuando el hub responde 404
@@ -214,7 +214,7 @@ df = pd.read_json(url, lines=True)
 - `downloads_30d` ya es una ventana móvil de 30 días, tal como la publica el
   hub. La diferencia entre dos días de la serie es la diferencia de esa
   ventana, no las descargas de un día.
-- La serie de métricas es una ventana móvil de los últimos 60 días: el radar
+- La serie de métricas es una ventana móvil de hasta 180 días (60 hasta diciembre de 2026): el radar
   no guarda puntos más antiguos, y cada pasada los saca de `metrics.parquet`.
   La fecha del primer punto está en la tabla de cifras. Si necesitas una serie
   más larga, guarda tus copias: las versiones anteriores de la tabla siguen en
